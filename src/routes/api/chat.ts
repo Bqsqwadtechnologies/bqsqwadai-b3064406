@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/chat")({
             : BQ_SYSTEM_PROMPT;
 
         const result = streamText({
-          model: gateway("google/gemini-3-flash"),
+          model: gateway("google/gemini-3-flash-preview"),
           system,
           messages: await convertToModelMessages(messages as UIMessage[]),
         });
