@@ -16,6 +16,7 @@ import {
   Zap,
   Smartphone,
   ShieldCheck,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
