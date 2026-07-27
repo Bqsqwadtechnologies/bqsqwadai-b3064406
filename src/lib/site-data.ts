@@ -96,40 +96,19 @@ export const plans = [
   },
 ];
 
-export const testimonials = [
-  {
-    name: "Amara Okafor",
-    role: "Product Designer",
-    quote:
-      "It remembers my project context between sessions. It genuinely feels like a teammate, not a chatbot.",
-  },
-  {
-    name: "Daniel Reyes",
-    role: "Computer Science Student",
-    quote:
-      "Homework help that explains instead of just answering. My grades went up and I actually understand why.",
-  },
-  {
-    name: "Sofia Lindqvist",
-    role: "Founder",
-    quote:
-      "Voice mode while driving, camera mode in the warehouse. BQ Sqwad AI keeps up with a chaotic day.",
-  },
-  {
-    name: "Kenji Tanaka",
-    role: "Software Engineer",
-    quote: "The coding assistant is fast and precise. Reviewing diffs with it saves me hours weekly.",
-  },
-  {
-    name: "Leila Haddad",
-    role: "Teacher",
-    quote: "Translation and lesson planning in one place. My classroom runs smoother than ever.",
-  },
-  {
-    name: "Marcus Bell",
-    role: "Operations Lead",
-    quote: "Celebrating my AI's first birthday was oddly delightful. The personality details matter.",
-  },
+export const whyChoose: Feature[] = [
+  { icon: Bot, title: "Intelligent Conversations", description: "Answers that reason, not just autocomplete." },
+  { icon: Sparkles, title: "Personalized Experience", description: "Learns your style and adapts over time." },
+  { icon: ShieldCheck, title: "Privacy First", description: "Every sensitive capability is permission-gated." },
+  { icon: Mic, title: "Voice Assistance", description: "Natural spoken conversations, hands-free." },
+  { icon: Camera, title: "Live Camera Assistance", description: "Understands what your camera sees, on request." },
+  { icon: Compass, title: "Smart Navigation", description: "Guidance that fits your schedule and location." },
+  { icon: Cake, title: "AI Birthday", description: "An AI that grows older together with you." },
+  { icon: Zap, title: "Fast Responses", description: "Optimized for near-instant, low-latency answers." },
+  { icon: Languages, title: "Multi-language Support", description: "Speak and write in dozens of languages." },
+  { icon: CloudCog, title: "Cloud Synchronization", description: "Securely synced chats, notes and memory." },
+  { icon: Smartphone, title: "Cross-device Experience", description: "Phone, tablet and desktop stay in step." },
+  { icon: ListChecks, title: "Continuous Improvement", description: "Gets better with every safe, private update." },
 ];
 
 export const faqs = [
