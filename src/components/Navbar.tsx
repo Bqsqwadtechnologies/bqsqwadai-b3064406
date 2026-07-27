@@ -6,6 +6,7 @@ import { LogoLink } from "@/components/Logo";
 
 const links = [
   { to: "/", label: "Home" },
+  { to: "/chat", label: "AI Chat" },
   { to: "/about", label: "About" },
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
