@@ -37,8 +37,8 @@ function Dashboard() {
               Your AI is <span className="text-neon">1 day old</span> today. Ask it anything.
             </p>
           </div>
-          <Button variant="hero" size="xl">
-            New chat
+          <Button asChild variant="hero" size="xl">
+            <Link to="/chat">New chat</Link>
           </Button>
         </div>
 
