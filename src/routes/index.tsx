@@ -12,7 +12,7 @@ import { LogoMark } from "@/components/Logo";
 import { Section } from "@/components/sections/Section";
 import { FeatureGrid } from "@/components/sections/FeatureGrid";
 import { PricingGrid } from "@/components/sections/PricingGrid";
-import { faqs, features, premiumFeatures, testimonials } from "@/lib/site-data";
+import { faqs, features, premiumFeatures, whyChoose } from "@/lib/site-data";
 import heroBg from "@/assets/hero-bg.jpg";
 
 export const Route = createFileRoute("/")({
@@ -62,7 +62,7 @@ function Home() {
           </p>
           <div className="animate-rise mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild variant="hero" size="xl" className="w-full sm:w-auto">
-              <Link to="/dashboard">Start Chatting</Link>
+              <Link to="/chat">Start Chatting</Link>
             </Button>
             <Button asChild variant="neon" size="xl" className="w-full sm:w-auto">
               <Link to="/about">Learn More</Link>
@@ -127,28 +127,13 @@ function Home() {
         <PricingGrid />
       </Section>
 
-      <Section id="testimonials" eyebrow="Testimonials" title="Loved by early adopters">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {testimonials.map((t) => (
-            <figure key={t.name} className="panel p-6">
-              <blockquote className="text-sm leading-relaxed text-muted-foreground">
-                “{t.quote}”
-              </blockquote>
-              <figcaption className="mt-5 flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-full bg-[image:var(--gradient-primary)] text-xs font-semibold text-primary-foreground">
-                  {t.name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")}
-                </span>
-                <span>
-                  <span className="block text-sm font-medium">{t.name}</span>
-                  <span className="block text-xs text-muted-foreground">{t.role}</span>
-                </span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+      <Section
+        id="why"
+        eyebrow="Why BQ Sqwad AI"
+        title="Why Choose BQ Sqwad AI"
+        description="Privacy, intelligence, speed and personalization — built into every conversation."
+      >
+        <FeatureGrid items={whyChoose} />
       </Section>
 
       <Section id="faq" eyebrow="FAQ" title="Frequently asked questions">
@@ -171,10 +156,10 @@ function Home() {
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button asChild variant="hero" size="xl">
-              <Link to="/signup">Create Free Account</Link>
+              <Link to="/chat">Start Chatting</Link>
             </Button>
             <Button asChild variant="neon" size="xl">
-              <Link to="/contact">Talk to us</Link>
+              <Link to="/signup">Create Free Account</Link>
             </Button>
           </div>
         </div>
