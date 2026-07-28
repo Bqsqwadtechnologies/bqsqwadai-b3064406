@@ -1,0 +1,209 @@
+import { SignJWT, importPKCS8, jwtVerify, createRemoteJWKSet } from "jose";
+
+export const PROJECT_ID = "bqsqwadai";
+export const ADMIN_EMAIL = "isaacoshiomole0@gmail.com";
+
+type ServiceAccount = {
+  client_email: string;
+  private_key: string;
+  project_id?: string;
+};
+
+function serviceAccount(): ServiceAccount {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured");
+  const parsed = JSON.parse(raw) as ServiceAccount;
+  if (!parsed.client_email || !parsed.private_key) {
+    throw new Error("Service account JSON is missing client_email or private_key");
+  }
+  return parsed;
+}
+
+/* -------------------------------------------------------------------------- */
+/* ID token verification                                                       */
+/* -------------------------------------------------------------------------- */
+
+const JWKS = createRemoteJWKSet(
+  new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
+);
+
+export type VerifiedUser = {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  name: string | null;
+  picture: string | null;
+  isAdmin: boolean;
+};
+
+export async function verifyIdToken(idToken: string): Promise<VerifiedUser> {
+  const { payload } = await jwtVerify(idToken, JWKS, {
+    issuer: `https://securetoken.google.com/${PROJECT_ID}`,
+    audience: PROJECT_ID,
+  });
+  const uid = String(payload.sub ?? "");
+  if (!uid) throw new Error("Invalid token: missing subject");
+  const email = typeof payload.email === "string" ? payload.email : null;
+  return {
+    uid,
+    email,
+    emailVerified: payload.email_verified === true,
+    name: typeof payload.name === "string" ? payload.name : null,
+    picture: typeof payload.picture === "string" ? payload.picture : null,
+    isAdmin:
+      payload.email_verified === true &&
+      !!email &&
+      email.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Google OAuth access token (service account)                                 */
+/* -------------------------------------------------------------------------- */
+
+const SCOPES = [
+  "https://www.googleapis.com/auth/datastore",
+  "https://www.googleapis.com/auth/firebase",
+  "https://www.googleapis.com/auth/devstorage.full_control",
+].join(" ");
+
+let cachedToken: { token: string; expiresAt: number } | null = null;
+
+export async function getAccessToken(): Promise<string> {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.token;
+
+  const sa = serviceAccount();
+  const key = await importPKCS8(sa.private_key.replace(/\\n/g, "\n"), "RS256");
+  const now = Math.floor(Date.now() / 1000);
+  const assertion = await new SignJWT({ scope: SCOPES })
+    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
+    .setIssuer(sa.client_email)
+    .setSubject(sa.client_email)
+    .setAudience("https://oauth2.googleapis.com/token")
+    .setIssuedAt(now)
+    .setExpirationTime(now + 3600)
+    .sign(key);
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+  if (!res.ok) throw new Error(`Google token exchange failed: ${res.status} ${await res.text()}`);
+  const json = (await res.json()) as { access_token: string; expires_in: number };
+  cachedToken = { token: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
+  return json.access_token;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Firestore REST                                                              */
+/* -------------------------------------------------------------------------- */
+
+const FS_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+
+export function toFirestoreValue(value: Json): Json {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number")
+    return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  if (typeof value === "string") return { stringValue: value };
+  if (value instanceof Date) return { timestampValue: value.toISOString() };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(toFirestoreValue) } };
+  return { mapValue: { fields: toFirestoreFields(value as Record<string, Json>) } };
+}
+
+export function toFirestoreFields(obj: Record<string, Json>): Record<string, Json> {
+  const fields: Record<string, Json> = {};
+  for (const [k, v] of Object.entries(obj)) fields[k] = toFirestoreValue(v);
+  return fields;
+}
+
+export function fromFirestoreValue(value: Json): Json {
+  if (!value || typeof value !== "object") return null;
+  if ("nullValue" in value) return null;
+  if ("booleanValue" in value) return value.booleanValue;
+  if ("integerValue" in value) return Number(value.integerValue);
+  if ("doubleValue" in value) return Number(value.doubleValue);
+  if ("stringValue" in value) return value.stringValue;
+  if ("timestampValue" in value) return value.timestampValue;
+  if ("arrayValue" in value) return (value.arrayValue.values ?? []).map(fromFirestoreValue);
+  if ("mapValue" in value) return fromFirestoreFields(value.mapValue.fields ?? {});
+  return null;
+}
+
+export function fromFirestoreFields(fields: Record<string, Json>): Record<string, Json> {
+  const out: Record<string, Json> = {};
+  for (const [k, v] of Object.entries(fields)) out[k] = fromFirestoreValue(v);
+  return out;
+}
+
+async function fsFetch(path: string, init: RequestInit = {}) {
+  const token = await getAccessToken();
+  const res = await fetch(`${FS_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...(init.headers ?? {}),
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+  });
+  return res;
+}
+
+/** Read a single document. Returns null when it does not exist. */
+export async function adminGetDoc(
+  docPath: string,
+): Promise<Record<string, Json> | null> {
+  const res = await fsFetch(`/${docPath}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Firestore read failed (${res.status}): ${await res.text()}`);
+  const json = (await res.json()) as { fields?: Record<string, Json> };
+  return fromFirestoreFields(json.fields ?? {});
+}
+
+/** Create or merge-update a document. */
+export async function adminSetDoc(
+  docPath: string,
+  data: Record<string, Json>,
+  merge = true,
+): Promise<void> {
+  const keys = Object.keys(data);
+  const mask = merge
+    ? `?${keys.map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join("&")}`
+    : "";
+  const res = await fsFetch(`/${docPath}${mask}`, {
+    method: "PATCH",
+    body: JSON.stringify({ fields: toFirestoreFields(data) }),
+  });
+  if (!res.ok) throw new Error(`Firestore write failed (${res.status}): ${await res.text()}`);
+}
+
+/** Delete a document. */
+export async function adminDeleteDoc(docPath: string): Promise<void> {
+  const res = await fsFetch(`/${docPath}`, { method: "DELETE" });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Firestore delete failed (${res.status}): ${await res.text()}`);
+  }
+}
+
+/** Run a structured query against a top-level collection. */
+export async function adminQuery(query: Json): Promise<Array<Record<string, Json>>> {
+  const res = await fsFetch(":runQuery", {
+    method: "POST",
+    body: JSON.stringify({ structuredQuery: query }),
+  });
+  if (!res.ok) throw new Error(`Firestore query failed (${res.status}): ${await res.text()}`);
+  const rows = (await res.json()) as Array<{ document?: { name: string; fields?: Record<string, Json> } }>;
+  return rows
+    .filter((r) => r.document)
+    .map((r) => ({
+      id: r.document!.name.split("/").pop() as string,
+      ...fromFirestoreFields(r.document!.fields ?? {}),
+    }));
+}
