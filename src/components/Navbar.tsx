@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { Menu, X } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { LayoutDashboard, LogOut, Menu, Shield, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoLink } from "@/components/Logo";
+import { useAuth } from "@/lib/auth-context";
 
 const links = [
   { to: "/", label: "Home" },
@@ -15,6 +16,14 @@ const links = [
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
+  const { user, profile, loading, isAdmin, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    setOpen(false);
+    await signOut();
+    await navigate({ to: "/login", replace: true });
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/70 backdrop-blur-xl">
@@ -37,12 +46,39 @@ export function Navbar() {
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/login">Log in</Link>
-          </Button>
-          <Button asChild variant="hero" size="sm">
-            <Link to="/signup">Get Started</Link>
-          </Button>
+          {loading ? (
+            <div className="h-8 w-32 animate-pulse rounded-lg bg-muted/40" />
+          ) : user ? (
+            <>
+              {isAdmin && (
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/admin">
+                    <Shield className="mr-2 size-4" />
+                    Admin
+                  </Link>
+                </Button>
+              )}
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/dashboard">
+                  <LayoutDashboard className="mr-2 size-4" />
+                  {profile?.fullName?.split(" ")[0] || "Dashboard"}
+                </Link>
+              </Button>
+              <Button variant="silver" size="sm" onClick={handleSignOut}>
+                <LogOut className="mr-2 size-4" />
+                Sign out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/login">Log in</Link>
+              </Button>
+              <Button asChild variant="hero" size="sm">
+                <Link to="/signup">Get Started</Link>
+              </Button>
+            </>
+          )}
         </div>
 
         <button
@@ -68,17 +104,39 @@ export function Navbar() {
               </Link>
             ))}
           </div>
-          <div className="flex gap-2">
-            <Button asChild variant="silver" size="sm" className="flex-1">
-              <Link to="/login" onClick={() => setOpen(false)}>
-                Log in
-              </Link>
-            </Button>
-            <Button asChild variant="hero" size="sm" className="flex-1">
-              <Link to="/signup" onClick={() => setOpen(false)}>
-                Get Started
-              </Link>
-            </Button>
+          <div className="flex flex-col gap-2">
+            {user ? (
+              <>
+                {isAdmin && (
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/admin" onClick={() => setOpen(false)}>
+                      Admin dashboard
+                    </Link>
+                  </Button>
+                )}
+                <Button asChild variant="hero" size="sm">
+                  <Link to="/dashboard" onClick={() => setOpen(false)}>
+                    Dashboard
+                  </Link>
+                </Button>
+                <Button variant="silver" size="sm" onClick={handleSignOut}>
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <div className="flex gap-2">
+                <Button asChild variant="silver" size="sm" className="flex-1">
+                  <Link to="/login" onClick={() => setOpen(false)}>
+                    Log in
+                  </Link>
+                </Button>
+                <Button asChild variant="hero" size="sm" className="flex-1">
+                  <Link to="/signup" onClick={() => setOpen(false)}>
+                    Get Started
+                  </Link>
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -1,0 +1,100 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const tokenOnly = z.object({ idToken: z.string().min(20) });
+
+const profileInput = z.object({
+  idToken: z.string().min(20),
+  fullName: z.string().trim().max(80).optional(),
+  username: z.string().trim().max(40).optional(),
+  country: z.string().trim().max(60).optional(),
+  photoURL: z.string().trim().url().max(2000).optional(),
+  memoryEnabled: z.boolean().optional(),
+});
+
+function slugUsername(email: string, uid: string) {
+  const base = email.split("@")[0]?.replace(/[^a-z0-9._-]/gi, "").toLowerCase() || "user";
+  return `${base}${uid.slice(0, 4).toLowerCase()}`;
+}
+
+/**
+ * Verifies the caller's Firebase ID token, creates the Firestore user document
+ * on first sign-in and refreshes lastLogin / onlineStatus on every sign-in.
+ */
+export const syncUserProfile = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => profileInput.parse(data))
+  .handler(async ({ data }) => {
+    const admin = await import("./firebase-admin.server");
+    const user = await admin.verifyIdToken(data.idToken);
+    const path = `users/${user.uid}`;
+    const existing = await admin.adminGetDoc(path);
+    const now = new Date();
+
+    if (!existing) {
+      const profile = {
+        uid: user.uid,
+        fullName: data.fullName || user.name || "",
+        username: data.username || slugUsername(user.email ?? "", user.uid),
+        email: user.email ?? "",
+        emailVerified: user.emailVerified,
+        profilePhoto: data.photoURL || user.picture || "",
+        createdAt: now,
+        lastLogin: now,
+        country: data.country || "",
+        subscriptionPlan: "free",
+        onlineStatus: true,
+        role: user.isAdmin ? "admin" : "user",
+        credits: 0,
+        memoryEnabled: false,
+      };
+      await admin.adminSetDoc(path, profile, false);
+      return { ...profile, createdAt: now.toISOString(), lastLogin: now.toISOString() };
+    }
+
+    const patch: Record<string, unknown> = {
+      lastLogin: now,
+      onlineStatus: true,
+      emailVerified: user.emailVerified,
+      email: user.email ?? existing.email ?? "",
+      role: user.isAdmin ? "admin" : (existing.role ?? "user"),
+    };
+    if (data.fullName) patch.fullName = data.fullName;
+    if (data.username) patch.username = data.username;
+    if (data.country) patch.country = data.country;
+    if (data.photoURL) patch.profilePhoto = data.photoURL;
+    await admin.adminSetDoc(path, patch);
+    return { ...existing, ...patch, lastLogin: now.toISOString() };
+  });
+
+export const getMyProfile = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const admin = await import("./firebase-admin.server");
+    const user = await admin.verifyIdToken(data.idToken);
+    const profile = await admin.adminGetDoc(`users/${user.uid}`);
+    return profile ? { ...profile, isAdmin: user.isAdmin } : null;
+  });
+
+export const updateMyProfile = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => profileInput.parse(data))
+  .handler(async ({ data }) => {
+    const admin = await import("./firebase-admin.server");
+    const user = await admin.verifyIdToken(data.idToken);
+    const patch: Record<string, unknown> = { updatedAt: new Date() };
+    if (data.fullName !== undefined) patch.fullName = data.fullName;
+    if (data.username !== undefined) patch.username = data.username;
+    if (data.country !== undefined) patch.country = data.country;
+    if (data.photoURL !== undefined) patch.profilePhoto = data.photoURL;
+    if (data.memoryEnabled !== undefined) patch.memoryEnabled = data.memoryEnabled;
+    await admin.adminSetDoc(`users/${user.uid}`, patch);
+    return { ok: true };
+  });
+
+export const markOffline = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const admin = await import("./firebase-admin.server");
+    const user = await admin.verifyIdToken(data.idToken);
+    await admin.adminSetDoc(`users/${user.uid}`, { onlineStatus: false, lastSeen: new Date() });
+    return { ok: true };
+  });

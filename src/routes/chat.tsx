@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
 import { ChatWindow } from "@/components/chat/ChatWindow";
+import { RequireAuth } from "@/components/RequireAuth";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -23,10 +24,12 @@ export const Route = createFileRoute("/chat")({
 function ChatPage() {
   return (
     <Layout>
-      <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
-        <h1 className="sr-only">Chat with BQ Sqwad AI</h1>
-        <ChatWindow />
-      </div>
+      <RequireAuth>
+        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+          <h1 className="sr-only">Chat with BQ Sqwad AI</h1>
+          <ChatWindow />
+        </div>
+      </RequireAuth>
     </Layout>
   );
 }

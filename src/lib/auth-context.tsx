@@ -1,0 +1,118 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/auth";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functions";
+
+export type UserProfile = {
+  uid: string;
+  fullName?: string;
+  username?: string;
+  email?: string;
+  emailVerified?: boolean;
+  profilePhoto?: string;
+  createdAt?: string;
+  lastLogin?: string;
+  country?: string;
+  subscriptionPlan?: string;
+  onlineStatus?: boolean;
+  role?: string;
+  credits?: number;
+  memoryEnabled?: boolean;
+  isAdmin?: boolean;
+};
+
+type AuthState = {
+  user: User | null;
+  profile: UserProfile | null;
+  loading: boolean;
+  isAdmin: boolean;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const auth = getFirebaseAuth();
+    const unsub = onAuthStateChanged(auth, async (next) => {
+      setUser(next);
+      if (!next) {
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
+      try {
+        const idToken = await next.getIdToken();
+        const synced = (await syncUserProfile({
+          data: {
+            idToken,
+            fullName: next.displayName ?? undefined,
+            photoURL: next.photoURL ?? undefined,
+          },
+        })) as UserProfile;
+        setProfile(synced);
+      } catch (error) {
+        console.error("Failed to sync profile", error);
+      } finally {
+        setLoading(false);
+      }
+    });
+    return unsub;
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    const idToken = await current.getIdToken(true);
+    const fresh = (await getMyProfile({ data: { idToken } })) as UserProfile | null;
+    setProfile(fresh);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    const current = auth.currentUser;
+    if (current) {
+      try {
+        const idToken = await current.getIdToken();
+        await markOffline({ data: { idToken } });
+      } catch {
+        /* non-fatal */
+      }
+    }
+    await fbSignOut(auth);
+    setProfile(null);
+  }, []);
+
+  const value = useMemo<AuthState>(
+    () => ({
+      user,
+      profile,
+      loading,
+      isAdmin: profile?.role === "admin" || profile?.isAdmin === true,
+      refreshProfile,
+      signOut,
+    }),
+    [user, profile, loading, refreshProfile, signOut],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
+  return ctx;
+}
