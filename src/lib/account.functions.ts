@@ -9,6 +9,7 @@ const profileInput = z.object({
   username: z.string().trim().max(40).optional(),
   country: z.string().trim().max(60).optional(),
   photoURL: z.string().trim().url().max(2000).optional(),
+  memoryEnabled: z.boolean().optional(),
 });
 
 function slugUsername(email: string, uid: string) {
@@ -84,6 +85,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.username !== undefined) patch.username = data.username;
     if (data.country !== undefined) patch.country = data.country;
     if (data.photoURL !== undefined) patch.profilePhoto = data.photoURL;
+    if (data.memoryEnabled !== undefined) patch.memoryEnabled = data.memoryEnabled;
     await admin.adminSetDoc(`users/${user.uid}`, patch);
     return { ok: true };
   });
