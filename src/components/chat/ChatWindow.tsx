@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { RotateCcw } from "lucide-react";
+import { Check, MessageSquarePlus, Pencil, Pin, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -18,10 +18,28 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { LogoMark } from "@/components/Logo";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
+import { useAuth } from "@/lib/auth-context";
+import { getFirebaseAuth } from "@/lib/firebase";
+import {
+  deleteMyChat,
+  getMyChat,
+  listMyChats,
+  saveMyChat,
+  updateMyChat,
+} from "@/lib/chat.functions";
 
-const STORAGE_KEY = "bq-sqwad-ai-conversation";
+type ChatSummary = {
+  id: string;
+  title: string;
+  preview: string;
+  createdAt: string;
+  updatedAt: string;
+  pinned: boolean;
+  archived: boolean;
+};
 
 const SUGGESTIONS = [
   "How old are you today?",
@@ -30,54 +48,94 @@ const SUGGESTIONS = [
   "Translate 'good morning' to Japanese",
 ];
 
-function loadMessages(): UIMessage[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as UIMessage[]) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+const newChatId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+async function idToken(): Promise<string> {
+  const current = getFirebaseAuth().currentUser;
+  if (!current) throw new Error("You are signed out.");
+  return current.getIdToken();
 }
 
 export function ChatWindow() {
-  const [initial] = useState<UIMessage[]>(() => loadMessages());
-  const [sessionKey, setSessionKey] = useState(0);
+  const { profile } = useAuth();
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [chatId, setChatId] = useState(() => newChatId());
+  const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
   const [aiAge, setAiAge] = useState("");
   const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(true);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const savedRef = useRef<string>("");
 
   useEffect(() => {
-    setAiAge(formatAiAge(getAiBirthday()));
+    setAiAge(
+      formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)),
+    );
+  }, [profile?.createdAt]);
+
+  const refreshChats = useCallback(async () => {
+    try {
+      const token = await idToken();
+      const { chats: list } = await listMyChats({ data: { idToken: token } });
+      setChats(list as ChatSummary[]);
+    } catch {
+      /* history is optional; chatting still works */
+    } finally {
+      setHistoryLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshChats();
+  }, [refreshChats]);
 
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
-        body: () => ({ aiAge }),
+        body: async () => ({
+          aiAge,
+          chatId,
+          userName: profile?.fullName ?? "",
+          idToken: await idToken().catch(() => ""),
+        }),
       }),
-    [aiAge],
+    [aiAge, chatId, profile?.fullName],
   );
 
-  const { messages, sendMessage, status, setMessages } = useChat({
-    id: `bq-chat-${sessionKey}`,
-    messages: sessionKey === 0 ? initial : [],
+  const { messages, sendMessage, status, stop } = useChat({
+    id: chatId,
+    messages: initialMessages,
     transport,
     onError: (error) => toast.error(error.message || "Something went wrong. Please try again."),
+    onFinish: () => void refreshChats(),
   });
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
-  }, [messages]);
-
-  useEffect(() => {
-    textareaRef.current?.focus();
-  }, [sessionKey, status]);
-
   const isBusy = status === "submitted" || status === "streaming";
+
+  useEffect(() => {
+    if (!isBusy) textareaRef.current?.focus();
+  }, [chatId, isBusy]);
+
+  // Safety net: persist locally-known messages if the server-side save is unavailable.
+  useEffect(() => {
+    if (isBusy || messages.length === 0) return;
+    const snapshot = JSON.stringify(messages);
+    if (savedRef.current === snapshot) return;
+    savedRef.current = snapshot;
+    void (async () => {
+      try {
+        const token = await idToken();
+        await saveMyChat({ data: { idToken: token, chatId, messagesJson: snapshot } });
+        await refreshChats();
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [messages, isBusy, chatId, refreshChats]);
 
   const submit = useCallback(
     (text: string) => {
@@ -90,94 +148,274 @@ export function ChatWindow() {
     [isBusy, sendMessage],
   );
 
-  const newChat = () => {
-    setMessages([]);
-    if (typeof window !== "undefined") window.localStorage.removeItem(STORAGE_KEY);
-    setSessionKey((k) => k + 1);
+  const startNewChat = () => {
+    savedRef.current = "";
+    setInitialMessages([]);
+    setChatId(newChatId());
+    setInput("");
   };
 
-  return (
-    <div className="panel flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden p-0">
-      <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
-        <LogoMark size="sm" />
-        <div className="flex-1">
-          <p className="text-sm font-semibold">BQ Sqwad AI</p>
-          <p className="text-xs text-muted-foreground">
-            {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={newChat} disabled={isBusy}>
-          <RotateCcw className="mr-2 size-4" />
-          New chat
-        </Button>
-      </header>
+  const openChat = async (id: string) => {
+    if (id === chatId) return;
+    try {
+      const token = await idToken();
+      const { chat } = await getMyChat({ data: { idToken: token, chatId: id } });
+      const loaded = chat ? (JSON.parse(chat.messagesJson) as UIMessage[]) : [];
+      savedRef.current = JSON.stringify(loaded);
+      setInitialMessages(Array.isArray(loaded) ? loaded : []);
+      setChatId(id);
+    } catch {
+      toast.error("Could not open that conversation.");
+    }
+  };
 
-      <Conversation className="flex-1">
-        <ConversationContent className="mx-auto w-full max-w-3xl">
-          {messages.length === 0 ? (
-            <ConversationEmptyState
-              icon={<LogoMark size="md" className="animate-float" />}
-              title="Start chatting with your AI"
-              description="Ask anything — study help, writing, code, planning or translation."
+  const removeChat = async (id: string) => {
+    try {
+      const token = await idToken();
+      await deleteMyChat({ data: { idToken: token, chatId: id } });
+      setChats((prev) => prev.filter((c) => c.id !== id));
+      if (id === chatId) startNewChat();
+      toast.success("Conversation deleted.");
+    } catch {
+      toast.error("Could not delete that conversation.");
+    }
+  };
+
+  const togglePin = async (chat: ChatSummary) => {
+    try {
+      const token = await idToken();
+      await updateMyChat({ data: { idToken: token, chatId: chat.id, pinned: !chat.pinned } });
+      await refreshChats();
+    } catch {
+      toast.error("Could not update that conversation.");
+    }
+  };
+
+  const commitRename = async (id: string) => {
+    const title = renameValue.trim();
+    setRenaming(null);
+    if (!title) return;
+    try {
+      const token = await idToken();
+      await updateMyChat({ data: { idToken: token, chatId: id, title } });
+      await refreshChats();
+    } catch {
+      toast.error("Could not rename that conversation.");
+    }
+  };
+
+  const visibleChats = chats.filter((c) => {
+    if (c.archived) return false;
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return c.title.toLowerCase().includes(q) || c.preview.toLowerCase().includes(q);
+  });
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
+      <aside className="panel hidden max-h-[calc(100vh-11rem)] flex-col overflow-hidden p-0 lg:flex">
+        <div className="space-y-3 border-b border-border/60 p-3">
+          <Button variant="hero" className="w-full" onClick={startNewChat}>
+            <MessageSquarePlus className="mr-2 size-4" />
+            New chat
+          </Button>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search chats"
+              className="pl-9"
+              aria-label="Search conversations"
+            />
+          </div>
+        </div>
+        <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {historyLoading && (
+            <p className="px-2 py-3 text-xs text-muted-foreground">Loading history...</p>
+          )}
+          {!historyLoading && visibleChats.length === 0 && (
+            <p className="px-2 py-3 text-xs text-muted-foreground">No saved conversations yet.</p>
+          )}
+          {visibleChats.map((chat) => (
+            <div
+              key={chat.id}
+              className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
+                chat.id === chatId ? "bg-neon/10 text-foreground" : "hover:bg-secondary/60"
+              }`}
             >
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => (
+              {renaming === chat.id ? (
+                <>
+                  <Input
+                    autoFocus
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void commitRename(chat.id);
+                      if (e.key === "Escape") setRenaming(null);
+                    }}
+                    className="h-8 text-xs"
+                    aria-label="Conversation title"
+                  />
                   <button
-                    key={s}
                     type="button"
-                    onClick={() => submit(s)}
-                    className="rounded-full border border-neon/30 bg-neon/5 px-4 py-2 text-xs text-silver transition-colors hover:bg-neon/15"
+                    aria-label="Save title"
+                    className="p-1 text-neon"
+                    onClick={() => void commitRename(chat.id)}
                   >
-                    {s}
+                    <Check className="size-4" />
                   </button>
-                ))}
-              </div>
-            </ConversationEmptyState>
-          ) : (
-            messages.map((message) => (
-              <Message key={message.id} from={message.role}>
+                  <button
+                    type="button"
+                    aria-label="Cancel rename"
+                    className="p-1 text-muted-foreground"
+                    onClick={() => setRenaming(null)}
+                  >
+                    <X className="size-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void openChat(chat.id)}
+                    className="flex-1 truncate text-left text-xs"
+                    title={chat.title}
+                  >
+                    {chat.pinned && <Pin className="mr-1 inline size-3 text-neon" />}
+                    {chat.title}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={chat.pinned ? "Unpin conversation" : "Pin conversation"}
+                    className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-neon group-hover:opacity-100"
+                    onClick={() => void togglePin(chat)}
+                  >
+                    <Pin className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Rename conversation"
+                    className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-neon group-hover:opacity-100"
+                    onClick={() => {
+                      setRenaming(chat.id);
+                      setRenameValue(chat.title);
+                    }}
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Delete conversation"
+                    className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                    onClick={() => void removeChat(chat.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      <div className="panel flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden p-0">
+        <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
+          <LogoMark size="sm" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold">BQ Sqwad AI</p>
+            <p className="text-xs text-muted-foreground">
+              {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={startNewChat}
+            disabled={isBusy}
+            className="lg:hidden"
+          >
+            <MessageSquarePlus className="mr-2 size-4" />
+            New
+          </Button>
+        </header>
+
+        <Conversation className="flex-1">
+          <ConversationContent className="mx-auto w-full max-w-3xl">
+            {messages.length === 0 ? (
+              <ConversationEmptyState
+                icon={<LogoMark size="md" className="animate-float" />}
+                title={
+                  profile?.fullName
+                    ? `Hello ${profile.fullName.split(" ")[0]} 👋`
+                    : "Start chatting with your AI"
+                }
+                description="Ask anything — study help, writing, code, planning or translation."
+              >
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => submit(s)}
+                      className="rounded-full border border-neon/30 bg-neon/5 px-4 py-2 text-xs text-silver transition-colors hover:bg-neon/15"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </ConversationEmptyState>
+            ) : (
+              messages.map((message) => (
+                <Message key={message.id} from={message.role}>
+                  <MessageContent>
+                    {message.parts.map((part, i) =>
+                      part.type === "text" ? (
+                        <MessageResponse key={i}>{part.text}</MessageResponse>
+                      ) : null,
+                    )}
+                  </MessageContent>
+                </Message>
+              ))
+            )}
+            {status === "submitted" && (
+              <Message from="assistant">
                 <MessageContent>
-                  {message.parts.map((part, i) =>
-                    part.type === "text" ? (
-                      <MessageResponse key={i}>{part.text}</MessageResponse>
-                    ) : null,
-                  )}
+                  <Shimmer>Thinking...</Shimmer>
                 </MessageContent>
               </Message>
-            ))
-          )}
-          {status === "submitted" && (
-            <Message from="assistant">
-              <MessageContent>
-                <Shimmer>Thinking...</Shimmer>
-              </MessageContent>
-            </Message>
-          )}
-        </ConversationContent>
-        <ConversationScrollButton />
-      </Conversation>
+            )}
+          </ConversationContent>
+          <ConversationScrollButton />
+        </Conversation>
 
-      <div className="border-t border-border/60 p-3">
-        <PromptInput
-          className="mx-auto w-full max-w-3xl"
-          onSubmit={(_, event) => {
-            event.preventDefault();
-            submit(input);
-          }}
-        >
-          <PromptInputTextarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Message BQ Sqwad AI..."
-          />
-          <PromptInputFooter className="justify-end">
-            <PromptInputSubmit status={status} disabled={!input.trim() && !isBusy} />
-          </PromptInputFooter>
-        </PromptInput>
-        <p className="mt-2 text-center text-[11px] text-muted-foreground">
-          Voice, live camera and navigation are coming to chat soon.
-        </p>
+        <div className="border-t border-border/60 p-3">
+          <PromptInput
+            className="mx-auto w-full max-w-3xl"
+            onSubmit={(_, event) => {
+              event.preventDefault();
+              submit(input);
+            }}
+          >
+            <PromptInputTextarea
+              ref={textareaRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Message BQ Sqwad AI..."
+            />
+            <PromptInputFooter className="justify-end">
+              <PromptInputSubmit
+                status={status}
+                onClick={isBusy ? () => void stop() : undefined}
+                disabled={!input.trim() && !isBusy}
+              />
+            </PromptInputFooter>
+          </PromptInput>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            Conversations are saved to your account. Voice, live camera and navigation are coming
+            soon.
+          </p>
+        </div>
       </div>
     </div>
   );

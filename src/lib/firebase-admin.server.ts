@@ -12,11 +12,35 @@ type ServiceAccount = {
 function serviceAccount(): ServiceAccount {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured");
-  const parsed = JSON.parse(raw) as ServiceAccount;
+  const parsed = parseServiceAccount(raw);
   if (!parsed.client_email || !parsed.private_key) {
     throw new Error("Service account JSON is missing client_email or private_key");
   }
   return parsed;
+}
+
+/**
+ * Tolerant parser: some clipboard/secret flows strip the outer braces or add
+ * stray wrapping characters. Repair the common cases instead of failing.
+ */
+function parseServiceAccount(raw: string): ServiceAccount {
+  const trimmed = raw.trim();
+  const candidates = [
+    trimmed,
+    `{${trimmed}`,
+    `${trimmed}}`,
+    `{${trimmed}}`,
+    trimmed.replace(/^['"`]|['"`]$/g, ""),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as ServiceAccount;
+      if (parsed && typeof parsed === "object" && parsed.private_key) return parsed;
+    } catch {
+      /* try next shape */
+    }
+  }
+  throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON");
 }
 
 /* -------------------------------------------------------------------------- */
@@ -24,7 +48,9 @@ function serviceAccount(): ServiceAccount {
 /* -------------------------------------------------------------------------- */
 
 const JWKS = createRemoteJWKSet(
-  new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
+  new URL(
+    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+  ),
 );
 
 export type VerifiedUser = {
@@ -157,9 +183,7 @@ async function fsFetch(path: string, init: RequestInit = {}) {
 }
 
 /** Read a single document. Returns null when it does not exist. */
-export async function adminGetDoc(
-  docPath: string,
-): Promise<Record<string, Json> | null> {
+export async function adminGetDoc(docPath: string): Promise<Record<string, Json> | null> {
   const res = await fsFetch(`/${docPath}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Firestore read failed (${res.status}): ${await res.text()}`);
@@ -199,7 +223,9 @@ export async function adminQuery(query: Json): Promise<Array<Record<string, Json
     body: JSON.stringify({ structuredQuery: query }),
   });
   if (!res.ok) throw new Error(`Firestore query failed (${res.status}): ${await res.text()}`);
-  const rows = (await res.json()) as Array<{ document?: { name: string; fields?: Record<string, Json> } }>;
+  const rows = (await res.json()) as Array<{
+    document?: { name: string; fields?: Record<string, Json> };
+  }>;
   return rows
     .filter((r) => r.document)
     .map((r) => ({
