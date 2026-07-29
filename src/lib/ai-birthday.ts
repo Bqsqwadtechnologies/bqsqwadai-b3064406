@@ -1,6 +1,7 @@
 const KEY = "bq-sqwad-ai-birthday";
 
-export function getAiBirthday(): Date {
+export function getAiBirthday(accountCreatedAt?: Date): Date {
+  if (accountCreatedAt && !Number.isNaN(accountCreatedAt.getTime())) return accountCreatedAt;
   if (typeof window === "undefined") return new Date();
   const stored = window.localStorage.getItem(KEY);
   if (stored) {
