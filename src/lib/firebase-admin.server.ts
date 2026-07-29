@@ -12,11 +12,35 @@ type ServiceAccount = {
 function serviceAccount(): ServiceAccount {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured");
-  const parsed = JSON.parse(raw) as ServiceAccount;
+  const parsed = parseServiceAccount(raw);
   if (!parsed.client_email || !parsed.private_key) {
     throw new Error("Service account JSON is missing client_email or private_key");
   }
   return parsed;
+}
+
+/**
+ * Tolerant parser: some clipboard/secret flows strip the outer braces or add
+ * stray wrapping characters. Repair the common cases instead of failing.
+ */
+function parseServiceAccount(raw: string): ServiceAccount {
+  const trimmed = raw.trim();
+  const candidates = [
+    trimmed,
+    `{${trimmed}`,
+    `${trimmed}}`,
+    `{${trimmed}}`,
+    trimmed.replace(/^['"`]|['"`]$/g, ""),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as ServiceAccount;
+      if (parsed && typeof parsed === "object" && parsed.private_key) return parsed;
+    } catch {
+      /* try next shape */
+    }
+  }
+  throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON");
 }
 
 /* -------------------------------------------------------------------------- */
