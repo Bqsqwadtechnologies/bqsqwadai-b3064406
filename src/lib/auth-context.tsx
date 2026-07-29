@@ -66,6 +66,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(synced);
       } catch (error) {
         console.error("Failed to sync profile", error);
+        // Never leave the app on an infinite loader: fall back to the auth user.
+        setProfile({
+          uid: next.uid,
+          fullName: next.displayName ?? undefined,
+          email: next.email ?? undefined,
+          emailVerified: next.emailVerified,
+          profilePhoto: next.photoURL ?? undefined,
+          createdAt: next.metadata.creationTime
+            ? new Date(next.metadata.creationTime).toISOString()
+            : new Date().toISOString(),
+          subscriptionPlan: "free",
+          credits: 0,
+        });
       } finally {
         setLoading(false);
       }
