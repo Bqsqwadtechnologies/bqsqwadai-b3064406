@@ -17,7 +17,7 @@ export type ChatSummary = {
 };
 
 export type ChatRecord = ChatSummary & {
-  messages: unknown[];
+  messagesJson: string;
 };
 
 const COLLECTION = "chats";
@@ -73,13 +73,8 @@ export async function listChatsForUser(uid: string): Promise<ChatSummary[]> {
 export async function readChat(uid: string, chatId: string): Promise<ChatRecord | null> {
   const row = await adminGetDoc(`${COLLECTION}/${chatId}`);
   if (!row || row.uid !== uid) return null;
-  let messages: unknown[] = [];
-  try {
-    messages = row.messages ? (JSON.parse(row.messages as string) as unknown[]) : [];
-  } catch {
-    messages = [];
-  }
-  return { ...toSummary(chatId, row), messages: Array.isArray(messages) ? messages : [] };
+  const messagesJson = typeof row.messages === "string" ? row.messages : "[]";
+  return { ...toSummary(chatId, row), messagesJson };
 }
 
 function firstText(messages: unknown[]): string {
