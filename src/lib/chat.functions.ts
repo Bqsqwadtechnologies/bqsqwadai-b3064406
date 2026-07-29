@@ -24,16 +24,26 @@ export const getMyChat = createServerFn({ method: "POST" })
   });
 
 export const saveMyChat = createServerFn({ method: "POST" })
-  .inputValidator((input: { idToken: string; chatId: string; messagesJson: string; title?: string }) => input)
+  .inputValidator(
+    (input: { idToken: string; chatId: string; messagesJson: string; title?: string }) => input,
+  )
   .handler(async ({ data }) => {
     const uid = await requireUid(data.idToken);
     const parsed = JSON.parse(data.messagesJson) as unknown[];
-    return { chat: await writeChat(uid, data.chatId, Array.isArray(parsed) ? parsed : [], data.title) };
+    return {
+      chat: await writeChat(uid, data.chatId, Array.isArray(parsed) ? parsed : [], data.title),
+    };
   });
 
 export const updateMyChat = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { idToken: string; chatId: string; title?: string; pinned?: boolean; archived?: boolean }) => input,
+    (input: {
+      idToken: string;
+      chatId: string;
+      title?: string;
+      pinned?: boolean;
+      archived?: boolean;
+    }) => input,
   )
   .handler(async ({ data }) => {
     const uid = await requireUid(data.idToken);

@@ -42,9 +42,13 @@ export const Route = createFileRoute("/api/chat")({
           context.push(`AI age context: today you are ${aiAge}.`);
         }
         if (typeof userName === "string" && userName.trim().length > 0) {
-          context.push(`The user's name is ${userName.trim()}. Use it naturally, not in every message.`);
+          context.push(
+            `The user's name is ${userName.trim()}. Use it naturally, not in every message.`,
+          );
         }
-        const system = context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT;
+        const system = context.length
+          ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}`
+          : BQ_SYSTEM_PROMPT;
 
         let result: ReturnType<typeof streamText>;
         try {

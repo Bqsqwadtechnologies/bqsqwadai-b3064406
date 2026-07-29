@@ -71,7 +71,9 @@ export function ChatWindow() {
   const savedRef = useRef<string>("");
 
   useEffect(() => {
-    setAiAge(formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)));
+    setAiAge(
+      formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)),
+    );
   }, [profile?.createdAt]);
 
   const refreshChats = useCallback(async () => {
@@ -229,7 +231,9 @@ export function ChatWindow() {
           </div>
         </div>
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
-          {historyLoading && <p className="px-2 py-3 text-xs text-muted-foreground">Loading history...</p>}
+          {historyLoading && (
+            <p className="px-2 py-3 text-xs text-muted-foreground">Loading history...</p>
+          )}
           {!historyLoading && visibleChats.length === 0 && (
             <p className="px-2 py-3 text-xs text-muted-foreground">No saved conversations yet.</p>
           )}
@@ -324,7 +328,13 @@ export function ChatWindow() {
               {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={startNewChat} disabled={isBusy} className="lg:hidden">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={startNewChat}
+            disabled={isBusy}
+            className="lg:hidden"
+          >
             <MessageSquarePlus className="mr-2 size-4" />
             New
           </Button>
@@ -335,7 +345,11 @@ export function ChatWindow() {
             {messages.length === 0 ? (
               <ConversationEmptyState
                 icon={<LogoMark size="md" className="animate-float" />}
-                title={profile?.fullName ? `Hello ${profile.fullName.split(" ")[0]} 👋` : "Start chatting with your AI"}
+                title={
+                  profile?.fullName
+                    ? `Hello ${profile.fullName.split(" ")[0]} 👋`
+                    : "Start chatting with your AI"
+                }
                 description="Ask anything — study help, writing, code, planning or translation."
               >
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -356,7 +370,9 @@ export function ChatWindow() {
                 <Message key={message.id} from={message.role}>
                   <MessageContent>
                     {message.parts.map((part, i) =>
-                      part.type === "text" ? <MessageResponse key={i}>{part.text}</MessageResponse> : null,
+                      part.type === "text" ? (
+                        <MessageResponse key={i}>{part.text}</MessageResponse>
+                      ) : null,
                     )}
                   </MessageContent>
                 </Message>
@@ -396,7 +412,8 @@ export function ChatWindow() {
             </PromptInputFooter>
           </PromptInput>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Conversations are saved to your account. Voice, live camera and navigation are coming soon.
+            Conversations are saved to your account. Voice, live camera and navigation are coming
+            soon.
           </p>
         </div>
       </div>
