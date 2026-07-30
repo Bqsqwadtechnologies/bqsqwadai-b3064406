@@ -438,8 +438,9 @@ export function ChatWindow() {
                         }
                         return (
                           <Shimmer key={i}>
-                            Searching the web
-                            {toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""}...
+                            {`Searching the web${
+                              toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""
+                            }...`}
                           </Shimmer>
                         );
                       }
