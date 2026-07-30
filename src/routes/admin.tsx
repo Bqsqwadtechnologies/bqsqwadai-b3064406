@@ -188,6 +188,192 @@ function AdminDashboard() {
           ))}
         </div>
 
+        <h2 className="mt-12 mb-4 text-lg font-semibold">AI usage analytics</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {activityCards.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="panel p-6">
+              <Icon className="mb-3 size-5 text-neon" />
+              <p className="font-display text-2xl font-bold">{value}</p>
+              <p className="mt-1 text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 grid gap-4 lg:grid-cols-3">
+          <div className="panel p-6 lg:col-span-2">
+            <h3 className="mb-4 text-sm font-semibold">Requests per day (last 14 days)</h3>
+            {(analytics?.usageByDay ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No AI usage recorded yet.</p>
+            ) : (
+              <div className="flex h-40 items-end gap-2">
+                {analytics!.usageByDay.map((d) => (
+                  <div key={d.day} className="flex flex-1 flex-col items-center gap-2">
+                    <div
+                      className="w-full rounded-t bg-neon/60"
+                      style={{ height: `${Math.max(4, (d.requests / maxDay) * 100)}%` }}
+                      title={`${d.requests} requests · ${d.tokens} tokens`}
+                    />
+                    <span className="text-[10px] text-muted-foreground">{d.day.slice(5)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="panel p-6">
+            <h3 className="mb-4 text-sm font-semibold">Token usage</h3>
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Input tokens</dt>
+                <dd>{analytics?.tokens.input ?? 0}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Output tokens</dt>
+                <dd>{analytics?.tokens.output ?? 0}</dd>
+              </div>
+              <div className="flex justify-between font-medium">
+                <dt>Total</dt>
+                <dd>{analytics?.tokens.total ?? 0}</dd>
+              </div>
+            </dl>
+            <h3 className="mt-6 mb-2 text-sm font-semibold">By feature</h3>
+            {(analytics?.byFeature ?? []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">No feature usage yet.</p>
+            ) : (
+              <ul className="space-y-1 text-xs">
+                {analytics!.byFeature.map((f) => (
+                  <li key={f.feature} className="flex justify-between">
+                    <span className="capitalize">{f.feature}</span>
+                    <span className="text-muted-foreground">
+                      {f.requests} req · {f.tokens} tok
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <h2 className="mt-12 mb-4 text-lg font-semibold">Revenue</h2>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="panel p-6">
+            <DollarSign className="mb-3 size-5 text-neon" />
+            <p className="font-display text-2xl font-bold">
+              {analytics?.revenue.currency ?? "USD"} {(analytics?.revenue.total ?? 0).toFixed(2)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground uppercase">Lifetime revenue</p>
+          </div>
+          <div className="panel p-6">
+            <DollarSign className="mb-3 size-5 text-neon" />
+            <p className="font-display text-2xl font-bold">
+              {analytics?.revenue.currency ?? "USD"} {(analytics?.revenue.last30d ?? 0).toFixed(2)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground uppercase">Last 30 days</p>
+          </div>
+          <div className="panel p-6">
+            <BarChart3 className="mb-3 size-5 text-neon" />
+            <p className="font-display text-2xl font-bold">
+              {analytics?.revenue.transactions ?? 0}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground uppercase">Transactions</p>
+          </div>
+        </div>
+        {(analytics?.revenue.recent ?? []).length > 0 && (
+          <ul className="panel mt-4 divide-y divide-border/40 p-0 text-sm">
+            {analytics!.revenue.recent.map((p) => (
+              <li key={p.id} className="flex items-center justify-between px-4 py-3">
+                <span>{p.email || p.uid}</span>
+                <span className="text-xs text-muted-foreground">{p.kind}</span>
+                <span className="font-medium">
+                  {p.currency} {p.amount.toFixed(2)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <h2 className="mt-12 mb-4 text-lg font-semibold">Broadcast announcement</h2>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <form className="panel space-y-3 p-6" onSubmit={announce}>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Announcement title"
+              aria-label="Announcement title"
+              maxLength={120}
+              required
+            />
+            <Textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Message shown to every user at the top of the app"
+              aria-label="Announcement message"
+              maxLength={1000}
+              required
+            />
+            <Button type="submit" variant="hero" size="sm">
+              <Megaphone className="mr-2 size-4" />
+              Broadcast
+            </Button>
+          </form>
+          <div className="panel p-6">
+            <h3 className="mb-3 text-sm font-semibold">Published announcements</h3>
+            {(analytics?.announcements ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing published yet.</p>
+            ) : (
+              <ul className="space-y-3">
+                {analytics!.announcements.map((a) => (
+                  <li key={a.id} className="flex items-start gap-3 text-sm">
+                    <div className="flex-1">
+                      <p className="font-medium">{a.title}</p>
+                      <p className="text-xs text-muted-foreground">{a.body}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        manageAnnouncement(a.id, a.active ? "deactivate" : "activate")
+                      }
+                    >
+                      {a.active ? "Hide" : "Show"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="Delete announcement"
+                      onClick={() => manageAnnouncement(a.id, "delete")}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <h2 className="mt-12 mb-4 text-lg font-semibold">Error logs</h2>
+        <div className="panel p-0">
+          {(analytics?.errors ?? []).length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              No errors recorded. 🎉
+            </p>
+          ) : (
+            <ul className="divide-y divide-border/40 text-sm">
+              {analytics!.errors.map((e) => (
+                <li key={e.id} className="flex items-start gap-3 px-4 py-3">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">{e.message}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {e.source} · {e.uid} · {e.createdAt}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <h2 className="mt-12 mb-4 text-lg font-semibold">User management</h2>
         <div className="panel overflow-x-auto p-0">
           <table className="w-full min-w-[720px] text-left text-sm">
