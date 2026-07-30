@@ -423,11 +423,28 @@ export function ChatWindow() {
               messages.map((message) => (
                 <Message key={message.id} from={message.role}>
                   <MessageContent>
-                    {message.parts.map((part, i) =>
-                      part.type === "text" ? (
-                        <MessageResponse key={i}>{part.text}</MessageResponse>
-                      ) : null,
-                    )}
+                    {message.parts.map((part, i) => {
+                      if (part.type === "text") {
+                        return <MessageResponse key={i}>{part.text}</MessageResponse>;
+                      }
+                      if (part.type === "tool-webSearch") {
+                        const toolPart = part as unknown as {
+                          state?: string;
+                          input?: { query?: string };
+                          output?: WebSearchOutput;
+                        };
+                        if (toolPart.state === "output-available" && toolPart.output) {
+                          return <SearchSources key={i} output={toolPart.output} />;
+                        }
+                        return (
+                          <Shimmer key={i}>
+                            Searching the web
+                            {toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""}...
+                          </Shimmer>
+                        );
+                      }
+                      return null;
+                    })}
                   </MessageContent>
                 </Message>
               ))
@@ -455,9 +472,22 @@ export function ChatWindow() {
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message BQ Sqwad AI..."
+              placeholder={
+                webSearch ? "Ask anything — I'll search the web..." : "Message BQ Sqwad AI..."
+              }
             />
-            <PromptInputFooter className="justify-end">
+            <PromptInputFooter className="justify-between">
+              <PromptInputTools>
+                <PromptInputButton
+                  variant={webSearch ? "default" : "ghost"}
+                  onClick={() => setWebSearch((v) => !v)}
+                  aria-pressed={webSearch}
+                  aria-label="Toggle web search mode"
+                >
+                  <Globe className="size-4" />
+                  <span>{webSearch ? "Web search on" : "Search web"}</span>
+                </PromptInputButton>
+              </PromptInputTools>
               <PromptInputSubmit
                 status={status}
                 onClick={isBusy ? () => void stop() : undefined}
@@ -466,8 +496,10 @@ export function ChatWindow() {
             </PromptInputFooter>
           </PromptInput>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Conversations are saved to your account. Voice, live camera and navigation are coming
-            soon.
+            {webSearch
+              ? "Web search is on — answers will cite live sources."
+              : "Answers come from AI knowledge. Turn on web search for live results."}{" "}
+            Conversations are saved to your account.
           </p>
         </div>
       </div>
