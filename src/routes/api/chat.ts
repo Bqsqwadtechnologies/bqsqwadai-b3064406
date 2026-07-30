@@ -80,12 +80,14 @@ export const Route = createFileRoute("/api/chat")({
             execute: async ({ query }: { query: string }) => {
               const { searchWeb } = await import("@/lib/search.server");
               try {
-                const results = await searchWeb(query, 5);
-                return { query, results };
+                const { results, provider, limited } = await searchWeb(query, 5);
+                return { query, results, provider, limited };
               } catch (error) {
                 return {
                   query,
                   results: [],
+                  provider: "unavailable",
+                  limited: true,
                   error: error instanceof Error ? error.message : "Search failed",
                 };
               }
