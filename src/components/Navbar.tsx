@@ -8,10 +8,10 @@ import { useAuth } from "@/lib/auth-context";
 const links = [
   { to: "/", label: "Home" },
   { to: "/chat", label: "AI Chat" },
+  { to: "/camera", label: "Live Camera" },
   { to: "/about", label: "About" },
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
-  { to: "/contact", label: "Contact" },
 ] as const;
 
 export function Navbar() {
