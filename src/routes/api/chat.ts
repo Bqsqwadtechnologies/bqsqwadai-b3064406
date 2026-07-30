@@ -70,37 +70,37 @@ export const Route = createFileRoute("/api/chat")({
           ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}`
           : BQ_SYSTEM_PROMPT;
 
-        let result: ReturnType<typeof streamText>;
+        const searchTools = {
+          webSearch: tool({
+            description:
+              "Search the live web and return ranked results with titles, URLs and snippets.",
+            inputSchema: z.object({
+              query: z.string().min(2).describe("The search query"),
+            }),
+            execute: async ({ query }: { query: string }) => {
+              const { searchWeb } = await import("@/lib/search.server");
+              try {
+                const results = await searchWeb(query, 5);
+                return { query, results };
+              } catch (error) {
+                return {
+                  query,
+                  results: [],
+                  error: error instanceof Error ? error.message : "Search failed",
+                };
+              }
+            },
+          }),
+        };
+
+        let result: ReturnType<typeof streamText<typeof searchTools>>;
         try {
           result = streamText({
             model: gateway(MODEL_ID),
             system,
             messages: await convertToModelMessages(messages as UIMessage[]),
             stopWhen: stepCountIs(6),
-            tools: searchEnabled
-              ? {
-                  webSearch: tool({
-                    description:
-                      "Search the live web and return ranked results with titles, URLs and snippets.",
-                    inputSchema: z.object({
-                      query: z.string().min(2).describe("The search query"),
-                    }),
-                    execute: async ({ query }) => {
-                      const { searchWeb } = await import("@/lib/search.server");
-                      try {
-                        const results = await searchWeb(query, 5);
-                        return { query, results };
-                      } catch (error) {
-                        return {
-                          query,
-                          results: [],
-                          error: error instanceof Error ? error.message : "Search failed",
-                        };
-                      }
-                    },
-                  }),
-                }
-              : undefined,
+            tools: searchEnabled ? searchTools : ({} as typeof searchTools),
           });
         } catch (error) {
           const message = error instanceof Error ? error.message : "The AI could not respond.";
