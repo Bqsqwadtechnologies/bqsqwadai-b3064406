@@ -65,6 +65,8 @@ const newChatId = () => `c_${Date.now().toString(36)}_${Math.random().toString(3
 type WebSearchOutput = {
   query?: string;
   results?: Array<{ title: string; url: string; snippet: string }>;
+  provider?: string;
+  limited?: boolean;
   error?: string;
 };
 
@@ -75,6 +77,9 @@ function SearchSources({ output }: { output: WebSearchOutput }) {
       <p className="mb-2 flex items-center gap-2 font-medium text-neon">
         <Globe className="size-3.5" />
         Live web search{output.query ? `: "${output.query}"` : ""}
+        {output.provider ? (
+          <span className="text-muted-foreground">· {output.provider}</span>
+        ) : null}
       </p>
       {results.length === 0 ? (
         <p className="text-muted-foreground">
