@@ -1,0 +1,103 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const VISION_MODEL = "google/gemini-3.6-flash";
+
+const frameInput = z.object({
+  idToken: z.string().min(20),
+  imageDataUrl: z
+    .string()
+    .startsWith("data:image/")
+    .max(8_000_000, "Frame is too large. Try again."),
+  question: z.string().trim().max(500).optional(),
+  mode: z.enum(["describe", "read", "identify", "navigate", "ask"]).default("describe"),
+});
+
+const PROMPTS: Record<string, string> = {
+  describe:
+    "Describe what you can see right now in 2-3 short, warm sentences. Mention people, objects and the setting.",
+  read: "Read out any text visible in this image, exactly as written. If there is no text, say so.",
+  identify:
+    "Identify the main object or subject in this image and give 2-3 useful facts about it, briefly.",
+  navigate:
+    "Act as a walking guide. Describe the path ahead, any obstacles, steps, doors or hazards, and give one short safety tip.",
+  ask: "Answer the user's question about this image, briefly and helpfully.",
+};
+
+export const analyzeCameraFrame = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => frameInput.parse(data))
+  .handler(async ({ data }) => {
+    const key = process.env.LOVABLE_API_KEY;
+    if (!key) throw new Error("AI vision is not configured.");
+
+    const { requireUid } = await import("@/lib/chat.server");
+    const uid = await requireUid(data.idToken);
+
+    const { adminGetDoc, adminSetDoc } = await import("@/lib/firebase-admin.server");
+    const profile = await adminGetDoc(`users/${uid}`);
+    if (profile?.suspended === true) throw new Error("Your account is suspended.");
+
+    const plan = String(profile?.subscriptionPlan ?? "free");
+    const credits = Number(profile?.credits) || 0;
+    const isPremium = plan !== "free";
+    if (!isPremium && credits < 1) {
+      throw new Error(
+        "You are out of credits. Live Camera costs 1 credit per look — upgrade or top up to continue.",
+      );
+    }
+
+    const { generateText } = await import("ai");
+    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } = await import(
+      "@/lib/ai-gateway.server"
+    );
+    const gateway = createLovableAiGatewayProvider(key);
+
+    const instruction =
+      data.mode === "ask" && data.question
+        ? data.question
+        : `${PROMPTS[data.mode]}${data.question ? `\n\nUser question: ${data.question}` : ""}`;
+
+    let text: string;
+    let inputTokens = 0;
+    let outputTokens = 0;
+    try {
+      const response = await generateText({
+        model: gateway(VISION_MODEL),
+        system: `${BQ_SYSTEM_PROMPT}\n\nYou are currently seeing through the user's live camera. Keep answers short and spoken-friendly (under 70 words) because they may be read aloud.`,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: instruction },
+              { type: "image", image: new URL(data.imageDataUrl) },
+            ],
+          },
+        ],
+      });
+      text = response.text.trim();
+      inputTokens = response.usage?.inputTokens ?? 0;
+      outputTokens = response.usage?.outputTokens ?? 0;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Vision request failed.";
+      const { logError } = await import("@/lib/analytics.server");
+      await logError({ uid, source: "live-camera", message });
+      throw new Error("The camera assistant could not analyse that frame. Please try again.");
+    }
+
+    let remaining = credits;
+    if (!isPremium) {
+      remaining = Math.max(0, credits - 1);
+      await adminSetDoc(`users/${uid}`, { credits: remaining, updatedAt: new Date() });
+    }
+
+    const { logUsage } = await import("@/lib/analytics.server");
+    await logUsage({
+      uid,
+      feature: "live-camera",
+      model: VISION_MODEL,
+      inputTokens,
+      outputTokens,
+    });
+
+    return { text, credits: remaining, plan, charged: !isPremium };
+  });
