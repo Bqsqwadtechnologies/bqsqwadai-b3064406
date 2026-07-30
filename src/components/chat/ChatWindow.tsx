@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Check, MessageSquarePlus, Pencil, Pin, Search, Trash2, X } from "lucide-react";
+import {
+  Check,
+  ExternalLink,
+  Globe,
+  MessageSquarePlus,
+  Pencil,
+  Pin,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -13,8 +23,10 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import {
   PromptInput,
   PromptInputFooter,
+  PromptInputButton,
   PromptInputSubmit,
   PromptInputTextarea,
+  PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
@@ -50,6 +62,46 @@ const SUGGESTIONS = [
 
 const newChatId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
+type WebSearchOutput = {
+  query?: string;
+  results?: Array<{ title: string; url: string; snippet: string }>;
+  error?: string;
+};
+
+function SearchSources({ output }: { output: WebSearchOutput }) {
+  const results = output.results ?? [];
+  return (
+    <div className="rounded-lg border border-neon/30 bg-neon/5 p-3 text-xs">
+      <p className="mb-2 flex items-center gap-2 font-medium text-neon">
+        <Globe className="size-3.5" />
+        Live web search{output.query ? `: "${output.query}"` : ""}
+      </p>
+      {results.length === 0 ? (
+        <p className="text-muted-foreground">
+          {output.error ? `Search failed: ${output.error}` : "No web results found."}
+        </p>
+      ) : (
+        <ol className="space-y-1">
+          {results.map((r, i) => (
+            <li key={r.url}>
+              <a
+                href={r.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-start gap-1 text-silver hover:text-neon"
+              >
+                <span className="text-muted-foreground">{i + 1}.</span>
+                <span className="underline-offset-2 hover:underline">{r.title}</span>
+                <ExternalLink className="mt-0.5 size-3 shrink-0" />
+              </a>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
   if (!current) throw new Error("You are signed out.");
@@ -67,6 +119,7 @@ export function ChatWindow() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [webSearch, setWebSearch] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const savedRef = useRef<string>("");
 
@@ -99,11 +152,12 @@ export function ChatWindow() {
         body: async () => ({
           aiAge,
           chatId,
+          webSearch,
           userName: profile?.fullName ?? "",
           idToken: await idToken().catch(() => ""),
         }),
       }),
-    [aiAge, chatId, profile?.fullName],
+    [aiAge, chatId, profile?.fullName, webSearch],
   );
 
   const { messages, sendMessage, status, stop } = useChat({
