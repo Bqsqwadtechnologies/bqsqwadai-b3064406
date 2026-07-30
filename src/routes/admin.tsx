@@ -1,13 +1,36 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, Shield, Users, Wifi, Crown, Ban, Coins } from "lucide-react";
+import {
+  Loader2,
+  Shield,
+  Users,
+  Wifi,
+  Crown,
+  Ban,
+  Coins,
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  DollarSign,
+  Megaphone,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { RequireAuth } from "@/components/RequireAuth";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { adminUpdateUser, getAdminOverview } from "@/lib/admin.functions";
+import {
+  adminCreateAnnouncement,
+  adminManageAnnouncement,
+  adminUpdateUser,
+  getAdminAnalytics,
+  getAdminOverview,
+} from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -28,6 +51,7 @@ export const Route = createFileRoute("/admin")({
 });
 
 type Overview = Awaited<ReturnType<typeof getAdminOverview>>;
+type Analytics = Awaited<ReturnType<typeof getAdminAnalytics>>;
 
 function AdminPage() {
   return (
@@ -41,7 +65,10 @@ function AdminPage() {
 
 function AdminDashboard() {
   const [data, setData] = useState<Overview | null>(null);
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
 
   const load = async () => {
     const current = getFirebaseAuth().currentUser;
@@ -49,7 +76,12 @@ function AdminDashboard() {
     setLoading(true);
     try {
       const idToken = await current.getIdToken();
-      setData(await getAdminOverview({ data: { idToken } }));
+      const [overview, stats] = await Promise.all([
+        getAdminOverview({ data: { idToken } }),
+        getAdminAnalytics({ data: { idToken } }).catch(() => null),
+      ]);
+      setData(overview);
+      setAnalytics(stats);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to load admin data");
     } finally {
@@ -79,6 +111,36 @@ function AdminDashboard() {
     }
   };
 
+  const announce = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    try {
+      const idToken = await current.getIdToken();
+      await adminCreateAnnouncement({
+        data: { idToken, title: title.trim(), body: body.trim(), level: "info" },
+      });
+      setTitle("");
+      setBody("");
+      toast.success("Announcement broadcast to all users.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not broadcast");
+    }
+  };
+
+  const manageAnnouncement = async (id: string, action: "activate" | "deactivate" | "delete") => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    try {
+      const idToken = await current.getIdToken();
+      await adminManageAnnouncement({ data: { idToken, id, action } });
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Action failed");
+    }
+  };
+
   const stats = data?.stats;
   const cards = [
     { label: "Total users", value: stats?.total ?? 0, icon: Users },
@@ -87,6 +149,16 @@ function AdminDashboard() {
     { label: "Suspended", value: stats?.suspended ?? 0, icon: Ban },
     { label: "Credits in circulation", value: stats?.credits ?? 0, icon: Coins },
   ];
+
+  const activity = analytics?.activity;
+  const activityCards = [
+    { label: "Active today", value: activity?.activeToday ?? 0, icon: Activity },
+    { label: "Active this week", value: activity?.activeWeek ?? 0, icon: Activity },
+    { label: "New signups today", value: activity?.signupsToday ?? 0, icon: UserPlus },
+    { label: "AI requests", value: activity?.requests ?? 0, icon: BarChart3 },
+    { label: "Web searches", value: activity?.webSearches ?? 0, icon: BarChart3 },
+  ];
+  const maxDay = Math.max(1, ...(analytics?.usageByDay ?? []).map((d) => d.requests));
 
   return (
     <>
