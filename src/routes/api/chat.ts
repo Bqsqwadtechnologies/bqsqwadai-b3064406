@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
+import { z } from "zod";
 import { BQ_SYSTEM_PROMPT, createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 
 type ChatRequestBody = {
@@ -8,17 +9,21 @@ type ChatRequestBody = {
   idToken?: unknown;
   chatId?: unknown;
   userName?: unknown;
+  webSearch?: unknown;
 };
+
+const MODEL_ID = "google/gemini-3.6-flash";
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { messages, aiAge, idToken, chatId, userName } =
+        const { messages, aiAge, idToken, chatId, userName, webSearch } =
           (await request.json()) as ChatRequestBody;
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
+        const searchEnabled = webSearch === true;
 
         const key = process.env.LOVABLE_API_KEY;
         if (!key) {
@@ -46,6 +51,21 @@ export const Route = createFileRoute("/api/chat")({
             `The user's name is ${userName.trim()}. Use it naturally, not in every message.`,
           );
         }
+        if (searchEnabled) {
+          context.push(
+            [
+              "WEB SEARCH MODE IS ON. For anything that could be recent, factual, local or time-sensitive,",
+              "call the webSearch tool before answering. Base the answer on the returned results,",
+              "start the reply with the line '🌐 Answered using live web search' and cite the sources",
+              "inline as markdown links. If the tool returns nothing useful, say so plainly and",
+              "start the reply with '🧠 Answered from AI knowledge (no useful web results)'.",
+            ].join(" "),
+          );
+        } else {
+          context.push(
+            "Web search mode is OFF. Answer from your own knowledge, and if the question needs up-to-date information, say the user can turn on web search in the chat box.",
+          );
+        }
         const system = context.length
           ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}`
           : BQ_SYSTEM_PROMPT;
@@ -53,18 +73,60 @@ export const Route = createFileRoute("/api/chat")({
         let result: ReturnType<typeof streamText>;
         try {
           result = streamText({
-            model: gateway("google/gemini-3.6-flash"),
+            model: gateway(MODEL_ID),
             system,
             messages: await convertToModelMessages(messages as UIMessage[]),
+            stopWhen: stepCountIs(6),
+            tools: searchEnabled
+              ? {
+                  webSearch: tool({
+                    description:
+                      "Search the live web and return ranked results with titles, URLs and snippets.",
+                    inputSchema: z.object({
+                      query: z.string().min(2).describe("The search query"),
+                    }),
+                    execute: async ({ query }) => {
+                      const { searchWeb } = await import("@/lib/search.server");
+                      try {
+                        const results = await searchWeb(query, 5);
+                        return { query, results };
+                      } catch (error) {
+                        return {
+                          query,
+                          results: [],
+                          error: error instanceof Error ? error.message : "Search failed",
+                        };
+                      }
+                    },
+                  }),
+                }
+              : undefined,
           });
         } catch (error) {
           const message = error instanceof Error ? error.message : "The AI could not respond.";
+          void import("@/lib/analytics.server").then(({ logError }) =>
+            logError({ uid, source: "api/chat", message }),
+          );
           return new Response(message, { status: 502 });
         }
 
         return result.toUIMessageStreamResponse({
           originalMessages: messages as UIMessage[],
           onFinish: async ({ messages: finalMessages }) => {
+            try {
+              const usage = await result.usage;
+              const { logUsage } = await import("@/lib/analytics.server");
+              await logUsage({
+                uid,
+                feature: "chat",
+                model: MODEL_ID,
+                inputTokens: usage?.inputTokens ?? 0,
+                outputTokens: usage?.outputTokens ?? 0,
+                webSearch: searchEnabled,
+              });
+            } catch (error) {
+              console.error("Failed to log usage", error);
+            }
             if (!uid || typeof chatId !== "string" || !chatId) return;
             try {
               const { writeChat } = await import("@/lib/chat.server");
@@ -73,8 +135,16 @@ export const Route = createFileRoute("/api/chat")({
               console.error("Failed to save conversation", error);
             }
           },
-          onError: (error) =>
-            error instanceof Error ? error.message : "The AI could not respond. Please try again.",
+          onError: (error) => {
+            const message =
+              error instanceof Error
+                ? error.message
+                : "The AI could not respond. Please try again.";
+            void import("@/lib/analytics.server").then(({ logError }) =>
+              logError({ uid, source: "api/chat:stream", message }),
+            );
+            return message;
+          },
         });
       },
     },
