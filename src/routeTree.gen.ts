@@ -18,6 +18,7 @@ import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CameraRouteImport } from './routes/camera'
@@ -71,6 +72,11 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreditsRoute = CreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
   '/contact': typeof ContactRoute
+  '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
   '/login': typeof LoginRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
   '/contact': typeof ContactRoute
+  '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
   '/login': typeof LoginRoute
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
   '/contact': typeof ContactRoute
+  '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
   '/login': typeof LoginRoute
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | '/camera'
     | '/chat'
     | '/contact'
+    | '/credits'
     | '/dashboard'
     | '/features'
     | '/login'
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | '/camera'
     | '/chat'
     | '/contact'
+    | '/credits'
     | '/dashboard'
     | '/features'
     | '/login'
@@ -207,6 +218,7 @@ export interface FileRouteTypes {
     | '/camera'
     | '/chat'
     | '/contact'
+    | '/credits'
     | '/dashboard'
     | '/features'
     | '/login'
@@ -226,6 +238,7 @@ export interface RootRouteChildren {
   CameraRoute: typeof CameraRoute
   ChatRoute: typeof ChatRoute
   ContactRoute: typeof ContactRoute
+  CreditsRoute: typeof CreditsRoute
   DashboardRoute: typeof DashboardRoute
   FeaturesRoute: typeof FeaturesRoute
   LoginRoute: typeof LoginRoute
@@ -303,6 +316,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/credits': {
+      id: '/credits'
+      path: '/credits'
+      fullPath: '/credits'
+      preLoaderRoute: typeof CreditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -362,6 +382,7 @@ const rootRouteChildren: RootRouteChildren = {
   CameraRoute: CameraRoute,
   ChatRoute: ChatRoute,
   ContactRoute: ContactRoute,
+  CreditsRoute: CreditsRoute,
   DashboardRoute: DashboardRoute,
   FeaturesRoute: FeaturesRoute,
   LoginRoute: LoginRoute,
@@ -376,13 +397,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
