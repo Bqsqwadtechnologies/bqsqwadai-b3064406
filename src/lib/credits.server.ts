@@ -1,0 +1,500 @@
+/**
+ * Server-side credit engine.
+ *
+ * Firestore collections
+ *  - users/{uid}               credits, subCredits, subExpiresAt, subscriptionPlan
+ *  - config/pricing            live pricing catalogue (admin editable)
+ *  - creditTransactions/{id}   every spend / grant / purchase / refund
+ *  - purchases/{id}            purchase records (packages + subscriptions)
+ *  - dailyUsage/{uid}_{date}   free daily allowance counters
+ *  - cameraSessions/{id}       live camera sessions and credits spent
+ */
+import {
+  adminDeleteDoc,
+  adminGetDoc,
+  adminQuery,
+  adminSetDoc,
+} from "@/lib/firebase-admin.server";
+import {
+  DEFAULT_PRICING,
+  PERIOD_DAYS,
+  type DailyLimits,
+  type PricingConfig,
+  type SubscriptionPeriod,
+} from "@/lib/pricing";
+
+export const newId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+/* -------------------------------------------------------------------------- */
+/* Pricing configuration                                                       */
+/* -------------------------------------------------------------------------- */
+
+let pricingCache: { value: PricingConfig; at: number } | null = null;
+const PRICING_TTL = 30_000;
+
+export async function getPricing(force = false): Promise<PricingConfig> {
+  if (!force && pricingCache && Date.now() - pricingCache.at < PRICING_TTL) {
+    return pricingCache.value;
+  }
+  let value = DEFAULT_PRICING;
+  try {
+    const doc = await adminGetDoc("config/pricing");
+    if (doc?.json && typeof doc.json === "string") {
+      const parsed = JSON.parse(doc.json) as Partial<PricingConfig>;
+      value = { ...DEFAULT_PRICING, ...parsed };
+    }
+  } catch (error) {
+    console.error("getPricing failed, using defaults", error);
+  }
+  pricingCache = { value, at: Date.now() };
+  return value;
+}
+
+export async function savePricing(next: PricingConfig): Promise<PricingConfig> {
+  const value: PricingConfig = { ...next, updatedAt: new Date().toISOString() };
+  await adminSetDoc("config/pricing", { json: JSON.stringify(value), updatedAt: new Date() });
+  pricingCache = { value, at: Date.now() };
+  return value;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Balances                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type CreditBalance = {
+  permanent: number;
+  subscription: number;
+  total: number;
+  subscriptionExpiresAt: string | null;
+  plan: string;
+};
+
+type UserDoc = Record<string, unknown>;
+
+function readBalance(profile: UserDoc | null): CreditBalance {
+  const permanent = Math.max(0, Number(profile?.credits) || 0);
+  const expiresAt = typeof profile?.subExpiresAt === "string" ? profile.subExpiresAt : null;
+  const live = expiresAt ? new Date(expiresAt).getTime() > Date.now() : false;
+  const subscription = live ? Math.max(0, Number(profile?.subCredits) || 0) : 0;
+  return {
+    permanent,
+    subscription,
+    total: permanent + subscription,
+    subscriptionExpiresAt: live ? expiresAt : null,
+    plan: String(profile?.subscriptionPlan ?? "free"),
+  };
+}
+
+export async function getBalance(uid: string): Promise<CreditBalance> {
+  const profile = await adminGetDoc(`users/${uid}`);
+  return readBalance(profile);
+}
+
+export type LedgerEntry = {
+  id: string;
+  uid: string;
+  type: "spend" | "grant" | "purchase" | "refund" | "expire" | "remove";
+  feature: string;
+  credits: number;
+  balanceAfter: number;
+  amount?: number;
+  currency?: string;
+  reference?: string;
+  note?: string;
+  createdAt: string;
+};
+
+async function writeLedger(entry: Omit<LedgerEntry, "id" | "createdAt">): Promise<void> {
+  try {
+    await adminSetDoc(`creditTransactions/${newId()}`, {
+      ...entry,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("ledger write failed", error);
+  }
+}
+
+/** Spend credits: subscription bucket first (it expires), then permanent. */
+export async function spendCredits(input: {
+  uid: string;
+  feature: string;
+  credits: number;
+  note?: string;
+}): Promise<CreditBalance> {
+  const cost = Math.max(0, Math.round(input.credits));
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile) throw new Error("Account not found.");
+  if (profile.suspended === true) throw new Error("Your account is suspended.");
+
+  const balance = readBalance(profile);
+  if (cost === 0) return balance;
+  if (balance.total < cost) {
+    throw new Error(
+      `Not enough credits. This costs ${cost} credits and you have ${balance.total}. Visit the Credit Store to top up.`,
+    );
+  }
+
+  const fromSub = Math.min(balance.subscription, cost);
+  const fromPerm = cost - fromSub;
+  const patch: Record<string, unknown> = {
+    credits: balance.permanent - fromPerm,
+    subCredits: balance.subscription - fromSub,
+    updatedAt: new Date(),
+  };
+  await adminSetDoc(`users/${input.uid}`, patch);
+
+  const after: CreditBalance = {
+    permanent: balance.permanent - fromPerm,
+    subscription: balance.subscription - fromSub,
+    total: balance.total - cost,
+    subscriptionExpiresAt: balance.subscriptionExpiresAt,
+    plan: balance.plan,
+  };
+  await writeLedger({
+    uid: input.uid,
+    type: "spend",
+    feature: input.feature,
+    credits: -cost,
+    balanceAfter: after.total,
+    note: input.note,
+  });
+  return after;
+}
+
+/** Add permanent (never-expiring) credits. */
+export async function grantCredits(input: {
+  uid: string;
+  credits: number;
+  feature: string;
+  type?: LedgerEntry["type"];
+  amount?: number;
+  currency?: string;
+  reference?: string;
+  note?: string;
+}): Promise<CreditBalance> {
+  const amount = Math.max(0, Math.round(input.credits));
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile) throw new Error("Account not found.");
+  const balance = readBalance(profile);
+  const permanent = balance.permanent + amount;
+  await adminSetDoc(`users/${input.uid}`, { credits: permanent, updatedAt: new Date() });
+  const after = { ...balance, permanent, total: permanent + balance.subscription };
+  await writeLedger({
+    uid: input.uid,
+    type: input.type ?? "grant",
+    feature: input.feature,
+    credits: amount,
+    balanceAfter: after.total,
+    amount: input.amount,
+    currency: input.currency,
+    reference: input.reference,
+    note: input.note,
+  });
+  return after;
+}
+
+/** Remove credits (admin correction). Never goes below zero. */
+export async function removeCredits(input: {
+  uid: string;
+  credits: number;
+  note?: string;
+}): Promise<CreditBalance> {
+  const amount = Math.max(0, Math.round(input.credits));
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile) throw new Error("Account not found.");
+  const balance = readBalance(profile);
+  const fromPerm = Math.min(balance.permanent, amount);
+  const fromSub = Math.min(balance.subscription, amount - fromPerm);
+  await adminSetDoc(`users/${input.uid}`, {
+    credits: balance.permanent - fromPerm,
+    subCredits: balance.subscription - fromSub,
+    updatedAt: new Date(),
+  });
+  const after: CreditBalance = {
+    ...balance,
+    permanent: balance.permanent - fromPerm,
+    subscription: balance.subscription - fromSub,
+    total: balance.total - fromPerm - fromSub,
+  };
+  await writeLedger({
+    uid: input.uid,
+    type: "remove",
+    feature: "admin-adjustment",
+    credits: -(fromPerm + fromSub),
+    balanceAfter: after.total,
+    note: input.note,
+  });
+  return after;
+}
+
+/** Add expiring subscription credits and set/extend the expiry window. */
+export async function grantSubscriptionCredits(input: {
+  uid: string;
+  credits: number;
+  period: SubscriptionPeriod;
+  planId: string;
+  amount: number;
+  currency: string;
+  reference: string;
+}): Promise<CreditBalance> {
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile) throw new Error("Account not found.");
+  const balance = readBalance(profile);
+  const days = PERIOD_DAYS[input.period];
+  const expiresAt = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
+  const subCredits = balance.subscription + Math.max(0, Math.round(input.credits));
+
+  await adminSetDoc(`users/${input.uid}`, {
+    subCredits,
+    subExpiresAt: expiresAt,
+    subscriptionPlan: input.planId,
+    subscriptionPeriod: input.period,
+    updatedAt: new Date(),
+  });
+
+  const after: CreditBalance = {
+    permanent: balance.permanent,
+    subscription: subCredits,
+    total: balance.permanent + subCredits,
+    subscriptionExpiresAt: expiresAt,
+    plan: input.planId,
+  };
+  await writeLedger({
+    uid: input.uid,
+    type: "purchase",
+    feature: `subscription:${input.planId}`,
+    credits: input.credits,
+    balanceAfter: after.total,
+    amount: input.amount,
+    currency: input.currency,
+    reference: input.reference,
+    note: `Subscription credits expire ${expiresAt.slice(0, 10)}`,
+  });
+  return after;
+}
+
+export async function listUserTransactions(uid: string, limit = 100): Promise<LedgerEntry[]> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "creditTransactions" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } },
+    },
+    limit,
+  });
+  return rows
+    .map(mapLedger)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function listAllTransactions(limit = 500): Promise<LedgerEntry[]> {
+  const rows = await adminQuery({ from: [{ collectionId: "creditTransactions" }], limit });
+  return rows.map(mapLedger).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+function mapLedger(r: Record<string, unknown>): LedgerEntry {
+  return {
+    id: String(r.id ?? ""),
+    uid: String(r.uid ?? ""),
+    type: (String(r.type ?? "spend") as LedgerEntry["type"]) ?? "spend",
+    feature: String(r.feature ?? ""),
+    credits: Number(r.credits) || 0,
+    balanceAfter: Number(r.balanceAfter) || 0,
+    amount: r.amount === undefined || r.amount === null ? undefined : Number(r.amount),
+    currency: r.currency ? String(r.currency) : undefined,
+    reference: r.reference ? String(r.reference) : undefined,
+    note: r.note ? String(r.note) : undefined,
+    createdAt: String(r.createdAt ?? ""),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Purchases                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export type PurchaseRecord = {
+  id: string;
+  uid: string;
+  email: string;
+  kind: "package" | "subscription";
+  planId: string;
+  planName: string;
+  credits: number;
+  amount: number;
+  currency: string;
+  status: "pending" | "completed" | "refunded" | "failed";
+  provider: string;
+  promoCode?: string;
+  receiptNo: string;
+  createdAt: string;
+};
+
+export async function recordPurchase(record: Omit<PurchaseRecord, "id" | "createdAt">): Promise<string> {
+  const id = newId();
+  await adminSetDoc(`purchases/${id}`, { ...record, createdAt: new Date().toISOString() });
+  // Revenue analytics feed.
+  if (record.status === "completed") {
+    await adminSetDoc(`payments/${id}`, {
+      uid: record.uid,
+      email: record.email,
+      amount: record.amount,
+      currency: record.currency,
+      kind: record.kind,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  return id;
+}
+
+export async function setPurchaseStatus(id: string, status: PurchaseRecord["status"]): Promise<void> {
+  await adminSetDoc(`purchases/${id}`, { status, updatedAt: new Date().toISOString() });
+  if (status === "completed") {
+    const purchase = await getPurchase(id);
+    if (purchase) {
+      await adminSetDoc(`payments/${id}`, {
+        uid: purchase.uid,
+        email: purchase.email,
+        amount: purchase.amount,
+        currency: purchase.currency,
+        kind: purchase.kind,
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }
+  if (status === "refunded") await adminDeleteDoc(`payments/${id}`).catch(() => undefined);
+}
+
+export async function getPurchase(id: string): Promise<PurchaseRecord | null> {
+  const doc = await adminGetDoc(`purchases/${id}`);
+  if (!doc) return null;
+  return { id, ...(doc as unknown as Omit<PurchaseRecord, "id">) };
+}
+
+export async function listPurchases(uid?: string, limit = 300): Promise<PurchaseRecord[]> {
+  const query: Record<string, unknown> = { from: [{ collectionId: "purchases" }], limit };
+  if (uid) {
+    query.where = {
+      fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } },
+    };
+  }
+  const rows = await adminQuery(query);
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      uid: String(r.uid ?? ""),
+      email: String(r.email ?? ""),
+      kind: (String(r.kind ?? "package") as PurchaseRecord["kind"]) ?? "package",
+      planId: String(r.planId ?? ""),
+      planName: String(r.planName ?? ""),
+      credits: Number(r.credits) || 0,
+      amount: Number(r.amount) || 0,
+      currency: String(r.currency ?? "USD"),
+      status: (String(r.status ?? "completed") as PurchaseRecord["status"]) ?? "completed",
+      provider: String(r.provider ?? "manual"),
+      promoCode: r.promoCode ? String(r.promoCode) : undefined,
+      receiptNo: String(r.receiptNo ?? ""),
+      createdAt: String(r.createdAt ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Free daily allowances                                                       */
+/* -------------------------------------------------------------------------- */
+
+export type DailyKind = keyof DailyLimits;
+
+export function todayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export type DailyUsage = Record<DailyKind, number> & { date: string };
+
+export async function getDailyUsage(uid: string): Promise<DailyUsage> {
+  const date = todayKey();
+  const doc = await adminGetDoc(`dailyUsage/${uid}_${date}`);
+  return {
+    date,
+    fileUploads: Number(doc?.fileUploads) || 0,
+    imageAnalysis: Number(doc?.imageAnalysis) || 0,
+    homeworkHelp: Number(doc?.homeworkHelp) || 0,
+  };
+}
+
+/**
+ * Consume one unit of a free daily allowance.
+ * Returns `{ allowed, used, limit }`. Limits reset automatically every 24h
+ * because the counter document is keyed by date.
+ */
+export async function consumeDaily(
+  uid: string,
+  kind: DailyKind,
+): Promise<{ allowed: boolean; used: number; limit: number }> {
+  const pricing = await getPricing();
+  const limit = Math.max(0, Number(pricing.dailyLimits[kind]) || 0);
+  const usage = await getDailyUsage(uid);
+  const used = usage[kind];
+  if (used >= limit) return { allowed: false, used, limit };
+  await adminSetDoc(`dailyUsage/${uid}_${usage.date}`, {
+    uid,
+    date: usage.date,
+    [kind]: used + 1,
+    updatedAt: new Date().toISOString(),
+  });
+  return { allowed: true, used: used + 1, limit };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Live camera sessions                                                        */
+/* -------------------------------------------------------------------------- */
+
+export type CameraSession = {
+  id: string;
+  uid: string;
+  quality: string;
+  seconds: number;
+  creditsSpent: number;
+  startedAt: string;
+  endedAt?: string;
+};
+
+export async function startCameraSession(uid: string, quality: string): Promise<string> {
+  const id = newId();
+  await adminSetDoc(`cameraSessions/${id}`, {
+    uid,
+    quality,
+    seconds: 0,
+    creditsSpent: 0,
+    startedAt: new Date().toISOString(),
+  });
+  return id;
+}
+
+export async function updateCameraSession(
+  id: string,
+  patch: { seconds: number; creditsSpent: number; ended?: boolean },
+): Promise<void> {
+  await adminSetDoc(`cameraSessions/${id}`, {
+    seconds: patch.seconds,
+    creditsSpent: patch.creditsSpent,
+    ...(patch.ended ? { endedAt: new Date().toISOString() } : {}),
+  });
+}
+
+export async function listCameraSessions(limit = 300): Promise<CameraSession[]> {
+  const rows = await adminQuery({ from: [{ collectionId: "cameraSessions" }], limit });
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      uid: String(r.uid ?? ""),
+      quality: String(r.quality ?? "standard"),
+      seconds: Number(r.seconds) || 0,
+      creditsSpent: Number(r.creditsSpent) || 0,
+      startedAt: String(r.startedAt ?? ""),
+      endedAt: r.endedAt ? String(r.endedAt) : undefined,
+    }))
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}

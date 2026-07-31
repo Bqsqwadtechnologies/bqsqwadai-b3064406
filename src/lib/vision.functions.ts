@@ -33,16 +33,18 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
     const { requireUid } = await import("@/lib/chat.server");
     const uid = await requireUid(data.idToken);
 
-    const { adminGetDoc, adminSetDoc } = await import("@/lib/firebase-admin.server");
+    const { adminGetDoc } = await import("@/lib/firebase-admin.server");
     const profile = await adminGetDoc(`users/${uid}`);
     if (profile?.suspended === true) throw new Error("Your account is suspended.");
 
-    const plan = String(profile?.subscriptionPlan ?? "free");
-    const credits = Number(profile?.credits) || 0;
-    const isPremium = plan !== "free";
-    if (!isPremium && credits < 1) {
+    const { getBalance, getPricing } = await import("@/lib/credits.server");
+    const pricing = await getPricing();
+    if (!pricing.camera.enabled) throw new Error("Live Camera is temporarily disabled.");
+    const balance = await getBalance(uid);
+    const plan = balance.plan;
+    if (balance.total < 1) {
       throw new Error(
-        "You are out of credits. Live Camera costs 1 credit per look — upgrade or top up to continue.",
+        "You are out of credits. Live Camera is billed per second — top up in the Credit Store to continue.",
       );
     }
 
@@ -84,11 +86,8 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
       throw new Error("The camera assistant could not analyse that frame. Please try again.");
     }
 
-    let remaining = credits;
-    if (!isPremium) {
-      remaining = Math.max(0, credits - 1);
-      await adminSetDoc(`users/${uid}`, { credits: remaining, updatedAt: new Date() });
-    }
+    // Frame analysis itself is covered by the per-second session billing.
+    const remaining = (await getBalance(uid)).total;
 
     const { logUsage } = await import("@/lib/analytics.server");
     await logUsage({
@@ -99,5 +98,5 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
       outputTokens,
     });
 
-    return { text, credits: remaining, plan, charged: !isPremium };
+    return { text, credits: remaining, plan, charged: false };
   });

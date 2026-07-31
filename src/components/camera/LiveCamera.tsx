@@ -5,17 +5,22 @@ import {
   Eye,
   Loader2,
   MapPin,
+  Pause,
+  Play,
   RefreshCw,
   ScanText,
   Sparkles,
+  Timer,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { analyzeCameraFrame } from "@/lib/vision.functions";
+import { startLiveCameraSession, tickLiveCameraSession } from "@/lib/credits.functions";
 
 type Mode = "describe" | "read" | "identify" | "navigate" | "ask";
 
@@ -26,27 +31,95 @@ const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
   { id: "navigate", label: "Guide me", icon: MapPin },
 ];
 
+const TICK_SECONDS = 10;
+
+function formatClock(total: number) {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export function LiveCamera() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const sessionRef = useRef<string | null>(null);
+  const unbilledRef = useRef(0);
+  const billingRef = useRef(false);
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState("");
   const [question, setQuestion] = useState("");
   const [speak, setSpeak] = useState(true);
   const [credits, setCredits] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [spent, setSpent] = useState(0);
+  const [perSecond, setPerSecond] = useState(1);
+  const [maxMinutes, setMaxMinutes] = useState(30);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setActive(false);
+    setPaused(false);
   }, []);
 
   useEffect(() => () => stopCamera(), [stopCamera]);
+
+  /** Charge the seconds accumulated since the last flush. */
+  const flushBilling = useCallback(async (end = false) => {
+    const sessionId = sessionRef.current;
+    const seconds = unbilledRef.current;
+    if (!sessionId || billingRef.current || (seconds < 1 && !end)) return;
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    billingRef.current = true;
+    unbilledRef.current = 0;
+    try {
+      const idToken = await current.getIdToken();
+      const result = await tickLiveCameraSession({
+        data: { idToken, sessionId, seconds: Math.max(1, seconds), end },
+      });
+      setCredits(result.balance.total);
+      setSpent((prev) => prev + result.charged);
+      if (result.exhausted) {
+        toast.error("Credits exhausted — Live Camera stopped. Top up to continue.");
+        sessionRef.current = null;
+        stopCamera();
+      } else if (result.balance.total <= result.perSecond * 60) {
+        toast.warning(`Low credits: ${result.balance.total} left (about ${Math.floor(result.balance.total / Math.max(1, result.perSecond))}s of camera time).`);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Billing failed — session stopped.");
+      sessionRef.current = null;
+      stopCamera();
+    } finally {
+      billingRef.current = false;
+    }
+  }, [stopCamera]);
+
+  /** Session clock: counts only while active and not paused. */
+  useEffect(() => {
+    if (!active || paused) return;
+    const interval = window.setInterval(() => {
+      unbilledRef.current += 1;
+      setElapsed((prev) => {
+        const next = prev + 1;
+        if (next >= maxMinutes * 60) {
+          toast.info("Maximum session length reached — camera stopped.");
+          void flushBilling(true);
+          stopCamera();
+        }
+        return next;
+      });
+      if (unbilledRef.current >= TICK_SECONDS) void flushBilling(false);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [active, paused, maxMinutes, flushBilling, stopCamera]);
 
   const startCamera = useCallback(
     async (mode: "user" | "environment") => {
@@ -56,6 +129,19 @@ export function LiveCamera() {
       }
       setStarting(true);
       try {
+        const current = getFirebaseAuth().currentUser;
+        if (!current) throw new Error("You are signed out.");
+        if (!sessionRef.current) {
+          const idToken = await current.getIdToken();
+          const session = await startLiveCameraSession({ data: { idToken, quality: "standard" } });
+          sessionRef.current = session.sessionId;
+          setPerSecond(session.perSecond);
+          setCredits(session.balance.total);
+          setMaxMinutes(session.maxSessionMinutes);
+          setElapsed(0);
+          setSpent(0);
+          unbilledRef.current = 0;
+        }
         streamRef.current?.getTracks().forEach((track) => track.stop());
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: mode, width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -68,12 +154,15 @@ export function LiveCamera() {
         }
         setFacing(mode);
         setActive(true);
+        setPaused(false);
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
         toast.error(
           name === "NotAllowedError"
             ? "Camera permission was blocked. Allow camera access in your browser settings to use the live assistant."
-            : "Could not start the camera on this device.",
+            : error instanceof Error
+              ? error.message
+              : "Could not start the camera on this device.",
         );
       } finally {
         setStarting(false);
@@ -81,6 +170,12 @@ export function LiveCamera() {
     },
     [],
   );
+
+  const endSession = useCallback(async () => {
+    await flushBilling(true);
+    sessionRef.current = null;
+    stopCamera();
+  }, [flushBilling, stopCamera]);
 
   const captureFrame = (): string | null => {
     const video = videoRef.current;
@@ -168,10 +263,16 @@ export function LiveCamera() {
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-border/60 p-3">
           {active ? (
-            <Button variant="silver" size="sm" onClick={stopCamera}>
-              <CameraOff className="mr-2 size-4" />
-              Stop camera
-            </Button>
+            <>
+              <Button variant="silver" size="sm" onClick={() => void endSession()}>
+                <CameraOff className="mr-2 size-4" />
+                Stop camera
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setPaused((v) => !v)}>
+                {paused ? <Play className="mr-2 size-4" /> : <Pause className="mr-2 size-4" />}
+                {paused ? "Resume billing" : "Pause"}
+              </Button>
+            </>
           ) : (
             <Button
               variant="hero"
@@ -203,6 +304,23 @@ export function LiveCamera() {
           {credits !== null && (
             <span className="ml-auto text-xs text-muted-foreground">{credits} credits left</span>
           )}
+        </div>
+        <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-3 text-center">
+          <div>
+            <p className="text-[11px] text-muted-foreground">Session time</p>
+            <p className="flex items-center justify-center gap-1 text-sm font-semibold">
+              <Timer className="size-3.5 text-neon" />
+              {formatClock(elapsed)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-muted-foreground">Credits spent</p>
+            <p className="text-sm font-semibold">{spent}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-muted-foreground">Remaining</p>
+            <p className="text-sm font-semibold">{credits ?? "—"}</p>
+          </div>
         </div>
       </div>
 
@@ -242,7 +360,11 @@ export function LiveCamera() {
             </Button>
           </form>
           <p className="mt-3 text-[11px] text-muted-foreground">
-            Free plan: 1 credit per look. Premium plans include unlimited Live Camera.
+            Billed at {perSecond} credit{perSecond === 1 ? "" : "s"} per second while the camera runs.
+            Pausing stops the charge; the session ends automatically at zero credits.{" "}
+            <Link to="/credits" className="text-neon underline">
+              Top up credits
+            </Link>
           </p>
         </div>
 

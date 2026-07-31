@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RequireAuth } from "@/components/RequireAuth";
+import { AdminCredits } from "@/components/admin/AdminCredits";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   adminCreateAnnouncement,
@@ -444,6 +445,7 @@ function AdminDashboard() {
           </table>
         </div>
       </Section>
+      <AdminCredits />
     </>
   );
 }
