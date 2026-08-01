@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Brain, Lock, MessageSquare, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SignupCta } from "@/components/SignupCta";
 import { Layout, PageHeader } from "@/components/Layout";
 import { LogoMark } from "@/components/Logo";
 import { Section } from "@/components/sections/Section";
@@ -52,9 +53,7 @@ function About() {
           </div>
         </div>
         <div className="mt-12 text-center">
-          <Button asChild variant="hero" size="xl">
-            <Link to="/signup">Create Free Account</Link>
-          </Button>
+          <SignupCta variant="hero" size="xl" />
         </div>
       </Section>
     </Layout>
