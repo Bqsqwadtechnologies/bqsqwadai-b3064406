@@ -280,8 +280,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setAnswer(reply);
         historyRef.current = [
           ...historyRef.current,
-          { role: "user", text: text || (MODES.find((m) => m.id === mode)?.label ?? "look") },
-          { role: "assistant", text: reply },
+          { role: "user" as const, text: text || (MODES.find((m) => m.id === mode)?.label ?? "look") },
+          { role: "assistant" as const, text: reply },
         ].slice(-10);
         if (voiceOn) {
           setStatus("speaking");

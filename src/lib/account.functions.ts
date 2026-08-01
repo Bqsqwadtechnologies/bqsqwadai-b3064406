@@ -22,13 +22,11 @@ function slugUsername(email: string, uid: string) {
  * the user renames their account or changes email).
  */
 function newUserId() {
-  const uuid =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : Array.from(crypto.getRandomValues(new Uint8Array(16)))
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-  return `BQ-${uuid.replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `BQ-${hex.slice(0, 12).toUpperCase()}`;
 }
 
 /**
