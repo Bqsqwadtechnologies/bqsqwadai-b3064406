@@ -13,6 +13,7 @@ import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functi
 
 export type UserProfile = {
   uid: string;
+  userId?: string;
   fullName?: string;
   username?: string;
   email?: string;
