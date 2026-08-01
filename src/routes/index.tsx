@@ -7,6 +7,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { SignupCta } from "@/components/SignupCta";
 import { Layout } from "@/components/Layout";
 import { LogoMark } from "@/components/Logo";
 import { Section } from "@/components/sections/Section";
@@ -67,9 +68,7 @@ function Home() {
             <Button asChild variant="neon" size="xl" className="w-full sm:w-auto">
               <Link to="/about">Learn More</Link>
             </Button>
-            <Button asChild variant="silver" size="xl" className="w-full sm:w-auto">
-              <Link to="/signup">Create Free Account</Link>
-            </Button>
+            <SignupCta variant="silver" size="xl" className="w-full sm:w-auto" />
           </div>
         </div>
       </section>
@@ -158,9 +157,7 @@ function Home() {
             <Button asChild variant="hero" size="xl">
               <Link to="/chat">Start Chatting</Link>
             </Button>
-            <Button asChild variant="neon" size="xl">
-              <Link to="/signup">Create Free Account</Link>
-            </Button>
+            <SignupCta variant="neon" size="xl" />
           </div>
         </div>
       </Section>

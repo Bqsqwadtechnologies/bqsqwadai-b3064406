@@ -29,14 +29,14 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) void navigate({ to: "/dashboard", replace: true });
-  }, [user, navigate]);
+    if (user) void navigate({ to: isAdmin ? "/admin" : "/dashboard", replace: true });
+  }, [user, isAdmin, navigate]);
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -45,6 +45,7 @@ function Login() {
     try {
       await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
       toast.success("Welcome back!");
+      // The auth effect above routes admins to /admin once the role resolves.
       await navigate({ to: "/dashboard" });
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { updateProfile, updatePassword, sendPasswordResetEmail } from "firebase/auth";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { Loader2 } from "lucide-react";
+import { Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,6 +162,30 @@ function ProfileContent() {
             <p className="mt-4 rounded-full border border-neon/40 px-3 py-1 text-xs text-neon">
               <span className="capitalize">{profile?.subscriptionPlan ?? "free"}</span> plan · AI is {aiAge}
             </p>
+            <div className="mt-5 w-full rounded-xl border border-border/60 bg-background/40 p-3 text-left">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Your permanent User ID
+              </p>
+              <div className="mt-1 flex items-center gap-2">
+                <code className="flex-1 truncate text-sm text-neon">{profile?.userId ?? "—"}</code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Copy your User ID"
+                  disabled={!profile?.userId}
+                  onClick={async () => {
+                    if (!profile?.userId) return;
+                    await navigator.clipboard.writeText(profile.userId);
+                    toast.success("User ID copied.");
+                  }}
+                >
+                  <Copy className="size-4" />
+                </Button>
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Share this ID to receive credits, rewards and support. It never changes.
+              </p>
+            </div>
             <input
               ref={fileRef}
               type="file"

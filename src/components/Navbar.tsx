@@ -3,12 +3,14 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { LayoutDashboard, LogOut, Menu, Shield, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoLink } from "@/components/Logo";
+import { AppMenu } from "@/components/AppMenu";
 import { useAuth } from "@/lib/auth-context";
 
 const links = [
   { to: "/", label: "Home" },
   { to: "/chat", label: "AI Chat" },
   { to: "/camera", label: "Live Camera" },
+  { to: "/voice", label: "Live Voice" },
   { to: "/about", label: "About" },
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
@@ -68,6 +70,7 @@ export function Navbar() {
                 <LogOut className="mr-2 size-4" />
                 Sign out
               </Button>
+              <AppMenu />
             </>
           ) : (
             <>
@@ -119,7 +122,12 @@ export function Navbar() {
                     Dashboard
                   </Link>
                 </Button>
-                <Button variant="silver" size="sm" onClick={handleSignOut}>
+                <Button asChild variant="silver" size="sm">
+                  <Link to="/settings" onClick={() => setOpen(false)}>
+                    Settings
+                  </Link>
+                </Button>
+                <Button variant="ghost" size="sm" onClick={handleSignOut}>
                   Sign out
                 </Button>
               </>

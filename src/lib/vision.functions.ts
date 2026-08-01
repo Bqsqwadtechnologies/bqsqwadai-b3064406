@@ -100,3 +100,61 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
 
     return { text, credits: remaining, plan, charged: false };
   });
+const voiceInput = z.object({
+  idToken: z.string().min(20),
+  question: z.string().trim().min(1).max(1000),
+  history: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(4000) }))
+    .max(12)
+    .optional(),
+});
+
+/** Text-only spoken question for the Live Voice assistant (no camera frame). */
+export const askVoiceAssistant = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => voiceInput.parse(data))
+  .handler(async ({ data }) => {
+    const key = process.env.LOVABLE_API_KEY;
+    if (!key) throw new Error("AI voice is not configured.");
+
+    const { requireUid } = await import("@/lib/chat.server");
+    const uid = await requireUid(data.idToken);
+
+    const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+    const profile = await adminGetDoc(`users/${uid}`);
+    if (profile?.suspended === true) throw new Error("Your account is suspended.");
+
+    const { generateText } = await import("ai");
+    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } = await import(
+      "@/lib/ai-gateway.server"
+    );
+    const gateway = createLovableAiGatewayProvider(key);
+
+    try {
+      const response = await generateText({
+        model: gateway(VISION_MODEL),
+        system: `${BQ_SYSTEM_PROMPT}\n\nYou are in a live spoken conversation. Reply in under 70 words, in natural spoken language without markdown, lists or emoji.`,
+        messages: [
+          ...(data.history ?? []).map((m) => ({
+            role: m.role as "user" | "assistant",
+            content: m.text,
+          })),
+          { role: "user" as const, content: data.question },
+        ],
+      });
+      const text = response.text.trim();
+      const { logUsage } = await import("@/lib/analytics.server");
+      await logUsage({
+        uid,
+        feature: "live-voice",
+        model: VISION_MODEL,
+        inputTokens: response.usage?.inputTokens ?? 0,
+        outputTokens: response.usage?.outputTokens ?? 0,
+      });
+      return { text };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Voice request failed.";
+      const { logError } = await import("@/lib/analytics.server");
+      await logError({ uid, source: "live-voice", message });
+      throw new Error("The voice assistant could not answer that. Please try again.");
+    }
+  });

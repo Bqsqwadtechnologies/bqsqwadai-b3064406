@@ -1,0 +1,262 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Copy, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { Layout, PageHeader } from "@/components/Layout";
+import { Section } from "@/components/sections/Section";
+import { RequireAuth } from "@/components/RequireAuth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/lib/auth-context";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { updateMyProfile } from "@/lib/account.functions";
+import { APP_VERSION } from "@/components/AppMenu";
+
+export const Route = createFileRoute("/settings")({
+  head: () => ({
+    meta: [
+      { title: "Settings — BQ Sqwad AI" },
+      {
+        name: "description",
+        content:
+          "Manage your BQ Sqwad AI profile, voice, camera, memory, privacy and data controls in one place.",
+      },
+      { property: "og:title", content: "Settings — BQ Sqwad AI" },
+      { property: "og:description", content: "Profile, voice, memory, privacy and data controls." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: SettingsPage,
+});
+
+const LOCAL_KEYS = {
+  voice: "bq.settings.voice",
+  autoListen: "bq.settings.autoListen",
+  notifications: "bq.settings.notifications",
+};
+
+function SettingsPage() {
+  return (
+    <Layout>
+      <RequireAuth>
+        <SettingsContent />
+      </RequireAuth>
+    </Layout>
+  );
+}
+
+function SettingsContent() {
+  const { user, profile, refreshProfile, signOut } = useAuth();
+  const [fullName, setFullName] = useState("");
+  const [memory, setMemory] = useState(false);
+  const [voice, setVoice] = useState(true);
+  const [autoListen, setAutoListen] = useState(true);
+  const [notifications, setNotifications] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setFullName(profile?.fullName ?? "");
+    setMemory(profile?.memoryEnabled === true);
+  }, [profile]);
+
+  useEffect(() => {
+    setVoice(localStorage.getItem(LOCAL_KEYS.voice) !== "off");
+    setAutoListen(localStorage.getItem(LOCAL_KEYS.autoListen) !== "off");
+    setNotifications(localStorage.getItem(LOCAL_KEYS.notifications) !== "off");
+  }, []);
+
+  const setLocal = (key: string, value: boolean) =>
+    localStorage.setItem(key, value ? "on" : "off");
+
+  const save = async (patch: { fullName?: string; memoryEnabled?: boolean }) => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setSaving(true);
+    try {
+      const idToken = await current.getIdToken();
+      await updateMyProfile({ data: { idToken, ...patch } });
+      await refreshProfile();
+      toast.success("Settings saved.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save settings.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Settings"
+        title="Your preferences"
+        description="Profile, voice, memory, privacy and data — all in one place."
+      />
+      <Section className="pt-10 pb-16">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="panel space-y-5 p-6">
+            <h2 className="text-sm font-semibold">Profile</h2>
+            <div className="space-y-2">
+              <Label htmlFor="sname">Display name</Label>
+              <Input id="sname" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input value={profile?.email ?? user?.email ?? ""} readOnly disabled />
+            </div>
+            <div className="space-y-2">
+              <Label>User ID (permanent — cannot be changed)</Label>
+              <div className="flex gap-2">
+                <Input value={profile?.userId ?? "—"} readOnly disabled />
+                <Button
+                  variant="silver"
+                  aria-label="Copy your User ID"
+                  disabled={!profile?.userId}
+                  onClick={async () => {
+                    if (!profile?.userId) return;
+                    await navigator.clipboard.writeText(profile.userId);
+                    toast.success("User ID copied.");
+                  }}
+                >
+                  <Copy className="size-4" />
+                </Button>
+              </div>
+            </div>
+            <Button variant="hero" onClick={() => void save({ fullName: fullName.trim() })} disabled={saving}>
+              {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Save profile
+            </Button>
+          </div>
+
+          <div className="panel space-y-5 p-6">
+            <h2 className="text-sm font-semibold">Voice, camera &amp; microphone</h2>
+            <Row
+              label="Spoken replies (text-to-speech)"
+              hint="The assistant reads answers out loud."
+              checked={voice}
+              onChange={(v) => {
+                setVoice(v);
+                setLocal(LOCAL_KEYS.voice, v);
+              }}
+            />
+            <Row
+              label="Continuous listening"
+              hint="Keep the microphone open during live camera and voice sessions."
+              checked={autoListen}
+              onChange={(v) => {
+                setAutoListen(v);
+                setLocal(LOCAL_KEYS.autoListen, v);
+              }}
+            />
+            <Row
+              label="Notifications"
+              hint="Announcements and credit alerts inside the app."
+              checked={notifications}
+              onChange={(v) => {
+                setNotifications(v);
+                setLocal(LOCAL_KEYS.notifications, v);
+              }}
+            />
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button asChild variant="silver" size="sm">
+                <Link to="/camera">Live camera</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/voice">Live voice</Link>
+              </Button>
+            </div>
+          </div>
+
+          <div className="panel space-y-5 p-6">
+            <h2 className="text-sm font-semibold">Memory &amp; chat history</h2>
+            <Row
+              label="Let BQ Sqwad AI remember me"
+              hint="Stores facts you approve so answers feel personal."
+              checked={memory}
+              onChange={(v) => {
+                setMemory(v);
+                void save({ memoryEnabled: v });
+              }}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="silver" size="sm">
+                <Link to="/chat">Open chat history</Link>
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  localStorage.removeItem("bq.chat.cache");
+                  toast.success("Local chat cache cleared on this device.");
+                }}
+              >
+                Clear local chat cache
+              </Button>
+            </div>
+          </div>
+
+          <div className="panel space-y-4 p-6">
+            <h2 className="text-sm font-semibold">Privacy, data &amp; account</h2>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="silver" size="sm">
+                <Link to="/privacy">Privacy policy</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/terms">Terms of service</Link>
+              </Button>
+              <Button
+                variant="silver"
+                size="sm"
+                onClick={() => {
+                  const blob = new Blob(
+                    [JSON.stringify({ profile, exportedAt: new Date().toISOString() }, null, 2)],
+                    { type: "application/json" },
+                  );
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "bq-sqwad-ai-account.json";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Export my data
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/contact">Contact support</Link>
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Version {APP_VERSION} · BQ Sqwad Technologies</p>
+            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function Row({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <p className="text-sm">{label}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+    </div>
+  );
+}
