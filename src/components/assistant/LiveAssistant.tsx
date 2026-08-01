@@ -1,0 +1,567 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Camera,
+  CameraOff,
+  Eye,
+  Loader2,
+  MapPin,
+  Mic,
+  MicOff,
+  RefreshCw,
+  ScanText,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { analyzeCameraFrame, askVoiceAssistant } from "@/lib/vision.functions";
+import { startLiveCameraSession, tickLiveCameraSession } from "@/lib/credits.functions";
+import {
+  cancelSpeech,
+  createRecognition,
+  createVoiceMeter,
+  MIC_CONSTRAINTS,
+  speakText,
+  speechSupported,
+} from "@/lib/speech";
+
+type Mode = "describe" | "read" | "identify" | "navigate" | "ask";
+type Status = "idle" | "listening" | "processing" | "speaking";
+
+const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
+  { id: "describe", label: "Describe", icon: Eye },
+  { id: "read", label: "Read text", icon: ScanText },
+  { id: "identify", label: "Identify", icon: Sparkles },
+  { id: "navigate", label: "Guide me", icon: MapPin },
+];
+
+const TICK_SECONDS = 10;
+
+function formatClock(total: number) {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+const STATUS_LABEL: Record<Status, string> = {
+  idle: "Idle",
+  listening: "Listening",
+  processing: "Processing",
+  speaking: "Speaking",
+};
+
+const STATUS_COLOR: Record<Status, string> = {
+  idle: "bg-muted-foreground",
+  listening: "bg-emerald-400",
+  processing: "bg-amber-400",
+  speaking: "bg-neon",
+};
+
+export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const sessionRef = useRef<string | null>(null);
+  const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null);
+  const meterStopRef = useRef<(() => void) | null>(null);
+  const historyRef = useRef<Array<{ role: "user" | "assistant"; text: string }>>([]);
+  const unbilledRef = useRef(0);
+  const billingRef = useRef(false);
+  const activeRef = useRef(false);
+  const gateRef = useRef(false); // true while processing/speaking -> ignore mic input
+  const busyRef = useRef(false);
+
+  const [active, setActive] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [status, setStatus] = useState<Status>("idle");
+  const [facing, setFacing] = useState<"user" | "environment">("environment");
+  const [micOn, setMicOn] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [level, setLevel] = useState(0);
+  const [transcript, setTranscript] = useState("");
+  const [heard, setHeard] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [question, setQuestion] = useState("");
+  const [credits, setCredits] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [spent, setSpent] = useState(0);
+  const [perSecond, setPerSecond] = useState(1);
+  const [maxMinutes, setMaxMinutes] = useState(30);
+  const [micSupported, setMicSupported] = useState(true);
+
+  useEffect(() => setMicSupported(speechSupported()), []);
+
+  /* ---------------- recognition control ---------------- */
+
+  const stopRecognition = useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (!recognition) return;
+    recognition.onresult = null;
+    recognition.onend = null;
+    recognition.onerror = null;
+    try {
+      recognition.abort();
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const stopEverything = useCallback(() => {
+    activeRef.current = false;
+    stopRecognition();
+    cancelSpeech();
+    meterStopRef.current?.();
+    meterStopRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setActive(false);
+    setStatus("idle");
+    setLevel(0);
+    setTranscript("");
+  }, [stopRecognition]);
+
+  useEffect(() => () => stopEverything(), [stopEverything]);
+
+  /* ---------------- billing (camera sessions only) ---------------- */
+
+  const flushBilling = useCallback(
+    async (end = false) => {
+      const sessionId = sessionRef.current;
+      const seconds = unbilledRef.current;
+      if (!sessionId || billingRef.current || (seconds < 1 && !end)) return;
+      const current = getFirebaseAuth().currentUser;
+      if (!current) return;
+      billingRef.current = true;
+      unbilledRef.current = 0;
+      try {
+        const idToken = await current.getIdToken();
+        const result = await tickLiveCameraSession({
+          data: { idToken, sessionId, seconds: Math.max(1, seconds), end },
+        });
+        setCredits(result.balance.total);
+        setSpent((prev) => prev + result.charged);
+        if (result.exhausted) {
+          toast.error("Credits exhausted — Live Camera stopped. Top up to continue.");
+          sessionRef.current = null;
+          stopEverything();
+        } else if (result.balance.total <= result.perSecond * 60) {
+          toast.warning(
+            `Low credits: ${result.balance.total} left (about ${Math.floor(result.balance.total / Math.max(1, result.perSecond))}s of camera time).`,
+          );
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Billing failed — session stopped.");
+        sessionRef.current = null;
+        stopEverything();
+      } finally {
+        billingRef.current = false;
+      }
+    },
+    [stopEverything],
+  );
+
+  useEffect(() => {
+    if (!withCamera || !active) return;
+    const interval = window.setInterval(() => {
+      unbilledRef.current += 1;
+      setElapsed((prev) => {
+        const next = prev + 1;
+        if (next >= maxMinutes * 60) {
+          toast.info("Maximum session length reached — camera stopped.");
+          void flushBilling(true);
+          stopEverything();
+        }
+        return next;
+      });
+      if (unbilledRef.current >= TICK_SECONDS) void flushBilling(false);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [withCamera, active, maxMinutes, flushBilling, stopEverything]);
+
+  /* ---------------- frame capture + AI turn ---------------- */
+
+  const captureFrame = (): string | null => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return null;
+    const width = Math.min(video.videoWidth, 1024);
+    const scale = width / video.videoWidth;
+    canvas.width = width;
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.7);
+  };
+
+  const startRecognition = useCallback(() => {
+    if (!activeRef.current || !micOn || recognitionRef.current) return;
+    const recognition = createRecognition();
+    if (!recognition) return;
+    recognitionRef.current = recognition;
+    recognition.onstart = () => {
+      if (!gateRef.current) setStatus("listening");
+    };
+    recognition.onresult = (event: any) => {
+      let interim = "";
+      let final = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) final += result[0].transcript;
+        else interim += result[0].transcript;
+      }
+      if (!gateRef.current) setTranscript(interim.trim());
+      const spoken = final.trim();
+      if (spoken && !gateRef.current && !busyRef.current) {
+        setTranscript("");
+        void runTurn("ask", spoken);
+      }
+    };
+    recognition.onerror = (event: any) => {
+      if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
+        toast.error("Microphone permission was blocked. Allow it to talk to your assistant.");
+        setMicOn(false);
+      }
+    };
+    recognition.onend = () => {
+      recognitionRef.current = null;
+      // Auto-restart so the conversation keeps going until the user ends it.
+      if (activeRef.current && micOn && !gateRef.current) {
+        window.setTimeout(() => startRecognition(), 250);
+      }
+    };
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [micOn]);
+
+  const runTurn = useCallback(
+    async (mode: Mode, spoken?: string) => {
+      if (busyRef.current) return;
+      const text = (spoken ?? question).trim();
+      if (mode === "ask" && !text) return;
+      const current = getFirebaseAuth().currentUser;
+      if (!current) {
+        toast.error("You are signed out.");
+        return;
+      }
+      busyRef.current = true;
+      gateRef.current = true;
+      stopRecognition();
+      setStatus("processing");
+      setHeard(mode === "ask" ? text : MODES.find((m) => m.id === mode)?.label ?? "");
+      setAnswer("");
+      try {
+        const idToken = await current.getIdToken();
+        let reply: string;
+        if (withCamera) {
+          const imageDataUrl = captureFrame();
+          if (!imageDataUrl) throw new Error("Could not capture a frame — try again in a moment.");
+          const result = await analyzeCameraFrame({
+            data: { idToken, imageDataUrl, mode, question: text || undefined },
+          });
+          reply = result.text;
+          setCredits(result.credits);
+        } else {
+          const result = await askVoiceAssistant({
+            data: { idToken, question: text, history: historyRef.current.slice(-8) },
+          });
+          reply = result.text;
+        }
+        setAnswer(reply);
+        historyRef.current = [
+          ...historyRef.current,
+          { role: "user", text: text || (MODES.find((m) => m.id === mode)?.label ?? "look") },
+          { role: "assistant", text: reply },
+        ].slice(-10);
+        if (voiceOn) {
+          setStatus("speaking");
+          await speakText(reply);
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "The assistant failed. Try again.");
+      } finally {
+        busyRef.current = false;
+        gateRef.current = false;
+        setQuestion("");
+        if (activeRef.current) {
+          setStatus(micOn ? "listening" : "idle");
+          startRecognition();
+        } else {
+          setStatus("idle");
+        }
+      }
+    },
+    [question, withCamera, voiceOn, micOn, startRecognition, stopRecognition],
+  );
+
+  /* ---------------- session start ---------------- */
+
+  const start = useCallback(
+    async (mode: "user" | "environment") => {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        toast.error("This browser does not support camera or microphone access.");
+        return;
+      }
+      setStarting(true);
+      try {
+        const current = getFirebaseAuth().currentUser;
+        if (!current) throw new Error("You are signed out.");
+        if (withCamera && !sessionRef.current) {
+          const idToken = await current.getIdToken();
+          const session = await startLiveCameraSession({ data: { idToken, quality: "standard" } });
+          sessionRef.current = session.sessionId;
+          setPerSecond(session.perSecond);
+          setCredits(session.balance.total);
+          setMaxMinutes(session.maxSessionMinutes);
+          setElapsed(0);
+          setSpent(0);
+          unbilledRef.current = 0;
+        }
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: withCamera
+            ? { facingMode: mode, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : false,
+          audio: MIC_CONSTRAINTS,
+        });
+        streamRef.current = stream;
+        if (withCamera && videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => undefined);
+        }
+        meterStopRef.current?.();
+        meterStopRef.current = createVoiceMeter(stream, setLevel);
+        setFacing(mode);
+        setActive(true);
+        activeRef.current = true;
+        setStatus(micOn ? "listening" : "idle");
+        startRecognition();
+      } catch (error) {
+        const name = error instanceof DOMException ? error.name : "";
+        toast.error(
+          name === "NotAllowedError"
+            ? "Camera or microphone permission was blocked. Allow access in your browser settings."
+            : error instanceof Error
+              ? error.message
+              : "Could not start the live assistant on this device.",
+        );
+      } finally {
+        setStarting(false);
+      }
+    },
+    [withCamera, micOn, startRecognition],
+  );
+
+  const end = useCallback(async () => {
+    if (withCamera) await flushBilling(true);
+    sessionRef.current = null;
+    historyRef.current = [];
+    stopEverything();
+  }, [withCamera, flushBilling, stopEverything]);
+
+  const toggleMic = () => {
+    const next = !micOn;
+    setMicOn(next);
+    if (!next) {
+      stopRecognition();
+      setTranscript("");
+      setStatus(active ? "idle" : "idle");
+    } else if (activeRef.current) {
+      setStatus("listening");
+      window.setTimeout(() => startRecognition(), 100);
+    }
+  };
+
+  /* ---------------- UI ---------------- */
+
+  return (
+    <div className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-black">
+      {withCamera ? (
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${active ? "opacity-100" : "opacity-25"}`}
+        />
+      ) : (
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,hsl(var(--neon)/0.25),transparent_60%)]" />
+      )}
+
+      {/* top status bar */}
+      <div className="relative z-10 flex flex-wrap items-center gap-2 p-3 sm:p-4">
+        <span className="flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
+          <span
+            className={`size-2 rounded-full ${active ? STATUS_COLOR[status] : "bg-muted-foreground"} ${status === "listening" || status === "speaking" ? "animate-pulse" : ""}`}
+          />
+          {active
+            ? withCamera
+              ? `Camera active · ${STATUS_LABEL[status]}`
+              : STATUS_LABEL[status]
+            : "Not started"}
+        </span>
+        {active && (
+          <span className="rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
+            {withCamera ? formatClock(elapsed) : "Live"}
+          </span>
+        )}
+        {withCamera && credits !== null && (
+          <span className="rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
+            {credits} credits · {spent} spent
+          </span>
+        )}
+        {active && micOn && (
+          <span className="ml-auto flex h-6 items-end gap-[3px] rounded-full border border-border/60 bg-background/70 px-3 backdrop-blur-md">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span
+                key={i}
+                className="w-[3px] rounded-full bg-neon transition-all duration-100"
+                style={{ height: `${Math.max(3, Math.min(16, level * 22 * (i % 2 ? 0.7 : 1) + 3))}px` }}
+              />
+            ))}
+          </span>
+        )}
+      </div>
+
+      {/* transcript / answer overlay */}
+      <div className="relative z-10 mt-auto space-y-2 p-3 sm:p-4">
+        {(transcript || heard) && (
+          <p className="mx-auto max-w-3xl rounded-2xl border border-border/50 bg-background/60 px-4 py-2 text-sm text-muted-foreground backdrop-blur-md">
+            <span className="text-neon">You:</span> {transcript || heard}
+          </p>
+        )}
+        {(answer || status === "processing") && (
+          <div className="mx-auto max-w-3xl rounded-2xl border border-neon/30 bg-background/75 px-4 py-3 text-sm leading-relaxed shadow-[0_0_40px_hsl(var(--neon)/0.15)] backdrop-blur-xl">
+            {status === "processing" && !answer ? (
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="size-4 animate-spin text-neon" /> Thinking...
+              </span>
+            ) : (
+              <p className="whitespace-pre-wrap">{answer}</p>
+            )}
+          </div>
+        )}
+
+        {!active && (
+          <div className="mx-auto max-w-md rounded-2xl border border-border/50 bg-background/70 p-4 text-center text-xs text-muted-foreground backdrop-blur-md">
+            {withCamera
+              ? "Camera and microphone stay on your device. Frames and your spoken question are sent securely to BQ Sqwad AI only while a session is live."
+              : "Your microphone is used only while the live voice session is running."}
+            {!micSupported && (
+              <span className="mt-2 block text-amber-400">
+                Live voice recognition is not supported in this browser — you can still type your
+                question.
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* controls */}
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/50 bg-background/70 p-2 backdrop-blur-xl">
+          {active ? (
+            <Button variant="silver" size="sm" onClick={() => void end()}>
+              {withCamera ? <CameraOff className="mr-2 size-4" /> : <MicOff className="mr-2 size-4" />}
+              {withCamera ? "End camera" : "End session"}
+            </Button>
+          ) : (
+            <Button variant="hero" size="sm" onClick={() => void start(facing)} disabled={starting}>
+              {starting ? (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              ) : withCamera ? (
+                <Camera className="mr-2 size-4" />
+              ) : (
+                <Mic className="mr-2 size-4" />
+              )}
+              {withCamera ? "Start camera" : "Start talking"}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" onClick={toggleMic} disabled={!active}>
+            {micOn ? <Mic className="mr-2 size-4" /> : <MicOff className="mr-2 size-4" />}
+            {micOn ? "Mic on" : "Mic off"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setVoiceOn((v) => !v);
+              cancelSpeech();
+            }}
+          >
+            {voiceOn ? <Volume2 className="mr-2 size-4" /> : <VolumeX className="mr-2 size-4" />}
+            {voiceOn ? "Voice on" : "Voice off"}
+          </Button>
+          {withCamera && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void start(facing === "user" ? "environment" : "user")}
+              disabled={!active || starting}
+            >
+              <RefreshCw className="mr-2 size-4" />
+              Flip
+            </Button>
+          )}
+        </div>
+
+        {withCamera && (
+          <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
+            {MODES.map(({ id, label, icon: Icon }) => (
+              <Button
+                key={id}
+                variant="silver"
+                size="sm"
+                disabled={!active || status === "processing"}
+                onClick={() => void runTurn(id)}
+              >
+                <Icon className="mr-2 size-4" />
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        <form
+          className="mx-auto flex max-w-3xl gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!question.trim()) return;
+            void runTurn("ask");
+          }}
+        >
+          <Input
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder={
+              active ? "Just speak — or type your question here..." : "Start the session to talk"
+            }
+            aria-label="Ask your assistant"
+            className="bg-background/70 backdrop-blur-md"
+          />
+          <Button type="submit" variant="hero" size="sm" disabled={!active || status === "processing"}>
+            Ask
+          </Button>
+        </form>
+
+        {withCamera && (
+          <p className="mx-auto max-w-3xl text-center text-[11px] text-muted-foreground">
+            Billed at {perSecond} credit{perSecond === 1 ? "" : "s"} per second while the camera runs.{" "}
+            <Link to="/credits" className="text-neon underline">
+              Top up credits
+            </Link>
+          </p>
+        )}
+      </div>
+
+      <canvas ref={canvasRef} className="hidden" />
+    </div>
+  );
+}
