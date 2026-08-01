@@ -18,6 +18,20 @@ function slugUsername(email: string, uid: string) {
 }
 
 /**
+ * Permanent, cryptographically unique public User ID (never changes, even when
+ * the user renames their account or changes email).
+ */
+function newUserId() {
+  const uuid =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+  return `BQ-${uuid.replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+}
+
+/**
  * Verifies the caller's Firebase ID token, creates the Firestore user document
  * on first sign-in and refreshes lastLogin / onlineStatus on every sign-in.
  */
@@ -33,6 +47,7 @@ export const syncUserProfile = createServerFn({ method: "POST" })
     if (!existing) {
       const profile = {
         uid: user.uid,
+        userId: newUserId(),
         fullName: data.fullName || user.name || "",
         username: data.username || slugUsername(user.email ?? "", user.uid),
         email: user.email ?? "",
@@ -58,6 +73,8 @@ export const syncUserProfile = createServerFn({ method: "POST" })
       email: user.email ?? existing.email ?? "",
       role: user.isAdmin ? "admin" : (existing.role ?? "user"),
     };
+    // Backfill a permanent User ID for accounts created before this system.
+    if (!existing.userId) patch.userId = newUserId();
     if (data.fullName) patch.fullName = data.fullName;
     if (data.username) patch.username = data.username;
     if (data.country) patch.country = data.country;
