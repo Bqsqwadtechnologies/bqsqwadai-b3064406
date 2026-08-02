@@ -43,7 +43,12 @@ export const getAdminOverview = createServerFn({ method: "POST" })
     const online = users.filter((u) => u.onlineStatus === true).length;
     const premium = users.filter((u) => u.subscriptionPlan && u.subscriptionPlan !== "free").length;
     const suspended = users.filter((u) => u.suspended === true).length;
-    const credits = users.reduce((sum, u) => sum + (Number(u.credits) || 0), 0);
+    // Circulation must count BOTH buckets, otherwise the dashboard under-reports
+    // every subscription credit that has been sold.
+    const credits = users.reduce(
+      (sum, u) => sum + (Number(u.credits) || 0) + (Number(u.subCredits) || 0),
+      0,
+    );
 
     const recent = [...users]
       .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")))
@@ -54,6 +59,8 @@ export const getAdminOverview = createServerFn({ method: "POST" })
         fullName: String(u.fullName ?? ""),
         subscriptionPlan: String(u.subscriptionPlan ?? "free"),
         credits: Number(u.credits) || 0,
+        subCredits: Number(u.subCredits) || 0,
+        userId: String(u.userId ?? ""),
         onlineStatus: u.onlineStatus === true,
         suspended: u.suspended === true,
         createdAt: String(u.createdAt ?? ""),
@@ -71,6 +78,30 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
     const existing = await admin.adminGetDoc(path);
     if (!existing) throw new Error("User not found");
 
+    // Credits always go through the ledger so the balance, the transaction log
+    // and the revenue dashboard can never disagree on the amount.
+    if (data.action === "grantCredits") {
+      const amount = Math.max(0, Math.round(data.amount ?? 0));
+      if (amount > 0) {
+        const { grantCredits } = await import("./credits.server");
+        await grantCredits({
+          uid: data.uid,
+          credits: amount,
+          feature: "admin-grant",
+          note: `Granted by ${user.email ?? "admin"}`,
+        });
+      }
+      await admin.adminSetDoc(`adminLogs/${crypto.randomUUID()}`, {
+        actorUid: user.uid,
+        actorEmail: user.email ?? "",
+        targetUid: data.uid,
+        action: data.action,
+        amount,
+        createdAt: new Date(),
+      });
+      return { ok: true };
+    }
+
     const patch: Record<string, unknown> = { updatedAt: new Date() };
     switch (data.action) {
       case "suspend":
@@ -85,8 +116,7 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
       case "makeFree":
         patch.subscriptionPlan = "free";
         break;
-      case "grantCredits":
-        patch.credits = (Number(existing.credits) || 0) + (data.amount ?? 0);
+      default:
         break;
     }
     await admin.adminSetDoc(path, patch);
