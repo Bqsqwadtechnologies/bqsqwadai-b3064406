@@ -81,13 +81,23 @@ export const DEFAULT_PACKAGES: CreditPackage[] = [
   { id: "ultimate", name: "Ultimate Pack", credits: 10000, bonus: 1500, price: 499.99, enabled: true },
 ];
 
-export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly";
+export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly" | "lifetime";
 
+export const SUBSCRIPTION_PERIODS: SubscriptionPeriod[] = [
+  "daily",
+  "weekly",
+  "monthly",
+  "yearly",
+  "lifetime",
+];
+
+/** Lifetime never expires — represented by a very long window. */
 export const PERIOD_DAYS: Record<SubscriptionPeriod, number> = {
   daily: 1,
   weekly: 7,
   monthly: 30,
   yearly: 365,
+  lifetime: 365 * 100,
 };
 
 export const PERIOD_LABEL: Record<SubscriptionPeriod, string> = {
@@ -95,35 +105,135 @@ export const PERIOD_LABEL: Record<SubscriptionPeriod, string> = {
   weekly: "Weekly (7 days)",
   monthly: "Monthly (30 days)",
   yearly: "Yearly (365 days)",
+  lifetime: "Lifetime (never expires)",
+};
+
+export const PERIOD_SHORT: Record<SubscriptionPeriod, string> = {
+  daily: "/day",
+  weekly: "/week",
+  monthly: "/month",
+  yearly: "/year",
+  lifetime: "one-time",
 };
 
 export type SubscriptionPlan = {
   id: string;
+  /** Marketing name, e.g. "Professional Plan". */
+  name: string;
+  /** Tier key shared by every period of the same plan. */
+  tier: string;
   credits: number;
   period: SubscriptionPeriod;
   price: number;
   enabled: boolean;
+  featured?: boolean;
 };
 
-/** Subscription credits expire at the end of the selected period. */
-export const DEFAULT_SUBSCRIPTIONS: SubscriptionPlan[] = [
-  { id: "sub-100-daily", credits: 100, period: "daily", price: 4.99, enabled: true },
-  { id: "sub-100-weekly", credits: 100, period: "weekly", price: 6.99, enabled: true },
-  { id: "sub-100-monthly", credits: 100, period: "monthly", price: 8.99, enabled: true },
-  { id: "sub-100-yearly", credits: 100, period: "yearly", price: 11.99, enabled: true },
-  { id: "sub-250-daily", credits: 250, period: "daily", price: 9.99, enabled: true },
-  { id: "sub-250-weekly", credits: 250, period: "weekly", price: 12.99, enabled: true },
-  { id: "sub-250-monthly", credits: 250, period: "monthly", price: 15.99, enabled: true },
-  { id: "sub-250-yearly", credits: 250, period: "yearly", price: 19.99, enabled: true },
-  { id: "sub-500-daily", credits: 500, period: "daily", price: 19.99, enabled: true },
-  { id: "sub-500-weekly", credits: 500, period: "weekly", price: 24.99, enabled: true },
-  { id: "sub-500-monthly", credits: 500, period: "monthly", price: 29.99, enabled: true },
-  { id: "sub-500-yearly", credits: 500, period: "yearly", price: 39.99, enabled: true },
-  { id: "sub-1000-daily", credits: 1000, period: "daily", price: 39.99, enabled: true },
-  { id: "sub-1000-weekly", credits: 1000, period: "weekly", price: 49.99, enabled: true },
-  { id: "sub-1000-monthly", credits: 1000, period: "monthly", price: 59.99, enabled: true },
-  { id: "sub-1000-yearly", credits: 1000, period: "yearly", price: 79.99, enabled: true },
+/**
+ * Premium subscription matrix: 7 tiers × 5 billing periods.
+ * Credits are topped up every renewal and expire at the end of the period
+ * (lifetime plans never expire).
+ */
+const SUBSCRIPTION_MATRIX: Array<{
+  tier: string;
+  name: string;
+  credits: number;
+  featured?: boolean;
+  prices: Record<SubscriptionPeriod, number>;
+}> = [
+  {
+    tier: "starter",
+    name: "Starter Plan",
+    credits: 100,
+    prices: { daily: 4.99, weekly: 5.99, monthly: 9.99, yearly: 69.99, lifetime: 99.99 },
+  },
+  {
+    tier: "basic",
+    name: "Basic Plan",
+    credits: 250,
+    prices: { daily: 7.99, weekly: 9.99, monthly: 12.99, yearly: 119.99, lifetime: 169.99 },
+  },
+  {
+    tier: "standard",
+    name: "Standard Plan",
+    credits: 500,
+    featured: true,
+    prices: { daily: 12.99, weekly: 15.99, monthly: 19.99, yearly: 199.99, lifetime: 299.99 },
+  },
+  {
+    tier: "professional",
+    name: "Professional Plan",
+    credits: 1000,
+    prices: { daily: 19.99, weekly: 24.99, monthly: 34.99, yearly: 349.99, lifetime: 499.99 },
+  },
+  {
+    tier: "business",
+    name: "Business Plan",
+    credits: 2500,
+    prices: { daily: 39.99, weekly: 49.99, monthly: 69.99, yearly: 699.99, lifetime: 999.99 },
+  },
+  {
+    tier: "enterprise",
+    name: "Enterprise Plan",
+    credits: 5000,
+    prices: { daily: 79.99, weekly: 99.99, monthly: 149.99, yearly: 1499.99, lifetime: 2499.99 },
+  },
+  {
+    tier: "ultimate",
+    name: "Ultimate Plan",
+    credits: 10000,
+    prices: { daily: 149.99, weekly: 179.99, monthly: 249.99, yearly: 2499.99, lifetime: 4999.99 },
+  },
 ];
+
+export const DEFAULT_SUBSCRIPTIONS: SubscriptionPlan[] = SUBSCRIPTION_MATRIX.flatMap((plan) =>
+  SUBSCRIPTION_PERIODS.map((period) => ({
+    id: `sub-${plan.tier}-${period}`,
+    name: plan.name,
+    tier: plan.tier,
+    credits: plan.credits,
+    period,
+    price: plan.prices[period],
+    enabled: true,
+    featured: plan.featured === true,
+  })),
+);
+
+/** Advertising is shown to free accounts only. */
+export type AdSettings = {
+  enabled: boolean;
+  maxPerDay: number;
+  placements: { chat: boolean; dashboard: boolean; store: boolean; footer: boolean };
+  blockSensitiveCategories: boolean;
+  estimatedCpmUsd: number;
+};
+
+export const DEFAULT_ADS: AdSettings = {
+  enabled: true,
+  maxPerDay: 8,
+  placements: { chat: false, dashboard: true, store: true, footer: true },
+  blockSensitiveCategories: true,
+  estimatedCpmUsd: 1.5,
+};
+
+export type ReferralSettings = {
+  enabled: boolean;
+  /** Credits given to the newly registered user. */
+  signupCredits: number;
+  /** Credits given to the referrer once the invitee verifies their email. */
+  verifyCredits: number;
+  /** Bonus credits when the invitee completes their first paid transaction. */
+  firstPaymentCredits: number;
+  maxRewardedReferralsPerUser: number;
+};
+
+export const DEFAULT_REFERRALS: ReferralSettings = {
+  enabled: true,
+  signupCredits: 20,
+  verifyCredits: 100,
+  firstPaymentCredits: 250,
+  maxRewardedReferralsPerUser: 500,
+};
 
 export type Promotion = {
   id: string;
@@ -161,6 +271,8 @@ export type PricingConfig = {
   promotions: Promotion[];
   camera: CameraSettings;
   currency: string;
+  ads: AdSettings;
+  referrals: ReferralSettings;
   updatedAt?: string;
 };
 
@@ -174,6 +286,8 @@ export const DEFAULT_PRICING: PricingConfig = {
   promotions: [],
   camera: DEFAULT_CAMERA,
   currency: "USD",
+  ads: DEFAULT_ADS,
+  referrals: DEFAULT_REFERRALS,
 };
 
 export function featureCost(config: PricingConfig, featureId: string): FeaturePrice | null {

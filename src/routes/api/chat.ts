@@ -66,9 +66,12 @@ export const Route = createFileRoute("/api/chat")({
             "Web search mode is OFF. Answer from your own knowledge, and if the question needs up-to-date information, say the user can turn on web search in the chat box.",
           );
         }
-        const system = context.length
-          ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}`
-          : BQ_SYSTEM_PROMPT;
+        // Admin-curated persona, rules and knowledge base (AI Training Center).
+        const { trainingPrompt } = await import("@/lib/training.server");
+        const training = await trainingPrompt();
+        const system =
+          (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +
+          training;
 
         const searchTools = {
           webSearch: tool({

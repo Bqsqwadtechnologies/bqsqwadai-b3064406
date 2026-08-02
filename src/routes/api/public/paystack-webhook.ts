@@ -1,0 +1,61 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+/**
+ * Paystack webhook. Public by necessity — every request is authenticated with
+ * an HMAC-SHA512 signature over the raw body before anything is processed.
+ */
+export const Route = createFileRoute("/api/public/paystack-webhook")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const raw = await request.text();
+        const paystack = await import("@/lib/paystack.server");
+
+        if (!paystack.paystackConfigured()) {
+          return new Response("Payments not configured", { status: 503 });
+        }
+        const valid = await paystack.verifyWebhookSignature(
+          raw,
+          request.headers.get("x-paystack-signature"),
+        );
+        if (!valid) return new Response("Invalid signature", { status: 401 });
+
+        let event: { event?: string; data?: { reference?: string; status?: string } };
+        try {
+          event = JSON.parse(raw);
+        } catch {
+          return new Response("Bad payload", { status: 400 });
+        }
+
+        const reference = event.data?.reference;
+        if (event.event !== "charge.success" || !reference) {
+          return new Response("ignored", { status: 200 });
+        }
+
+        try {
+          const credits = await import("@/lib/credits.server");
+          const purchase = await credits.getPurchase(reference);
+          if (!purchase) return new Response("unknown order", { status: 200 });
+          if (purchase.fulfilledAt) return new Response("already fulfilled", { status: 200 });
+
+          // Re-verify with Paystack directly — never trust the payload alone.
+          const verified = await paystack.verifyTransaction(reference);
+          if (verified.status !== "success") return new Response("not paid", { status: 200 });
+          if (paystack.fromSubunits(verified.amount) + 0.01 < purchase.amount) {
+            await credits.setPurchaseStatus(reference, "failed");
+            return new Response("amount mismatch", { status: 200 });
+          }
+
+          await credits.fulfilPurchase(reference, { note: `Paystack webhook · ${reference}` });
+          const { rewardFirstPayment } = await import("@/lib/referrals.server");
+          await rewardFirstPayment(purchase.uid).catch(() => undefined);
+        } catch (error) {
+          console.error("paystack webhook failed", error);
+          return new Response("retry", { status: 500 });
+        }
+
+        return new Response("ok", { status: 200 });
+      },
+    },
+  },
+});

@@ -1,0 +1,138 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const tokenOnly = z.object({ idToken: z.string().min(20) });
+
+async function requireAdmin(idToken: string) {
+  const admin = await import("./firebase-admin.server");
+  const user = await admin.verifyIdToken(idToken);
+  if (!user.isAdmin) throw new Error("Forbidden: administrator access required");
+  return user;
+}
+
+/* ------------------------------- AI training ------------------------------ */
+
+export const getTrainingConfig = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const { getTraining } = await import("./training.server");
+    return getTraining(true);
+  });
+
+const knowledgeEntry = z.object({
+  id: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(2).max(120),
+  content: z.string().trim().min(2).max(20_000),
+  enabled: z.boolean(),
+  updatedAt: z.string().max(40).default(() => new Date().toISOString()),
+});
+
+export const saveTrainingConfig = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        persona: z.string().trim().max(4000),
+        rules: z.array(z.string().trim().min(2).max(400)).max(50),
+        knowledge: z.array(knowledgeEntry).max(200),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const { saveTraining } = await import("./training.server");
+    return saveTraining({
+      persona: data.persona,
+      rules: data.rules,
+      knowledge: data.knowledge,
+    });
+  });
+
+/* -------------------------------- Referrals ------------------------------- */
+
+export const getReferralAdmin = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const { listAllReferrals } = await import("./referrals.server");
+    const rows = await listAllReferrals(500);
+    const byReferrer: Record<string, { email: string; invited: number; credits: number }> = {};
+    for (const row of rows) {
+      const bucket = (byReferrer[row.referrerUid] ??= {
+        email: row.referrerEmail,
+        invited: 0,
+        credits: 0,
+      });
+      bucket.invited += 1;
+      bucket.credits += row.creditsAwarded;
+    }
+    return {
+      rows: rows.slice(0, 100),
+      totals: {
+        invited: rows.length,
+        verified: rows.filter((r) => r.status !== "pending").length,
+        paid: rows.filter((r) => r.status === "paid").length,
+        credits: rows.reduce((s, r) => s + r.creditsAwarded, 0),
+      },
+      leaderboard: Object.entries(byReferrer)
+        .map(([uid, value]) => ({ uid, ...value }))
+        .sort((a, b) => b.invited - a.invited)
+        .slice(0, 10),
+    };
+  });
+
+/* ------------------------------ Payments view ----------------------------- */
+
+export const getPaymentAdmin = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const credits = await import("./credits.server");
+    const { paystackConfigured } = await import("./paystack.server");
+    const purchases = await credits.listPurchases(undefined, 300);
+    const completed = purchases.filter((p) => p.status === "completed");
+    return {
+      providerReady: paystackConfigured(),
+      purchases: purchases.slice(0, 100),
+      totals: {
+        revenue: completed.reduce((s, p) => s + p.amount, 0),
+        creditsSold: completed.reduce((s, p) => s + p.credits, 0),
+        pending: purchases.filter((p) => p.status === "pending").length,
+        refunded: purchases.filter((p) => p.status === "refunded").length,
+        currency: purchases[0]?.currency ?? "USD",
+      },
+    };
+  });
+
+/* --------------------------- User lookup by ID ---------------------------- */
+
+export const adminFindUser = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), query: z.string().trim().min(2).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const admin = await import("./firebase-admin.server");
+    const needle = data.query.toLowerCase();
+    const users = await admin.adminQuery({ from: [{ collectionId: "users" }], limit: 1000 });
+    const matches = users
+      .filter((u) =>
+        [u.userId, u.email, u.uid, u.username, u.fullName, u.referralCode]
+          .map((v) => String(v ?? "").toLowerCase())
+          .some((v) => v.includes(needle)),
+      )
+      .slice(0, 20)
+      .map((u) => ({
+        uid: String(u.uid ?? u.id ?? ""),
+        userId: String(u.userId ?? ""),
+        email: String(u.email ?? ""),
+        fullName: String(u.fullName ?? ""),
+        credits: Number(u.credits) || 0,
+        subCredits: Number(u.subCredits) || 0,
+        subscriptionPlan: String(u.subscriptionPlan ?? "free"),
+        suspended: u.suspended === true,
+        referralCode: String(u.referralCode ?? ""),
+      }));
+    return { matches };
+  });

@@ -330,10 +330,18 @@ export type PurchaseRecord = {
   promoCode?: string;
   receiptNo: string;
   createdAt: string;
+  /** Provider transaction reference (Paystack reference). */
+  reference?: string;
+  /** Set once credits have actually been delivered — makes fulfilment idempotent. */
+  fulfilledAt?: string;
+  period?: SubscriptionPeriod;
+  autoRenew?: boolean;
 };
 
-export async function recordPurchase(record: Omit<PurchaseRecord, "id" | "createdAt">): Promise<string> {
-  const id = newId();
+export async function recordPurchase(
+  record: Omit<PurchaseRecord, "id" | "createdAt">,
+  id: string = newId(),
+): Promise<string> {
   await adminSetDoc(`purchases/${id}`, { ...record, createdAt: new Date().toISOString() });
   // Revenue analytics feed.
   if (record.status === "completed") {
@@ -347,6 +355,74 @@ export async function recordPurchase(record: Omit<PurchaseRecord, "id" | "create
     });
   }
   return id;
+}
+
+/**
+ * Deliver the credits for a purchase exactly once.
+ *
+ * Both the Paystack verification path and the admin "approve order" action go
+ * through this function so the ledger, the user balance and the revenue
+ * dashboard can never disagree about how many credits were sold.
+ */
+export async function fulfilPurchase(
+  id: string,
+  opts: { note?: string } = {},
+): Promise<{ ok: boolean; alreadyFulfilled: boolean; purchase: PurchaseRecord }> {
+  const purchase = await getPurchase(id);
+  if (!purchase) throw new Error("Order not found.");
+  if (purchase.fulfilledAt) return { ok: true, alreadyFulfilled: true, purchase };
+
+  // Claim the order first so a duplicate webhook cannot double-credit.
+  await adminSetDoc(`purchases/${id}`, {
+    fulfilledAt: new Date().toISOString(),
+    status: "completed",
+  });
+
+  try {
+    if (purchase.kind === "subscription") {
+      const pricing = await getPricing();
+      const plan = pricing.subscriptions.find((p) => p.id === purchase.planId);
+      await grantSubscriptionCredits({
+        uid: purchase.uid,
+        credits: purchase.credits,
+        period: purchase.period ?? plan?.period ?? "monthly",
+        planId: purchase.planId,
+        amount: purchase.amount,
+        currency: purchase.currency,
+        reference: purchase.reference ?? purchase.receiptNo,
+      });
+    } else {
+      await grantCredits({
+        uid: purchase.uid,
+        credits: purchase.credits,
+        feature: `package:${purchase.planId}`,
+        type: "purchase",
+        amount: purchase.amount,
+        currency: purchase.currency,
+        reference: purchase.reference ?? purchase.receiptNo,
+        note: opts.note ?? `Paid order ${purchase.receiptNo}`,
+      });
+    }
+  } catch (error) {
+    // Release the claim so the order can be retried.
+    await adminSetDoc(`purchases/${id}`, { fulfilledAt: "", status: "pending" });
+    throw error;
+  }
+
+  await adminSetDoc(`payments/${id}`, {
+    uid: purchase.uid,
+    email: purchase.email,
+    amount: purchase.amount,
+    currency: purchase.currency,
+    kind: purchase.kind,
+    credits: purchase.credits,
+    planId: purchase.planId,
+    provider: purchase.provider,
+    reference: purchase.reference ?? purchase.receiptNo,
+    createdAt: new Date().toISOString(),
+  });
+
+  return { ok: true, alreadyFulfilled: false, purchase: { ...purchase, status: "completed" } };
 }
 
 export async function setPurchaseStatus(id: string, status: PurchaseRecord["status"]): Promise<void> {
@@ -397,6 +473,10 @@ export async function listPurchases(uid?: string, limit = 300): Promise<Purchase
       promoCode: r.promoCode ? String(r.promoCode) : undefined,
       receiptNo: String(r.receiptNo ?? ""),
       createdAt: String(r.createdAt ?? ""),
+      reference: r.reference ? String(r.reference) : undefined,
+      fulfilledAt: r.fulfilledAt ? String(r.fulfilledAt) : undefined,
+      period: r.period ? (String(r.period) as SubscriptionPeriod) : undefined,
+      autoRenew: r.autoRenew === true,
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

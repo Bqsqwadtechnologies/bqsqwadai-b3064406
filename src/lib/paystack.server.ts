@@ -1,0 +1,120 @@
+/**
+ * Paystack integration — server only.
+ *
+ * The secret key never leaves the server: the browser only ever receives the
+ * hosted checkout URL returned by `initializeTransaction`, and every credit
+ * delivery is gated behind a real `verifyTransaction` call (or a signature
+ * verified webhook).
+ */
+
+const API = "https://api.paystack.co";
+
+export class PaystackNotConfiguredError extends Error {
+  constructor() {
+    super(
+      "Card payments are not switched on yet. The administrator needs to add the Paystack secret key.",
+    );
+    this.name = "PaystackNotConfiguredError";
+  }
+}
+
+function secretKey(): string {
+  const key = process.env["PAYSTACK_SECRET_KEY"];
+  if (!key) throw new PaystackNotConfiguredError();
+  return key;
+}
+
+export function paystackConfigured(): boolean {
+  return Boolean(process.env["PAYSTACK_SECRET_KEY"]);
+}
+
+/** Paystack charges in the currency's smallest unit (kobo / cents). */
+export function toSubunits(amount: number): number {
+  return Math.round(amount * 100);
+}
+
+export function fromSubunits(subunits: number): number {
+  return Math.round(subunits) / 100;
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${secretKey()}`,
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+  const payload = (await response.json().catch(() => null)) as
+    | { status?: boolean; message?: string; data?: T }
+    | null;
+  if (!response.ok || !payload?.status) {
+    throw new Error(payload?.message || `Paystack request failed (${response.status})`);
+  }
+  return payload.data as T;
+}
+
+export type InitializeResult = {
+  authorization_url: string;
+  access_code: string;
+  reference: string;
+};
+
+export async function initializeTransaction(input: {
+  email: string;
+  amount: number;
+  currency: string;
+  reference: string;
+  callbackUrl: string;
+  metadata: Record<string, unknown>;
+}): Promise<InitializeResult> {
+  return call<InitializeResult>("/transaction/initialize", {
+    method: "POST",
+    body: JSON.stringify({
+      email: input.email,
+      amount: toSubunits(input.amount),
+      currency: input.currency,
+      reference: input.reference,
+      callback_url: input.callbackUrl,
+      metadata: input.metadata,
+    }),
+  });
+}
+
+export type VerifyResult = {
+  status: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  paid_at?: string;
+  channel?: string;
+  customer?: { email?: string };
+  metadata?: Record<string, unknown> | string;
+  authorization?: { authorization_code?: string; card_type?: string; last4?: string };
+};
+
+export async function verifyTransaction(reference: string): Promise<VerifyResult> {
+  return call<VerifyResult>(`/transaction/verify/${encodeURIComponent(reference)}`);
+}
+
+/** Timing-safe HMAC-SHA512 verification of a Paystack webhook body. */
+export async function verifyWebhookSignature(rawBody: string, signature: string | null) {
+  if (!signature) return false;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secretKey()),
+    { name: "HMAC", hash: "SHA-512" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody));
+  const expected = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (expected.length !== signature.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i += 1) {
+    diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  }
+  return diff === 0;
+}

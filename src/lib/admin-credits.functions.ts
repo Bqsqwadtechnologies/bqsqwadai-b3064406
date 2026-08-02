@@ -127,31 +127,10 @@ export const adminManagePurchase = createServerFn({ method: "POST" })
 
     if (data.action === "complete") {
       if (purchase.status === "completed") throw new Error("Order is already completed.");
-      const pricing = await credits.getPricing();
-      if (purchase.kind === "subscription") {
-        const plan = pricing.subscriptions.find((p) => p.id === purchase.planId);
-        await credits.grantSubscriptionCredits({
-          uid: purchase.uid,
-          credits: purchase.credits,
-          period: plan?.period ?? "monthly",
-          planId: purchase.planId,
-          amount: purchase.amount,
-          currency: purchase.currency,
-          reference: purchase.receiptNo,
-        });
-      } else {
-        await credits.grantCredits({
-          uid: purchase.uid,
-          credits: purchase.credits,
-          feature: `package:${purchase.planId}`,
-          type: "purchase",
-          amount: purchase.amount,
-          currency: purchase.currency,
-          reference: purchase.receiptNo,
-          note: `Approved by ${actor.email ?? "admin"}`,
-        });
-      }
-      await credits.setPurchaseStatus(data.purchaseId, "completed");
+      // Single fulfilment path shared with Paystack — idempotent and ledgered.
+      await credits.fulfilPurchase(data.purchaseId, {
+        note: `Approved by ${actor.email ?? "admin"}`,
+      });
       return { ok: true };
     }
 
