@@ -4,9 +4,11 @@ import {
   BadgeCheck,
   Clock,
   Coins,
+  CreditCard,
   History,
   Loader2,
   Receipt,
+  ShieldCheck,
   Sparkles,
   Video,
   Zap,
@@ -19,9 +21,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { createPurchaseIntent, getCreditState } from "@/lib/credits.functions";
+import { getCreditState } from "@/lib/credits.functions";
+import {
+  confirmPaystackPayment,
+  getPaymentStatus,
+  startPaystackCheckout,
+} from "@/lib/payments.functions";
 import {
   PERIOD_LABEL,
+  PERIOD_SHORT,
   VIDEO_LENGTHS,
   VIDEO_TIERS,
   formatPrice,
@@ -78,6 +86,8 @@ function CreditStore() {
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
   const [tier, setTier] = useState<VideoTier>("basic");
   const [seconds, setSeconds] = useState<number>(10);
+  const [paymentsReady, setPaymentsReady] = useState<boolean | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -96,23 +106,65 @@ function CreditStore() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    void getPaymentStatus()
+      .then((s) => setPaymentsReady(s.ready))
+      .catch(() => setPaymentsReady(false));
+  }, []);
+
+  /* Paystack returns the buyer to /credits?reference=... — verify and deliver. */
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reference = new URLSearchParams(window.location.search).get("reference");
+    if (!reference) return;
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setConfirming(true);
+    void (async () => {
+      try {
+        const idToken = await current.getIdToken();
+        const result = await confirmPaystackPayment({ data: { idToken, reference } });
+        if (result.status === "completed") {
+          toast.success(
+            result.alreadyFulfilled
+              ? "This payment was already applied to your balance."
+              : `Payment confirmed — ${result.purchase.credits.toLocaleString()} credits added.`,
+            { description: `Receipt ${result.purchase.receiptNo}` },
+          );
+        } else {
+          toast.error("That payment was not completed. Nothing was charged to your balance.");
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not verify that payment.");
+      } finally {
+        setConfirming(false);
+        window.history.replaceState({}, "", "/credits");
+        await load();
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const buy = async (kind: "package" | "subscription", planId: string) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     setBuying(planId);
     try {
       const idToken = await current.getIdToken();
-      const result = await createPurchaseIntent({
-        data: { idToken, kind, planId, promoCode: promo.trim() || undefined },
+      const result = await startPaystackCheckout({
+        data: {
+          idToken,
+          kind,
+          planId,
+          promoCode: promo.trim() || undefined,
+          origin: window.location.origin,
+          autoRenew: kind === "subscription",
+        },
       });
-      toast.success(
-        `Order ${result.receiptNo} reserved · ${result.credits} credits · ${formatPrice(result.amount, result.currency)}`,
-        { description: result.message },
-      );
-      await load();
+      toast.success(`Redirecting to secure checkout · ${formatPrice(result.amount, result.currency)}`);
+      window.location.href = result.checkoutUrl;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start that purchase.");
-    } finally {
       setBuying(null);
     }
   };
@@ -122,10 +174,11 @@ function CreditStore() {
     [state, period],
   );
 
-  if (loading) {
+  if (loading || confirming) {
     return (
-      <div className="flex justify-center py-20">
+      <div className="flex flex-col items-center gap-3 py-20">
         <Loader2 className="size-6 animate-spin text-neon" />
+        {confirming && <p className="text-sm text-muted-foreground">Verifying your payment…</p>}
       </div>
     );
   }
@@ -166,6 +219,16 @@ function CreditStore() {
         </p>
       </div>
 
+      {paymentsReady === false && (
+        <div className="panel flex items-start gap-3 border-destructive/40 p-4 text-sm">
+          <CreditCard className="mt-0.5 size-4 shrink-0 text-destructive" />
+          <p className="text-muted-foreground">
+            Card checkout is not switched on yet. Orders can still be reserved by the team — contact
+            support and we will add your credits manually.
+          </p>
+        </div>
+      )}
+
       <Tabs defaultValue="onetime">
         <TabsList className="flex-wrap">
           <TabsTrigger value="onetime">One-time credits</TabsTrigger>
@@ -200,11 +263,15 @@ function CreditStore() {
                     onClick={() => void buy("package", p.id)}
                   >
                     {buying === p.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                    Buy credits
+                    Pay {formatPrice(p.price, currency)}
                   </Button>
                 </div>
               ))}
           </div>
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <ShieldCheck className="size-3.5 text-neon" /> Payments are processed securely by
+            Paystack. Cards are never stored on BQ Sqwad servers.
+          </p>
         </TabsContent>
 
         {/* Subscriptions */}
@@ -224,11 +291,31 @@ function CreditStore() {
           <PromoField promo={promo} setPromo={setPromo} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {subs.map((s) => (
-              <div key={s.id} className="panel flex flex-col gap-2 p-5">
-                <h3 className="text-sm font-semibold">{s.credits.toLocaleString()} credits</h3>
-                <p className="text-xs text-muted-foreground">{PERIOD_LABEL[s.period]}</p>
-                <p className="text-2xl font-bold text-gradient">{formatPrice(s.price, currency)}</p>
-                <p className="text-xs text-muted-foreground">Credits expire at the end of the plan.</p>
+              <div
+                key={s.id}
+                className={`panel flex flex-col gap-2 p-5 ${s.featured ? "glow-logo border-neon/40" : ""}`}
+              >
+                {s.featured && (
+                  <span className="w-fit rounded-full bg-neon/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neon uppercase">
+                    Most popular
+                  </span>
+                )}
+                <h3 className="text-sm font-semibold">{s.name}</h3>
+                <p className="text-2xl font-bold text-gradient">
+                  {s.credits.toLocaleString()}
+                  <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
+                </p>
+                <p className="text-lg font-semibold">
+                  {formatPrice(s.price, currency)}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    {PERIOD_SHORT[s.period]}
+                  </span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {s.period === "lifetime"
+                    ? "One payment. Credits never expire."
+                    : `Renews ${s.period}. Credits expire at the end of each period.`}
+                </p>
                 <Button
                   variant="hero"
                   size="sm"
@@ -237,7 +324,7 @@ function CreditStore() {
                   onClick={() => void buy("subscription", s.id)}
                 >
                   {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  Subscribe
+                  {s.period === "lifetime" ? "Buy lifetime" : "Subscribe"}
                 </Button>
               </div>
             ))}
