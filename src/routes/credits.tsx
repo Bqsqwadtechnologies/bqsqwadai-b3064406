@@ -108,7 +108,10 @@ function CreditStore() {
 
   useEffect(() => {
     void getPaymentStatus()
-      .then((s) => setPaymentsReady(s.ready))
+      .then((s) => {
+        setPaymentsReady(s.ready);
+        setChannels(s.channels ?? []);
+      })
       .catch(() => setPaymentsReady(false));
   }, []);
 
