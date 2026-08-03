@@ -312,9 +312,8 @@ function CreditStore() {
                   </span>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {s.period === "lifetime"
-                    ? "One payment. Credits never expire."
-                    : `Renews ${s.period}. Credits expire at the end of each period.`}
+                  Renews {PERIOD_LABEL[s.period].toLowerCase()}. Credits expire at the end of each
+                  period.
                 </p>
                 <Button
                   variant="hero"
@@ -324,7 +323,7 @@ function CreditStore() {
                   onClick={() => void buy("subscription", s.id)}
                 >
                   {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  {s.period === "lifetime" ? "Buy lifetime" : "Subscribe"}
+                  Subscribe
                 </Button>
               </div>
             ))}

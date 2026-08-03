@@ -126,6 +126,8 @@ export type SubscriptionPlan = {
   price: number;
   enabled: boolean;
   featured?: boolean;
+  /** Optional badge, e.g. "17% OFF" on yearly plans. */
+  savingsLabel?: string;
 };
 
 /**
