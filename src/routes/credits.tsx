@@ -258,7 +258,11 @@ function CreditStore() {
                     <p className="text-xs text-neon">+ {p.bonus.toLocaleString()} bonus credits</p>
                   )}
                   <p className="text-lg font-semibold">{formatPrice(p.price, currency)}</p>
-                  <p className="text-xs text-muted-foreground">Never expires.</p>
+                  <p className="text-xs text-muted-foreground">
+                    {p.validityDays && p.validityDays > 0
+                      ? `Credits valid for ${validityLabel(p.validityDays).toLowerCase()}.`
+                      : "Never expires."}
+                  </p>
                   <Button
                     variant="hero"
                     size="sm"
@@ -272,10 +276,27 @@ function CreditStore() {
                 </div>
               ))}
           </div>
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-neon" /> Payments are processed securely by
-            Paystack. Cards are never stored on BQ Sqwad servers.
-          </p>
+          <div className="space-y-2">
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <ShieldCheck className="size-3.5 text-neon" /> Payments are processed securely by
+              Paystack. Cards are never stored on BQ Sqwad servers.
+            </p>
+            {channels.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {channels.map((c) => (
+                  <span
+                    key={c}
+                    className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground capitalize"
+                  >
+                    {CHANNEL_LABEL[c] ?? c.replace(/_/g, " ")}
+                  </span>
+                ))}
+                <span className="text-[10px] text-muted-foreground">
+                  (only the methods available in your country are shown at checkout)
+                </span>
+              </div>
+            )}
+          </div>
         </TabsContent>
 
         {/* Subscriptions */}
