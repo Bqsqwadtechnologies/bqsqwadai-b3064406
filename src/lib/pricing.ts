@@ -68,7 +68,27 @@ export type CreditPackage = {
   bonus: number;
   price: number;
   enabled: boolean;
+  /**
+   * How long the purchased credits stay usable.
+   * Omitted or 0 = never expires (default for one-time packs).
+   * 1 = 24 hours, 7 = a week, 30 = a month, 365 = a year, 730 = two years.
+   */
+  validityDays?: number;
 };
+
+/** Validity windows the administrator can choose for a credit package. */
+export const VALIDITY_OPTIONS: Array<{ days: number; label: string }> = [
+  { days: 0, label: "Never expires" },
+  { days: 1, label: "24 hours" },
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 365, label: "365 days" },
+  { days: 730, label: "730 days" },
+];
+
+export function validityLabel(days?: number): string {
+  return VALIDITY_OPTIONS.find((v) => v.days === (days ?? 0))?.label ?? `${days} days`;
+}
 
 /** One-time credits never expire. */
 export const DEFAULT_PACKAGES: CreditPackage[] = [
