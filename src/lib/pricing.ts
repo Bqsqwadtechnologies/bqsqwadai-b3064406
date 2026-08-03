@@ -131,9 +131,10 @@ export type SubscriptionPlan = {
 };
 
 /**
- * Premium subscription matrix: 7 tiers × 5 billing periods.
+ * Premium subscription matrix: 7 tiers × daily/weekly/monthly/yearly,
+ * plus a two-year option on the Enterprise and Ultimate tiers.
  * Credits are topped up every renewal and expire at the end of the period
- * (lifetime plans never expire).
+ * (daily 24h, weekly 7d, monthly 30d, yearly 365d, two-year 730d).
  */
 const SUBSCRIPTION_MATRIX: Array<{
   tier: string;
