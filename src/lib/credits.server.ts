@@ -240,11 +240,13 @@ export async function grantSubscriptionCredits(input: {
   amount: number;
   currency: string;
   reference: string;
+  /** Overrides the period window (used for time-limited credit packs). */
+  days?: number;
 }): Promise<CreditBalance> {
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   const balance = readBalance(profile);
-  const days = PERIOD_DAYS[input.period];
+  const days = input.days && input.days > 0 ? input.days : PERIOD_DAYS[input.period];
   const expiresAt = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
   const subCredits = balance.subscription + Math.max(0, Math.round(input.credits));
 
@@ -392,16 +394,33 @@ export async function fulfilPurchase(
         reference: purchase.reference ?? purchase.receiptNo,
       });
     } else {
-      await grantCredits({
-        uid: purchase.uid,
-        credits: purchase.credits,
-        feature: `package:${purchase.planId}`,
-        type: "purchase",
-        amount: purchase.amount,
-        currency: purchase.currency,
-        reference: purchase.reference ?? purchase.receiptNo,
-        note: opts.note ?? `Paid order ${purchase.receiptNo}`,
-      });
+      const pricing = await getPricing();
+      const pack = pricing.packages.find((p) => p.id === purchase.planId);
+      const validityDays = pack?.validityDays ?? 0;
+      if (validityDays > 0) {
+        // Time-limited pack: credits live in the expiring bucket.
+        await grantSubscriptionCredits({
+          uid: purchase.uid,
+          credits: purchase.credits,
+          period: "monthly",
+          days: validityDays,
+          planId: purchase.planId,
+          amount: purchase.amount,
+          currency: purchase.currency,
+          reference: purchase.reference ?? purchase.receiptNo,
+        });
+      } else {
+        await grantCredits({
+          uid: purchase.uid,
+          credits: purchase.credits,
+          feature: `package:${purchase.planId}`,
+          type: "purchase",
+          amount: purchase.amount,
+          currency: purchase.currency,
+          reference: purchase.reference ?? purchase.receiptNo,
+          note: opts.note ?? `Paid order ${purchase.receiptNo}`,
+        });
+      }
     }
   } catch (error) {
     // Release the claim so the order can be retried.

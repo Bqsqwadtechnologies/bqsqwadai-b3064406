@@ -28,6 +28,40 @@ export function paystackConfigured(): boolean {
   return Boolean(process.env["PAYSTACK_SECRET_KEY"]);
 }
 
+/**
+ * Payment channels offered at checkout.
+ *
+ * Paystack automatically hides any channel that is not available for the
+ * customer's country/currency or not enabled on the account, so the full list
+ * is safe to send: cards (Visa / Mastercard / Verve), bank account, bank
+ * transfer, USSD, QR, mobile money, EFT, Apple Pay and Google Pay.
+ *
+ * Override with the PAYSTACK_CHANNELS env var (comma separated) if the
+ * administrator wants to restrict what buyers can use.
+ */
+export const ALL_CHANNELS = [
+  "card",
+  "bank",
+  "bank_transfer",
+  "ussd",
+  "qr",
+  "mobile_money",
+  "eft",
+  "apple_pay",
+  "google_pay",
+] as const;
+
+export function enabledChannels(): string[] {
+  const raw = process.env["PAYSTACK_CHANNELS"];
+  if (!raw) return [...ALL_CHANNELS];
+  const wanted = raw
+    .split(",")
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+  const valid = wanted.filter((c) => (ALL_CHANNELS as readonly string[]).includes(c));
+  return valid.length ? valid : [...ALL_CHANNELS];
+}
+
 /** Paystack charges in the currency's smallest unit (kobo / cents). */
 export function toSubunits(amount: number): number {
   return Math.round(amount * 100);
@@ -78,6 +112,7 @@ export async function initializeTransaction(input: {
       reference: input.reference,
       callback_url: input.callbackUrl,
       metadata: input.metadata,
+      channels: enabledChannels(),
     }),
   });
 }
