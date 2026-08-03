@@ -33,8 +33,14 @@ const checkoutInput = z.object({
 
 /** Is card checkout available? Used to show a helpful message instead of a crash. */
 export const getPaymentStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const { paystackConfigured } = await import("./paystack.server");
-  return { provider: "paystack", ready: paystackConfigured() };
+  const { paystackConfigured, enabledChannels } = await import("./paystack.server");
+  return {
+    provider: "paystack",
+    ready: paystackConfigured(),
+    // Safe to expose: the list of methods buyers may see (Paystack still
+    // filters this down to what their country supports).
+    channels: enabledChannels(),
+  };
 });
 
 /**
