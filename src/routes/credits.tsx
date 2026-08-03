@@ -34,9 +34,23 @@ import {
   VIDEO_TIERS,
   formatPrice,
   videoCost,
+  validityLabel,
   type SubscriptionPeriod,
   type VideoTier,
 } from "@/lib/pricing";
+
+/** Friendly names for Paystack payment channels. */
+const CHANNEL_LABEL: Record<string, string> = {
+  card: "Visa / Mastercard / Verve",
+  bank: "Bank account",
+  bank_transfer: "Bank transfer",
+  ussd: "USSD",
+  qr: "QR code",
+  mobile_money: "Mobile money",
+  eft: "EFT",
+  apple_pay: "Apple Pay",
+  google_pay: "Google Pay",
+};
 
 export const Route = createFileRoute("/credits")({
   head: () => ({
