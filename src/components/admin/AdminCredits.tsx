@@ -15,8 +15,10 @@ import {
 import {
   VIDEO_LENGTHS,
   VIDEO_TIERS,
+  VALIDITY_OPTIONS,
   formatPrice,
   type PricingConfig,
+  type CreditPackage,
   type Promotion,
 } from "@/lib/pricing";
 
@@ -346,41 +348,130 @@ export function AdminCredits() {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="panel p-4">
             <h3 className="mb-3 text-sm font-semibold">One-time packages</h3>
-            <div className="space-y-2">
-              {pricing.packages.map((p, index) => (
-                <div key={p.id} className="flex flex-wrap items-center gap-2">
-                  <span className="w-32 truncate text-sm">{p.name}</span>
-                  <Input
-                    value={String(p.credits)}
-                    aria-label={`${p.name} credits`}
-                    className="h-8 w-24"
-                    onChange={(e) => {
-                      const packages = [...pricing.packages];
-                      packages[index] = { ...p, credits: Math.max(0, Number(e.target.value) || 0) };
-                      update({ packages });
-                    }}
-                  />
-                  <Input
-                    value={String(p.price)}
-                    aria-label={`${p.name} price`}
-                    className="h-8 w-24"
-                    onChange={(e) => {
-                      const packages = [...pricing.packages];
-                      packages[index] = { ...p, price: Math.max(0, Number(e.target.value) || 0) };
-                      update({ packages });
-                    }}
-                  />
-                  <Switch
-                    checked={p.enabled}
-                    aria-label={`Enable ${p.name}`}
-                    onCheckedChange={(enabled) => {
-                      const packages = [...pricing.packages];
-                      packages[index] = { ...p, enabled };
-                      update({ packages });
-                    }}
-                  />
-                </div>
-              ))}
+            <p className="mb-3 text-xs text-muted-foreground">
+              Name, credits, bonus, price, validity and order. Changes go live for every buyer as
+              soon as you save.
+            </p>
+            <div className="space-y-3">
+              {pricing.packages.map((p, index) => {
+                const patchPack = (patch: Partial<CreditPackage>) => {
+                  const packages = [...pricing.packages];
+                  packages[index] = { ...p, ...patch };
+                  update({ packages });
+                };
+                const move = (delta: number) => {
+                  const packages = [...pricing.packages];
+                  const target = index + delta;
+                  if (target < 0 || target >= packages.length) return;
+                  const [row] = packages.splice(index, 1);
+                  if (row) packages.splice(target, 0, row);
+                  update({ packages });
+                };
+                return (
+                  <div
+                    key={p.id}
+                    className="grid gap-2 rounded-lg border border-border/60 p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+                  >
+                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                      <label className="text-[11px] text-muted-foreground">
+                        Name
+                        <Input
+                          value={p.name}
+                          aria-label={`${p.name} name`}
+                          className="mt-1 h-8"
+                          onChange={(e) => patchPack({ name: e.target.value })}
+                        />
+                      </label>
+                      <label className="text-[11px] text-muted-foreground">
+                        Credits
+                        <Input
+                          value={String(p.credits)}
+                          inputMode="numeric"
+                          aria-label={`${p.name} credits`}
+                          className="mt-1 h-8"
+                          onChange={(e) =>
+                            patchPack({ credits: Math.max(0, Number(e.target.value) || 0) })
+                          }
+                        />
+                      </label>
+                      <label className="text-[11px] text-muted-foreground">
+                        Bonus credits
+                        <Input
+                          value={String(p.bonus)}
+                          inputMode="numeric"
+                          aria-label={`${p.name} bonus`}
+                          className="mt-1 h-8"
+                          onChange={(e) =>
+                            patchPack({ bonus: Math.max(0, Number(e.target.value) || 0) })
+                          }
+                        />
+                      </label>
+                      <label className="text-[11px] text-muted-foreground">
+                        Price ({pricing.currency})
+                        <Input
+                          value={String(p.price)}
+                          inputMode="decimal"
+                          aria-label={`${p.name} price`}
+                          className="mt-1 h-8"
+                          onChange={(e) =>
+                            patchPack({ price: Math.max(0, Number(e.target.value) || 0) })
+                          }
+                        />
+                      </label>
+                      <label className="text-[11px] text-muted-foreground sm:col-span-2">
+                        Credit validity
+                        <select
+                          value={String(p.validityDays ?? 0)}
+                          aria-label={`${p.name} validity`}
+                          className="mt-1 h-8 w-full rounded-md border border-border/60 bg-background px-2 text-xs text-foreground"
+                          onChange={(e) => patchPack({ validityDays: Number(e.target.value) })}
+                        >
+                          {VALIDITY_OPTIONS.map((v) => (
+                            <option key={v.days} value={v.days}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="flex shrink-0 flex-row items-center gap-2 sm:flex-col sm:items-end">
+                      <Switch
+                        checked={p.enabled}
+                        aria-label={`Enable ${p.name}`}
+                        onCheckedChange={(enabled) => patchPack({ enabled })}
+                      />
+                      <Button
+                        size="sm"
+                        variant="silver"
+                        aria-label={`Move ${p.name} up`}
+                        disabled={index === 0}
+                        onClick={() => move(-1)}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="silver"
+                        aria-label={`Move ${p.name} down`}
+                        disabled={index === pricing.packages.length - 1}
+                        onClick={() => move(1)}
+                      >
+                        ↓
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        aria-label={`Delete ${p.name}`}
+                        onClick={() =>
+                          update({ packages: pricing.packages.filter((_, i) => i !== index) })
+                        }
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <Button
               size="sm"
@@ -397,6 +488,7 @@ export function AdminCredits() {
                       bonus: 0,
                       price: 9.99,
                       enabled: true,
+                      validityDays: 0,
                     },
                   ],
                 })
