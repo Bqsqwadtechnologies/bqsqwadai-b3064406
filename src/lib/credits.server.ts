@@ -240,11 +240,13 @@ export async function grantSubscriptionCredits(input: {
   amount: number;
   currency: string;
   reference: string;
+  /** Overrides the period window (used for time-limited credit packs). */
+  days?: number;
 }): Promise<CreditBalance> {
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   const balance = readBalance(profile);
-  const days = PERIOD_DAYS[input.period];
+  const days = input.days && input.days > 0 ? input.days : PERIOD_DAYS[input.period];
   const expiresAt = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
   const subCredits = balance.subscription + Math.max(0, Math.round(input.credits));
 
