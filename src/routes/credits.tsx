@@ -301,6 +301,11 @@ function CreditStore() {
                   </span>
                 )}
                 <h3 className="text-sm font-semibold">{s.name}</h3>
+                {s.savingsLabel && (
+                  <span className="w-fit rounded-full border border-neon/40 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neon uppercase">
+                    {s.savingsLabel}
+                  </span>
+                )}
                 <p className="text-2xl font-bold text-gradient">
                   {s.credits.toLocaleString()}
                   <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
@@ -312,9 +317,8 @@ function CreditStore() {
                   </span>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {s.period === "lifetime"
-                    ? "One payment. Credits never expire."
-                    : `Renews ${s.period}. Credits expire at the end of each period.`}
+                  Renews {PERIOD_LABEL[s.period].toLowerCase()}. Credits expire at the end of each
+                  period.
                 </p>
                 <Button
                   variant="hero"
@@ -324,7 +328,7 @@ function CreditStore() {
                   onClick={() => void buy("subscription", s.id)}
                 >
                   {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  {s.period === "lifetime" ? "Buy lifetime" : "Subscribe"}
+                  Subscribe
                 </Button>
               </div>
             ))}
