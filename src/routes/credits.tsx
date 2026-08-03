@@ -87,6 +87,7 @@ function CreditStore() {
   const [tier, setTier] = useState<VideoTier>("basic");
   const [seconds, setSeconds] = useState<number>(10);
   const [paymentsReady, setPaymentsReady] = useState<boolean | null>(null);
+  const [channels, setChannels] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
