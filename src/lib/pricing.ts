@@ -81,23 +81,22 @@ export const DEFAULT_PACKAGES: CreditPackage[] = [
   { id: "ultimate", name: "Ultimate Pack", credits: 10000, bonus: 1500, price: 499.99, enabled: true },
 ];
 
-export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly" | "lifetime";
+export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly" | "twoyear";
 
 export const SUBSCRIPTION_PERIODS: SubscriptionPeriod[] = [
   "daily",
   "weekly",
   "monthly",
   "yearly",
-  "lifetime",
+  "twoyear",
 ];
 
-/** Lifetime never expires — represented by a very long window. */
 export const PERIOD_DAYS: Record<SubscriptionPeriod, number> = {
   daily: 1,
   weekly: 7,
   monthly: 30,
   yearly: 365,
-  lifetime: 365 * 100,
+  twoyear: 730,
 };
 
 export const PERIOD_LABEL: Record<SubscriptionPeriod, string> = {
@@ -105,7 +104,7 @@ export const PERIOD_LABEL: Record<SubscriptionPeriod, string> = {
   weekly: "Weekly (7 days)",
   monthly: "Monthly (30 days)",
   yearly: "Yearly (365 days)",
-  lifetime: "Lifetime (never expires)",
+  twoyear: "Two years (730 days)",
 };
 
 export const PERIOD_SHORT: Record<SubscriptionPeriod, string> = {
@@ -113,7 +112,7 @@ export const PERIOD_SHORT: Record<SubscriptionPeriod, string> = {
   weekly: "/week",
   monthly: "/month",
   yearly: "/year",
-  lifetime: "one-time",
+  twoyear: "/2 years",
 };
 
 export type SubscriptionPlan = {
@@ -139,64 +138,67 @@ const SUBSCRIPTION_MATRIX: Array<{
   name: string;
   credits: number;
   featured?: boolean;
-  prices: Record<SubscriptionPeriod, number>;
+  prices: Partial<Record<SubscriptionPeriod, number>>;
 }> = [
   {
     tier: "starter",
     name: "Starter Plan",
     credits: 100,
-    prices: { daily: 4.99, weekly: 5.99, monthly: 9.99, yearly: 69.99, lifetime: 99.99 },
+    prices: { daily: 4.99, weekly: 7.99, monthly: 12.99, yearly: 69.99 },
   },
   {
     tier: "basic",
     name: "Basic Plan",
     credits: 250,
-    prices: { daily: 7.99, weekly: 9.99, monthly: 12.99, yearly: 119.99, lifetime: 169.99 },
+    prices: { daily: 7.99, weekly: 11.99, monthly: 17.99, yearly: 119.99 },
   },
   {
     tier: "standard",
     name: "Standard Plan",
     credits: 500,
     featured: true,
-    prices: { daily: 12.99, weekly: 15.99, monthly: 19.99, yearly: 199.99, lifetime: 299.99 },
+    prices: { daily: 12.99, weekly: 18.99, monthly: 27.99, yearly: 199.99 },
   },
   {
     tier: "professional",
     name: "Professional Plan",
     credits: 1000,
-    prices: { daily: 19.99, weekly: 24.99, monthly: 34.99, yearly: 349.99, lifetime: 499.99 },
+    prices: { daily: 19.99, weekly: 29.99, monthly: 44.99, yearly: 349.99 },
   },
   {
     tier: "business",
     name: "Business Plan",
     credits: 2500,
-    prices: { daily: 39.99, weekly: 49.99, monthly: 69.99, yearly: 699.99, lifetime: 999.99 },
+    prices: { daily: 39.99, weekly: 59.99, monthly: 89.99, yearly: 699.99 },
   },
   {
     tier: "enterprise",
     name: "Enterprise Plan",
     credits: 5000,
-    prices: { daily: 79.99, weekly: 99.99, monthly: 149.99, yearly: 1499.99, lifetime: 2499.99 },
+    prices: { daily: 79.99, weekly: 119.99, monthly: 179.99, yearly: 1499.99, twoyear: 2499.99 },
   },
   {
     tier: "ultimate",
     name: "Ultimate Plan",
     credits: 10000,
-    prices: { daily: 149.99, weekly: 179.99, monthly: 249.99, yearly: 2499.99, lifetime: 4999.99 },
+    prices: { daily: 149.99, weekly: 219.99, monthly: 329.99, yearly: 2499.99, twoyear: 4999.99 },
   },
 ];
 
 export const DEFAULT_SUBSCRIPTIONS: SubscriptionPlan[] = SUBSCRIPTION_MATRIX.flatMap((plan) =>
-  SUBSCRIPTION_PERIODS.map((period) => ({
-    id: `sub-${plan.tier}-${period}`,
-    name: plan.name,
-    tier: plan.tier,
-    credits: plan.credits,
-    period,
-    price: plan.prices[period],
-    enabled: true,
-    featured: plan.featured === true,
-  })),
+  SUBSCRIPTION_PERIODS.filter((period) => typeof plan.prices[period] === "number").map(
+    (period) => ({
+      id: `sub-${plan.tier}-${period}`,
+      name: plan.name,
+      tier: plan.tier,
+      credits: plan.credits,
+      period,
+      price: plan.prices[period] as number,
+      enabled: true,
+      featured: plan.featured === true,
+      ...(period === "yearly" ? { savingsLabel: "17% OFF" } : {}),
+    }),
+  ),
 );
 
 /** Advertising is shown to free accounts only. */
