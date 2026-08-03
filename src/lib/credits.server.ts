@@ -394,16 +394,33 @@ export async function fulfilPurchase(
         reference: purchase.reference ?? purchase.receiptNo,
       });
     } else {
-      await grantCredits({
-        uid: purchase.uid,
-        credits: purchase.credits,
-        feature: `package:${purchase.planId}`,
-        type: "purchase",
-        amount: purchase.amount,
-        currency: purchase.currency,
-        reference: purchase.reference ?? purchase.receiptNo,
-        note: opts.note ?? `Paid order ${purchase.receiptNo}`,
-      });
+      const pricing = await getPricing();
+      const pack = pricing.packages.find((p) => p.id === purchase.planId);
+      const validityDays = pack?.validityDays ?? 0;
+      if (validityDays > 0) {
+        // Time-limited pack: credits live in the expiring bucket.
+        await grantSubscriptionCredits({
+          uid: purchase.uid,
+          credits: purchase.credits,
+          period: "monthly",
+          days: validityDays,
+          planId: purchase.planId,
+          amount: purchase.amount,
+          currency: purchase.currency,
+          reference: purchase.reference ?? purchase.receiptNo,
+        });
+      } else {
+        await grantCredits({
+          uid: purchase.uid,
+          credits: purchase.credits,
+          feature: `package:${purchase.planId}`,
+          type: "purchase",
+          amount: purchase.amount,
+          currency: purchase.currency,
+          reference: purchase.reference ?? purchase.receiptNo,
+          note: opts.note ?? `Paid order ${purchase.receiptNo}`,
+        });
+      }
     }
   } catch (error) {
     // Release the claim so the order can be retried.
