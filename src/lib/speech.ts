@@ -209,9 +209,14 @@ export function createVoiceMeter(stream: MediaStream, onLevel: (level: number) =
   };
 }
 
-/** Microphone constraints tuned to cut background noise and speaker echo. */
+/**
+ * Microphone constraints tuned for full-duplex voice: acoustic echo
+ * cancellation, noise suppression and automatic gain control, on a single
+ * mono channel so speaker output is filtered out of the mic input.
+ */
 export const MIC_CONSTRAINTS: MediaTrackConstraints = {
   echoCancellation: true,
   noiseSuppression: true,
   autoGainControl: true,
+  channelCount: 1,
 };
