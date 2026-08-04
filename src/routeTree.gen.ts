@@ -31,7 +31,9 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
+import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 
 const VoiceRoute = VoiceRouteImport.update({
@@ -144,12 +146,22 @@ const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
   path: '/api/public/widget',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
+  id: '/api/public/telegram',
+  path: '/api/public/telegram',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaystackWebhookRoute =
   ApiPublicPaystackWebhookRouteImport.update({
     id: '/api/public/paystack-webhook',
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
+  id: '/api/public/meta',
+  path: '/api/public/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
   id: '/api/public/business-chat',
   path: '/api/public/business-chat',
@@ -179,7 +191,9 @@ export interface FileRoutesByFullPath {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
 export interface FileRoutesByTo {
@@ -205,7 +219,9 @@ export interface FileRoutesByTo {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
 export interface FileRoutesById {
@@ -232,7 +248,9 @@ export interface FileRoutesById {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
 export interface FileRouteTypes {
@@ -260,7 +278,9 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/public/business-chat'
+    | '/api/public/meta'
     | '/api/public/paystack-webhook'
+    | '/api/public/telegram'
     | '/api/public/widget'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -286,7 +306,9 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/public/business-chat'
+    | '/api/public/meta'
     | '/api/public/paystack-webhook'
+    | '/api/public/telegram'
     | '/api/public/widget'
   id:
     | '__root__'
@@ -312,7 +334,9 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/public/business-chat'
+    | '/api/public/meta'
     | '/api/public/paystack-webhook'
+    | '/api/public/telegram'
     | '/api/public/widget'
   fileRoutesById: FileRoutesById
 }
@@ -339,7 +363,9 @@ export interface RootRouteChildren {
   VoiceRoute: typeof VoiceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
+  ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
+  ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
 }
 
@@ -499,11 +525,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWidgetRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/telegram': {
+      id: '/api/public/telegram'
+      path: '/api/public/telegram'
+      fullPath: '/api/public/telegram'
+      preLoaderRoute: typeof ApiPublicTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/paystack-webhook': {
       id: '/api/public/paystack-webhook'
       path: '/api/public/paystack-webhook'
       fullPath: '/api/public/paystack-webhook'
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/meta': {
+      id: '/api/public/meta'
+      path: '/api/public/meta'
+      fullPath: '/api/public/meta'
+      preLoaderRoute: typeof ApiPublicMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/business-chat': {
@@ -539,7 +579,9 @@ const rootRouteChildren: RootRouteChildren = {
   VoiceRoute: VoiceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
+  ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
+  ApiPublicTelegramRoute: ApiPublicTelegramRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
 }
 export const routeTree = rootRouteImport
