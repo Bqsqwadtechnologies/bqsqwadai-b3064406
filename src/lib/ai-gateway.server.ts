@@ -8,6 +8,52 @@ export function createLovableAiGatewayProvider(apiKey: string) {
   });
 }
 
+/**
+ * Direct Google Gemini API (server-side only).
+ * The key is read from the environment and never sent to the browser.
+ */
+export function getGeminiApiKey(): string | undefined {
+  const key = process.env.GEMINI_API_KEY ?? process.env.Geminiapikey;
+  return key && key.trim().length > 0 ? key.trim() : undefined;
+}
+
+export function createGeminiProvider(apiKey: string) {
+  return createOpenAICompatible({
+    name: "google-gemini",
+    // Gemini's OpenAI-compatible surface.
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    apiKey,
+  });
+}
+
+/** Model ids as understood by each provider. */
+export const GEMINI_CHAT_MODEL = "gemini-3.6-flash";
+export const GATEWAY_CHAT_MODEL = "google/gemini-3.6-flash";
+
+/**
+ * Resolve the chat model: prefer the user's own Gemini key, fall back to the
+ * Lovable AI Gateway so chat keeps working if the key is removed.
+ */
+export function resolveChatModel() {
+  const geminiKey = getGeminiApiKey();
+  if (geminiKey) {
+    return {
+      model: createGeminiProvider(geminiKey)(GEMINI_CHAT_MODEL),
+      modelId: GEMINI_CHAT_MODEL,
+      provider: "google-gemini" as const,
+    };
+  }
+  const gatewayKey = process.env.LOVABLE_API_KEY;
+  if (gatewayKey) {
+    return {
+      model: createLovableAiGatewayProvider(gatewayKey)(GATEWAY_CHAT_MODEL),
+      modelId: GATEWAY_CHAT_MODEL,
+      provider: "lovable-gateway" as const,
+    };
+  }
+  return null;
+}
+
 export const BQ_SYSTEM_PROMPT = `You are BQ Sqwad AI — a premium, friendly personal AI assistant made by BQ Sqwad Technologies.
 Your tagline is "The AI that grows with you."
 
