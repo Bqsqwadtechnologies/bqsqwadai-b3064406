@@ -58,6 +58,7 @@ import {
   upsertWorkflow,
 } from "@/lib/business-workspace.functions";
 import { CHANNEL_LABEL, FEATURE_LABEL, type BusinessFeature } from "@/lib/business-catalog";
+import { BusinessAdvanced } from "@/components/business/BusinessAdvanced";
 
 type Workspace = Awaited<ReturnType<typeof getWorkspace>>;
 
@@ -187,6 +188,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
           <TabsTrigger value="automation">Automation</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
+          <TabsTrigger value="advanced">Advanced</TabsTrigger>
         </TabsList>
 
         {/* ------------------------------------------------------------- */}
