@@ -622,16 +622,16 @@ export function ChatWindow() {
         )}
 
         <div className="mx-auto flex w-full max-w-4xl items-end gap-2">
-          {/* Left of the box: file upload, then the voice/text translator toggle */}
+          {/* Left of the box: AI Live Camera, then the voice/text translator toggle */}
           <div className="flex shrink-0 flex-col gap-2 pb-1">
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Upload photos, PDFs or other files"
-              title="Upload photos, PDFs or files"
-              onClick={() => fileInputRef.current?.click()}
+              aria-label="Open the AI Live Camera"
+              title="AI Live Camera"
+              onClick={() => void navigate({ to: "/camera" })}
             >
-              <Paperclip className="size-5" />
+              <Camera className="size-5" />
             </Button>
             <Button
               variant="ghost"
@@ -660,17 +660,17 @@ export function ChatWindow() {
             />
             <PromptInputFooter className="justify-between">
               <PromptInputTools>
-                {/* Bottom-left: AI Live Camera */}
+                {/* Inside the box, bottom-left: file upload */}
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label="Open the AI Live Camera"
-                  title="AI Live Camera"
-                  onClick={() => void navigate({ to: "/camera" })}
+                  aria-label="Upload photos, PDFs or other files"
+                  title="Upload photos, PDFs or files"
+                  onClick={() => fileInputRef.current?.click()}
                 >
-                  <Camera className="size-4" />
-                  <span className="ml-1 hidden sm:inline">Live camera</span>
+                  <Paperclip className="size-4" />
+                  <span className="ml-1 hidden sm:inline">Attach</span>
                 </Button>
               </PromptInputTools>
               <PromptInputSubmit
