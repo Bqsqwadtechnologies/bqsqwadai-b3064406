@@ -66,10 +66,17 @@ export const getWorkspace = createServerFn({ method: "POST" })
       workspace.workspaceAnalytics(user.uid, periodStart),
     ]);
 
-    const { TIER_FEATURES } = await import("./business-catalog");
+    const catalog = await import("./business-catalog");
+    // Tier features plus any advanced add-on the account has actually paid for,
+    // so the UI shows exactly what the server-side gate will allow.
     const features = user.isAdmin
-      ? (TIER_FEATURES["business_premium"] ?? [])
-      : (TIER_FEATURES[access.tierId ?? ""] ?? []);
+      ? [...new Set([...(catalog.TIER_FEATURES["business_premium"] ?? []), ...catalog.DIFFERENTIATORS])]
+      : [
+          ...(catalog.TIER_FEATURES[access.tierId ?? ""] ?? []),
+          ...catalog.DIFFERENTIATORS.filter((f) =>
+            catalog.featureUnlocked(access.tierId, f, access.addons),
+          ),
+        ].filter((f, i, arr) => arr.indexOf(f) === i);
 
     return {
       access,
