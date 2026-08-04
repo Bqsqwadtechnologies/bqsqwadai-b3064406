@@ -107,6 +107,13 @@ export const upsertAssistant = createServerFn({ method: "POST" })
         language: z.string().trim().min(2).max(10).default("en"),
         allowedDomains: z.array(z.string().trim().max(120)).max(20).default([]),
         enabled: z.boolean().default(true),
+        industry: z.string().trim().max(40).optional(),
+        complianceMode: z.string().trim().max(40).optional(),
+        abEnabled: z.boolean().optional(),
+        abSplit: z.number().min(0).max(100).optional(),
+        personaB: z.string().trim().max(4000).optional(),
+        greetingB: z.string().trim().max(400).optional(),
+        handoffThreshold: z.number().min(0).max(1).optional(),
       })
       .parse(data),
   )
@@ -130,6 +137,15 @@ export const upsertAssistant = createServerFn({ method: "POST" })
     if (data.department) {
       await workspace.requireFeature(user, access, "departments", "/business/assistants", ip);
     }
+    if (data.abEnabled) {
+      await workspace.requireFeature(user, access, "ab_testing", "/business/assistants", ip);
+    }
+    if (data.industry && data.industry !== "generic") {
+      await workspace.requireFeature(user, access, "industry_modules", "/business/assistants", ip);
+    }
+    if (data.complianceMode && data.complianceMode !== "none") {
+      await workspace.requireFeature(user, access, "compliance", "/business/assistants", ip);
+    }
 
     const assistant = await workspace.saveAssistant(
       user.uid,
@@ -142,6 +158,13 @@ export const upsertAssistant = createServerFn({ method: "POST" })
         language: data.language,
         allowedDomains: data.allowedDomains,
         enabled: data.enabled,
+        ...(data.industry === undefined ? {} : { industry: data.industry }),
+        ...(data.complianceMode === undefined ? {} : { complianceMode: data.complianceMode }),
+        ...(data.abEnabled === undefined ? {} : { abEnabled: data.abEnabled }),
+        ...(data.abSplit === undefined ? {} : { abSplit: data.abSplit }),
+        ...(data.personaB === undefined ? {} : { personaB: data.personaB }),
+        ...(data.greetingB === undefined ? {} : { greetingB: data.greetingB }),
+        ...(data.handoffThreshold === undefined ? {} : { handoffThreshold: data.handoffThreshold }),
       },
       user,
     );
