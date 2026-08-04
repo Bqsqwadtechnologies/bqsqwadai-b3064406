@@ -110,6 +110,15 @@ function SearchSources({ output }: { output: WebSearchOutput }) {
   );
 }
 
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.readAsDataURL(file);
+  });
+}
+
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
   if (!current) throw new Error("You are signed out.");
@@ -207,11 +216,28 @@ export function ChatWindow() {
       setInput("");
       const attached = files;
       setFiles([]);
-      void sendMessage(
-        attached.length > 0
-          ? { text: value || "Please look at the attached file(s).", files: attached }
-          : { text: value },
-      );
+      if (attached.length === 0) {
+        void sendMessage({ text: value });
+      } else {
+        void (async () => {
+          try {
+            const parts = await Promise.all(
+              attached.map(async (file) => ({
+                type: "file" as const,
+                filename: file.name,
+                mediaType: file.type || "application/octet-stream",
+                url: await readAsDataUrl(file),
+              })),
+            );
+            await sendMessage({
+              text: value || "Please look at the attached file(s).",
+              files: parts,
+            });
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not attach those files.");
+          }
+        })();
+      }
       textareaRef.current?.focus();
     },
     [files, isBusy, sendMessage],
@@ -502,33 +528,44 @@ export function ChatWindow() {
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                webSearch ? "Ask anything — I'll search the web..." : "Message BQ Sqwad AI..."
-              }
+              placeholder="Message BQ Sqwad AI — attach files, ask anything..."
             />
             <PromptInputFooter className="justify-between">
               <PromptInputTools>
                 <PromptInputButton
-                  variant={webSearch ? "default" : "ghost"}
-                  onClick={() => setWebSearch((v) => !v)}
-                  aria-pressed={webSearch}
-                  aria-label="Toggle web search mode"
+                  variant="ghost"
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Attach files"
                 >
-                  <Globe className="size-4" />
-                  <span>{webSearch ? "Web search on" : "Search web"}</span>
+                  <Paperclip className="size-4" />
+                  <span>Attach</span>
+                </PromptInputButton>
+                <PromptInputButton variant="ghost" asChild aria-label="Open the audio translator">
+                  <Link to="/translator">
+                    <Languages className="size-4" />
+                    <span>Translator</span>
+                  </Link>
                 </PromptInputButton>
               </PromptInputTools>
               <PromptInputSubmit
                 status={status}
                 onClick={isBusy ? () => void stop() : undefined}
-                disabled={!input.trim() && !isBusy}
+                disabled={!input.trim() && files.length === 0 && !isBusy}
               />
             </PromptInputFooter>
           </PromptInput>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            {webSearch
-              ? "Web search is on — answers will cite live sources."
-              : "Answers come from AI knowledge. Turn on web search for live results."}{" "}
+            BQ Sqwad AI searches the web automatically when a question needs live information.
             Conversations are saved to your account.
           </p>
         </div>
