@@ -45,7 +45,7 @@ const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
 
 const TICK_SECONDS = 10;
 
-/** Spoken commands that silence the assistant's continuous narration. */
+/** Spoken commands that silence the assistant mid-answer. */
 const STOP_WORDS = [
   "stop talking",
   "stop speaking",
@@ -157,7 +157,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [perSecond, setPerSecond] = useState(1);
   const [maxMinutes, setMaxMinutes] = useState(30);
   const [micSupported, setMicSupported] = useState(true);
-  const [continuous, setContinuous] = useState(true);
   // While a session is live the overlay text/controls collapse away by default.
   const [showChrome, setShowChrome] = useState(true);
 
