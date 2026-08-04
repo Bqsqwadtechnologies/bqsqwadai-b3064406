@@ -114,6 +114,7 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
         idToken: z.string().min(20),
         tierId: z.string().trim().min(2).max(60),
         cycle: z.enum(["monthly", "yearly"]),
+        currency: z.string().trim().length(3).optional(),
         origin: z.string().trim().url().max(300),
         companyName: z.string().trim().max(120).optional(),
         autoRenew: z.boolean().optional(),
@@ -142,7 +143,7 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQB-${Date.now().toString(36).toUpperCase()}`;
 
-    const settlement = paystack.settlementAmount(amount, pricing.currency);
+    const settlement = paystack.settlementAmount(amount, pricing.currency, data.currency ?? null);
 
     await credits.recordPurchase(
       {
@@ -353,7 +354,7 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQA-${Date.now().toString(36).toUpperCase()}`;
 
-    const settlement = paystack.settlementAmount(amount, pricing.currency);
+    const settlement = paystack.settlementAmount(amount, pricing.currency, data.currency ?? null);
 
     await credits.recordPurchase(
       {
