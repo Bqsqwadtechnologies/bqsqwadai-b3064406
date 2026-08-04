@@ -83,7 +83,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const memoryRef = useRef<string[]>([]); // session memory of observed objects/events
   // Speech is buffered so a full sentence is captured instead of the first fragment.
   const finalBufRef = useRef("");
-  const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitTimerRef = useRef<number | null>(null);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -299,7 +299,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
       busyRef.current = true;
       gateRef.current = true;
-      stopRecognition();
       setStatus("processing");
       setHeard(mode === "ask" ? text : MODES.find((m) => m.id === mode)?.label ?? "");
       setAnswer("");
