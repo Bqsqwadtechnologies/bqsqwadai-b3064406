@@ -1,48 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
-import { Briefcase, Loader2, Save, Trash2 } from "lucide-react";
+import { Briefcase, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   adminBusinessAction,
-  adminDeleteBusinessResource,
   adminSetLeadStatus,
-  adminUpsertBusinessResource,
   getBusinessAdminState,
   saveBusinessPricingConfig,
 } from "@/lib/business.functions";
-import { BUSINESS_CATEGORIES, usd, type BusinessTier } from "@/lib/business-catalog";
+import { usd, type BusinessTier } from "@/lib/business-catalog";
 
 type State = Awaited<ReturnType<typeof getBusinessAdminState>>;
 
-const MIN_TIERS = [
-  "business_starter",
-  "business_professional",
-  "business_premium",
-  "business_enterprise",
-] as const;
 
-const EMPTY_RESOURCE = {
-  id: "",
-  title: "",
-  summary: "",
-  category: "business_plans",
-  minTier: "business_starter" as (typeof MIN_TIERS)[number],
-  readMinutes: 8,
-  tags: "",
-  body: "",
-};
 
 export function AdminBusiness() {
   const [state, setState] = useState<State | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [tiers, setTiers] = useState<BusinessTier[]>([]);
-  const [form, setForm] = useState(EMPTY_RESOURCE);
 
   const idToken = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -103,49 +83,6 @@ export function AdminBusiness() {
     }
   };
 
-  const saveResource = async () => {
-    setBusy(true);
-    try {
-      const result = await adminUpsertBusinessResource({
-        data: {
-          idToken: await idToken(),
-          ...(form.id ? { id: form.id } : {}),
-          title: form.title,
-          summary: form.summary,
-          category: form.category,
-          minTier: form.minTier,
-          readMinutes: Number(form.readMinutes) || 5,
-          tags: form.tags
-            .split(",")
-            .map((tag) => tag.trim())
-            .filter(Boolean)
-            .slice(0, 12),
-          body: form.body,
-        },
-      });
-      setState((prev) => (prev ? { ...prev, resources: result.resources } : prev));
-      setForm(EMPTY_RESOURCE);
-      toast.success("Resource published to the Business library.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save that resource.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const removeResource = async (id: string) => {
-    setBusy(true);
-    try {
-      const result = await adminDeleteBusinessResource({ data: { idToken: await idToken(), id } });
-      setState((prev) => (prev ? { ...prev, resources: result.resources } : prev));
-      toast.success("Resource deleted.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not delete that resource.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const setLead = async (id: string, status: "new" | "contacted" | "won" | "lost") => {
     try {
       const result = await adminSetLeadStatus({ data: { idToken: await idToken(), id, status } });
@@ -160,7 +97,7 @@ export function AdminBusiness() {
   return (
     <Section
       title="Business Plan control centre"
-      description="Subscriptions, revenue, pricing, protected library and enterprise leads."
+      description="Subscriptions, revenue, pricing and enterprise leads."
     >
       {loading ? (
         <div className="h-40 animate-pulse rounded-2xl border border-border/50 bg-card/40" />
@@ -328,124 +265,6 @@ export function AdminBusiness() {
                 )}
               </tbody>
             </table>
-          </div>
-
-          <h3 className="mt-10 mb-3 text-lg font-semibold">Library content</h3>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="panel space-y-3 p-4">
-              <p className="text-sm font-medium">
-                {form.id ? "Edit resource" : "Publish a new resource"}
-              </p>
-              <Input
-                placeholder="Title"
-                value={form.title}
-                onChange={(event) => setForm({ ...form, title: event.target.value })}
-              />
-              <Input
-                placeholder="Short summary"
-                value={form.summary}
-                onChange={(event) => setForm({ ...form, summary: event.target.value })}
-              />
-              <div className="grid gap-3 sm:grid-cols-3">
-                <select
-                  className="h-10 rounded-md border border-border/60 bg-background px-3 text-sm"
-                  value={form.category}
-                  onChange={(event) => setForm({ ...form, category: event.target.value })}
-                >
-                  {BUSINESS_CATEGORIES.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="h-10 rounded-md border border-border/60 bg-background px-3 text-sm"
-                  value={form.minTier}
-                  onChange={(event) =>
-                    setForm({ ...form, minTier: event.target.value as (typeof MIN_TIERS)[number] })
-                  }
-                >
-                  {MIN_TIERS.map((tier) => (
-                    <option key={tier} value={tier}>
-                      {tier.replace("business_", "")}+
-                    </option>
-                  ))}
-                </select>
-                <Input
-                  type="number"
-                  placeholder="Read min"
-                  value={form.readMinutes}
-                  onChange={(event) =>
-                    setForm({ ...form, readMinutes: Number(event.target.value) })
-                  }
-                />
-              </div>
-              <Input
-                placeholder="Tags, comma separated"
-                value={form.tags}
-                onChange={(event) => setForm({ ...form, tags: event.target.value })}
-              />
-              <Textarea
-                rows={8}
-                placeholder="Markdown content — encrypted at rest"
-                value={form.body}
-                onChange={(event) => setForm({ ...form, body: event.target.value })}
-              />
-              <div className="flex gap-2">
-                <Button size="sm" variant="hero" disabled={busy} onClick={() => void saveResource()}>
-                  {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  {form.id ? "Save changes" : "Publish"}
-                </Button>
-                {form.id && (
-                  <Button size="sm" variant="ghost" onClick={() => setForm(EMPTY_RESOURCE)}>
-                    Cancel
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            <div className="panel p-0">
-              <ul className="divide-y divide-border/40 text-sm">
-                {(state?.resources ?? []).map((resource) => (
-                  <li key={resource.id} className="flex items-start gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{resource.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {resource.category} · {resource.minTier.replace("business_", "")}+ ·{" "}
-                        {resource.readMinutes} min
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setForm({
-                          id: resource.id,
-                          title: resource.title,
-                          summary: resource.summary,
-                          category: resource.category,
-                          minTier: resource.minTier as (typeof MIN_TIERS)[number],
-                          readMinutes: resource.readMinutes,
-                          tags: resource.tags.join(", "),
-                          body: "",
-                        })
-                      }
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label="Delete resource"
-                      disabled={busy}
-                      onClick={() => void removeResource(resource.id)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </div>
           </div>
 
           <h3 className="mt-10 mb-3 text-lg font-semibold">Enterprise leads</h3>

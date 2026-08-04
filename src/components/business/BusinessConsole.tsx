@@ -1,0 +1,1602 @@
+/**
+ * AI Assistant Control Panel — the Business Plan product surface.
+ * Everything here is wired to live server functions: assistants, knowledge
+ * training, the embeddable widget, messaging channels, the conversation inbox,
+ * leads, bookings, workflow automation, document analysis and team seats.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Bot,
+  Brain,
+  Building2,
+  CalendarClock,
+  Check,
+  Copy,
+  FileText,
+  Inbox,
+  Loader2,
+  Mic,
+  Plug,
+  Plus,
+  Send,
+  Trash2,
+  Users,
+  Workflow as WorkflowIcon,
+  Zap,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Section } from "@/components/sections/Section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { speakText } from "@/lib/speech";
+import {
+  analyseDocument,
+  bookAppointment,
+  captureLead,
+  connectMetaChannel,
+  connectTelegram,
+  disconnectChannel,
+  getWorkspace,
+  inviteTeamMember,
+  readConversation,
+  removeAssistant,
+  removeKnowledge,
+  removeTeamMemberFn,
+  removeWorkflow,
+  resolveConversation,
+  runWorkflowTest,
+  saveCrm,
+  testAssistant,
+  updateBooking,
+  uploadKnowledge,
+  upsertAssistant,
+  upsertWorkflow,
+} from "@/lib/business-workspace.functions";
+import { CHANNEL_LABEL, FEATURE_LABEL, type BusinessFeature } from "@/lib/business-catalog";
+
+type Workspace = Awaited<ReturnType<typeof getWorkspace>>;
+
+const EMPTY_ASSISTANT = {
+  id: "",
+  name: "",
+  department: "",
+  persona:
+    "You are the friendly front-desk assistant for our company. Answer customer questions accurately, recommend the right product and collect contact details when someone is interested.",
+  greeting: "Hi! I'm here to help — what can I do for you?",
+  language: "en",
+  domains: "",
+  enabled: true,
+};
+
+function Locked({ feature }: { feature: BusinessFeature }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border/60 bg-card/30 p-8 text-center">
+      <p className="text-sm text-muted-foreground">
+        <span className="font-medium text-foreground">{FEATURE_LABEL[feature]}</span> is not part of
+        your current Business plan. Upgrade your plan to switch it on.
+      </p>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-2xl border border-border/50 bg-card/50 p-4">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold">{value}</p>
+    </div>
+  );
+}
+
+export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
+  const [ws, setWs] = useState<Workspace | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [assistantForm, setAssistantForm] = useState(EMPTY_ASSISTANT);
+  const [activeAssistant, setActiveAssistant] = useState<string>("");
+  const [origin, setOrigin] = useState("");
+
+  const idToken = useCallback(async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) throw new Error("Please sign in again.");
+    return current.getIdToken();
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await getWorkspace({ data: { idToken: await idToken() } });
+      setWs(result);
+      setActiveAssistant((prev) => prev || (result.assistants[0]?.id ?? ""));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load your workspace.");
+    } finally {
+      setLoading(false);
+    }
+  }, [idToken]);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    void load();
+  }, [load]);
+
+  const can = useCallback(
+    (feature: BusinessFeature) => Boolean(ws?.features.includes(feature)),
+    [ws],
+  );
+
+  const assistant = useMemo(
+    () => ws?.assistants.find((a) => a.id === activeAssistant) ?? ws?.assistants[0] ?? null,
+    [ws, activeAssistant],
+  );
+
+  const run = async <T,>(fn: () => Promise<T>, success?: string): Promise<T | null> => {
+    setBusy(true);
+    try {
+      const result = await fn();
+      if (success) toast.success(success);
+      onChanged?.();
+      return result;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Something went wrong.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading || !ws) {
+    return (
+      <Section className="pt-0">
+        <div className="h-72 animate-pulse rounded-2xl border border-border/50 bg-card/40" />
+      </Section>
+    );
+  }
+
+  const limits = ws.tier?.limits;
+
+  return (
+    <Section className="pt-0">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <Badge className="gap-1">
+          <Building2 className="size-3" /> {ws.tier?.name ?? "Business"}
+        </Badge>
+        <Badge variant="secondary">
+          {ws.access.status === "trialing"
+            ? `Free trial · ${ws.access.daysLeft} day${ws.access.daysLeft === 1 ? "" : "s"} left`
+            : `Renews in ${ws.access.daysLeft} days`}
+        </Badge>
+        <Badge variant="outline">
+          {ws.analytics.messagesThisPeriod.toLocaleString()} /{" "}
+          {limits && limits.messages >= 0 ? limits.messages.toLocaleString() : "∞"} messages
+        </Badge>
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList className="mb-6 flex w-full flex-wrap justify-start gap-1">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="assistants">Assistants</TabsTrigger>
+          <TabsTrigger value="channels">Channels</TabsTrigger>
+          <TabsTrigger value="inbox">Inbox</TabsTrigger>
+          <TabsTrigger value="growth">Leads &amp; bookings</TabsTrigger>
+          <TabsTrigger value="automation">Automation</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="team">Team</TabsTrigger>
+        </TabsList>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="overview" className="space-y-6">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Messages (30 days)" value={ws.analytics.messagesThisPeriod} />
+            <Stat label="Active conversations" value={ws.analytics.activeConversations} />
+            <Stat label="Resolution rate" value={`${ws.analytics.resolutionRate}%`} />
+            <Stat
+              label="Avg response"
+              value={ws.analytics.avgResponseMs ? `${(ws.analytics.avgResponseMs / 1000).toFixed(1)}s` : "—"}
+            />
+            <Stat label="Assistants" value={`${ws.assistants.length}/${limits && limits.assistants >= 0 ? limits.assistants : "∞"}`} />
+            <Stat label="Leads captured" value={ws.analytics.leads} />
+            <Stat label="Appointments" value={ws.analytics.bookings} />
+            <Stat label="Knowledge sources" value={ws.knowledge.length} />
+          </div>
+
+          <div className="rounded-2xl border border-border/50 bg-card/40 p-5">
+            <h3 className="mb-3 text-sm font-semibold">Messages per day</h3>
+            {ws.analytics.byDay.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No conversations yet. Deploy your widget or connect a channel to start.
+              </p>
+            ) : (
+              <div className="flex h-32 items-end gap-2">
+                {ws.analytics.byDay.map((d) => {
+                  const max = Math.max(...ws.analytics.byDay.map((x) => x.messages), 1);
+                  return (
+                    <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
+                      <div
+                        className="w-full rounded-t bg-primary/70"
+                        style={{ height: `${(d.messages / max) * 100}%` }}
+                        title={`${d.day}: ${d.messages}`}
+                      />
+                      <span className="text-[10px] text-muted-foreground">{d.day.slice(5)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border/50 bg-card/40 p-5">
+            <h3 className="mb-3 text-sm font-semibold">Included in your plan</h3>
+            <div className="flex flex-wrap gap-2">
+              {ws.features.map((f) => (
+                <Badge key={f} variant="secondary" className="gap-1">
+                  <Check className="size-3" /> {FEATURE_LABEL[f as BusinessFeature]}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="assistants" className="space-y-6">
+          <AssistantsTab
+            ws={ws}
+            busy={busy}
+            form={assistantForm}
+            setForm={setAssistantForm}
+            activeAssistant={assistant?.id ?? ""}
+            setActiveAssistant={setActiveAssistant}
+            can={can}
+            onSave={async (form) => {
+              const result = await run(
+                async () =>
+                  upsertAssistant({
+                    data: {
+                      idToken: await idToken(),
+                      ...(form.id ? { id: form.id } : {}),
+                      name: form.name,
+                      ...(form.department ? { department: form.department } : {}),
+                      persona: form.persona,
+                      greeting: form.greeting,
+                      language: form.language,
+                      allowedDomains: form.domains
+                        .split(",")
+                        .map((d) => d.trim())
+                        .filter(Boolean),
+                      enabled: form.enabled,
+                    },
+                  }),
+                "Assistant saved.",
+              );
+              if (result) {
+                setWs({ ...ws, assistants: result.assistants });
+                setActiveAssistant(result.assistant.id);
+                setAssistantForm(EMPTY_ASSISTANT);
+              }
+            }}
+            onDelete={async (id) => {
+              const result = await run(
+                async () => removeAssistant({ data: { idToken: await idToken(), id } }),
+                "Assistant deleted.",
+              );
+              if (result) setWs({ ...ws, assistants: result.assistants });
+            }}
+            onTrain={async (input) => {
+              const result = await run(
+                async () => uploadKnowledge({ data: { idToken: await idToken(), ...input } }),
+                "Training data added.",
+              );
+              if (result) setWs({ ...ws, knowledge: result.knowledge });
+            }}
+            onForget={async (id) => {
+              const result = await run(
+                async () => removeKnowledge({ data: { idToken: await idToken(), id } }),
+                "Removed.",
+              );
+              if (result) setWs({ ...ws, knowledge: result.knowledge });
+            }}
+            idToken={idToken}
+          />
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="channels" className="space-y-6">
+          <ChannelsTab
+            ws={ws}
+            origin={origin}
+            busy={busy}
+            assistantId={assistant?.id ?? ""}
+            can={can}
+            onTelegram={async (botToken) => {
+              const result = await run(
+                async () =>
+                  connectTelegram({
+                    data: {
+                      idToken: await idToken(),
+                      assistantId: assistant?.id ?? "",
+                      botToken,
+                      origin,
+                    },
+                  }),
+                "Telegram connected — message your bot to test it.",
+              );
+              if (result) setWs({ ...ws, channels: result.channels });
+            }}
+            onMeta={async (input) => {
+              const result = await run(
+                async () =>
+                  connectMetaChannel({
+                    data: {
+                      idToken: await idToken(),
+                      assistantId: assistant?.id ?? "",
+                      origin,
+                      ...input,
+                    },
+                  }),
+                "Channel connected.",
+              );
+              if (result) setWs({ ...ws, channels: result.channels });
+            }}
+            onDisconnect={async (id) => {
+              const result = await run(
+                async () => disconnectChannel({ data: { idToken: await idToken(), id } }),
+                "Channel disconnected.",
+              );
+              if (result) setWs({ ...ws, channels: result.channels });
+            }}
+          />
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="inbox">
+          <InboxTab
+            ws={ws}
+            idToken={idToken}
+            onResolve={async (id, resolved) => {
+              const result = await run(
+                async () => resolveConversation({ data: { idToken: await idToken(), id, resolved } }),
+              );
+              if (result) setWs({ ...ws, conversations: result.conversations });
+            }}
+          />
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="growth" className="space-y-6">
+          {can("leads") ? (
+            <GrowthTab
+              ws={ws}
+              busy={busy}
+              assistantId={assistant?.id ?? ""}
+              can={can}
+              onLead={async (input) => {
+                const result = await run(
+                  async () => captureLead({ data: { idToken: await idToken(), ...input } }),
+                  "Lead saved (and pushed to your CRM if connected).",
+                );
+                if (result) setWs({ ...ws, leads: result.leads });
+              }}
+              onBook={async (input) => {
+                const result = await run(
+                  async () => bookAppointment({ data: { idToken: await idToken(), ...input } }),
+                  "Appointment booked.",
+                );
+                if (result) setWs({ ...ws, bookings: result.bookings });
+              }}
+              onBookingStatus={async (id, status) => {
+                const result = await run(
+                  async () => updateBooking({ data: { idToken: await idToken(), id, status } }),
+                );
+                if (result) setWs({ ...ws, bookings: result.bookings });
+              }}
+            />
+          ) : (
+            <Locked feature="leads" />
+          )}
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="automation" className="space-y-6">
+          {can("workflows") || can("crm") ? (
+            <AutomationTab
+              ws={ws}
+              busy={busy}
+              assistantId={assistant?.id ?? ""}
+              can={can}
+              onWorkflow={async (input) => {
+                const result = await run(
+                  async () => upsertWorkflow({ data: { idToken: await idToken(), ...input } }),
+                  "Workflow saved.",
+                );
+                if (result) setWs({ ...ws, workflows: result.workflows });
+              }}
+              onDeleteWorkflow={async (id) => {
+                const result = await run(
+                  async () => removeWorkflow({ data: { idToken: await idToken(), id } }),
+                  "Workflow deleted.",
+                );
+                if (result) setWs({ ...ws, workflows: result.workflows });
+              }}
+              onTestWorkflow={async (text) => {
+                const result = await run(
+                  async () =>
+                    runWorkflowTest({
+                      data: { idToken: await idToken(), assistantId: assistant?.id ?? "", text },
+                    }),
+                );
+                if (result) {
+                  toast.success(
+                    result.fired.length
+                      ? `Fired: ${result.fired.join(", ")}`
+                      : "No workflow matched that message.",
+                  );
+                  setWs({ ...ws, workflows: result.workflows });
+                }
+              }}
+              onCrm={async (input) => {
+                const result = await run(
+                  async () => saveCrm({ data: { idToken: await idToken(), ...input } }),
+                  "CRM connection saved.",
+                );
+                if (result) setWs({ ...ws, crm: result.crm });
+              }}
+            />
+          ) : (
+            <Locked feature="workflows" />
+          )}
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="documents">
+          {can("documents") ? (
+            <DocumentsTab
+              ws={ws}
+              busy={busy}
+              onAnalyse={async (input) => {
+                const result = await run(
+                  async () => analyseDocument({ data: { idToken: await idToken(), ...input } }),
+                  "Analysis complete.",
+                );
+                if (result) setWs({ ...ws, documents: result.documents });
+                return result?.analysis ?? "";
+              }}
+            />
+          ) : (
+            <Locked feature="documents" />
+          )}
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="team">
+          <TeamTab
+            ws={ws}
+            busy={busy}
+            onInvite={async (input) => {
+              const result = await run(
+                async () => inviteTeamMember({ data: { idToken: await idToken(), ...input } }),
+                "Team member added.",
+              );
+              if (result) setWs({ ...ws, team: result.team });
+            }}
+            onRemove={async (id) => {
+              const result = await run(
+                async () => removeTeamMemberFn({ data: { idToken: await idToken(), id } }),
+                "Removed.",
+              );
+              if (result) setWs({ ...ws, team: result.team });
+            }}
+          />
+        </TabsContent>
+      </Tabs>
+    </Section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Assistants                                                                  */
+/* -------------------------------------------------------------------------- */
+
+type AssistantForm = typeof EMPTY_ASSISTANT;
+
+function AssistantsTab(props: {
+  ws: Workspace;
+  busy: boolean;
+  form: AssistantForm;
+  setForm: (f: AssistantForm) => void;
+  activeAssistant: string;
+  setActiveAssistant: (id: string) => void;
+  can: (f: BusinessFeature) => boolean;
+  onSave: (form: AssistantForm) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+  onTrain: (input: {
+    assistantId: string;
+    title: string;
+    kind: "faq" | "file" | "url" | "text";
+    content: string;
+  }) => Promise<void>;
+  onForget: (id: string) => Promise<void>;
+  idToken: () => Promise<string>;
+}) {
+  const { ws, form, setForm, activeAssistant, setActiveAssistant, busy } = props;
+  const [knowledgeTitle, setKnowledgeTitle] = useState("");
+  const [knowledgeText, setKnowledgeText] = useState("");
+  const [url, setUrl] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [chat, setChat] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const send = async (text: string, voice = false) => {
+    if (!text.trim() || !activeAssistant) return;
+    setChat((prev) => [...prev, { role: "user", text }]);
+    setDraft("");
+    setSending(true);
+    try {
+      const result = await testAssistant({
+        data: { idToken: await props.idToken(), assistantId: activeAssistant, message: text, voice },
+      });
+      setChat((prev) => [...prev, { role: "assistant", text: result.reply }]);
+      if (voice) void speakText(result.reply);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Assistant did not reply.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const startVoice = async () => {
+    const { createRecognition, speechSupported } = await import("@/lib/speech");
+    if (!speechSupported()) {
+      toast.error("Voice input is not supported in this browser.");
+      return;
+    }
+    const recognition = createRecognition();
+    if (!recognition) return;
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onresult = (event: any) => {
+      const text = String(event.results?.[0]?.[0]?.transcript ?? "").trim();
+      if (text) void send(text, true);
+    };
+    recognition.start();
+    toast.info("Listening…");
+  };
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold">Your assistants</h3>
+          <Button size="sm" variant="outline" onClick={() => setForm(EMPTY_ASSISTANT)}>
+            <Plus className="size-4" /> New
+          </Button>
+        </div>
+        {ws.assistants.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Create your first assistant to start deploying AI on your website and channels.
+          </p>
+        ) : (
+          ws.assistants.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => {
+                setActiveAssistant(a.id);
+                setChat([]);
+                setForm({
+                  id: a.id,
+                  name: a.name,
+                  department: a.department,
+                  persona: a.persona,
+                  greeting: a.greeting,
+                  language: a.language,
+                  domains: a.allowedDomains.join(", "),
+                  enabled: a.enabled,
+                });
+              }}
+              className={`w-full rounded-xl border p-3 text-left transition ${
+                activeAssistant === a.id
+                  ? "border-primary/60 bg-primary/10"
+                  : "border-border/50 bg-card/40 hover:border-border"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Bot className="size-4" />
+                <span className="font-medium">{a.name}</span>
+                {!a.enabled && <Badge variant="secondary">off</Badge>}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {a.department || "General"} · {a.messagesUsed.toLocaleString()} messages
+              </p>
+            </button>
+          ))
+        )}
+      </div>
+
+      <div className="space-y-6">
+        <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+          <h3 className="text-sm font-semibold">{form.id ? "Edit assistant" : "Create assistant"}</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              placeholder="Assistant name (e.g. Ada from Sales)"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+            <Input
+              placeholder={props.can("departments") ? "Department (optional)" : "Departments — premium"}
+              disabled={!props.can("departments")}
+              value={form.department}
+              onChange={(e) => setForm({ ...form, department: e.target.value })}
+            />
+          </div>
+          <Textarea
+            rows={4}
+            placeholder="How should this assistant behave?"
+            value={form.persona}
+            onChange={(e) => setForm({ ...form, persona: e.target.value })}
+          />
+          <Input
+            placeholder="First greeting shown to visitors"
+            value={form.greeting}
+            onChange={(e) => setForm({ ...form, greeting: e.target.value })}
+          />
+          <Input
+            placeholder="Allowed website domains, comma separated (blank = any)"
+            value={form.domains}
+            onChange={(e) => setForm({ ...form, domains: e.target.value })}
+          />
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 text-sm">
+              <Switch
+                checked={form.enabled}
+                onCheckedChange={(v) => setForm({ ...form, enabled: v })}
+              />
+              Live
+            </label>
+            <div className="flex gap-2">
+              {form.id && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void props.onDelete(form.id)}
+                >
+                  <Trash2 className="size-4" /> Delete
+                </Button>
+              )}
+              <Button disabled={busy || !form.name} onClick={() => void props.onSave(form)}>
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                Save assistant
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <Brain className="size-4" /> Train on your company knowledge
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Everything you add is encrypted at rest and only ever used by your own assistants.
+          </p>
+          <Input
+            placeholder="Title (e.g. Refund policy)"
+            value={knowledgeTitle}
+            onChange={(e) => setKnowledgeTitle(e.target.value)}
+          />
+          <Textarea
+            rows={4}
+            placeholder="Paste FAQs, policies, product details…"
+            value={knowledgeText}
+            onChange={(e) => setKnowledgeText(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={busy || !activeAssistant || !knowledgeTitle || knowledgeText.length < 5}
+              onClick={async () => {
+                await props.onTrain({
+                  assistantId: activeAssistant,
+                  title: knowledgeTitle,
+                  kind: "faq",
+                  content: knowledgeText,
+                });
+                setKnowledgeTitle("");
+                setKnowledgeText("");
+              }}
+            >
+              Add text / FAQ
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".txt,.md,.csv,.json,.pdf,.docx"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file || !activeAssistant) return;
+                const text = await file.text();
+                const clean = text.replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\uFFFF]/g, " ").trim();
+                if (clean.length < 20) {
+                  toast.error("We could not read readable text from that file. Paste it instead.");
+                  return;
+                }
+                await props.onTrain({
+                  assistantId: activeAssistant,
+                  title: file.name,
+                  kind: "file",
+                  content: clean.slice(0, 300_000),
+                });
+                if (fileRef.current) fileRef.current.value = "";
+              }}
+            />
+            <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
+              Upload file
+            </Button>
+            <div className="flex flex-1 gap-2">
+              <Input
+                placeholder="https://your-site.com/faq"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !url || !activeAssistant}
+                onClick={async () => {
+                  await props.onTrain({
+                    assistantId: activeAssistant,
+                    title: url,
+                    kind: "url",
+                    content: url,
+                  });
+                  setUrl("");
+                }}
+              >
+                Crawl page
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {ws.knowledge
+              .filter((k) => !activeAssistant || k.assistantId === activeAssistant)
+              .map((k) => (
+                <div
+                  key={k.id}
+                  className="flex items-center justify-between rounded-lg border border-border/40 px-3 py-2 text-sm"
+                >
+                  <span className="truncate">
+                    {k.title}{" "}
+                    <span className="text-xs text-muted-foreground">
+                      · {k.kind} · {k.chars.toLocaleString()} chars
+                    </span>
+                  </span>
+                  <Button size="icon" variant="ghost" onClick={() => void props.onForget(k.id)}>
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              ))}
+          </div>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+          <h3 className="text-sm font-semibold">Test your assistant</h3>
+          <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl bg-background/40 p-3 text-sm">
+            {chat.length === 0 ? (
+              <p className="text-muted-foreground">
+                Send a message the way a customer would — this uses the exact same runtime as the
+                live widget and channels.
+              </p>
+            ) : (
+              chat.map((m, i) => (
+                <div
+                  key={i}
+                  className={`max-w-[85%] rounded-xl px-3 py-2 ${
+                    m.role === "user" ? "ml-auto bg-primary/20" : "bg-card"
+                  }`}
+                >
+                  {m.text}
+                </div>
+              ))
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Ask something a customer would ask…"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void send(draft);
+              }}
+            />
+            {props.can("voice") && (
+              <Button variant="outline" onClick={() => void startVoice()} title="Voice test">
+                <Mic className="size-4" />
+              </Button>
+            )}
+            <Button disabled={sending || !draft.trim()} onClick={() => void send(draft)}>
+              {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Channels                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function CopyField({ value }: { value: string }) {
+  return (
+    <div className="flex gap-2">
+      <Input readOnly value={value} className="font-mono text-xs" />
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={() => {
+          void navigator.clipboard.writeText(value);
+          toast.success("Copied.");
+        }}
+      >
+        <Copy className="size-4" />
+      </Button>
+    </div>
+  );
+}
+
+function ChannelsTab(props: {
+  ws: Workspace;
+  origin: string;
+  busy: boolean;
+  assistantId: string;
+  can: (f: BusinessFeature) => boolean;
+  onTelegram: (botToken: string) => Promise<void>;
+  onMeta: (input: {
+    kind: "whatsapp" | "messenger" | "instagram";
+    accessToken: string;
+    externalId: string;
+  }) => Promise<void>;
+  onDisconnect: (id: string) => Promise<void>;
+}) {
+  const { ws, origin, assistantId } = props;
+  const assistant = ws.assistants.find((a) => a.id === assistantId);
+  const [botToken, setBotToken] = useState("");
+  const [metaKind, setMetaKind] = useState<"whatsapp" | "messenger" | "instagram">("whatsapp");
+  const [metaToken, setMetaToken] = useState("");
+  const [metaId, setMetaId] = useState("");
+
+  if (!assistant) {
+    return <p className="text-sm text-muted-foreground">Create an assistant first.</p>;
+  }
+
+  const embed = `<script src="${origin}/api/public/widget?key=${assistant.publicKey}" defer></script>`;
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Plug className="size-4" /> Website chat widget
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Paste this snippet before <code>&lt;/body&gt;</code> on your own website. It renders a
+          live chat bubble answered by <strong>{assistant.name}</strong>.
+        </p>
+        <CopyField value={embed} />
+        <p className="text-xs text-muted-foreground">
+          Allowed domains: {assistant.allowedDomains.join(", ") || "any domain"}
+        </p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+          <h3 className="text-sm font-semibold">Telegram</h3>
+          {props.can("channel_telegram") ? (
+            <>
+              <p className="text-xs text-muted-foreground">
+                Create a bot with @BotFather and paste its token. We register the webhook for you.
+              </p>
+              <Input
+                placeholder="123456:ABC-bot-token"
+                value={botToken}
+                onChange={(e) => setBotToken(e.target.value)}
+              />
+              <Button
+                size="sm"
+                disabled={props.busy || botToken.length < 20}
+                onClick={async () => {
+                  await props.onTelegram(botToken);
+                  setBotToken("");
+                }}
+              >
+                Connect Telegram
+              </Button>
+            </>
+          ) : (
+            <Locked feature="channel_telegram" />
+          )}
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+          <h3 className="text-sm font-semibold">WhatsApp · Messenger · Instagram</h3>
+          {props.can("channel_whatsapp") ? (
+            <>
+              <div className="flex gap-2">
+                {(["whatsapp", "messenger", "instagram"] as const).map((k) => (
+                  <Button
+                    key={k}
+                    size="sm"
+                    variant={metaKind === k ? "default" : "outline"}
+                    onClick={() => setMetaKind(k)}
+                  >
+                    {CHANNEL_LABEL[k]}
+                  </Button>
+                ))}
+              </div>
+              <Input
+                placeholder={
+                  metaKind === "whatsapp" ? "WhatsApp phone number ID" : "Page / IG account ID"
+                }
+                value={metaId}
+                onChange={(e) => setMetaId(e.target.value)}
+              />
+              <Input
+                placeholder="Permanent access token"
+                value={metaToken}
+                onChange={(e) => setMetaToken(e.target.value)}
+              />
+              <Button
+                size="sm"
+                disabled={props.busy || metaToken.length < 20 || metaId.length < 3}
+                onClick={async () => {
+                  await props.onMeta({ kind: metaKind, accessToken: metaToken, externalId: metaId });
+                  setMetaToken("");
+                  setMetaId("");
+                }}
+              >
+                Connect {CHANNEL_LABEL[metaKind]}
+              </Button>
+              <p className="text-xs text-muted-foreground">Webhook URL for your Meta app:</p>
+              <CopyField value={`${origin}/api/public/meta`} />
+            </>
+          ) : (
+            <Locked feature="channel_whatsapp" />
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="text-sm font-semibold">Connected channels</h3>
+        {ws.channels.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No channels connected yet.</p>
+        ) : (
+          ws.channels.map((c) => (
+            <div
+              key={c.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/40 px-3 py-2 text-sm"
+            >
+              <div>
+                <span className="font-medium">{CHANNEL_LABEL[c.kind]}</span>{" "}
+                <span className="text-xs text-muted-foreground">{c.label || c.externalId}</span>
+                {c.verifyToken && c.kind !== "telegram" && (
+                  <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                    verify token: {c.verifyToken}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant={c.status === "connected" ? "secondary" : "outline"}>
+                  {c.status}
+                </Badge>
+                <Button size="icon" variant="ghost" onClick={() => void props.onDisconnect(c.id)}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Inbox                                                                       */
+/* -------------------------------------------------------------------------- */
+
+function InboxTab(props: {
+  ws: Workspace;
+  idToken: () => Promise<string>;
+  onResolve: (id: string, resolved: boolean) => Promise<void>;
+}) {
+  const { ws } = props;
+  const [selected, setSelected] = useState<string>("");
+  const [messages, setMessages] = useState<
+    Array<{ id: string; role: "user" | "assistant"; text: string; createdAt: string }>
+  >([]);
+
+  const open = async (id: string) => {
+    setSelected(id);
+    try {
+      const result = await readConversation({ data: { idToken: await props.idToken(), id } });
+      setMessages(result.messages);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not open that conversation.");
+    }
+  };
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="space-y-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Inbox className="size-4" /> Conversations
+        </h3>
+        {ws.conversations.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Live customer conversations appear here as soon as your widget or channels receive
+            messages.
+          </p>
+        ) : (
+          ws.conversations.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => void open(c.id)}
+              className={`w-full rounded-xl border p-3 text-left text-sm ${
+                selected === c.id ? "border-primary/60 bg-primary/10" : "border-border/50 bg-card/40"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-medium">{c.contactName}</span>
+                <Badge variant="outline">{CHANNEL_LABEL[c.channel]}</Badge>
+              </div>
+              <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{c.lastMessage}</p>
+            </button>
+          ))
+        )}
+      </div>
+      <div className="rounded-2xl border border-border/50 bg-card/40 p-5">
+        {!selected ? (
+          <p className="text-sm text-muted-foreground">Select a conversation to read it.</p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  void props.onResolve(
+                    selected,
+                    !ws.conversations.find((c) => c.id === selected)?.resolved,
+                  )
+                }
+              >
+                Toggle resolved
+              </Button>
+            </div>
+            <div className="max-h-[26rem] space-y-2 overflow-y-auto text-sm">
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`max-w-[85%] rounded-xl px-3 py-2 ${
+                    m.role === "assistant" ? "bg-card" : "ml-auto bg-primary/20"
+                  }`}
+                >
+                  {m.text}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Leads and bookings                                                          */
+/* -------------------------------------------------------------------------- */
+
+function GrowthTab(props: {
+  ws: Workspace;
+  busy: boolean;
+  assistantId: string;
+  can: (f: BusinessFeature) => boolean;
+  onLead: (input: {
+    assistantId: string;
+    name: string;
+    email: string;
+    phone?: string;
+    note?: string;
+  }) => Promise<void>;
+  onBook: (input: {
+    assistantId: string;
+    name: string;
+    email: string;
+    startsAt: string;
+    note?: string;
+  }) => Promise<void>;
+  onBookingStatus: (id: string, status: "booked" | "cancelled" | "done") => Promise<void>;
+}) {
+  const { ws } = props;
+  const [lead, setLead] = useState({ name: "", email: "", phone: "", note: "" });
+  const [booking, setBooking] = useState({ name: "", email: "", startsAt: "", note: "" });
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Zap className="size-4" /> Leads ({ws.leads.length})
+        </h3>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Input
+            placeholder="Name"
+            value={lead.name}
+            onChange={(e) => setLead({ ...lead, name: e.target.value })}
+          />
+          <Input
+            placeholder="Email"
+            value={lead.email}
+            onChange={(e) => setLead({ ...lead, email: e.target.value })}
+          />
+          <Input
+            placeholder="Phone"
+            value={lead.phone}
+            onChange={(e) => setLead({ ...lead, phone: e.target.value })}
+          />
+          <Input
+            placeholder="Note"
+            value={lead.note}
+            onChange={(e) => setLead({ ...lead, note: e.target.value })}
+          />
+        </div>
+        <Button
+          size="sm"
+          disabled={props.busy || !lead.name || !lead.email || !props.assistantId}
+          onClick={async () => {
+            await props.onLead({ assistantId: props.assistantId, ...lead });
+            setLead({ name: "", email: "", phone: "", note: "" });
+          }}
+        >
+          Save lead
+        </Button>
+        <div className="max-h-64 space-y-2 overflow-y-auto">
+          {ws.leads.map((l) => (
+            <div key={l.id} className="rounded-lg border border-border/40 px-3 py-2 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-medium">{l.name}</span>
+                <Badge variant={l.crmSynced ? "secondary" : "outline"}>
+                  {l.crmSynced ? "in CRM" : l.source}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {l.email} {l.phone ? `· ${l.phone}` : ""}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <CalendarClock className="size-4" /> Appointments ({ws.bookings.length})
+        </h3>
+        {props.can("booking") ? (
+          <>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input
+                placeholder="Customer name"
+                value={booking.name}
+                onChange={(e) => setBooking({ ...booking, name: e.target.value })}
+              />
+              <Input
+                placeholder="Email"
+                value={booking.email}
+                onChange={(e) => setBooking({ ...booking, email: e.target.value })}
+              />
+              <Input
+                type="datetime-local"
+                value={booking.startsAt}
+                onChange={(e) => setBooking({ ...booking, startsAt: e.target.value })}
+              />
+              <Input
+                placeholder="Note"
+                value={booking.note}
+                onChange={(e) => setBooking({ ...booking, note: e.target.value })}
+              />
+            </div>
+            <Button
+              size="sm"
+              disabled={props.busy || !booking.name || !booking.email || !booking.startsAt}
+              onClick={async () => {
+                await props.onBook({ assistantId: props.assistantId, ...booking });
+                setBooking({ name: "", email: "", startsAt: "", note: "" });
+              }}
+            >
+              Book appointment
+            </Button>
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {ws.bookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex items-center justify-between rounded-lg border border-border/40 px-3 py-2 text-sm"
+                >
+                  <div>
+                    <p className="font-medium">{b.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(b.startsAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Badge variant="outline">{b.status}</Badge>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void props.onBookingStatus(b.id, "done")}
+                    >
+                      Done
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void props.onBookingStatus(b.id, "cancelled")}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <Locked feature="booking" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Automation + CRM                                                            */
+/* -------------------------------------------------------------------------- */
+
+function AutomationTab(props: {
+  ws: Workspace;
+  busy: boolean;
+  assistantId: string;
+  can: (f: BusinessFeature) => boolean;
+  onWorkflow: (input: {
+    id?: string;
+    assistantId: string;
+    name: string;
+    trigger: "keyword" | "conversation_start" | "lead_captured";
+    keyword: string;
+    action: "webhook" | "capture_lead" | "create_booking" | "notify";
+    endpoint: string;
+    enabled: boolean;
+  }) => Promise<void>;
+  onDeleteWorkflow: (id: string) => Promise<void>;
+  onTestWorkflow: (text: string) => Promise<void>;
+  onCrm: (input: {
+    provider: "hubspot" | "webhook" | "none";
+    apiKey?: string;
+    endpoint?: string;
+  }) => Promise<void>;
+}) {
+  const { ws } = props;
+  const [flow, setFlow] = useState({
+    name: "",
+    trigger: "keyword" as "keyword" | "conversation_start" | "lead_captured",
+    keyword: "",
+    action: "webhook" as "webhook" | "capture_lead" | "create_booking" | "notify",
+    endpoint: "",
+  });
+  const [testText, setTestText] = useState("");
+  const [crm, setCrm] = useState<{
+    provider: "hubspot" | "webhook" | "none";
+    apiKey: string;
+    endpoint: string;
+  }>({ provider: ws.crm.provider, apiKey: "", endpoint: ws.crm.endpoint });
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <WorkflowIcon className="size-4" /> Workflow automation
+        </h3>
+        {props.can("workflows") ? (
+          <>
+            <Input
+              placeholder="Workflow name"
+              value={flow.name}
+              onChange={(e) => setFlow({ ...flow, name: e.target.value })}
+            />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <select
+                className="rounded-md border border-border/60 bg-background px-3 py-2 text-sm"
+                value={flow.trigger}
+                onChange={(e) => setFlow({ ...flow, trigger: e.target.value as typeof flow.trigger })}
+              >
+                <option value="keyword">When a message contains…</option>
+                <option value="conversation_start">When a conversation starts</option>
+                <option value="lead_captured">When a lead is captured</option>
+              </select>
+              <Input
+                placeholder="Keyword (e.g. pricing)"
+                value={flow.keyword}
+                onChange={(e) => setFlow({ ...flow, keyword: e.target.value })}
+              />
+              <select
+                className="rounded-md border border-border/60 bg-background px-3 py-2 text-sm"
+                value={flow.action}
+                onChange={(e) => setFlow({ ...flow, action: e.target.value as typeof flow.action })}
+              >
+                <option value="webhook">POST to a webhook</option>
+                <option value="notify">Notify my endpoint</option>
+                <option value="capture_lead">Capture the lead</option>
+                <option value="create_booking">Create a booking</option>
+              </select>
+              <Input
+                placeholder="https://hooks.example.com/…"
+                value={flow.endpoint}
+                onChange={(e) => setFlow({ ...flow, endpoint: e.target.value })}
+              />
+            </div>
+            <Button
+              size="sm"
+              disabled={props.busy || !flow.name || !props.assistantId}
+              onClick={async () => {
+                await props.onWorkflow({ assistantId: props.assistantId, enabled: true, ...flow });
+                setFlow({ name: "", trigger: "keyword", keyword: "", action: "webhook", endpoint: "" });
+              }}
+            >
+              Save workflow
+            </Button>
+
+            <div className="space-y-2">
+              {ws.workflows.map((w) => (
+                <div
+                  key={w.id}
+                  className="flex items-center justify-between rounded-lg border border-border/40 px-3 py-2 text-sm"
+                >
+                  <div>
+                    <p className="font-medium">{w.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {w.trigger}
+                      {w.keyword ? ` “${w.keyword}”` : ""} → {w.action} · {w.runs} runs
+                    </p>
+                  </div>
+                  <Button size="icon" variant="ghost" onClick={() => void props.onDeleteWorkflow(w.id)}>
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Input
+                placeholder="Test message…"
+                value={testText}
+                onChange={(e) => setTestText(e.target.value)}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={props.busy || !testText}
+                onClick={() => void props.onTestWorkflow(testText)}
+              >
+                Run test
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Locked feature="workflows" />
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="text-sm font-semibold">CRM integration</h3>
+        {props.can("crm") ? (
+          <>
+            <p className="text-xs text-muted-foreground">
+              Every captured lead is pushed to your CRM in real time. Keys are encrypted server-side.
+            </p>
+            <select
+              className="w-full rounded-md border border-border/60 bg-background px-3 py-2 text-sm"
+              value={crm.provider}
+              onChange={(e) => setCrm({ ...crm, provider: e.target.value as typeof crm.provider })}
+            >
+              <option value="none">Not connected</option>
+              <option value="hubspot">HubSpot</option>
+              <option value="webhook">Custom webhook</option>
+            </select>
+            {crm.provider === "hubspot" && (
+              <Input
+                placeholder="HubSpot private app token"
+                value={crm.apiKey}
+                onChange={(e) => setCrm({ ...crm, apiKey: e.target.value })}
+              />
+            )}
+            {crm.provider === "webhook" && (
+              <Input
+                placeholder="https://your-crm.example.com/leads"
+                value={crm.endpoint}
+                onChange={(e) => setCrm({ ...crm, endpoint: e.target.value })}
+              />
+            )}
+            <Button
+              size="sm"
+              disabled={props.busy}
+              onClick={() =>
+                void props.onCrm({
+                  provider: crm.provider,
+                  ...(crm.apiKey ? { apiKey: crm.apiKey } : {}),
+                  ...(crm.endpoint ? { endpoint: crm.endpoint } : {}),
+                })
+              }
+            >
+              Save CRM connection
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Status: {ws.crm.connected ? `connected (${ws.crm.provider})` : "not connected"}
+            </p>
+          </>
+        ) : (
+          <Locked feature="crm" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Documents                                                                   */
+/* -------------------------------------------------------------------------- */
+
+function DocumentsTab(props: {
+  ws: Workspace;
+  busy: boolean;
+  onAnalyse: (input: { name: string; text: string; question?: string }) => Promise<string>;
+}) {
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const [question, setQuestion] = useState("");
+  const [result, setResult] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <FileText className="size-4" /> AI document analysis
+        </h3>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".txt,.md,.csv,.json"
+          className="hidden"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            setName(file.name);
+            setText((await file.text()).slice(0, 190_000));
+          }}
+        />
+        <div className="flex gap-2">
+          <Input placeholder="Document name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Button variant="outline" onClick={() => fileRef.current?.click()}>
+            Upload
+          </Button>
+        </div>
+        <Textarea
+          rows={8}
+          placeholder="Paste the contract, invoice or report text…"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <Input
+          placeholder="Optional question about the document"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        <Button
+          disabled={props.busy || text.length < 20 || !name}
+          onClick={async () =>
+            setResult(
+              await props.onAnalyse({ name, text, ...(question ? { question } : {}) }),
+            )
+          }
+        >
+          {props.busy ? <Loader2 className="size-4 animate-spin" /> : null} Analyse document
+        </Button>
+      </div>
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+        <h3 className="text-sm font-semibold">Result</h3>
+        <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap text-sm">
+          {result || "Analyses appear here and are stored encrypted for your account."}
+        </pre>
+        <div className="space-y-1">
+          {props.ws.documents.map((d) => (
+            <p key={d.id} className="truncate text-xs text-muted-foreground">
+              {new Date(d.createdAt).toLocaleDateString()} · {d.name}
+            </p>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Team                                                                        */
+/* -------------------------------------------------------------------------- */
+
+function TeamTab(props: {
+  ws: Workspace;
+  busy: boolean;
+  onInvite: (input: { email: string; role: "manager" | "agent" | "viewer" }) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
+}) {
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"manager" | "agent" | "viewer">("agent");
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <Users className="size-4" /> Team seats ({props.ws.team.length}/
+        {props.ws.tier && props.ws.tier.limits.teamMembers >= 0
+          ? props.ws.tier.limits.teamMembers
+          : "∞"}
+        )
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          className="max-w-xs"
+          placeholder="teammate@company.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <select
+          className="rounded-md border border-border/60 bg-background px-3 py-2 text-sm"
+          value={role}
+          onChange={(e) => setRole(e.target.value as typeof role)}
+        >
+          <option value="agent">Agent</option>
+          <option value="manager">Manager</option>
+          <option value="viewer">Viewer</option>
+        </select>
+        <Button
+          size="sm"
+          disabled={props.busy || !email.includes("@")}
+          onClick={async () => {
+            await props.onInvite({ email, role });
+            setEmail("");
+          }}
+        >
+          Add member
+        </Button>
+      </div>
+      <div className="space-y-2">
+        {props.ws.team.map((m) => (
+          <div
+            key={m.id}
+            className="flex items-center justify-between rounded-lg border border-border/40 px-3 py-2 text-sm"
+          >
+            <span>
+              {m.email} <Badge variant="outline">{m.role}</Badge>
+            </span>
+            <Button size="icon" variant="ghost" onClick={() => void props.onRemove(m.id)}>
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

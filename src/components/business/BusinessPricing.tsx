@@ -89,8 +89,8 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
           <Lock className="mx-auto mb-3 size-6 text-neon" />
           <h2 className="text-xl font-semibold sm:text-2xl">Business Plan is locked</h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-            Subscribe to Business Plan to unlock exclusive business strategies, documents, and
-            resources.
+            Subscribe to deploy real AI assistants for your company — trained on your own
+            knowledge, live on your website, WhatsApp, Messenger, Instagram and Telegram.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-1.5">
             {BUSINESS_AUDIENCES.map((audience) => (
@@ -128,7 +128,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {option === "yearly" ? "Annual · 2 months free" : "Monthly"}
+                {option === "yearly" ? "Annual · 1 month free" : "Monthly"}
               </button>
             ))}
           </div>

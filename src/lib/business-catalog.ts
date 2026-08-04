@@ -7,9 +7,101 @@
 
 export type BillingCycle = "monthly" | "yearly";
 
-/** Free trial length: 3 days on monthly billing, 7 days on annual billing. */
+/** Free trial length: 3 days on every self-serve tier and billing cycle. */
 export const BUSINESS_TRIAL_DAYS = 3;
-export const BUSINESS_TRIAL_DAYS_YEARLY = 7;
+export const BUSINESS_TRIAL_DAYS_YEARLY = 3;
+
+/**
+ * Functional capability keys. Every key maps to something that actually runs in
+ * the subscriber's AI Assistant Control Panel — gating is enforced server-side
+ * by `hasFeature()` on each request.
+ */
+export type BusinessFeature =
+  | "assistants"
+  | "knowledge"
+  | "widget"
+  | "inbox"
+  | "analytics_basic"
+  | "channel_telegram"
+  | "channel_whatsapp"
+  | "channel_messenger"
+  | "channel_instagram"
+  | "api_access"
+  | "crm"
+  | "leads"
+  | "booking"
+  | "analytics_advanced"
+  | "voice"
+  | "calls"
+  | "workflows"
+  | "documents"
+  | "departments"
+  | "team_permissions";
+
+export const FEATURE_LABEL: Record<BusinessFeature, string> = {
+  assistants: "AI assistants",
+  knowledge: "Knowledge training",
+  widget: "Website chat widget",
+  inbox: "Live conversation inbox",
+  analytics_basic: "Basic analytics",
+  channel_telegram: "Telegram",
+  channel_whatsapp: "WhatsApp Business",
+  channel_messenger: "Facebook Messenger",
+  channel_instagram: "Instagram",
+  api_access: "API access",
+  crm: "CRM integration",
+  leads: "Lead capture",
+  booking: "Appointment booking",
+  analytics_advanced: "Advanced analytics",
+  voice: "AI voice assistant",
+  calls: "AI call assistant",
+  workflows: "AI workflow automation",
+  documents: "AI document analysis",
+  departments: "Multiple departments",
+  team_permissions: "Team permissions",
+};
+
+const STARTER_FEATURES: BusinessFeature[] = [
+  "assistants",
+  "knowledge",
+  "widget",
+  "inbox",
+  "analytics_basic",
+];
+
+const PROFESSIONAL_FEATURES: BusinessFeature[] = [
+  ...STARTER_FEATURES,
+  "channel_telegram",
+  "channel_whatsapp",
+  "channel_messenger",
+  "channel_instagram",
+  "api_access",
+  "crm",
+  "leads",
+  "booking",
+  "analytics_advanced",
+];
+
+const PREMIUM_FEATURES: BusinessFeature[] = [
+  ...PROFESSIONAL_FEATURES,
+  "voice",
+  "calls",
+  "workflows",
+  "documents",
+  "departments",
+  "team_permissions",
+];
+
+export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
+  business_starter: STARTER_FEATURES,
+  business_professional: PROFESSIONAL_FEATURES,
+  business_premium: PREMIUM_FEATURES,
+  business_enterprise: PREMIUM_FEATURES,
+};
+
+export function hasFeature(tierId: string | null | undefined, feature: BusinessFeature): boolean {
+  return (TIER_FEATURES[tierId ?? ""] ?? []).includes(feature);
+}
 
 export type BusinessLimits = {
   /** -1 means unlimited (fair usage). */
@@ -27,7 +119,7 @@ export type BusinessTier = {
   monthly: number;
   /** USD per year. */
   yearly: number;
-  /** Enterprise: "From $x/mo or custom annual contract". */
+  /** Enterprise: quoted per deal — no public price, "Contact sales" only. */
   custom?: boolean;
   popular?: boolean;
   enabled: boolean;
@@ -41,8 +133,8 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
     id: "business_starter",
     name: "Business Starter",
     tagline: "For small teams putting their first AI assistant to work.",
-    monthly: 29.99,
-    yearly: 299.99,
+    monthly: 39.99,
+    yearly: 399.99,
     enabled: true,
     limits: { assistants: 1, teamMembers: 2, messages: 10_000, storageGb: 2 },
     highlights: ["1 AI Assistant", "2 Team Members", "10,000 AI messages/mo", "2 GB Storage"],
@@ -62,8 +154,8 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
     id: "business_professional",
     name: "Business Professional",
     tagline: "Multi-channel AI for growing companies and sales teams.",
-    monthly: 59.99,
-    yearly: 599.99,
+    monthly: 79.99,
+    yearly: 799.99,
     popular: true,
     enabled: true,
     limits: { assistants: 5, teamMembers: 10, messages: 50_000, storageGb: 20 },
@@ -85,8 +177,8 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
     id: "business_premium",
     name: "Business Premium",
     tagline: "Voice, calls and automation for departments that run on AI.",
-    monthly: 119.99,
-    yearly: 1199.99,
+    monthly: 199.99,
+    yearly: 1999.99,
     enabled: true,
     limits: { assistants: 20, teamMembers: 50, messages: 250_000, storageGb: 100 },
     highlights: [
@@ -115,8 +207,8 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
     id: "business_enterprise",
     name: "Business Enterprise",
     tagline: "Dedicated infrastructure, white label and SLA-backed support.",
-    monthly: 349.99,
-    yearly: 3499.99,
+    monthly: 0,
+    yearly: 0,
     custom: true,
     enabled: true,
     limits: { assistants: -1, teamMembers: -1, messages: -1, storageGb: -1 },
@@ -177,52 +269,52 @@ export type BusinessAddon = {
 };
 
 export const DEFAULT_BUSINESS_ADDONS: BusinessAddon[] = [
-  { id: "msgs_10k", group: "usage", name: "+10,000 AI messages", price: 9.99, unit: "mo", enabled: true },
-  { id: "msgs_50k", group: "usage", name: "+50,000 AI messages", price: 39.99, unit: "mo", enabled: true },
-  { id: "msgs_100k", group: "usage", name: "+100,000 AI messages", price: 69.99, unit: "mo", enabled: true },
-  { id: "msgs_unlimited", group: "usage", name: "Unlimited messages upgrade", price: 199.99, unit: "mo", note: "Fair usage", enabled: true },
+  { id: "msgs_10k", group: "usage", name: "+10,000 AI messages", price: 13.99, unit: "mo", enabled: true },
+  { id: "msgs_50k", group: "usage", name: "+50,000 AI messages", price: 54.99, unit: "mo", enabled: true },
+  { id: "msgs_100k", group: "usage", name: "+100,000 AI messages", price: 94.99, unit: "mo", enabled: true },
+  { id: "msgs_unlimited", group: "usage", name: "Unlimited messages upgrade", price: 269.99, unit: "mo", note: "Fair usage", enabled: true },
 
-  { id: "storage_10gb", group: "storage", name: "+10 GB storage", price: 4.99, unit: "mo", enabled: true },
-  { id: "storage_100gb", group: "storage", name: "+100 GB storage", price: 14.99, unit: "mo", enabled: true },
-  { id: "storage_1tb", group: "storage", name: "+1 TB storage", price: 49.99, unit: "mo", enabled: true },
+  { id: "storage_10gb", group: "storage", name: "+10 GB storage", price: 6.99, unit: "mo", enabled: true },
+  { id: "storage_100gb", group: "storage", name: "+100 GB storage", price: 19.99, unit: "mo", enabled: true },
+  { id: "storage_1tb", group: "storage", name: "+1 TB storage", price: 69.99, unit: "mo", enabled: true },
 
-  { id: "team_user", group: "team", name: "Extra team member", price: 6.99, unit: "mo", note: "per user", enabled: true },
-  { id: "extra_assistant", group: "assistants", name: "Additional AI assistant", price: 14.99, unit: "mo", note: "each", enabled: true },
+  { id: "team_user", group: "team", name: "Extra team member", price: 9.99, unit: "mo", note: "per user", enabled: true },
+  { id: "extra_assistant", group: "assistants", name: "Additional AI assistant", price: 19.99, unit: "mo", note: "each", enabled: true },
 
-  { id: "int_whatsapp", group: "integrations", name: "WhatsApp", price: 14.99, unit: "mo", enabled: true },
-  { id: "int_messenger", group: "integrations", name: "Messenger", price: 9.99, unit: "mo", enabled: true },
-  { id: "int_instagram", group: "integrations", name: "Instagram", price: 9.99, unit: "mo", enabled: true },
-  { id: "int_telegram", group: "integrations", name: "Telegram", price: 4.99, unit: "mo", enabled: true },
-  { id: "int_slack", group: "integrations", name: "Slack", price: 9.99, unit: "mo", enabled: true },
-  { id: "int_discord", group: "integrations", name: "Discord", price: 9.99, unit: "mo", enabled: true },
-  { id: "int_shopify", group: "integrations", name: "Shopify", price: 19.99, unit: "mo", enabled: true },
-  { id: "int_woocommerce", group: "integrations", name: "WooCommerce", price: 14.99, unit: "mo", enabled: true },
-  { id: "int_wordpress", group: "integrations", name: "WordPress", price: 9.99, unit: "mo", enabled: true },
-  { id: "int_zapier", group: "integrations", name: "Zapier", price: 19.99, unit: "mo", enabled: true },
-  { id: "int_crm", group: "integrations", name: "CRM integration", price: 24.99, unit: "mo", enabled: true },
-  { id: "int_api", group: "integrations", name: "API access", price: 24.99, unit: "mo", enabled: true },
+  { id: "int_whatsapp", group: "integrations", name: "WhatsApp", price: 19.99, unit: "mo", enabled: true },
+  { id: "int_messenger", group: "integrations", name: "Messenger", price: 13.99, unit: "mo", enabled: true },
+  { id: "int_instagram", group: "integrations", name: "Instagram", price: 13.99, unit: "mo", enabled: true },
+  { id: "int_telegram", group: "integrations", name: "Telegram", price: 6.99, unit: "mo", enabled: true },
+  { id: "int_slack", group: "integrations", name: "Slack", price: 13.99, unit: "mo", enabled: true },
+  { id: "int_discord", group: "integrations", name: "Discord", price: 13.99, unit: "mo", enabled: true },
+  { id: "int_shopify", group: "integrations", name: "Shopify", price: 26.99, unit: "mo", enabled: true },
+  { id: "int_woocommerce", group: "integrations", name: "WooCommerce", price: 19.99, unit: "mo", enabled: true },
+  { id: "int_wordpress", group: "integrations", name: "WordPress", price: 13.99, unit: "mo", enabled: true },
+  { id: "int_zapier", group: "integrations", name: "Zapier", price: 26.99, unit: "mo", enabled: true },
+  { id: "int_crm", group: "integrations", name: "CRM integration", price: 34.99, unit: "mo", enabled: true },
+  { id: "int_api", group: "integrations", name: "API access", price: 34.99, unit: "mo", enabled: true },
 
-  { id: "ai_voice", group: "ai", name: "AI Voice Assistant", price: 24.99, unit: "mo", enabled: true },
-  { id: "ai_phone", group: "ai", name: "AI Phone Agent", price: 49.99, unit: "mo", enabled: true },
-  { id: "ai_booking", group: "ai", name: "Appointment Booking", price: 14.99, unit: "mo", enabled: true },
-  { id: "ai_sales", group: "ai", name: "Sales Automation", price: 29.99, unit: "mo", enabled: true },
-  { id: "ai_marketing", group: "ai", name: "Marketing Assistant", price: 24.99, unit: "mo", enabled: true },
-  { id: "ai_email", group: "ai", name: "Email Assistant", price: 14.99, unit: "mo", enabled: true },
-  { id: "ai_workflow", group: "ai", name: "Workflow Automation", price: 39.99, unit: "mo", enabled: true },
-  { id: "ai_docs", group: "ai", name: "Document Intelligence", price: 29.99, unit: "mo", enabled: true },
+  { id: "ai_voice", group: "ai", name: "AI Voice Assistant", price: 34.99, unit: "mo", enabled: true },
+  { id: "ai_phone", group: "ai", name: "AI Phone Agent", price: 69.99, unit: "mo", enabled: true },
+  { id: "ai_booking", group: "ai", name: "Appointment Booking", price: 19.99, unit: "mo", enabled: true },
+  { id: "ai_sales", group: "ai", name: "Sales Automation", price: 39.99, unit: "mo", enabled: true },
+  { id: "ai_marketing", group: "ai", name: "Marketing Assistant", price: 34.99, unit: "mo", enabled: true },
+  { id: "ai_email", group: "ai", name: "Email Assistant", price: 19.99, unit: "mo", enabled: true },
+  { id: "ai_workflow", group: "ai", name: "Workflow Automation", price: 54.99, unit: "mo", enabled: true },
+  { id: "ai_docs", group: "ai", name: "Document Intelligence", price: 39.99, unit: "mo", enabled: true },
 
-  { id: "sup_priority", group: "support", name: "Priority support", price: 24.99, unit: "mo", enabled: true },
-  { id: "sup_premium", group: "support", name: "Premium support", price: 49.99, unit: "mo", enabled: true },
-  { id: "sup_manager", group: "support", name: "Dedicated account manager", price: 99.99, unit: "mo", enabled: true },
-  { id: "sup_setup", group: "support", name: "AI setup & training", price: 249, unit: "once", enabled: true },
-  { id: "sup_migration", group: "support", name: "Data migration", price: 149, unit: "once", enabled: true },
-  { id: "sup_whitelabel", group: "support", name: "White label", price: 149, unit: "mo", enabled: true },
-  { id: "sup_domain", group: "support", name: "Custom domain setup", price: 49, unit: "once", enabled: true },
-  { id: "sup_custom_model", group: "support", name: "Custom AI model training", price: 499, unit: "custom", enabled: true },
+  { id: "sup_priority", group: "support", name: "Priority support", price: 34.99, unit: "mo", enabled: true },
+  { id: "sup_premium", group: "support", name: "Premium support", price: 69.99, unit: "mo", enabled: true },
+  { id: "sup_manager", group: "support", name: "Dedicated account manager", price: 139.99, unit: "mo", enabled: true },
+  { id: "sup_setup", group: "support", name: "AI setup & training", price: 349, unit: "once", enabled: true },
+  { id: "sup_migration", group: "support", name: "Data migration", price: 199, unit: "once", enabled: true },
+  { id: "sup_whitelabel", group: "support", name: "White label", price: 199, unit: "mo", enabled: true },
+  { id: "sup_domain", group: "support", name: "Custom domain setup", price: 69, unit: "once", enabled: true },
+  { id: "sup_custom_model", group: "support", name: "Custom AI model training", price: 699, unit: "custom", enabled: true },
 ];
 
 export const ANNUAL_BENEFITS = [
-  "2 months free",
+  "1 month free",
   "Free AI setup",
   "Free Business AI training",
   "Priority feature access",
@@ -298,23 +390,21 @@ export function limitLabel(value: number): string {
   return value < 0 ? "Unlimited" : value.toLocaleString("en-US");
 }
 
-export type BusinessCategory =
-  | "business-plans"
-  | "strategy"
-  | "financial"
-  | "marketing"
-  | "startup"
-  | "growth"
-  | "ai-ideas"
-  | "resources";
+/** Channels a business can connect an assistant to. */
+export type ChannelKind = "widget" | "telegram" | "whatsapp" | "messenger" | "instagram";
 
-export const BUSINESS_CATEGORIES: Array<{ id: BusinessCategory; label: string }> = [
-  { id: "business-plans", label: "Business plans" },
-  { id: "strategy", label: "Strategies" },
-  { id: "financial", label: "Financial planning" },
-  { id: "marketing", label: "Marketing plans" },
-  { id: "startup", label: "Startup guides" },
-  { id: "growth", label: "Growth roadmaps" },
-  { id: "ai-ideas", label: "AI business ideas" },
-  { id: "resources", label: "Downloadable resources" },
-];
+export const CHANNEL_LABEL: Record<ChannelKind, string> = {
+  widget: "Website chat widget",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp Business",
+  messenger: "Facebook Messenger",
+  instagram: "Instagram",
+};
+
+export const CHANNEL_FEATURE: Record<ChannelKind, BusinessFeature> = {
+  widget: "widget",
+  telegram: "channel_telegram",
+  whatsapp: "channel_whatsapp",
+  messenger: "channel_messenger",
+  instagram: "channel_instagram",
+};

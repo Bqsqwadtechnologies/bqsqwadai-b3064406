@@ -3,8 +3,7 @@
  *
  * Firestore collections
  *  - businessSubscriptions/{uid}   entitlement record (status, tier, cycle, expiry)
- *  - businessResources/{id}        library content; bodies are encrypted at rest
- *  - businessBookmarks/{uid}       bookmarked resource ids
+ *  - businessAssistants/{id}       AI assistants owned by a business account
  *  - businessAudit/{id}            unauthorized access attempts + admin actions
  *  - businessLeads/{id}            "Contact sales" enterprise leads
  *  - config/businessPricing        admin-editable tiers and add-ons
@@ -24,10 +23,8 @@ import {
   DEFAULT_BUSINESS_PRICING,
   trialDaysFor,
   type BillingCycle,
-  type BusinessCategory,
   type BusinessPricingConfig,
 } from "@/lib/business-catalog";
-import { SEED_RESOURCES } from "@/lib/business-library.server";
 
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -412,20 +409,8 @@ export async function listAudit(limit = 200): Promise<BusinessAuditEntry[]> {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Library                                                                     */
+/* Tier ranking                                                                */
 /* -------------------------------------------------------------------------- */
-
-export type BusinessResourceMeta = {
-  id: string;
-  title: string;
-  summary: string;
-  category: BusinessCategory;
-  minTier: string;
-  readMinutes: number;
-  tags: string[];
-  downloadName?: string;
-  updatedAt: string;
-};
 
 const TIER_RANK: Record<string, number> = {
   business_starter: 1,
@@ -436,111 +421,6 @@ const TIER_RANK: Record<string, number> = {
 
 export function tierRank(tierId: string | null | undefined): number {
   return TIER_RANK[tierId ?? ""] ?? 0;
-}
-
-function mapMeta(row: Record<string, unknown>): BusinessResourceMeta {
-  return {
-    id: String(row.id ?? ""),
-    title: String(row.title ?? ""),
-    summary: String(row.summary ?? ""),
-    category: (String(row.category ?? "resources") as BusinessCategory) ?? "resources",
-    minTier: String(row.minTier ?? "business_starter"),
-    readMinutes: Number(row.readMinutes) || 5,
-    tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
-    downloadName: row.downloadName ? String(row.downloadName) : undefined,
-    updatedAt: String(row.updatedAt ?? ""),
-  };
-}
-
-/** Writes the seed library once; safe to call repeatedly. */
-export async function ensureLibrarySeeded(): Promise<void> {
-  const marker = await adminGetDoc("config/businessLibrary");
-  const version = Number(marker?.seedVersion) || 0;
-  if (version >= SEED_RESOURCES.length) return;
-  for (const item of SEED_RESOURCES) {
-    const existing = await adminGetDoc(`businessResources/${item.id}`);
-    if (existing) continue;
-    await upsertResource({
-      id: item.id,
-      title: item.title,
-      summary: item.summary,
-      category: item.category,
-      minTier: item.minTier,
-      readMinutes: item.readMinutes,
-      tags: item.tags,
-      downloadName: item.downloadName,
-      body: item.body,
-    });
-  }
-  await adminSetDoc("config/businessLibrary", {
-    seedVersion: SEED_RESOURCES.length,
-    updatedAt: new Date().toISOString(),
-  });
-}
-
-export async function upsertResource(input: {
-  id?: string;
-  title: string;
-  summary: string;
-  category: BusinessCategory | string;
-  minTier: string;
-  readMinutes: number;
-  tags: string[];
-  downloadName?: string;
-  body: string;
-}): Promise<string> {
-  const id = input.id?.trim() || newId();
-  await adminSetDoc(`businessResources/${id}`, {
-    title: input.title,
-    summary: input.summary,
-    category: input.category,
-    minTier: input.minTier,
-    readMinutes: input.readMinutes,
-    tags: input.tags,
-    downloadName: input.downloadName ?? "",
-    // Confidential body, encrypted at rest.
-    bodyEnc: await encryptText(input.body),
-    updatedAt: new Date().toISOString(),
-  });
-  return id;
-}
-
-export async function deleteResource(id: string): Promise<void> {
-  await adminDeleteDoc(`businessResources/${id}`);
-}
-
-export async function listResourceMeta(limit = 300): Promise<BusinessResourceMeta[]> {
-  const rows = await adminQuery({ from: [{ collectionId: "businessResources" }], limit });
-  return rows.map(mapMeta).sort((a, b) => a.title.localeCompare(b.title));
-}
-
-export async function getResource(
-  id: string,
-): Promise<(BusinessResourceMeta & { body: string }) | null> {
-  const doc = await adminGetDoc(`businessResources/${id}`);
-  if (!doc) return null;
-  const meta = mapMeta({ ...doc, id });
-  const raw = typeof doc.bodyEnc === "string" ? doc.bodyEnc : "";
-  return { ...meta, body: raw ? await decryptText(raw) : "" };
-}
-
-/* -------------------------------------------------------------------------- */
-/* Bookmarks                                                                   */
-/* -------------------------------------------------------------------------- */
-
-export async function getBookmarks(uid: string): Promise<string[]> {
-  const doc = await adminGetDoc(`businessBookmarks/${uid}`);
-  const ids = doc?.ids;
-  return Array.isArray(ids) ? ids.map(String) : [];
-}
-
-export async function toggleBookmark(uid: string, resourceId: string): Promise<string[]> {
-  const current = await getBookmarks(uid);
-  const next = current.includes(resourceId)
-    ? current.filter((id) => id !== resourceId)
-    : [...current, resourceId];
-  await adminSetDoc(`businessBookmarks/${uid}`, { ids: next, updatedAt: new Date().toISOString() });
-  return next;
 }
 
 /* -------------------------------------------------------------------------- */
