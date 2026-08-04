@@ -36,7 +36,6 @@ import {
   PERIOD_SHORT,
   VIDEO_LENGTHS,
   VIDEO_TIERS,
-  formatPrice,
   videoCost,
   validityLabel,
   type SubscriptionPeriod,
@@ -482,7 +481,7 @@ function CreditStore() {
                       <span className="text-xs text-muted-foreground">#{p.receiptNo}</span>
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {p.credits.toLocaleString()} credits · {formatPrice(p.amount, p.currency)} ·{" "}
+                      {p.credits.toLocaleString()} credits · {formatMoney(p.amount, p.currency)} ·{" "}
                       <span className={p.status === "completed" ? "text-neon" : ""}>{p.status}</span>
                     </span>
                   </div>
