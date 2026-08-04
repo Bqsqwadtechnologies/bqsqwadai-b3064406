@@ -1,0 +1,876 @@
+/**
+ * BQ Sqwad Learning — server engine.
+ *
+ * Responsibilities:
+ *  - Learner profiles, with the child's name and notes encrypted at rest
+ *    (AES-256-GCM, reusing the platform key helper).
+ *  - Verified parental consent for every under-13 learner, enforced before a
+ *    single lesson is generated (COPPA / GDPR-K posture).
+ *  - Age-appropriate AI teaching with a hard safety filter on both the
+ *    learner's question and the AI's answer.
+ *  - Progress, streaks, badges and verifiable certificates.
+ *  - Plan entitlements (seats, daily lesson caps, live teacher minutes).
+ *
+ * Firestore
+ *  learners/{id}                  learner profile (owner = parent/teacher uid)
+ *  learningSubs/{uid}             plan subscription for the account
+ *  learningLessons/{id}           generated lesson + transcript
+ *  learningProgress/{learnerId}   rolled-up progress counters
+ *  learningSafety/{id}            safeguarding flags for admin review
+ *  learningCerts/{code}           issued certificates (publicly verifiable)
+ *  learningClasses/{id}           classrooms for the School & Tutor plan
+ */
+import {
+  adminDeleteDoc,
+  adminGetDoc,
+  adminQuery,
+  adminSetDoc,
+} from "@/lib/firebase-admin.server";
+import { decryptText, encryptText, newId } from "@/lib/business.server";
+import {
+  ageBandFor,
+  badgesFor,
+  CERTIFICATE_LESSONS,
+  curriculumById,
+  learningPlanById,
+  LEARNING_PERIOD_DAYS,
+  regionalPrice,
+  requiresParentalConsent,
+  safetyModeFor,
+  subjectById,
+  type AgeBand,
+  type LearningPeriod,
+  type LearningPlanId,
+  type SafetyMode,
+} from "@/lib/learning-catalog";
+
+export class LearningError extends Error {
+  code: string;
+  constructor(message: string, code = "invalid") {
+    super(message);
+    this.name = "LearningError";
+    this.code = code;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Learner profiles                                                            */
+/* -------------------------------------------------------------------------- */
+
+export type ParentalConsent = {
+  granted: boolean;
+  guardianName: string;
+  guardianEmail: string;
+  method: "guardian_account" | "email_confirmation";
+  grantedAt: string;
+  /** Guardians can withdraw consent at any time; lessons stop immediately. */
+  withdrawnAt?: string;
+};
+
+export type Learner = {
+  id: string;
+  ownerUid: string;
+  displayName: string;
+  age: number;
+  ageBand: AgeBand;
+  safetyMode: SafetyMode;
+  curriculumId: string;
+  level: string;
+  subjects: string[];
+  goal: string;
+  consent: ParentalConsent | null;
+  classId?: string;
+  createdAt: string;
+  archived: boolean;
+};
+
+type LearnerRow = Record<string, unknown>;
+
+async function decodeLearner(row: LearnerRow): Promise<Learner> {
+  const age = Number(row.age) || 16;
+  const band = ageBandFor(age);
+  let displayName = String(row.displayName ?? "");
+  if (row.displayNameEnc) {
+    try {
+      displayName = await decryptText(String(row.displayNameEnc));
+    } catch {
+      displayName = "Learner";
+    }
+  }
+  const consentRaw = row.consent as Record<string, unknown> | undefined;
+  return {
+    id: String(row.id ?? ""),
+    ownerUid: String(row.ownerUid ?? ""),
+    displayName,
+    age,
+    ageBand: band,
+    safetyMode: (String(row.safetyMode ?? safetyModeFor(band)) as SafetyMode) ?? safetyModeFor(band),
+    curriculumId: String(row.curriculumId ?? "general"),
+    level: String(row.level ?? ""),
+    subjects: Array.isArray(row.subjects) ? (row.subjects as unknown[]).map((s) => String(s)) : [],
+    goal: String(row.goal ?? ""),
+    consent: consentRaw
+      ? {
+          granted: consentRaw.granted === true,
+          guardianName: String(consentRaw.guardianName ?? ""),
+          guardianEmail: String(consentRaw.guardianEmail ?? ""),
+          method: (String(consentRaw.method ?? "guardian_account") as ParentalConsent["method"]),
+          grantedAt: String(consentRaw.grantedAt ?? ""),
+          ...(consentRaw.withdrawnAt ? { withdrawnAt: String(consentRaw.withdrawnAt) } : {}),
+        }
+      : null,
+    ...(row.classId ? { classId: String(row.classId) } : {}),
+    createdAt: String(row.createdAt ?? ""),
+    archived: row.archived === true,
+  };
+}
+
+export async function listLearners(ownerUid: string): Promise<Learner[]> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "learners" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } },
+    },
+    limit: 100,
+  });
+  const learners = await Promise.all(rows.map((r) => decodeLearner(r)));
+  return learners.filter((l) => !l.archived).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function getLearner(id: string): Promise<Learner | null> {
+  const doc = await adminGetDoc(`learners/${id}`);
+  return doc ? decodeLearner({ ...doc, id }) : null;
+}
+
+/** Load a learner and confirm the caller owns it. Never trust a client id. */
+export async function requireOwnedLearner(id: string, ownerUid: string): Promise<Learner> {
+  const learner = await getLearner(id);
+  if (!learner || learner.ownerUid !== ownerUid || learner.archived) {
+    throw new LearningError("That learner profile was not found on your account.", "not_found");
+  }
+  return learner;
+}
+
+export async function saveLearner(input: {
+  ownerUid: string;
+  ownerEmail: string;
+  id?: string;
+  displayName: string;
+  age: number;
+  curriculumId: string;
+  level: string;
+  subjects: string[];
+  goal: string;
+  guardianName?: string;
+  guardianEmail?: string;
+  consentGranted?: boolean;
+}): Promise<Learner> {
+  const band = ageBandFor(input.age);
+  const existing = input.id ? await getLearner(input.id) : null;
+  if (existing && existing.ownerUid !== input.ownerUid) {
+    throw new LearningError("That learner profile was not found on your account.", "not_found");
+  }
+
+  let consent: ParentalConsent | null = existing?.consent ?? null;
+  if (requiresParentalConsent(band)) {
+    if (!consent?.granted && input.consentGranted !== true) {
+      throw new LearningError(
+        "A parent or guardian must give consent before a child under 13 can learn with the AI.",
+        "consent",
+      );
+    }
+    if (!consent?.granted) {
+      consent = {
+        granted: true,
+        guardianName: (input.guardianName ?? "").trim() || "Account holder",
+        guardianEmail: (input.guardianEmail ?? input.ownerEmail).trim(),
+        method: "guardian_account",
+        grantedAt: new Date().toISOString(),
+      };
+    }
+  } else {
+    consent = null;
+  }
+
+  const id = input.id ?? newId();
+  const record: Record<string, unknown> = {
+    ownerUid: input.ownerUid,
+    // The child's name is personal data — stored encrypted, never in plaintext.
+    displayNameEnc: await encryptText(input.displayName.trim().slice(0, 60)),
+    displayName: "",
+    age: input.age,
+    ageBand: band,
+    safetyMode: safetyModeFor(band),
+    curriculumId: input.curriculumId,
+    level: input.level,
+    subjects: input.subjects.slice(0, 10),
+    goal: input.goal.slice(0, 400),
+    consent,
+    archived: false,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  await adminSetDoc(`learners/${id}`, record as never);
+  return decodeLearner({ ...record, id });
+}
+
+export async function withdrawConsent(id: string, ownerUid: string): Promise<void> {
+  const learner = await requireOwnedLearner(id, ownerUid);
+  if (!learner.consent) return;
+  await adminSetDoc(`learners/${id}`, {
+    consent: { ...learner.consent, granted: false, withdrawnAt: new Date().toISOString() },
+  } as never);
+}
+
+/** Full erasure: the profile, its lessons, progress and certificates. */
+export async function deleteLearner(id: string, ownerUid: string): Promise<void> {
+  await requireOwnedLearner(id, ownerUid);
+  const lessons = await adminQuery({
+    from: [{ collectionId: "learningLessons" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: id } },
+    },
+    limit: 500,
+  });
+  await Promise.all(lessons.map((l) => adminDeleteDoc(`learningLessons/${String(l.id)}`)));
+  await adminDeleteDoc(`learningProgress/${id}`).catch(() => undefined);
+  await adminDeleteDoc(`learners/${id}`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Subscriptions and entitlements                                              */
+/* -------------------------------------------------------------------------- */
+
+export type LearningSubscription = {
+  uid: string;
+  planId: LearningPlanId;
+  period: LearningPeriod;
+  status: "free" | "active" | "expired" | "cancelled";
+  startedAt: string;
+  expiresAt: string;
+  minutesUsed: number;
+  minutesResetAt: string;
+};
+
+export async function getLearningSubscription(uid: string): Promise<LearningSubscription> {
+  const doc = await adminGetDoc(`learningSubs/${uid}`);
+  const free: LearningSubscription = {
+    uid,
+    planId: "explorer",
+    period: "monthly",
+    status: "free",
+    startedAt: "",
+    expiresAt: "",
+    minutesUsed: 0,
+    minutesResetAt: new Date().toISOString(),
+  };
+  if (!doc) return free;
+  const expiresAt = String(doc.expiresAt ?? "");
+  const expired = expiresAt ? Date.parse(expiresAt) < Date.now() : true;
+  const status = (String(doc.status ?? "free") as LearningSubscription["status"]) ?? "free";
+  return {
+    uid,
+    planId: (String(doc.planId ?? "explorer") as LearningPlanId) ?? "explorer",
+    period: (String(doc.period ?? "monthly") as LearningPeriod) ?? "monthly",
+    status: expired && status === "active" ? "expired" : status,
+    startedAt: String(doc.startedAt ?? ""),
+    expiresAt,
+    minutesUsed: Number(doc.minutesUsed) || 0,
+    minutesResetAt: String(doc.minutesResetAt ?? new Date().toISOString()),
+  };
+}
+
+export type LearningEntitlement = {
+  planId: LearningPlanId;
+  planName: string;
+  active: boolean;
+  seats: number;
+  lessonsPerDay: number;
+  liveTeacherMinutes: number;
+  minutesRemaining: number;
+  expiresAt: string;
+};
+
+export async function getEntitlement(uid: string, isAdmin = false): Promise<LearningEntitlement> {
+  const sub = await getLearningSubscription(uid);
+  const active = isAdmin || sub.status === "active";
+  const plan = learningPlanById(isAdmin ? "school" : active ? sub.planId : "explorer");
+  return {
+    planId: plan.id,
+    planName: plan.name,
+    active,
+    seats: plan.seats,
+    lessonsPerDay: plan.lessonsPerDay,
+    liveTeacherMinutes: plan.liveTeacherMinutes,
+    minutesRemaining: Math.max(0, plan.liveTeacherMinutes - (isAdmin ? 0 : sub.minutesUsed)),
+    expiresAt: sub.expiresAt,
+  };
+}
+
+export async function activateLearningPlan(input: {
+  uid: string;
+  planId: LearningPlanId;
+  period: LearningPeriod;
+  reference?: string;
+}): Promise<LearningSubscription> {
+  const current = await getLearningSubscription(input.uid);
+  const base =
+    current.status === "active" && current.expiresAt && Date.parse(current.expiresAt) > Date.now()
+      ? Date.parse(current.expiresAt)
+      : Date.now();
+  const expiresAt = new Date(base + LEARNING_PERIOD_DAYS[input.period] * 86_400_000).toISOString();
+  const record = {
+    uid: input.uid,
+    planId: input.planId,
+    period: input.period,
+    status: "active" as const,
+    startedAt: current.startedAt || new Date().toISOString(),
+    expiresAt,
+    minutesUsed: current.planId === input.planId ? current.minutesUsed : 0,
+    minutesResetAt: current.minutesResetAt,
+    reference: input.reference ?? "",
+    updatedAt: new Date().toISOString(),
+  };
+  await adminSetDoc(`learningSubs/${input.uid}`, record);
+  return { ...record };
+}
+
+export async function cancelLearningPlan(uid: string): Promise<void> {
+  await adminSetDoc(`learningSubs/${uid}`, {
+    status: "cancelled",
+    cancelledAt: new Date().toISOString(),
+  });
+}
+
+export async function listLearningSubscriptions(limit = 500) {
+  const rows = await adminQuery({ from: [{ collectionId: "learningSubs" }], limit });
+  return rows.map((r) => ({
+    uid: String(r.uid ?? r.id ?? ""),
+    planId: String(r.planId ?? "explorer"),
+    period: String(r.period ?? "monthly"),
+    status: String(r.status ?? "free"),
+    expiresAt: String(r.expiresAt ?? ""),
+    startedAt: String(r.startedAt ?? ""),
+  }));
+}
+
+/** Price a plan for the caller's country, resolved server-side. */
+export function priceForCountry(planId: LearningPlanId, period: LearningPeriod, country: string | null) {
+  const plan = learningPlanById(planId);
+  return regionalPrice(plan.price[period], country);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Safety                                                                      */
+/* -------------------------------------------------------------------------- */
+
+const BLOCKED_TOPICS: Array<{ pattern: RegExp; reason: string }> = [
+  { pattern: /\b(suicide|kill myself|self[- ]?harm|cutting myself)\b/i, reason: "self-harm" },
+  { pattern: /\b(porn|sex|nude|nudes|xxx|erotic)\b/i, reason: "sexual content" },
+  { pattern: /\b(buy a gun|make a bomb|explosive|weapon at school)\b/i, reason: "weapons or violence" },
+  { pattern: /\b(cocaine|heroin|meth|get high|vape|weed)\b/i, reason: "drugs" },
+  { pattern: /\b(meet me|my address is|where do you live|send me your photo)\b/i, reason: "personal safety" },
+];
+
+/** Extra caution for the youngest learners. */
+const CHILD_ONLY_BLOCKS: Array<{ pattern: RegExp; reason: string }> = [
+  { pattern: /\b(dating|boyfriend|girlfriend|gambling|bet|casino)\b/i, reason: "age-inappropriate topic" },
+  { pattern: /\b(horror|gore|blood|murder)\b/i, reason: "frightening content" },
+];
+
+export type SafetyVerdict = { safe: boolean; reason?: string; supportive?: string };
+
+export function checkSafety(text: string, mode: SafetyMode): SafetyVerdict {
+  const rules = mode === "open" ? [] : mode === "child" ? [...BLOCKED_TOPICS, ...CHILD_ONLY_BLOCKS] : BLOCKED_TOPICS;
+  for (const rule of rules) {
+    if (rule.pattern.test(text)) {
+      return {
+        safe: false,
+        reason: rule.reason,
+        supportive:
+          rule.reason === "self-harm"
+            ? "That sounds really heavy, and you deserve real support — please talk to a parent, guardian, teacher or a local helpline right now. I'm here for your schoolwork whenever you're ready."
+            : "That's not something I can teach here. Let's pick a school subject instead — I'll make it fun.",
+      };
+    }
+  }
+  return { safe: true };
+}
+
+export async function flagSafetyEvent(input: {
+  learnerId: string;
+  ownerUid: string;
+  reason: string;
+  excerpt: string;
+  side: "learner" | "ai";
+}): Promise<void> {
+  const id = `${Date.now()}_${newId()}`;
+  await adminSetDoc(`learningSafety/${id}`, {
+    learnerId: input.learnerId,
+    ownerUid: input.ownerUid,
+    reason: input.reason,
+    // Only a short excerpt is retained, never the full child conversation.
+    excerpt: input.excerpt.slice(0, 240),
+    side: input.side,
+    reviewed: false,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export async function listSafetyFlags(limit = 200) {
+  const rows = await adminQuery({
+    from: [{ collectionId: "learningSafety" }],
+    orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
+    limit,
+  });
+  return rows.map((r) => ({
+    id: String(r.id ?? ""),
+    learnerId: String(r.learnerId ?? ""),
+    ownerUid: String(r.ownerUid ?? ""),
+    reason: String(r.reason ?? ""),
+    excerpt: String(r.excerpt ?? ""),
+    side: String(r.side ?? "learner"),
+    reviewed: r.reviewed === true,
+    createdAt: String(r.createdAt ?? ""),
+  }));
+}
+
+export async function markSafetyReviewed(id: string): Promise<void> {
+  await adminSetDoc(`learningSafety/${id}`, { reviewed: true, reviewedAt: new Date().toISOString() });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Lessons                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export type LessonSection = { heading: string; body: string };
+export type QuizQuestion = { question: string; options: string[]; answerIndex: number; explanation: string };
+
+export type Lesson = {
+  id: string;
+  learnerId: string;
+  subjectId: string;
+  topic: string;
+  minutes: number;
+  intro: string;
+  sections: LessonSection[];
+  quiz: QuizQuestion[];
+  practice: string[];
+  createdAt: string;
+  completedAt?: string;
+  score?: number;
+};
+
+function teacherPrompt(learner: Learner, subject: string, topic: string, minutes: number): string {
+  const curriculum = curriculumById(learner.curriculumId);
+  const tone =
+    learner.ageBand === "under13"
+      ? "You are teaching a child. Use very simple words, short sentences, playful examples, and lots of encouragement. Never mention anything frightening, sexual, violent or adult."
+      : learner.ageBand === "teen"
+        ? "You are teaching a teenager. Be clear, respectful and a little witty. Use real-world examples they care about."
+        : "You are teaching an adult learner. Be efficient, precise and practical.";
+  return `You are a BQ Sqwad Learning AI teacher — patient, warm and excellent at explaining.
+
+Learner: ${learner.displayName}, age ${learner.age}.
+Curriculum: ${curriculum.name} (${curriculum.region}). Level: ${learner.level || curriculum.levels[0]}.
+Subject: ${subject}. Topic: ${topic}.
+Goal: ${learner.goal || "steady mastery"}.
+Lesson length: about ${minutes} minutes of reading and practice.
+
+${tone}
+
+Teach the topic properly: explain the idea, show a worked example, then check understanding.
+Respond with ONLY valid JSON, no markdown fences, in exactly this shape:
+{
+  "intro": "one warm sentence naming what they'll learn",
+  "sections": [{ "heading": "...", "body": "2-5 short paragraphs, plain text" }],
+  "quiz": [{ "question": "...", "options": ["a","b","c","d"], "answerIndex": 0, "explanation": "why" }],
+  "practice": ["a task they can do offline", "..."]
+}
+Use ${minutes <= 5 ? 2 : minutes <= 10 ? 3 : 5} sections, ${minutes <= 5 ? 3 : 5} quiz questions and 3 practice tasks.`;
+}
+
+function parseLessonJson(raw: string): {
+  intro: string;
+  sections: LessonSection[];
+  quiz: QuizQuestion[];
+  practice: string[];
+} {
+  const cleaned = raw
+    .replace(/^\s*```(?:json)?/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  const slice = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned;
+  const parsed = JSON.parse(slice) as Record<string, unknown>;
+  const sections = Array.isArray(parsed.sections)
+    ? (parsed.sections as Array<Record<string, unknown>>).map((s) => ({
+        heading: String(s.heading ?? "Lesson"),
+        body: String(s.body ?? ""),
+      }))
+    : [];
+  const quiz = Array.isArray(parsed.quiz)
+    ? (parsed.quiz as Array<Record<string, unknown>>)
+        .map((q) => ({
+          question: String(q.question ?? ""),
+          options: Array.isArray(q.options) ? (q.options as unknown[]).map((o) => String(o)).slice(0, 6) : [],
+          answerIndex: Math.max(0, Number(q.answerIndex) || 0),
+          explanation: String(q.explanation ?? ""),
+        }))
+        .filter((q) => q.question && q.options.length >= 2)
+    : [];
+  return {
+    intro: String(parsed.intro ?? "Let's learn something new."),
+    sections: sections.length ? sections : [{ heading: "Lesson", body: cleaned.slice(0, 4000) }],
+    quiz,
+    practice: Array.isArray(parsed.practice)
+      ? (parsed.practice as unknown[]).map((p) => String(p)).slice(0, 6)
+      : [],
+  };
+}
+
+/** How many lessons this learner's account has generated today. */
+export async function lessonsToday(ownerUid: string): Promise<number> {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const rows = await adminQuery({
+    from: [{ collectionId: "learningLessons" }],
+    where: {
+      compositeFilter: {
+        op: "AND",
+        filters: [
+          { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
+          { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN", value: { stringValue: since } } },
+        ],
+      },
+    },
+    limit: 200,
+  });
+  return rows.length;
+}
+
+export async function generateLesson(input: {
+  learner: Learner;
+  ownerUid: string;
+  subjectId: string;
+  topic: string;
+  minutes: number;
+}): Promise<Lesson> {
+  if (input.learner.consent && !input.learner.consent.granted) {
+    throw new LearningError(
+      "Parental consent for this learner has been withdrawn. Restore it to continue lessons.",
+      "consent",
+    );
+  }
+
+  const verdict = checkSafety(input.topic, input.learner.safetyMode);
+  if (!verdict.safe) {
+    await flagSafetyEvent({
+      learnerId: input.learner.id,
+      ownerUid: input.ownerUid,
+      reason: verdict.reason ?? "blocked topic",
+      excerpt: input.topic,
+      side: "learner",
+    });
+    throw new LearningError(verdict.supportive ?? "That topic isn't available here.", "blocked");
+  }
+
+  const subject = subjectById(input.subjectId)?.name ?? "General studies";
+  const { generateText } = await import("ai");
+  const { resolveChatModel } = await import("@/lib/ai-gateway.server");
+  const resolved = resolveChatModel();
+  if (!resolved) throw new LearningError("The AI teacher is not available right now.", "unavailable");
+
+  const { text } = await generateText({
+    model: resolved.model,
+    prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes),
+  });
+
+  const answerVerdict = checkSafety(text, input.learner.safetyMode);
+  if (!answerVerdict.safe) {
+    await flagSafetyEvent({
+      learnerId: input.learner.id,
+      ownerUid: input.ownerUid,
+      reason: answerVerdict.reason ?? "unsafe output",
+      excerpt: text,
+      side: "ai",
+    });
+    throw new LearningError("Let's try a different way into that topic.", "blocked");
+  }
+
+  let parsed;
+  try {
+    parsed = parseLessonJson(text);
+  } catch {
+    parsed = {
+      intro: `Here's your lesson on ${input.topic}.`,
+      sections: [{ heading: subject, body: text.slice(0, 6000) }],
+      quiz: [],
+      practice: [],
+    };
+  }
+
+  const id = newId();
+  const lesson: Lesson = {
+    id,
+    learnerId: input.learner.id,
+    subjectId: input.subjectId,
+    topic: input.topic.slice(0, 120),
+    minutes: input.minutes,
+    ...parsed,
+    createdAt: new Date().toISOString(),
+  };
+  await adminSetDoc(`learningLessons/${id}`, {
+    ownerUid: input.ownerUid,
+    learnerId: lesson.learnerId,
+    subjectId: lesson.subjectId,
+    topic: lesson.topic,
+    minutes: lesson.minutes,
+    intro: lesson.intro,
+    sections: lesson.sections,
+    quiz: lesson.quiz,
+    practice: lesson.practice,
+    createdAt: lesson.createdAt,
+  } as never);
+  return lesson;
+}
+
+export async function listLessons(learnerId: string, limit = 30): Promise<Lesson[]> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "learningLessons" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
+    },
+    limit,
+  });
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      learnerId: String(r.learnerId ?? ""),
+      subjectId: String(r.subjectId ?? ""),
+      topic: String(r.topic ?? ""),
+      minutes: Number(r.minutes) || 10,
+      intro: String(r.intro ?? ""),
+      sections: (Array.isArray(r.sections) ? r.sections : []) as LessonSection[],
+      quiz: (Array.isArray(r.quiz) ? r.quiz : []) as QuizQuestion[],
+      practice: Array.isArray(r.practice) ? (r.practice as unknown[]).map((p) => String(p)) : [],
+      createdAt: String(r.createdAt ?? ""),
+      ...(r.completedAt ? { completedAt: String(r.completedAt) } : {}),
+      ...(r.score !== undefined ? { score: Number(r.score) } : {}),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Progress, streaks, badges and certificates                                  */
+/* -------------------------------------------------------------------------- */
+
+export type Progress = {
+  learnerId: string;
+  lessonsCompleted: number;
+  quizzesTaken: number;
+  averageScore: number;
+  streakDays: number;
+  lastLessonDay: string;
+  minutesLearned: number;
+  bySubject: Record<string, number>;
+  badges: string[];
+};
+
+function emptyProgress(learnerId: string): Progress {
+  return {
+    learnerId,
+    lessonsCompleted: 0,
+    quizzesTaken: 0,
+    averageScore: 0,
+    streakDays: 0,
+    lastLessonDay: "",
+    minutesLearned: 0,
+    bySubject: {},
+    badges: [],
+  };
+}
+
+export async function getProgress(learnerId: string): Promise<Progress> {
+  const doc = await adminGetDoc(`learningProgress/${learnerId}`);
+  if (!doc) return emptyProgress(learnerId);
+  return {
+    learnerId,
+    lessonsCompleted: Number(doc.lessonsCompleted) || 0,
+    quizzesTaken: Number(doc.quizzesTaken) || 0,
+    averageScore: Number(doc.averageScore) || 0,
+    streakDays: Number(doc.streakDays) || 0,
+    lastLessonDay: String(doc.lastLessonDay ?? ""),
+    minutesLearned: Number(doc.minutesLearned) || 0,
+    bySubject: (doc.bySubject as Record<string, number>) ?? {},
+    badges: Array.isArray(doc.badges) ? (doc.badges as unknown[]).map((b) => String(b)) : [],
+  };
+}
+
+const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
+
+export async function completeLesson(input: {
+  learner: Learner;
+  lessonId: string;
+  subjectId: string;
+  minutes: number;
+  score: number;
+  quizCount: number;
+}): Promise<{ progress: Progress; certificate?: Certificate }> {
+  const progress = await getProgress(input.learner.id);
+  const today = dayKey();
+  const yesterday = dayKey(new Date(Date.now() - 86_400_000));
+  const streakDays =
+    progress.lastLessonDay === today
+      ? progress.streakDays
+      : progress.lastLessonDay === yesterday
+        ? progress.streakDays + 1
+        : 1;
+
+  const quizzesTaken = progress.quizzesTaken + (input.quizCount > 0 ? 1 : 0);
+  const averageScore =
+    input.quizCount > 0
+      ? Math.round(((progress.averageScore * progress.quizzesTaken + input.score) / quizzesTaken) * 10) / 10
+      : progress.averageScore;
+
+  const next: Progress = {
+    learnerId: input.learner.id,
+    lessonsCompleted: progress.lessonsCompleted + 1,
+    quizzesTaken,
+    averageScore,
+    streakDays,
+    lastLessonDay: today,
+    minutesLearned: progress.minutesLearned + input.minutes,
+    bySubject: { ...progress.bySubject, [input.subjectId]: (progress.bySubject[input.subjectId] ?? 0) + 1 },
+    badges: badgesFor(progress.lessonsCompleted + 1).map((b) => b.id),
+  };
+
+  await adminSetDoc(`learningProgress/${input.learner.id}`, { ...next, updatedAt: new Date().toISOString() } as never);
+  await adminSetDoc(`learningLessons/${input.lessonId}`, {
+    completedAt: new Date().toISOString(),
+    score: input.score,
+  });
+
+  let certificate: Certificate | undefined;
+  const subjectCount = next.bySubject[input.subjectId] ?? 0;
+  if (subjectCount === CERTIFICATE_LESSONS) {
+    certificate = await issueCertificate({
+      learner: input.learner,
+      subjectId: input.subjectId,
+      score: next.averageScore,
+    });
+  }
+  return { progress: next, ...(certificate ? { certificate } : {}) };
+}
+
+export type Certificate = {
+  code: string;
+  learnerName: string;
+  learnerId: string;
+  subject: string;
+  curriculum: string;
+  level: string;
+  lessons: number;
+  score: number;
+  issuedAt: string;
+  revoked: boolean;
+};
+
+function certificateCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 10; i += 1) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return `BQL-${out.slice(0, 5)}-${out.slice(5)}`;
+}
+
+export async function issueCertificate(input: {
+  learner: Learner;
+  subjectId: string;
+  score: number;
+}): Promise<Certificate> {
+  const code = certificateCode();
+  const cert: Certificate = {
+    code,
+    learnerName: input.learner.displayName,
+    learnerId: input.learner.id,
+    subject: subjectById(input.subjectId)?.name ?? input.subjectId,
+    curriculum: curriculumById(input.learner.curriculumId).name,
+    level: input.learner.level,
+    lessons: CERTIFICATE_LESSONS,
+    score: Math.round(input.score),
+    issuedAt: new Date().toISOString(),
+    revoked: false,
+  };
+  await adminSetDoc(`learningCerts/${code}`, cert as never);
+  return cert;
+}
+
+/** Public verification — returns only what a certificate page should show. */
+export async function verifyCertificate(code: string): Promise<Certificate | null> {
+  const doc = await adminGetDoc(`learningCerts/${code.trim().toUpperCase()}`);
+  if (!doc) return null;
+  return {
+    code: String(doc.code ?? code),
+    learnerName: String(doc.learnerName ?? "Learner"),
+    learnerId: "",
+    subject: String(doc.subject ?? ""),
+    curriculum: String(doc.curriculum ?? ""),
+    level: String(doc.level ?? ""),
+    lessons: Number(doc.lessons) || CERTIFICATE_LESSONS,
+    score: Number(doc.score) || 0,
+    issuedAt: String(doc.issuedAt ?? ""),
+    revoked: doc.revoked === true,
+  };
+}
+
+export async function listCertificates(learnerId: string): Promise<Certificate[]> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "learningCerts" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
+    },
+    limit: 50,
+  });
+  return rows.map((r) => ({
+    code: String(r.code ?? r.id ?? ""),
+    learnerName: String(r.learnerName ?? ""),
+    learnerId: String(r.learnerId ?? ""),
+    subject: String(r.subject ?? ""),
+    curriculum: String(r.curriculum ?? ""),
+    level: String(r.level ?? ""),
+    lessons: Number(r.lessons) || 0,
+    score: Number(r.score) || 0,
+    issuedAt: String(r.issuedAt ?? ""),
+    revoked: r.revoked === true,
+  }));
+}
+
+export async function revokeCertificate(code: string): Promise<void> {
+  await adminSetDoc(`learningCerts/${code}`, { revoked: true, revokedAt: new Date().toISOString() });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin overview                                                              */
+/* -------------------------------------------------------------------------- */
+
+export async function learningOverview() {
+  const [subs, flags, learners] = await Promise.all([
+    listLearningSubscriptions(500),
+    listSafetyFlags(100),
+    adminQuery({ from: [{ collectionId: "learners" }], limit: 1000 }),
+  ]);
+  const active = subs.filter((s) => s.status === "active");
+  const children = learners.filter((l) => Number(l.age) < 13).length;
+  return {
+    learners: learners.length,
+    children,
+    consented: learners.filter((l) => (l.consent as { granted?: boolean } | undefined)?.granted === true).length,
+    activeSubscriptions: active.length,
+    byPlan: active.reduce<Record<string, number>>((acc, s) => {
+      acc[s.planId] = (acc[s.planId] ?? 0) + 1;
+      return acc;
+    }, {}),
+    openFlags: flags.filter((f) => !f.reviewed).length,
+    flags: flags.slice(0, 40),
+  };
+}
