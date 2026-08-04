@@ -259,69 +259,6 @@ export const cancelBusinessSubscription = createServerFn({ method: "POST" })
   });
 
 /* -------------------------------------------------------------------------- */
-/* Protected content                                                          */
-/* -------------------------------------------------------------------------- */
-
-export const listBusinessLibrary = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => tokenInput.parse(data))
-  .handler(async ({ data }) => {
-    const user = await requireUser(data.idToken);
-    const business = await import("./business.server");
-    const access = await business.requireBusinessAccess(user, "/business/library", await callerIp());
-    await business.ensureLibrarySeeded();
-    const [all, bookmarks] = await Promise.all([
-      business.listResourceMeta(),
-      business.getBookmarks(user.uid),
-    ]);
-    const rank = user.isAdmin ? 99 : business.tierRank(access.tierId);
-    return {
-      access,
-      bookmarks,
-      // Content above the customer's tier is listed but flagged, never served.
-      resources: all.map((r) => ({ ...r, locked: business.tierRank(r.minTier) > rank })),
-    };
-  });
-
-export const readBusinessResource = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), id: z.string().trim().min(1).max(120) }).parse(data),
-  )
-  .handler(async ({ data }) => {
-    const user = await requireUser(data.idToken);
-    const business = await import("./business.server");
-    const ip = await callerIp();
-    const access = await business.requireBusinessAccess(user, `/business/read/${data.id}`, ip);
-
-    const resource = await business.getResource(data.id);
-    if (!resource) throw new Error("That resource is no longer available.");
-
-    const rank = user.isAdmin ? 99 : business.tierRank(access.tierId);
-    if (business.tierRank(resource.minTier) > rank) {
-      await business.logAudit({
-        uid: user.uid,
-        email: user.email,
-        route: `/business/read/${data.id}`,
-        ip,
-        kind: "denied_tier",
-        detail: `needs=${resource.minTier} has=${access.tierId ?? "none"}`,
-      });
-      throw new Error("Upgrade your Business plan to open this resource.");
-    }
-    return { resource };
-  });
-
-export const toggleBusinessBookmark = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), id: z.string().trim().min(1).max(120) }).parse(data),
-  )
-  .handler(async ({ data }) => {
-    const user = await requireUser(data.idToken);
-    const business = await import("./business.server");
-    await business.requireBusinessAccess(user, "/business/bookmark", await callerIp());
-    return { bookmarks: await business.toggleBookmark(user.uid, data.id) };
-  });
-
-/* -------------------------------------------------------------------------- */
 /* Enterprise leads                                                            */
 /* -------------------------------------------------------------------------- */
 
@@ -371,14 +308,12 @@ export const getBusinessAdminState = createServerFn({ method: "POST" })
     await requireAdmin(data.idToken);
     const business = await import("./business.server");
     const credits = await import("./credits.server");
-    await business.ensureLibrarySeeded();
 
-    const [pricing, subs, audit, leads, resources, purchases] = await Promise.all([
+    const [pricing, subs, audit, leads, purchases] = await Promise.all([
       business.getBusinessPricing(true),
       business.listSubscriptions(),
       business.listAudit(150),
       business.listLeads(),
-      business.listResourceMeta(),
       credits.listPurchases(undefined, 400),
     ]);
 
@@ -410,7 +345,6 @@ export const getBusinessAdminState = createServerFn({ method: "POST" })
       subscriptions: subs,
       audit,
       leads,
-      resources,
       orders: businessOrders.slice(0, 100),
       stats: {
         totalAccounts: subs.length,

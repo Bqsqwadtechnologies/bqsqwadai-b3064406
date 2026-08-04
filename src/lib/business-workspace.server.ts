@@ -244,7 +244,6 @@ export async function getAssistantByKey(publicKey: string): Promise<Assistant | 
 }
 
 export async function bumpAssistantUsage(id: string, used: number): Promise<void> {
-  /* eslint-disable-next-line no-empty-function */
   await adminSetDoc(`businessAssistants/${id}`, {
     messagesUsed: used + 1,
     updatedAt: new Date().toISOString(),
