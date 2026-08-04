@@ -24,6 +24,26 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+/**
+ * Makes the caller's IP and country available to every server function.
+ * Admin access decisions (IP allow-list, brute-force lockout) and regional
+ * pricing must come from the request itself, never from client-supplied data.
+ */
+const clientInfoMiddleware = createMiddleware({ type: "request" }).server(({ request, next }) => {
+  const headers = request.headers;
+  const forwarded = headers.get("x-forwarded-for") ?? "";
+  return next({
+    context: {
+      clientIp:
+        headers.get("cf-connecting-ip") ??
+        (forwarded.split(",")[0]?.trim() || null) ??
+        headers.get("x-real-ip") ??
+        null,
+      clientCountry: headers.get("cf-ipcountry") ?? null,
+    },
+  });
+});
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, clientInfoMiddleware],
 }));
