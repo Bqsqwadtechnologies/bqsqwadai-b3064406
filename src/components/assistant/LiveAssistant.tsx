@@ -554,14 +554,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         return;
       }
 
-      // Camera has settled on the new object — analyse it immediately.
+      // The camera settling on a new object never starts a turn on its own —
+      // it only resets tracking so the next user question is about what is
+      // currently in view.
       if (sceneMovingRef.current && diff < SCENE_SETTLE_DIFF) {
         sceneMovingRef.current = false;
-        if (!continuousRef.current) return;
-        if (busyRef.current || speakingRef.current || finalBufRef.current.trim()) return;
-        if (Date.now() - lastSceneTurnRef.current < SCENE_COOLDOWN_MS) return;
         lastSceneTurnRef.current = Date.now();
-        void runTurnRef.current?.("watch");
       }
     }, WATCH_INTERVAL_MS);
     return () => window.clearInterval(interval);
