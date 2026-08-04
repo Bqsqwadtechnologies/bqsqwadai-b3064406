@@ -107,8 +107,8 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
           <Lock className="mx-auto mb-3 size-6 text-neon" />
           <h2 className="text-xl font-semibold sm:text-2xl">Business Plan is locked</h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-            Subscribe to deploy real AI assistants for your company — trained on your own
-            knowledge, live on your website, WhatsApp, Messenger, Instagram and Telegram.
+            Subscribe to deploy real AI assistants for your company — trained on your own knowledge,
+            live on your website, WhatsApp, Messenger, Instagram and Telegram.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-1.5">
             {BUSINESS_AUDIENCES.map((audience) => (
@@ -293,21 +293,31 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
             </thead>
             <tbody>
               {[
-                { label: "AI assistants", read: (t: typeof tiers[number]) => limitLabel(t.limits.assistants) },
-                { label: "Team members", read: (t: typeof tiers[number]) => limitLabel(t.limits.teamMembers) },
-                { label: "AI messages / month", read: (t: typeof tiers[number]) => limitLabel(t.limits.messages) },
+                {
+                  label: "AI assistants",
+                  read: (t: (typeof tiers)[number]) => limitLabel(t.limits.assistants),
+                },
+                {
+                  label: "Team members",
+                  read: (t: (typeof tiers)[number]) => limitLabel(t.limits.teamMembers),
+                },
+                {
+                  label: "AI messages / month",
+                  read: (t: (typeof tiers)[number]) => limitLabel(t.limits.messages),
+                },
                 {
                   label: "Storage",
-                  read: (t: typeof tiers[number]) =>
+                  read: (t: (typeof tiers)[number]) =>
                     t.limits.storageGb < 0 ? "Unlimited" : `${t.limits.storageGb} GB`,
                 },
                 {
                   label: "Price (monthly)",
-                  read: (t: typeof tiers[number]) => `${t.custom ? "from " : ""}${usd(t.monthly)}`,
+                  read: (t: (typeof tiers)[number]) =>
+                    `${t.custom ? "from " : ""}${usd(t.monthly)}`,
                 },
                 {
                   label: "Price (annual)",
-                  read: (t: typeof tiers[number]) => `${t.custom ? "custom" : usd(t.yearly)}`,
+                  read: (t: (typeof tiers)[number]) => `${t.custom ? "custom" : usd(t.yearly)}`,
                 },
               ].map((row) => (
                 <tr key={row.label} className="border-b border-border/40 last:border-0">

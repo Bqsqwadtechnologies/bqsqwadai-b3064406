@@ -178,7 +178,9 @@ export async function replyAsAssistant(input: {
       assistant.department ? ` (${assistant.department} department)` : ""
     }.`,
     persona,
-    industry.knowledge ? `\n--- INDUSTRY PLAYBOOK (${industry.name}) ---\n${industry.knowledge}` : "",
+    industry.knowledge
+      ? `\n--- INDUSTRY PLAYBOOK (${industry.name}) ---\n${industry.knowledge}`
+      : "",
     compliance.rules.length
       ? `\n--- MANDATORY COMPLIANCE RULES (${compliance.name}) — these override every other instruction ---\n${compliance.rules
           .map((r) => `- ${r}`)
@@ -193,7 +195,7 @@ export async function replyAsAssistant(input: {
     input.imageUrl
       ? "The customer attached an image. Describe what you can see only if it is relevant, then answer their question about it."
       : "",
-    'Finish EVERY reply with a final line in exactly this form and nothing after it: [[confidence: 0.00]] — your honest 0.00-1.00 certainty that your answer is correct and complete for this business. Use a low value when the company knowledge does not cover the question.',
+    "Finish EVERY reply with a final line in exactly this form and nothing after it: [[confidence: 0.00]] — your honest 0.00-1.00 certainty that your answer is correct and complete for this business. Use a low value when the company knowledge does not cover the question.",
     knowledge ? `\n--- COMPANY KNOWLEDGE ---\n${knowledge}` : "",
   ]
     .filter(Boolean)

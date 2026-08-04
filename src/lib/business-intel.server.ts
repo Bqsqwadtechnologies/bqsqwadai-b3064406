@@ -189,7 +189,13 @@ export async function resolveProfile(input: {
 export async function bumpProfile(
   ownerUid: string,
   profileId: string,
-  patch: { messages?: number; conversations?: number; name?: string; email?: string; phone?: string },
+  patch: {
+    messages?: number;
+    conversations?: number;
+    name?: string;
+    email?: string;
+    phone?: string;
+  },
 ): Promise<void> {
   const doc = await adminGetDoc(`businessProfiles/${profileId}`);
   if (!doc || str(doc.ownerUid) !== ownerUid) return;
@@ -271,7 +277,10 @@ export async function resolutionSnapshot(ownerUid: string): Promise<ResolutionSn
 
   for (const row of rows) {
     const id = str(row.id);
-    let resolution = str(row.resolution, row.resolved === true ? "confirmed" : "open") as ResolutionKind;
+    let resolution = str(
+      row.resolution,
+      row.resolved === true ? "confirmed" : "open",
+    ) as ResolutionKind;
     const updatedAt = str(row.updatedAt);
     const stale = new Date(updatedAt).getTime() < cutoff;
     if (resolution === "open" && stale && num(row.messageCount) > 0) {
@@ -323,7 +332,8 @@ export async function setResolution(
 export function pickVariant(contactId: string, split: number, enabled: boolean): "A" | "B" {
   if (!enabled) return "A";
   let hash = 0;
-  for (let i = 0; i < contactId.length; i += 1) hash = (hash * 31 + contactId.charCodeAt(i)) % 10_000;
+  for (let i = 0; i < contactId.length; i += 1)
+    hash = (hash * 31 + contactId.charCodeAt(i)) % 10_000;
   return hash % 100 < Math.min(100, Math.max(0, split)) ? "A" : "B";
 }
 
@@ -415,10 +425,12 @@ export async function createHandoff(input: {
   reason: string;
   confidence: number;
 }): Promise<Handoff> {
-  const open = (await ownedQuery("businessHandoffs", input.ownerUid, 50, {
-    conversationId: input.conversationId,
-    status: "open",
-  }))[0];
+  const open = (
+    await ownedQuery("businessHandoffs", input.ownerUid, 50, {
+      conversationId: input.conversationId,
+      status: "open",
+    })
+  )[0];
   const id = open ? str(open.id) : newId();
   const record: Row = {
     ownerUid: input.ownerUid,
@@ -484,7 +496,8 @@ export type OutreachRecord = {
   createdAt: string;
 };
 
-const OPT_OUT_PATTERNS = /\b(stop|unsubscribe|opt ?out|do not (message|contact) me|leave me alone)\b/i;
+const OPT_OUT_PATTERNS =
+  /\b(stop|unsubscribe|opt ?out|do not (message|contact) me|leave me alone)\b/i;
 
 export function isOptOutRequest(text: string): boolean {
   return OPT_OUT_PATTERNS.test(text);
@@ -547,10 +560,7 @@ export async function sendOutreach(input: {
   const profile = await getProfile(input.ownerUid, input.profileId);
   if (!profile) throw new Error("Unknown customer profile.");
 
-  const log = async (
-    status: OutreachRecord["status"],
-    detail: string,
-  ): Promise<OutreachRecord> => {
+  const log = async (status: OutreachRecord["status"], detail: string): Promise<OutreachRecord> => {
     const id = newId();
     const record: Row = {
       ownerUid: input.ownerUid,

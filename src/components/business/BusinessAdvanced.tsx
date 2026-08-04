@@ -90,7 +90,11 @@ function Card({
         <span className="text-neon">{icon}</span>
         <h3 className="text-sm font-semibold">{title}</h3>
       </div>
-      {note ? <p className="mb-3 text-xs text-muted-foreground">{note}</p> : <div className="mb-3" />}
+      {note ? (
+        <p className="mb-3 text-xs text-muted-foreground">{note}</p>
+      ) : (
+        <div className="mb-3" />
+      )}
       {children}
     </div>
   );
@@ -271,7 +275,9 @@ export function BusinessAdvanced<T extends AssistantLike>({
                   <Locked feature="industry_modules" />
                 )}
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  {INDUSTRY_MODULES.find((m) => m.id === tuning.industry)?.starters.slice(0, 2).join(" · ")}
+                  {INDUSTRY_MODULES.find((m) => m.id === tuning.industry)
+                    ?.starters.slice(0, 2)
+                    .join(" · ")}
                 </p>
               </div>
 
@@ -504,8 +510,9 @@ export function BusinessAdvanced<T extends AssistantLike>({
               ))}
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              True confirmed rate: <span className="font-medium text-foreground">{resolution.confirmedRate}%</span>{" "}
-              of {resolution.total} conversations. A platform that billed &ldquo;assumed
+              True confirmed rate:{" "}
+              <span className="font-medium text-foreground">{resolution.confirmedRate}%</span> of{" "}
+              {resolution.total} conversations. A platform that billed &ldquo;assumed
               resolutions&rdquo; would have charged you for {resolution.wouldHaveBilled}.
             </p>
             <div className="mt-4 max-h-72 overflow-y-auto rounded-xl border border-border/50">
@@ -654,8 +661,8 @@ export function BusinessAdvanced<T extends AssistantLike>({
             </div>
             {context.profile && (
               <p className="mt-1 text-muted-foreground">
-                Channels: {context.profile.channels.join(", ")} · {context.profile.messages} messages
-                across {context.profile.conversations} conversations
+                Channels: {context.profile.channels.join(", ")} · {context.profile.messages}{" "}
+                messages across {context.profile.conversations} conversations
                 {context.profile.email ? ` · ${context.profile.email}` : ""}
               </p>
             )}
@@ -904,9 +911,7 @@ export function BusinessAdvanced<T extends AssistantLike>({
               <div className="rounded-xl border border-border/50 bg-background/40 p-3">
                 <p className="text-[11px] uppercase text-muted-foreground">Included</p>
                 <p className="mt-1 text-xl font-semibold">
-                  {forecast.messagesIncluded < 0
-                    ? "∞"
-                    : forecast.messagesIncluded.toLocaleString()}
+                  {forecast.messagesIncluded < 0 ? "∞" : forecast.messagesIncluded.toLocaleString()}
                 </p>
               </div>
               <div className="rounded-xl border border-border/50 bg-background/40 p-3">

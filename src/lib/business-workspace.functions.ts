@@ -254,8 +254,8 @@ export const connectTelegram = createServerFn({ method: "POST" })
     const { user, access, workspace, ip } = await ctx(data.idToken, "/business/channels/telegram");
     await workspace.requireFeature(user, access, "channel_telegram", "/business/channels", ip);
 
-    const me = await fetch(`https://api.telegram.org/bot${data.botToken}/getMe`).then((r) =>
-      r.json() as Promise<{ ok: boolean; result?: { id: number; username?: string } }>,
+    const me = await fetch(`https://api.telegram.org/bot${data.botToken}/getMe`).then(
+      (r) => r.json() as Promise<{ ok: boolean; result?: { id: number; username?: string } }>,
     );
     if (!me.ok || !me.result) throw new Error("Telegram rejected that bot token.");
 
@@ -322,7 +322,9 @@ export const connectMetaChannel = createServerFn({ method: "POST" })
       `https://graph.facebook.com/v21.0/${encodeURIComponent(data.externalId)}?access_token=${encodeURIComponent(data.accessToken)}`,
     );
     if (!probe.ok) {
-      const body = (await probe.json().catch(() => null)) as { error?: { message?: string } } | null;
+      const body = (await probe.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
       throw new Error(body?.error?.message ?? "Meta rejected those credentials.");
     }
     const info = (await probe.json()) as { name?: string; username?: string };
@@ -653,7 +655,9 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
     const limit = pricing.tiers.find((t) => t.id === access.tierId)?.limits.teamMembers ?? 1;
     const team = await workspace.listTeam(user.uid);
     if (!user.isAdmin && limit >= 0 && team.length + 1 >= limit + 1) {
-      throw new Error(`Your plan includes ${limit} seats. Add an extra-user add-on to invite more.`);
+      throw new Error(
+        `Your plan includes ${limit} seats. Add an extra-user add-on to invite more.`,
+      );
     }
     await workspace.addTeamMember(user.uid, { email: data.email, role: data.role });
     return { team: await workspace.listTeam(user.uid) };

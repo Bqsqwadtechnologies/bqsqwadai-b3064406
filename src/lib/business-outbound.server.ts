@@ -45,12 +45,15 @@ export async function deliverOutbound(input: {
   }
 
   if (input.channel === "whatsapp") {
-    return post(`${GRAPH}/${channel.externalId}/messages?access_token=${encodeURIComponent(token)}`, {
-      messaging_product: "whatsapp",
-      to: input.contactId,
-      type: "text",
-      text: { body: text },
-    });
+    return post(
+      `${GRAPH}/${channel.externalId}/messages?access_token=${encodeURIComponent(token)}`,
+      {
+        messaging_product: "whatsapp",
+        to: input.contactId,
+        type: "text",
+        text: { body: text },
+      },
+    );
   }
 
   // Messenger + Instagram share the Send API shape.
