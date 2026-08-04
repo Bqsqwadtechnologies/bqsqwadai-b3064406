@@ -154,9 +154,17 @@ export function ChatWindow() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [dictating, setDictating] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
+  // Dictation: speech only fills the box, then auto-sends after 3s of silence
+  // that follows real detected speech. Never sends on silence alone.
+  const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null);
+  const dictTimerRef = useRef<number | null>(null);
+  const dictBaseRef = useRef("");
+  const dictSpokeRef = useRef(false);
+  const submitRef = useRef<((text: string) => void) | null>(null);
 
   useEffect(() => {
     setAiAge(
