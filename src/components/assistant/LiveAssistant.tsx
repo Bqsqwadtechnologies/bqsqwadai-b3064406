@@ -685,7 +685,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         // Start talking straight away and keep going until told to stop.
         continuousRef.current = true;
         setContinuous(true);
-        scheduleAutoRef.current?.(700);
+        if (withCamera) {
+          // First look at whatever the camera is pointing at right now.
+          lastSceneTurnRef.current = Date.now();
+          window.setTimeout(() => {
+            if (activeRef.current && !busyRef.current) void runTurnRef.current?.("watch");
+          }, 700);
+        } else {
+          scheduleAutoRef.current?.(700);
+        }
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
         toast.error(
@@ -956,6 +964,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       </div>
 
       <canvas ref={canvasRef} className="hidden" />
+      <canvas ref={sampleCanvasRef} className="hidden" />
     </div>
   );
 }
