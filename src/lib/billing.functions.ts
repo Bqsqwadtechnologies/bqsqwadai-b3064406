@@ -1,0 +1,250 @@
+/**
+ * Client-callable premium subscription API.
+ *
+ * Every unlock decision, price and period is resolved server-side; the browser
+ * only ever asks "start checkout for this plan" or "show me my subscriptions".
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const cycle = z.enum(["monthly", "termly", "yearly"]);
+const moduleId = z.enum(["business", "education"]);
+
+/** Plans, prices and features for the Subscription & Pricing page. */
+export const getPremiumCatalog = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20).optional() }).parse(data ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const billing = await import("./billing.server");
+    const guard = await import("./learning-guard.server");
+    const country = await guard.callerCountry();
+    const plans = await billing.premiumCatalog(country);
+
+    let paymentMethod: Awaited<ReturnType<typeof billing.maskPaymentMethod>> = null;
+    let subscriptions: Awaited<ReturnType<typeof billing.mySubscriptions>> = [];
+    let signedIn = false;
+    if (data.idToken) {
+      try {
+        const user = await guard.requireUser(data.idToken);
+        signedIn = true;
+        paymentMethod = billing.maskPaymentMethod(await billing.getPaymentMethod(user.uid));
+        subscriptions = await billing.mySubscriptions(user.uid);
+      } catch {
+        signedIn = false;
+      }
+    }
+
+    const { paystackConfigured, enabledChannels } = await import("./paystack.server");
+    return {
+      plans,
+      subscriptions,
+      paymentMethod,
+      signedIn,
+      trialDays: billing.TRIAL_DAYS,
+      verificationAmount: billing.VERIFICATION_AMOUNT,
+      paymentsReady: paystackConfigured(),
+      channels: enabledChannels(),
+    };
+  });
+
+function safeOrigin(origin: string): string {
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("bad protocol");
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Opens Paystack checkout for a premium module. For a trial we charge a small
+ * verification amount so the card is proven and tokenised before any access is
+ * granted; for a direct subscription we charge the full plan price.
+ */
+export const startPremiumCheckout = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        module: moduleId,
+        planId: z.string().trim().min(2).max(60),
+        cycle,
+        trial: z.boolean().default(false),
+        origin: z.string().trim().url().max(300),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const paystack = await import("./paystack.server");
+
+    const user = await guard.requireUser(data.idToken);
+    const origin = safeOrigin(data.origin);
+    if (!origin) throw new Error("Invalid return address.");
+
+    const country = await guard.callerCountry();
+    const { plan, amount } = await billing.resolvePlan(
+      data.module,
+      data.planId,
+      data.cycle,
+      country,
+    );
+
+    // One trial per account per module, enforced from stored records.
+    if (data.trial) {
+      if (data.module === "business") {
+        const business = await import("./business.server");
+        const sub = await business.getSubscription(user.uid);
+        if (sub?.trialUsed) throw new Error("Your free trial has already been used.");
+      } else {
+        const { adminGetDoc } = await import("./firebase-admin.server");
+        const doc = await adminGetDoc(`learningSubs/${user.uid}`);
+        if (doc?.trialUsed === true) throw new Error("Your free trial has already been used.");
+      }
+    }
+
+    const chargeAmount = data.trial ? billing.VERIFICATION_AMOUNT : amount;
+    const reference = `PB${Date.now().toString(36).toUpperCase()}${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`;
+    const email = user.email ?? `${user.uid}@bqsqwad.ai`;
+
+    await billing.saveIntent({
+      reference,
+      uid: user.uid,
+      email,
+      module: data.module,
+      planId: plan.id,
+      planName: plan.name,
+      cycle: data.cycle,
+      planAmount: amount,
+      chargeAmount,
+      currency: plan.currency,
+      trial: data.trial,
+      status: "pending",
+    });
+
+    const init = await paystack.initializeTransaction({
+      email,
+      amount: chargeAmount,
+      currency: plan.currency,
+      reference,
+      callbackUrl: `${origin}/subscribe?reference=${reference}`,
+      metadata: {
+        uid: user.uid,
+        module: data.module,
+        planId: plan.id,
+        cycle: data.cycle,
+        trial: data.trial,
+      },
+    });
+
+    return {
+      checkoutUrl: init.authorization_url,
+      reference,
+      chargeAmount,
+      planAmount: amount,
+      currency: plan.currency,
+      planName: plan.name,
+      trial: data.trial,
+    };
+  });
+
+/** Verifies the returning Paystack reference, stores the card, unlocks access. */
+export const confirmPremiumCheckout = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), reference: z.string().trim().min(6).max(120) })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const paystack = await import("./paystack.server");
+
+    const user = await guard.requireUser(data.idToken);
+    const intent = await billing.getIntent(data.reference);
+    if (!intent) throw new Error("We could not find that order.");
+    if (intent.uid !== user.uid) throw new Error("This order belongs to another account.");
+    if (intent.status === "completed") {
+      return { status: "completed" as const, module: intent.module, trial: intent.trial };
+    }
+
+    const verified = await paystack.verifyTransaction(data.reference);
+    if (verified.status !== "success") {
+      await billing.setIntentStatus(data.reference, "failed");
+      return { status: "failed" as const, module: intent.module, trial: intent.trial };
+    }
+    const paid = paystack.fromSubunits(verified.amount);
+    if (paid + 0.01 < intent.chargeAmount) {
+      await billing.setIntentStatus(data.reference, "failed");
+      throw new Error("The amount paid does not match this order. Please contact support.");
+    }
+
+    await billing.fulfilIntent(intent, {
+      ...(verified.authorization?.authorization_code
+        ? { authorizationCode: verified.authorization.authorization_code }
+        : {}),
+      ...(verified.authorization?.card_type ? { brand: verified.authorization.card_type } : {}),
+      ...(verified.authorization?.last4 ? { last4: verified.authorization.last4 } : {}),
+      ...(verified.customer?.email ? { email: verified.customer.email } : {}),
+    });
+
+    return { status: "completed" as const, module: intent.module, trial: intent.trial };
+  });
+
+/** Settings → Payment methods & subscriptions. */
+export const getMyBilling = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const user = await guard.requireUser(data.idToken);
+    return {
+      subscriptions: await billing.mySubscriptions(user.uid),
+      paymentMethod: billing.maskPaymentMethod(await billing.getPaymentMethod(user.uid)),
+      receipts: await billing.listReceipts(user.uid),
+    };
+  });
+
+export const setPremiumAutoRenew = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), module: moduleId, enabled: z.boolean() })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const user = await guard.requireUser(data.idToken);
+    await billing.setAutoRenew(user.uid, data.module, data.enabled);
+    return { ok: true, autoRenew: data.enabled };
+  });
+
+/** Cancels renewal. Access remains until the end of the paid period. */
+export const cancelPremiumSubscription = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), module: moduleId }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const user = await guard.requireUser(data.idToken);
+    await billing.cancelModule(user.uid, data.module);
+    return { ok: true };
+  });
+
+/** Removes the saved card. Auto-renewal cannot run without one. */
+export const removeMyPaymentMethod = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const user = await guard.requireUser(data.idToken);
+    await billing.removePaymentMethod(user.uid);
+    return { ok: true };
+  });
