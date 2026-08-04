@@ -38,6 +38,7 @@ import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/teleg
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
+import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 
 const VoiceRoute = VoiceRouteImport.update({
   id: '/voice',
@@ -185,6 +186,11 @@ const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
   path: '/api/public/business-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
+  id: '/api/public/billing-renew',
+  path: '/api/public/billing-renew',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -338,6 +348,7 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -369,6 +380,7 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -401,6 +413,7 @@ export interface RootRouteChildren {
   VoiceRoute: typeof VoiceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTtsRoute: typeof ApiTtsRoute
+  ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
@@ -613,6 +626,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBusinessChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/billing-renew': {
+      id: '/api/public/billing-renew'
+      path: '/api/public/billing-renew'
+      fullPath: '/api/public/billing-renew'
+      preLoaderRoute: typeof ApiPublicBillingRenewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -641,6 +661,7 @@ const rootRouteChildren: RootRouteChildren = {
   VoiceRoute: VoiceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTtsRoute: ApiTtsRoute,
+  ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
