@@ -600,7 +600,7 @@ export function ChatWindow() {
       {/* Dominant composer + the only two sections allowed beneath it */}
       <div className="border-t border-border/60 px-3 pb-3 pt-3">
         {files.length > 0 && (
-          <div className="mx-auto mb-2 flex w-full max-w-4xl flex-wrap gap-2">
+          <div className="mx-auto mb-2 flex w-full max-w-6xl flex-wrap gap-2">
             {files.map((file, index) => (
               <span
                 key={`${file.name}-${index}`}
@@ -621,31 +621,21 @@ export function ChatWindow() {
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-4xl items-end gap-2">
-          {/* Left of the box: AI Live Camera, then the voice/text translator toggle */}
-          <div className="flex shrink-0 flex-col gap-2 pb-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Open the AI Live Camera"
-              title="AI Live Camera"
-              onClick={() => void navigate({ to: "/camera" })}
-            >
-              <Camera className="size-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Voice-to-text and text-to-voice translator"
-              title="Voice ↔ text translator"
-              onClick={() => void navigate({ to: "/translator" })}
-            >
-              <Languages className="size-5" />
-            </Button>
-          </div>
+        <div className="mx-auto flex w-full max-w-6xl items-end gap-1.5 sm:gap-2">
+          {/* Left of the box: AI Live Camera */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            aria-label="Open the AI Live Camera"
+            title="AI Live Camera"
+            onClick={() => void navigate({ to: "/camera" })}
+          >
+            <Camera className="size-5" />
+          </Button>
 
           <PromptInput
-            className="min-h-[112px] flex-1 rounded-3xl border-neon/25 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
+            className="min-w-0 flex-1 rounded-[28px] border-neon/25 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
             onSubmit={(_, event) => {
               event.preventDefault();
               submit(input);
@@ -656,9 +646,9 @@ export function ChatWindow() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Message BQ Sqwad AI — ask anything, attach files, or talk to it live…"
-              className="min-h-[84px] text-base sm:min-h-[104px] sm:text-lg"
+              className="max-h-40 min-h-[40px] text-base sm:min-h-[44px]"
             />
-            <PromptInputFooter className="justify-between">
+            <PromptInputFooter className="justify-between gap-1 py-1">
               <PromptInputTools>
                 {/* Inside the box, bottom-left: file upload */}
                 <Button
@@ -670,7 +660,16 @@ export function ChatWindow() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Paperclip className="size-4" />
-                  <span className="ml-1 hidden sm:inline">Attach</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Voice-to-text and text-to-voice translator"
+                  title="Voice ↔ text translator"
+                  onClick={() => void navigate({ to: "/translator" })}
+                >
+                  <Languages className="size-4" />
                 </Button>
               </PromptInputTools>
               <PromptInputSubmit
@@ -682,17 +681,16 @@ export function ChatWindow() {
           </PromptInput>
 
           {/* Right of the box: AI Live Voice chat */}
-          <div className="shrink-0 pb-1">
-            <Button
-              variant="hero"
-              size="icon"
-              aria-label="Start a live voice conversation"
-              title="AI Live Voice chat"
-              onClick={() => void navigate({ to: "/voice" })}
-            >
-              <Mic className="size-5" />
-            </Button>
-          </div>
+          <Button
+            variant="hero"
+            size="icon"
+            className="shrink-0"
+            aria-label="Start a live voice conversation"
+            title="AI Live Voice chat"
+            onClick={() => void navigate({ to: "/voice" })}
+          >
+            <Mic className="size-5" />
+          </Button>
         </div>
 
         <input
