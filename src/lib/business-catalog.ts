@@ -36,7 +36,19 @@ export type BusinessFeature =
   | "workflows"
   | "documents"
   | "departments"
-  | "team_permissions";
+  | "team_permissions"
+  // Advanced differentiators
+  | "multimodal"
+  | "unified_memory"
+  | "resolution_dashboard"
+  | "ab_testing"
+  | "human_handoff"
+  | "proactive"
+  | "industry_modules"
+  | "compliance"
+  | "audit_explain"
+  | "forecasting"
+  | "quick_deploy";
 
 export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   assistants: "AI assistants",
@@ -59,6 +71,17 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   documents: "AI document analysis",
   departments: "Multiple departments",
   team_permissions: "Team permissions",
+  multimodal: "Multimodal assistant (text + voice + vision)",
+  unified_memory: "Unified cross-channel memory",
+  resolution_dashboard: "Resolution transparency dashboard",
+  ab_testing: "A/B testing for AI responses",
+  human_handoff: "Human handoff with context transfer",
+  proactive: "Proactive outreach engine",
+  industry_modules: "Industry pre-trained modules",
+  compliance: "Compliance modes",
+  audit_explain: "Explainable AI audit trail",
+  forecasting: "Usage forecasting & bill prediction",
+  quick_deploy: "One-click multi-channel deploy",
 };
 
 const STARTER_FEATURES: BusinessFeature[] = [
@@ -67,6 +90,11 @@ const STARTER_FEATURES: BusinessFeature[] = [
   "widget",
   "inbox",
   "analytics_basic",
+  "resolution_dashboard",
+  "industry_modules",
+  "compliance",
+  "forecasting",
+  "audit_explain",
 ];
 
 const PROFESSIONAL_FEATURES: BusinessFeature[] = [
@@ -80,6 +108,11 @@ const PROFESSIONAL_FEATURES: BusinessFeature[] = [
   "leads",
   "booking",
   "analytics_advanced",
+  "multimodal",
+  "unified_memory",
+  "human_handoff",
+  "quick_deploy",
+  "ab_testing",
 ];
 
 const PREMIUM_FEATURES: BusinessFeature[] = [
@@ -90,6 +123,7 @@ const PREMIUM_FEATURES: BusinessFeature[] = [
   "documents",
   "departments",
   "team_permissions",
+  "proactive",
 ];
 
 export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
