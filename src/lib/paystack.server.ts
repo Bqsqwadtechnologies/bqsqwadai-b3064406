@@ -133,6 +133,31 @@ export async function verifyTransaction(reference: string): Promise<VerifyResult
   return call<VerifyResult>(`/transaction/verify/${encodeURIComponent(reference)}`);
 }
 
+/**
+ * Charges a previously saved (reusable) card authorization. Used by the
+ * automatic-renewal engine so trials convert without asking the user again.
+ */
+export async function chargeAuthorization(input: {
+  email: string;
+  amount: number;
+  currency: string;
+  authorizationCode: string;
+  reference: string;
+  metadata?: Record<string, unknown>;
+}): Promise<VerifyResult> {
+  return call<VerifyResult>("/transaction/charge_authorization", {
+    method: "POST",
+    body: JSON.stringify({
+      email: input.email,
+      amount: toSubunits(input.amount),
+      currency: input.currency,
+      authorization_code: input.authorizationCode,
+      reference: input.reference,
+      metadata: input.metadata ?? {},
+    }),
+  });
+}
+
 /** Timing-safe HMAC-SHA512 verification of a Paystack webhook body. */
 export async function verifyWebhookSignature(rawBody: string, signature: string | null) {
   if (!signature) return false;

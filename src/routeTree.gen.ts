@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as VoiceRouteImport } from './routes/voice'
 import { Route as TranslatorRouteImport } from './routes/translator'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -37,6 +38,7 @@ import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/teleg
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
+import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 
 const VoiceRoute = VoiceRouteImport.update({
   id: '/voice',
@@ -51,6 +53,11 @@ const TranslatorRoute = TranslatorRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SubscribeRoute = SubscribeRouteImport.update({
+  id: '/subscribe',
+  path: '/subscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -179,6 +186,11 @@ const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
   path: '/api/public/business-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
+  id: '/api/public/billing-renew',
+  path: '/api/public/billing-renew',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -199,11 +211,13 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/subscribe': typeof SubscribeRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -229,11 +243,13 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/subscribe': typeof SubscribeRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -260,11 +276,13 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/subscribe': typeof SubscribeRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -292,11 +310,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
+    | '/subscribe'
     | '/terms'
     | '/translator'
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -322,11 +342,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
+    | '/subscribe'
     | '/terms'
     | '/translator'
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -352,11 +374,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
+    | '/subscribe'
     | '/terms'
     | '/translator'
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -383,11 +407,13 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SubscribeRoute: typeof SubscribeRoute
   TermsRoute: typeof TermsRoute
   TranslatorRoute: typeof TranslatorRoute
   VoiceRoute: typeof VoiceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTtsRoute: typeof ApiTtsRoute
+  ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
@@ -416,6 +442,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/subscribe': {
+      id: '/subscribe'
+      path: '/subscribe'
+      fullPath: '/subscribe'
+      preLoaderRoute: typeof SubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -593,6 +626,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBusinessChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/billing-renew': {
+      id: '/api/public/billing-renew'
+      path: '/api/public/billing-renew'
+      fullPath: '/api/public/billing-renew'
+      preLoaderRoute: typeof ApiPublicBillingRenewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -615,11 +655,13 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SubscribeRoute: SubscribeRoute,
   TermsRoute: TermsRoute,
   TranslatorRoute: TranslatorRoute,
   VoiceRoute: VoiceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTtsRoute: ApiTtsRoute,
+  ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,

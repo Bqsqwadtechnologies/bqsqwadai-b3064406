@@ -61,7 +61,7 @@ export function ModuleTiles() {
           <button
             key={tile.key}
             type="button"
-            onClick={() => void navigate({ to: tile.to })}
+            onClick={() => void navigate({ to: unlocked ? tile.to : "/subscribe" })}
             className="group flex items-center gap-3 rounded-2xl border border-border/60 bg-card/50 p-4 text-left transition-colors hover:border-neon/50 hover:bg-neon/5"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-neon/30 bg-neon/10 text-neon">

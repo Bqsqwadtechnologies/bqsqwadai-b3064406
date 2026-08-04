@@ -14,6 +14,7 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { updateMyProfile } from "@/lib/account.functions";
 import { APP_VERSION } from "@/components/AppMenu";
 import { VoicePicker } from "@/components/voice/VoicePicker";
+import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { DEFAULT_VOICE_ID, voiceById } from "@/lib/voices";
 import { readLocalVoice, writeLocalVoice } from "@/lib/voice-preference";
 
@@ -228,6 +229,10 @@ function SettingsContent() {
                 Clear local chat cache
               </Button>
             </div>
+          </div>
+
+          <div className="lg:col-span-2">
+            <SubscriptionsPanel />
           </div>
 
           <div className="panel space-y-4 p-6">
