@@ -191,6 +191,11 @@ export const confirmPaystackPayment = createServerFn({ method: "POST" })
       };
     }
 
+    if (verified.currency.toUpperCase() !== purchase.currency.toUpperCase()) {
+      await credits.setPurchaseStatus(data.reference, "failed");
+      throw new Error("The payment currency does not match this order. Please contact support.");
+    }
+
     // Guard against tampering: the amount actually paid must match the order.
     const paid = paystack.fromSubunits(verified.amount);
     if (paid + 0.01 < purchase.amount) {

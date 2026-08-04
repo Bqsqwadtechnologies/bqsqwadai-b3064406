@@ -216,6 +216,10 @@ export const confirmBusinessPayment = createServerFn({ method: "POST" })
       await credits.setPurchaseStatus(data.reference, "failed");
       return { status: "failed" as const, access: await business.getAccess(user.uid), purchase };
     }
+    if (verified.currency.toUpperCase() !== purchase.currency.toUpperCase()) {
+      await credits.setPurchaseStatus(data.reference, "failed");
+      throw new Error("The payment currency does not match this order. Please contact support.");
+    }
     const paid = paystack.fromSubunits(verified.amount);
     if (paid + 0.01 < purchase.amount) {
       await credits.setPurchaseStatus(data.reference, "failed");
