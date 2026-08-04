@@ -668,3 +668,285 @@ export const removeTeamMemberFn = createServerFn({ method: "POST" })
     await workspace.removeTeamMember(data.id, user);
     return { team: await workspace.listTeam(user.uid) };
   });
+
+/* -------------------------------------------------------------------------- */
+/* Advanced differentiators                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Parses "+10,000 AI messages" into a message allowance for forecasting. */
+function addonMessages(name: string): number {
+  const match = name.replace(/,/g, "").match(/([\d]+)\s*k?/i);
+  if (/unlimited/i.test(name)) return 1_000_000;
+  if (!match) return 0;
+  const value = Number(match[1]);
+  return /k\b/i.test(name) ? value * 1000 : value;
+}
+
+/**
+ * One call that powers the whole Advanced tab: unified profiles, resolution
+ * ledger, handoff queue, outreach log, audit trail and bill forecast.
+ */
+export const getAdvanced = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const { user, access, business } = await ctx(data.idToken, "/business/advanced");
+    const intel = await import("./business-intel.server");
+    const pricing = await business.getBusinessPricing();
+    const tier = pricing.tiers.find((t) => t.id === access.tierId) ?? null;
+    const sub = await business.getSubscription(user.uid);
+
+    const [profiles, resolution, handoffs, outreach, audit] = await Promise.all([
+      intel.listProfiles(user.uid, 200),
+      intel.resolutionSnapshot(user.uid),
+      intel.listHandoffs(user.uid),
+      intel.listOutreach(user.uid),
+      intel.listExplanations(user.uid, 200),
+    ]);
+
+    const forecast = await intel.usageForecast({
+      ownerUid: user.uid,
+      tierPrice: tier ? (access.cycle === "yearly" ? tier.yearly / 12 : tier.monthly) : 0,
+      messagesIncluded: tier?.limits.messages ?? 0,
+      cycleStartIso: sub?.startedAt ?? null,
+      cycleDays: access.cycle === "yearly" ? 30 : 30,
+      addons: pricing.addons
+        .filter((a) => a.group === "usage" && a.enabled)
+        .map((a) => ({ name: a.name, price: a.price, messages: addonMessages(a.name) })),
+    });
+
+    return { profiles, resolution, handoffs, outreach, audit, forecast };
+  });
+
+/** Cross-channel transcript for one unified customer profile. */
+export const readProfile = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, profileId: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/advanced/profile");
+    await workspace.requireFeature(user, access, "unified_memory", "/business/advanced", ip);
+    const intel = await import("./business-intel.server");
+    const profile = await intel.getProfile(user.uid, data.profileId);
+    if (!profile) throw new Error("Customer profile not found.");
+    return {
+      profile,
+      messages: await workspace.listMessagesForProfile(user.uid, data.profileId, 300),
+    };
+  });
+
+/** Manually correct a conversation outcome in the transparency ledger. */
+export const setResolutionFn = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        conversationId: z.string().trim().min(1).max(120),
+        resolution: z.enum(["open", "confirmed", "assumed", "escalated"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user } = await ctx(data.idToken, "/business/advanced/resolution");
+    const intel = await import("./business-intel.server");
+    await intel.setResolution(user.uid, data.conversationId, data.resolution);
+    await intel.explain({
+      ownerUid: user.uid,
+      action: "message_sent",
+      conversationId: data.conversationId,
+      reason: `Outcome manually set to "${data.resolution}" by ${user.email ?? "the owner"}.`,
+    });
+    return { resolution: await intel.resolutionSnapshot(user.uid) };
+  });
+
+/** A/B results for one assistant. */
+export const getAbStats = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, assistantId: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/advanced/ab");
+    await workspace.requireFeature(user, access, "ab_testing", "/business/advanced", ip);
+    const intel = await import("./business-intel.server");
+    return { stats: await intel.abStats(user.uid, data.assistantId) };
+  });
+
+/** Human agent claims or closes a handoff, with the full transcript attached. */
+export const updateHandoff = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        id: z.string().trim().min(1).max(120),
+        status: z.enum(["open", "claimed", "closed"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/advanced/handoff");
+    await workspace.requireFeature(user, access, "human_handoff", "/business/advanced", ip);
+    const intel = await import("./business-intel.server");
+    await intel.setHandoffStatus(user.uid, data.id, data.status, user.email ?? user.uid);
+    return { handoffs: await intel.listHandoffs(user.uid) };
+  });
+
+/** Full context transfer: everything the human agent needs, in one payload. */
+export const readHandoffContext = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/advanced/handoff");
+    await workspace.requireFeature(user, access, "human_handoff", "/business/advanced", ip);
+    const intel = await import("./business-intel.server");
+    const handoff = (await intel.listHandoffs(user.uid)).find((h) => h.id === data.id);
+    if (!handoff) throw new Error("Handoff not found.");
+    const [thread, profile, audit] = await Promise.all([
+      workspace.listMessages(user.uid, handoff.conversationId),
+      intel.getProfile(user.uid, handoff.profileId),
+      intel.listExplanations(user.uid, 200),
+    ]);
+    const crossChannel = handoff.profileId
+      ? await workspace.listMessagesForProfile(user.uid, handoff.profileId, 300)
+      : [];
+    return {
+      handoff,
+      profile,
+      thread,
+      crossChannel,
+      audit: audit.filter((a) => a.conversationId === handoff.conversationId),
+    };
+  });
+
+/** Proactive outreach — consent and messaging windows enforced server-side. */
+export const runOutreach = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        profileId: z.string().trim().min(1).max(120),
+        assistantId: z.string().trim().min(1).max(120),
+        channel: z.enum(["widget", "telegram", "whatsapp", "messenger", "instagram"]),
+        trigger: z.enum([
+          "cart_abandoned",
+          "missed_appointment",
+          "subscription_expiring",
+          "ticket_unresolved",
+          "custom",
+        ]),
+        message: z.string().trim().min(2).max(1500),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/advanced/outreach");
+    await workspace.requireFeature(user, access, "proactive", "/business/advanced", ip);
+    const intel = await import("./business-intel.server");
+    const record = await intel.sendOutreach({
+      ownerUid: user.uid,
+      profileId: data.profileId,
+      assistantId: data.assistantId,
+      channel: data.channel,
+      trigger: data.trigger,
+      message: data.message,
+    });
+    await intel.explain({
+      ownerUid: user.uid,
+      action: "outreach_sent",
+      subjectId: data.profileId,
+      reason: `Proactive "${data.trigger}" message on ${data.channel}: ${record.status} — ${record.detail}`,
+    });
+    return { record, outreach: await intel.listOutreach(user.uid) };
+  });
+
+/** Record or withdraw outreach consent for a customer. */
+export const updateConsent = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        profileId: z.string().trim().min(1).max(120),
+        channel: z.string().trim().min(1).max(20),
+        optedOut: z.boolean(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user } = await ctx(data.idToken, "/business/advanced/consent");
+    const intel = await import("./business-intel.server");
+    await intel.setOutreachConsent(user.uid, data.profileId, data.channel, data.optedOut);
+    return { profiles: await intel.listProfiles(user.uid, 200) };
+  });
+
+/**
+ * §11 One-click multi-channel deploy: verifies every connected channel for an
+ * assistant in one pass, activates the working ones and reports the rest.
+ */
+export const quickDeploy = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, assistantId: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/advanced/deploy");
+    await workspace.requireFeature(user, access, "quick_deploy", "/business/advanced", ip);
+    const assistant = await workspace.getAssistantById(data.assistantId);
+    if (!assistant || (assistant.ownerUid !== user.uid && !user.isAdmin)) {
+      throw new Error("Assistant not found.");
+    }
+
+    const channels = (await workspace.listChannels(user.uid)).filter(
+      (c) => c.assistantId === data.assistantId,
+    );
+    const results: Array<{ kind: string; ok: boolean; detail: string }> = [];
+
+    for (const channel of channels) {
+      const creds = await workspace.channelToken(channel.id);
+      if (!creds) {
+        results.push({ kind: channel.kind, ok: false, detail: "No credentials stored." });
+        continue;
+      }
+      let ok = false;
+      let detail = "";
+      try {
+        if (channel.kind === "telegram") {
+          const res = await fetch(`https://api.telegram.org/bot${creds.token}/getMe`);
+          ok = res.ok;
+          detail = ok ? "Bot reachable." : `Telegram rejected the token (${res.status}).`;
+        } else {
+          const res = await fetch(
+            `https://graph.facebook.com/v21.0/me?access_token=${encodeURIComponent(creds.token)}`,
+          );
+          ok = res.ok;
+          detail = ok ? "Meta token valid." : `Meta rejected the token (${res.status}).`;
+        }
+      } catch (error) {
+        detail = error instanceof Error ? error.message : "Verification failed.";
+      }
+      await workspace.saveChannel(user.uid, {
+        assistantId: data.assistantId,
+        kind: channel.kind,
+        token: creds.token,
+        externalId: channel.externalId,
+        label: channel.label,
+        status: ok ? "active" : "error",
+        ...(ok ? {} : { lastError: detail }),
+        ...(channel.verifyToken ? { verifyToken: channel.verifyToken } : {}),
+      });
+      results.push({ kind: channel.kind, ok, detail });
+    }
+
+    const intel = await import("./business-intel.server");
+    await intel.explain({
+      ownerUid: user.uid,
+      action: "workflow_triggered",
+      subjectId: data.assistantId,
+      reason: `One-click deploy verified ${results.length} channel(s): ${
+        results.map((r) => `${r.kind} ${r.ok ? "live" : "failed"}`).join(", ") || "none connected"
+      }.`,
+    });
+
+    return {
+      results,
+      publicKey: assistant.publicKey,
+      channels: await workspace.listChannels(user.uid),
+    };
+  });
