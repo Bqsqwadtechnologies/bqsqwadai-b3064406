@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { DEFAULT_VOICE_ID, voiceById } from "./voices";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -10,6 +11,8 @@ const profileInput = z.object({
   country: z.string().trim().max(60).optional(),
   photoURL: z.string().trim().url().max(2000).optional(),
   memoryEnabled: z.boolean().optional(),
+  /** Selected AI voice id from the shared voice catalogue. */
+  voiceId: z.string().trim().max(40).optional(),
 });
 
 function slugUsername(email: string, uid: string) {
@@ -59,6 +62,7 @@ export const syncUserProfile = createServerFn({ method: "POST" })
         role: user.isAdmin ? "admin" : "user",
         credits: 0,
         memoryEnabled: false,
+        voiceId: DEFAULT_VOICE_ID,
       };
       await admin.adminSetDoc(path, profile, false);
       return { ...profile, createdAt: now.toISOString(), lastLogin: now.toISOString() };
@@ -101,6 +105,8 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.country !== undefined) patch.country = data.country;
     if (data.photoURL !== undefined) patch.profilePhoto = data.photoURL;
     if (data.memoryEnabled !== undefined) patch.memoryEnabled = data.memoryEnabled;
+    // Only accept a voice that exists in the catalogue.
+    if (data.voiceId !== undefined && voiceById(data.voiceId)) patch.voiceId = data.voiceId;
     await admin.adminSetDoc(`users/${user.uid}`, patch);
     return { ok: true };
   });
