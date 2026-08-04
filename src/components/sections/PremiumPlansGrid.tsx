@@ -13,6 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getPremiumCatalog, startPremiumCheckout } from "@/lib/billing.functions";
+import { CurrencySelect } from "@/components/credits/CurrencySelect";
+import { convertMoney, formatMoney, isCurrency } from "@/lib/currency";
 
 type Catalog = Awaited<ReturnType<typeof getPremiumCatalog>>;
 type Plan = Catalog["plans"][number];
@@ -29,8 +31,7 @@ const CYCLE_SHORT: Record<Cycle, string> = {
   yearly: "/year",
 };
 
-const money = (value: number, currency: string) =>
-  `${currency === "USD" ? "$" : `${currency} `}${value.toFixed(2)}`;
+const money = formatMoney;
 
 export function PremiumPlansGrid() {
   const { user } = useAuth();
@@ -39,12 +40,21 @@ export function PremiumPlansGrid() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [cycle, setCycle] = useState<Cycle>("monthly");
+  const [currency, setCurrency] = useState<string>("");
 
   const load = useCallback(async () => {
     try {
       const current = getFirebaseAuth().currentUser;
       const idToken = current ? await current.getIdToken() : undefined;
-      setData(await getPremiumCatalog({ data: idToken ? { idToken } : {} }));
+      const catalog = await getPremiumCatalog({ data: idToken ? { idToken } : {} });
+      setData(catalog);
+      const saved =
+        typeof window !== "undefined" ? window.localStorage.getItem("bq-currency") : null;
+      setCurrency(
+        saved && isCurrency(saved) && catalog.currencies.includes(saved)
+          ? saved
+          : catalog.detectedCurrency,
+      );
     } catch {
       // Non-fatal: the grid simply shows nothing rather than blocking the page.
     } finally {
@@ -75,6 +85,7 @@ export function PremiumPlansGrid() {
           planId: plan.id,
           cycle: plan.prices[cycle] ? cycle : "monthly",
           trial: false,
+          ...(currency ? { currency } : {}),
           origin: window.location.origin,
         },
       });
@@ -122,6 +133,15 @@ export function PremiumPlansGrid() {
 
   return (
     <div className="space-y-12">
+      <CurrencySelect
+        value={currency || data?.baseCurrency || "USD"}
+        options={data?.currencies ?? []}
+        onChange={(code) => {
+          setCurrency(code);
+          if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
+        }}
+        className="panel w-fit p-3"
+      />
       {groups.map((group) => (
         <div key={group.module}>
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
@@ -161,7 +181,10 @@ export function PremiumPlansGrid() {
                   <h4 className="font-display text-lg font-bold">{plan.name}</h4>
                   <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
                   <p className="mt-4 font-display text-2xl font-bold">
-                    {money(priced, plan.currency)}
+                    {money(
+                      convertMoney(priced, plan.currency, currency || plan.currency, data?.rates ?? {}),
+                      currency || plan.currency,
+                    )}
                     <span className="ml-1 text-sm font-normal text-muted-foreground">
                       {CYCLE_SHORT[shownCycle]}
                     </span>

@@ -1,19 +1,46 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { CurrencySelect } from "@/components/credits/CurrencySelect";
+import { convertMoney, formatMoney, isCurrency, type RateTable } from "@/lib/currency";
+import { getPaymentStatus } from "@/lib/payments.functions";
 import {
   DEFAULT_PACKAGES,
   DEFAULT_SUBSCRIPTIONS,
   PERIOD_LABEL,
   PERIOD_SHORT,
   SUBSCRIPTION_PERIODS,
-  formatPrice,
+  DEFAULT_PRICING,
   type SubscriptionPeriod,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 export function PricingGrid() {
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
+  const [currencies, setCurrencies] = useState<string[]>([]);
+  const [rates, setRates] = useState<RateTable>({});
+  const [currency, setCurrency] = useState<string>("");
+
+  // Same source of truth as the Credits page so both pricing views agree.
+  useEffect(() => {
+    void getPaymentStatus()
+      .then((s) => {
+        setCurrencies(s.currencies ?? []);
+        setRates(s.rates ?? {});
+        const saved =
+          typeof window !== "undefined" ? window.localStorage.getItem("bq-currency") : null;
+        setCurrency(
+          saved && isCurrency(saved) && (s.currencies ?? []).includes(saved)
+            ? saved
+            : s.detectedCurrency,
+        );
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const base = DEFAULT_PRICING.currency;
+  const display = currency || base;
+  const price = (value: number) => formatMoney(convertMoney(value, base, display, rates), display);
 
   const plans = useMemo(
     () => DEFAULT_SUBSCRIPTIONS.filter((p) => p.enabled && p.period === period),
@@ -22,6 +49,15 @@ export function PricingGrid() {
 
   return (
     <div className="space-y-10">
+      <CurrencySelect
+        value={display}
+        options={currencies}
+        onChange={(code) => {
+          setCurrency(code);
+          if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
+        }}
+        className="panel mx-auto w-fit p-3"
+      />
       <div>
         <div className="mb-5 flex flex-wrap justify-center gap-2">
           {SUBSCRIPTION_PERIODS.map((p) => (
@@ -61,9 +97,7 @@ export function PricingGrid() {
                   <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
                 </p>
                 <div className="mt-3 flex items-baseline gap-1">
-                  <span className="font-display text-3xl font-bold">
-                    {formatPrice(plan.price)}
-                  </span>
+                  <span className="font-display text-3xl font-bold">{price(plan.price)}</span>
                   <span className="text-sm text-muted-foreground">{PERIOD_SHORT[plan.period]}</span>
                 </div>
                 {plan.savingsLabel && (
@@ -105,7 +139,7 @@ export function PricingGrid() {
               {pack.bonus > 0 && (
                 <p className="text-xs text-neon">+ {pack.bonus.toLocaleString()} bonus credits</p>
               )}
-              <p className="text-lg font-semibold">{formatPrice(pack.price)}</p>
+              <p className="text-lg font-semibold">{price(pack.price)}</p>
               <Button asChild variant="silver" size="sm" className="mt-3 w-full">
                 <Link to="/credits">Buy credits</Link>
               </Button>
