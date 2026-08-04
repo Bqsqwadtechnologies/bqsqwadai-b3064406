@@ -33,7 +33,7 @@ import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { applyVoicePreference, writeLocalVoice } from "@/lib/voice-preference";
 import { DEFAULT_VOICE_ID } from "@/lib/voices";
 
-type Mode = "describe" | "read" | "identify" | "navigate" | "ask";
+type Mode = "describe" | "watch" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
 
 const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
@@ -80,6 +80,14 @@ const VAD_WHILE_SPEAKING = 0.24;
 const USER_VOICE_TTL_MS = 900;
 /** Echo tail after the AI stops speaking — transcripts here are ignored. */
 const ECHO_TAIL_MS = 450;
+/** How often the live frame is sampled to detect a new object (ms). */
+const WATCH_INTERVAL_MS = 300;
+/** Mean pixel change (0..1) that counts as "the camera moved to something new". */
+const SCENE_CHANGE_DIFF = 0.1;
+/** Frame must settle below this before the new object is analysed. */
+const SCENE_SETTLE_DIFF = 0.045;
+/** Minimum gap between two automatic scene analyses (ms). */
+const SCENE_COOLDOWN_MS = 1200;
 
 function matchesCommand(text: string, words: string[]) {
   const clean = text.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
@@ -109,6 +117,18 @@ const STATUS_COLOR: Record<Status, string> = {
 export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sampleCanvasRef = useRef<HTMLCanvasElement>(null);
+  // Real-time scene tracking: the last low-res frame signature, plus the state
+  // machine that fires a fresh analysis as soon as the camera lands on a new
+  // object and settles.
+  const signatureRef = useRef<Float32Array | null>(null);
+  const sceneMovingRef = useRef(false);
+  const lastSceneTurnRef = useRef(0);
+  // Bumped on every scene change so in-flight replies about the old object are
+  // discarded instead of being spoken after the camera has moved on.
+  const sceneSeqRef = useRef(0);
+  // True while the AI is speaking about the scene (not answering a question).
+  const sceneTurnRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<string | null>(null);
   const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null);
@@ -430,6 +450,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
       busyRef.current = true;
       gateRef.current = true;
+      const isScene = mode !== "ask";
+      sceneTurnRef.current = isScene;
+      const seqAtStart = sceneSeqRef.current;
       setStatus("processing");
       setHeard(mode === "ask" ? text : MODES.find((m) => m.id === mode)?.label ?? "");
       setAnswer("");
@@ -453,6 +476,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             memoryRef.current = [...memoryRef.current, result.memo].slice(-40);
           }
           setCredits(result.credits);
+          // The camera moved while we were analysing: this answer is about an
+          // object that is no longer visible, so never speak it.
+          if (isScene && sceneSeqRef.current !== seqAtStart) {
+            setStatus(micOn ? "listening" : "idle");
+            return;
+          }
         } else {
           const result = await askVoiceAssistant({
             data: { idToken, question: text, history: historyRef.current.slice(-8) },
@@ -524,7 +553,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         }
         lastAutoRef.current = Date.now();
         if (withCamera) {
-          void runTurnRef.current?.("describe");
+          // Camera sessions are driven by what the lens is pointing at, not by a
+          // timer, so nothing is repeated while the view stays the same.
+          return;
         } else {
           void runTurnRef.current?.(
             "ask",
@@ -539,6 +570,70 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   useEffect(() => {
     scheduleAutoRef.current = scheduleAuto;
   }, [scheduleAuto]);
+
+  /* ---------------- real-time scene tracking ---------------- */
+
+  /** Low-res grayscale signature of the current frame, for change detection. */
+  const sampleSignature = useCallback((): Float32Array | null => {
+    const video = videoRef.current;
+    const canvas = sampleCanvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return null;
+    canvas.width = 32;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true } as never);
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, 32, 24);
+    const { data } = ctx.getImageData(0, 0, 32, 24);
+    const out = new Float32Array(32 * 24);
+    for (let i = 0; i < out.length; i += 1) {
+      const p = i * 4;
+      out[i] = (data[p]! * 0.299 + data[p + 1]! * 0.587 + data[p + 2]! * 0.114) / 255;
+    }
+    return out;
+  }, []);
+
+  useEffect(() => {
+    if (!withCamera || !active) return;
+    signatureRef.current = null;
+    sceneMovingRef.current = false;
+    const interval = window.setInterval(() => {
+      const next = sampleSignature();
+      if (!next) return;
+      const prev = signatureRef.current;
+      signatureRef.current = next;
+      if (!prev) return;
+      let sum = 0;
+      for (let i = 0; i < next.length; i += 1) sum += Math.abs(next[i]! - prev[i]!);
+      const diff = sum / next.length;
+
+      if (diff > SCENE_CHANGE_DIFF) {
+        // A new object is coming into view: drop whatever is being said about
+        // the old one right away and invalidate any in-flight analysis.
+        if (!sceneMovingRef.current) {
+          sceneSeqRef.current += 1;
+          sceneMovingRef.current = true;
+          if (speakingRef.current && sceneTurnRef.current) {
+            speakingRef.current = false;
+            cancelSpeech();
+            setAnswer("");
+            setStatus("listening");
+          }
+        }
+        return;
+      }
+
+      // Camera has settled on the new object — analyse it immediately.
+      if (sceneMovingRef.current && diff < SCENE_SETTLE_DIFF) {
+        sceneMovingRef.current = false;
+        if (!continuousRef.current) return;
+        if (busyRef.current || speakingRef.current || finalBufRef.current.trim()) return;
+        if (Date.now() - lastSceneTurnRef.current < SCENE_COOLDOWN_MS) return;
+        lastSceneTurnRef.current = Date.now();
+        void runTurnRef.current?.("watch");
+      }
+    }, WATCH_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [withCamera, active, sampleSignature]);
 
   /* ---------------- session start ---------------- */
 
@@ -590,7 +685,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         // Start talking straight away and keep going until told to stop.
         continuousRef.current = true;
         setContinuous(true);
-        scheduleAutoRef.current?.(700);
+        if (withCamera) {
+          // First look at whatever the camera is pointing at right now.
+          lastSceneTurnRef.current = Date.now();
+          window.setTimeout(() => {
+            if (activeRef.current && !busyRef.current) void runTurnRef.current?.("watch");
+          }, 700);
+        } else {
+          scheduleAutoRef.current?.(700);
+        }
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
         toast.error(
@@ -861,6 +964,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       </div>
 
       <canvas ref={canvasRef} className="hidden" />
+      <canvas ref={sampleCanvasRef} className="hidden" />
     </div>
   );
 }
