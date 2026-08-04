@@ -738,6 +738,8 @@ export type UsageForecast = {
   projectedMessages: number;
   projectedOverage: number;
   basePrice: number;
+  /** Monthly cost of the account's active advanced add-ons. */
+  addonsMonthly: number;
   /** Cheapest add-on that covers the projected overage. */
   overageAddonName: string;
   overageCost: number;
@@ -754,6 +756,8 @@ export async function usageForecast(input: {
   cycleStartIso: string | null;
   cycleDays: number;
   addons: Array<{ name: string; price: number; messages: number }>;
+  /** Recurring monthly total of active advanced add-ons (A/B, outreach, …). */
+  addonsMonthly?: number;
 }): Promise<UsageForecast> {
   const cycleStart = input.cycleStartIso
     ? new Date(input.cycleStartIso)
@@ -797,15 +801,19 @@ export async function usageForecast(input: {
     projectedMessages: projected,
     projectedOverage: overage,
     basePrice: input.tierPrice,
+    addonsMonthly: Math.round((input.addonsMonthly ?? 0) * 100) / 100,
     overageAddonName,
     overageCost,
-    projectedTotal: Math.round((input.tierPrice + overageCost) * 100) / 100,
+    projectedTotal:
+      Math.round((input.tierPrice + (input.addonsMonthly ?? 0) + overageCost) * 100) / 100,
     level,
     alert:
       level === "over"
         ? `On this trend you will use ${projected.toLocaleString()} messages — ${overage.toLocaleString()} over your plan. Adding ${overageAddonName || "an usage add-on"} keeps you covered for about $${overageCost.toFixed(2)}/mo.`
         : level === "approaching"
           ? `You are on track to use about ${Math.round(ratio * 100)}% of your included messages this cycle. No add-on needed yet.`
-          : "Your usage is comfortably inside your plan — no extra charges predicted.",
+          : (input.addonsMonthly ?? 0) > 0
+            ? `Your usage is comfortably inside your plan. Predicted bill: $${(input.tierPrice + (input.addonsMonthly ?? 0)).toFixed(2)} — plan plus $${(input.addonsMonthly ?? 0).toFixed(2)}/mo of active add-ons, with no overage.`
+            : "Your usage is comfortably inside your plan — no extra charges predicted.",
   };
 }

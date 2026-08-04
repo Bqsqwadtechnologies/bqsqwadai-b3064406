@@ -699,12 +699,17 @@ export const getAdvanced = createServerFn({ method: "POST" })
     const tier = pricing.tiers.find((t) => t.id === access.tierId) ?? null;
     const sub = await business.getSubscription(user.uid);
 
+    const catalog = await import("./business-catalog");
+    // §9 audit trail is bundled from Premium up and sold as an add-on below it.
+    const auditUnlocked =
+      user.isAdmin || catalog.featureUnlocked(access.tierId, "audit_explain", access.addons);
+
     const [profiles, resolution, handoffs, outreach, audit] = await Promise.all([
       intel.listProfiles(user.uid, 200),
       intel.resolutionSnapshot(user.uid),
       intel.listHandoffs(user.uid),
       intel.listOutreach(user.uid),
-      intel.listExplanations(user.uid, 200),
+      auditUnlocked ? intel.listExplanations(user.uid, 200) : Promise.resolve([]),
     ]);
 
     const forecast = await intel.usageForecast({
@@ -716,9 +721,31 @@ export const getAdvanced = createServerFn({ method: "POST" })
       addons: pricing.addons
         .filter((a) => a.group === "usage" && a.enabled)
         .map((a) => ({ name: a.name, price: a.price, messages: addonMessages(a.name) })),
+      addonsMonthly: access.addonMonthly,
     });
 
-    return { profiles, resolution, handoffs, outreach, audit, forecast };
+    const entitlements = catalog.DIFFERENTIATORS.map((feature) => ({
+      feature,
+      label: catalog.FEATURE_LABEL[feature],
+      state: user.isAdmin
+        ? ("included" as const)
+        : catalog.featureState(access.tierId, feature, access.addons),
+      price: catalog.featureAddon(feature)?.price ?? 0,
+      perUnit: catalog.featureAddon(feature)?.perUnit === true,
+      addonId: catalog.featureAddon(feature)?.id ?? null,
+    }));
+
+    return {
+      profiles,
+      resolution,
+      handoffs,
+      outreach,
+      audit,
+      forecast,
+      entitlements,
+      auditUnlocked,
+      addonMonthly: access.addonMonthly,
+    };
   });
 
 /** Cross-channel transcript for one unified customer profile. */
