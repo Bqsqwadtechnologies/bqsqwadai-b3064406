@@ -271,6 +271,98 @@ export function ChatWindow() {
     [files, isBusy, sendMessage],
   );
 
+  useEffect(() => {
+    submitRef.current = submit;
+  }, [submit]);
+
+  const stopDictation = useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (dictTimerRef.current) window.clearTimeout(dictTimerRef.current);
+    dictTimerRef.current = null;
+    dictSpokeRef.current = false;
+    setDictating(false);
+    if (!recognition) return;
+    recognition.onresult = null;
+    recognition.onend = null;
+    recognition.onerror = null;
+    try {
+      recognition.abort();
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => () => stopDictation(), [stopDictation]);
+
+  const startDictation = useCallback(() => {
+    if (recognitionRef.current) {
+      stopDictation();
+      return;
+    }
+    if (!speechSupported()) {
+      toast.error("Speech recognition is not supported in this browser.");
+      return;
+    }
+    const recognition = createRecognition();
+    if (!recognition) return;
+    recognitionRef.current = recognition;
+    dictBaseRef.current = input.trim();
+    dictSpokeRef.current = false;
+    setDictating(true);
+
+    const scheduleSend = () => {
+      if (dictTimerRef.current) window.clearTimeout(dictTimerRef.current);
+      dictTimerRef.current = window.setTimeout(() => {
+        dictTimerRef.current = null;
+        // Only real detected speech may be sent — silence alone never sends.
+        if (!dictSpokeRef.current) return;
+        const text = dictBaseRef.current.trim();
+        stopDictation();
+        if (text.length >= 2) submitRef.current?.(text);
+      }, 3000);
+    };
+
+    recognition.onresult = (event: any) => {
+      let interim = "";
+      let final = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) final += result[0].transcript;
+        else interim += result[0].transcript;
+      }
+      if (final.trim()) {
+        dictSpokeRef.current = true;
+        dictBaseRef.current = `${dictBaseRef.current} ${final.trim()}`.trim();
+      }
+      const draft = `${dictBaseRef.current} ${interim.trim()}`.trim();
+      // Speech-to-text only fills the input field; it never submits by itself.
+      setInput(draft);
+      if (final.trim() || interim.trim()) scheduleSend();
+    };
+    recognition.onerror = (event: any) => {
+      if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
+        toast.error("Microphone permission was blocked.");
+      }
+      stopDictation();
+    };
+    recognition.onend = () => {
+      // Keep the mic open until the user stops it or the 3s rule fires.
+      if (recognitionRef.current === recognition) {
+        try {
+          recognition.start();
+        } catch {
+          stopDictation();
+        }
+      }
+    };
+    try {
+      recognition.start();
+    } catch {
+      stopDictation();
+    }
+  }, [input, stopDictation]);
+
   const addFiles = useCallback((incoming: FileList | null) => {
     if (!incoming || incoming.length === 0) return;
     const accepted: File[] = [];
