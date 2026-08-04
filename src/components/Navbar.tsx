@@ -11,6 +11,7 @@ const links = [
   { to: "/chat", label: "AI Chat" },
   { to: "/camera", label: "Live Camera" },
   { to: "/voice", label: "Live Voice" },
+  { to: "/translator", label: "Translator" },
   { to: "/about", label: "About" },
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
