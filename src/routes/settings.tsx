@@ -13,6 +13,9 @@ import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { updateMyProfile } from "@/lib/account.functions";
 import { APP_VERSION } from "@/components/AppMenu";
+import { VoicePicker } from "@/components/voice/VoicePicker";
+import { DEFAULT_VOICE_ID, voiceById } from "@/lib/voices";
+import { readLocalVoice, writeLocalVoice } from "@/lib/voice-preference";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -55,11 +58,14 @@ function SettingsContent() {
   const [voice, setVoice] = useState(true);
   const [autoListen, setAutoListen] = useState(true);
   const [notifications, setNotifications] = useState(true);
+  const [voiceId, setVoiceId] = useState(DEFAULT_VOICE_ID);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setFullName(profile?.fullName ?? "");
     setMemory(profile?.memoryEnabled === true);
+    // The account voice wins; new accounts inherit whatever this device used.
+    setVoiceId(voiceById(profile?.voiceId)?.id ?? readLocalVoice());
   }, [profile]);
 
   useEffect(() => {
@@ -71,7 +77,18 @@ function SettingsContent() {
   const setLocal = (key: string, value: boolean) =>
     localStorage.setItem(key, value ? "on" : "off");
 
-  const save = async (patch: { fullName?: string; memoryEnabled?: boolean }) => {
+  /** Voice choice is stored on the profile so it follows the user everywhere. */
+  const chooseVoice = (next: string) => {
+    setVoiceId(next);
+    writeLocalVoice(next);
+    if (getFirebaseAuth().currentUser) void save({ voiceId: next });
+  };
+
+  const save = async (patch: {
+    fullName?: string;
+    memoryEnabled?: boolean;
+    voiceId?: string;
+  }) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     setSaving(true);
@@ -167,6 +184,22 @@ function SettingsContent() {
                 <Link to="/voice">Live voice</Link>
               </Button>
             </div>
+          </div>
+
+          <div className="panel space-y-4 p-6 lg:col-span-2">
+            <div>
+              <h2 className="text-sm font-semibold">AI voice</h2>
+              <p className="text-xs text-muted-foreground">
+                Pick the voice BQ Sqwad AI speaks with in Live Voice, Live Camera and the Audio
+                Translator. Every voice is included on every plan — free accounts too. Tap play to
+                hear a preview.
+              </p>
+            </div>
+            <VoicePicker value={voiceId} onChange={chooseVoice} lang="en" />
+            <p className="text-xs text-muted-foreground">
+              Speaking another language? Your chosen voice does its best in that language, and new
+              accounts start with the closest native-sounding voice automatically.
+            </p>
           </div>
 
           <div className="panel space-y-5 p-6">

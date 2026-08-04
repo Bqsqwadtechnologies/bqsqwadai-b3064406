@@ -10,6 +10,7 @@ import {
 import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functions";
+import { applyVoicePreference } from "@/lib/voice-preference";
 
 export type UserProfile = {
   uid: string;
@@ -27,6 +28,8 @@ export type UserProfile = {
   role?: string;
   credits?: number;
   memoryEnabled?: boolean;
+  /** Selected AI voice id (see src/lib/voices.ts). */
+  voiceId?: string;
   isAdmin?: boolean;
 };
 
@@ -86,6 +89,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return unsub;
   }, []);
+
+  // Keep the active AI voice in sync with the account (or the device default).
+  useEffect(() => {
+    applyVoicePreference(profile?.voiceId ?? null);
+  }, [profile?.voiceId]);
 
   const refreshProfile = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;

@@ -60,6 +60,9 @@ import {
 import { CHANNEL_LABEL, FEATURE_LABEL, type BusinessFeature } from "@/lib/business-catalog";
 import { BusinessAdvanced } from "@/components/business/BusinessAdvanced";
 import { BusinessAddonsPanel } from "@/components/business/BusinessAddonsPanel";
+import { BrandVoicePanel, type BrandVoice } from "@/components/business/BrandVoicePanel";
+import { VoiceSelect } from "@/components/voice/VoicePicker";
+import { setBrandVoiceAuth } from "@/lib/speech";
 
 type Workspace = Awaited<ReturnType<typeof getWorkspace>>;
 
@@ -73,6 +76,7 @@ const EMPTY_ASSISTANT = {
   language: "en",
   domains: "",
   enabled: true,
+  voiceId: "aurora",
 };
 
 function Locked({ feature }: { feature: BusinessFeature }) {
@@ -280,6 +284,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
                         .map((d) => d.trim())
                         .filter(Boolean),
                       enabled: form.enabled,
+                      voiceId: form.voiceId,
                     },
                   }),
                 "Assistant saved.",
@@ -554,6 +559,7 @@ function AssistantsTab(props: {
   const [chat, setChat] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [brandVoices, setBrandVoices] = useState<BrandVoice[]>([]);
 
   const send = async (text: string, voice = false) => {
     if (!text.trim() || !activeAssistant) return;
@@ -570,7 +576,17 @@ function AssistantsTab(props: {
         },
       });
       setChat((prev) => [...prev, { role: "assistant", text: result.reply }]);
-      if (voice) void speakText(result.reply);
+      if (voice) {
+        const selected = ws.assistants.find((a) => a.id === activeAssistant);
+        const voiceId = selected?.voiceId ?? form.voiceId;
+        // A cloned brand voice is owner-scoped, so the server needs the token.
+        if (voiceId.startsWith("custom:")) {
+          setBrandVoiceAuth({ idToken: await props.idToken(), assistantId: activeAssistant });
+        } else {
+          setBrandVoiceAuth(null);
+        }
+        void speakText(result.reply, { voiceId, lang: selected?.language ?? form.language });
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Assistant did not reply.");
     } finally {
@@ -626,6 +642,7 @@ function AssistantsTab(props: {
                   language: a.language,
                   domains: a.allowedDomains.join(", "),
                   enabled: a.enabled,
+                  voiceId: a.voiceId,
                 });
               }}
               className={`w-full rounded-xl border p-3 text-left transition ${
@@ -683,6 +700,19 @@ function AssistantsTab(props: {
             value={form.domains}
             onChange={(e) => setForm({ ...form, domains: e.target.value })}
           />
+          <VoiceSelect
+            value={form.voiceId}
+            onChange={(voiceId) => setForm({ ...form, voiceId })}
+            lang={form.language}
+            label="Voice this assistant speaks with"
+            extraOptions={brandVoices.map((v) => ({
+              id: `custom:${v.id}`,
+              name: v.name,
+              blurb: v.note,
+              disabled: v.status !== "ready" || !props.can("custom_voice"),
+            }))}
+            className="max-w-md"
+          />
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-2 text-sm">
               <Switch
@@ -709,6 +739,10 @@ function AssistantsTab(props: {
             </div>
           </div>
         </div>
+
+        {props.can("custom_voice") && (
+          <BrandVoicePanel idToken={props.idToken} onVoicesChange={setBrandVoices} />
+        )}
 
         <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
           <h3 className="flex items-center gap-2 text-sm font-semibold">

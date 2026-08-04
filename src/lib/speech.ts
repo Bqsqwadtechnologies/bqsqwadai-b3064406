@@ -1,3 +1,5 @@
+import { DEFAULT_VOICE_ID } from "./voices";
+
 /**
  * Browser speech helpers shared by the Live Camera and Live Voice assistants.
  * All APIs are guarded so SSR and unsupported browsers degrade gracefully.
@@ -34,18 +36,49 @@ export function speechSupported() {
   return Boolean((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
 }
 
-export function cancelSpeech() {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
+/* -------------------------------------------------------------------------- */
+/* Voice output — AI voices with on-device fallback                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The voice every feature speaks with. Set once from the signed-in profile (or
+ * the local preference before sign-in) so Live Voice, Live Camera and the
+ * translator all stay in sync without threading the id through every call.
+ */
+let activeVoiceId: string = DEFAULT_VOICE_ID;
+/** Optional business brand-voice context for `custom:` selections. */
+let brandVoiceAuth: { idToken: string; assistantId: string } | null = null;
+
+export function setPreferredVoice(voiceId: string | null | undefined) {
+  activeVoiceId = voiceId?.trim() || DEFAULT_VOICE_ID;
 }
 
-/** Speak text and resolve when playback finishes (or immediately if unsupported). */
-export function speakText(
-  text: string,
-  opts: { rate?: number; lang?: string } = {},
-): Promise<void> {
+export function getPreferredVoice(): string {
+  return activeVoiceId;
+}
+
+export function setBrandVoiceAuth(auth: { idToken: string; assistantId: string } | null) {
+  brandVoiceAuth = auth;
+}
+
+/** Set to false after the server reports no TTS engine, so we stop retrying. */
+let aiVoiceAvailable = true;
+let currentAudio: HTMLAudioElement | null = null;
+
+export function cancelSpeech() {
+  if (typeof window === "undefined") return;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.src = "";
+    currentAudio = null;
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+/** Legacy on-device voice — the fallback when AI voices are unavailable. */
+function speakOnDevice(text: string, opts: { rate?: number; lang?: string }): Promise<void> {
   return new Promise((resolve) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       resolve();
       return;
     }
@@ -65,6 +98,80 @@ export function speakText(
     // Safety net: some mobile browsers never fire onend.
     window.setTimeout(finish, Math.min(60_000, 2500 + text.length * 80));
   });
+}
+
+/** Fetch one AI-voiced utterance, or null when the server has no engine. */
+async function fetchVoiceClip(
+  text: string,
+  voiceId: string,
+  lang?: string,
+  signal?: AbortSignal,
+): Promise<Blob | null> {
+  const body: Record<string, unknown> = { text, voiceId, lang };
+  if (voiceId.startsWith("custom:") && brandVoiceAuth) {
+    body.idToken = brandVoiceAuth.idToken;
+    body.assistantId = brandVoiceAuth.assistantId;
+  }
+  const response = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  });
+  if (response.status === 503) {
+    aiVoiceAvailable = false;
+    return null;
+  }
+  if (!response.ok) return null;
+  return response.blob();
+}
+
+/**
+ * Speak text with the selected AI voice and resolve when playback finishes.
+ * Falls back to the device voice if the AI voice cannot be produced, so voice
+ * features keep working offline and on unsupported plans/browsers.
+ */
+export async function speakText(
+  text: string,
+  opts: { rate?: number; lang?: string; voiceId?: string | null } = {},
+): Promise<void> {
+  if (typeof window === "undefined" || !text.trim()) return;
+  cancelSpeech();
+
+  const voiceId = opts.voiceId?.trim() || activeVoiceId;
+  if (aiVoiceAvailable) {
+    try {
+      const clip = await fetchVoiceClip(text, voiceId, opts.lang);
+      if (clip && clip.size > 0) {
+        const url = URL.createObjectURL(clip);
+        const audio = new Audio(url);
+        audio.playbackRate = opts.rate ?? 1;
+        currentAudio = audio;
+        await new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            URL.revokeObjectURL(url);
+            if (currentAudio === audio) currentAudio = null;
+            resolve();
+          };
+          audio.onended = finish;
+          audio.onerror = finish;
+          void audio.play().catch(finish);
+        });
+        return;
+      }
+    } catch {
+      /* network/abort — fall through to the device voice */
+    }
+  }
+  await speakOnDevice(text, opts);
+}
+
+/** True when AI voices have not been ruled out by the server this session. */
+export function aiVoiceEnabled() {
+  return aiVoiceAvailable;
 }
 
 /**

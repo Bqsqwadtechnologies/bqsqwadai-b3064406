@@ -55,6 +55,11 @@ export type AssistantReply = {
   variant: "A" | "B";
   /** Transparent outcome recorded for this thread. */
   resolution: string;
+  /**
+   * Voice the assistant should be spoken with (catalogue id, or `custom:<id>`
+   * for the owner's cloned brand voice). Channels that play audio use this.
+   */
+  voiceId: string;
 };
 
 function originAllowed(assistant: Assistant, origin: string | null): boolean {
@@ -340,6 +345,7 @@ export async function replyAsAssistant(input: {
     handedOff,
     variant,
     resolution,
+    voiceId: assistant.voiceId,
   };
 }
 
