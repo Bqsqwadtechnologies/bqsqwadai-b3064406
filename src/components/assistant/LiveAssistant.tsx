@@ -121,6 +121,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const continuousRef = useRef(true);
   const autoTimerRef = useRef<number | null>(null);
   const lastAutoRef = useRef(0);
+  const scheduleAutoRef = useRef<((delay?: number) => void) | null>(null);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
