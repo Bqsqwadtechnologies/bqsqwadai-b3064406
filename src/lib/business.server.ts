@@ -22,6 +22,7 @@ import {
 import {
   CYCLE_DAYS,
   DEFAULT_BUSINESS_PRICING,
+  trialDaysFor,
   type BillingCycle,
   type BusinessCategory,
   type BusinessPricingConfig,
