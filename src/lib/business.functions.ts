@@ -290,7 +290,11 @@ export const getBusinessAddons = createServerFn({ method: "POST" })
     const user = await requireUser(data.idToken);
     const business = await import("./business.server");
     const catalog = await import("./business-catalog");
-    const access = await business.getAccess(user.uid);
+    const raw = await business.getAccess(user.uid);
+    // Administrator: every Business tier + add-on unlocked for testing.
+    const access = user.isAdmin
+      ? { ...raw, active: true, tierId: raw.tierId ?? "business_enterprise" }
+      : raw;
     const active = await business.listActiveAddons(user.uid);
 
     const items = catalog.FEATURE_ADDONS.map((addon) => ({
