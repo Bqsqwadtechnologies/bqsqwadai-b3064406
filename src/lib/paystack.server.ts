@@ -51,15 +51,20 @@ export const ALL_CHANNELS = [
   "google_pay",
 ] as const;
 
+/**
+ * Returns an explicit channel list ONLY when the administrator sets
+ * PAYSTACK_CHANNELS. Otherwise we send nothing and Paystack uses whatever
+ * channels are actually enabled on the account — forcing a channel that is not
+ * active is what produces "no active channels to process transactions".
+ */
 export function enabledChannels(): string[] {
   const raw = process.env["PAYSTACK_CHANNELS"];
-  if (!raw) return [...ALL_CHANNELS];
+  if (!raw) return [];
   const wanted = raw
     .split(",")
     .map((c) => c.trim().toLowerCase())
     .filter(Boolean);
-  const valid = wanted.filter((c) => (ALL_CHANNELS as readonly string[]).includes(c));
-  return valid.length ? valid : [...ALL_CHANNELS];
+  return wanted.filter((c) => (ALL_CHANNELS as readonly string[]).includes(c));
 }
 
 /** Paystack charges in the currency's smallest unit (kobo / cents). */
@@ -103,6 +108,7 @@ export async function initializeTransaction(input: {
   callbackUrl: string;
   metadata: Record<string, unknown>;
 }): Promise<InitializeResult> {
+  const channels = enabledChannels();
   return call<InitializeResult>("/transaction/initialize", {
     method: "POST",
     body: JSON.stringify({
@@ -112,7 +118,7 @@ export async function initializeTransaction(input: {
       reference: input.reference,
       callback_url: input.callbackUrl,
       metadata: input.metadata,
-      channels: enabledChannels(),
+      ...(channels.length ? { channels } : {}),
     }),
   });
 }
