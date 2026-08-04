@@ -234,14 +234,14 @@ export async function premiumCatalog(country: string | null): Promise<PremiumPla
   const business = await import("./business.server");
   const pricing = await business.getBusinessPricing();
   const businessPlans: PremiumPlan[] = pricing.tiers
-    .filter((tier) => tier.enabled && tier.monthly > 0)
+    .filter((tier) => tier.enabled && tier.monthly > 0 && tier.custom !== true)
     .map((tier) => ({
       module: "business" as const,
       id: tier.id,
       name: tier.name,
       tagline: tier.tagline ?? "AI assistants for your company",
-      features: tier.features ?? [],
-      highlight: tier.highlight === true,
+      features: tier.highlights?.length ? tier.highlights : (tier.features ?? []),
+      highlight: tier.popular === true,
       prices: { monthly: tier.monthly, yearly: tier.yearly },
       currency: pricing.currency,
     }));
