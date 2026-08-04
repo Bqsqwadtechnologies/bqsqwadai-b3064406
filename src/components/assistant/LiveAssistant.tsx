@@ -238,20 +238,33 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (result.isFinal) final += result[0].transcript;
         else interim += result[0].transcript;
       }
-      if (!gateRef.current) setTranscript(interim.trim());
       const spoken = final.trim();
       // Barge-in: the user talking over the AI stops it immediately.
-      if (spoken && speakingRef.current) {
+      if ((spoken || interim.trim()) && speakingRef.current) {
         speakingRef.current = false;
         cancelSpeech();
-        pendingRef.current = spoken;
-        setTranscript("");
-        return;
       }
-      if (spoken && !gateRef.current && !busyRef.current) {
+      if (interim.trim()) setTranscript((finalBufRef.current + " " + interim).trim());
+      if (!spoken) return;
+
+      // Buffer every final fragment, then submit once the user pauses, so
+      // nothing spoken is skipped mid-sentence.
+      finalBufRef.current = `${finalBufRef.current} ${spoken}`.trim();
+      setTranscript(finalBufRef.current);
+      if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
+      submitTimerRef.current = window.setTimeout(() => {
+        submitTimerRef.current = null;
+        const text = finalBufRef.current.trim();
+        finalBufRef.current = "";
+        if (!text || !activeRef.current) return;
         setTranscript("");
-        void runTurn("ask", spoken);
-      }
+        if (busyRef.current) {
+          // Queue instead of dropping it while the AI is still answering.
+          pendingRef.current = `${pendingRef.current ? `${pendingRef.current} ` : ""}${text}`;
+          return;
+        }
+        void runTurnRef.current?.("ask", text);
+      }, 900);
     };
     recognition.onerror = (event: any) => {
       if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
@@ -262,8 +275,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     recognition.onend = () => {
       recognitionRef.current = null;
       // Auto-restart so the conversation keeps going until the user ends it.
-      if (activeRef.current && micOn && !gateRef.current) {
-        window.setTimeout(() => startRecognition(), 250);
+      if (activeRef.current && micOn) {
+        window.setTimeout(() => startRecognition(), 150);
       }
     };
     try {
