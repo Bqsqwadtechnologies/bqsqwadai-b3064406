@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { RequireAuth } from "@/components/RequireAuth";
+import { CurrencySelect } from "@/components/credits/CurrencySelect";
+import { convertMoney, formatMoney, isCurrency, type RateTable } from "@/lib/currency";
 import { PaymentMethods, type PaymentChannel } from "@/components/credits/PaymentMethods";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,6 +96,9 @@ function CreditStore() {
   const [channels, setChannels] = useState<string[]>([]);
   const [channel, setChannel] = useState<PaymentChannel | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [currencies, setCurrencies] = useState<string[]>([]);
+  const [rates, setRates] = useState<RateTable>({});
+  const [currency, setCurrency] = useState<string>("");
 
   const load = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -117,6 +122,15 @@ function CreditStore() {
       .then((s) => {
         setPaymentsReady(s.ready);
         setChannels(s.channels ?? []);
+        setCurrencies(s.currencies ?? []);
+        setRates(s.rates ?? {});
+        const saved =
+          typeof window !== "undefined" ? window.localStorage.getItem("bq-currency") : null;
+        const preferred =
+          saved && isCurrency(saved) && (s.currencies ?? []).includes(saved)
+            ? saved
+            : s.detectedCurrency;
+        setCurrency(preferred);
       })
       .catch(() => setPaymentsReady(false));
   }, []);
@@ -171,10 +185,13 @@ function CreditStore() {
           promoCode: promo.trim() || undefined,
           origin: window.location.origin,
           autoRenew: kind === "subscription",
+          ...(currency ? { currency } : {}),
           ...(channel ? { channel } : {}),
         },
       });
-      toast.success(`Redirecting to secure checkout · ${formatPrice(result.amount, result.currency)}`);
+      toast.success(
+        `Redirecting to secure checkout · ${formatMoney(result.amount, result.currency)}`,
+      );
       window.location.href = result.checkoutUrl;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start that purchase.");
@@ -200,7 +217,16 @@ function CreditStore() {
   if (!state) return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
 
   const { balance, pricing, daily, transactions, purchases } = state;
-  const currency = pricing.currency;
+  const base = pricing.currency;
+  const display = currency || base;
+  /** Catalogue price shown in the buyer's chosen currency. */
+  const price = (value: number) =>
+    formatMoney(convertMoney(value, base, display, rates), display);
+
+  const pickCurrency = (code: string) => {
+    setCurrency(code);
+    if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
+  };
 
   return (
     <div className="space-y-8">
@@ -244,6 +270,13 @@ function CreditStore() {
         </div>
       )}
 
+      <CurrencySelect
+        value={display}
+        options={currencies}
+        onChange={pickCurrency}
+        className="panel p-3"
+      />
+
       <Tabs defaultValue="onetime">
         <TabsList className="flex-wrap">
           <TabsTrigger value="onetime">One-time credits</TabsTrigger>
@@ -268,7 +301,7 @@ function CreditStore() {
                   {p.bonus > 0 && (
                     <p className="text-xs text-neon">+ {p.bonus.toLocaleString()} bonus credits</p>
                   )}
-                  <p className="text-lg font-semibold">{formatPrice(p.price, currency)}</p>
+                  <p className="text-lg font-semibold">{price(p.price)}</p>
                   <p className="text-xs text-muted-foreground">
                     {p.validityDays && p.validityDays > 0
                       ? `Credits valid for ${validityLabel(p.validityDays).toLowerCase()}.`
@@ -282,7 +315,7 @@ function CreditStore() {
                     onClick={() => void buy("package", p.id)}
                   >
                     {buying === p.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                    Buy Credits · {formatPrice(p.price, currency)}
+                    Buy Credits · {price(p.price)}
                   </Button>
                 </div>
               ))}
@@ -337,7 +370,7 @@ function CreditStore() {
                   <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
                 </p>
                 <p className="text-lg font-semibold">
-                  {formatPrice(s.price, currency)}
+                  {price(s.price)}
                   <span className="ml-1 text-xs font-normal text-muted-foreground">
                     {PERIOD_SHORT[s.period]}
                   </span>
