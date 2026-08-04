@@ -15,7 +15,12 @@ export function AnnouncementBanner() {
   const [dismissed, setDismissed] = useState<string[]>([]);
 
   useEffect(() => {
-    setDismissed(JSON.parse(localStorage.getItem("bq_dismissed_announcements") ?? "[]"));
+    try {
+      const raw = JSON.parse(localStorage.getItem("bq_dismissed_announcements") ?? "[]");
+      if (Array.isArray(raw)) setDismissed(raw.filter((id): id is string => typeof id === "string"));
+    } catch {
+      localStorage.removeItem("bq_dismissed_announcements");
+    }
     void listActiveAnnouncements()
       .then((res) => setItems(res.announcements as Announcement[]))
       .catch(() => undefined);
