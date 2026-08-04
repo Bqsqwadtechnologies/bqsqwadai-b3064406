@@ -1,0 +1,647 @@
+/**
+ * Business AI Control Panel server functions.
+ *
+ * Every handler verifies the Firebase ID token, re-checks the subscription
+ * against Firestore and enforces the tier's feature list + plan limits before
+ * doing anything. Channel credentials are encrypted server-side and never
+ * returned to the browser.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const token = z.string().min(20);
+const tokenInput = z.object({ idToken: token });
+
+async function ctx(idToken: string, route: string) {
+  const admin = await import("./firebase-admin.server");
+  const business = await import("./business.server");
+  const workspace = await import("./business-workspace.server");
+  let ip: string | null = null;
+  try {
+    const { getRequestIP } = await import("@tanstack/react-start/server");
+    ip = getRequestIP({ xForwardedFor: true }) ?? null;
+  } catch {
+    ip = null;
+  }
+  const user = await admin.verifyIdToken(idToken);
+  const access = await business.requireBusinessAccess(user, route, ip);
+  return { user, access, business, workspace, ip };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Workspace snapshot                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const getWorkspace = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const { user, access, workspace, business } = await ctx(data.idToken, "/business/workspace");
+    const pricing = await business.getBusinessPricing();
+    const tier = pricing.tiers.find((t) => t.id === access.tierId) ?? null;
+    const periodStart = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+    const [
+      assistants,
+      channels,
+      conversations,
+      knowledge,
+      leads,
+      bookings,
+      workflows,
+      team,
+      crm,
+      documents,
+      analytics,
+    ] = await Promise.all([
+      workspace.listAssistants(user.uid),
+      workspace.listChannels(user.uid),
+      workspace.listConversations(user.uid, 100),
+      workspace.listKnowledge(user.uid),
+      workspace.listCapturedLeads(user.uid),
+      workspace.listBookings(user.uid),
+      workspace.listWorkflows(user.uid),
+      workspace.listTeam(user.uid),
+      workspace.getCrmConfig(user.uid),
+      workspace.listDocumentAnalyses(user.uid),
+      workspace.workspaceAnalytics(user.uid, periodStart),
+    ]);
+
+    const { TIER_FEATURES } = await import("./business-catalog");
+    const features = user.isAdmin
+      ? (TIER_FEATURES["business_premium"] ?? [])
+      : (TIER_FEATURES[access.tierId ?? ""] ?? []);
+
+    return {
+      access,
+      isAdmin: user.isAdmin,
+      tier,
+      features,
+      assistants,
+      channels,
+      conversations,
+      knowledge,
+      leads,
+      bookings,
+      workflows,
+      team,
+      crm,
+      documents,
+      analytics,
+    };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Assistants                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export const upsertAssistant = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        id: z.string().trim().max(120).optional(),
+        name: z.string().trim().min(2).max(80),
+        department: z.string().trim().max(80).optional(),
+        persona: z.string().trim().max(4000),
+        greeting: z.string().trim().min(2).max(400),
+        language: z.string().trim().min(2).max(10).default("en"),
+        allowedDomains: z.array(z.string().trim().max(120)).max(20).default([]),
+        enabled: z.boolean().default(true),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, business, ip } = await ctx(
+      data.idToken,
+      "/business/assistants",
+    );
+    await workspace.requireFeature(user, access, "assistants", "/business/assistants", ip);
+
+    if (!data.id) {
+      const pricing = await business.getBusinessPricing();
+      const limit = pricing.tiers.find((t) => t.id === access.tierId)?.limits.assistants ?? 1;
+      const existing = await workspace.listAssistants(user.uid);
+      if (!user.isAdmin && limit >= 0 && existing.length >= limit) {
+        throw new Error(
+          `Your plan includes ${limit} assistant${limit === 1 ? "" : "s"}. Upgrade or add an assistant add-on.`,
+        );
+      }
+    }
+    if (data.department) {
+      await workspace.requireFeature(user, access, "departments", "/business/assistants", ip);
+    }
+
+    const assistant = await workspace.saveAssistant(
+      user.uid,
+      {
+        ...(data.id ? { id: data.id } : {}),
+        name: data.name,
+        department: data.department ?? "",
+        persona: data.persona,
+        greeting: data.greeting,
+        language: data.language,
+        allowedDomains: data.allowedDomains,
+        enabled: data.enabled,
+      },
+      user,
+    );
+    return { assistant, assistants: await workspace.listAssistants(user.uid) };
+  });
+
+export const removeAssistant = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/assistants/delete");
+    await workspace.deleteAssistant(data.id, user);
+    return { assistants: await workspace.listAssistants(user.uid) };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Knowledge training                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const uploadKnowledge = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        assistantId: z.string().trim().min(1).max(120),
+        title: z.string().trim().min(2).max(200),
+        kind: z.enum(["faq", "file", "url", "text"]),
+        content: z.string().trim().min(2).max(400_000),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/knowledge");
+    await workspace.requireFeature(user, access, "knowledge", "/business/knowledge", ip);
+
+    let content = data.content;
+    if (data.kind === "url") {
+      const url = z.string().url().parse(data.content);
+      const res = await fetch(url, { headers: { "user-agent": "BQSqwadAI-Trainer/1.0" } });
+      if (!res.ok) throw new Error("Could not read that website page.");
+      const html = await res.text();
+      content = html
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 60_000);
+      if (content.length < 40) throw new Error("That page had no readable text.");
+    }
+
+    await workspace.addKnowledge(
+      user.uid,
+      { assistantId: data.assistantId, title: data.title, kind: data.kind, content },
+      user,
+    );
+    return { knowledge: await workspace.listKnowledge(user.uid) };
+  });
+
+export const removeKnowledge = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/knowledge/delete");
+    await workspace.deleteKnowledge(data.id, user);
+    return { knowledge: await workspace.listKnowledge(user.uid) };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Channels                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export const connectTelegram = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        assistantId: z.string().trim().min(1).max(120),
+        botToken: z.string().trim().min(20).max(200),
+        origin: z.string().trim().url().max(300),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/channels/telegram");
+    await workspace.requireFeature(user, access, "channel_telegram", "/business/channels", ip);
+
+    const me = await fetch(`https://api.telegram.org/bot${data.botToken}/getMe`).then((r) =>
+      r.json() as Promise<{ ok: boolean; result?: { id: number; username?: string } }>,
+    );
+    if (!me.ok || !me.result) throw new Error("Telegram rejected that bot token.");
+
+    const channel = await workspace.saveChannel(user.uid, {
+      assistantId: data.assistantId,
+      kind: "telegram",
+      token: data.botToken,
+      externalId: String(me.result.id),
+      label: me.result.username ? `@${me.result.username}` : "Telegram bot",
+      status: "pending",
+    });
+
+    const hook = `${new URL(data.origin).origin}/api/public/telegram?c=${channel.id}`;
+    const set = await fetch(`https://api.telegram.org/bot${data.botToken}/setWebhook`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: hook,
+        secret_token: channel.verifyToken,
+        allowed_updates: ["message"],
+      }),
+    }).then((r) => r.json() as Promise<{ ok: boolean; description?: string }>);
+
+    const saved = await workspace.saveChannel(user.uid, {
+      assistantId: data.assistantId,
+      kind: "telegram",
+      token: data.botToken,
+      externalId: String(me.result.id),
+      label: me.result.username ? `@${me.result.username}` : "Telegram bot",
+      status: set.ok ? "connected" : "error",
+      ...(set.ok ? {} : { lastError: set.description ?? "setWebhook failed" }),
+      ...(channel.verifyToken ? { verifyToken: channel.verifyToken } : {}),
+    });
+    if (!set.ok) throw new Error(set.description ?? "Telegram refused the webhook.");
+    return { channel: saved, channels: await workspace.listChannels(user.uid), webhook: hook };
+  });
+
+export const connectMetaChannel = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        assistantId: z.string().trim().min(1).max(120),
+        kind: z.enum(["whatsapp", "messenger", "instagram"]),
+        accessToken: z.string().trim().min(20).max(500),
+        /** WhatsApp phone number id, Facebook page id or Instagram account id. */
+        externalId: z.string().trim().min(3).max(80),
+        origin: z.string().trim().url().max(300),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/channels/meta");
+    const feature =
+      data.kind === "whatsapp"
+        ? "channel_whatsapp"
+        : data.kind === "instagram"
+          ? "channel_instagram"
+          : "channel_messenger";
+    await workspace.requireFeature(user, access, feature, "/business/channels", ip);
+
+    // Real credential validation against the Graph API before we store anything.
+    const probe = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(data.externalId)}?access_token=${encodeURIComponent(data.accessToken)}`,
+    );
+    if (!probe.ok) {
+      const body = (await probe.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new Error(body?.error?.message ?? "Meta rejected those credentials.");
+    }
+    const info = (await probe.json()) as { name?: string; username?: string };
+
+    const channel = await workspace.saveChannel(user.uid, {
+      assistantId: data.assistantId,
+      kind: data.kind,
+      token: data.accessToken,
+      externalId: data.externalId,
+      label: info.name ?? info.username ?? data.kind,
+      status: "connected",
+    });
+    return {
+      channel,
+      channels: await workspace.listChannels(user.uid),
+      webhook: `${new URL(data.origin).origin}/api/public/meta`,
+      verifyToken: channel.verifyToken,
+    };
+  });
+
+export const disconnectChannel = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/channels/delete");
+    await workspace.deleteChannel(data.id, user);
+    return { channels: await workspace.listChannels(user.uid) };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Inbox                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export const readConversation = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/inbox");
+    await workspace.requireFeature(user, access, "inbox", "/business/inbox", ip);
+    return { messages: await workspace.listMessages(user.uid, data.id) };
+  });
+
+export const resolveConversation = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: token, id: z.string().trim().min(1).max(120), resolved: z.boolean() })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/inbox/resolve");
+    await workspace.setConversationResolved(data.id, data.resolved, user);
+    return { conversations: await workspace.listConversations(user.uid, 100) };
+  });
+
+/** Owner-side test chat — exercises exactly the same runtime as the live widget. */
+export const testAssistant = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        assistantId: z.string().trim().min(1).max(120),
+        message: z.string().trim().min(1).max(4000),
+        voice: z.boolean().optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/test");
+    if (data.voice) {
+      await workspace.requireFeature(user, access, "voice", "/business/voice", ip);
+    }
+    const assistant = await workspace.getAssistantById(data.assistantId);
+    if (!assistant || (assistant.ownerUid !== user.uid && !user.isAdmin)) {
+      throw new Error("Assistant not found.");
+    }
+    const { replyAsAssistant } = await import("./business-assistant.server");
+    const result = await replyAsAssistant({
+      assistant,
+      channel: "widget",
+      contactId: `owner_test_${user.uid}`,
+      contactName: data.voice ? "Voice test" : "Owner test",
+      message: data.message,
+      origin: null,
+    });
+    return result;
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Leads, bookings, CRM                                                        */
+/* -------------------------------------------------------------------------- */
+
+export const captureLead = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        assistantId: z.string().trim().min(1).max(120),
+        name: z.string().trim().min(2).max(120),
+        email: z.string().trim().email().max(200),
+        phone: z.string().trim().max(40).optional(),
+        note: z.string().trim().max(2000).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/leads");
+    await workspace.requireFeature(user, access, "leads", "/business/leads", ip);
+    await workspace.createCapturedLead({
+      ownerUid: user.uid,
+      assistantId: data.assistantId,
+      name: data.name,
+      email: data.email,
+      ...(data.phone ? { phone: data.phone } : {}),
+      ...(data.note ? { note: data.note } : {}),
+      source: "manual",
+    });
+    return { leads: await workspace.listCapturedLeads(user.uid) };
+  });
+
+export const bookAppointment = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        assistantId: z.string().trim().min(1).max(120),
+        name: z.string().trim().min(2).max(120),
+        email: z.string().trim().email().max(200),
+        startsAt: z.string().trim().min(8).max(40),
+        note: z.string().trim().max(1000).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/bookings");
+    await workspace.requireFeature(user, access, "booking", "/business/bookings", ip);
+    await workspace.createBooking({
+      ownerUid: user.uid,
+      assistantId: data.assistantId,
+      name: data.name,
+      email: data.email,
+      startsAt: new Date(data.startsAt).toISOString(),
+      ...(data.note ? { note: data.note } : {}),
+    });
+    return { bookings: await workspace.listBookings(user.uid) };
+  });
+
+export const updateBooking = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        id: z.string().trim().min(1).max(120),
+        status: z.enum(["booked", "cancelled", "done"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/bookings/update");
+    await workspace.setBookingStatus(data.id, data.status, user);
+    return { bookings: await workspace.listBookings(user.uid) };
+  });
+
+export const saveCrm = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        provider: z.enum(["hubspot", "webhook", "none"]),
+        apiKey: z.string().trim().max(400).optional(),
+        endpoint: z.string().trim().max(400).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/crm");
+    await workspace.requireFeature(user, access, "crm", "/business/crm", ip);
+    if (data.provider === "webhook" && data.endpoint) z.string().url().parse(data.endpoint);
+    const crm = await workspace.saveCrmConfig(user.uid, {
+      provider: data.provider,
+      ...(data.apiKey ? { token: data.apiKey } : {}),
+      ...(data.endpoint ? { endpoint: data.endpoint } : {}),
+    });
+    return { crm };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Workflows                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export const upsertWorkflow = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        id: z.string().trim().max(120).optional(),
+        assistantId: z.string().trim().min(1).max(120),
+        name: z.string().trim().min(2).max(120),
+        trigger: z.enum(["keyword", "conversation_start", "lead_captured"]),
+        keyword: z.string().trim().max(120).default(""),
+        action: z.enum(["webhook", "capture_lead", "create_booking", "notify"]),
+        endpoint: z.string().trim().max(400).default(""),
+        enabled: z.boolean().default(true),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/workflows");
+    await workspace.requireFeature(user, access, "workflows", "/business/workflows", ip);
+    if (data.endpoint) z.string().url().parse(data.endpoint);
+    await workspace.saveWorkflow(user.uid, {
+      ...(data.id ? { id: data.id } : {}),
+      assistantId: data.assistantId,
+      name: data.name,
+      trigger: data.trigger,
+      keyword: data.keyword,
+      action: data.action,
+      endpoint: data.endpoint,
+      enabled: data.enabled,
+    });
+    return { workflows: await workspace.listWorkflows(user.uid) };
+  });
+
+export const removeWorkflow = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/workflows/delete");
+    await workspace.deleteWorkflow(data.id, user);
+    return { workflows: await workspace.listWorkflows(user.uid) };
+  });
+
+export const runWorkflowTest = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        assistantId: z.string().trim().min(1).max(120),
+        text: z.string().trim().min(1).max(2000),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/workflows/test");
+    await workspace.requireFeature(user, access, "workflows", "/business/workflows", ip);
+    const fired = await workspace.runWorkflows({
+      ownerUid: user.uid,
+      assistantId: data.assistantId,
+      tierId: user.isAdmin ? "business_premium" : access.tierId,
+      event: "keyword",
+      text: data.text,
+      contactName: "Workflow test",
+      contactId: `test_${user.uid}`,
+      conversationId: "",
+    });
+    return { fired, workflows: await workspace.listWorkflows(user.uid) };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Document analysis                                                           */
+/* -------------------------------------------------------------------------- */
+
+export const analyseDocument = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        name: z.string().trim().min(1).max(200),
+        text: z.string().trim().min(20).max(200_000),
+        question: z.string().trim().max(600).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/documents");
+    await workspace.requireFeature(user, access, "documents", "/business/documents", ip);
+    const { generateText } = await import("ai");
+    const { resolveChatModel } = await import("./ai-gateway.server");
+    const resolved = resolveChatModel();
+    if (!resolved) throw new Error("AI is not configured.");
+    const { text } = await generateText({
+      model: resolved.model,
+      system:
+        "You are a business document analyst. Produce: 1) a 3-line executive summary, 2) key figures and dates, 3) obligations or risks, 4) recommended next actions. Be specific and cite exact wording where relevant.",
+      prompt: `Document: ${data.name}\n${data.question ? `Question: ${data.question}\n` : ""}\n---\n${data.text.slice(0, 120_000)}`,
+    });
+    const analysis = text.trim();
+    await workspace.saveDocumentAnalysis({
+      ownerUid: user.uid,
+      name: data.name,
+      summary: analysis.split("\n").filter(Boolean).slice(0, 2).join(" "),
+      analysis,
+    });
+    return { analysis, documents: await workspace.listDocumentAnalyses(user.uid) };
+  });
+
+export const readDocument = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/documents/read");
+    return { analysis: await workspace.readDocumentAnalysis(data.id, user) };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Team seats                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export const inviteTeamMember = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        email: z.string().trim().email().max(200),
+        role: z.enum(["manager", "agent", "viewer"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, business, ip } = await ctx(data.idToken, "/business/team");
+    if (data.role !== "agent") {
+      await workspace.requireFeature(user, access, "team_permissions", "/business/team", ip);
+    }
+    const pricing = await business.getBusinessPricing();
+    const limit = pricing.tiers.find((t) => t.id === access.tierId)?.limits.teamMembers ?? 1;
+    const team = await workspace.listTeam(user.uid);
+    if (!user.isAdmin && limit >= 0 && team.length + 1 >= limit + 1) {
+      throw new Error(`Your plan includes ${limit} seats. Add an extra-user add-on to invite more.`);
+    }
+    await workspace.addTeamMember(user.uid, { email: data.email, role: data.role });
+    return { team: await workspace.listTeam(user.uid) };
+  });
+
+export const removeTeamMemberFn = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, workspace } = await ctx(data.idToken, "/business/team/remove");
+    await workspace.removeTeamMember(data.id, user);
+    return { team: await workspace.listTeam(user.uid) };
+  });
