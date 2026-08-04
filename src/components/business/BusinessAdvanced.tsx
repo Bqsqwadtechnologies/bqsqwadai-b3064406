@@ -108,16 +108,16 @@ function Locked({ feature }: { feature: BusinessFeature }) {
 const select =
   "w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary";
 
-export function BusinessAdvanced({
+export function BusinessAdvanced<T extends AssistantLike>({
   assistants,
   can,
   idToken,
   onAssistantsChanged,
 }: {
-  assistants: AssistantLike[];
+  assistants: T[];
   can: (f: BusinessFeature) => boolean;
   idToken: () => Promise<string>;
-  onAssistantsChanged: (next: AssistantLike[]) => void;
+  onAssistantsChanged: (next: T[]) => void;
 }) {
   const [data, setData] = useState<Advanced | null>(null);
   const [loading, setLoading] = useState(true);
@@ -218,7 +218,7 @@ export function BusinessAdvanced({
         }),
       "Advanced settings saved.",
     );
-    if (result) onAssistantsChanged(result.assistants as AssistantLike[]);
+    if (result) onAssistantsChanged(result.assistants as unknown as T[]);
   };
 
   if (loading || !data) {
