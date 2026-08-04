@@ -33,7 +33,7 @@ import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { applyVoicePreference, writeLocalVoice } from "@/lib/voice-preference";
 import { DEFAULT_VOICE_ID } from "@/lib/voices";
 
-type Mode = "describe" | "read" | "identify" | "navigate" | "ask";
+type Mode = "describe" | "watch" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
 
 const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
@@ -80,6 +80,14 @@ const VAD_WHILE_SPEAKING = 0.24;
 const USER_VOICE_TTL_MS = 900;
 /** Echo tail after the AI stops speaking — transcripts here are ignored. */
 const ECHO_TAIL_MS = 450;
+/** How often the live frame is sampled to detect a new object (ms). */
+const WATCH_INTERVAL_MS = 300;
+/** Mean pixel change (0..1) that counts as "the camera moved to something new". */
+const SCENE_CHANGE_DIFF = 0.1;
+/** Frame must settle below this before the new object is analysed. */
+const SCENE_SETTLE_DIFF = 0.045;
+/** Minimum gap between two automatic scene analyses (ms). */
+const SCENE_COOLDOWN_MS = 1200;
 
 function matchesCommand(text: string, words: string[]) {
   const clean = text.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
@@ -109,6 +117,18 @@ const STATUS_COLOR: Record<Status, string> = {
 export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sampleCanvasRef = useRef<HTMLCanvasElement>(null);
+  // Real-time scene tracking: the last low-res frame signature, plus the state
+  // machine that fires a fresh analysis as soon as the camera lands on a new
+  // object and settles.
+  const signatureRef = useRef<Float32Array | null>(null);
+  const sceneMovingRef = useRef(false);
+  const lastSceneTurnRef = useRef(0);
+  // Bumped on every scene change so in-flight replies about the old object are
+  // discarded instead of being spoken after the camera has moved on.
+  const sceneSeqRef = useRef(0);
+  // True while the AI is speaking about the scene (not answering a question).
+  const sceneTurnRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<string | null>(null);
   const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null);
