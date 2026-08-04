@@ -21,7 +21,9 @@ async function handle(request: Request): Promise<Response> {
 
   const provided =
     request.headers.get("x-cron-secret") ??
-    (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "") ||
+    // Fallback for URL-only schedulers that cannot send custom headers.
+    (new URL(request.url).searchParams.get("key") ?? "");
   if (!provided || !timingSafeEqual(provided, secret)) {
     return new Response("Unauthorized", { status: 401 });
   }
