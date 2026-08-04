@@ -1,0 +1,315 @@
+/**
+ * Subscription & Pricing page for the premium modules.
+ *
+ * Business Plan and BQ Sqwad Learning are premium-only: every gate in the app
+ * sends unsubscribed users here. Choosing a plan starts a 3-day free trial that
+ * requires a verified payment method first, or an immediate paid subscription.
+ * Auto-renewal is always on and is managed from Settings.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Briefcase, Check, GraduationCap, Loader2, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Layout, PageHeader } from "@/components/Layout";
+import { Section } from "@/components/sections/Section";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/lib/auth-context";
+import { getFirebaseAuth } from "@/lib/firebase";
+import {
+  confirmPremiumCheckout,
+  getPremiumCatalog,
+  startPremiumCheckout,
+} from "@/lib/billing.functions";
+
+export const Route = createFileRoute("/subscribe")({
+  head: () => ({
+    meta: [
+      { title: "Subscription & Pricing — BQ Sqwad AI Premium" },
+      {
+        name: "description",
+        content:
+          "Subscribe to BQ Sqwad AI premium modules: the Business Plan for company AI assistants and BQ Sqwad Learning for AI teachers. 3-day free trial with a verified payment method.",
+      },
+      { property: "og:title", content: "Subscription & Pricing — BQ Sqwad AI Premium" },
+      {
+        property: "og:description",
+        content:
+          "Business and Education are premium modules. Compare plans, billing frequency and features, then start a 3-day trial.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: SubscribePage,
+});
+
+type Catalog = Awaited<ReturnType<typeof getPremiumCatalog>>;
+type Plan = Catalog["plans"][number];
+type Cycle = "monthly" | "termly" | "yearly";
+
+const CYCLE_LABEL: Record<Cycle, string> = {
+  monthly: "Monthly",
+  termly: "Per term",
+  yearly: "Yearly",
+};
+
+const money = (value: number, currency: string) =>
+  `${currency === "USD" ? "$" : `${currency} `}${value.toFixed(2)}`;
+
+function SubscribePage() {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const [data, setData] = useState<Catalog | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [cycle, setCycle] = useState<Cycle>("monthly");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      const idToken = current ? await current.getIdToken() : undefined;
+      setData(await getPremiumCatalog({ data: idToken ? { idToken } : {} }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load plans.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authLoading) return;
+    void load();
+  }, [authLoading, load, user?.uid]);
+
+  // Return leg from Paystack: verify on the server before anything unlocks.
+  useEffect(() => {
+    if (authLoading || !user) return;
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference") ?? params.get("trxref");
+    if (!reference) return;
+    void (async () => {
+      try {
+        const current = getFirebaseAuth().currentUser;
+        if (!current) return;
+        const result = await confirmPremiumCheckout({
+          data: { idToken: await current.getIdToken(), reference },
+        });
+        if (result.status === "completed") {
+          toast.success(
+            result.trial
+              ? "Payment method verified — your 3-day free trial is active."
+              : "Payment confirmed — your subscription is active.",
+          );
+          await navigate({ to: result.module === "business" ? "/business" : "/learning" });
+          return;
+        }
+        toast.error("That payment did not complete. No access was granted.");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not verify that payment.");
+      } finally {
+        void navigate({ to: "/subscribe", replace: true });
+      }
+    })();
+  }, [authLoading, user, navigate]);
+
+  const checkout = async (plan: Plan, trial: boolean) => {
+    if (!user) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    const key = `${plan.module}:${plan.id}:${trial ? "t" : "p"}`;
+    setBusy(key);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      const result = await startPremiumCheckout({
+        data: {
+          idToken: await current.getIdToken(),
+          module: plan.module,
+          planId: plan.id,
+          cycle: plan.prices[cycle] ? cycle : "monthly",
+          trial,
+          origin: window.location.origin,
+        },
+      });
+      window.location.href = result.checkoutUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start checkout.");
+      setBusy(null);
+    }
+  };
+
+  const groups = useMemo(() => {
+    const plans = data?.plans ?? [];
+    return [
+      {
+        module: "business" as const,
+        title: "Business Plan",
+        blurb:
+          "AI assistants trained on your company knowledge, deployed to your website, WhatsApp, Instagram, Messenger and Telegram.",
+        icon: Briefcase,
+        cycles: ["monthly", "yearly"] as Cycle[],
+        plans: plans.filter((p) => p.module === "business"),
+      },
+      {
+        module: "education" as const,
+        title: "BQ Sqwad Learning",
+        blurb:
+          "Live AI teachers for any curriculum, with lessons, quizzes, streaks, certificates and child-safe mode.",
+        icon: GraduationCap,
+        cycles: ["monthly", "termly", "yearly"] as Cycle[],
+        plans: plans.filter((p) => p.module === "education"),
+      },
+    ];
+  }, [data]);
+
+  const activeModules = new Set(
+    (data?.subscriptions ?? []).filter((s) => s.active).map((s) => s.module),
+  );
+
+  return (
+    <Layout>
+      <PageHeader
+        eyebrow="Subscription & Pricing"
+        title="Premium modules"
+        description="Business and Education are premium-only. Pick a plan, verify your payment method, and your 3-day free trial starts immediately."
+      />
+
+      <Section className="pt-8">
+        <div className="panel flex flex-wrap items-center gap-3 p-4 text-xs text-muted-foreground">
+          <ShieldCheck className="size-4 text-neon" />
+          <span>
+            A {data?.trialDays ?? 3}-day free trial needs a verified payment method. We charge{" "}
+            {money(data?.verificationAmount ?? 1, "USD")} to confirm the card, then your plan starts
+            automatically when the trial ends. Manage renewals in{" "}
+            <Link to="/settings" className="text-neon underline-offset-2 hover:underline">
+              Settings → Payment methods & subscriptions
+            </Link>
+            .
+          </span>
+          {data?.paymentMethod ? (
+            <Badge variant="secondary">
+              Saved card {data.paymentMethod.brand} ···· {data.paymentMethod.last4}
+            </Badge>
+          ) : null}
+        </div>
+      </Section>
+
+      {loading || authLoading ? (
+        <Section className="pt-6">
+          <div className="h-72 animate-pulse rounded-2xl border border-border/50 bg-card/40" />
+        </Section>
+      ) : (
+        groups.map((group) => (
+          <Section key={group.module} className="pt-8">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-semibold">
+                  <group.icon className="size-4 text-neon" /> {group.title}
+                  {activeModules.has(group.module) ? (
+                    <Badge variant="secondary">Active</Badge>
+                  ) : (
+                    <Badge variant="secondary">Premium only</Badge>
+                  )}
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{group.blurb}</p>
+              </div>
+              <div className="flex gap-1 rounded-xl border border-border/60 p-1">
+                {group.cycles.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCycle(c)}
+                    className={`rounded-lg px-3 py-1.5 text-xs transition-colors ${
+                      cycle === c ? "bg-neon/20 text-foreground" : "text-muted-foreground"
+                    }`}
+                  >
+                    {CYCLE_LABEL[c]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {group.plans.map((plan) => {
+                const priced = plan.prices[cycle] ?? plan.prices.monthly ?? 0;
+                const shownCycle: Cycle = plan.prices[cycle] ? cycle : "monthly";
+                return (
+                  <div
+                    key={`${plan.module}-${plan.id}`}
+                    className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}
+                  >
+                    <h3 className="font-display text-lg font-bold">{plan.name}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
+                    <p className="mt-4 font-display text-2xl font-bold">
+                      {money(priced, plan.currency)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      billed {CYCLE_LABEL[shownCycle].toLowerCase()} · auto-renews
+                    </p>
+                    <ul className="mt-4 flex-1 space-y-2 text-xs">
+                      {plan.features.slice(0, 7).map((f) => (
+                        <li key={f} className="flex gap-2">
+                          <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-5 space-y-2">
+                      <Button
+                        variant="hero"
+                        size="sm"
+                        className="w-full"
+                        disabled={busy !== null || data?.paymentsReady === false}
+                        onClick={() => void checkout(plan, true)}
+                      >
+                        {busy === `${plan.module}:${plan.id}:t` ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          `Start ${data?.trialDays ?? 3}-day free trial`
+                        )}
+                      </Button>
+                      <Button
+                        variant="silver"
+                        size="sm"
+                        className="w-full"
+                        disabled={busy !== null || data?.paymentsReady === false}
+                        onClick={() => void checkout(plan, false)}
+                      >
+                        {busy === `${plan.module}:${plan.id}:p` ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          "Subscribe now"
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Section>
+        ))
+      )}
+
+      {data?.paymentsReady === false ? (
+        <Section className="pt-0 pb-16">
+          <p className="text-xs text-muted-foreground">
+            Card checkout is being configured. Please try again shortly.
+          </p>
+        </Section>
+      ) : (
+        <Section className="pt-0 pb-16">
+          <p className="text-xs text-muted-foreground">
+            Looking for credits and personal plans instead?{" "}
+            <Link to="/pricing" className="text-neon underline-offset-2 hover:underline">
+              See all BQ Sqwad AI pricing
+            </Link>
+            .
+          </p>
+        </Section>
+      )}
+    </Layout>
+  );
+}
