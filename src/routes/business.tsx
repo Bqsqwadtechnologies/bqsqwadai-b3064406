@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Briefcase } from "lucide-react";
+import { toast } from "sonner";
+import { Layout } from "@/components/Layout";
+import { Section } from "@/components/sections/Section";
+import { Badge } from "@/components/ui/badge";
+import { BusinessPricing } from "@/components/business/BusinessPricing";
+import { BusinessLibrary } from "@/components/business/BusinessLibrary";
+import { useAuth } from "@/lib/auth-context";
+import { getFirebaseAuth } from "@/lib/firebase";
+import {
+  confirmBusinessPayment,
+  getBusinessOverview,
+} from "@/lib/business.functions";
+import { DEFAULT_BUSINESS_PRICING } from "@/lib/business-catalog";
+
+export const Route = createFileRoute("/business")({
+  head: () => ({
+    meta: [
+      { title: "Business Plan — BQ Sqwad AI for Companies & Teams" },
+      {
+        name: "description",
+        content:
+          "Unlock BQ Sqwad AI Business: private AI assistants, business strategy library, financial templates and team controls for companies, banks, schools, hospitals and more.",
+      },
+      { property: "og:title", content: "BQ Sqwad AI Business Plan" },
+      {
+        property: "og:description",
+        content:
+          "Premium AI subscription for businesses — assistants, strategy library, team seats and enterprise security.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: BusinessPage,
+});
+
+type Overview = Awaited<ReturnType<typeof getBusinessOverview>>;
+
+function BusinessPage() {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      const idToken = current ? await current.getIdToken() : undefined;
+      setOverview(await getBusinessOverview({ data: idToken ? { idToken } : {} }));
+    } catch {
+      setOverview({ pricing: DEFAULT_BUSINESS_PRICING, access: null, isAdmin: false } as Overview);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authLoading) return;
+    void load();
+  }, [authLoading, load, user?.uid]);
+
+  // Return leg from Paystack: verify server-side, then unlock.
+  useEffect(() => {
+    if (authLoading || !user) return;
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference") ?? params.get("trxref");
+    if (!reference) return;
+    void (async () => {
+      try {
+        const current = getFirebaseAuth().currentUser;
+        if (!current) return;
+        const result = await confirmBusinessPayment({
+          data: { idToken: await current.getIdToken(), reference },
+        });
+        if (result.status === "completed") {
+          toast.success("Payment confirmed — your Business Plan is active.");
+        } else {
+          toast.error("That payment did not complete. Nothing was charged to your plan.");
+        }
+        await load();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not verify that payment.");
+      } finally {
+        void navigate({ to: "/business", replace: true });
+      }
+    })();
+  }, [authLoading, user, load, navigate]);
+
+  const active = overview?.access?.active === true;
+
+  return (
+    <Layout>
+      <Section
+        eyebrow="Business Plan"
+        title="AI built for how your business actually runs"
+        description="A separate premium tier for companies, startups, banks, schools, hospitals, restaurants, hotels, agencies, churches, e-commerce and support teams — with private assistants, a business strategy library and enterprise-grade controls."
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className="gap-1">
+            <Briefcase className="size-3" /> Business tier
+          </Badge>
+          {active ? (
+            <Badge variant="secondary">
+              {overview?.access?.status === "trialing" ? "Free trial active" : "Subscription active"}
+            </Badge>
+          ) : (
+            <Badge variant="secondary">Locked · subscription required</Badge>
+          )}
+        </div>
+      </Section>
+
+      {loading || authLoading ? (
+        <Section className="pt-0">
+          <div className="h-64 animate-pulse rounded-2xl border border-border/50 bg-card/40" />
+        </Section>
+      ) : active ? (
+        <BusinessLibrary onChanged={load} />
+      ) : (
+        <BusinessPricing
+          pricing={overview?.pricing ?? DEFAULT_BUSINESS_PRICING}
+          signedIn={Boolean(user)}
+          trialUsed={overview?.access?.trialUsed ?? false}
+          onChanged={load}
+        />
+      )}
+    </Layout>
+  );
+}

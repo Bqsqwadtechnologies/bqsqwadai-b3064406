@@ -1,0 +1,586 @@
+/**
+ * Business Plan server functions.
+ *
+ * Every entry point verifies the caller's Firebase ID token server-side and —
+ * for content routes — re-checks the entitlement against Firestore. Nothing is
+ * ever trusted from client state, so a shared URL or a hand-crafted API call
+ * from a non-subscribed session is denied and audited.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+async function requireUser(idToken: string) {
+  const admin = await import("./firebase-admin.server");
+  return admin.verifyIdToken(idToken);
+}
+
+async function requireAdmin(idToken: string) {
+  const user = await requireUser(idToken);
+  if (!user.isAdmin) throw new Error("Administrator access required.");
+  return user;
+}
+
+async function callerIp(): Promise<string | null> {
+  try {
+    const { getRequestIP } = await import("@tanstack/react-start/server");
+    return getRequestIP({ xForwardedFor: true }) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const tokenInput = z.object({ idToken: z.string().min(20) });
+
+/* -------------------------------------------------------------------------- */
+/* Public: catalogue + own entitlement                                         */
+/* -------------------------------------------------------------------------- */
+
+/** Pricing is public; entitlement is only returned for a verified token. */
+export const getBusinessOverview = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20).optional() }).parse(data ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const business = await import("./business.server");
+    const pricing = await business.getBusinessPricing();
+    if (!data.idToken) return { pricing, access: null, isAdmin: false };
+    try {
+      const user = await requireUser(data.idToken);
+      const access = await business.getAccess(user.uid);
+      return { pricing, access, isAdmin: user.isAdmin };
+    } catch {
+      return { pricing, access: null, isAdmin: false };
+    }
+  });
+
+/** 14-day free trial. One per account, enforced server-side. */
+export const startBusinessTrial = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        tierId: z.string().trim().min(2).max(60),
+        companyName: z.string().trim().max(120).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const pricing = await business.getBusinessPricing();
+    const tier = pricing.tiers.find((t) => t.id === data.tierId && t.enabled);
+    if (!tier) throw new Error("That Business plan is not available.");
+
+    const existing = await business.getSubscription(user.uid);
+    if (existing?.trialUsed) {
+      throw new Error("Your free trial has already been used on this account.");
+    }
+    const access = await business.getAccess(user.uid);
+    if (access.active) throw new Error("You already have an active Business Plan.");
+
+    await business.activateSubscription({
+      uid: user.uid,
+      email: user.email ?? "",
+      tierId: tier.id,
+      tierName: tier.name,
+      cycle: "monthly",
+      amount: 0,
+      currency: pricing.currency,
+      trial: true,
+      autoRenew: false,
+      ...(data.companyName ? { companyName: data.companyName } : {}),
+    });
+    return { access: await business.getAccess(user.uid) };
+  });
+
+function safeOrigin(origin: string): string {
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("bad protocol");
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
+/** Starts a Paystack checkout for a Business tier. No access is granted here. */
+export const startBusinessCheckout = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        tierId: z.string().trim().min(2).max(60),
+        cycle: z.enum(["monthly", "yearly"]),
+        origin: z.string().trim().url().max(300),
+        companyName: z.string().trim().max(120).optional(),
+        autoRenew: z.boolean().optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const credits = await import("./credits.server");
+    const paystack = await import("./paystack.server");
+
+    const origin = safeOrigin(data.origin);
+    if (!origin) throw new Error("Invalid return address.");
+
+    const pricing = await business.getBusinessPricing();
+    const tier = pricing.tiers.find((t) => t.id === data.tierId && t.enabled);
+    if (!tier) throw new Error("That Business plan is not available.");
+
+    const amount = data.cycle === "yearly" ? tier.yearly : tier.monthly;
+    if (!(amount > 0)) throw new Error("Please contact sales for this plan.");
+
+    const reference = `BZ${Date.now().toString(36).toUpperCase()}${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`;
+    const receiptNo = `BQB-${Date.now().toString(36).toUpperCase()}`;
+
+    await credits.recordPurchase(
+      {
+        uid: user.uid,
+        email: user.email ?? "",
+        kind: "business",
+        planId: tier.id,
+        planName: `${tier.name} — ${data.cycle}`,
+        credits: 0,
+        amount,
+        currency: pricing.currency,
+        status: "pending",
+        provider: "paystack",
+        receiptNo,
+        reference,
+        autoRenew: data.autoRenew !== false,
+        businessCycle: data.cycle,
+        ...(data.companyName ? { companyName: data.companyName } : {}),
+      },
+      reference,
+    );
+
+    const init = await paystack.initializeTransaction({
+      email: user.email ?? `${user.uid}@bqsqwad.ai`,
+      amount,
+      currency: pricing.currency,
+      reference,
+      callbackUrl: `${origin}/business?reference=${reference}`,
+      metadata: {
+        uid: user.uid,
+        planId: tier.id,
+        kind: "business",
+        cycle: data.cycle,
+        receiptNo,
+      },
+    });
+
+    return {
+      checkoutUrl: init.authorization_url,
+      reference,
+      receiptNo,
+      amount,
+      currency: pricing.currency,
+      planName: tier.name,
+    };
+  });
+
+/** Verifies a Business Plan payment with Paystack and activates access once. */
+export const confirmBusinessPayment = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), reference: z.string().trim().min(6).max(120) })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const credits = await import("./credits.server");
+    const paystack = await import("./paystack.server");
+
+    const purchase = await credits.getPurchase(data.reference);
+    if (!purchase) throw new Error("We could not find that order.");
+    if (purchase.uid !== user.uid) throw new Error("This order belongs to another account.");
+
+    if (purchase.fulfilledAt) {
+      return { status: "completed" as const, access: await business.getAccess(user.uid), purchase };
+    }
+
+    const verified = await paystack.verifyTransaction(data.reference);
+    if (verified.status !== "success") {
+      await credits.setPurchaseStatus(data.reference, "failed");
+      return { status: "failed" as const, access: await business.getAccess(user.uid), purchase };
+    }
+    const paid = paystack.fromSubunits(verified.amount);
+    if (paid + 0.01 < purchase.amount) {
+      await credits.setPurchaseStatus(data.reference, "failed");
+      throw new Error("The amount paid does not match this order. Please contact support.");
+    }
+
+    await credits.fulfilPurchase(data.reference, {
+      note: `Business Plan · ${purchase.receiptNo}`,
+    });
+
+    return {
+      status: "completed" as const,
+      access: await business.getAccess(user.uid),
+      purchase: { ...purchase, status: "completed" as const },
+    };
+  });
+
+export const setBusinessAutoRenew = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), enabled: z.boolean() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    await business.setAutoRenew(user.uid, data.enabled);
+    return { access: await business.getAccess(user.uid) };
+  });
+
+export const cancelBusinessSubscription = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    await business.cancelSubscription(user.uid);
+    await business.logAudit({
+      uid: user.uid,
+      email: user.email,
+      route: "/business",
+      ip: await callerIp(),
+      kind: "cancelled",
+    });
+    return { access: await business.getAccess(user.uid) };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Protected content                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const listBusinessLibrary = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const access = await business.requireBusinessAccess(user, "/business/library", await callerIp());
+    await business.ensureLibrarySeeded();
+    const [all, bookmarks] = await Promise.all([
+      business.listResourceMeta(),
+      business.getBookmarks(user.uid),
+    ]);
+    const rank = user.isAdmin ? 99 : business.tierRank(access.tierId);
+    return {
+      access,
+      bookmarks,
+      // Content above the customer's tier is listed but flagged, never served.
+      resources: all.map((r) => ({ ...r, locked: business.tierRank(r.minTier) > rank })),
+    };
+  });
+
+export const readBusinessResource = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const ip = await callerIp();
+    const access = await business.requireBusinessAccess(user, `/business/read/${data.id}`, ip);
+
+    const resource = await business.getResource(data.id);
+    if (!resource) throw new Error("That resource is no longer available.");
+
+    const rank = user.isAdmin ? 99 : business.tierRank(access.tierId);
+    if (business.tierRank(resource.minTier) > rank) {
+      await business.logAudit({
+        uid: user.uid,
+        email: user.email,
+        route: `/business/read/${data.id}`,
+        ip,
+        kind: "denied_tier",
+        detail: `needs=${resource.minTier} has=${access.tierId ?? "none"}`,
+      });
+      throw new Error("Upgrade your Business plan to open this resource.");
+    }
+    return { resource };
+  });
+
+export const toggleBusinessBookmark = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    await business.requireBusinessAccess(user, "/business/bookmark", await callerIp());
+    return { bookmarks: await business.toggleBookmark(user.uid, data.id) };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Enterprise leads                                                            */
+/* -------------------------------------------------------------------------- */
+
+export const submitBusinessLead = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20).optional(),
+        name: z.string().trim().min(2).max(120),
+        email: z.string().trim().email().max(200),
+        company: z.string().trim().min(2).max(160),
+        phone: z.string().trim().max(40).optional(),
+        teamSize: z.string().trim().max(40).optional(),
+        message: z.string().trim().min(5).max(4000),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const business = await import("./business.server");
+    let uid: string | undefined;
+    if (data.idToken) {
+      try {
+        uid = (await requireUser(data.idToken)).uid;
+      } catch {
+        uid = undefined;
+      }
+    }
+    await business.createLead({
+      name: data.name,
+      email: data.email,
+      company: data.company,
+      message: data.message,
+      ...(data.phone ? { phone: data.phone } : {}),
+      ...(data.teamSize ? { teamSize: data.teamSize } : {}),
+      ...(uid ? { uid } : {}),
+    });
+    return { ok: true };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Admin                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export const getBusinessAdminState = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const business = await import("./business.server");
+    const credits = await import("./credits.server");
+    await business.ensureLibrarySeeded();
+
+    const [pricing, subs, audit, leads, resources, purchases] = await Promise.all([
+      business.getBusinessPricing(true),
+      business.listSubscriptions(),
+      business.listAudit(150),
+      business.listLeads(),
+      business.listResourceMeta(),
+      credits.listPurchases(undefined, 400),
+    ]);
+
+    const businessOrders = purchases.filter((p) => p.kind === "business");
+    const paid = businessOrders.filter((p) => p.status === "completed");
+    const now = Date.now();
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+
+    const activeSubs = subs.filter(
+      (s) =>
+        !s.suspended &&
+        (s.status === "active" || s.status === "trialing") &&
+        new Date(s.expiresAt || 0).getTime() > now,
+    );
+
+    const revenueByTier: Record<string, number> = {};
+    for (const order of paid) {
+      revenueByTier[order.planId] = (revenueByTier[order.planId] ?? 0) + order.amount;
+    }
+
+    const mrr = activeSubs.reduce((sum, s) => {
+      const tier = pricing.tiers.find((t) => t.id === s.tierId);
+      if (!tier || s.status === "trialing") return sum;
+      return sum + (s.cycle === "yearly" ? tier.yearly / 12 : tier.monthly);
+    }, 0);
+
+    return {
+      pricing,
+      subscriptions: subs,
+      audit,
+      leads,
+      resources,
+      orders: businessOrders.slice(0, 100),
+      stats: {
+        totalAccounts: subs.length,
+        active: activeSubs.length,
+        trialing: activeSubs.filter((s) => s.status === "trialing").length,
+        suspended: subs.filter((s) => s.suspended).length,
+        expired: subs.filter((s) => s.status === "expired").length,
+        revenueTotal: Number(paid.reduce((s, p) => s + p.amount, 0).toFixed(2)),
+        revenueThisMonth: Number(
+          paid
+            .filter((p) => new Date(p.createdAt).getTime() >= monthStart)
+            .reduce((s, p) => s + p.amount, 0)
+            .toFixed(2),
+        ),
+        mrr: Number(mrr.toFixed(2)),
+        arr: Number((mrr * 12).toFixed(2)),
+        deniedAttempts: audit.filter((a) => a.kind.startsWith("denied")).length,
+        openLeads: leads.filter((l) => l.status === "new").length,
+        revenueByTier,
+      },
+    };
+  });
+
+export const saveBusinessPricingConfig = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), config: z.unknown() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const admin = await requireAdmin(data.idToken);
+    const business = await import("./business.server");
+    const { businessPricingSchema } = await import("./business-schema");
+    const config = businessPricingSchema.parse(data.config);
+    const saved = await business.saveBusinessPricing(config);
+    await business.logAudit({
+      uid: admin.uid,
+      email: admin.email,
+      route: "/admin/business/pricing",
+      ip: await callerIp(),
+      kind: "admin_pricing_saved",
+    });
+    return { pricing: saved };
+  });
+
+export const adminBusinessAction = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        uid: z.string().trim().min(6).max(128),
+        action: z.enum(["suspend", "reactivate", "cancel", "grant", "extend"]),
+        tierId: z.string().trim().max(60).optional(),
+        cycle: z.enum(["monthly", "yearly"]).optional(),
+        days: z.number().int().min(1).max(3650).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const admin = await requireAdmin(data.idToken);
+    const business = await import("./business.server");
+    const pricing = await business.getBusinessPricing();
+
+    if (data.action === "suspend") await business.setSuspended(data.uid, true);
+    if (data.action === "reactivate") await business.setSuspended(data.uid, false);
+    if (data.action === "cancel") await business.cancelSubscription(data.uid, true);
+    if (data.action === "grant" || data.action === "extend") {
+      const existing = await business.getSubscription(data.uid);
+      const tierId = data.tierId || existing?.tierId || pricing.tiers[0]!.id;
+      const tier = pricing.tiers.find((t) => t.id === tierId);
+      if (!tier) throw new Error("Unknown Business tier.");
+      const cycle = data.cycle ?? existing?.cycle ?? "monthly";
+      await business.activateSubscription({
+        uid: data.uid,
+        email: existing?.email ?? "",
+        tierId: tier.id,
+        tierName: tier.name,
+        cycle,
+        amount: 0,
+        currency: pricing.currency,
+        autoRenew: existing?.autoRenew ?? false,
+        ...(data.days ? { days: data.days } : {}),
+      });
+    }
+
+    await business.logAudit({
+      uid: admin.uid,
+      email: admin.email,
+      route: "/admin/business",
+      ip: await callerIp(),
+      kind: `admin_${data.action}`,
+      detail: `target=${data.uid}`,
+    });
+    return { subscriptions: await business.listSubscriptions() };
+  });
+
+export const adminUpsertBusinessResource = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().trim().max(120).optional(),
+        title: z.string().trim().min(3).max(200),
+        summary: z.string().trim().min(3).max(600),
+        category: z.string().trim().min(2).max(60),
+        minTier: z.enum([
+          "business_starter",
+          "business_professional",
+          "business_premium",
+          "business_enterprise",
+        ]),
+        readMinutes: z.number().int().min(1).max(180),
+        tags: z.array(z.string().trim().max(40)).max(12),
+        downloadName: z.string().trim().max(120).optional(),
+        body: z.string().min(10).max(100_000),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const admin = await requireAdmin(data.idToken);
+    const business = await import("./business.server");
+    const id = await business.upsertResource({
+      ...(data.id ? { id: data.id } : {}),
+      title: data.title,
+      summary: data.summary,
+      category: data.category,
+      minTier: data.minTier,
+      readMinutes: data.readMinutes,
+      tags: data.tags,
+      ...(data.downloadName ? { downloadName: data.downloadName } : {}),
+      body: data.body,
+    });
+    await business.logAudit({
+      uid: admin.uid,
+      email: admin.email,
+      route: "/admin/business/resources",
+      ip: await callerIp(),
+      kind: "admin_resource_saved",
+      detail: id,
+    });
+    return { id, resources: await business.listResourceMeta() };
+  });
+
+export const adminDeleteBusinessResource = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const admin = await requireAdmin(data.idToken);
+    const business = await import("./business.server");
+    await business.deleteResource(data.id);
+    await business.logAudit({
+      uid: admin.uid,
+      email: admin.email,
+      route: "/admin/business/resources",
+      ip: await callerIp(),
+      kind: "admin_resource_deleted",
+      detail: data.id,
+    });
+    return { resources: await business.listResourceMeta() };
+  });
+
+export const adminSetLeadStatus = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().trim().min(1).max(120),
+        status: z.enum(["new", "contacted", "won", "lost"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const business = await import("./business.server");
+    await business.setLeadStatus(data.id, data.status);
+    return { leads: await business.listLeads() };
+  });
