@@ -135,12 +135,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   // Speech is buffered so a full sentence is captured instead of the first fragment.
   const finalBufRef = useRef("");
   const submitTimerRef = useRef<number | null>(null);
-  // Continuous narration: the assistant keeps talking on its own until the
-  // user tells it to stop.
-  const continuousRef = useRef(true);
-  const autoTimerRef = useRef<number | null>(null);
-  const lastAutoRef = useRef(0);
-  const scheduleAutoRef = useRef<((delay?: number) => void) | null>(null);
+  // Only a transcript backed by real detected user speech may be sent.
+  const userSpokeRef = useRef(false);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -187,6 +183,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         voiceHitsRef.current += 1;
         if (voiceHitsRef.current >= 2) {
           userVoiceAtRef.current = Date.now();
+          userSpokeRef.current = true;
           if (speakingRef.current) bargeIn();
         }
       } else {
@@ -215,15 +212,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     }
   }, []);
 
-  const clearAutoTimer = useCallback(() => {
-    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
-    autoTimerRef.current = null;
-  }, []);
-
   const stopEverything = useCallback(() => {
     activeRef.current = false;
     stopRecognition();
-    clearAutoTimer();
     cancelSpeech();
     meterStopRef.current?.();
     meterStopRef.current = null;
@@ -234,7 +225,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     setStatus("idle");
     setLevel(0);
     setTranscript("");
-  }, [stopRecognition, clearAutoTimer]);
+  }, [stopRecognition]);
 
   useEffect(() => () => stopEverything(), [stopEverything]);
 
