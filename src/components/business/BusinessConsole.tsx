@@ -59,6 +59,7 @@ import {
 } from "@/lib/business-workspace.functions";
 import { CHANNEL_LABEL, FEATURE_LABEL, type BusinessFeature } from "@/lib/business-catalog";
 import { BusinessAdvanced } from "@/components/business/BusinessAdvanced";
+import { BusinessAddonsPanel } from "@/components/business/BusinessAddonsPanel";
 
 type Workspace = Awaited<ReturnType<typeof getWorkspace>>;
 
@@ -189,6 +190,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
           <TabsTrigger value="advanced">Advanced</TabsTrigger>
+          <TabsTrigger value="addons">Add-ons</TabsTrigger>
         </TabsList>
 
         {/* ------------------------------------------------------------- */}
@@ -509,6 +511,10 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             idToken={idToken}
             onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
           />
+        </TabsContent>
+
+        <TabsContent value="addons">
+          <BusinessAddonsPanel onChanged={() => void load()} />
         </TabsContent>
       </Tabs>
     </Section>
