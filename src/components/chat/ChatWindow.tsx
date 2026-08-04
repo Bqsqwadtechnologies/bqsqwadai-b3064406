@@ -321,8 +321,20 @@ export function ChatWindow() {
   });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-      <aside className="panel hidden max-h-[calc(100vh-11rem)] flex-col overflow-hidden p-0 lg:flex">
+    <div
+      className="grid h-[calc(100dvh-4rem)] w-full grid-cols-1 lg:grid-cols-[280px_1fr]"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        addFiles(e.dataTransfer.files);
+      }}
+    >
+      <aside className="hidden flex-col overflow-hidden border-r border-border/60 bg-card/40 p-0 lg:flex">
         <div className="space-y-3 border-b border-border/60 p-3">
           <Button variant="hero" className="w-full" onClick={startNewChat}>
             <MessageSquarePlus className="mr-2 size-4" />
