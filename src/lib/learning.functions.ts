@@ -59,7 +59,16 @@ export const getLearningHome = createServerFn({ method: "POST" })
       badges: BADGES,
       country,
     };
-    if (!data.idToken) return { ...catalogue, entitlement: null, learners: [], progress: {}, lessonsToday: 0 };
+    type ProgressMap = Record<string, import("./learning.server").Progress>;
+    if (!data.idToken) {
+      return {
+        ...catalogue,
+        entitlement: null,
+        learners: [] as import("./learning.server").Learner[],
+        progress: {} as ProgressMap,
+        lessonsToday: 0,
+      };
+    }
 
     const user = await guard.requireUser(data.idToken);
     const learning = await import("./learning.server");
@@ -69,7 +78,7 @@ export const getLearningHome = createServerFn({ method: "POST" })
       learning.lessonsToday(user.uid),
     ]);
     const progressList = await Promise.all(learners.map((l) => learning.getProgress(l.id)));
-    const progress: Record<string, (typeof progressList)[number]> = {};
+    const progress: ProgressMap = {};
     progressList.forEach((p) => {
       progress[p.learnerId] = p;
     });
