@@ -450,6 +450,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
       busyRef.current = true;
       gateRef.current = true;
+      const isScene = mode !== "ask";
+      sceneTurnRef.current = isScene;
+      const seqAtStart = sceneSeqRef.current;
       setStatus("processing");
       setHeard(mode === "ask" ? text : MODES.find((m) => m.id === mode)?.label ?? "");
       setAnswer("");
@@ -473,6 +476,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             memoryRef.current = [...memoryRef.current, result.memo].slice(-40);
           }
           setCredits(result.credits);
+          // The camera moved while we were analysing: this answer is about an
+          // object that is no longer visible, so never speak it.
+          if (isScene && sceneSeqRef.current !== seqAtStart) {
+            setStatus(micOn ? "listening" : "idle");
+            return;
+          }
         } else {
           const result = await askVoiceAssistant({
             data: { idToken, question: text, history: historyRef.current.slice(-8) },
