@@ -30,6 +30,7 @@ import {
 } from "@/lib/speech";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { applyVoicePreference, writeLocalVoice } from "@/lib/voice-preference";
+import { DEFAULT_VOICE_ID } from "@/lib/voices";
 
 type Mode = "describe" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
@@ -83,6 +84,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [micOn, setMicOn] = useState(true);
   const [voiceOn, setVoiceOn] = useState(true);
+  // The AI voice used for spoken replies; changing it here saves the choice.
+  const [voiceId, setVoiceId] = useState(DEFAULT_VOICE_ID);
   const [level, setLevel] = useState(0);
   const [transcript, setTranscript] = useState("");
   const [heard, setHeard] = useState("");
@@ -287,7 +290,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         ].slice(-10);
         if (voiceOn) {
           setStatus("speaking");
-          await speakText(reply);
+          await speakText(reply, { voiceId });
         }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "The assistant failed. Try again.");
@@ -303,7 +306,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         }
       }
     },
-    [question, withCamera, voiceOn, micOn, startRecognition, stopRecognition],
+    [question, withCamera, voiceOn, voiceId, micOn, startRecognition, stopRecognition],
   );
 
   /* ---------------- session start ---------------- */
@@ -513,6 +516,20 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             </Button>
           )}
         </div>
+
+        {voiceOn && (
+          <div className="mx-auto w-full max-w-sm">
+            <VoiceSelect
+              value={voiceId}
+              onChange={(next) => {
+                setVoiceId(next);
+                writeLocalVoice(next);
+                cancelSpeech();
+              }}
+              label="AI voice"
+            />
+          </div>
+        )}
 
         {withCamera && (
           <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
