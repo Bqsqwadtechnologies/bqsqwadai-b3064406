@@ -440,7 +440,12 @@ export function ChatWindow() {
         </div>
       </aside>
 
-      <div className="panel flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden p-0">
+      <div className="relative flex min-h-0 flex-col overflow-hidden">
+        {dragging && (
+          <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-neon/60 bg-background/80 text-sm text-neon">
+            Drop files to attach them
+          </div>
+        )}
         <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
           <LogoMark size="sm" />
           <div className="flex-1">
@@ -461,8 +466,8 @@ export function ChatWindow() {
           </Button>
         </header>
 
-        <Conversation className="flex-1">
-          <ConversationContent className="mx-auto w-full max-w-3xl">
+        <Conversation className="min-h-0 flex-1">
+          <ConversationContent className="mx-auto w-full max-w-5xl">
             {messages.length === 0 ? (
               <ConversationEmptyState
                 icon={<LogoMark size="md" className="animate-float" />}
