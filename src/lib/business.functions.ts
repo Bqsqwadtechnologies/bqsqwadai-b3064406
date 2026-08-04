@@ -259,6 +259,155 @@ export const cancelBusinessSubscription = createServerFn({ method: "POST" })
   });
 
 /* -------------------------------------------------------------------------- */
+/* Advanced feature add-ons                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** The add-on marketplace for the signed-in subscriber: state + price per feature. */
+export const getBusinessAddons = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const catalog = await import("./business-catalog");
+    const access = await business.getAccess(user.uid);
+    const active = await business.listActiveAddons(user.uid);
+
+    const items = catalog.FEATURE_ADDONS.map((addon) => ({
+      id: addon.id,
+      feature: addon.feature,
+      name: addon.name,
+      blurb: addon.blurb,
+      price: addon.price,
+      perUnit: addon.perUnit === true,
+      state: catalog.featureState(access.tierId, addon.feature, access.addons),
+      units: catalog.addonUnits(access.tierId, addon.feature, access.addons),
+      bundledUnits: catalog.bundledUnits(access.tierId, addon),
+      includedFrom: addon.includedIn[0] ?? null,
+      availableIn: addon.availableIn,
+      expiresAt: active.find((a) => a.id === addon.id)?.expiresAt ?? null,
+    }));
+
+    return {
+      access,
+      items,
+      free: catalog.FREE_DIFFERENTIATORS.map((feature) => ({
+        feature,
+        label: catalog.FEATURE_LABEL[feature],
+      })),
+      addonMonthly: access.addonMonthly,
+    };
+  });
+
+/** Starts a Paystack checkout for one advanced add-on. No access granted here. */
+export const startAddonCheckout = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        addonId: z.string().trim().min(3).max(60),
+        quantity: z.number().int().min(1).max(20).optional(),
+        cycle: z.enum(["monthly", "yearly"]).default("monthly"),
+        origin: z.string().trim().url().max(300),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const credits = await import("./credits.server");
+    const paystack = await import("./paystack.server");
+    const catalog = await import("./business-catalog");
+
+    const origin = safeOrigin(data.origin);
+    if (!origin) throw new Error("Invalid return address.");
+
+    const addon = catalog.addonById(data.addonId);
+    if (!addon) throw new Error("That add-on is not available.");
+
+    const access = await business.getAccess(user.uid);
+    if (!access.active) throw new Error("An active Business Plan is required to buy add-ons.");
+    if (!addon.availableIn.includes(access.tierId ?? "")) {
+      throw new Error("This add-on is not available on your current plan — upgrade first.");
+    }
+    const state = catalog.featureState(access.tierId, addon.feature, access.addons);
+    if (state === "included") throw new Error("Your plan already includes this at no extra cost.");
+    if (state === "purchased" && !addon.perUnit) {
+      throw new Error("This add-on is already active on your account.");
+    }
+
+    const quantity = addon.perUnit ? (data.quantity ?? 1) : 1;
+    // Annual add-ons follow the plan discount: 12 months for the price of 11.
+    const months = data.cycle === "yearly" ? 11 : 1;
+    const amount = Math.round(addon.price * quantity * months * 100) / 100;
+    const pricing = await business.getBusinessPricing();
+
+    const reference = `BA${Date.now().toString(36).toUpperCase()}${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`;
+    const receiptNo = `BQA-${Date.now().toString(36).toUpperCase()}`;
+
+    await credits.recordPurchase(
+      {
+        uid: user.uid,
+        email: user.email ?? "",
+        kind: "business_addon",
+        planId: addon.id,
+        planName: `${addon.name}${quantity > 1 ? ` × ${quantity}` : ""} — ${data.cycle}`,
+        credits: 0,
+        amount,
+        currency: pricing.currency,
+        status: "pending",
+        provider: "paystack",
+        receiptNo,
+        reference,
+        autoRenew: true,
+        businessCycle: data.cycle,
+        addonQuantity: quantity,
+      },
+      reference,
+    );
+
+    const init = await paystack.initializeTransaction({
+      email: user.email ?? `${user.uid}@bqsqwad.ai`,
+      amount,
+      currency: pricing.currency,
+      reference,
+      callbackUrl: `${origin}/business?reference=${reference}`,
+      metadata: {
+        uid: user.uid,
+        planId: addon.id,
+        kind: "business_addon",
+        cycle: data.cycle,
+        receiptNo,
+      },
+    });
+
+    return {
+      checkoutUrl: init.authorization_url,
+      reference,
+      receiptNo,
+      amount,
+      currency: pricing.currency,
+      planName: addon.name,
+    };
+  });
+
+/** Ends an add-on. The feature locks on the next request — no proration games. */
+export const cancelAddonFn = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), addonId: z.string().trim().min(3).max(60) })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    await business.cancelAddon(user.uid, data.addonId);
+    return { access: await business.getAccess(user.uid) };
+  });
+
+/* -------------------------------------------------------------------------- */
 /* Enterprise leads                                                            */
 /* -------------------------------------------------------------------------- */
 
