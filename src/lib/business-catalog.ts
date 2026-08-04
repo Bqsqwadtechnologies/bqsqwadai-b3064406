@@ -48,7 +48,8 @@ export type BusinessFeature =
   | "compliance"
   | "audit_explain"
   | "forecasting"
-  | "quick_deploy";
+  | "quick_deploy"
+  | "custom_voice";
 
 export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   assistants: "AI assistants",
@@ -82,6 +83,7 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   audit_explain: "Explainable AI audit trail",
   forecasting: "Usage forecasting & bill prediction",
   quick_deploy: "One-click multi-channel deploy",
+  custom_voice: "Custom cloned brand voice",
 };
 
 /**
@@ -266,6 +268,18 @@ export const FEATURE_ADDONS: FeatureAddon[] = [
     availableIn: PRO_PLUS,
     blurb:
       "Healthcare-safe, finance-safe and other guardrails enforced at the prompt and output-filter layer — not just a UI toggle. Priced per mode.",
+  },
+  {
+    // §5 Custom brand voice — Premium/Enterprise only, never bundled: cloning a
+    // voice carries rights and consent obligations, so it is opt-in and paid.
+    id: "adv_custom_voice",
+    feature: "custom_voice",
+    name: "Custom cloned brand voice",
+    price: 49.99,
+    includedIn: [],
+    availableIn: PREMIUM_PLUS,
+    blurb:
+      "Clone your brand's own voice from a short recording and let your assistant speak with it on voice and calls. Rights and consent confirmation required.",
   },
   {
     id: "adv_audit_explain",
