@@ -157,6 +157,11 @@ export type Assistant = {
   greetingB: string;
   /** Advanced: confidence below this hands the conversation to a human (0-1). */
   handoffThreshold: number;
+  /**
+   * Voice this assistant speaks with: a catalogue id from src/lib/voices.ts, or
+   * `custom:<id>` for the business's own cloned brand voice.
+   */
+  voiceId: string;
 };
 
 function mapAssistant(row: Row): Assistant {
@@ -181,6 +186,7 @@ function mapAssistant(row: Row): Assistant {
     personaB: str(row.personaB),
     greetingB: str(row.greetingB),
     handoffThreshold: num(row.handoffThreshold, 0.35),
+    voiceId: str(row.voiceId, "aurora"),
   };
 }
 
@@ -207,6 +213,7 @@ export async function saveAssistant(
     personaB?: string;
     greetingB?: string;
     handoffThreshold?: number;
+    voiceId?: string;
   },
   user: { uid: string; email: string | null; isAdmin?: boolean },
 ): Promise<Assistant> {
@@ -249,6 +256,7 @@ export async function saveAssistant(
     personaB: keep(input.personaB, str(previous?.personaB)),
     greetingB: keep(input.greetingB, str(previous?.greetingB)),
     handoffThreshold: keep(input.handoffThreshold, num(previous?.handoffThreshold, 0.35)),
+    voiceId: keep(input.voiceId, str(previous?.voiceId, "aurora")),
   };
   await adminSetDoc(`businessAssistants/${id}`, record as never);
   return mapAssistant({ ...record, id });

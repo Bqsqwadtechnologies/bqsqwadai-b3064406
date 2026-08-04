@@ -121,6 +121,7 @@ export const upsertAssistant = createServerFn({ method: "POST" })
         personaB: z.string().trim().max(4000).optional(),
         greetingB: z.string().trim().max(400).optional(),
         handoffThreshold: z.number().min(0).max(1).optional(),
+        voiceId: z.string().trim().max(60).optional(),
       })
       .parse(data),
   )
@@ -153,6 +154,11 @@ export const upsertAssistant = createServerFn({ method: "POST" })
     if (data.complianceMode && data.complianceMode !== "none") {
       await workspace.requireFeature(user, access, "compliance", "/business/assistants", ip);
     }
+    // §5 A cloned brand voice needs the custom-voice entitlement; catalogue
+    // voices are free for every business on every tier.
+    if (data.voiceId?.startsWith("custom:")) {
+      await workspace.requireFeature(user, access, "custom_voice", "/business/assistants", ip);
+    }
 
     const assistant = await workspace.saveAssistant(
       user.uid,
@@ -172,6 +178,7 @@ export const upsertAssistant = createServerFn({ method: "POST" })
         ...(data.personaB === undefined ? {} : { personaB: data.personaB }),
         ...(data.greetingB === undefined ? {} : { greetingB: data.greetingB }),
         ...(data.handoffThreshold === undefined ? {} : { handoffThreshold: data.handoffThreshold }),
+        ...(data.voiceId === undefined ? {} : { voiceId: data.voiceId }),
       },
       user,
     );
