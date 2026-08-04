@@ -36,6 +36,10 @@ export const getPremiumCatalog = createServerFn({ method: "POST" })
     }
 
     const { paystackConfigured, enabledChannels } = await import("./paystack.server");
+    const paystackMod = await import("./paystack.server");
+    const { currencyForCountry } = await import("./currency");
+    const allowed = paystackMod.allowedCurrencies();
+    const detected = currencyForCountry(country);
     return {
       plans,
       subscriptions,
@@ -45,6 +49,11 @@ export const getPremiumCatalog = createServerFn({ method: "POST" })
       verificationAmount: billing.VERIFICATION_AMOUNT,
       paymentsReady: paystackConfigured(),
       channels: enabledChannels(),
+      country,
+      currencies: allowed,
+      baseCurrency: paystackMod.baseCurrency(),
+      detectedCurrency: allowed.includes(detected) ? detected : paystackMod.baseCurrency(),
+      rates: paystackMod.rateTable(),
     };
   });
 
@@ -72,6 +81,7 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
         planId: z.string().trim().min(2).max(60),
         cycle,
         trial: z.boolean().default(false),
+        currency: z.string().trim().length(3).optional(),
         origin: z.string().trim().url().max(300),
       })
       .parse(data),
@@ -107,8 +117,8 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     }
 
     const chargeAmount = data.trial ? billing.VERIFICATION_AMOUNT : amount;
-    const settlement = paystack.settlementAmount(chargeAmount, plan.currency);
-    const settledPlan = paystack.settlementAmount(amount, plan.currency);
+    const settlement = paystack.settlementAmount(chargeAmount, plan.currency, data.currency ?? null);
+    const settledPlan = paystack.settlementAmount(amount, plan.currency, data.currency ?? null);
     const reference = `PB${Date.now().toString(36).toUpperCase()}${Math.random()
       .toString(36)
       .slice(2, 8)
