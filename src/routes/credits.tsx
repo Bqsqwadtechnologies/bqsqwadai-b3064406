@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { RequireAuth } from "@/components/RequireAuth";
+import { PaymentMethods, type PaymentChannel } from "@/components/credits/PaymentMethods";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,19 +39,6 @@ import {
   type SubscriptionPeriod,
   type VideoTier,
 } from "@/lib/pricing";
-
-/** Friendly names for Paystack payment channels. */
-const CHANNEL_LABEL: Record<string, string> = {
-  card: "Visa / Mastercard / Verve",
-  bank: "Bank account",
-  bank_transfer: "Bank transfer",
-  ussd: "USSD",
-  qr: "QR code",
-  mobile_money: "Mobile money",
-  eft: "EFT",
-  apple_pay: "Apple Pay",
-  google_pay: "Google Pay",
-};
 
 export const Route = createFileRoute("/credits")({
   head: () => ({
@@ -102,6 +90,7 @@ function CreditStore() {
   const [seconds, setSeconds] = useState<number>(10);
   const [paymentsReady, setPaymentsReady] = useState<boolean | null>(null);
   const [channels, setChannels] = useState<string[]>([]);
+  const [channel, setChannel] = useState<PaymentChannel | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
@@ -177,6 +166,7 @@ function CreditStore() {
           promoCode: promo.trim() || undefined,
           origin: window.location.origin,
           autoRenew: kind === "subscription",
+          ...(channel ? { channel } : {}),
         },
       });
       toast.success(`Redirecting to secure checkout · ${formatPrice(result.amount, result.currency)}`);
@@ -295,21 +285,11 @@ function CreditStore() {
               <ShieldCheck className="size-3.5 text-neon" /> Payments are processed securely by
               Paystack. Cards are never stored on BQ Sqwad servers.
             </p>
-            {channels.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {channels.map((c) => (
-                  <span
-                    key={c}
-                    className="rounded-full border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground capitalize"
-                  >
-                    {CHANNEL_LABEL[c] ?? c.replace(/_/g, " ")}
-                  </span>
-                ))}
-                <span className="text-[10px] text-muted-foreground">
-                  (only the methods available in your country are shown at checkout)
-                </span>
-              </div>
-            )}
+            <PaymentMethods available={channels} selected={channel} onSelect={setChannel} />
+            <p className="text-[10px] text-muted-foreground">
+              Only the methods available in your country are shown at checkout. Leave nothing
+              selected to see every method Paystack offers you.
+            </p>
           </div>
         </TabsContent>
 
