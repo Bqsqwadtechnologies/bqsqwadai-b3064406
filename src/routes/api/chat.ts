@@ -16,12 +16,14 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { messages, aiAge, idToken, chatId, userName, webSearch } =
+        const { messages, aiAge, idToken, chatId, userName } =
           (await request.json()) as ChatRequestBody;
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
-        const searchEnabled = webSearch === true;
+        // Web search is always available to the model; it decides when live
+        // information is needed. There is no manual toggle in the UI.
+        const searchEnabled = true;
 
         const resolved = resolveChatModel();
         if (!resolved) {
@@ -52,21 +54,15 @@ export const Route = createFileRoute("/api/chat")({
             `The user's name is ${userName.trim()}. Use it naturally, not in every message.`,
           );
         }
-        if (searchEnabled) {
-          context.push(
-            [
-              "WEB SEARCH MODE IS ON. For anything that could be recent, factual, local or time-sensitive,",
-              "call the webSearch tool before answering. Base the answer on the returned results,",
-              "start the reply with the line '🌐 Answered using live web search' and cite the sources",
-              "inline as markdown links. If the tool returns nothing useful, say so plainly and",
-              "start the reply with '🧠 Answered from AI knowledge (no useful web results)'.",
-            ].join(" "),
-          );
-        } else {
-          context.push(
-            "Web search mode is OFF. Answer from your own knowledge, and if the question needs up-to-date information, say the user can turn on web search in the chat box.",
-          );
-        }
+        context.push(
+          [
+            "You have a silent webSearch tool. Call it automatically, without being asked, whenever the",
+            "question involves recent events, prices, news, live data, local information or anything you",
+            "are not confident about. Base the answer on the returned results and cite sources inline as",
+            "markdown links. Never mention toggles, modes or settings; if search returns nothing useful,",
+            "answer from your own knowledge and say the information may not be current.",
+          ].join(" "),
+        );
         // Admin-curated persona, rules and knowledge base (AI Training Center).
         const { trainingPrompt } = await import("@/lib/training.server");
         const training = await trainingPrompt();
@@ -106,7 +102,7 @@ export const Route = createFileRoute("/api/chat")({
             system,
             messages: await convertToModelMessages(messages as UIMessage[]),
             stopWhen: stepCountIs(6),
-            tools: searchEnabled ? searchTools : ({} as typeof searchTools),
+            tools: searchTools,
           });
         } catch (error) {
           const message = error instanceof Error ? error.message : "The AI could not respond.";
