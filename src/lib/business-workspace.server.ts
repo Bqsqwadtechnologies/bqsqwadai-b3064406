@@ -843,7 +843,7 @@ export async function listWorkflows(ownerUid: string): Promise<Workflow[]> {
 
 export async function saveWorkflow(
   ownerUid: string,
-  input: Omit<Workflow, "runs" | "lastRunAt"> & { id?: string },
+  input: Omit<Workflow, "runs" | "lastRunAt" | "id"> & { id?: string },
 ): Promise<Workflow> {
   const id = input.id?.trim() || newId();
   const existing = input.id ? await adminGetDoc(`businessWorkflows/${id}`) : null;
