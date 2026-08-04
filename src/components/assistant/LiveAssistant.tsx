@@ -283,11 +283,39 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         else interim += result[0].transcript;
       }
       const spoken = final.trim();
-      // Barge-in: the user talking over the AI stops it immediately.
-      if ((spoken || interim.trim()) && speakingRef.current) {
+      const candidate = (spoken || interim).trim();
+
+      // Spoken commands are honoured at any time, even mid-answer.
+      if (candidate && matchesCommand(candidate, STOP_WORDS)) {
+        finalBufRef.current = "";
+        if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
+        submitTimerRef.current = null;
         speakingRef.current = false;
+        continuousRef.current = false;
+        setContinuous(false);
+        clearAutoTimer();
         cancelSpeech();
+        setTranscript("");
+        setStatus("listening");
+        return;
       }
+      if (candidate && matchesCommand(candidate, RESUME_WORDS)) {
+        finalBufRef.current = "";
+        continuousRef.current = true;
+        setContinuous(true);
+        setTranscript("");
+        scheduleAutoRef.current?.(300);
+        return;
+      }
+
+      // While the AI voice is playing, the microphone mostly hears the
+      // assistant itself — ignore that echo so it never interrupts itself.
+      // Only the explicit commands above can stop it while it speaks.
+      if (speakingRef.current) {
+        finalBufRef.current = "";
+        return;
+      }
+
       if (interim.trim()) setTranscript((finalBufRef.current + " " + interim).trim());
       if (!spoken) return;
 
@@ -295,12 +323,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       // nothing spoken is skipped mid-sentence.
       finalBufRef.current = `${finalBufRef.current} ${spoken}`.trim();
       setTranscript(finalBufRef.current);
+      clearAutoTimer();
       if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
       submitTimerRef.current = window.setTimeout(() => {
         submitTimerRef.current = null;
         const text = finalBufRef.current.trim();
         finalBufRef.current = "";
-        if (!text || !activeRef.current) return;
+        if (!text || text.length < 2 || !activeRef.current) return;
         setTranscript("");
         if (busyRef.current) {
           // Queue instead of dropping it while the AI is still answering.
@@ -308,7 +337,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           return;
         }
         void runTurnRef.current?.("ask", text);
-      }, 900);
+      }, 1100);
     };
     recognition.onerror = (event: any) => {
       if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
