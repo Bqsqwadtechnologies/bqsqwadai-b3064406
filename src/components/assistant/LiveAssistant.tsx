@@ -362,6 +362,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
     },
     [question, withCamera, voiceOn, voiceId, micOn, startRecognition, stopRecognition],
+    // stopRecognition intentionally kept out of the flow: the mic stays live.
   );
 
   // Lets the finally block re-enter a fresh turn after an interruption.
@@ -410,6 +411,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setFacing(mode);
         setActive(true);
         activeRef.current = true;
+        // Go flat: hide every overlay so only the credit counter stays visible.
+        setShowChrome(false);
+        setTranscript("");
+        setHeard("");
+        setAnswer("");
         setStatus(micOn ? "listening" : "idle");
         startRecognition();
       } catch (error) {
