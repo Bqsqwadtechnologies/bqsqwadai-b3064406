@@ -121,6 +121,8 @@ function SubscribePage() {
     }
     const key = `${plan.module}:${plan.id}:${trial ? "t" : "p"}`;
     setBusy(key);
+    // Safety net: a payment button must never stay stuck in a loading state.
+    const unstick = window.setTimeout(() => setBusy(null), 20000);
     try {
       const current = getFirebaseAuth().currentUser;
       if (!current) throw new Error("Please sign in again.");
@@ -138,6 +140,8 @@ function SubscribePage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start checkout.");
       setBusy(null);
+    } finally {
+      window.clearTimeout(unstick);
     }
   };
 
@@ -262,7 +266,6 @@ function SubscribePage() {
                         variant="hero"
                         size="sm"
                         className="w-full"
-                        disabled={busy !== null || data?.paymentsReady === false}
                         onClick={() => void checkout(plan, true)}
                       >
                         {busy === `${plan.module}:${plan.id}:t` ? (
@@ -275,7 +278,6 @@ function SubscribePage() {
                         variant="silver"
                         size="sm"
                         className="w-full"
-                        disabled={busy !== null || data?.paymentsReady === false}
                         onClick={() => void checkout(plan, false)}
                       >
                         {busy === `${plan.module}:${plan.id}:p` ? (

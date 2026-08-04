@@ -1,0 +1,197 @@
+/**
+ * Business & Education (Paystack) subscription plans, rendered as clickable
+ * "Subscribe Now" cards. Prices, cycles and features all come from the server
+ * catalog; checkout is started server-side and the browser is redirected to
+ * Paystack's secure hosted page.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { Briefcase, Check, GraduationCap, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/lib/auth-context";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { getPremiumCatalog, startPremiumCheckout } from "@/lib/billing.functions";
+
+type Catalog = Awaited<ReturnType<typeof getPremiumCatalog>>;
+type Plan = Catalog["plans"][number];
+type Cycle = "monthly" | "termly" | "yearly";
+
+const CYCLE_LABEL: Record<Cycle, string> = {
+  monthly: "Monthly",
+  termly: "Per term",
+  yearly: "Yearly",
+};
+const CYCLE_SHORT: Record<Cycle, string> = {
+  monthly: "/month",
+  termly: "/term",
+  yearly: "/year",
+};
+
+const money = (value: number, currency: string) =>
+  `${currency === "USD" ? "$" : `${currency} `}${value.toFixed(2)}`;
+
+export function PremiumPlansGrid() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [data, setData] = useState<Catalog | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [cycle, setCycle] = useState<Cycle>("monthly");
+
+  const load = useCallback(async () => {
+    try {
+      const current = getFirebaseAuth().currentUser;
+      const idToken = current ? await current.getIdToken() : undefined;
+      setData(await getPremiumCatalog({ data: idToken ? { idToken } : {} }));
+    } catch {
+      // Non-fatal: the grid simply shows nothing rather than blocking the page.
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load, user?.uid]);
+
+  const subscribe = async (plan: Plan) => {
+    if (!user) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    const key = `${plan.module}:${plan.id}`;
+    setBusy(key);
+    // Safety net: never leave a payment button stuck in a loading state.
+    const unstick = window.setTimeout(() => setBusy(null), 20000);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      const result = await startPremiumCheckout({
+        data: {
+          idToken: await current.getIdToken(),
+          module: plan.module,
+          planId: plan.id,
+          cycle: plan.prices[cycle] ? cycle : "monthly",
+          trial: false,
+          origin: window.location.origin,
+        },
+      });
+      window.location.href = result.checkoutUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start checkout.");
+      setBusy(null);
+    } finally {
+      window.clearTimeout(unstick);
+    }
+  };
+
+  const groups = useMemo(() => {
+    const plans = data?.plans ?? [];
+    return [
+      {
+        module: "business" as const,
+        title: "Business Plans",
+        blurb:
+          "AI assistants trained on your company knowledge and deployed to your website, WhatsApp, Instagram, Messenger and Telegram.",
+        icon: Briefcase,
+        cycles: ["monthly", "yearly"] as Cycle[],
+        plans: plans.filter((p) => p.module === "business"),
+      },
+      {
+        module: "education" as const,
+        title: "Educational Plans",
+        blurb:
+          "Live AI teachers for any curriculum, with lessons, quizzes, streaks, certificates and child-safe mode.",
+        icon: GraduationCap,
+        cycles: ["monthly", "termly", "yearly"] as Cycle[],
+        plans: plans.filter((p) => p.module === "education"),
+      },
+    ].filter((g) => g.plans.length > 0);
+  }, [data]);
+
+  if (loading) {
+    return <div className="h-64 animate-pulse rounded-2xl border border-border/50 bg-card/40" />;
+  }
+  if (groups.length === 0) return null;
+
+  const activeModules = new Set(
+    (data?.subscriptions ?? []).filter((s) => s.active).map((s) => s.module),
+  );
+
+  return (
+    <div className="space-y-12">
+      {groups.map((group) => (
+        <div key={group.module}>
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-semibold">
+                <group.icon className="size-4 text-neon" /> {group.title}
+                {activeModules.has(group.module) ? <Badge variant="secondary">Active</Badge> : null}
+              </h3>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{group.blurb}</p>
+            </div>
+            <div className="flex gap-1 rounded-xl border border-border/60 p-1">
+              {group.cycles.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCycle(c)}
+                  className={`rounded-lg px-3 py-1.5 text-xs transition-colors ${
+                    cycle === c ? "bg-neon/20 text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {CYCLE_LABEL[c]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {group.plans.map((plan) => {
+              const shownCycle: Cycle = plan.prices[cycle] ? cycle : "monthly";
+              const priced = plan.prices[shownCycle] ?? 0;
+              const key = `${plan.module}:${plan.id}`;
+              return (
+                <article
+                  key={key}
+                  className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}
+                >
+                  <h4 className="font-display text-lg font-bold">{plan.name}</h4>
+                  <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
+                  <p className="mt-4 font-display text-2xl font-bold">
+                    {money(priced, plan.currency)}
+                    <span className="ml-1 text-sm font-normal text-muted-foreground">
+                      {CYCLE_SHORT[shownCycle]}
+                    </span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Billed {CYCLE_LABEL[shownCycle].toLowerCase()} · auto-renews · cancel anytime
+                  </p>
+                  <ul className="mt-4 flex-1 space-y-2 text-xs">
+                    {plan.features.slice(0, 7).map((f) => (
+                      <li key={f} className="flex gap-2">
+                        <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    variant={plan.highlight ? "hero" : "silver"}
+                    size="sm"
+                    className="mt-5 w-full"
+                    onClick={() => void subscribe(plan)}
+                  >
+                    {busy === key ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                    Subscribe Now
+                  </Button>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
