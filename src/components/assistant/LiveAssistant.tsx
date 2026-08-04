@@ -45,6 +45,38 @@ const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
 
 const TICK_SECONDS = 10;
 
+/** Spoken commands that silence the assistant's continuous narration. */
+const STOP_WORDS = [
+  "stop talking",
+  "stop speaking",
+  "stop it",
+  "be quiet",
+  "keep quiet",
+  "shut up",
+  "silence",
+  "quiet please",
+  "pause",
+  "stop",
+];
+/** Spoken commands that resume continuous narration. */
+const RESUME_WORDS = [
+  "keep talking",
+  "continue talking",
+  "continue",
+  "keep going",
+  "carry on",
+  "start talking",
+  "go on",
+  "resume",
+];
+/** Gap before the assistant speaks again on its own, in ms. */
+const AUTO_GAP_MS = 1200;
+
+function matchesCommand(text: string, words: string[]) {
+  const clean = text.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  return words.some((word) => clean === word || clean.startsWith(`${word} `) || clean.endsWith(` ${word}`));
+}
+
 function formatClock(total: number) {
   const m = Math.floor(total / 60);
   const s = total % 60;
