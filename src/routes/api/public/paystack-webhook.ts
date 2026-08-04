@@ -59,6 +59,10 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           // Re-verify with Paystack directly — never trust the payload alone.
           const verified = await paystack.verifyTransaction(reference);
           if (verified.status !== "success") return new Response("not paid", { status: 200 });
+          if (verified.currency.toUpperCase() !== purchase.currency.toUpperCase()) {
+            await credits.setPurchaseStatus(reference, "failed");
+            return new Response("currency mismatch", { status: 200 });
+          }
           if (paystack.fromSubunits(verified.amount) + 0.01 < purchase.amount) {
             await credits.setPurchaseStatus(reference, "failed");
             return new Response("amount mismatch", { status: 200 });

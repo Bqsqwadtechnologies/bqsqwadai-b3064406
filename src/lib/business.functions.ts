@@ -142,6 +142,8 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQB-${Date.now().toString(36).toUpperCase()}`;
 
+    const settlement = paystack.settlementAmount(amount, pricing.currency);
+
     await credits.recordPurchase(
       {
         uid: user.uid,
@@ -150,8 +152,8 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
         planId: tier.id,
         planName: `${tier.name} — ${data.cycle}`,
         credits: 0,
-        amount,
-        currency: pricing.currency,
+        amount: settlement.amount,
+        currency: settlement.currency,
         status: "pending",
         provider: "paystack",
         receiptNo,
@@ -165,8 +167,8 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
 
     const init = await paystack.initializeTransaction({
       email: user.email ?? `${user.uid}@bqsqwad.ai`,
-      amount,
-      currency: pricing.currency,
+      amount: settlement.amount,
+      currency: settlement.currency,
       reference,
       callbackUrl: `${origin}/business?reference=${reference}`,
       metadata: {
@@ -182,8 +184,8 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
       checkoutUrl: init.authorization_url,
       reference,
       receiptNo,
-      amount,
-      currency: pricing.currency,
+      amount: settlement.amount,
+      currency: settlement.currency,
       planName: tier.name,
     };
   });
@@ -213,6 +215,10 @@ export const confirmBusinessPayment = createServerFn({ method: "POST" })
     if (verified.status !== "success") {
       await credits.setPurchaseStatus(data.reference, "failed");
       return { status: "failed" as const, access: await business.getAccess(user.uid), purchase };
+    }
+    if (verified.currency.toUpperCase() !== purchase.currency.toUpperCase()) {
+      await credits.setPurchaseStatus(data.reference, "failed");
+      throw new Error("The payment currency does not match this order. Please contact support.");
     }
     const paid = paystack.fromSubunits(verified.amount);
     if (paid + 0.01 < purchase.amount) {
@@ -347,6 +353,8 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQA-${Date.now().toString(36).toUpperCase()}`;
 
+    const settlement = paystack.settlementAmount(amount, pricing.currency);
+
     await credits.recordPurchase(
       {
         uid: user.uid,
@@ -355,8 +363,8 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
         planId: addon.id,
         planName: `${addon.name}${quantity > 1 ? ` × ${quantity}` : ""} — ${data.cycle}`,
         credits: 0,
-        amount,
-        currency: pricing.currency,
+        amount: settlement.amount,
+        currency: settlement.currency,
         status: "pending",
         provider: "paystack",
         receiptNo,
@@ -370,8 +378,8 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
 
     const init = await paystack.initializeTransaction({
       email: user.email ?? `${user.uid}@bqsqwad.ai`,
-      amount,
-      currency: pricing.currency,
+      amount: settlement.amount,
+      currency: settlement.currency,
       reference,
       callbackUrl: `${origin}/business?reference=${reference}`,
       metadata: {
@@ -387,8 +395,8 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
       checkoutUrl: init.authorization_url,
       reference,
       receiptNo,
-      amount,
-      currency: pricing.currency,
+      amount: settlement.amount,
+      currency: settlement.currency,
       planName: addon.name,
     };
   });

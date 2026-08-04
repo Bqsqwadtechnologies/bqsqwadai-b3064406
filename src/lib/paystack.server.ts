@@ -8,6 +8,8 @@
  */
 
 const API = "https://api.paystack.co";
+const DEFAULT_PAYSTACK_CURRENCY = "NGN";
+const DEFAULT_USD_TO_NGN_RATE = 1600;
 
 export class PaystackNotConfiguredError extends Error {
   constructor() {
@@ -76,6 +78,34 @@ export function fromSubunits(subunits: number): number {
   return Math.round(subunits) / 100;
 }
 
+/**
+ * Converts catalogue prices into the merchant's Paystack settlement currency.
+ * Nigerian Paystack accounts normally accept NGN only unless international
+ * payments have been enabled explicitly in the Paystack dashboard.
+ */
+export function settlementAmount(amount: number, sourceCurrency: string): {
+  amount: number;
+  currency: string;
+} {
+  const currency = (process.env["PAYSTACK_CURRENCY"] || DEFAULT_PAYSTACK_CURRENCY)
+    .trim()
+    .toUpperCase();
+  const source = sourceCurrency.trim().toUpperCase();
+  if (source === currency) return { amount, currency };
+
+  if (source === "USD" && currency === "NGN") {
+    const configuredRate = Number(process.env["PAYSTACK_USD_TO_NGN_RATE"]);
+    const rate = Number.isFinite(configuredRate) && configuredRate > 0
+      ? configuredRate
+      : DEFAULT_USD_TO_NGN_RATE;
+    return { amount: Math.round(amount * rate * 100) / 100, currency };
+  }
+
+  throw new Error(
+    `Payments cannot convert ${source} to ${currency}. Please contact support.`,
+  );
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, {
     ...init,
@@ -110,7 +140,13 @@ export async function initializeTransaction(input: {
   /** Explicit channel chosen by the buyer in the UI. */
   channels?: string[];
 }): Promise<InitializeResult> {
-  const channels = input.channels?.length ? input.channels : enabledChannels();
+  const configured = enabledChannels();
+  // Never force a channel merely because it was selected in the UI. A channel
+  // is forwarded only when the merchant explicitly allow-lists it; otherwise
+  // Paystack displays the methods active for this account and currency.
+  const channels = input.channels?.length
+    ? input.channels.filter((channel) => configured.includes(channel))
+    : configured;
   return call<InitializeResult>("/transaction/initialize", {
     method: "POST",
     body: JSON.stringify({

@@ -107,6 +107,8 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     }
 
     const chargeAmount = data.trial ? billing.VERIFICATION_AMOUNT : amount;
+    const settlement = paystack.settlementAmount(chargeAmount, plan.currency);
+    const settledPlan = paystack.settlementAmount(amount, plan.currency);
     const reference = `PB${Date.now().toString(36).toUpperCase()}${Math.random()
       .toString(36)
       .slice(2, 8)
@@ -121,17 +123,17 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
       planId: plan.id,
       planName: plan.name,
       cycle: data.cycle,
-      planAmount: amount,
-      chargeAmount,
-      currency: plan.currency,
+      planAmount: settledPlan.amount,
+      chargeAmount: settlement.amount,
+      currency: settlement.currency,
       trial: data.trial,
       status: "pending",
     });
 
     const init = await paystack.initializeTransaction({
       email,
-      amount: chargeAmount,
-      currency: plan.currency,
+      amount: settlement.amount,
+      currency: settlement.currency,
       reference,
       callbackUrl: `${origin}/subscribe?reference=${reference}`,
       metadata: {
@@ -146,9 +148,9 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     return {
       checkoutUrl: init.authorization_url,
       reference,
-      chargeAmount,
-      planAmount: amount,
-      currency: plan.currency,
+      chargeAmount: settlement.amount,
+      planAmount: settledPlan.amount,
+      currency: settlement.currency,
       planName: plan.name,
       trial: data.trial,
     };
@@ -178,6 +180,10 @@ export const confirmPremiumCheckout = createServerFn({ method: "POST" })
     if (verified.status !== "success") {
       await billing.setIntentStatus(data.reference, "failed");
       return { status: "failed" as const, module: intent.module, trial: intent.trial };
+    }
+    if (verified.currency.toUpperCase() !== intent.currency.toUpperCase()) {
+      await billing.setIntentStatus(data.reference, "failed");
+      throw new Error("The payment currency does not match this order. Please contact support.");
     }
     const paid = paystack.fromSubunits(verified.amount);
     if (paid + 0.01 < intent.chargeAmount) {
