@@ -11,6 +11,9 @@ const bodySchema = z.object({
   contactId: z.string().trim().min(4).max(120),
   contactName: z.string().trim().max(80).optional(),
   message: z.string().trim().min(1).max(4000),
+  /** §1 Multimodal: an https image URL the visitor attached. */
+  imageUrl: z.string().trim().url().max(2000).optional(),
+  kind: z.enum(["text", "voice", "image"]).optional(),
 });
 
 function cors(origin: string | null): Record<string, string> {
@@ -39,6 +42,8 @@ export const Route = createFileRoute("/api/public/business-chat")({
             ...(parsed.contactName ? { contactName: parsed.contactName } : {}),
             message: parsed.message,
             origin,
+            ...(parsed.imageUrl ? { imageUrl: parsed.imageUrl } : {}),
+            ...(parsed.kind ? { kind: parsed.kind } : {}),
           });
           return new Response(JSON.stringify(result), { headers });
         } catch (error) {
