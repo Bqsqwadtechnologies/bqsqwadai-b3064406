@@ -321,7 +321,7 @@ export type PurchaseRecord = {
   id: string;
   uid: string;
   email: string;
-  kind: "package" | "subscription";
+  kind: "package" | "subscription" | "business";
   planId: string;
   planName: string;
   credits: number;
@@ -338,6 +338,9 @@ export type PurchaseRecord = {
   fulfilledAt?: string;
   period?: SubscriptionPeriod;
   autoRenew?: boolean;
+  /** Business Plan orders only. */
+  businessCycle?: "monthly" | "yearly";
+  companyName?: string;
 };
 
 export async function recordPurchase(
@@ -381,7 +384,25 @@ export async function fulfilPurchase(
   });
 
   try {
-    if (purchase.kind === "subscription") {
+    if (purchase.kind === "business") {
+      const business = await import("@/lib/business.server");
+      const pricing = await business.getBusinessPricing();
+      const tier = pricing.tiers.find((t) => t.id === purchase.planId);
+      if (!tier) throw new Error("Business plan not found for this order.");
+      const cycle = purchase.businessCycle ?? "monthly";
+      await business.activateSubscription({
+        uid: purchase.uid,
+        email: purchase.email,
+        tierId: tier.id,
+        tierName: tier.name,
+        cycle,
+        amount: purchase.amount,
+        currency: purchase.currency,
+        reference: purchase.reference ?? purchase.receiptNo,
+        autoRenew: purchase.autoRenew !== false,
+        ...(purchase.companyName ? { companyName: purchase.companyName } : {}),
+      });
+    } else if (purchase.kind === "subscription") {
       const pricing = await getPricing();
       const plan = pricing.subscriptions.find((p) => p.id === purchase.planId);
       await grantSubscriptionCredits({
@@ -496,6 +517,10 @@ export async function listPurchases(uid?: string, limit = 300): Promise<Purchase
       fulfilledAt: r.fulfilledAt ? String(r.fulfilledAt) : undefined,
       period: r.period ? (String(r.period) as SubscriptionPeriod) : undefined,
       autoRenew: r.autoRenew === true,
+      businessCycle: r.businessCycle
+        ? (String(r.businessCycle) as "monthly" | "yearly")
+        : undefined,
+      companyName: r.companyName ? String(r.companyName) : undefined,
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
