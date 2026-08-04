@@ -5,14 +5,10 @@ import { toast } from "sonner";
 import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
-import { BusinessPricing } from "@/components/business/BusinessPricing";
 import { BusinessConsole } from "@/components/business/BusinessConsole";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
-import {
-  confirmBusinessPayment,
-  getBusinessOverview,
-} from "@/lib/business.functions";
+import { confirmBusinessPayment, getBusinessOverview } from "@/lib/business.functions";
 import { DEFAULT_BUSINESS_PRICING } from "@/lib/business-catalog";
 
 export const Route = createFileRoute("/business")({
@@ -92,6 +88,18 @@ function BusinessPage() {
 
   const active = overview?.access?.active === true;
 
+  // Premium-only: unsubscribed visitors always land on Subscription & Pricing.
+  useEffect(() => {
+    if (authLoading || loading) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("reference") || params.get("trxref")) return;
+    if (!user) {
+      void navigate({ to: "/login", replace: true });
+      return;
+    }
+    if (!active) void navigate({ to: "/subscribe", replace: true });
+  }, [active, authLoading, loading, navigate, user]);
+
   return (
     <Layout>
       <Section
@@ -120,12 +128,11 @@ function BusinessPage() {
       ) : active ? (
         <BusinessConsole onChanged={load} />
       ) : (
-        <BusinessPricing
-          pricing={overview?.pricing ?? DEFAULT_BUSINESS_PRICING}
-          signedIn={Boolean(user)}
-          trialUsed={overview?.access?.trialUsed ?? false}
-          onChanged={load}
-        />
+        <Section className="pt-0">
+          <div className="panel p-6 text-sm text-muted-foreground">
+            The Business Plan is a premium module. Taking you to Subscription &amp; Pricing…
+          </div>
+        </Section>
       )}
     </Layout>
   );
