@@ -171,6 +171,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     [stopEverything],
   );
 
+  // Load the saved voice (account preference falls back to this device).
+  useEffect(() => {
+    setVoiceId(applyVoicePreference());
+  }, []);
+
   useEffect(() => {
     if (!withCamera || !active) return;
     const interval = window.setInterval(() => {
