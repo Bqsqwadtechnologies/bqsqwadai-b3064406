@@ -1,0 +1,259 @@
+/**
+ * BQ Sqwad Learning — server functions.
+ *
+ * Every entry point verifies the caller's Firebase ID token on the server and
+ * re-checks ownership of the learner profile before any lesson, progress or
+ * certificate is touched. Nothing is trusted from client state.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const optionalToken = z.object({ idToken: z.string().min(20).optional() });
+const tokenOnly = z.object({ idToken: z.string().min(20) });
+
+const learnerInput = z.object({
+  idToken: z.string().min(20),
+  id: z.string().trim().min(1).max(128).optional(),
+  displayName: z.string().trim().min(1).max(60),
+  age: z.number().int().min(4).max(99),
+  curriculumId: z.string().trim().min(1).max(40),
+  level: z.string().trim().max(60).default(""),
+  subjects: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
+  goal: z.string().trim().max(400).default(""),
+  guardianName: z.string().trim().max(80).optional(),
+  guardianEmail: z.string().trim().email().max(160).optional(),
+  consentGranted: z.boolean().optional(),
+});
+
+const lessonInput = z.object({
+  idToken: z.string().min(20),
+  learnerId: z.string().trim().min(1).max(128),
+  subjectId: z.string().trim().min(1).max(40),
+  topic: z.string().trim().min(2).max(200),
+  minutes: z.union([z.literal(5), z.literal(10), z.literal(20)]).default(10),
+});
+
+const completeInput = z.object({
+  idToken: z.string().min(20),
+  learnerId: z.string().trim().min(1).max(128),
+  lessonId: z.string().trim().min(1).max(128),
+  subjectId: z.string().trim().min(1).max(40),
+  minutes: z.number().int().min(1).max(120),
+  score: z.number().min(0).max(100),
+  quizCount: z.number().int().min(0).max(20),
+});
+
+/** Catalogue + the caller's own learners, entitlement and progress. */
+export const getLearningHome = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => optionalToken.parse(data ?? {}))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const { CURRICULA, SUBJECTS, LESSON_LENGTHS, BADGES } = await import("./learning-catalog");
+    const country = await guard.callerCountry();
+    const plans = await guard.pricedPlans(country);
+    const catalogue = {
+      plans,
+      curricula: CURRICULA,
+      subjects: SUBJECTS,
+      lessonLengths: [...LESSON_LENGTHS],
+      badges: BADGES,
+      country,
+    };
+    if (!data.idToken) return { ...catalogue, entitlement: null, learners: [], progress: {}, lessonsToday: 0 };
+
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    const [entitlement, learners, lessonsToday] = await Promise.all([
+      learning.getEntitlement(user.uid, user.isAdmin),
+      learning.listLearners(user.uid),
+      learning.lessonsToday(user.uid),
+    ]);
+    const progressList = await Promise.all(learners.map((l) => learning.getProgress(l.id)));
+    const progress: Record<string, (typeof progressList)[number]> = {};
+    progressList.forEach((p) => {
+      progress[p.learnerId] = p;
+    });
+    return { ...catalogue, entitlement, learners, progress, lessonsToday };
+  });
+
+/** Create or update a learner profile (encrypted name, COPPA consent gate). */
+export const saveLearnerProfile = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => learnerInput.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    const entitlement = await learning.getEntitlement(user.uid, user.isAdmin);
+    if (!data.id) {
+      const existing = await learning.listLearners(user.uid);
+      if (existing.length >= entitlement.seats) {
+        throw new Error(
+          `Your ${entitlement.planName} plan includes ${entitlement.seats} learner seat${entitlement.seats === 1 ? "" : "s"}. Upgrade to add more.`,
+        );
+      }
+    }
+    return learning.saveLearner({
+      ownerUid: user.uid,
+      ownerEmail: user.email ?? "",
+      ...(data.id ? { id: data.id } : {}),
+      displayName: data.displayName,
+      age: data.age,
+      curriculumId: data.curriculumId,
+      level: data.level,
+      subjects: data.subjects,
+      goal: data.goal,
+      ...(data.guardianName ? { guardianName: data.guardianName } : {}),
+      ...(data.guardianEmail ? { guardianEmail: data.guardianEmail } : {}),
+      ...(data.consentGranted === undefined ? {} : { consentGranted: data.consentGranted }),
+    });
+  });
+
+/** Guardians can withdraw consent at any time; lessons stop immediately. */
+export const withdrawLearnerConsent = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    await learning.withdrawConsent(data.learnerId, user.uid);
+    return { ok: true };
+  });
+
+/** Full erasure of a learner and everything attached to them. */
+export const deleteLearnerProfile = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    await learning.deleteLearner(data.learnerId, user.uid);
+    return { ok: true };
+  });
+
+/** Generate one AI lesson, enforcing the plan's daily limit and safety mode. */
+export const createLesson = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => lessonInput.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    const [learner, entitlement] = await Promise.all([
+      learning.requireOwnedLearner(data.learnerId, user.uid),
+      learning.getEntitlement(user.uid, user.isAdmin),
+    ]);
+    if (entitlement.lessonsPerDay >= 0) {
+      const used = await learning.lessonsToday(user.uid);
+      if (used >= entitlement.lessonsPerDay) {
+        throw new Error(
+          `Your ${entitlement.planName} plan includes ${entitlement.lessonsPerDay} lessons a day. Upgrade for unlimited lessons.`,
+        );
+      }
+    }
+    return learning.generateLesson({
+      learner,
+      ownerUid: user.uid,
+      subjectId: data.subjectId,
+      topic: data.topic,
+      minutes: data.minutes,
+    });
+  });
+
+export const getLearnerLessons = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    await learning.requireOwnedLearner(data.learnerId, user.uid);
+    const [lessons, progress, certificates] = await Promise.all([
+      learning.listLessons(data.learnerId, 30),
+      learning.getProgress(data.learnerId),
+      learning.listCertificates(data.learnerId),
+    ]);
+    return { lessons, progress, certificates };
+  });
+
+/** Mark a lesson done, update streaks/badges and issue certificates. */
+export const finishLesson = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => completeInput.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    const learner = await learning.requireOwnedLearner(data.learnerId, user.uid);
+    return learning.completeLesson({
+      learner,
+      lessonId: data.lessonId,
+      subjectId: data.subjectId,
+      minutes: data.minutes,
+      score: data.score,
+      quizCount: data.quizCount,
+    });
+  });
+
+/** Public certificate check — returns only what a verification page shows. */
+export const checkCertificate = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ code: z.string().trim().min(6).max(40) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const learning = await import("./learning.server");
+    return learning.verifyCertificate(data.code);
+  });
+
+/**
+ * Switch the caller's learning plan. Paid plans are only activated here for the
+ * administrator (test access); everyone else is routed through payments.
+ */
+export const activateLearningPlanFn = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        planId: z.enum(["explorer", "scholar", "academy", "school"]),
+        period: z.enum(["monthly", "termly", "yearly"]).default("monthly"),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    if (data.planId !== "explorer" && !user.isAdmin) {
+      throw new Error("Checkout for this plan opens from the Pricing page.");
+    }
+    if (data.planId === "explorer") {
+      await learning.cancelLearningPlan(user.uid);
+      return learning.getEntitlement(user.uid, user.isAdmin);
+    }
+    await learning.activateLearningPlan({ uid: user.uid, planId: data.planId, period: data.period });
+    return learning.getEntitlement(user.uid, user.isAdmin);
+  });
+
+/** Current admin identity summary, used to render the admin tabs. */
+export const getMyAdminAccess = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const ip = await guard.callerIp();
+    const identity = await access.resolveAdmin(data.idToken, ip);
+    return {
+      uid: identity.uid,
+      email: identity.email,
+      role: identity.role,
+      permissions: identity.permissions,
+      isOwner: identity.isOwner,
+      mfa: identity.mfa,
+      sessionAgeMinutes: identity.sessionAgeMinutes,
+      reviewDueInDays: identity.reviewDueInDays,
+    };
+  });

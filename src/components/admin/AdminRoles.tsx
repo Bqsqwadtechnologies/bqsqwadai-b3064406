@@ -1,0 +1,317 @@
+import { useEffect, useState } from "react";
+import { Loader2, ShieldCheck, UserCog } from "lucide-react";
+import { toast } from "sonner";
+import { Section } from "@/components/sections/Section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { ADMIN_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type AdminRole } from "@/lib/admin-roles";
+import {
+  adminDecideApproval,
+  adminGrantRole,
+  adminListRoles,
+  adminReviewAccess,
+  adminRevokeRole,
+  adminSaveSecurity,
+} from "@/lib/admin-learning.functions";
+
+type Data = Awaited<ReturnType<typeof adminListRoles>>;
+
+async function token() {
+  const current = getFirebaseAuth().currentUser;
+  if (!current) throw new Error("Please sign in again.");
+  return current.getIdToken();
+}
+
+export function AdminRoles() {
+  const [data, setData] = useState<Data | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState<string | null>(null);
+  const [uid, setUid] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<AdminRole>("support_admin");
+  const [minutes, setMinutes] = useState(120);
+  const [allowlist, setAllowlist] = useState("");
+  const [requireMfa, setRequireMfa] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const result = await adminListRoles({ data: { idToken: await token() } });
+      setData(result);
+      setDenied(null);
+      setMinutes(result.security.sessionMinutes);
+      setRequireMfa(result.security.requireMfa);
+      setAllowlist(result.security.superAdminIpAllowlist.join(", "));
+    } catch (error) {
+      setDenied(error instanceof Error ? error.message : "Access denied");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (denied) {
+    return (
+      <Section className="py-8">
+        <div className="panel p-6 text-sm text-muted-foreground">{denied}</div>
+      </Section>
+    );
+  }
+
+  const grant = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      await adminGrantRole({
+        data: { idToken: await token(), uid: uid.trim(), email: email.trim(), role },
+      });
+      setUid("");
+      setEmail("");
+      toast.success("Admin role saved.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save role");
+    }
+  };
+
+  const revoke = async (targetUid: string) => {
+    try {
+      const result = await adminRevokeRole({ data: { idToken: await token(), uid: targetUid } });
+      toast.success(
+        result.revoked
+          ? "Admin access revoked."
+          : "A second admin must approve this revocation (four-eyes).",
+      );
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not revoke access");
+    }
+  };
+
+  const review = async (targetUid: string) => {
+    try {
+      await adminReviewAccess({ data: { idToken: await token(), uid: targetUid } });
+      toast.success("Access review recorded.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not record review");
+    }
+  };
+
+  const decide = async (id: string, approve: boolean) => {
+    try {
+      await adminDecideApproval({ data: { idToken: await token(), id, approve } });
+      toast.success(approve ? "Approved." : "Rejected.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update the request");
+    }
+  };
+
+  const saveSecurity = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      await adminSaveSecurity({
+        data: {
+          idToken: await token(),
+          requireMfa,
+          sessionMinutes: minutes,
+          superAdminIpAllowlist: allowlist
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean),
+        },
+      });
+      toast.success("Security settings saved.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save settings");
+    }
+  };
+
+  return (
+    <Section className="py-12">
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 className="text-lg font-semibold">Admins, roles &amp; permissions</h2>
+        <Button variant="silver" size="sm" onClick={load} disabled={loading}>
+          {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Refresh
+        </Button>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <form className="panel space-y-3 p-6" onSubmit={grant}>
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <UserCog className="size-4 text-neon" /> Provision an admin
+          </h3>
+          <Input
+            value={uid}
+            onChange={(e) => setUid(e.target.value)}
+            placeholder="Firebase UID"
+            aria-label="Firebase UID"
+            required
+          />
+          <Input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Work email"
+            aria-label="Admin email"
+            required
+          />
+          <label className="block text-xs text-muted-foreground" htmlFor="admin-role">
+            Role
+          </label>
+          <select
+            id="admin-role"
+            value={role}
+            onChange={(e) => setRole(e.target.value as AdminRole)}
+            className="w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm"
+          >
+            {ADMIN_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABEL[r]}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTION[role]}</p>
+          <Button type="submit" variant="hero" size="sm">
+            Save role
+          </Button>
+        </form>
+
+        <form className="panel space-y-3 p-6" onSubmit={saveSecurity}>
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck className="size-4 text-neon" /> Admin security
+          </h3>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={requireMfa}
+              onChange={(e) => setRequireMfa(e.target.checked)}
+            />
+            Require multi-factor authentication
+          </label>
+          <label className="block text-xs text-muted-foreground" htmlFor="session-minutes">
+            Session timeout (minutes)
+          </label>
+          <Input
+            id="session-minutes"
+            type="number"
+            min={15}
+            max={1440}
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value) || 120)}
+          />
+          <label className="block text-xs text-muted-foreground" htmlFor="ip-allowlist">
+            Super Admin IP allow-list (comma separated, blank = off)
+          </label>
+          <Input
+            id="ip-allowlist"
+            value={allowlist}
+            onChange={(e) => setAllowlist(e.target.value)}
+            placeholder="203.0.113.4, 198.51.100.9"
+          />
+          <Button type="submit" variant="hero" size="sm">
+            Save security
+          </Button>
+        </form>
+      </div>
+
+      <div className="panel mt-4 overflow-x-auto p-0">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="border-b border-border/60 text-xs text-muted-foreground uppercase">
+            <tr>
+              <th className="px-4 py-3">Admin</th>
+              <th className="px-4 py-3">Role</th>
+              <th className="px-4 py-3">MFA</th>
+              <th className="px-4 py-3">Last review</th>
+              <th className="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data?.admins ?? []).map((a) => (
+              <tr key={a.uid} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3">
+                  <p className="font-medium">{a.email}</p>
+                  <p className="text-xs text-muted-foreground">{a.uid}</p>
+                </td>
+                <td className="px-4 py-3">{ROLE_LABEL[a.role]}</td>
+                <td className="px-4 py-3 text-xs">
+                  {a.mfaEnrolled ? (
+                    <span className="text-neon">Enrolled</span>
+                  ) : (
+                    <span className="text-destructive">Missing</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">
+                  {a.lastReviewedAt.slice(0, 10) || "—"}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => review(a.uid)}>
+                      Mark reviewed
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={a.revoked}
+                      onClick={() => revoke(a.uid)}
+                    >
+                      {a.revoked ? "Revoked" : "Revoke"}
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {!loading && (data?.admins ?? []).length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                  Only the platform owner has admin access.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 className="mt-8 mb-3 text-sm font-semibold">Four-eyes approval requests</h3>
+      <div className="panel p-0">
+        {(data?.approvals ?? []).length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+            No approval requests.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border/40 text-sm">
+            {data!.approvals.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">
+                    {r.action} → {r.target}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {r.requestedBy} · {r.status} · {r.reason}
+                  </p>
+                </div>
+                {r.status === "pending" && (
+                  <>
+                    <Button size="sm" variant="ghost" onClick={() => decide(r.id, true)}>
+                      Approve
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => decide(r.id, false)}>
+                      Reject
+                    </Button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Section>
+  );
+}

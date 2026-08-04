@@ -1,0 +1,669 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  Award,
+  BookOpen,
+  Check,
+  Flame,
+  GraduationCap,
+  Loader2,
+  Sparkles,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Layout, PageHeader } from "@/components/Layout";
+import { Section } from "@/components/sections/Section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/lib/auth-context";
+import { getFirebaseAuth } from "@/lib/firebase";
+import {
+  createLesson,
+  deleteLearnerProfile,
+  finishLesson,
+  getLearnerLessons,
+  getLearningHome,
+  saveLearnerProfile,
+} from "@/lib/learning.functions";
+
+export const Route = createFileRoute("/learning")({
+  head: () => ({
+    meta: [
+      { title: "BQ Sqwad Learning — AI teachers for every curriculum" },
+      {
+        name: "description",
+        content:
+          "Live AI teachers, any curriculum, safe for children. Lessons, quizzes, streaks and verifiable certificates from BQ Sqwad Learning.",
+      },
+      { property: "og:title", content: "BQ Sqwad Learning — AI teachers for every curriculum" },
+      {
+        property: "og:description",
+        content:
+          "Personal AI teachers for WAEC, IGCSE, US, UK and more — with child-safe mode and parent consent built in.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: LearningPage,
+});
+
+type Home = Awaited<ReturnType<typeof getLearningHome>>;
+type Lesson = Awaited<ReturnType<typeof createLesson>>;
+type LessonsData = Awaited<ReturnType<typeof getLearnerLessons>>;
+
+const money = (value: number) => (value === 0 ? "Free" : `$${value.toFixed(2)}`);
+
+function LearningPage() {
+  const { user } = useAuth();
+  const [home, setHome] = useState<Home | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState<"monthly" | "termly" | "yearly">("monthly");
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      const idToken = current ? await current.getIdToken() : undefined;
+      setHome(await getLearningHome({ data: idToken ? { idToken } : {} }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load BQ Sqwad Learning");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid]);
+
+  return (
+    <Layout>
+      <PageHeader
+        eyebrow="BQ Sqwad Learning"
+        title="An AI teacher for every learner"
+        description="Pick a curriculum, choose a subject, and learn with a patient AI teacher. Child-safe mode, parent consent and progress tracking are built in."
+      />
+
+      {user ? (
+        <LearnerWorkspace home={home} loading={loading} reload={load} />
+      ) : (
+        <Section className="py-10">
+          <div className="panel flex flex-col items-start gap-4 p-6">
+            <p className="text-sm text-muted-foreground">
+              Create a free account to add learners and start lessons. The Explorer plan includes
+              three AI lessons a day, forever.
+            </p>
+            <div className="flex gap-3">
+              <Button asChild variant="hero" size="sm">
+                <Link to="/signup">Create free account</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/login">Log in</Link>
+              </Button>
+            </div>
+          </div>
+        </Section>
+      )}
+
+      <Section className="py-12">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <h2 className="text-lg font-semibold">Learning plans</h2>
+          <div className="flex gap-1 rounded-xl border border-border/60 p-1">
+            {(["monthly", "termly", "yearly"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPeriod(p)}
+                className={`rounded-lg px-3 py-1.5 text-xs capitalize transition-colors ${
+                  period === p ? "bg-neon/20 text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {(home?.plans ?? []).map((plan) => (
+            <div
+              key={plan.id}
+              className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}
+            >
+              <h3 className="font-display text-lg font-bold">{plan.name}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
+              <p className="mt-4 font-display text-2xl font-bold">{money(plan.price[period])}</p>
+              <p className="text-xs text-muted-foreground">
+                {plan.price[period] === 0 ? "no card needed" : `per ${period.replace("ly", "")}`}
+              </p>
+              <ul className="mt-4 flex-1 space-y-2 text-xs">
+                {plan.features.map((f) => (
+                  <li key={f} className="flex gap-2">
+                    <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+              <Button asChild variant={plan.highlight ? "hero" : "silver"} size="sm" className="mt-4">
+                <Link to="/pricing">
+                  {plan.price[period] === 0 ? "Start free" : `Choose ${plan.name}`}
+                </Link>
+              </Button>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section className="pb-16">
+        <h2 className="mb-4 text-lg font-semibold">Curricula we teach</h2>
+        <div className="flex flex-wrap gap-2">
+          {(home?.curricula ?? []).map((c) => (
+            <span
+              key={c.id}
+              className="rounded-full border border-border/60 px-3 py-1.5 text-xs text-muted-foreground"
+            >
+              {c.name} · {c.region}
+            </span>
+          ))}
+        </div>
+      </Section>
+    </Layout>
+  );
+}
+
+function LearnerWorkspace({
+  home,
+  loading,
+  reload,
+}: {
+  home: Home | null;
+  loading: boolean;
+  reload: () => Promise<void>;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const learners = home?.learners ?? [];
+  const entitlement = home?.entitlement;
+
+  useEffect(() => {
+    if (!selected && learners[0]) setSelected(learners[0].id);
+  }, [learners, selected]);
+
+  const learner = useMemo(() => learners.find((l) => l.id === selected) ?? null, [learners, selected]);
+
+  return (
+    <Section className="py-10">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="panel p-6">
+          <GraduationCap className="mb-3 size-5 text-neon" />
+          <p className="font-display text-xl font-bold">{entitlement?.planName ?? "Explorer"}</p>
+          <p className="mt-1 text-xs text-muted-foreground uppercase">Current plan</p>
+        </div>
+        <div className="panel p-6">
+          <BookOpen className="mb-3 size-5 text-neon" />
+          <p className="font-display text-xl font-bold">
+            {entitlement?.lessonsPerDay === -1
+              ? "Unlimited"
+              : `${home?.lessonsToday ?? 0}/${entitlement?.lessonsPerDay ?? 3}`}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground uppercase">Lessons today</p>
+        </div>
+        <div className="panel p-6">
+          <Sparkles className="mb-3 size-5 text-neon" />
+          <p className="font-display text-xl font-bold">{entitlement?.minutesRemaining ?? 0}</p>
+          <p className="mt-1 text-xs text-muted-foreground uppercase">Live teacher minutes</p>
+        </div>
+        <div className="panel p-6">
+          <UserPlus className="mb-3 size-5 text-neon" />
+          <p className="font-display text-xl font-bold">
+            {learners.length}/{entitlement?.seats ?? 1}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground uppercase">Learner seats</p>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4">
+          <div className="panel p-6">
+            <h3 className="mb-3 text-sm font-semibold">Learners</h3>
+            {loading ? (
+              <Loader2 className="size-4 animate-spin text-neon" />
+            ) : learners.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Add your first learner to start lessons.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {learners.map((l) => (
+                  <li key={l.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(l.id)}
+                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                        selected === l.id
+                          ? "border-neon/50 bg-neon/10"
+                          : "border-border/60 hover:border-neon/30"
+                      }`}
+                    >
+                      <span className="font-medium">{l.displayName}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        Age {l.age} · {home?.progress[l.id]?.lessonsCompleted ?? 0} lessons
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <LearnerForm home={home} reload={reload} />
+        </div>
+
+        <div className="lg:col-span-2">
+          {learner ? (
+            <LearnerPanel learner={learner} home={home} reload={reload} />
+          ) : (
+            <div className="panel p-6 text-sm text-muted-foreground">
+              Select or create a learner to begin.
+            </div>
+          )}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+function LearnerForm({ home, reload }: { home: Home | null; reload: () => Promise<void> }) {
+  const [name, setName] = useState("");
+  const [age, setAge] = useState(12);
+  const [curriculumId, setCurriculumId] = useState("general");
+  const [goal, setGoal] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const curriculum = (home?.curricula ?? []).find((c) => c.id === curriculumId);
+  const needsConsent = age < 13;
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      await saveLearnerProfile({
+        data: {
+          idToken: await current.getIdToken(),
+          displayName: name.trim(),
+          age,
+          curriculumId,
+          level: curriculum?.levels[0] ?? "",
+          subjects: [],
+          goal: goal.trim(),
+          consentGranted: needsConsent ? consent : undefined,
+        },
+      });
+      setName("");
+      setGoal("");
+      setConsent(false);
+      toast.success("Learner added.");
+      await reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the learner");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="panel space-y-3 p-6" onSubmit={submit}>
+      <h3 className="text-sm font-semibold">Add a learner</h3>
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Learner's first name"
+        aria-label="Learner name"
+        maxLength={60}
+        required
+      />
+      <label className="block text-xs text-muted-foreground" htmlFor="learner-age">
+        Age
+      </label>
+      <Input
+        id="learner-age"
+        type="number"
+        min={4}
+        max={99}
+        value={age}
+        onChange={(e) => setAge(Number(e.target.value) || 12)}
+      />
+      <label className="block text-xs text-muted-foreground" htmlFor="learner-curriculum">
+        Curriculum
+      </label>
+      <select
+        id="learner-curriculum"
+        value={curriculumId}
+        onChange={(e) => setCurriculumId(e.target.value)}
+        className="w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm"
+      >
+        {(home?.curricula ?? []).map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      <Textarea
+        value={goal}
+        onChange={(e) => setGoal(e.target.value)}
+        placeholder="What should we help them achieve?"
+        aria-label="Learning goal"
+        maxLength={400}
+      />
+      {needsConsent && (
+        <label className="flex items-start gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            className="mt-0.5"
+            required
+          />
+          I am the parent or guardian and I consent to this child learning with the AI. Child-safe
+          mode is enforced and I can withdraw consent at any time.
+        </label>
+      )}
+      <Button type="submit" variant="hero" size="sm" disabled={saving}>
+        {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
+        Add learner
+      </Button>
+    </form>
+  );
+}
+
+function LearnerPanel({
+  learner,
+  home,
+  reload,
+}: {
+  learner: NonNullable<Home["learners"]>[number];
+  home: Home | null;
+  reload: () => Promise<void>;
+}) {
+  const [subjectId, setSubjectId] = useState("maths");
+  const [topic, setTopic] = useState("");
+  const [minutes, setMinutes] = useState<5 | 10 | 20>(10);
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<LessonsData | null>(null);
+
+  const loadHistory = async () => {
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) return;
+      setHistory(
+        await getLearnerLessons({
+          data: { idToken: await current.getIdToken(), learnerId: learner.id },
+        }),
+      );
+    } catch {
+      /* history is non-critical */
+    }
+  };
+
+  useEffect(() => {
+    setLesson(null);
+    setAnswers({});
+    void loadHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [learner.id]);
+
+  const start = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setAnswers({});
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      const result = await createLesson({
+        data: {
+          idToken: await current.getIdToken(),
+          learnerId: learner.id,
+          subjectId,
+          topic: topic.trim(),
+          minutes,
+        },
+      });
+      setLesson(result);
+      await reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The lesson could not be created");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitQuiz = async () => {
+    if (!lesson) return;
+    const total = lesson.quiz.length;
+    const correct = lesson.quiz.filter((q, i) => answers[i] === q.answerIndex).length;
+    const score = total > 0 ? Math.round((correct / total) * 100) : 100;
+    setBusy(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      const result = await finishLesson({
+        data: {
+          idToken: await current.getIdToken(),
+          learnerId: learner.id,
+          lessonId: lesson.id,
+          subjectId: lesson.subjectId,
+          minutes: lesson.minutes,
+          score,
+          quizCount: total,
+        },
+      });
+      toast.success(
+        result.certificate
+          ? `Lesson complete — certificate ${result.certificate.code} issued!`
+          : `Lesson complete — you scored ${score}%.`,
+      );
+      await Promise.all([loadHistory(), reload()]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save your progress");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeLearner = async () => {
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) return;
+      await deleteLearnerProfile({
+        data: { idToken: await current.getIdToken(), learnerId: learner.id },
+      });
+      toast.success("Learner and all their data removed.");
+      await reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove the learner");
+    }
+  };
+
+  const progress = history?.progress ?? home?.progress[learner.id];
+
+  return (
+    <div className="space-y-4">
+      <div className="panel p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="font-display text-lg font-bold">{learner.displayName}</h3>
+            <p className="text-xs text-muted-foreground">
+              Age {learner.age} · {learner.safetyMode} mode · {learner.curriculumId}
+            </p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={removeLearner}>
+            <Trash2 className="mr-2 size-4" /> Remove
+          </Button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat label="Lessons" value={progress?.lessonsCompleted ?? 0} />
+          <Stat label="Avg score" value={`${progress?.averageScore ?? 0}%`} />
+          <Stat label="Streak" value={`${progress?.streakDays ?? 0}d`} icon={Flame} />
+          <Stat label="Badges" value={progress?.badges.length ?? 0} icon={Award} />
+        </div>
+      </div>
+
+      <form className="panel space-y-3 p-6" onSubmit={start}>
+        <h3 className="text-sm font-semibold">Start a lesson</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <select
+            aria-label="Subject"
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+            className="rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm"
+          >
+            {(home?.subjects ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Lesson length"
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value) as 5 | 10 | 20)}
+            className="rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm"
+          >
+            {(home?.lessonLengths ?? [5, 10, 20]).map((m) => (
+              <option key={m} value={m}>
+                {m} minutes
+              </option>
+            ))}
+          </select>
+        </div>
+        <Input
+          value={topic}
+          onChange={(e) => setTopic(e.target.value)}
+          placeholder="Topic — e.g. photosynthesis, quadratic equations"
+          aria-label="Lesson topic"
+          maxLength={200}
+          required
+        />
+        <Button type="submit" variant="hero" size="sm" disabled={busy}>
+          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Teach me
+        </Button>
+      </form>
+
+      {lesson && (
+        <article className="panel space-y-4 p-6">
+          <header>
+            <h3 className="font-display text-lg font-bold">{lesson.topic}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{lesson.intro}</p>
+          </header>
+          {lesson.sections.map((s) => (
+            <section key={s.heading}>
+              <h4 className="text-sm font-semibold">{s.heading}</h4>
+              <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">{s.body}</p>
+            </section>
+          ))}
+
+          {lesson.quiz.length > 0 && (
+            <section>
+              <h4 className="mb-2 text-sm font-semibold">Check your understanding</h4>
+              <ol className="space-y-4 text-sm">
+                {lesson.quiz.map((q, i) => (
+                  <li key={q.question}>
+                    <p className="font-medium">
+                      {i + 1}. {q.question}
+                    </p>
+                    <div className="mt-2 space-y-1">
+                      {q.options.map((opt, oi) => (
+                        <label key={opt} className="flex items-center gap-2 text-xs">
+                          <input
+                            type="radio"
+                            name={`q-${i}`}
+                            checked={answers[i] === oi}
+                            onChange={() => setAnswers((prev) => ({ ...prev, [i]: oi }))}
+                          />
+                          {opt}
+                        </label>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {lesson.practice.length > 0 && (
+            <section>
+              <h4 className="mb-2 text-sm font-semibold">Practice</h4>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                {lesson.practice.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <Button variant="hero" size="sm" onClick={submitQuiz} disabled={busy}>
+            {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+            Finish lesson
+          </Button>
+        </article>
+      )}
+
+      {(history?.certificates ?? []).length > 0 && (
+        <div className="panel p-6">
+          <h3 className="mb-3 text-sm font-semibold">Certificates</h3>
+          <ul className="space-y-2 text-sm">
+            {history!.certificates.map((c) => (
+              <li key={c.code} className="flex items-center justify-between gap-3">
+                <span>
+                  {c.subject} · {c.score}%
+                </span>
+                <code className="text-xs text-muted-foreground">{c.code}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {(history?.lessons ?? []).length > 0 && (
+        <div className="panel p-6">
+          <h3 className="mb-3 text-sm font-semibold">Recent lessons</h3>
+          <ul className="divide-y divide-border/40 text-sm">
+            {history!.lessons.map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="truncate">{l.topic}</span>
+                <span className="text-xs text-muted-foreground">
+                  {l.completedAt ? `${l.score ?? 0}%` : "In progress"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: string | number;
+  icon?: typeof Flame;
+}) {
+  return (
+    <div className="rounded-xl border border-border/60 p-3">
+      {Icon && <Icon className="mb-1 size-4 text-neon" />}
+      <p className="font-display text-lg font-bold">{value}</p>
+      <p className="text-[10px] tracking-wide text-muted-foreground uppercase">{label}</p>
+    </div>
+  );
+}
