@@ -22,6 +22,7 @@ import {
   type Assistant,
 } from "@/lib/business-workspace.server";
 import {
+  featureUnlocked,
   hasFeature,
   industryModule,
   complianceMode,
@@ -111,7 +112,7 @@ export async function replyAsAssistant(input: {
           : input.channel === "instagram"
             ? "channel_instagram"
             : "channel_messenger";
-    if (!hasFeature(access.tierId, feature)) {
+    if (!featureUnlocked(access.tierId, feature, access.addons)) {
       throw new Error("The owner's plan does not include this channel.");
     }
   }
@@ -145,7 +146,7 @@ export async function replyAsAssistant(input: {
   });
 
   // Cross-channel history when the plan includes unified memory, else thread-only.
-  const unified = hasFeature(access.tierId, "unified_memory");
+  const unified = featureUnlocked(access.tierId, "unified_memory", access.addons);
   const history = unified
     ? await listMessagesForProfile(assistant.ownerUid, profile.id, 200)
     : await listMessages(assistant.ownerUid, conversation.id);
@@ -269,7 +270,7 @@ export async function replyAsAssistant(input: {
 
   // §5 Handoff when the AI is not confident enough, with full context attached.
   const threshold = assistant.handoffThreshold > 0 ? assistant.handoffThreshold : 0.45;
-  const handoffAllowed = hasFeature(access.tierId, "human_handoff");
+  const handoffAllowed = featureUnlocked(access.tierId, "human_handoff", access.addons);
   const handedOff = handoffAllowed && confidence < threshold && !confirmed;
   if (handedOff) {
     await createHandoff({
