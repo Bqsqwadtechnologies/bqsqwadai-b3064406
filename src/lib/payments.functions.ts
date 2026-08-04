@@ -102,6 +102,8 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = receiptNumber();
 
+    const settlement = paystack.settlementAmount(price, pricing.currency);
+
     await credits.recordPurchase(
       {
         uid: user.uid,
@@ -110,8 +112,8 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
         planId: data.planId,
         planName,
         credits: baseCredits,
-        amount: price,
-        currency: pricing.currency,
+        amount: settlement.amount,
+        currency: settlement.currency,
         status: "pending",
         provider: "paystack",
         promoCode,
@@ -125,8 +127,8 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
 
     const init = await paystack.initializeTransaction({
       email: user.email ?? `${user.uid}@bqsqwad.ai`,
-      amount: price,
-      currency: pricing.currency,
+      amount: settlement.amount,
+      currency: settlement.currency,
       reference,
       callbackUrl: `${origin}/credits?reference=${reference}`,
       ...(data.channel ? { channels: [data.channel] } : {}),
@@ -143,8 +145,8 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       checkoutUrl: init.authorization_url,
       reference,
       receiptNo,
-      amount: price,
-      currency: pricing.currency,
+      amount: settlement.amount,
+      currency: settlement.currency,
       credits: baseCredits,
       planName,
     };

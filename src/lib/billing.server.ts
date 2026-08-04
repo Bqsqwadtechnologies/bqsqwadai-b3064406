@@ -553,10 +553,11 @@ export async function runRenewals(limit = 200): Promise<{
 
     const reference = renewalReference(item.module);
     try {
+      const settlement = paystack.settlementAmount(amount, sub.currency);
       const result = await paystack.chargeAuthorization({
         email: pm.email,
-        amount,
-        currency: sub.currency,
+        amount: settlement.amount,
+        currency: settlement.currency,
         authorizationCode: pm.authorizationCode,
         reference,
         metadata: { uid: item.uid, module: item.module, planId: sub.planId, renewal: true },
@@ -570,8 +571,8 @@ export async function runRenewals(limit = 200): Promise<{
           tierId: sub.planId,
           tierName: sub.planName,
           cycle: sub.cycle === "yearly" ? "yearly" : "monthly",
-          amount,
-          currency: sub.currency,
+          amount: settlement.amount,
+          currency: settlement.currency,
           reference,
           autoRenew: true,
         });
@@ -581,8 +582,8 @@ export async function runRenewals(limit = 200): Promise<{
           email: pm.email,
           planId: sub.planId,
           cycle: sub.cycle,
-          amount,
-          currency: sub.currency,
+          amount: settlement.amount,
+          currency: settlement.currency,
           reference,
           autoRenew: true,
         });
@@ -593,8 +594,8 @@ export async function runRenewals(limit = 200): Promise<{
         module: item.module,
         planName: sub.planName,
         cycle: sub.cycle,
-        amount,
-        currency: sub.currency,
+        amount: settlement.amount,
+        currency: settlement.currency,
         reference,
         kind: "renewal",
         status: "paid",
