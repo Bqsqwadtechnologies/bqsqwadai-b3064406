@@ -173,7 +173,7 @@ function LearningPage() {
                 ))}
               </ul>
               <Button asChild variant={plan.highlight ? "hero" : "silver"} size="sm" className="mt-4">
-                <Link to="/pricing">
+                <Link to="/subscribe">
                   {plan.price[period] === 0 ? "Start free" : `Choose ${plan.name}`}
                 </Link>
               </Button>
