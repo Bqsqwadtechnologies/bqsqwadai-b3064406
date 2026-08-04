@@ -390,23 +390,21 @@ export function limitLabel(value: number): string {
   return value < 0 ? "Unlimited" : value.toLocaleString("en-US");
 }
 
-export type BusinessCategory =
-  | "business-plans"
-  | "strategy"
-  | "financial"
-  | "marketing"
-  | "startup"
-  | "growth"
-  | "ai-ideas"
-  | "resources";
+/** Channels a business can connect an assistant to. */
+export type ChannelKind = "widget" | "telegram" | "whatsapp" | "messenger" | "instagram";
 
-export const BUSINESS_CATEGORIES: Array<{ id: BusinessCategory; label: string }> = [
-  { id: "business-plans", label: "Business plans" },
-  { id: "strategy", label: "Strategies" },
-  { id: "financial", label: "Financial planning" },
-  { id: "marketing", label: "Marketing plans" },
-  { id: "startup", label: "Startup guides" },
-  { id: "growth", label: "Growth roadmaps" },
-  { id: "ai-ideas", label: "AI business ideas" },
-  { id: "resources", label: "Downloadable resources" },
-];
+export const CHANNEL_LABEL: Record<ChannelKind, string> = {
+  widget: "Website chat widget",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp Business",
+  messenger: "Facebook Messenger",
+  instagram: "Instagram",
+};
+
+export const CHANNEL_FEATURE: Record<ChannelKind, BusinessFeature> = {
+  widget: "widget",
+  telegram: "channel_telegram",
+  whatsapp: "channel_whatsapp",
+  messenger: "channel_messenger",
+  instagram: "channel_instagram",
+};
