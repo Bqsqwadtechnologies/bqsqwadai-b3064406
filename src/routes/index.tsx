@@ -28,7 +28,7 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "BQ Sqwad AI — The AI that grows with you" },
       {
         property: "og:description",
-        content: "Chat, voice, memory, live camera and daily planning in one premium AI companion.",
+        content: "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
       },
     ],
   }),
