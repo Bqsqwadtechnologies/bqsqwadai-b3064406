@@ -30,7 +30,9 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 
 const VoiceRoute = VoiceRouteImport.update({
   id: '/voice',
@@ -137,12 +139,22 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
+  id: '/api/public/widget',
+  path: '/api/public/widget',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaystackWebhookRoute =
   ApiPublicPaystackWebhookRouteImport.update({
     id: '/api/public/paystack-webhook',
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
+  id: '/api/public/business-chat',
+  path: '/api/public/business-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -166,7 +178,9 @@ export interface FileRoutesByFullPath {
   '/translator': typeof TranslatorRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/widget': typeof ApiPublicWidgetRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -190,7 +204,9 @@ export interface FileRoutesByTo {
   '/translator': typeof TranslatorRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/widget': typeof ApiPublicWidgetRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -215,7 +231,9 @@ export interface FileRoutesById {
   '/translator': typeof TranslatorRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/widget': typeof ApiPublicWidgetRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -241,7 +259,9 @@ export interface FileRouteTypes {
     | '/translator'
     | '/voice'
     | '/api/chat'
+    | '/api/public/business-chat'
     | '/api/public/paystack-webhook'
+    | '/api/public/widget'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -265,7 +285,9 @@ export interface FileRouteTypes {
     | '/translator'
     | '/voice'
     | '/api/chat'
+    | '/api/public/business-chat'
     | '/api/public/paystack-webhook'
+    | '/api/public/widget'
   id:
     | '__root__'
     | '/'
@@ -289,7 +311,9 @@ export interface FileRouteTypes {
     | '/translator'
     | '/voice'
     | '/api/chat'
+    | '/api/public/business-chat'
     | '/api/public/paystack-webhook'
+    | '/api/public/widget'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -314,7 +338,9 @@ export interface RootRouteChildren {
   TranslatorRoute: typeof TranslatorRoute
   VoiceRoute: typeof VoiceRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
+  ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -466,11 +492,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/widget': {
+      id: '/api/public/widget'
+      path: '/api/public/widget'
+      fullPath: '/api/public/widget'
+      preLoaderRoute: typeof ApiPublicWidgetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/paystack-webhook': {
       id: '/api/public/paystack-webhook'
       path: '/api/public/paystack-webhook'
       fullPath: '/api/public/paystack-webhook'
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/business-chat': {
+      id: '/api/public/business-chat'
+      path: '/api/public/business-chat'
+      fullPath: '/api/public/business-chat'
+      preLoaderRoute: typeof ApiPublicBusinessChatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -498,7 +538,9 @@ const rootRouteChildren: RootRouteChildren = {
   TranslatorRoute: TranslatorRoute,
   VoiceRoute: VoiceRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
+  ApiPublicWidgetRoute: ApiPublicWidgetRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
