@@ -10,13 +10,15 @@ type ChatRequestBody = {
   chatId?: unknown;
   userName?: unknown;
   webSearch?: unknown;
+  timeZone?: unknown;
+  localTime?: unknown;
 };
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { messages, aiAge, idToken, chatId, userName } =
+        const { messages, aiAge, idToken, chatId, userName, timeZone, localTime } =
           (await request.json()) as ChatRequestBody;
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
@@ -52,6 +54,16 @@ export const Route = createFileRoute("/api/chat")({
         if (typeof userName === "string" && userName.trim().length > 0) {
           context.push(
             `The user's name is ${userName.trim()}. Use it naturally, not in every message.`,
+          );
+        }
+        if (typeof localTime === "string" && localTime.trim().length > 0) {
+          context.push(
+            [
+              `The user's local date and time is ${localTime.trim()}`,
+              typeof timeZone === "string" && timeZone ? ` (timezone ${timeZone})` : "",
+              ". Greet them in a way that fits their time of day (good morning / afternoon / evening),",
+              " and use this when they ask about dates, times or scheduling. Keep replies fast, warm and human.",
+            ].join(""),
           );
         }
         context.push(
