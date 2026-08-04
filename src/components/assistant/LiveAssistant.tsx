@@ -438,6 +438,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     if (withCamera) await flushBilling(true);
     sessionRef.current = null;
     historyRef.current = [];
+    setShowChrome(true);
     stopEverything();
   }, [withCamera, flushBilling, stopEverything]);
 
