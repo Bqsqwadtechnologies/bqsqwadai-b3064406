@@ -43,9 +43,7 @@ export const transcribeAudio = createServerFn({ method: "POST" })
     const comma = data.audioDataUrl.indexOf(",");
     const header = data.audioDataUrl.slice(5, comma);
     const mime = header.split(";")[0] || "audio/webm";
-    const bytes = Uint8Array.from(atob(data.audioDataUrl.slice(comma + 1)), (c) =>
-      c.charCodeAt(0),
-    );
+    const bytes = Uint8Array.from(atob(data.audioDataUrl.slice(comma + 1)), (c) => c.charCodeAt(0));
 
     const form = new FormData();
     form.append("model", "openai/gpt-4o-transcribe");

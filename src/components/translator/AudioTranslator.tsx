@@ -250,9 +250,10 @@ export function AudioTranslator() {
             onClick={() =>
               downloadText(
                 "translations.txt",
-                [`ORIGINAL:\n${transcript}`, ...translations.map((t) => `${t.label}:\n${t.text}`)].join(
-                  "\n\n",
-                ),
+                [
+                  `ORIGINAL:\n${transcript}`,
+                  ...translations.map((t) => `${t.label}:\n${t.text}`),
+                ].join("\n\n"),
               )
             }
           >
