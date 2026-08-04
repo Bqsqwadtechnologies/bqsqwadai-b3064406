@@ -52,6 +52,7 @@ import { ModuleTiles } from "@/components/chat/ModuleTiles";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { createRecognition, speechSupported } from "@/lib/speech";
 import {
   deleteMyChat,
   getMyChat,
