@@ -526,6 +526,10 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setAnswer("");
         setStatus(micOn ? "listening" : "idle");
         startRecognition();
+        // Start talking straight away and keep going until told to stop.
+        continuousRef.current = true;
+        setContinuous(true);
+        scheduleAutoRef.current?.(700);
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
         toast.error(
