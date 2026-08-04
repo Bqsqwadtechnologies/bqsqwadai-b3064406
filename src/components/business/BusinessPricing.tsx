@@ -14,6 +14,7 @@ import {
   BUSINESS_AUDIENCES,
   limitLabel,
   tierPrice,
+  trialDaysFor,
   usd,
   yearlySavingPercent,
   type AddonGroup,
@@ -31,6 +32,7 @@ type Props = {
 export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Props) {
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
+  const trialDays = trialDaysFor(pricing, cycle);
 
   const tiers = useMemo(() => pricing.tiers.filter((t) => t.enabled), [pricing.tiers]);
   const addonGroups = useMemo(() => {
@@ -70,8 +72,8 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
   const startTrial = async (tierId: string) => {
     setBusy(`trial:${tierId}`);
     try {
-      await startBusinessTrial({ data: { idToken: await idToken(), tierId } });
-      toast.success(`Your ${pricing.trialDays}-day Business trial is active.`);
+      await startBusinessTrial({ data: { idToken: await idToken(), tierId, cycle } });
+      toast.success(`Your ${trialDays}-day Business trial is active.`);
       await onChanged();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start your trial.");
@@ -112,7 +114,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
 
       <Section
         title="Business plans"
-        description={`Monthly or annual billing. ${pricing.trialDays}-day free trial, no commitment, cancel anytime.`}
+        description={`Monthly or annual billing. ${trialDaysFor(pricing, "monthly")}-day free trial on monthly, ${trialDaysFor(pricing, "yearly")}-day on annual — no commitment, cancel anytime.`}
       >
         <div className="mb-6 flex justify-center">
           <div className="inline-flex rounded-full border border-border/60 bg-card/60 p-1">
@@ -226,7 +228,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                       Subscribe {cycle === "yearly" ? "annually" : "monthly"}
                     </Button>
                   )}
-                  {!tier.custom && signedIn && !trialUsed && pricing.trialDays > 0 && (
+                  {!tier.custom && signedIn && !trialUsed && trialDays > 0 && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -239,7 +241,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                       ) : (
                         <Sparkles className="mr-2 size-4" />
                       )}
-                      Start {pricing.trialDays}-day free trial
+                      Start {trialDays}-day free trial
                     </Button>
                   )}
                   {!signedIn && (

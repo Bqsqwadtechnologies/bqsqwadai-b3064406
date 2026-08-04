@@ -46,20 +46,23 @@ export const getBusinessOverview = createServerFn({ method: "POST" })
     if (!data.idToken) return { pricing, access: null, isAdmin: false };
     try {
       const user = await requireUser(data.idToken);
-      const access = await business.getAccess(user.uid);
+      const raw = await business.getAccess(user.uid);
+      // The administrator has full access to every feature for testing.
+      const access = user.isAdmin ? { ...raw, active: true } : raw;
       return { pricing, access, isAdmin: user.isAdmin };
     } catch {
       return { pricing, access: null, isAdmin: false };
     }
   });
 
-/** 14-day free trial. One per account, enforced server-side. */
+/** Free trial (3 days monthly / 7 days annual). One per account, enforced server-side. */
 export const startBusinessTrial = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
       .object({
         idToken: z.string().min(20),
         tierId: z.string().trim().min(2).max(60),
+        cycle: z.enum(["monthly", "yearly"]).default("monthly"),
         companyName: z.string().trim().max(120).optional(),
       })
       .parse(data),
@@ -83,7 +86,7 @@ export const startBusinessTrial = createServerFn({ method: "POST" })
       email: user.email ?? "",
       tierId: tier.id,
       tierName: tier.name,
-      cycle: "monthly",
+      cycle: data.cycle,
       amount: 0,
       currency: pricing.currency,
       trial: true,

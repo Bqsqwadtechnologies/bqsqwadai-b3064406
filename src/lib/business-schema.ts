@@ -35,6 +35,7 @@ export const businessAddonSchema = z.object({
 export const businessPricingSchema = z.object({
   currency: z.string().trim().min(3).max(5),
   trialDays: z.number().int().min(0).max(90),
+  trialDaysYearly: z.number().int().min(0).max(90).optional(),
   tiers: z.array(businessTierSchema).min(1).max(20),
   addons: z.array(businessAddonSchema).max(200),
   updatedAt: z.string().optional(),

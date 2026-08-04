@@ -14,6 +14,7 @@ import {
   adminGetDoc,
   adminQuery,
   adminSetDoc,
+  ADMIN_EMAIL,
 } from "@/lib/firebase-admin.server";
 import {
   DEFAULT_PRICING,
@@ -74,7 +75,29 @@ export type CreditBalance = {
 
 type UserDoc = Record<string, unknown>;
 
+/** Unlimited allowance so the administrator can test every paid feature. */
+export const ADMIN_CREDITS = 999_999_999;
+
+function isAdminProfile(profile: UserDoc | null): boolean {
+  if (!profile) return false;
+  const email = typeof profile.email === "string" ? profile.email.toLowerCase() : "";
+  return (
+    profile.isAdmin === true ||
+    profile.role === "admin" ||
+    email === ADMIN_EMAIL.toLowerCase()
+  );
+}
+
 function readBalance(profile: UserDoc | null): CreditBalance {
+  if (isAdminProfile(profile)) {
+    return {
+      permanent: ADMIN_CREDITS,
+      subscription: 0,
+      total: ADMIN_CREDITS,
+      subscriptionExpiresAt: null,
+      plan: "admin",
+    };
+  }
   const permanent = Math.max(0, Number(profile?.credits) || 0);
   const expiresAt = typeof profile?.subExpiresAt === "string" ? profile.subExpiresAt : null;
   const live = expiresAt ? new Date(expiresAt).getTime() > Date.now() : false;
@@ -132,6 +155,18 @@ export async function spendCredits(input: {
 
   const balance = readBalance(profile);
   if (cost === 0) return balance;
+  // Admin accounts are never charged — every feature stays testable.
+  if (isAdminProfile(profile)) {
+    await writeLedger({
+      uid: input.uid,
+      type: "spend",
+      feature: input.feature,
+      credits: 0,
+      balanceAfter: balance.total,
+      note: input.note ? `${input.note} (admin, not charged)` : "admin, not charged",
+    });
+    return balance;
+  }
   if (balance.total < cost) {
     throw new Error(
       `Not enough credits. This costs ${cost} credits and you have ${balance.total}. Visit the Credit Store to top up.`,
@@ -559,6 +594,8 @@ export async function consumeDaily(
 ): Promise<{ allowed: boolean; used: number; limit: number }> {
   const pricing = await getPricing();
   const limit = Math.max(0, Number(pricing.dailyLimits[kind]) || 0);
+  const profile = await adminGetDoc(`users/${uid}`);
+  if (isAdminProfile(profile)) return { allowed: true, used: 0, limit: ADMIN_CREDITS };
   const usage = await getDailyUsage(uid);
   const used = usage[kind];
   if (used >= limit) return { allowed: false, used, limit };

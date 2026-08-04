@@ -22,6 +22,7 @@ import {
 import {
   CYCLE_DAYS,
   DEFAULT_BUSINESS_PRICING,
+  trialDaysFor,
   type BillingCycle,
   type BusinessCategory,
   type BusinessPricingConfig,
@@ -295,7 +296,11 @@ export async function activateSubscription(input: {
   const currentEnd = existing?.expiresAt ? new Date(existing.expiresAt).getTime() : 0;
   // Renewals extend from the current expiry; lapsed accounts restart from today.
   const base = !input.trial && currentEnd > now ? currentEnd : now;
-  const days = input.days ?? (input.trial ? (await getBusinessPricing()).trialDays : CYCLE_DAYS[input.cycle]);
+  const days =
+    input.days ??
+    (input.trial
+      ? trialDaysFor(await getBusinessPricing(), input.cycle)
+      : CYCLE_DAYS[input.cycle]);
   const expiresAt = new Date(base + days * 86_400_000).toISOString();
 
   const record: Record<string, unknown> = {
