@@ -449,6 +449,9 @@ function AdminDashboard() {
           </table>
         </div>
       </Section>
+      <AdminRoles />
+      <AdminLearning />
+      <AdminAudit />
       <AdminCredits />
       <AdminBusiness />
     </>
