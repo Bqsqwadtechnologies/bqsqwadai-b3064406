@@ -19,9 +19,12 @@ import {
   adminSetDoc,
 } from "@/lib/firebase-admin.server";
 import {
+  activeAddonMonthly,
+  addonById,
   CYCLE_DAYS,
   DEFAULT_BUSINESS_PRICING,
   trialDaysFor,
+  type ActiveAddonRef,
   type BillingCycle,
   type BusinessPricingConfig,
 } from "@/lib/business-catalog";
@@ -163,6 +166,10 @@ export type BusinessAccess = {
   trialUsed: boolean;
   suspended: boolean;
   companyName: string | null;
+  /** Active advanced-feature add-ons (id + quantity for per-unit add-ons). */
+  addons: ActiveAddonRef[];
+  /** Monthly cost of those add-ons, in the pricing currency. */
+  addonMonthly: number;
 };
 
 const NO_ACCESS: BusinessAccess = {
@@ -177,6 +184,8 @@ const NO_ACCESS: BusinessAccess = {
   trialUsed: false,
   suspended: false,
   companyName: null,
+  addons: [],
+  addonMonthly: 0,
 };
 
 function mapSubscription(uid: string, doc: Record<string, unknown>): BusinessSubscription {
@@ -214,6 +223,7 @@ export async function getSubscription(uid: string): Promise<BusinessSubscription
 export async function getAccess(uid: string): Promise<BusinessAccess> {
   const sub = await getSubscription(uid);
   if (!sub) return NO_ACCESS;
+  const addons = await listActiveAddons(uid);
 
   const expiresAt = sub.expiresAt ? new Date(sub.expiresAt).getTime() : 0;
   const now = Date.now();
@@ -241,6 +251,8 @@ export async function getAccess(uid: string): Promise<BusinessAccess> {
     trialUsed: sub.trialUsed,
     suspended: sub.suspended,
     companyName: sub.companyName ?? null,
+    addons: entitled ? addons.map((a) => ({ id: a.id, quantity: a.quantity })) : [],
+    addonMonthly: entitled ? activeAddonMonthly(addons) : 0,
   };
 }
 
@@ -363,6 +375,131 @@ export async function listSubscriptions(limit = 500): Promise<BusinessSubscripti
   return rows
     .map((r) => mapSubscription(String(r.id ?? ""), r))
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Advanced feature add-ons                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type AddonSubscription = {
+  id: string;
+  quantity: number;
+  /** USD/month charged for this add-on line, at purchase time. */
+  price: number;
+  cycle: BillingCycle;
+  startedAt: string;
+  expiresAt: string;
+  lastReference?: string;
+};
+
+function mapAddon(row: unknown): AddonSubscription | null {
+  if (!row || typeof row !== "object") return null;
+  const r = row as Record<string, unknown>;
+  const id = String(r.id ?? "");
+  if (!addonById(id)) return null;
+  return {
+    id,
+    quantity: Math.max(1, Number(r.quantity) || 1),
+    price: Number(r.price) || 0,
+    cycle: (String(r.cycle ?? "monthly") as BillingCycle) ?? "monthly",
+    startedAt: String(r.startedAt ?? ""),
+    expiresAt: String(r.expiresAt ?? ""),
+    ...(r.lastReference ? { lastReference: String(r.lastReference) } : {}),
+  };
+}
+
+/** All add-ons for an account, expired ones included (admin/billing views). */
+export async function listAddons(uid: string): Promise<AddonSubscription[]> {
+  const doc = await adminGetDoc(`businessAddons/${uid}`);
+  if (!doc?.json || typeof doc.json !== "string") return [];
+  try {
+    const parsed = JSON.parse(doc.json) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(mapAddon).filter((a): a is AddonSubscription => a !== null);
+  } catch {
+    return [];
+  }
+}
+
+/** Only add-ons still inside their paid period — expiry revokes automatically. */
+export async function listActiveAddons(uid: string): Promise<AddonSubscription[]> {
+  const now = Date.now();
+  return (await listAddons(uid)).filter((a) => new Date(a.expiresAt || 0).getTime() > now);
+}
+
+async function writeAddons(uid: string, items: AddonSubscription[]): Promise<void> {
+  await adminSetDoc(`businessAddons/${uid}`, {
+    json: JSON.stringify(items),
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+/**
+ * Activates (or renews / tops up) a paid add-on. Renewals extend from the
+ * current expiry so a customer never loses days they paid for.
+ */
+export async function activateAddon(input: {
+  uid: string;
+  email?: string;
+  addonId: string;
+  quantity?: number;
+  cycle?: BillingCycle;
+  reference?: string;
+  days?: number;
+}): Promise<AddonSubscription[]> {
+  const addon = addonById(input.addonId);
+  if (!addon) throw new Error("Unknown add-on.");
+  const cycle = input.cycle ?? "monthly";
+  const quantity = addon.perUnit ? Math.max(1, Math.min(20, input.quantity ?? 1)) : 1;
+  const days = input.days ?? CYCLE_DAYS[cycle];
+
+  const items = await listAddons(input.uid);
+  const now = Date.now();
+  const existing = items.find((a) => a.id === addon.id);
+  const base = existing && new Date(existing.expiresAt || 0).getTime() > now
+    ? new Date(existing.expiresAt).getTime()
+    : now;
+  const expiresAt = new Date(base + days * 86_400_000).toISOString();
+
+  const next: AddonSubscription = {
+    id: addon.id,
+    // Per-unit add-ons accumulate units; flat add-ons stay at one line.
+    quantity: addon.perUnit
+      ? Math.min(20, (existing && new Date(existing.expiresAt || 0).getTime() > now ? existing.quantity : 0) + quantity)
+      : 1,
+    price: addon.price,
+    cycle,
+    startedAt: existing?.startedAt || new Date(now).toISOString(),
+    expiresAt,
+    ...(input.reference ? { lastReference: input.reference } : {}),
+  };
+
+  const merged = [...items.filter((a) => a.id !== addon.id), next];
+  await writeAddons(input.uid, merged);
+  await logAudit({
+    uid: input.uid,
+    email: input.email ?? null,
+    route: "/business/addons",
+    ip: null,
+    kind: "addon_activated",
+    detail: `${addon.id} x${next.quantity} until ${expiresAt}`,
+  });
+  return merged;
+}
+
+/** Ends an add-on immediately (feature locks on the next request). */
+export async function cancelAddon(uid: string, addonId: string): Promise<AddonSubscription[]> {
+  const items = (await listAddons(uid)).filter((a) => a.id !== addonId);
+  await writeAddons(uid, items);
+  await logAudit({
+    uid,
+    email: null,
+    route: "/business/addons",
+    ip: null,
+    kind: "addon_cancelled",
+    detail: addonId,
+  });
+  return items;
 }
 
 /* -------------------------------------------------------------------------- */
