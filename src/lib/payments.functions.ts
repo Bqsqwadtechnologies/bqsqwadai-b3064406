@@ -29,6 +29,9 @@ const checkoutInput = z.object({
   promoCode: z.string().trim().max(40).optional(),
   origin: z.string().trim().url().max(300),
   autoRenew: z.boolean().optional(),
+  channel: z
+    .enum(["card", "bank", "bank_transfer", "ussd", "qr", "mobile_money", "eft", "apple_pay", "google_pay"])
+    .optional(),
 });
 
 /** Is card checkout available? Used to show a helpful message instead of a crash. */
@@ -126,6 +129,7 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       currency: pricing.currency,
       reference,
       callbackUrl: `${origin}/credits?reference=${reference}`,
+      ...(data.channel ? { channels: [data.channel] } : {}),
       metadata: {
         uid: user.uid,
         planId: data.planId,
