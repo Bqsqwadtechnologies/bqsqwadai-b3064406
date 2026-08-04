@@ -430,6 +430,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           setStatus(micOn ? "listening" : "idle");
           startRecognition();
           if (interrupted) void runTurnRef.current?.("ask", interrupted);
+          // Keep the conversation flowing: unless the user asked for quiet,
+          // the assistant speaks again on its own after a short gap.
+          else if (continuousRef.current) scheduleAutoRef.current?.();
         } else {
           setStatus("idle");
         }
@@ -444,6 +447,37 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   useEffect(() => {
     runTurnRef.current = runTurn;
   }, [runTurn]);
+
+  /* ---------------- continuous narration ---------------- */
+
+  const scheduleAuto = useCallback(
+    (delay = AUTO_GAP_MS) => {
+      clearAutoTimer();
+      if (!activeRef.current || !continuousRef.current) return;
+      autoTimerRef.current = window.setTimeout(() => {
+        autoTimerRef.current = null;
+        if (!activeRef.current || !continuousRef.current) return;
+        if (busyRef.current || speakingRef.current || finalBufRef.current.trim()) {
+          scheduleAuto(600);
+          return;
+        }
+        lastAutoRef.current = Date.now();
+        if (withCamera) {
+          void runTurnRef.current?.("describe");
+        } else {
+          void runTurnRef.current?.(
+            "ask",
+            "Keep the conversation going naturally: continue from what you were saying, or ask me a short friendly question.",
+          );
+        }
+      }, delay);
+    },
+    [clearAutoTimer, withCamera],
+  );
+
+  useEffect(() => {
+    scheduleAutoRef.current = scheduleAuto;
+  }, [scheduleAuto]);
 
   /* ---------------- session start ---------------- */
 
