@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Award,
   BookOpen,
@@ -58,6 +58,7 @@ const money = (value: number) => (value === 0 ? "Free" : `$${value.toFixed(2)}`)
 
 function LearningPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [home, setHome] = useState<Home | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<"monthly" | "termly" | "yearly">("monthly");
@@ -79,6 +80,30 @@ function LearningPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
+
+  // Premium-only: without a verified subscription we redirect to the
+  // Subscription & Pricing page instead of rendering any learning content.
+  const entitled = home?.entitlement?.active === true;
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      void navigate({ to: "/login", replace: true });
+      return;
+    }
+    if (!entitled) void navigate({ to: "/subscribe", replace: true });
+  }, [entitled, loading, navigate, user]);
+
+  if (!loading && (!user || !entitled)) {
+    return (
+      <Layout>
+        <Section className="py-16">
+          <div className="panel p-6 text-sm text-muted-foreground">
+            BQ Sqwad Learning is a premium module. Taking you to Subscription &amp; Pricing…
+          </div>
+        </Section>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
