@@ -499,6 +499,32 @@ export function ChatWindow() {
                       if (part.type === "text") {
                         return <MessageResponse key={i}>{part.text}</MessageResponse>;
                       }
+                      if (part.type === "file") {
+                        const file = part as unknown as {
+                          filename?: string;
+                          mediaType?: string;
+                          url?: string;
+                        };
+                        if (file.mediaType?.startsWith("image/") && file.url) {
+                          return (
+                            <img
+                              key={i}
+                              src={file.url}
+                              alt={file.filename ?? "Attached image"}
+                              className="max-h-72 w-auto rounded-lg border border-border/60"
+                            />
+                          );
+                        }
+                        return (
+                          <p
+                            key={i}
+                            className="inline-flex items-center gap-2 rounded-lg border border-border/60 px-2 py-1 text-xs text-muted-foreground"
+                          >
+                            <Paperclip className="size-3.5" />
+                            {file.filename ?? "Attachment"}
+                          </p>
+                        );
+                      }
                       if (part.type === "tool-webSearch") {
                         const toolPart = part as unknown as {
                           state?: string;
@@ -534,8 +560,29 @@ export function ChatWindow() {
         </Conversation>
 
         <div className="border-t border-border/60 p-3">
+          {files.length > 0 && (
+            <div className="mx-auto mb-2 flex w-full max-w-5xl flex-wrap gap-2">
+              {files.map((file, index) => (
+                <span
+                  key={`${file.name}-${index}`}
+                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs"
+                >
+                  <Paperclip className="size-3 shrink-0" />
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
+                    className="shrink-0 text-muted-foreground hover:text-destructive"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           <PromptInput
-            className="mx-auto w-full max-w-3xl"
+            className="mx-auto w-full max-w-5xl"
             onSubmit={(_, event) => {
               event.preventDefault();
               submit(input);
