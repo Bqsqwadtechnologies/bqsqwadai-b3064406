@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+const FULFIL_EVENTS = new Set(["charge.success", "paymentrequest.success"]);
+
 /**
  * Paystack webhook. Public by necessity — every request is authenticated with
  * an HMAC-SHA512 signature over the raw body before anything is processed.
@@ -7,6 +9,11 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/paystack-webhook")({
   server: {
     handlers: {
+      GET: async () =>
+        new Response("Paystack webhook endpoint. POST only.", {
+          status: 405,
+          headers: { Allow: "POST" },
+        }),
       POST: async ({ request }) => {
         const raw = await request.text();
         const paystack = await import("@/lib/paystack.server");
@@ -18,7 +25,18 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           raw,
           request.headers.get("x-paystack-signature"),
         );
-        if (!valid) return new Response("Invalid signature", { status: 401 });
+        if (!valid) {
+          const { logError } = await import("@/lib/analytics.server");
+          await logError({
+            source: "paystack.webhook",
+            message: `Rejected webhook with invalid signature from ${
+              request.headers.get("cf-connecting-ip") ??
+              request.headers.get("x-forwarded-for") ??
+              "unknown ip"
+            } (${raw.length} bytes)`,
+          }).catch(() => undefined);
+          return new Response("Invalid signature", { status: 401 });
+        }
 
         let event: { event?: string; data?: { reference?: string; status?: string } };
         try {
@@ -28,7 +46,7 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
         }
 
         const reference = event.data?.reference;
-        if (event.event !== "charge.success" || !reference) {
+        if (!event.event || !FULFIL_EVENTS.has(event.event) || !reference) {
           return new Response("ignored", { status: 200 });
         }
 
