@@ -15,7 +15,7 @@ export type FeaturePrice = {
 };
 
 export const DEFAULT_FEATURES: FeaturePrice[] = [
-  { id: "live-camera", label: "AI Live Camera Assistant", credits: 1, enabled: true, category: "vision", unit: "per second" },
+  { id: "live-camera", label: "AI Live Camera Assistant", credits: 0.5, enabled: true, category: "vision", unit: "per second" },
   { id: "image-basic", label: "Basic AI Image Generation", credits: 20, enabled: true, category: "image" },
   { id: "image-hd", label: "HD Image Generation", credits: 40, enabled: true, category: "image" },
   { id: "image-4k", label: "4K Image Generation", credits: 80, enabled: true, category: "image" },
@@ -280,7 +280,7 @@ export type CameraSettings = {
 };
 
 export const DEFAULT_CAMERA: CameraSettings = {
-  creditsPerSecond: 1,
+  creditsPerSecond: 0.5,
   maxSessionMinutes: 30,
   enabled: true,
   qualityMultipliers: { standard: 1, hd: 1.5, ultra: 2 },
