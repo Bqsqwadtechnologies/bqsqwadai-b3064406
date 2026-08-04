@@ -311,6 +311,7 @@ export function ChatWindow() {
     recognitionRef.current = recognition;
     dictBaseRef.current = input.trim();
     dictSpokeRef.current = false;
+    dictNextIndexRef.current = 0;
     setDictating(true);
 
     const scheduleSend = () => {
@@ -328,10 +329,17 @@ export function ChatWindow() {
     recognition.onresult = (event: any) => {
       let interim = "";
       let final = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      const start = Math.max(event.resultIndex ?? 0, dictNextIndexRef.current);
+      for (let i = start; i < event.results.length; i += 1) {
         const result = event.results[i];
-        if (result.isFinal) final += result[0].transcript;
-        else interim += result[0].transcript;
+        const text = result[0]?.transcript ?? "";
+        if (result.isFinal) {
+          final += text;
+          // Never read this result again, even if the browser re-emits it.
+          dictNextIndexRef.current = i + 1;
+        } else {
+          interim += text;
+        }
       }
       if (final.trim()) {
         dictSpokeRef.current = true;
@@ -352,6 +360,8 @@ export function ChatWindow() {
       // Keep the mic open until the user stops it or the 3s rule fires.
       if (recognitionRef.current === recognition) {
         try {
+          // A restarted session numbers its results from zero again.
+          dictNextIndexRef.current = 0;
           recognition.start();
         } catch {
           stopDictation();
