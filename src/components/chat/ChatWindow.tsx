@@ -600,7 +600,7 @@ export function ChatWindow() {
       {/* Dominant composer + the only two sections allowed beneath it */}
       <div className="border-t border-border/60 px-3 pb-3 pt-3">
         {files.length > 0 && (
-          <div className="mx-auto mb-2 flex w-full max-w-4xl flex-wrap gap-2">
+          <div className="mx-auto mb-2 flex w-full max-w-6xl flex-wrap gap-2">
             {files.map((file, index) => (
               <span
                 key={`${file.name}-${index}`}
