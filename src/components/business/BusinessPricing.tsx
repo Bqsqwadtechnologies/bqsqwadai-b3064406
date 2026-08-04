@@ -12,6 +12,8 @@ import {
   ADDON_GROUP_LABEL,
   ANNUAL_BENEFITS,
   BUSINESS_AUDIENCES,
+  FEATURE_LABEL,
+  TIER_FEATURES,
   limitLabel,
   tierPrice,
   trialDaysFor,
@@ -20,7 +22,23 @@ import {
   type AddonGroup,
   type BillingCycle,
   type BusinessPricingConfig,
+  type BusinessFeature,
 } from "@/lib/business-catalog";
+
+/** Capabilities that set BQ Sqwad AI apart — all live, all gated per tier. */
+const DIFFERENTIATORS: BusinessFeature[] = [
+  "multimodal",
+  "unified_memory",
+  "resolution_dashboard",
+  "ab_testing",
+  "human_handoff",
+  "proactive",
+  "industry_modules",
+  "compliance",
+  "audit_explain",
+  "forecasting",
+  "quick_deploy",
+];
 
 type Props = {
   pricing: BusinessPricingConfig;
@@ -89,8 +107,8 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
           <Lock className="mx-auto mb-3 size-6 text-neon" />
           <h2 className="text-xl font-semibold sm:text-2xl">Business Plan is locked</h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-            Subscribe to deploy real AI assistants for your company — trained on your own
-            knowledge, live on your website, WhatsApp, Messenger, Instagram and Telegram.
+            Subscribe to deploy real AI assistants for your company — trained on your own knowledge,
+            live on your website, WhatsApp, Messenger, Instagram and Telegram.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-1.5">
             {BUSINESS_AUDIENCES.map((audience) => (
@@ -275,21 +293,31 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
             </thead>
             <tbody>
               {[
-                { label: "AI assistants", read: (t: typeof tiers[number]) => limitLabel(t.limits.assistants) },
-                { label: "Team members", read: (t: typeof tiers[number]) => limitLabel(t.limits.teamMembers) },
-                { label: "AI messages / month", read: (t: typeof tiers[number]) => limitLabel(t.limits.messages) },
+                {
+                  label: "AI assistants",
+                  read: (t: (typeof tiers)[number]) => limitLabel(t.limits.assistants),
+                },
+                {
+                  label: "Team members",
+                  read: (t: (typeof tiers)[number]) => limitLabel(t.limits.teamMembers),
+                },
+                {
+                  label: "AI messages / month",
+                  read: (t: (typeof tiers)[number]) => limitLabel(t.limits.messages),
+                },
                 {
                   label: "Storage",
-                  read: (t: typeof tiers[number]) =>
+                  read: (t: (typeof tiers)[number]) =>
                     t.limits.storageGb < 0 ? "Unlimited" : `${t.limits.storageGb} GB`,
                 },
                 {
                   label: "Price (monthly)",
-                  read: (t: typeof tiers[number]) => `${t.custom ? "from " : ""}${usd(t.monthly)}`,
+                  read: (t: (typeof tiers)[number]) =>
+                    `${t.custom ? "from " : ""}${usd(t.monthly)}`,
                 },
                 {
                   label: "Price (annual)",
-                  read: (t: typeof tiers[number]) => `${t.custom ? "custom" : usd(t.yearly)}`,
+                  read: (t: (typeof tiers)[number]) => `${t.custom ? "custom" : usd(t.yearly)}`,
                 },
               ].map((row) => (
                 <tr key={row.label} className="border-b border-border/40 last:border-0">
@@ -297,6 +325,43 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                   {tiers.map((tier) => (
                     <td key={tier.id} className="px-4 py-3 font-medium">
                       {row.read(tier)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section
+        title="What no one else gives you"
+        description="Advanced capabilities most platforms charge extra for — or simply do not offer. Every one is live in the product, not on a roadmap."
+        className="pt-0"
+      >
+        <div className="overflow-x-auto rounded-2xl border border-border/60">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="border-b border-border/60 bg-card/50 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">Capability</th>
+                {tiers.map((tier) => (
+                  <th key={tier.id} className="px-4 py-3">
+                    {tier.name.replace("Business ", "")}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {DIFFERENTIATORS.map((feature) => (
+                <tr key={feature} className="border-b border-border/40 last:border-0">
+                  <td className="px-4 py-3 text-muted-foreground">{FEATURE_LABEL[feature]}</td>
+                  {tiers.map((tier) => (
+                    <td key={tier.id} className="px-4 py-3">
+                      {(TIER_FEATURES[tier.id] ?? []).includes(feature) ? (
+                        <Check className="size-4 text-neon" />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </td>
                   ))}
                 </tr>

@@ -58,6 +58,7 @@ import {
   upsertWorkflow,
 } from "@/lib/business-workspace.functions";
 import { CHANNEL_LABEL, FEATURE_LABEL, type BusinessFeature } from "@/lib/business-catalog";
+import { BusinessAdvanced } from "@/components/business/BusinessAdvanced";
 
 type Workspace = Awaited<ReturnType<typeof getWorkspace>>;
 
@@ -187,6 +188,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
           <TabsTrigger value="automation">Automation</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
+          <TabsTrigger value="advanced">Advanced</TabsTrigger>
         </TabsList>
 
         {/* ------------------------------------------------------------- */}
@@ -197,9 +199,16 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             <Stat label="Resolution rate" value={`${ws.analytics.resolutionRate}%`} />
             <Stat
               label="Avg response"
-              value={ws.analytics.avgResponseMs ? `${(ws.analytics.avgResponseMs / 1000).toFixed(1)}s` : "—"}
+              value={
+                ws.analytics.avgResponseMs
+                  ? `${(ws.analytics.avgResponseMs / 1000).toFixed(1)}s`
+                  : "—"
+              }
             />
-            <Stat label="Assistants" value={`${ws.assistants.length}/${limits && limits.assistants >= 0 ? limits.assistants : "∞"}`} />
+            <Stat
+              label="Assistants"
+              value={`${ws.assistants.length}/${limits && limits.assistants >= 0 ? limits.assistants : "∞"}`}
+            />
             <Stat label="Leads captured" value={ws.analytics.leads} />
             <Stat label="Appointments" value={ws.analytics.bookings} />
             <Stat label="Knowledge sources" value={ws.knowledge.length} />
@@ -358,8 +367,8 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             ws={ws}
             idToken={idToken}
             onResolve={async (id, resolved) => {
-              const result = await run(
-                async () => resolveConversation({ data: { idToken: await idToken(), id, resolved } }),
+              const result = await run(async () =>
+                resolveConversation({ data: { idToken: await idToken(), id, resolved } }),
               );
               if (result) setWs({ ...ws, conversations: result.conversations });
             }}
@@ -389,8 +398,8 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
                 if (result) setWs({ ...ws, bookings: result.bookings });
               }}
               onBookingStatus={async (id, status) => {
-                const result = await run(
-                  async () => updateBooking({ data: { idToken: await idToken(), id, status } }),
+                const result = await run(async () =>
+                  updateBooking({ data: { idToken: await idToken(), id, status } }),
                 );
                 if (result) setWs({ ...ws, bookings: result.bookings });
               }}
@@ -423,11 +432,10 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
                 if (result) setWs({ ...ws, workflows: result.workflows });
               }}
               onTestWorkflow={async (text) => {
-                const result = await run(
-                  async () =>
-                    runWorkflowTest({
-                      data: { idToken: await idToken(), assistantId: assistant?.id ?? "", text },
-                    }),
+                const result = await run(async () =>
+                  runWorkflowTest({
+                    data: { idToken: await idToken(), assistantId: assistant?.id ?? "", text },
+                  }),
                 );
                 if (result) {
                   toast.success(
@@ -492,6 +500,16 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             }}
           />
         </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="advanced">
+          <BusinessAdvanced
+            assistants={ws.assistants}
+            can={can}
+            idToken={idToken}
+            onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
+          />
+        </TabsContent>
       </Tabs>
     </Section>
   );
@@ -538,7 +556,12 @@ function AssistantsTab(props: {
     setSending(true);
     try {
       const result = await testAssistant({
-        data: { idToken: await props.idToken(), assistantId: activeAssistant, message: text, voice },
+        data: {
+          idToken: await props.idToken(),
+          assistantId: activeAssistant,
+          message: text,
+          voice,
+        },
       });
       setChat((prev) => [...prev, { role: "assistant", text: result.reply }]);
       if (voice) void speakText(result.reply);
@@ -620,7 +643,9 @@ function AssistantsTab(props: {
 
       <div className="space-y-6">
         <div className="space-y-3 rounded-2xl border border-border/50 bg-card/40 p-5">
-          <h3 className="text-sm font-semibold">{form.id ? "Edit assistant" : "Create assistant"}</h3>
+          <h3 className="text-sm font-semibold">
+            {form.id ? "Edit assistant" : "Create assistant"}
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               placeholder="Assistant name (e.g. Ada from Sales)"
@@ -628,7 +653,9 @@ function AssistantsTab(props: {
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
             <Input
-              placeholder={props.can("departments") ? "Department (optional)" : "Departments — premium"}
+              placeholder={
+                props.can("departments") ? "Department (optional)" : "Departments — premium"
+              }
               disabled={!props.can("departments")}
               value={form.department}
               onChange={(e) => setForm({ ...form, department: e.target.value })}
@@ -955,7 +982,11 @@ function ChannelsTab(props: {
                 size="sm"
                 disabled={props.busy || metaToken.length < 20 || metaId.length < 3}
                 onClick={async () => {
-                  await props.onMeta({ kind: metaKind, accessToken: metaToken, externalId: metaId });
+                  await props.onMeta({
+                    kind: metaKind,
+                    accessToken: metaToken,
+                    externalId: metaId,
+                  });
                   setMetaToken("");
                   setMetaId("");
                 }}
@@ -1049,7 +1080,9 @@ function InboxTab(props: {
               type="button"
               onClick={() => void open(c.id)}
               className={`w-full rounded-xl border p-3 text-left text-sm ${
-                selected === c.id ? "border-primary/60 bg-primary/10" : "border-border/50 bg-card/40"
+                selected === c.id
+                  ? "border-primary/60 bg-primary/10"
+                  : "border-border/50 bg-card/40"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -1321,7 +1354,9 @@ function AutomationTab(props: {
               <select
                 className="rounded-md border border-border/60 bg-background px-3 py-2 text-sm"
                 value={flow.trigger}
-                onChange={(e) => setFlow({ ...flow, trigger: e.target.value as typeof flow.trigger })}
+                onChange={(e) =>
+                  setFlow({ ...flow, trigger: e.target.value as typeof flow.trigger })
+                }
               >
                 <option value="keyword">When a message contains…</option>
                 <option value="conversation_start">When a conversation starts</option>
@@ -1353,7 +1388,13 @@ function AutomationTab(props: {
               disabled={props.busy || !flow.name || !props.assistantId}
               onClick={async () => {
                 await props.onWorkflow({ assistantId: props.assistantId, enabled: true, ...flow });
-                setFlow({ name: "", trigger: "keyword", keyword: "", action: "webhook", endpoint: "" });
+                setFlow({
+                  name: "",
+                  trigger: "keyword",
+                  keyword: "",
+                  action: "webhook",
+                  endpoint: "",
+                });
               }}
             >
               Save workflow
@@ -1372,7 +1413,11 @@ function AutomationTab(props: {
                       {w.keyword ? ` “${w.keyword}”` : ""} → {w.action} · {w.runs} runs
                     </p>
                   </div>
-                  <Button size="icon" variant="ghost" onClick={() => void props.onDeleteWorkflow(w.id)}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => void props.onDeleteWorkflow(w.id)}
+                  >
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
@@ -1405,7 +1450,8 @@ function AutomationTab(props: {
         {props.can("crm") ? (
           <>
             <p className="text-xs text-muted-foreground">
-              Every captured lead is pushed to your CRM in real time. Keys are encrypted server-side.
+              Every captured lead is pushed to your CRM in real time. Keys are encrypted
+              server-side.
             </p>
             <select
               className="w-full rounded-md border border-border/60 bg-background px-3 py-2 text-sm"
@@ -1489,7 +1535,11 @@ function DocumentsTab(props: {
           }}
         />
         <div className="flex gap-2">
-          <Input placeholder="Document name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            placeholder="Document name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           <Button variant="outline" onClick={() => fileRef.current?.click()}>
             Upload
           </Button>
@@ -1508,9 +1558,7 @@ function DocumentsTab(props: {
         <Button
           disabled={props.busy || text.length < 20 || !name}
           onClick={async () =>
-            setResult(
-              await props.onAnalyse({ name, text, ...(question ? { question } : {}) }),
-            )
+            setResult(await props.onAnalyse({ name, text, ...(question ? { question } : {}) }))
           }
         >
           {props.busy ? <Loader2 className="size-4 animate-spin" /> : null} Analyse document

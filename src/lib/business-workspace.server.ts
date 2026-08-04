@@ -145,6 +145,17 @@ export type Assistant = {
   messagesUsed: number;
   createdAt: string;
   updatedAt: string;
+  /** Advanced: pre-trained vertical module. */
+  industry: string;
+  /** Advanced: enforced compliance mode id. */
+  complianceMode: string;
+  /** Advanced: A/B test a second response style on live traffic. */
+  abEnabled: boolean;
+  abSplit: number;
+  personaB: string;
+  greetingB: string;
+  /** Advanced: confidence below this hands the conversation to a human (0-1). */
+  handoffThreshold: number;
 };
 
 function mapAssistant(row: Row): Assistant {
@@ -162,6 +173,13 @@ function mapAssistant(row: Row): Assistant {
     messagesUsed: num(row.messagesUsed),
     createdAt: str(row.createdAt),
     updatedAt: str(row.updatedAt),
+    industry: str(row.industry, "generic"),
+    complianceMode: str(row.complianceMode, "none"),
+    abEnabled: row.abEnabled === true,
+    abSplit: num(row.abSplit, 50),
+    personaB: str(row.personaB),
+    greetingB: str(row.greetingB),
+    handoffThreshold: num(row.handoffThreshold, 0.35),
   };
 }
 
@@ -181,6 +199,13 @@ export async function saveAssistant(
     language: string;
     allowedDomains: string[];
     enabled: boolean;
+    industry?: string;
+    complianceMode?: string;
+    abEnabled?: boolean;
+    abSplit?: number;
+    personaB?: string;
+    greetingB?: string;
+    handoffThreshold?: number;
   },
   user: { uid: string; email: string | null; isAdmin?: boolean },
 ): Promise<Assistant> {
@@ -189,9 +214,11 @@ export async function saveAssistant(
   let publicKey = "";
   let createdAt = now;
   let messagesUsed = 0;
+  let previous: Row | null = null;
 
   if (id) {
     const existing = await requireOwned("businessAssistants", id, user);
+    previous = existing;
     publicKey = str(existing.publicKey) || `bqa_${newId().replace(/-/g, "")}`;
     createdAt = str(existing.createdAt, now);
     messagesUsed = num(existing.messagesUsed);
@@ -199,6 +226,7 @@ export async function saveAssistant(
     id = newId();
     publicKey = `bqa_${newId().replace(/-/g, "")}`;
   }
+  const keep = <T>(value: T | undefined, fallback: T): T => (value === undefined ? fallback : value);
 
   const record: Record<string, unknown> = {
     ownerUid,
@@ -213,6 +241,13 @@ export async function saveAssistant(
     messagesUsed,
     createdAt,
     updatedAt: now,
+    industry: keep(input.industry, str(previous?.industry, "generic")),
+    complianceMode: keep(input.complianceMode, str(previous?.complianceMode, "none")),
+    abEnabled: keep(input.abEnabled, previous?.abEnabled === true),
+    abSplit: keep(input.abSplit, num(previous?.abSplit, 50)),
+    personaB: keep(input.personaB, str(previous?.personaB)),
+    greetingB: keep(input.greetingB, str(previous?.greetingB)),
+    handoffThreshold: keep(input.handoffThreshold, num(previous?.handoffThreshold, 0.35)),
   };
   await adminSetDoc(`businessAssistants/${id}`, record as never);
   return mapAssistant({ ...record, id });
@@ -479,6 +514,14 @@ export type Conversation = {
   avgLatencyMs: number;
   createdAt: string;
   updatedAt: string;
+  /** Unified customer profile this thread belongs to (cross-channel memory). */
+  profileId: string;
+  /** Transparent outcome: open | confirmed | assumed | escalated. */
+  resolution: string;
+  /** Last AI confidence (0-1) — shown to human agents on handoff. */
+  confidence: number;
+  /** A/B variant serving this conversation. */
+  variant: string;
 };
 
 function mapConversation(row: Row): Conversation {
@@ -494,6 +537,10 @@ function mapConversation(row: Row): Conversation {
     avgLatencyMs: num(row.avgLatencyMs),
     createdAt: str(row.createdAt),
     updatedAt: str(row.updatedAt),
+    profileId: str(row.profileId),
+    resolution: str(row.resolution, row.resolved === true ? "confirmed" : "open"),
+    confidence: num(row.confidence, 1),
+    variant: str(row.variant, "A"),
   };
 }
 
@@ -502,19 +549,52 @@ export async function listConversations(ownerUid: string, limit = 200): Promise<
   return rows.map(mapConversation).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+export type BusinessMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: string;
+  kind: "text" | "voice" | "image";
+  imageUrl: string;
+  confidence: number;
+  channel: string;
+  conversationId: string;
+};
+
+function mapMessage(r: Row): BusinessMessage {
+  return {
+    id: str(r.id),
+    role: (str(r.role, "user") as "user" | "assistant") ?? "user",
+    text: str(r.text),
+    createdAt: str(r.createdAt),
+    kind: (str(r.kind, "text") as BusinessMessage["kind"]) ?? "text",
+    imageUrl: str(r.imageUrl),
+    confidence: num(r.confidence, 1),
+    channel: str(r.channel, "widget"),
+    conversationId: str(r.conversationId),
+  };
+}
+
 export async function listMessages(
   ownerUid: string,
   conversationId: string,
-): Promise<Array<{ id: string; role: "user" | "assistant"; text: string; createdAt: string }>> {
+): Promise<BusinessMessage[]> {
   const rows = await ownedQuery("businessMessages", ownerUid, 200, { conversationId });
-  return rows
-    .map((r) => ({
-      id: str(r.id),
-      role: (str(r.role, "user") as "user" | "assistant") ?? "user",
-      text: str(r.text),
-      createdAt: str(r.createdAt),
-    }))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return rows.map(mapMessage).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/**
+ * §2 Unified cross-channel memory: every message this customer has ever sent,
+ * on any channel, resolved through their unified profile id.
+ */
+export async function listMessagesForProfile(
+  ownerUid: string,
+  profileId: string,
+  limit = 200,
+): Promise<BusinessMessage[]> {
+  if (!profileId) return [];
+  const rows = await ownedQuery("businessMessages", ownerUid, limit, { profileId });
+  return rows.map(mapMessage).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function setConversationResolved(
@@ -525,6 +605,7 @@ export async function setConversationResolved(
   await requireOwned("businessConversations", id, user);
   await adminSetDoc(`businessConversations/${id}`, {
     resolved,
+    resolution: resolved ? "confirmed" : "open",
     updatedAt: new Date().toISOString(),
   } as never);
 }
@@ -536,6 +617,8 @@ export async function upsertConversation(input: {
   channel: ChannelKind;
   contactId: string;
   contactName?: string;
+  profileId?: string;
+  variant?: string;
 }): Promise<Conversation> {
   const rows = await ownedQuery("businessConversations", input.ownerUid, 5, {
     assistantId: input.assistantId,
@@ -543,7 +626,16 @@ export async function upsertConversation(input: {
   });
   const existing = rows[0];
   const now = new Date().toISOString();
-  if (existing) return mapConversation(existing);
+  if (existing) {
+    // Backfill the unified profile link on threads created before §2 shipped.
+    if (input.profileId && !str(existing.profileId)) {
+      await adminSetDoc(`businessConversations/${str(existing.id)}`, {
+        profileId: input.profileId,
+      } as never);
+      existing.profileId = input.profileId;
+    }
+    return mapConversation(existing);
+  }
   const id = newId();
   const record = {
     ownerUid: input.ownerUid,
@@ -555,6 +647,10 @@ export async function upsertConversation(input: {
     messageCount: 0,
     resolved: false,
     avgLatencyMs: 0,
+    profileId: input.profileId ?? "",
+    resolution: "open",
+    confidence: 1,
+    variant: input.variant ?? "A",
     createdAt: now,
     updatedAt: now,
   };
@@ -568,6 +664,13 @@ export async function appendMessage(input: {
   role: "user" | "assistant";
   text: string;
   latencyMs?: number;
+  /** text | voice | image — the same assistant handles all three (§1). */
+  kind?: "text" | "voice" | "image";
+  imageUrl?: string;
+  confidence?: number;
+  variant?: string;
+  profileId?: string;
+  channel?: ChannelKind;
 }): Promise<void> {
   const id = newId();
   await adminSetDoc(`businessMessages/${id}`, {
@@ -576,18 +679,36 @@ export async function appendMessage(input: {
     role: input.role,
     text: input.text.slice(0, 8000),
     latencyMs: input.latencyMs ?? 0,
+    kind: input.kind ?? "text",
+    imageUrl: (input.imageUrl ?? "").slice(0, 2000),
+    confidence: input.confidence ?? 1,
+    variant: input.variant ?? "A",
+    profileId: input.profileId ?? "",
+    channel: input.channel ?? "widget",
     createdAt: new Date().toISOString(),
   } as never);
 }
 
 export async function touchConversation(
   id: string,
-  patch: { lastMessage: string; messageCount: number; avgLatencyMs?: number },
+  patch: {
+    lastMessage: string;
+    messageCount: number;
+    avgLatencyMs?: number;
+    resolution?: string;
+    confidence?: number;
+    variant?: string;
+    resolved?: boolean;
+  },
 ): Promise<void> {
   await adminSetDoc(`businessConversations/${id}`, {
     lastMessage: patch.lastMessage.slice(0, 400),
     messageCount: patch.messageCount,
     ...(patch.avgLatencyMs === undefined ? {} : { avgLatencyMs: patch.avgLatencyMs }),
+    ...(patch.resolution === undefined ? {} : { resolution: patch.resolution }),
+    ...(patch.confidence === undefined ? {} : { confidence: patch.confidence }),
+    ...(patch.variant === undefined ? {} : { variant: patch.variant }),
+    ...(patch.resolved === undefined ? {} : { resolved: patch.resolved }),
     updatedAt: new Date().toISOString(),
   } as never);
 }

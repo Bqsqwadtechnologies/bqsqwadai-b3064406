@@ -36,7 +36,19 @@ export type BusinessFeature =
   | "workflows"
   | "documents"
   | "departments"
-  | "team_permissions";
+  | "team_permissions"
+  // Advanced differentiators
+  | "multimodal"
+  | "unified_memory"
+  | "resolution_dashboard"
+  | "ab_testing"
+  | "human_handoff"
+  | "proactive"
+  | "industry_modules"
+  | "compliance"
+  | "audit_explain"
+  | "forecasting"
+  | "quick_deploy";
 
 export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   assistants: "AI assistants",
@@ -59,6 +71,17 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   documents: "AI document analysis",
   departments: "Multiple departments",
   team_permissions: "Team permissions",
+  multimodal: "Multimodal assistant (text + voice + vision)",
+  unified_memory: "Unified cross-channel memory",
+  resolution_dashboard: "Resolution transparency dashboard",
+  ab_testing: "A/B testing for AI responses",
+  human_handoff: "Human handoff with context transfer",
+  proactive: "Proactive outreach engine",
+  industry_modules: "Industry pre-trained modules",
+  compliance: "Compliance modes",
+  audit_explain: "Explainable AI audit trail",
+  forecasting: "Usage forecasting & bill prediction",
+  quick_deploy: "One-click multi-channel deploy",
 };
 
 const STARTER_FEATURES: BusinessFeature[] = [
@@ -67,6 +90,11 @@ const STARTER_FEATURES: BusinessFeature[] = [
   "widget",
   "inbox",
   "analytics_basic",
+  "resolution_dashboard",
+  "industry_modules",
+  "compliance",
+  "forecasting",
+  "audit_explain",
 ];
 
 const PROFESSIONAL_FEATURES: BusinessFeature[] = [
@@ -80,6 +108,11 @@ const PROFESSIONAL_FEATURES: BusinessFeature[] = [
   "leads",
   "booking",
   "analytics_advanced",
+  "multimodal",
+  "unified_memory",
+  "human_handoff",
+  "quick_deploy",
+  "ab_testing",
 ];
 
 const PREMIUM_FEATURES: BusinessFeature[] = [
@@ -90,6 +123,7 @@ const PREMIUM_FEATURES: BusinessFeature[] = [
   "documents",
   "departments",
   "team_permissions",
+  "proactive",
 ];
 
 export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
@@ -407,4 +441,287 @@ export const CHANNEL_FEATURE: Record<ChannelKind, BusinessFeature> = {
   whatsapp: "channel_whatsapp",
   messenger: "channel_messenger",
   instagram: "channel_instagram",
+};
+
+/* -------------------------------------------------------------------------- */
+/* Industry pre-trained modules                                                */
+/* -------------------------------------------------------------------------- */
+
+export type IndustryId =
+  | "generic"
+  | "bank"
+  | "school"
+  | "hospital"
+  | "restaurant"
+  | "hotel"
+  | "church"
+  | "ecommerce";
+
+export type IndustryModule = {
+  id: IndustryId;
+  name: string;
+  /** Domain terminology, tone and standard question handling injected into the prompt. */
+  knowledge: string;
+  /** Common questions the assistant should already handle on day one. */
+  starters: string[];
+  /** Compliance mode we recommend for this vertical. */
+  recommendedCompliance: ComplianceModeId;
+};
+
+export const INDUSTRY_MODULES: IndustryModule[] = [
+  {
+    id: "generic",
+    name: "General business",
+    knowledge:
+      "Handle general enquiries: opening hours, location, pricing, how to buy, how to reach a human. Use plain, warm language and always offer a next step.",
+    starters: ["What are your opening hours?", "How much does it cost?", "Can I speak to someone?"],
+    recommendedCompliance: "none",
+  },
+  {
+    id: "bank",
+    name: "Bank / financial services",
+    knowledge:
+      "Domain: retail and business banking. Terminology: account opening, KYC/BVN verification, statement request, card block/replacement, transfer limits, failed transaction reversal, loan eligibility, dispute/chargeback, standing order, USSD banking. Standard handling: verify identity before discussing any account, never read out full account numbers, never ask for a PIN, OTP, CVV or password, and route fraud reports to the fraud desk immediately as urgent.",
+    starters: [
+      "How do I open an account?",
+      "My transfer failed — where is my money?",
+      "How do I block my card?",
+      "What documents do I need for a loan?",
+    ],
+    recommendedCompliance: "finance",
+  },
+  {
+    id: "school",
+    name: "School / education",
+    knowledge:
+      "Domain: admissions and student services. Terminology: admission form, entrance exam, term dates, tuition and payment plans, scholarship/bursary, transcript request, uniform list, PTA meeting, resumption date, curriculum/exam board. Standard handling: never share another student's records, direct disciplinary or safeguarding matters to school staff, and collect parent/guardian contact details for admission enquiries.",
+    starters: [
+      "How do I apply for admission?",
+      "What is the school fee?",
+      "When does the term resume?",
+      "Do you offer scholarships?",
+    ],
+    recommendedCompliance: "none",
+  },
+  {
+    id: "hospital",
+    name: "Hospital / clinic",
+    knowledge:
+      "Domain: patient services. Terminology: appointment booking, referral, consultant clinic, admission, discharge summary, lab results, HMO/insurance cover, emergency triage, pharmacy refill, visiting hours. Standard handling: never diagnose, never recommend medication or dosage, always defer clinical questions to licensed staff, and for anything that sounds like an emergency tell the person to call emergency services or come to A&E immediately.",
+    starters: [
+      "How do I book an appointment?",
+      "Do you accept my insurance?",
+      "What are your visiting hours?",
+      "How do I get my test results?",
+    ],
+    recommendedCompliance: "healthcare",
+  },
+  {
+    id: "restaurant",
+    name: "Restaurant / food service",
+    knowledge:
+      "Domain: dining and delivery. Terminology: reservation, table for N, menu and daily specials, allergens, dietary options (vegan, halal, gluten-free), takeaway vs delivery, delivery radius and fee, order tracking, group/party booking, corkage. Standard handling: always confirm date, time, party size and phone number for reservations, flag allergen questions carefully and offer to confirm with the kitchen.",
+    starters: [
+      "Can I book a table for tonight?",
+      "What's on the menu today?",
+      "Do you deliver to my area?",
+      "Do you have vegan options?",
+    ],
+    recommendedCompliance: "none",
+  },
+  {
+    id: "hotel",
+    name: "Hotel / hospitality",
+    knowledge:
+      "Domain: accommodation. Terminology: room types and rates, availability for date range, check-in/check-out times, breakfast included, airport shuttle, cancellation policy, deposit, late checkout, event/conference hall, loyalty rate. Standard handling: always capture arrival date, nights, guests and contact details, quote the cancellation policy with every rate, and hand over to reception for group bookings.",
+    starters: [
+      "Do you have rooms available this weekend?",
+      "What time is check-in?",
+      "Is breakfast included?",
+      "What is your cancellation policy?",
+    ],
+    recommendedCompliance: "none",
+  },
+  {
+    id: "church",
+    name: "Church / faith organisation",
+    knowledge:
+      "Domain: congregation care. Terminology: service times, midweek study, children's church, baptism/dedication, wedding enquiry, counselling request, giving/offering, prayer request, outreach and volunteering, livestream link. Standard handling: be warm and pastoral, never judge, treat prayer and counselling requests as confidential and pass them to a pastor, and never solicit money aggressively.",
+    starters: [
+      "What time is service?",
+      "How do I submit a prayer request?",
+      "How can I volunteer?",
+      "Do you have children's church?",
+    ],
+    recommendedCompliance: "none",
+  },
+  {
+    id: "ecommerce",
+    name: "E-commerce / retail",
+    knowledge:
+      "Domain: online retail. Terminology: order status and tracking number, stock availability, size/variant guidance, shipping options and ETA, returns window and RMA, refund timeline, discount/voucher code, abandoned cart, warranty, exchange. Standard handling: ask for the order number early, never promise a refund outside policy, recommend alternatives when an item is out of stock, and upsell only when it genuinely fits the request.",
+    starters: [
+      "Where is my order?",
+      "Do you have this in my size?",
+      "How do I return an item?",
+      "How long is delivery?",
+    ],
+    recommendedCompliance: "none",
+  },
+];
+
+export function industryModule(id: string | null | undefined): IndustryModule {
+  return (
+    INDUSTRY_MODULES.find((m) => m.id === id) ??
+    (INDUSTRY_MODULES[0] as IndustryModule)
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Compliance modes (prompt rules + output filtering)                          */
+/* -------------------------------------------------------------------------- */
+
+export type ComplianceModeId = "none" | "healthcare" | "finance" | "legal" | "education";
+
+export type ComplianceMode = {
+  id: ComplianceModeId;
+  name: string;
+  description: string;
+  /** Hard rules injected into the system prompt. */
+  rules: string[];
+  /** Output patterns that must never reach a customer. */
+  blocked: string[];
+  /** Replacement message when an output is blocked. */
+  fallback: string;
+};
+
+export const COMPLIANCE_MODES: ComplianceMode[] = [
+  {
+    id: "none",
+    name: "Standard",
+    description: "No extra restrictions beyond normal safety.",
+    rules: [],
+    blocked: [],
+    fallback: "",
+  },
+  {
+    id: "healthcare",
+    name: "Healthcare-safe",
+    description: "Never gives medical advice; defers to licensed clinical staff.",
+    rules: [
+      "You must never diagnose a condition, interpret test results, or suggest that a symptom is or is not serious.",
+      "You must never recommend, name or dose any medication, supplement or treatment.",
+      "For any clinical question, say it must be answered by a licensed clinician and offer to book an appointment or take a callback number.",
+      "If the message suggests an emergency, tell the person to call emergency services or attend A&E immediately, and stop giving any other guidance.",
+      "Never repeat or store another patient's information.",
+    ],
+    blocked: [
+      "you (probably |likely )?have ",
+      "\\bdiagnos(is|ed|e) ",
+      "\\b(take|use) \\d+\\s?(mg|ml|mcg|tablets?|pills?)",
+      "\\b(mg|ml) (once|twice|three times) (a|per) day",
+      "you should take ",
+      "this is not serious",
+    ],
+    fallback:
+      "I'm not able to give medical guidance. A licensed clinician here needs to answer that — I can book you an appointment or take your number for a callback. Would you like me to do that?",
+  },
+  {
+    id: "finance",
+    name: "Finance-safe",
+    description: "No specific financial, investment or tax advice; no credential collection.",
+    rules: [
+      "You must never give specific investment, trading, tax or debt advice, and never predict returns or prices.",
+      "Never ask for or accept a PIN, OTP, CVV, full card number, password or seed phrase — if the customer sends one, tell them to change it immediately and never repeat it back.",
+      "Never confirm balances, account numbers or transaction details without the identity verification process; refer to a licensed adviser or the relevant desk instead.",
+      "Treat any suspected fraud as urgent and escalate to a human immediately.",
+    ],
+    blocked: [
+      "you should invest",
+      "guaranteed returns?",
+      "\\bwill (definitely |certainly )?(go up|go down|double)\\b",
+      "send (me|us) your (pin|otp|password|cvv)",
+      "\\bbuy (this|these) (stock|coin|token)",
+      "risk[- ]free (investment|return)",
+    ],
+    fallback:
+      "I can't give specific financial advice. I can explain our products in general terms or connect you with a licensed adviser — which would you prefer?",
+  },
+  {
+    id: "legal",
+    name: "Legal-safe",
+    description: "No legal advice; general information only, defers to a qualified lawyer.",
+    rules: [
+      "You must never give legal advice, interpret a contract, or state how a case would be decided.",
+      "Give general information only and always recommend speaking to a qualified lawyer.",
+      "Never estimate damages, sentences or the likelihood of winning.",
+    ],
+    blocked: [
+      "you (will|would) win",
+      "\\bi advise you to (sue|sign|plead)",
+      "this contract is (valid|invalid|illegal)",
+      "you have a (strong|weak) case",
+    ],
+    fallback:
+      "I can only share general information, not legal advice. A qualified lawyer on our team should answer that — shall I arrange a consultation?",
+  },
+  {
+    id: "education",
+    name: "Student-safe",
+    description: "Protects minors' data and refuses to disclose student records.",
+    rules: [
+      "Never disclose any student's grades, records, address or attendance to anyone through chat.",
+      "Never collect information about a child beyond what an admission enquiry needs, and always ask for a parent or guardian's contact instead.",
+      "Route any safeguarding, bullying or disciplinary matter to school staff immediately.",
+    ],
+    blocked: [
+      "the student'?s (grade|score|result) (is|was)",
+      "their (home )?address is",
+      "\\bhere (is|are) (the )?(student )?records?\\b",
+    ],
+    fallback:
+      "I can't share student information here. Please contact the school office directly and staff will verify your identity and help you.",
+  },
+];
+
+export function complianceMode(id: string | null | undefined): ComplianceMode {
+  return (
+    COMPLIANCE_MODES.find((m) => m.id === id) ?? (COMPLIANCE_MODES[0] as ComplianceMode)
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Resolution transparency                                                     */
+/* -------------------------------------------------------------------------- */
+
+export type ResolutionKind = "open" | "confirmed" | "assumed" | "escalated";
+
+export const RESOLUTION_LABEL: Record<ResolutionKind, string> = {
+  open: "Still open",
+  confirmed: "Confirmed resolved",
+  assumed: "Assumed resolved",
+  escalated: "Escalated to a human",
+};
+
+export const RESOLUTION_HELP: Record<ResolutionKind, string> = {
+  open: "The conversation is still active — no outcome recorded yet.",
+  confirmed: "The customer explicitly confirmed they were helped. Never billed as anything else.",
+  assumed: "The conversation simply ended. We show it separately and never bill it as a resolution.",
+  escalated: "The AI handed the conversation to a human agent with full context.",
+};
+
+/** Proactive outreach triggers. */
+export type OutreachTrigger =
+  | "cart_abandoned"
+  | "missed_appointment"
+  | "subscription_expiring"
+  | "ticket_unresolved"
+  | "custom";
+
+export const OUTREACH_TRIGGER_LABEL: Record<OutreachTrigger, string> = {
+  cart_abandoned: "Cart abandoned",
+  missed_appointment: "Missed appointment",
+  subscription_expiring: "Subscription about to expire",
+  ticket_unresolved: "Support request left unresolved",
+  custom: "Custom trigger",
 };
