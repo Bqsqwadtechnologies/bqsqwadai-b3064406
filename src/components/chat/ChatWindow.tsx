@@ -607,7 +607,7 @@ export function ChatWindow() {
       </Sheet>
 
       <Conversation className="min-h-0 flex-1">
-        <ConversationContent className="mx-auto w-full max-w-4xl">
+        <ConversationContent className="mx-auto w-full max-w-7xl">
           {messages.length === 0 ? (
             <ConversationEmptyState
               icon={<LogoMark size="md" className="animate-float" />}
@@ -702,7 +702,7 @@ export function ChatWindow() {
       {/* Dominant composer + the only two sections allowed beneath it */}
       <div className="border-t border-border/60 px-3 pb-3 pt-3">
         {files.length > 0 && (
-          <div className="mx-auto mb-2 flex w-full max-w-6xl flex-wrap gap-2">
+          <div className="mx-auto mb-2 flex w-full max-w-7xl flex-wrap gap-2">
             {files.map((file, index) => (
               <span
                 key={`${file.name}-${index}`}
@@ -723,7 +723,7 @@ export function ChatWindow() {
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-6xl items-end gap-1.5 sm:gap-2">
+        <div className="mx-auto flex w-full max-w-7xl items-end gap-1.5 sm:gap-2">
           {/* Left of the box: AI Live Camera */}
           <Button
             variant="ghost"

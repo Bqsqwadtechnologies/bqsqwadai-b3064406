@@ -54,7 +54,7 @@ export function ModuleTiles() {
   ];
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-3 sm:grid-cols-2">
+    <div className="mx-auto grid w-full max-w-7xl gap-3 sm:grid-cols-2">
       {tiles.map((tile) => {
         const unlocked = tile.state?.unlocked === true;
         return (

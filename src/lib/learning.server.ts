@@ -295,6 +295,20 @@ export async function getEntitlement(uid: string, isAdmin = false): Promise<Lear
   const sub = await getLearningSubscription(uid);
   const active = isAdmin || sub.status === "active";
   const plan = learningPlanById(isAdmin ? "school" : active ? sub.planId : "explorer");
+  if (isAdmin) {
+    // Administrator test access: every learning feature, no seat / lesson /
+    // live-minute limits and no expiry.
+    return {
+      planId: plan.id,
+      planName: "Admin (all features)",
+      active: true,
+      seats: 9999,
+      lessonsPerDay: -1,
+      liveTeacherMinutes: 1_000_000,
+      minutesRemaining: 1_000_000,
+      expiresAt: "2999-12-31T00:00:00.000Z",
+    };
+  }
   return {
     planId: plan.id,
     planName: plan.name,
