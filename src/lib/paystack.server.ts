@@ -107,8 +107,10 @@ export async function initializeTransaction(input: {
   reference: string;
   callbackUrl: string;
   metadata: Record<string, unknown>;
+  /** Explicit channel chosen by the buyer in the UI. */
+  channels?: string[];
 }): Promise<InitializeResult> {
-  const channels = enabledChannels();
+  const channels = input.channels?.length ? input.channels : enabledChannels();
   return call<InitializeResult>("/transaction/initialize", {
     method: "POST",
     body: JSON.stringify({
