@@ -457,6 +457,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
   /* ---------------- UI ---------------- */
 
+  // "Flat" mode: session live with every overlay hidden except the credit meter.
+  const flat = active && !showChrome;
+
   return (
     <div className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-black">
       {withCamera ? (
@@ -464,14 +467,19 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           ref={videoRef}
           playsInline
           muted
+          onClick={() => active && setShowChrome((v) => !v)}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${active ? "opacity-100" : "opacity-25"}`}
         />
       ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,hsl(var(--neon)/0.25),transparent_60%)]" />
+        <div
+          onClick={() => active && setShowChrome((v) => !v)}
+          className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,hsl(var(--neon)/0.25),transparent_60%)]"
+        />
       )}
 
       {/* top status bar */}
       <div className="relative z-10 flex flex-wrap items-center gap-2 p-3 sm:p-4">
+        {!flat && (
         <span className="flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
           <span
             className={`size-2 rounded-full ${active ? STATUS_COLOR[status] : "bg-muted-foreground"} ${status === "listening" || status === "speaking" ? "animate-pulse" : ""}`}
@@ -482,7 +490,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               : STATUS_LABEL[status]
             : "Not started"}
         </span>
-        {active && (
+        )}
+        {active && !flat && (
           <span className="rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
             {withCamera ? formatClock(elapsed) : "Live"}
           </span>
@@ -492,8 +501,18 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             {credits} credits · {spent} spent
           </span>
         )}
-        {active && micOn && (
-          <span className="ml-auto flex h-6 items-end gap-[3px] rounded-full border border-border/60 bg-background/70 px-3 backdrop-blur-md">
+        {active && (
+          <button
+            type="button"
+            onClick={() => setShowChrome((v) => !v)}
+            aria-label={flat ? "Show controls" : "Hide controls"}
+            className="ml-auto grid size-8 place-items-center rounded-full border border-border/60 bg-background/70 text-muted-foreground backdrop-blur-md"
+          >
+            {flat ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+          </button>
+        )}
+        {active && micOn && !flat && (
+          <span className="flex h-6 items-end gap-[3px] rounded-full border border-border/60 bg-background/70 px-3 backdrop-blur-md">
             {[0, 1, 2, 3, 4].map((i) => (
               <span
                 key={i}
@@ -507,12 +526,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
       {/* transcript / answer overlay */}
       <div className="relative z-10 mt-auto space-y-2 p-3 sm:p-4">
-        {(transcript || heard) && (
+        {!flat && (transcript || heard) && (
           <p className="mx-auto max-w-3xl rounded-2xl border border-border/50 bg-background/60 px-4 py-2 text-sm text-muted-foreground backdrop-blur-md">
             <span className="text-neon">You:</span> {transcript || heard}
           </p>
         )}
-        {(answer || status === "processing") && (
+        {!flat && (answer || status === "processing") && (
           <div className="mx-auto max-w-3xl rounded-2xl border border-neon/30 bg-background/75 px-4 py-3 text-sm leading-relaxed shadow-[0_0_40px_hsl(var(--neon)/0.15)] backdrop-blur-xl">
             {status === "processing" && !answer ? (
               <span className="flex items-center gap-2 text-muted-foreground">
