@@ -71,6 +71,15 @@ const RESUME_WORDS = [
 ];
 /** Gap before the assistant speaks again on its own, in ms. */
 const AUTO_GAP_MS = 1200;
+/** Natural end-of-turn silence window (ms) before the question is sent. */
+const TURN_SILENCE_MS = 420;
+/** Mic energy that counts as real speech while the AI is quiet / speaking. */
+const VAD_IDLE = 0.1;
+const VAD_WHILE_SPEAKING = 0.24;
+/** How long a detected user voice keeps the transcript trusted (ms). */
+const USER_VOICE_TTL_MS = 900;
+/** Echo tail after the AI stops speaking — transcripts here are ignored. */
+const ECHO_TAIL_MS = 450;
 
 function matchesCommand(text: string, words: string[]) {
   const clean = text.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
@@ -113,6 +122,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const speakingRef = useRef(false); // true only while the AI voice is talking
   const pendingRef = useRef<string | null>(null); // interruption captured mid-answer
   const memoryRef = useRef<string[]>([]); // session memory of observed objects/events
+  // Full-duplex voice isolation: mic energy decides whether a transcript came
+  // from the user or from the assistant's own voice leaking through the speaker.
+  const levelRef = useRef(0);
+  const voiceHitsRef = useRef(0);
+  const userVoiceAtRef = useRef(0);
+  const speechEndedAtRef = useRef(0);
   // Speech is buffered so a full sentence is captured instead of the first fragment.
   const finalBufRef = useRef("");
   const submitTimerRef = useRef<number | null>(null);
@@ -147,6 +162,35 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [showChrome, setShowChrome] = useState(true);
 
   useEffect(() => setMicSupported(speechSupported()), []);
+
+  /* ---------------- voice isolation + barge-in ---------------- */
+
+  /** Cut the AI voice instantly so the user can talk over it (<200ms). */
+  const bargeIn = useCallback(() => {
+    if (!speakingRef.current) return;
+    speakingRef.current = false;
+    speechEndedAtRef.current = 0;
+    cancelSpeech();
+    setStatus("listening");
+  }, []);
+
+  const handleLevel = useCallback(
+    (value: number) => {
+      levelRef.current = value;
+      setLevel(value);
+      const threshold = speakingRef.current ? VAD_WHILE_SPEAKING : VAD_IDLE;
+      if (value > threshold) {
+        voiceHitsRef.current += 1;
+        if (voiceHitsRef.current >= 2) {
+          userVoiceAtRef.current = Date.now();
+          if (speakingRef.current) bargeIn();
+        }
+      } else {
+        voiceHitsRef.current = 0;
+      }
+    },
+    [bargeIn],
+  );
 
   /* ---------------- recognition control ---------------- */
 
@@ -309,10 +353,23 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         return;
       }
 
-      // While the AI voice is playing, the microphone mostly hears the
-      // assistant itself — ignore that echo so it never interrupts itself.
-      // Only the explicit commands above can stop it while it speaks.
+      // Voice isolation: the assistant must never hear or transcribe itself.
+      // While it speaks, a transcript is only trusted when the mic meter (with
+      // AEC/NS/AGC applied) proves a real human voice is present — otherwise it
+      // is speaker echo and is dropped. A trusted voice barges in immediately.
+      const recentUserVoice = Date.now() - userVoiceAtRef.current < USER_VOICE_TTL_MS;
       if (speakingRef.current) {
+        if (!recentUserVoice) {
+          finalBufRef.current = "";
+          return;
+        }
+        bargeIn();
+      } else if (
+        speechEndedAtRef.current &&
+        Date.now() - speechEndedAtRef.current < ECHO_TAIL_MS &&
+        !recentUserVoice
+      ) {
+        // Echo tail right after playback ended — not the user.
         finalBufRef.current = "";
         return;
       }
@@ -338,7 +395,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           return;
         }
         void runTurnRef.current?.("ask", text);
-      }, 1100);
+      }, TURN_SILENCE_MS);
     };
     recognition.onerror = (event: any) => {
       if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
@@ -359,7 +416,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       recognitionRef.current = null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [micOn]);
+    }, [micOn, bargeIn]);
 
   const runTurn = useCallback(
     async (mode: Mode, spoken?: string) => {
@@ -416,13 +473,17 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           startRecognition();
           await speakText(reply, { voiceId });
           speakingRef.current = false;
+          speechEndedAtRef.current = Date.now();
         }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "The assistant failed. Try again.");
       } finally {
         busyRef.current = false;
         gateRef.current = false;
-        speakingRef.current = false;
+        if (speakingRef.current) {
+          speakingRef.current = false;
+          speechEndedAtRef.current = Date.now();
+        }
         setQuestion("");
         const interrupted = pendingRef.current;
         pendingRef.current = null;
@@ -515,7 +576,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           await videoRef.current.play().catch(() => undefined);
         }
         meterStopRef.current?.();
-        meterStopRef.current = createVoiceMeter(stream, setLevel);
+        meterStopRef.current = createVoiceMeter(stream, handleLevel);
         setFacing(mode);
         setActive(true);
         activeRef.current = true;
@@ -543,7 +604,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setStarting(false);
       }
     },
-    [withCamera, micOn, startRecognition],
+    [withCamera, micOn, startRecognition, handleLevel],
   );
 
   const end = useCallback(async () => {
