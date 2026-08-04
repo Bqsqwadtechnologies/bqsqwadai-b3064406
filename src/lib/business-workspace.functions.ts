@@ -927,7 +927,7 @@ export const quickDeploy = createServerFn({ method: "POST" })
         token: creds.token,
         externalId: channel.externalId,
         label: channel.label,
-        status: ok ? "active" : "error",
+        status: ok ? "connected" : "error",
         ...(ok ? {} : { lastError: detail }),
         ...(channel.verifyToken ? { verifyToken: channel.verifyToken } : {}),
       });
