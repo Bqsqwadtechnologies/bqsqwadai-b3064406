@@ -553,7 +553,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         }
         lastAutoRef.current = Date.now();
         if (withCamera) {
-          void runTurnRef.current?.("describe");
+          // Camera sessions are driven by what the lens is pointing at, not by a
+          // timer, so nothing is repeated while the view stays the same.
+          return;
         } else {
           void runTurnRef.current?.(
             "ask",
@@ -568,6 +570,70 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   useEffect(() => {
     scheduleAutoRef.current = scheduleAuto;
   }, [scheduleAuto]);
+
+  /* ---------------- real-time scene tracking ---------------- */
+
+  /** Low-res grayscale signature of the current frame, for change detection. */
+  const sampleSignature = useCallback((): Float32Array | null => {
+    const video = videoRef.current;
+    const canvas = sampleCanvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return null;
+    canvas.width = 32;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true } as never);
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, 32, 24);
+    const { data } = ctx.getImageData(0, 0, 32, 24);
+    const out = new Float32Array(32 * 24);
+    for (let i = 0; i < out.length; i += 1) {
+      const p = i * 4;
+      out[i] = (data[p]! * 0.299 + data[p + 1]! * 0.587 + data[p + 2]! * 0.114) / 255;
+    }
+    return out;
+  }, []);
+
+  useEffect(() => {
+    if (!withCamera || !active) return;
+    signatureRef.current = null;
+    sceneMovingRef.current = false;
+    const interval = window.setInterval(() => {
+      const next = sampleSignature();
+      if (!next) return;
+      const prev = signatureRef.current;
+      signatureRef.current = next;
+      if (!prev) return;
+      let sum = 0;
+      for (let i = 0; i < next.length; i += 1) sum += Math.abs(next[i]! - prev[i]!);
+      const diff = sum / next.length;
+
+      if (diff > SCENE_CHANGE_DIFF) {
+        // A new object is coming into view: drop whatever is being said about
+        // the old one right away and invalidate any in-flight analysis.
+        if (!sceneMovingRef.current) {
+          sceneSeqRef.current += 1;
+          sceneMovingRef.current = true;
+          if (speakingRef.current && sceneTurnRef.current) {
+            speakingRef.current = false;
+            cancelSpeech();
+            setAnswer("");
+            setStatus("listening");
+          }
+        }
+        return;
+      }
+
+      // Camera has settled on the new object — analyse it immediately.
+      if (sceneMovingRef.current && diff < SCENE_SETTLE_DIFF) {
+        sceneMovingRef.current = false;
+        if (!continuousRef.current) return;
+        if (busyRef.current || speakingRef.current || finalBufRef.current.trim()) return;
+        if (Date.now() - lastSceneTurnRef.current < SCENE_COOLDOWN_MS) return;
+        lastSceneTurnRef.current = Date.now();
+        void runTurnRef.current?.("watch");
+      }
+    }, WATCH_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [withCamera, active, sampleSignature]);
 
   /* ---------------- session start ---------------- */
 
