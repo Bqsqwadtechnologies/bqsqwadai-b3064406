@@ -10,6 +10,7 @@ import {
   Menu,
   MessageSquarePlus,
   Mic,
+  MicOff,
   Paperclip,
   Pencil,
   Pin,
