@@ -163,9 +163,21 @@ export async function searchWeb(query: string, limit = 5): Promise<SearchRespons
   const tavily = process.env.TAVILY_API_KEY;
   const serper = process.env.SERPER_API_KEY;
 
-  if (brave) return { results: await braveSearch(brave, query, limit), provider: "Brave Search", limited: false };
-  if (tavily) return { results: await tavilySearch(tavily, query, limit), provider: "Tavily", limited: false };
-  if (serper) return { results: await serperSearch(serper, query, limit), provider: "Google (Serper)", limited: false };
+  // Try each configured provider in turn; a failing key falls through to the next.
+  const providers: Array<{ name: string; run: () => Promise<SearchResult[]> }> = [];
+  if (brave) providers.push({ name: "Brave Search", run: () => braveSearch(brave, query, limit) });
+  if (tavily) providers.push({ name: "Tavily", run: () => tavilySearch(tavily, query, limit) });
+  if (serper)
+    providers.push({ name: "Google (Serper)", run: () => serperSearch(serper, query, limit) });
+
+  for (const provider of providers) {
+    try {
+      const results = await provider.run();
+      if (results.length) return { results, provider: provider.name, limited: false };
+    } catch (error) {
+      console.error(`${provider.name} unavailable`, error);
+    }
+  }
 
   return {
     results: await fallbackSearch(query, limit),
