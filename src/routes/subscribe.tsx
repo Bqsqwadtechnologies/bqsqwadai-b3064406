@@ -210,6 +210,16 @@ function SubscribePage() {
             </Badge>
           ) : null}
         </div>
+
+        <CurrencySelect
+          value={currency || data?.baseCurrency || "USD"}
+          options={data?.currencies ?? []}
+          onChange={(code) => {
+            setCurrency(code);
+            if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
+          }}
+          className="panel mt-3 p-3"
+        />
       </Section>
 
       {loading || authLoading ? (
