@@ -329,6 +329,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
         description="Scale usage, channels and support without changing tier."
         className="pt-0"
       >
+        {/* placeholder anchor */}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {addonGroups.map(([group, addons]) => (
             <div key={group} className="rounded-2xl border border-border/60 bg-card/50 p-4">
