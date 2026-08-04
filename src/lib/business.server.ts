@@ -58,9 +58,9 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function fromBase64(value: string): Uint8Array {
+function fromBase64(value: string): Uint8Array<ArrayBuffer> {
   const binary = atob(value);
-  const out = new Uint8Array(binary.length);
+  const out = new Uint8Array(new ArrayBuffer(binary.length));
   for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
   return out;
 }
@@ -68,7 +68,7 @@ function fromBase64(value: string): Uint8Array {
 /** Returns `v1.<iv>.<ciphertext>` — safe to store in Firestore. */
 export async function encryptText(plain: string): Promise<string> {
   const key = await contentKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const iv = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(12)));
   const cipher = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
