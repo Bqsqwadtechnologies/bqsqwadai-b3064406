@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { cancelSpeech, speakText } from "@/lib/speech";
+import { VoiceSelect } from "@/components/voice/VoicePicker";
+import { defaultVoiceForLang } from "@/lib/voices";
 import { TRANSLATE_LANGUAGES, transcribeAudio, translateText } from "@/lib/translate.functions";
 
 type Translation = { code: string; label: string; voice: string; text: string };
@@ -38,6 +40,8 @@ export function AudioTranslator() {
   const [busy, setBusy] = useState<"transcribe" | "translate" | null>(null);
   const [transcript, setTranscript] = useState("");
   const [targets, setTargets] = useState<string[]>(["fr", "es"]);
+  // "auto" picks the voice that sounds most native in each target language.
+  const [voiceId, setVoiceId] = useState("auto");
   const [translations, setTranslations] = useState<Translation[]>([]);
   const [clipUrl, setClipUrl] = useState<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -219,6 +223,13 @@ export function AudioTranslator() {
       {translations.length > 0 && (
         <section className="panel space-y-3 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">3. Translations</h2>
+          <VoiceSelect
+            value={voiceId}
+            onChange={setVoiceId}
+            label="Playback voice"
+            extraOptions={[{ id: "auto", name: "Auto — match each language", blurb: "" }]}
+            className="max-w-sm"
+          />
           {translations.map((item) => (
             <article key={item.code} className="rounded-xl border border-border/60 p-3">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
@@ -228,7 +239,13 @@ export function AudioTranslator() {
                     size="sm"
                     variant="ghost"
                     aria-label={`Play ${item.label} translation`}
-                    onClick={() => void speakText(item.text, { lang: item.voice })}
+                    onClick={() =>
+                      void speakText(item.text, {
+                        lang: item.voice,
+                        voiceId:
+                          voiceId === "auto" ? defaultVoiceForLang(item.voice).id : voiceId,
+                      })
+                    }
                   >
                     <Volume2 className="size-4" />
                   </Button>

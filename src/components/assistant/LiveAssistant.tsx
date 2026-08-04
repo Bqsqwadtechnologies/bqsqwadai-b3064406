@@ -28,6 +28,8 @@ import {
   speakText,
   speechSupported,
 } from "@/lib/speech";
+import { VoiceSelect } from "@/components/voice/VoicePicker";
+import { applyVoicePreference, writeLocalVoice } from "@/lib/voice-preference";
 
 type Mode = "describe" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
