@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getCreditState } from "@/lib/credits.functions";
+import { useCredits } from "@/lib/credits-context";
 import {
   confirmPaystackPayment,
   getPaymentStatus,
@@ -81,6 +82,7 @@ function CreditsPage() {
 }
 
 function CreditStore() {
+  const { refresh: refreshBalance } = useCredits();
   const [state, setState] = useState<State | null>(null);
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState<string | null>(null);
@@ -147,6 +149,7 @@ function CreditStore() {
         setConfirming(false);
         window.history.replaceState({}, "", "/credits");
         await load();
+        await refreshBalance().catch(() => undefined);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,6 +159,8 @@ function CreditStore() {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     setBuying(planId);
+    // Safety net: never leave a payment button stuck loading.
+    const unstick = window.setTimeout(() => setBuying(null), 20000);
     try {
       const idToken = await current.getIdToken();
       const result = await startPaystackCheckout({
@@ -174,6 +179,8 @@ function CreditStore() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start that purchase.");
       setBuying(null);
+    } finally {
+      window.clearTimeout(unstick);
     }
   };
 
@@ -275,7 +282,7 @@ function CreditStore() {
                     onClick={() => void buy("package", p.id)}
                   >
                     {buying === p.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                    Pay {formatPrice(p.price, currency)}
+                    Buy Credits · {formatPrice(p.price, currency)}
                   </Button>
                 </div>
               ))}
@@ -347,7 +354,7 @@ function CreditStore() {
                   onClick={() => void buy("subscription", s.id)}
                 >
                   {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  Subscribe
+                  Subscribe Now
                 </Button>
               </div>
             ))}
