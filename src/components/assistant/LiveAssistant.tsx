@@ -58,21 +58,8 @@ const STOP_WORDS = [
   "pause",
   "stop",
 ];
-/** Spoken commands that resume continuous narration. */
-const RESUME_WORDS = [
-  "keep talking",
-  "continue talking",
-  "continue",
-  "keep going",
-  "carry on",
-  "start talking",
-  "go on",
-  "resume",
-];
-/** Gap before the assistant speaks again on its own, in ms. */
-const AUTO_GAP_MS = 1200;
-/** Natural end-of-turn silence window (ms) before the question is sent. */
-const TURN_SILENCE_MS = 420;
+/** Silence (ms) after real user speech before the turn is sent automatically. */
+const TURN_SILENCE_MS = 3000;
 /** Mic energy that counts as real speech while the AI is quiet / speaking. */
 const VAD_IDLE = 0.1;
 const VAD_WHILE_SPEAKING = 0.24;
@@ -86,9 +73,6 @@ const WATCH_INTERVAL_MS = 300;
 const SCENE_CHANGE_DIFF = 0.1;
 /** Frame must settle below this before the new object is analysed. */
 const SCENE_SETTLE_DIFF = 0.045;
-/** Minimum gap between two automatic scene analyses (ms). */
-const SCENE_COOLDOWN_MS = 1200;
-
 function matchesCommand(text: string, words: string[]) {
   const clean = text.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
   return words.some((word) => clean === word || clean.startsWith(`${word} `) || clean.endsWith(` ${word}`));
