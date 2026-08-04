@@ -558,7 +558,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         )}
 
         {/* controls */}
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/50 bg-background/70 p-2 backdrop-blur-xl">
+        <div
+          className={`mx-auto ${flat ? "hidden" : "flex"} max-w-3xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/50 bg-background/70 p-2 backdrop-blur-xl`}
+        >
           {active ? (
             <Button variant="silver" size="sm" onClick={() => void end()}>
               {withCamera ? <CameraOff className="mr-2 size-4" /> : <MicOff className="mr-2 size-4" />}
@@ -604,7 +606,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           )}
         </div>
 
-        {voiceOn && (
+        {voiceOn && !flat && (
           <div className="mx-auto w-full max-w-sm">
             <VoiceSelect
               value={voiceId}
@@ -618,7 +620,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           </div>
         )}
 
-        {withCamera && (
+        {withCamera && !flat && (
           <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
             {MODES.map(({ id, label, icon: Icon }) => (
               <Button
@@ -636,7 +638,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         )}
 
         <form
-          className="mx-auto flex max-w-3xl gap-2"
+          className={`mx-auto ${flat ? "hidden" : "flex"} max-w-3xl gap-2`}
           onSubmit={(event) => {
             event.preventDefault();
             if (!question.trim()) return;
@@ -657,7 +659,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           </Button>
         </form>
 
-        {withCamera && (
+        {withCamera && !flat && (
           <p className="mx-auto max-w-3xl text-center text-[11px] text-muted-foreground">
             Billed at {perSecond} credit{perSecond === 1 ? "" : "s"} per second while the camera runs.{" "}
             <Link to="/credits" className="text-neon underline">
