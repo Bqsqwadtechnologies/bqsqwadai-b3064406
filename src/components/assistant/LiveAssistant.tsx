@@ -3,6 +3,7 @@ import {
   Camera,
   CameraOff,
   Eye,
+  EyeOff,
   Loader2,
   MapPin,
   Mic,
@@ -80,6 +81,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const speakingRef = useRef(false); // true only while the AI voice is talking
   const pendingRef = useRef<string | null>(null); // interruption captured mid-answer
   const memoryRef = useRef<string[]>([]); // session memory of observed objects/events
+  // Speech is buffered so a full sentence is captured instead of the first fragment.
+  const finalBufRef = useRef("");
+  const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -100,6 +104,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [perSecond, setPerSecond] = useState(1);
   const [maxMinutes, setMaxMinutes] = useState(30);
   const [micSupported, setMicSupported] = useState(true);
+  // While a session is live the overlay text/controls collapse away by default.
+  const [showChrome, setShowChrome] = useState(true);
 
   useEffect(() => setMicSupported(speechSupported()), []);
 
@@ -108,6 +114,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const stopRecognition = useCallback(() => {
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
+    if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
+    submitTimerRef.current = null;
+    finalBufRef.current = "";
     if (!recognition) return;
     recognition.onresult = null;
     recognition.onend = null;
