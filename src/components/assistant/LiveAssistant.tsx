@@ -612,18 +612,10 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setAnswer("");
         setStatus(micOn ? "listening" : "idle");
         startRecognition();
-        // Start talking straight away and keep going until told to stop.
-        continuousRef.current = true;
-        setContinuous(true);
-        if (withCamera) {
-          // First look at whatever the camera is pointing at right now.
-          lastSceneTurnRef.current = Date.now();
-          window.setTimeout(() => {
-            if (activeRef.current && !busyRef.current) void runTurnRef.current?.("watch");
-          }, 700);
-        } else {
-          scheduleAutoRef.current?.(700);
-        }
+        // The session starts silent: the assistant waits for real user speech
+        // (or a tapped mode button) before it ever answers.
+        userSpokeRef.current = false;
+        lastSceneTurnRef.current = Date.now();
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
         toast.error(
