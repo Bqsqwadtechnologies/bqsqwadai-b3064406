@@ -1,4 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 
 export function createLovableAiGatewayProvider(apiKey: string) {
   return createOpenAICompatible({
@@ -18,12 +19,7 @@ export function getGeminiApiKey(): string | undefined {
 }
 
 export function createGeminiProvider(apiKey: string) {
-  return createOpenAICompatible({
-    name: "google-gemini",
-    // Gemini's OpenAI-compatible surface.
-    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
-    apiKey,
-  });
+  return createGoogleGenerativeAI({ apiKey });
 }
 
 /** Model ids as understood by each provider. */
