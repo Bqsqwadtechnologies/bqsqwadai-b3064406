@@ -19,11 +19,11 @@ async function handle(request: Request): Promise<Response> {
   const secret = process.env["BILLING_CRON_SECRET"];
   if (!secret) return new Response("Not configured", { status: 503 });
 
-  const provided =
+  const header =
     request.headers.get("x-cron-secret") ??
-    (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "") ||
-    // Fallback for URL-only schedulers that cannot send custom headers.
-    (new URL(request.url).searchParams.get("key") ?? "");
+    (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  // Fallback for URL-only schedulers that cannot send custom headers.
+  const provided = header || (new URL(request.url).searchParams.get("key") ?? "");
   if (!provided || !timingSafeEqual(provided, secret)) {
     return new Response("Unauthorized", { status: 401 });
   }
