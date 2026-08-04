@@ -22,13 +22,13 @@ export const Route = createFileRoute("/business")({
       {
         name: "description",
         content:
-          "Unlock BQ Sqwad AI Business: private AI assistants, business strategy library, financial templates and team controls for companies, banks, schools, hospitals and more.",
+          "Deploy real AI assistants for your company: train them on your knowledge, embed a website chat widget, connect WhatsApp, Messenger, Instagram and Telegram, and track live conversations.",
       },
       { property: "og:title", content: "BQ Sqwad AI Business Plan" },
       {
         property: "og:description",
         content:
-          "Premium AI subscription for businesses — assistants, strategy library, team seats and enterprise security.",
+          "Premium AI subscription for businesses — working AI assistants, omnichannel deployment, leads, bookings and enterprise security.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -97,7 +97,7 @@ function BusinessPage() {
       <Section
         eyebrow="Business Plan"
         title="AI built for how your business actually runs"
-        description="A separate premium tier for companies, startups, banks, schools, hospitals, restaurants, hotels, agencies, churches, e-commerce and support teams — with private assistants, a business strategy library and enterprise-grade controls."
+        description="A working AI assistant platform for companies, startups, banks, schools, hospitals, restaurants, hotels, agencies, churches, e-commerce and support teams — trained on your own knowledge, deployed to your website and messaging channels, with enterprise-grade controls."
       >
         <div className="flex flex-wrap items-center gap-2">
           <Badge className="gap-1">
