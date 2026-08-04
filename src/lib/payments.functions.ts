@@ -6,6 +6,17 @@ async function requireUser(idToken: string) {
   return admin.verifyIdToken(idToken);
 }
 
+/** Falls back to the currency that suits the caller's country. */
+async function detectCurrency(): Promise<string | null> {
+  try {
+    const { callerCountry } = await import("./learning-guard.server");
+    const { currencyForCountry } = await import("./currency");
+    return currencyForCountry(await callerCountry());
+  } catch {
+    return null;
+  }
+}
+
 function safeOrigin(origin: string): string {
   try {
     const url = new URL(origin);
@@ -29,20 +40,33 @@ const checkoutInput = z.object({
   promoCode: z.string().trim().max(40).optional(),
   origin: z.string().trim().url().max(300),
   autoRenew: z.boolean().optional(),
+  /** Buyer's chosen display/checkout currency. */
+  currency: z.string().trim().length(3).optional(),
   channel: z
     .enum(["card", "bank", "bank_transfer", "ussd", "qr", "mobile_money", "eft", "apple_pay", "google_pay"])
     .optional(),
 });
 
-/** Is card checkout available? Used to show a helpful message instead of a crash. */
+/** Is card checkout available, and in which currencies? */
 export const getPaymentStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const { paystackConfigured, enabledChannels, ALL_CHANNELS } = await import("./paystack.server");
+  const { paystackConfigured, enabledChannels, ALL_CHANNELS, allowedCurrencies, baseCurrency, rateTable } =
+    await import("./paystack.server");
+  const { callerCountry } = await import("./learning-guard.server");
+  const { currencyForCountry } = await import("./currency");
   const configured = enabledChannels();
+  const country = await callerCountry();
+  const allowed = allowedCurrencies();
+  const detected = currencyForCountry(country);
   return {
     provider: "paystack",
     ready: paystackConfigured(),
     // Display only. When no override is set, Paystack decides at checkout.
     channels: configured.length ? configured : [...ALL_CHANNELS],
+    country,
+    currencies: allowed,
+    baseCurrency: baseCurrency(),
+    detectedCurrency: allowed.includes(detected) ? detected : baseCurrency(),
+    rates: rateTable(),
   };
 });
 
@@ -102,7 +126,8 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = receiptNumber();
 
-    const settlement = paystack.settlementAmount(price, pricing.currency);
+    const preferred = data.currency ?? (await detectCurrency());
+    const settlement = paystack.settlementAmount(price, pricing.currency, preferred);
 
     await credits.recordPurchase(
       {

@@ -96,6 +96,16 @@ export const startBusinessTrial = createServerFn({ method: "POST" })
     return { access: await business.getAccess(user.uid) };
   });
 
+async function detectBusinessCurrency(): Promise<string | null> {
+  try {
+    const { callerCountry } = await import("./learning-guard.server");
+    const { currencyForCountry } = await import("./currency");
+    return currencyForCountry(await callerCountry());
+  } catch {
+    return null;
+  }
+}
+
 function safeOrigin(origin: string): string {
   try {
     const url = new URL(origin);
@@ -114,6 +124,7 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
         idToken: z.string().min(20),
         tierId: z.string().trim().min(2).max(60),
         cycle: z.enum(["monthly", "yearly"]),
+        currency: z.string().trim().length(3).optional(),
         origin: z.string().trim().url().max(300),
         companyName: z.string().trim().max(120).optional(),
         autoRenew: z.boolean().optional(),
@@ -142,7 +153,11 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQB-${Date.now().toString(36).toUpperCase()}`;
 
-    const settlement = paystack.settlementAmount(amount, pricing.currency);
+    const settlement = paystack.settlementAmount(
+      amount,
+      pricing.currency,
+      data.currency ?? (await detectBusinessCurrency()),
+    );
 
     await credits.recordPurchase(
       {
@@ -313,6 +328,7 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
         addonId: z.string().trim().min(3).max(60),
         quantity: z.number().int().min(1).max(20).optional(),
         cycle: z.enum(["monthly", "yearly"]).default("monthly"),
+        currency: z.string().trim().length(3).optional(),
         origin: z.string().trim().url().max(300),
       })
       .parse(data),
@@ -353,7 +369,11 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQA-${Date.now().toString(36).toUpperCase()}`;
 
-    const settlement = paystack.settlementAmount(amount, pricing.currency);
+    const settlement = paystack.settlementAmount(
+      amount,
+      pricing.currency,
+      data.currency ?? (await detectBusinessCurrency()),
+    );
 
     await credits.recordPurchase(
       {

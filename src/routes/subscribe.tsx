@@ -10,6 +10,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Briefcase, Check, GraduationCap, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { CurrencySelect } from "@/components/credits/CurrencySelect";
+import { convertMoney, formatMoney, isCurrency } from "@/lib/currency";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -54,8 +56,7 @@ const CYCLE_LABEL: Record<Cycle, string> = {
   yearly: "Yearly",
 };
 
-const money = (value: number, currency: string) =>
-  `${currency === "USD" ? "$" : `${currency} `}${value.toFixed(2)}`;
+const money = formatMoney;
 
 function SubscribePage() {
   const { user, loading: authLoading } = useAuth();
@@ -64,13 +65,22 @@ function SubscribePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [cycle, setCycle] = useState<Cycle>("monthly");
+  const [currency, setCurrency] = useState<string>("");
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const current = getFirebaseAuth().currentUser;
       const idToken = current ? await current.getIdToken() : undefined;
-      setData(await getPremiumCatalog({ data: idToken ? { idToken } : {} }));
+      const catalog = await getPremiumCatalog({ data: idToken ? { idToken } : {} });
+      setData(catalog);
+      const saved =
+        typeof window !== "undefined" ? window.localStorage.getItem("bq-currency") : null;
+      setCurrency(
+        saved && isCurrency(saved) && catalog.currencies.includes(saved)
+          ? saved
+          : catalog.detectedCurrency,
+      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load plans.");
     } finally {
@@ -133,6 +143,7 @@ function SubscribePage() {
           planId: plan.id,
           cycle: plan.prices[cycle] ? cycle : "monthly",
           trial,
+          ...(currency ? { currency } : {}),
           origin: window.location.origin,
         },
       });
@@ -199,6 +210,16 @@ function SubscribePage() {
             </Badge>
           ) : null}
         </div>
+
+        <CurrencySelect
+          value={currency || data?.baseCurrency || "USD"}
+          options={data?.currencies ?? []}
+          onChange={(code) => {
+            setCurrency(code);
+            if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
+          }}
+          className="panel mt-3 p-3"
+        />
       </Section>
 
       {loading || authLoading ? (
@@ -248,7 +269,10 @@ function SubscribePage() {
                     <h3 className="font-display text-lg font-bold">{plan.name}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
                     <p className="mt-4 font-display text-2xl font-bold">
-                      {money(priced, plan.currency)}
+                      {money(
+                        convertMoney(priced, plan.currency, currency || plan.currency, data?.rates ?? {}),
+                        currency || plan.currency,
+                      )}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       billed {CYCLE_LABEL[shownCycle].toLowerCase()} · auto-renews

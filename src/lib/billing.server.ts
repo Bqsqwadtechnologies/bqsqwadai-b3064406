@@ -553,7 +553,9 @@ export async function runRenewals(limit = 200): Promise<{
 
     const reference = renewalReference(item.module);
     try {
-      const settlement = paystack.settlementAmount(amount, sub.currency);
+      // Renew in the exact currency the card was authorised in — a saved
+      // Paystack authorization can only be charged in its original currency.
+      const settlement = paystack.settlementAmount(amount, sub.currency, sub.currency);
       const result = await paystack.chargeAuthorization({
         email: pm.email,
         amount: settlement.amount,

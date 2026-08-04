@@ -9,7 +9,19 @@
 
 const API = "https://api.paystack.co";
 const DEFAULT_PAYSTACK_CURRENCY = "NGN";
-const DEFAULT_USD_TO_NGN_RATE = 1600;
+
+/** Default rates: how many units of the currency for 1 USD. */
+const DEFAULT_RATES: Record<string, number> = {
+  USD: 1,
+  NGN: 1600,
+  GBP: 0.79,
+  EUR: 0.92,
+  CAD: 1.37,
+  AUD: 1.52,
+  GHS: 15.5,
+  ZAR: 18.5,
+  KES: 130,
+};
 
 export class PaystackNotConfiguredError extends Error {
   constructor() {
@@ -79,31 +91,71 @@ export function fromSubunits(subunits: number): number {
 }
 
 /**
- * Converts catalogue prices into the merchant's Paystack settlement currency.
- * Nigerian Paystack accounts normally accept NGN only unless international
- * payments have been enabled explicitly in the Paystack dashboard.
+ * Live FX table. Administrators can override any rate with an env var such as
+ * PAYSTACK_RATE_NGN=1650 (units per 1 USD) without a code change.
  */
-export function settlementAmount(amount: number, sourceCurrency: string): {
-  amount: number;
-  currency: string;
-} {
-  const currency = (process.env["PAYSTACK_CURRENCY"] || DEFAULT_PAYSTACK_CURRENCY)
-    .trim()
-    .toUpperCase();
-  const source = sourceCurrency.trim().toUpperCase();
-  if (source === currency) return { amount, currency };
-
-  if (source === "USD" && currency === "NGN") {
-    const configuredRate = Number(process.env["PAYSTACK_USD_TO_NGN_RATE"]);
-    const rate = Number.isFinite(configuredRate) && configuredRate > 0
-      ? configuredRate
-      : DEFAULT_USD_TO_NGN_RATE;
-    return { amount: Math.round(amount * rate * 100) / 100, currency };
+export function rateTable(): Record<string, number> {
+  const table: Record<string, number> = { ...DEFAULT_RATES };
+  for (const code of Object.keys(table)) {
+    const override = Number(process.env[`PAYSTACK_RATE_${code}`]);
+    if (Number.isFinite(override) && override > 0) table[code] = override;
   }
+  // Backwards compatibility with the original single-rate setting.
+  const legacy = Number(process.env["PAYSTACK_USD_TO_NGN_RATE"]);
+  if (Number.isFinite(legacy) && legacy > 0) table["NGN"] = legacy;
+  return table;
+}
 
-  throw new Error(
-    `Payments cannot convert ${source} to ${currency}. Please contact support.`,
-  );
+/** The merchant's guaranteed settlement currency (always accepted). */
+export function baseCurrency(): string {
+  return (process.env["PAYSTACK_CURRENCY"] || DEFAULT_PAYSTACK_CURRENCY).trim().toUpperCase();
+}
+
+/**
+ * Currencies buyers may choose. Restrict with
+ * PAYSTACK_CURRENCIES=NGN,USD,GBP if the account has fewer enabled.
+ */
+export function allowedCurrencies(): string[] {
+  const raw = process.env["PAYSTACK_CURRENCIES"];
+  const all = Object.keys(DEFAULT_RATES);
+  const list = raw
+    ? raw
+        .split(",")
+        .map((c) => c.trim().toUpperCase())
+        .filter((c) => all.includes(c))
+    : all;
+  const base = baseCurrency();
+  return list.includes(base) ? list : [base, ...list];
+}
+
+/**
+ * Converts a catalogue price into the currency the buyer will actually be
+ * charged in. `preferred` is the buyer's chosen/detected currency; when it is
+ * unavailable we fall back to the merchant's settlement currency so checkout
+ * never fails with "currency not supported by merchant".
+ */
+export function settlementAmount(
+  amount: number,
+  sourceCurrency: string,
+  preferred?: string | null,
+): { amount: number; currency: string } {
+  const rates = rateTable();
+  const source = sourceCurrency.trim().toUpperCase();
+  const wanted = (preferred || "").trim().toUpperCase();
+  const target = wanted && allowedCurrencies().includes(wanted) ? wanted : baseCurrency();
+
+  if (source === target) return { amount: round(amount, target), currency: target };
+  const from = rates[source];
+  const to = rates[target];
+  if (!from || !to) {
+    throw new Error(`Payments cannot convert ${source} to ${target}. Please contact support.`);
+  }
+  return { amount: round((amount / from) * to, target), currency: target };
+}
+
+function round(amount: number, currency: string): number {
+  if (currency === "NGN" || currency === "KES") return Math.round(amount);
+  return Math.round(amount * 100) / 100;
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
