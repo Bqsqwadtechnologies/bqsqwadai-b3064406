@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Briefcase, Loader2, Save, Trash2 } from "lucide-react";
+import { Briefcase, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,6 @@ import { usd, type BusinessTier } from "@/lib/business-catalog";
 
 type State = Awaited<ReturnType<typeof getBusinessAdminState>>;
 
-const MIN_TIERS = [
-  "business_starter",
-  "business_professional",
-  "business_premium",
-  "business_enterprise",
-] as const;
 
 
 export function AdminBusiness() {
