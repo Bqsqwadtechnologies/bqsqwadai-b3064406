@@ -71,7 +71,7 @@ export const getWorkspace = createServerFn({ method: "POST" })
     // so the UI shows exactly what the server-side gate will allow.
     // "custom_voice" is a paid add-on rather than a tier differentiator, so it
     // is checked alongside the differentiator list.
-    const gated: catalog.BusinessFeature[] = [...catalog.DIFFERENTIATORS, "custom_voice"];
+    const gated = [...catalog.DIFFERENTIATORS, "custom_voice" as const];
     const features = user.isAdmin
       ? [...new Set([...(catalog.TIER_FEATURES["business_premium"] ?? []), ...gated])]
       : [
