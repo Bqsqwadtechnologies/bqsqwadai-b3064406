@@ -514,6 +514,14 @@ export type Conversation = {
   avgLatencyMs: number;
   createdAt: string;
   updatedAt: string;
+  /** Unified customer profile this thread belongs to (cross-channel memory). */
+  profileId: string;
+  /** Transparent outcome: open | confirmed | assumed | escalated. */
+  resolution: string;
+  /** Last AI confidence (0-1) — shown to human agents on handoff. */
+  confidence: number;
+  /** A/B variant serving this conversation. */
+  variant: string;
 };
 
 function mapConversation(row: Row): Conversation {
@@ -529,6 +537,10 @@ function mapConversation(row: Row): Conversation {
     avgLatencyMs: num(row.avgLatencyMs),
     createdAt: str(row.createdAt),
     updatedAt: str(row.updatedAt),
+    profileId: str(row.profileId),
+    resolution: str(row.resolution, row.resolved === true ? "confirmed" : "open"),
+    confidence: num(row.confidence, 1),
+    variant: str(row.variant, "A"),
   };
 }
 
@@ -560,6 +572,7 @@ export async function setConversationResolved(
   await requireOwned("businessConversations", id, user);
   await adminSetDoc(`businessConversations/${id}`, {
     resolved,
+    resolution: resolved ? "confirmed" : "open",
     updatedAt: new Date().toISOString(),
   } as never);
 }
@@ -571,6 +584,8 @@ export async function upsertConversation(input: {
   channel: ChannelKind;
   contactId: string;
   contactName?: string;
+  profileId?: string;
+  variant?: string;
 }): Promise<Conversation> {
   const rows = await ownedQuery("businessConversations", input.ownerUid, 5, {
     assistantId: input.assistantId,
@@ -578,7 +593,16 @@ export async function upsertConversation(input: {
   });
   const existing = rows[0];
   const now = new Date().toISOString();
-  if (existing) return mapConversation(existing);
+  if (existing) {
+    // Backfill the unified profile link on threads created before §2 shipped.
+    if (input.profileId && !str(existing.profileId)) {
+      await adminSetDoc(`businessConversations/${str(existing.id)}`, {
+        profileId: input.profileId,
+      } as never);
+      existing.profileId = input.profileId;
+    }
+    return mapConversation(existing);
+  }
   const id = newId();
   const record = {
     ownerUid: input.ownerUid,
@@ -590,6 +614,10 @@ export async function upsertConversation(input: {
     messageCount: 0,
     resolved: false,
     avgLatencyMs: 0,
+    profileId: input.profileId ?? "",
+    resolution: "open",
+    confidence: 1,
+    variant: input.variant ?? "A",
     createdAt: now,
     updatedAt: now,
   };
@@ -603,6 +631,13 @@ export async function appendMessage(input: {
   role: "user" | "assistant";
   text: string;
   latencyMs?: number;
+  /** text | voice | image — the same assistant handles all three (§1). */
+  kind?: "text" | "voice" | "image";
+  imageUrl?: string;
+  confidence?: number;
+  variant?: string;
+  profileId?: string;
+  channel?: ChannelKind;
 }): Promise<void> {
   const id = newId();
   await adminSetDoc(`businessMessages/${id}`, {
@@ -611,6 +646,12 @@ export async function appendMessage(input: {
     role: input.role,
     text: input.text.slice(0, 8000),
     latencyMs: input.latencyMs ?? 0,
+    kind: input.kind ?? "text",
+    imageUrl: (input.imageUrl ?? "").slice(0, 2000),
+    confidence: input.confidence ?? 1,
+    variant: input.variant ?? "A",
+    profileId: input.profileId ?? "",
+    channel: input.channel ?? "widget",
     createdAt: new Date().toISOString(),
   } as never);
 }
