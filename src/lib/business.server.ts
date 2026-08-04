@@ -3,8 +3,7 @@
  *
  * Firestore collections
  *  - businessSubscriptions/{uid}   entitlement record (status, tier, cycle, expiry)
- *  - businessResources/{id}        library content; bodies are encrypted at rest
- *  - businessBookmarks/{uid}       bookmarked resource ids
+ *  - businessAssistants/{id}       AI assistants owned by a business account
  *  - businessAudit/{id}            unauthorized access attempts + admin actions
  *  - businessLeads/{id}            "Contact sales" enterprise leads
  *  - config/businessPricing        admin-editable tiers and add-ons
@@ -24,10 +23,8 @@ import {
   DEFAULT_BUSINESS_PRICING,
   trialDaysFor,
   type BillingCycle,
-  type BusinessCategory,
   type BusinessPricingConfig,
 } from "@/lib/business-catalog";
-import { SEED_RESOURCES } from "@/lib/business-library.server";
 
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
