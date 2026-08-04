@@ -7,7 +7,9 @@
 
 export type BillingCycle = "monthly" | "yearly";
 
-export const BUSINESS_TRIAL_DAYS = 14;
+/** Free trial length: 3 days on monthly billing, 7 days on annual billing. */
+export const BUSINESS_TRIAL_DAYS = 3;
+export const BUSINESS_TRIAL_DAYS_YEARLY = 7;
 
 export type BusinessLimits = {
   /** -1 means unlimited (fair usage). */
@@ -248,6 +250,7 @@ export const BUSINESS_AUDIENCES = [
 export type BusinessPricingConfig = {
   currency: string;
   trialDays: number;
+  trialDaysYearly?: number;
   tiers: BusinessTier[];
   addons: BusinessAddon[];
   updatedAt?: string;
@@ -256,11 +259,23 @@ export type BusinessPricingConfig = {
 export const DEFAULT_BUSINESS_PRICING: BusinessPricingConfig = {
   currency: "USD",
   trialDays: BUSINESS_TRIAL_DAYS,
+  trialDaysYearly: BUSINESS_TRIAL_DAYS_YEARLY,
   tiers: DEFAULT_BUSINESS_TIERS,
   addons: DEFAULT_BUSINESS_ADDONS,
 };
 
 export const CYCLE_DAYS: Record<BillingCycle, number> = { monthly: 30, yearly: 365 };
+
+/** Trial length for a billing cycle (annual trials are longer). */
+export function trialDaysFor(
+  pricing: Pick<BusinessPricingConfig, "trialDays" | "trialDaysYearly">,
+  cycle: BillingCycle,
+): number {
+  if (cycle === "yearly") {
+    return Math.max(0, pricing.trialDaysYearly ?? BUSINESS_TRIAL_DAYS_YEARLY);
+  }
+  return Math.max(0, pricing.trialDays ?? BUSINESS_TRIAL_DAYS);
+}
 
 export function usd(amount: number): string {
   return `$${amount.toLocaleString("en-US", {
