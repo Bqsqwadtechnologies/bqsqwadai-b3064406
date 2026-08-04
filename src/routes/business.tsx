@@ -6,7 +6,7 @@ import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
 import { BusinessPricing } from "@/components/business/BusinessPricing";
-import { BusinessLibrary } from "@/components/business/BusinessLibrary";
+import { BusinessConsole } from "@/components/business/BusinessConsole";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
@@ -118,7 +118,7 @@ function BusinessPage() {
           <div className="h-64 animate-pulse rounded-2xl border border-border/50 bg-card/40" />
         </Section>
       ) : active ? (
-        <BusinessLibrary onChanged={load} />
+        <BusinessConsole onChanged={load} />
       ) : (
         <BusinessPricing
           pricing={overview?.pricing ?? DEFAULT_BUSINESS_PRICING}
