@@ -325,11 +325,47 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
       </Section>
 
       <Section
+        title="What no one else gives you"
+        description="Advanced capabilities most platforms charge extra for — or simply do not offer. Every one is live in the product, not on a roadmap."
+        className="pt-0"
+      >
+        <div className="overflow-x-auto rounded-2xl border border-border/60">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="border-b border-border/60 bg-card/50 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">Capability</th>
+                {tiers.map((tier) => (
+                  <th key={tier.id} className="px-4 py-3">
+                    {tier.name.replace("Business ", "")}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {DIFFERENTIATORS.map((feature) => (
+                <tr key={feature} className="border-b border-border/40 last:border-0">
+                  <td className="px-4 py-3 text-muted-foreground">{FEATURE_LABEL[feature]}</td>
+                  {tiers.map((tier) => (
+                    <td key={tier.id} className="px-4 py-3">
+                      {(TIER_FEATURES[tier.id] ?? []).includes(feature) ? (
+                        <Check className="size-4 text-neon" />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section
         title="Optional add-ons"
         description="Scale usage, channels and support without changing tier."
         className="pt-0"
       >
-        {/* placeholder anchor */}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {addonGroups.map(([group, addons]) => (
             <div key={group} className="rounded-2xl border border-border/60 bg-card/50 p-4">
