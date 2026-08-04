@@ -46,6 +46,19 @@ export async function getPricing(force = false): Promise<PricingConfig> {
     if (doc?.json && typeof doc.json === "string") {
       const parsed = JSON.parse(doc.json) as Partial<PricingConfig>;
       value = { ...DEFAULT_PRICING, ...parsed };
+      // Live Camera moved to 0.5 credits/second — migrate legacy stored 1/s.
+      if (value.camera?.creditsPerSecond === 1) {
+        value = { ...value, camera: { ...value.camera, creditsPerSecond: 0.5 } };
+      }
+      const cam = value.features?.find((f) => f.id === "live-camera");
+      if (cam && cam.credits === 1) {
+        value = {
+          ...value,
+          features: value.features.map((f) =>
+            f.id === "live-camera" ? { ...f, credits: 0.5 } : f,
+          ),
+        };
+      }
     }
   } catch (error) {
     console.error("getPricing failed, using defaults", error);
