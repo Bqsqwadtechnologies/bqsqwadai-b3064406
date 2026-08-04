@@ -47,7 +47,8 @@ function mapVoice(row: Record<string, unknown>): CustomVoice {
 }
 
 export async function listCustomVoices(ownerUid: string): Promise<CustomVoice[]> {
-  const rows = await adminQuery("businessVoices", {
+  const rows = await adminQuery({
+    from: [{ collectionId: "businessVoices" }],
     where: {
       fieldFilter: {
         field: { fieldPath: "ownerUid" },
@@ -137,10 +138,11 @@ export async function createCustomVoice(input: {
   };
   await adminSetDoc(`businessVoices/${id}`, record as never);
   await logAudit({
-    actorUid: input.ownerUid,
-    actorEmail: input.ownerEmail ?? "",
-    action: "business.voice.create",
-    targetUid: input.ownerUid,
+    uid: input.ownerUid,
+    email: input.ownerEmail,
+    route: "business/voices",
+    ip: null,
+    kind: "business.voice.create",
     detail: `Custom brand voice "${record.name}" (${status}); rights confirmed by ${record.consentName}.`,
   });
   return mapVoice({ ...record, id });
@@ -151,10 +153,11 @@ export async function deleteCustomVoice(ownerUid: string, id: string): Promise<v
   if (!row || str(row.ownerUid) !== ownerUid) throw new Error("Voice not found.");
   await adminDeleteDoc(`businessVoices/${id}`);
   await logAudit({
-    actorUid: ownerUid,
-    actorEmail: "",
-    action: "business.voice.delete",
-    targetUid: ownerUid,
+    uid: ownerUid,
+    email: null,
+    route: "business/voices",
+    ip: null,
+    kind: "business.voice.delete",
     detail: `Deleted custom brand voice ${str(row.name)}.`,
   });
 }
