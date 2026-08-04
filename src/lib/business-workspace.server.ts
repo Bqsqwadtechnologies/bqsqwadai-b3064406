@@ -549,19 +549,52 @@ export async function listConversations(ownerUid: string, limit = 200): Promise<
   return rows.map(mapConversation).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+export type BusinessMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: string;
+  kind: "text" | "voice" | "image";
+  imageUrl: string;
+  confidence: number;
+  channel: string;
+  conversationId: string;
+};
+
+function mapMessage(r: Row): BusinessMessage {
+  return {
+    id: str(r.id),
+    role: (str(r.role, "user") as "user" | "assistant") ?? "user",
+    text: str(r.text),
+    createdAt: str(r.createdAt),
+    kind: (str(r.kind, "text") as BusinessMessage["kind"]) ?? "text",
+    imageUrl: str(r.imageUrl),
+    confidence: num(r.confidence, 1),
+    channel: str(r.channel, "widget"),
+    conversationId: str(r.conversationId),
+  };
+}
+
 export async function listMessages(
   ownerUid: string,
   conversationId: string,
-): Promise<Array<{ id: string; role: "user" | "assistant"; text: string; createdAt: string }>> {
+): Promise<BusinessMessage[]> {
   const rows = await ownedQuery("businessMessages", ownerUid, 200, { conversationId });
-  return rows
-    .map((r) => ({
-      id: str(r.id),
-      role: (str(r.role, "user") as "user" | "assistant") ?? "user",
-      text: str(r.text),
-      createdAt: str(r.createdAt),
-    }))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return rows.map(mapMessage).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/**
+ * §2 Unified cross-channel memory: every message this customer has ever sent,
+ * on any channel, resolved through their unified profile id.
+ */
+export async function listMessagesForProfile(
+  ownerUid: string,
+  profileId: string,
+  limit = 200,
+): Promise<BusinessMessage[]> {
+  if (!profileId) return [];
+  const rows = await ownedQuery("businessMessages", ownerUid, limit, { profileId });
+  return rows.map(mapMessage).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function setConversationResolved(
