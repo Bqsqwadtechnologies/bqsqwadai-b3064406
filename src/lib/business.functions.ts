@@ -314,6 +314,7 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
         addonId: z.string().trim().min(3).max(60),
         quantity: z.number().int().min(1).max(20).optional(),
         cycle: z.enum(["monthly", "yearly"]).default("monthly"),
+        currency: z.string().trim().length(3).optional(),
         origin: z.string().trim().url().max(300),
       })
       .parse(data),
