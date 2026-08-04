@@ -45,7 +45,7 @@ const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
 
 const TICK_SECONDS = 10;
 
-/** Spoken commands that silence the assistant's continuous narration. */
+/** Spoken commands that silence the assistant mid-answer. */
 const STOP_WORDS = [
   "stop talking",
   "stop speaking",
@@ -58,21 +58,8 @@ const STOP_WORDS = [
   "pause",
   "stop",
 ];
-/** Spoken commands that resume continuous narration. */
-const RESUME_WORDS = [
-  "keep talking",
-  "continue talking",
-  "continue",
-  "keep going",
-  "carry on",
-  "start talking",
-  "go on",
-  "resume",
-];
-/** Gap before the assistant speaks again on its own, in ms. */
-const AUTO_GAP_MS = 1200;
-/** Natural end-of-turn silence window (ms) before the question is sent. */
-const TURN_SILENCE_MS = 420;
+/** Silence (ms) after real user speech before the turn is sent automatically. */
+const TURN_SILENCE_MS = 3000;
 /** Mic energy that counts as real speech while the AI is quiet / speaking. */
 const VAD_IDLE = 0.1;
 const VAD_WHILE_SPEAKING = 0.24;
@@ -86,9 +73,6 @@ const WATCH_INTERVAL_MS = 300;
 const SCENE_CHANGE_DIFF = 0.1;
 /** Frame must settle below this before the new object is analysed. */
 const SCENE_SETTLE_DIFF = 0.045;
-/** Minimum gap between two automatic scene analyses (ms). */
-const SCENE_COOLDOWN_MS = 1200;
-
 function matchesCommand(text: string, words: string[]) {
   const clean = text.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
   return words.some((word) => clean === word || clean.startsWith(`${word} `) || clean.endsWith(` ${word}`));
@@ -151,12 +135,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   // Speech is buffered so a full sentence is captured instead of the first fragment.
   const finalBufRef = useRef("");
   const submitTimerRef = useRef<number | null>(null);
-  // Continuous narration: the assistant keeps talking on its own until the
-  // user tells it to stop.
-  const continuousRef = useRef(true);
-  const autoTimerRef = useRef<number | null>(null);
-  const lastAutoRef = useRef(0);
-  const scheduleAutoRef = useRef<((delay?: number) => void) | null>(null);
+  // Only a transcript backed by real detected user speech may be sent.
+  const userSpokeRef = useRef(false);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -177,7 +157,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [perSecond, setPerSecond] = useState(1);
   const [maxMinutes, setMaxMinutes] = useState(30);
   const [micSupported, setMicSupported] = useState(true);
-  const [continuous, setContinuous] = useState(true);
   // While a session is live the overlay text/controls collapse away by default.
   const [showChrome, setShowChrome] = useState(true);
 
@@ -203,6 +182,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         voiceHitsRef.current += 1;
         if (voiceHitsRef.current >= 2) {
           userVoiceAtRef.current = Date.now();
+          userSpokeRef.current = true;
           if (speakingRef.current) bargeIn();
         }
       } else {
@@ -231,15 +211,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     }
   }, []);
 
-  const clearAutoTimer = useCallback(() => {
-    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
-    autoTimerRef.current = null;
-  }, []);
-
   const stopEverything = useCallback(() => {
     activeRef.current = false;
     stopRecognition();
-    clearAutoTimer();
     cancelSpeech();
     meterStopRef.current?.();
     meterStopRef.current = null;
@@ -250,7 +224,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     setStatus("idle");
     setLevel(0);
     setTranscript("");
-  }, [stopRecognition, clearAutoTimer]);
+  }, [stopRecognition]);
 
   useEffect(() => () => stopEverything(), [stopEverything]);
 
@@ -356,20 +330,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
         submitTimerRef.current = null;
         speakingRef.current = false;
-        continuousRef.current = false;
-        setContinuous(false);
-        clearAutoTimer();
         cancelSpeech();
         setTranscript("");
         setStatus("listening");
-        return;
-      }
-      if (candidate && matchesCommand(candidate, RESUME_WORDS)) {
-        finalBufRef.current = "";
-        continuousRef.current = true;
-        setContinuous(true);
-        setTranscript("");
-        scheduleAutoRef.current?.(300);
         return;
       }
 
@@ -401,13 +364,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       // nothing spoken is skipped mid-sentence.
       finalBufRef.current = `${finalBufRef.current} ${spoken}`.trim();
       setTranscript(finalBufRef.current);
-      clearAutoTimer();
       if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
       submitTimerRef.current = window.setTimeout(() => {
         submitTimerRef.current = null;
         const text = finalBufRef.current.trim();
         finalBufRef.current = "";
-        if (!text || text.length < 2 || !activeRef.current) return;
+        // Never send anything the mic did not actually hear the user say.
+        const spokeForReal = userSpokeRef.current;
+        userSpokeRef.current = false;
+        if (!text || text.length < 2 || !activeRef.current || !spokeForReal) return;
         setTranscript("");
         if (busyRef.current) {
           // Queue instead of dropping it while the AI is still answering.
@@ -519,10 +484,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (activeRef.current) {
           setStatus(micOn ? "listening" : "idle");
           startRecognition();
+          // One user turn = one AI reply. The only follow-up allowed is real
+          // speech the user said while the assistant was answering.
           if (interrupted) void runTurnRef.current?.("ask", interrupted);
-          // Keep the conversation flowing: unless the user asked for quiet,
-          // the assistant speaks again on its own after a short gap.
-          else if (continuousRef.current) scheduleAutoRef.current?.();
         } else {
           setStatus("idle");
         }
@@ -537,39 +501,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   useEffect(() => {
     runTurnRef.current = runTurn;
   }, [runTurn]);
-
-  /* ---------------- continuous narration ---------------- */
-
-  const scheduleAuto = useCallback(
-    (delay = AUTO_GAP_MS) => {
-      clearAutoTimer();
-      if (!activeRef.current || !continuousRef.current) return;
-      autoTimerRef.current = window.setTimeout(() => {
-        autoTimerRef.current = null;
-        if (!activeRef.current || !continuousRef.current) return;
-        if (busyRef.current || speakingRef.current || finalBufRef.current.trim()) {
-          scheduleAuto(600);
-          return;
-        }
-        lastAutoRef.current = Date.now();
-        if (withCamera) {
-          // Camera sessions are driven by what the lens is pointing at, not by a
-          // timer, so nothing is repeated while the view stays the same.
-          return;
-        } else {
-          void runTurnRef.current?.(
-            "ask",
-            "Keep the conversation going naturally: continue from what you were saying, or ask me a short friendly question.",
-          );
-        }
-      }, delay);
-    },
-    [clearAutoTimer, withCamera],
-  );
-
-  useEffect(() => {
-    scheduleAutoRef.current = scheduleAuto;
-  }, [scheduleAuto]);
 
   /* ---------------- real-time scene tracking ---------------- */
 
@@ -622,14 +553,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         return;
       }
 
-      // Camera has settled on the new object — analyse it immediately.
+      // The camera settling on a new object never starts a turn on its own —
+      // it only resets tracking so the next user question is about what is
+      // currently in view.
       if (sceneMovingRef.current && diff < SCENE_SETTLE_DIFF) {
         sceneMovingRef.current = false;
-        if (!continuousRef.current) return;
-        if (busyRef.current || speakingRef.current || finalBufRef.current.trim()) return;
-        if (Date.now() - lastSceneTurnRef.current < SCENE_COOLDOWN_MS) return;
         lastSceneTurnRef.current = Date.now();
-        void runTurnRef.current?.("watch");
       }
     }, WATCH_INTERVAL_MS);
     return () => window.clearInterval(interval);
@@ -682,18 +611,10 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setAnswer("");
         setStatus(micOn ? "listening" : "idle");
         startRecognition();
-        // Start talking straight away and keep going until told to stop.
-        continuousRef.current = true;
-        setContinuous(true);
-        if (withCamera) {
-          // First look at whatever the camera is pointing at right now.
-          lastSceneTurnRef.current = Date.now();
-          window.setTimeout(() => {
-            if (activeRef.current && !busyRef.current) void runTurnRef.current?.("watch");
-          }, 700);
-        } else {
-          scheduleAutoRef.current?.(700);
-        }
+        // The session starts silent: the assistant waits for real user speech
+        // (or a tapped mode button) before it ever answers.
+        userSpokeRef.current = false;
+        lastSceneTurnRef.current = Date.now();
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
         toast.error(
@@ -868,24 +789,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           >
             {voiceOn ? <Volume2 className="mr-2 size-4" /> : <VolumeX className="mr-2 size-4" />}
             {voiceOn ? "Voice on" : "Voice off"}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              const next = !continuousRef.current;
-              continuousRef.current = next;
-              setContinuous(next);
-              if (next) scheduleAutoRef.current?.(300);
-              else {
-                clearAutoTimer();
-                cancelSpeech();
-                speakingRef.current = false;
-              }
-            }}
-          >
-            {continuous ? <Volume2 className="mr-2 size-4" /> : <VolumeX className="mr-2 size-4" />}
-            {continuous ? "Keep talking" : "Talk on request"}
           </Button>
           {withCamera && (
             <Button

@@ -10,6 +10,7 @@ import {
   Menu,
   MessageSquarePlus,
   Mic,
+  MicOff,
   Paperclip,
   Pencil,
   Pin,
@@ -51,6 +52,7 @@ import { ModuleTiles } from "@/components/chat/ModuleTiles";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { createRecognition, speechSupported } from "@/lib/speech";
 import {
   deleteMyChat,
   getMyChat,
@@ -153,9 +155,17 @@ export function ChatWindow() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [dictating, setDictating] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
+  // Dictation: speech only fills the box, then auto-sends after 3s of silence
+  // that follows real detected speech. Never sends on silence alone.
+  const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null);
+  const dictTimerRef = useRef<number | null>(null);
+  const dictBaseRef = useRef("");
+  const dictSpokeRef = useRef(false);
+  const submitRef = useRef<((text: string) => void) | null>(null);
 
   useEffect(() => {
     setAiAge(
@@ -260,6 +270,98 @@ export function ChatWindow() {
     },
     [files, isBusy, sendMessage],
   );
+
+  useEffect(() => {
+    submitRef.current = submit;
+  }, [submit]);
+
+  const stopDictation = useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (dictTimerRef.current) window.clearTimeout(dictTimerRef.current);
+    dictTimerRef.current = null;
+    dictSpokeRef.current = false;
+    setDictating(false);
+    if (!recognition) return;
+    recognition.onresult = null;
+    recognition.onend = null;
+    recognition.onerror = null;
+    try {
+      recognition.abort();
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => () => stopDictation(), [stopDictation]);
+
+  const startDictation = useCallback(() => {
+    if (recognitionRef.current) {
+      stopDictation();
+      return;
+    }
+    if (!speechSupported()) {
+      toast.error("Speech recognition is not supported in this browser.");
+      return;
+    }
+    const recognition = createRecognition();
+    if (!recognition) return;
+    recognitionRef.current = recognition;
+    dictBaseRef.current = input.trim();
+    dictSpokeRef.current = false;
+    setDictating(true);
+
+    const scheduleSend = () => {
+      if (dictTimerRef.current) window.clearTimeout(dictTimerRef.current);
+      dictTimerRef.current = window.setTimeout(() => {
+        dictTimerRef.current = null;
+        // Only real detected speech may be sent — silence alone never sends.
+        if (!dictSpokeRef.current) return;
+        const text = dictBaseRef.current.trim();
+        stopDictation();
+        if (text.length >= 2) submitRef.current?.(text);
+      }, 3000);
+    };
+
+    recognition.onresult = (event: any) => {
+      let interim = "";
+      let final = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) final += result[0].transcript;
+        else interim += result[0].transcript;
+      }
+      if (final.trim()) {
+        dictSpokeRef.current = true;
+        dictBaseRef.current = `${dictBaseRef.current} ${final.trim()}`.trim();
+      }
+      const draft = `${dictBaseRef.current} ${interim.trim()}`.trim();
+      // Speech-to-text only fills the input field; it never submits by itself.
+      setInput(draft);
+      if (final.trim() || interim.trim()) scheduleSend();
+    };
+    recognition.onerror = (event: any) => {
+      if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
+        toast.error("Microphone permission was blocked.");
+      }
+      stopDictation();
+    };
+    recognition.onend = () => {
+      // Keep the mic open until the user stops it or the 3s rule fires.
+      if (recognitionRef.current === recognition) {
+        try {
+          recognition.start();
+        } catch {
+          stopDictation();
+        }
+      }
+    };
+    try {
+      recognition.start();
+    } catch {
+      stopDictation();
+    }
+  }, [input, stopDictation]);
 
   const addFiles = useCallback((incoming: FileList | null) => {
     if (!incoming || incoming.length === 0) return;
@@ -660,6 +762,17 @@ export function ChatWindow() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Paperclip className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={dictating ? "Stop dictation" : "Dictate your message"}
+                  title={dictating ? "Stop dictation" : "Speak to fill the message box"}
+                  onClick={startDictation}
+                  className={dictating ? "text-neon" : undefined}
+                >
+                  {dictating ? <MicOff className="size-4" /> : <Mic className="size-4" />}
                 </Button>
                 <Button
                   type="button"
