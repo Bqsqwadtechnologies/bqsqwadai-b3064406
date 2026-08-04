@@ -494,6 +494,16 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             }}
           />
         </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="advanced">
+          <BusinessAdvanced
+            assistants={ws.assistants}
+            can={can}
+            idToken={idToken}
+            onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
+          />
+        </TabsContent>
       </Tabs>
     </Section>
   );
