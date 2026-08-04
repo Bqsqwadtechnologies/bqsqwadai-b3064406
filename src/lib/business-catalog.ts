@@ -7,9 +7,101 @@
 
 export type BillingCycle = "monthly" | "yearly";
 
-/** Free trial length: 3 days on monthly billing, 7 days on annual billing. */
+/** Free trial length: 3 days on every self-serve tier and billing cycle. */
 export const BUSINESS_TRIAL_DAYS = 3;
-export const BUSINESS_TRIAL_DAYS_YEARLY = 7;
+export const BUSINESS_TRIAL_DAYS_YEARLY = 3;
+
+/**
+ * Functional capability keys. Every key maps to something that actually runs in
+ * the subscriber's AI Assistant Control Panel — gating is enforced server-side
+ * by `hasFeature()` on each request.
+ */
+export type BusinessFeature =
+  | "assistants"
+  | "knowledge"
+  | "widget"
+  | "inbox"
+  | "analytics_basic"
+  | "channel_telegram"
+  | "channel_whatsapp"
+  | "channel_messenger"
+  | "channel_instagram"
+  | "api_access"
+  | "crm"
+  | "leads"
+  | "booking"
+  | "analytics_advanced"
+  | "voice"
+  | "calls"
+  | "workflows"
+  | "documents"
+  | "departments"
+  | "team_permissions";
+
+export const FEATURE_LABEL: Record<BusinessFeature, string> = {
+  assistants: "AI assistants",
+  knowledge: "Knowledge training",
+  widget: "Website chat widget",
+  inbox: "Live conversation inbox",
+  analytics_basic: "Basic analytics",
+  channel_telegram: "Telegram",
+  channel_whatsapp: "WhatsApp Business",
+  channel_messenger: "Facebook Messenger",
+  channel_instagram: "Instagram",
+  api_access: "API access",
+  crm: "CRM integration",
+  leads: "Lead capture",
+  booking: "Appointment booking",
+  analytics_advanced: "Advanced analytics",
+  voice: "AI voice assistant",
+  calls: "AI call assistant",
+  workflows: "AI workflow automation",
+  documents: "AI document analysis",
+  departments: "Multiple departments",
+  team_permissions: "Team permissions",
+};
+
+const STARTER_FEATURES: BusinessFeature[] = [
+  "assistants",
+  "knowledge",
+  "widget",
+  "inbox",
+  "analytics_basic",
+];
+
+const PROFESSIONAL_FEATURES: BusinessFeature[] = [
+  ...STARTER_FEATURES,
+  "channel_telegram",
+  "channel_whatsapp",
+  "channel_messenger",
+  "channel_instagram",
+  "api_access",
+  "crm",
+  "leads",
+  "booking",
+  "analytics_advanced",
+];
+
+const PREMIUM_FEATURES: BusinessFeature[] = [
+  ...PROFESSIONAL_FEATURES,
+  "voice",
+  "calls",
+  "workflows",
+  "documents",
+  "departments",
+  "team_permissions",
+];
+
+export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
+  business_starter: STARTER_FEATURES,
+  business_professional: PROFESSIONAL_FEATURES,
+  business_premium: PREMIUM_FEATURES,
+  business_enterprise: PREMIUM_FEATURES,
+};
+
+export function hasFeature(tierId: string | null | undefined, feature: BusinessFeature): boolean {
+  return (TIER_FEATURES[tierId ?? ""] ?? []).includes(feature);
+}
 
 export type BusinessLimits = {
   /** -1 means unlimited (fair usage). */
@@ -27,7 +119,7 @@ export type BusinessTier = {
   monthly: number;
   /** USD per year. */
   yearly: number;
-  /** Enterprise: "From $x/mo or custom annual contract". */
+  /** Enterprise: quoted per deal — no public price, "Contact sales" only. */
   custom?: boolean;
   popular?: boolean;
   enabled: boolean;
