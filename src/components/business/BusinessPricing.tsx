@@ -14,6 +14,8 @@ import {
   BUSINESS_AUDIENCES,
   FEATURE_LABEL,
   TIER_FEATURES,
+  featurePriceLabel,
+  featureState,
   limitLabel,
   tierPrice,
   trialDaysFor,
