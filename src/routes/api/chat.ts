@@ -23,6 +23,9 @@ export const Route = createFileRoute("/api/chat")({
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
+        if (messages.length === 0 || messages.length > 200) {
+          return new Response("Invalid conversation length", { status: 400 });
+        }
         // Web search is always available to the model; it decides when live
         // information is needed. There is no manual toggle in the UI.
         const searchEnabled = true;
@@ -36,15 +39,17 @@ export const Route = createFileRoute("/api/chat")({
         }
         const MODEL_ID = resolved.modelId;
 
-        // Persist conversations for signed-in users (best effort, never blocks the stream).
-        let uid: string | null = null;
-        if (typeof idToken === "string" && idToken.length > 0) {
-          try {
-            const { requireUid } = await import("@/lib/chat.server");
-            uid = await requireUid(idToken);
-          } catch {
-            return new Response("Your session expired. Please sign in again.", { status: 401 });
-          }
+        // Chat is a signed-in feature: never let an anonymous caller spend the
+        // server-side model quota. The uid also scopes conversation storage.
+        let uid: string;
+        if (typeof idToken !== "string" || idToken.length === 0) {
+          return new Response("Please sign in to chat.", { status: 401 });
+        }
+        try {
+          const { requireUid } = await import("@/lib/chat.server");
+          uid = await requireUid(idToken);
+        } catch {
+          return new Response("Your session expired. Please sign in again.", { status: 401 });
         }
 
         const context: string[] = [];
