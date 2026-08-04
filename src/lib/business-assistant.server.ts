@@ -145,6 +145,11 @@ export async function replyAsAssistant(input: {
     variant,
   });
 
+  // §1 Multimodal (vision + voice) is bundled on Premium/Enterprise and sold as
+  // an add-on below that; without it the assistant answers text-only.
+  const multimodal = featureUnlocked(access.tierId, "multimodal", access.addons);
+  const imageUrl = multimodal ? input.imageUrl : undefined;
+
   // Cross-channel history when the plan includes unified memory, else thread-only.
   const unified = featureUnlocked(access.tierId, "unified_memory", access.addons);
   const history = unified
@@ -193,7 +198,7 @@ export async function replyAsAssistant(input: {
     unified
       ? "You may reference earlier conversations with this same customer on other channels — they are the same person."
       : "",
-    input.imageUrl
+    imageUrl
       ? "The customer attached an image. Describe what you can see only if it is relevant, then answer their question about it."
       : "",
     "Finish EVERY reply with a final line in exactly this form and nothing after it: [[confidence: 0.00]] — your honest 0.00-1.00 certainty that your answer is correct and complete for this business. Use a low value when the company knowledge does not cover the question.",
@@ -202,10 +207,10 @@ export async function replyAsAssistant(input: {
     .filter(Boolean)
     .join("\n");
 
-  const userContent = input.imageUrl
+  const userContent = imageUrl
     ? [
         { type: "text" as const, text: input.message.slice(0, 4000) },
-        { type: "image" as const, image: new URL(input.imageUrl) },
+        { type: "image" as const, image: new URL(imageUrl) },
       ]
     : input.message.slice(0, 4000);
 
@@ -247,8 +252,8 @@ export async function replyAsAssistant(input: {
     conversationId: conversation.id,
     role: "user",
     text: input.message,
-    kind: input.kind ?? (input.imageUrl ? "image" : "text"),
-    ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+    kind: input.kind ?? (imageUrl ? "image" : "text"),
+    ...(imageUrl ? { imageUrl } : {}),
     profileId: profile.id,
     channel: input.channel,
     variant,
