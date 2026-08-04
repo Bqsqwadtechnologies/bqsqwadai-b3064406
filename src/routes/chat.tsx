@@ -25,10 +25,8 @@ function ChatPage() {
   return (
     <Layout>
       <RequireAuth>
-        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
-          <h1 className="sr-only">Chat with BQ Sqwad AI</h1>
-          <ChatWindow />
-        </div>
+        <h1 className="sr-only">Chat with BQ Sqwad AI</h1>
+        <ChatWindow />
       </RequireAuth>
     </Layout>
   );

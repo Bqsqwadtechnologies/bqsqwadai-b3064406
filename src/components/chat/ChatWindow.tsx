@@ -5,13 +5,16 @@ import {
   Check,
   ExternalLink,
   Globe,
+  Languages,
   MessageSquarePlus,
+  Paperclip,
   Pencil,
   Pin,
   Search,
   Trash2,
   X,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -107,6 +110,15 @@ function SearchSources({ output }: { output: WebSearchOutput }) {
   );
 }
 
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.readAsDataURL(file);
+  });
+}
+
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
   if (!current) throw new Error("You are signed out.");
@@ -124,8 +136,10 @@ export function ChatWindow() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
-  const [webSearch, setWebSearch] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
 
   useEffect(() => {
@@ -157,12 +171,11 @@ export function ChatWindow() {
         body: async () => ({
           aiAge,
           chatId,
-          webSearch,
           userName: profile?.fullName ?? "",
           idToken: await idToken().catch(() => ""),
         }),
       }),
-    [aiAge, chatId, profile?.fullName, webSearch],
+    [aiAge, chatId, profile?.fullName],
   );
 
   const { messages, sendMessage, status, stop } = useChat({
@@ -199,13 +212,50 @@ export function ChatWindow() {
   const submit = useCallback(
     (text: string) => {
       const value = text.trim();
-      if (!value || isBusy) return;
+      if ((!value && files.length === 0) || isBusy) return;
       setInput("");
-      void sendMessage({ text: value });
+      const attached = files;
+      setFiles([]);
+      if (attached.length === 0) {
+        void sendMessage({ text: value });
+      } else {
+        void (async () => {
+          try {
+            const parts = await Promise.all(
+              attached.map(async (file) => ({
+                type: "file" as const,
+                filename: file.name,
+                mediaType: file.type || "application/octet-stream",
+                url: await readAsDataUrl(file),
+              })),
+            );
+            await sendMessage({
+              text: value || "Please look at the attached file(s).",
+              files: parts,
+            });
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not attach those files.");
+          }
+        })();
+      }
       textareaRef.current?.focus();
     },
-    [isBusy, sendMessage],
+    [files, isBusy, sendMessage],
   );
+
+  const addFiles = useCallback((incoming: FileList | null) => {
+    if (!incoming || incoming.length === 0) return;
+    const accepted: File[] = [];
+    for (const file of Array.from(incoming)) {
+      if (file.size > 20 * 1024 * 1024) {
+        toast.error(`${file.name} is larger than 20MB.`);
+        continue;
+      }
+      accepted.push(file);
+    }
+    if (accepted.length === 0) return;
+    setFiles((prev) => [...prev, ...accepted].slice(0, 10));
+  }, []);
 
   const startNewChat = () => {
     savedRef.current = "";
@@ -271,8 +321,20 @@ export function ChatWindow() {
   });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-      <aside className="panel hidden max-h-[calc(100vh-11rem)] flex-col overflow-hidden p-0 lg:flex">
+    <div
+      className="grid h-[calc(100dvh-4rem)] w-full grid-cols-1 lg:grid-cols-[280px_1fr]"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        addFiles(e.dataTransfer.files);
+      }}
+    >
+      <aside className="hidden flex-col overflow-hidden border-r border-border/60 bg-card/40 p-0 lg:flex">
         <div className="space-y-3 border-b border-border/60 p-3">
           <Button variant="hero" className="w-full" onClick={startNewChat}>
             <MessageSquarePlus className="mr-2 size-4" />
@@ -378,7 +440,12 @@ export function ChatWindow() {
         </div>
       </aside>
 
-      <div className="panel flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden p-0">
+      <div className="relative flex min-h-0 flex-col overflow-hidden">
+        {dragging && (
+          <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-neon/60 bg-background/80 text-sm text-neon">
+            Drop files to attach them
+          </div>
+        )}
         <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
           <LogoMark size="sm" />
           <div className="flex-1">
@@ -399,8 +466,8 @@ export function ChatWindow() {
           </Button>
         </header>
 
-        <Conversation className="flex-1">
-          <ConversationContent className="mx-auto w-full max-w-3xl">
+        <Conversation className="min-h-0 flex-1">
+          <ConversationContent className="mx-auto w-full max-w-5xl">
             {messages.length === 0 ? (
               <ConversationEmptyState
                 icon={<LogoMark size="md" className="animate-float" />}
@@ -431,6 +498,32 @@ export function ChatWindow() {
                     {message.parts.map((part, i) => {
                       if (part.type === "text") {
                         return <MessageResponse key={i}>{part.text}</MessageResponse>;
+                      }
+                      if (part.type === "file") {
+                        const file = part as unknown as {
+                          filename?: string;
+                          mediaType?: string;
+                          url?: string;
+                        };
+                        if (file.mediaType?.startsWith("image/") && file.url) {
+                          return (
+                            <img
+                              key={i}
+                              src={file.url}
+                              alt={file.filename ?? "Attached image"}
+                              className="max-h-72 w-auto rounded-lg border border-border/60"
+                            />
+                          );
+                        }
+                        return (
+                          <p
+                            key={i}
+                            className="inline-flex items-center gap-2 rounded-lg border border-border/60 px-2 py-1 text-xs text-muted-foreground"
+                          >
+                            <Paperclip className="size-3.5" />
+                            {file.filename ?? "Attachment"}
+                          </p>
+                        );
                       }
                       if (part.type === "tool-webSearch") {
                         const toolPart = part as unknown as {
@@ -467,8 +560,29 @@ export function ChatWindow() {
         </Conversation>
 
         <div className="border-t border-border/60 p-3">
+          {files.length > 0 && (
+            <div className="mx-auto mb-2 flex w-full max-w-5xl flex-wrap gap-2">
+              {files.map((file, index) => (
+                <span
+                  key={`${file.name}-${index}`}
+                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs"
+                >
+                  <Paperclip className="size-3 shrink-0" />
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
+                    className="shrink-0 text-muted-foreground hover:text-destructive"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           <PromptInput
-            className="mx-auto w-full max-w-3xl"
+            className="mx-auto w-full max-w-5xl"
             onSubmit={(_, event) => {
               event.preventDefault();
               submit(input);
@@ -478,33 +592,44 @@ export function ChatWindow() {
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                webSearch ? "Ask anything — I'll search the web..." : "Message BQ Sqwad AI..."
-              }
+              placeholder="Message BQ Sqwad AI — attach files, ask anything..."
             />
             <PromptInputFooter className="justify-between">
               <PromptInputTools>
                 <PromptInputButton
-                  variant={webSearch ? "default" : "ghost"}
-                  onClick={() => setWebSearch((v) => !v)}
-                  aria-pressed={webSearch}
-                  aria-label="Toggle web search mode"
+                  variant="ghost"
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Attach files"
                 >
-                  <Globe className="size-4" />
-                  <span>{webSearch ? "Web search on" : "Search web"}</span>
+                  <Paperclip className="size-4" />
+                  <span>Attach</span>
+                </PromptInputButton>
+                <PromptInputButton variant="ghost" asChild aria-label="Open the audio translator">
+                  <Link to="/translator">
+                    <Languages className="size-4" />
+                    <span>Translator</span>
+                  </Link>
                 </PromptInputButton>
               </PromptInputTools>
               <PromptInputSubmit
                 status={status}
                 onClick={isBusy ? () => void stop() : undefined}
-                disabled={!input.trim() && !isBusy}
+                disabled={!input.trim() && files.length === 0 && !isBusy}
               />
             </PromptInputFooter>
           </PromptInput>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            {webSearch
-              ? "Web search is on — answers will cite live sources."
-              : "Answers come from AI knowledge. Turn on web search for live results."}{" "}
+            BQ Sqwad AI searches the web automatically when a question needs live information.
             Conversations are saved to your account.
           </p>
         </div>

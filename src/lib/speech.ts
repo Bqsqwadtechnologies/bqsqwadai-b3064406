@@ -19,8 +19,7 @@ type SpeechRecognitionLike = {
 
 export function createRecognition(lang = "en-US"): SpeechRecognitionLike | null {
   if (typeof window === "undefined") return null;
-  const Ctor =
-    (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null;
+  const Ctor = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null;
   if (!Ctor) return null;
   const recognition: SpeechRecognitionLike = new Ctor();
   recognition.lang = lang;
@@ -41,7 +40,10 @@ export function cancelSpeech() {
 }
 
 /** Speak text and resolve when playback finishes (or immediately if unsupported). */
-export function speakText(text: string, opts: { rate?: number } = {}): Promise<void> {
+export function speakText(
+  text: string,
+  opts: { rate?: number; lang?: string } = {},
+): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) {
       resolve();
@@ -50,6 +52,7 @@ export function speakText(text: string, opts: { rate?: number } = {}): Promise<v
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = opts.rate ?? 1.05;
+    if (opts.lang) utterance.lang = opts.lang;
     let done = false;
     const finish = () => {
       if (done) return;
