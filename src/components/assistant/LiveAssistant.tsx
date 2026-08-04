@@ -77,6 +77,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const activeRef = useRef(false);
   const gateRef = useRef(false); // true while processing/speaking -> ignore mic input
   const busyRef = useRef(false);
+  const speakingRef = useRef(false); // true only while the AI voice is talking
+  const pendingRef = useRef<string | null>(null); // interruption captured mid-answer
+  const memoryRef = useRef<string[]>([]); // session memory of observed objects/events
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -228,6 +231,14 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
       if (!gateRef.current) setTranscript(interim.trim());
       const spoken = final.trim();
+      // Barge-in: the user talking over the AI stops it immediately.
+      if (spoken && speakingRef.current) {
+        speakingRef.current = false;
+        cancelSpeech();
+        pendingRef.current = spoken;
+        setTranscript("");
+        return;
+      }
       if (spoken && !gateRef.current && !busyRef.current) {
         setTranscript("");
         void runTurn("ask", spoken);
@@ -277,9 +288,18 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           const imageDataUrl = captureFrame();
           if (!imageDataUrl) throw new Error("Could not capture a frame — try again in a moment.");
           const result = await analyzeCameraFrame({
-            data: { idToken, imageDataUrl, mode, question: text || undefined },
+            data: {
+              idToken,
+              imageDataUrl,
+              mode,
+              question: text || undefined,
+              memory: memoryRef.current.slice(-20),
+            },
           });
           reply = result.text;
+          if (result.memo) {
+            memoryRef.current = [...memoryRef.current, result.memo].slice(-40);
+          }
           setCredits(result.credits);
         } else {
           const result = await askVoiceAssistant({
@@ -295,17 +315,26 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         ].slice(-10);
         if (voiceOn) {
           setStatus("speaking");
+          // Keep the mic open while speaking so the user can interrupt.
+          speakingRef.current = true;
+          gateRef.current = false;
+          startRecognition();
           await speakText(reply, { voiceId });
+          speakingRef.current = false;
         }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "The assistant failed. Try again.");
       } finally {
         busyRef.current = false;
         gateRef.current = false;
+        speakingRef.current = false;
         setQuestion("");
+        const interrupted = pendingRef.current;
+        pendingRef.current = null;
         if (activeRef.current) {
           setStatus(micOn ? "listening" : "idle");
           startRecognition();
+          if (interrupted) void runTurnRef.current?.("ask", interrupted);
         } else {
           setStatus("idle");
         }
@@ -313,6 +342,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     },
     [question, withCamera, voiceOn, voiceId, micOn, startRecognition, stopRecognition],
   );
+
+  // Lets the finally block re-enter a fresh turn after an interruption.
+  const runTurnRef = useRef<typeof runTurn | null>(null);
+  useEffect(() => {
+    runTurnRef.current = runTurn;
+  }, [runTurn]);
 
   /* ---------------- session start ---------------- */
 
