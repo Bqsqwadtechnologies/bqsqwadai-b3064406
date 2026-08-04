@@ -41,7 +41,7 @@ export function cancelSpeech() {
 }
 
 /** Speak text and resolve when playback finishes (or immediately if unsupported). */
-export function speakText(text: string, opts: { rate?: number } = {}): Promise<void> {
+export function speakText(text: string, opts: { rate?: number; lang?: string } = {}): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) {
       resolve();
@@ -50,6 +50,7 @@ export function speakText(text: string, opts: { rate?: number } = {}): Promise<v
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = opts.rate ?? 1.05;
+    if (opts.lang) utterance.lang = opts.lang;
     let done = false;
     const finish = () => {
       if (done) return;
