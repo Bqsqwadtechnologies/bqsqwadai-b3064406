@@ -791,24 +791,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             {voiceOn ? <Volume2 className="mr-2 size-4" /> : <VolumeX className="mr-2 size-4" />}
             {voiceOn ? "Voice on" : "Voice off"}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              const next = !continuousRef.current;
-              continuousRef.current = next;
-              setContinuous(next);
-              if (next) scheduleAutoRef.current?.(300);
-              else {
-                clearAutoTimer();
-                cancelSpeech();
-                speakingRef.current = false;
-              }
-            }}
-          >
-            {continuous ? <Volume2 className="mr-2 size-4" /> : <VolumeX className="mr-2 size-4" />}
-            {continuous ? "Keep talking" : "Talk on request"}
-          </Button>
           {withCamera && (
             <Button
               variant="ghost"
