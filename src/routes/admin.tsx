@@ -25,6 +25,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequireAuth } from "@/components/RequireAuth";
 import { AdminCredits } from "@/components/admin/AdminCredits";
 import { AdminBusiness } from "@/components/admin/AdminBusiness";
+import { AdminRoles } from "@/components/admin/AdminRoles";
+import { AdminLearning } from "@/components/admin/AdminLearning";
+import { AdminAudit } from "@/components/admin/AdminAudit";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   adminCreateAnnouncement,
@@ -446,6 +449,9 @@ function AdminDashboard() {
           </table>
         </div>
       </Section>
+      <AdminRoles />
+      <AdminLearning />
+      <AdminAudit />
       <AdminCredits />
       <AdminBusiness />
     </>

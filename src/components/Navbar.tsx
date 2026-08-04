@@ -12,6 +12,7 @@ const links = [
   { to: "/camera", label: "Live Camera" },
   { to: "/voice", label: "Live Voice" },
   { to: "/translator", label: "Translator" },
+  { to: "/learning", label: "Learning" },
   { to: "/about", label: "About" },
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
