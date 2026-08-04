@@ -485,10 +485,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (activeRef.current) {
           setStatus(micOn ? "listening" : "idle");
           startRecognition();
+          // One user turn = one AI reply. The only follow-up allowed is real
+          // speech the user said while the assistant was answering.
           if (interrupted) void runTurnRef.current?.("ask", interrupted);
-          // Keep the conversation flowing: unless the user asked for quiet,
-          // the assistant speaks again on its own after a short gap.
-          else if (continuousRef.current) scheduleAutoRef.current?.();
         } else {
           setStatus("idle");
         }
@@ -503,39 +502,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   useEffect(() => {
     runTurnRef.current = runTurn;
   }, [runTurn]);
-
-  /* ---------------- continuous narration ---------------- */
-
-  const scheduleAuto = useCallback(
-    (delay = AUTO_GAP_MS) => {
-      clearAutoTimer();
-      if (!activeRef.current || !continuousRef.current) return;
-      autoTimerRef.current = window.setTimeout(() => {
-        autoTimerRef.current = null;
-        if (!activeRef.current || !continuousRef.current) return;
-        if (busyRef.current || speakingRef.current || finalBufRef.current.trim()) {
-          scheduleAuto(600);
-          return;
-        }
-        lastAutoRef.current = Date.now();
-        if (withCamera) {
-          // Camera sessions are driven by what the lens is pointing at, not by a
-          // timer, so nothing is repeated while the view stays the same.
-          return;
-        } else {
-          void runTurnRef.current?.(
-            "ask",
-            "Keep the conversation going naturally: continue from what you were saying, or ask me a short friendly question.",
-          );
-        }
-      }, delay);
-    },
-    [clearAutoTimer, withCamera],
-  );
-
-  useEffect(() => {
-    scheduleAutoRef.current = scheduleAuto;
-  }, [scheduleAuto]);
 
   /* ---------------- real-time scene tracking ---------------- */
 
