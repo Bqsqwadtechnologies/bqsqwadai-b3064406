@@ -5,13 +5,16 @@ import {
   Check,
   ExternalLink,
   Globe,
+  Languages,
   MessageSquarePlus,
+  Paperclip,
   Pencil,
   Pin,
   Search,
   Trash2,
   X,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -124,8 +127,10 @@ export function ChatWindow() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
-  const [webSearch, setWebSearch] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
 
   useEffect(() => {
@@ -157,12 +162,11 @@ export function ChatWindow() {
         body: async () => ({
           aiAge,
           chatId,
-          webSearch,
           userName: profile?.fullName ?? "",
           idToken: await idToken().catch(() => ""),
         }),
       }),
-    [aiAge, chatId, profile?.fullName, webSearch],
+    [aiAge, chatId, profile?.fullName],
   );
 
   const { messages, sendMessage, status, stop } = useChat({
@@ -199,13 +203,33 @@ export function ChatWindow() {
   const submit = useCallback(
     (text: string) => {
       const value = text.trim();
-      if (!value || isBusy) return;
+      if ((!value && files.length === 0) || isBusy) return;
       setInput("");
-      void sendMessage({ text: value });
+      const attached = files;
+      setFiles([]);
+      void sendMessage(
+        attached.length > 0
+          ? { text: value || "Please look at the attached file(s).", files: attached }
+          : { text: value },
+      );
       textareaRef.current?.focus();
     },
-    [isBusy, sendMessage],
+    [files, isBusy, sendMessage],
   );
+
+  const addFiles = useCallback((incoming: FileList | null) => {
+    if (!incoming || incoming.length === 0) return;
+    const accepted: File[] = [];
+    for (const file of Array.from(incoming)) {
+      if (file.size > 20 * 1024 * 1024) {
+        toast.error(`${file.name} is larger than 20MB.`);
+        continue;
+      }
+      accepted.push(file);
+    }
+    if (accepted.length === 0) return;
+    setFiles((prev) => [...prev, ...accepted].slice(0, 10));
+  }, []);
 
   const startNewChat = () => {
     savedRef.current = "";
