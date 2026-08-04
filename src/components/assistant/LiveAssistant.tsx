@@ -331,20 +331,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
         submitTimerRef.current = null;
         speakingRef.current = false;
-        continuousRef.current = false;
-        setContinuous(false);
-        clearAutoTimer();
         cancelSpeech();
         setTranscript("");
         setStatus("listening");
-        return;
-      }
-      if (candidate && matchesCommand(candidate, RESUME_WORDS)) {
-        finalBufRef.current = "";
-        continuousRef.current = true;
-        setContinuous(true);
-        setTranscript("");
-        scheduleAutoRef.current?.(300);
         return;
       }
 
@@ -376,13 +365,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       // nothing spoken is skipped mid-sentence.
       finalBufRef.current = `${finalBufRef.current} ${spoken}`.trim();
       setTranscript(finalBufRef.current);
-      clearAutoTimer();
       if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
       submitTimerRef.current = window.setTimeout(() => {
         submitTimerRef.current = null;
         const text = finalBufRef.current.trim();
         finalBufRef.current = "";
-        if (!text || text.length < 2 || !activeRef.current) return;
+        // Never send anything the mic did not actually hear the user say.
+        const spokeForReal = userSpokeRef.current;
+        userSpokeRef.current = false;
+        if (!text || text.length < 2 || !activeRef.current || !spokeForReal) return;
         setTranscript("");
         if (busyRef.current) {
           // Queue instead of dropping it while the AI is still answering.
