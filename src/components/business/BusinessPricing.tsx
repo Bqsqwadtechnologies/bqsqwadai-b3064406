@@ -13,7 +13,8 @@ import {
   ANNUAL_BENEFITS,
   BUSINESS_AUDIENCES,
   FEATURE_LABEL,
-  TIER_FEATURES,
+  featurePriceLabel,
+  featureState,
   limitLabel,
   tierPrice,
   trialDaysFor,
@@ -357,8 +358,12 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                   <td className="px-4 py-3 text-muted-foreground">{FEATURE_LABEL[feature]}</td>
                   {tiers.map((tier) => (
                     <td key={tier.id} className="px-4 py-3">
-                      {(TIER_FEATURES[tier.id] ?? []).includes(feature) ? (
+                      {featureState(tier.id, feature) === "included" ? (
                         <Check className="size-4 text-neon" />
+                      ) : featureState(tier.id, feature) === "addon" ? (
+                        <span className="whitespace-nowrap text-xs text-muted-foreground">
+                          {featurePriceLabel(tier.id, feature)}
+                        </span>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}

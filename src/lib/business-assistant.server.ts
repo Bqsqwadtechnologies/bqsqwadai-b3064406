@@ -22,6 +22,7 @@ import {
   type Assistant,
 } from "@/lib/business-workspace.server";
 import {
+  featureUnlocked,
   hasFeature,
   industryModule,
   complianceMode,
@@ -111,7 +112,7 @@ export async function replyAsAssistant(input: {
           : input.channel === "instagram"
             ? "channel_instagram"
             : "channel_messenger";
-    if (!hasFeature(access.tierId, feature)) {
+    if (!featureUnlocked(access.tierId, feature, access.addons)) {
       throw new Error("The owner's plan does not include this channel.");
     }
   }
@@ -144,8 +145,13 @@ export async function replyAsAssistant(input: {
     variant,
   });
 
+  // §1 Multimodal (vision + voice) is bundled on Premium/Enterprise and sold as
+  // an add-on below that; without it the assistant answers text-only.
+  const multimodal = featureUnlocked(access.tierId, "multimodal", access.addons);
+  const imageUrl = multimodal ? input.imageUrl : undefined;
+
   // Cross-channel history when the plan includes unified memory, else thread-only.
-  const unified = hasFeature(access.tierId, "unified_memory");
+  const unified = featureUnlocked(access.tierId, "unified_memory", access.addons);
   const history = unified
     ? await listMessagesForProfile(assistant.ownerUid, profile.id, 200)
     : await listMessages(assistant.ownerUid, conversation.id);
@@ -192,7 +198,7 @@ export async function replyAsAssistant(input: {
     unified
       ? "You may reference earlier conversations with this same customer on other channels — they are the same person."
       : "",
-    input.imageUrl
+    imageUrl
       ? "The customer attached an image. Describe what you can see only if it is relevant, then answer their question about it."
       : "",
     "Finish EVERY reply with a final line in exactly this form and nothing after it: [[confidence: 0.00]] — your honest 0.00-1.00 certainty that your answer is correct and complete for this business. Use a low value when the company knowledge does not cover the question.",
@@ -201,10 +207,10 @@ export async function replyAsAssistant(input: {
     .filter(Boolean)
     .join("\n");
 
-  const userContent = input.imageUrl
+  const userContent = imageUrl
     ? [
         { type: "text" as const, text: input.message.slice(0, 4000) },
-        { type: "image" as const, image: new URL(input.imageUrl) },
+        { type: "image" as const, image: new URL(imageUrl) },
       ]
     : input.message.slice(0, 4000);
 
@@ -246,8 +252,8 @@ export async function replyAsAssistant(input: {
     conversationId: conversation.id,
     role: "user",
     text: input.message,
-    kind: input.kind ?? (input.imageUrl ? "image" : "text"),
-    ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+    kind: input.kind ?? (imageUrl ? "image" : "text"),
+    ...(imageUrl ? { imageUrl } : {}),
     profileId: profile.id,
     channel: input.channel,
     variant,
@@ -269,7 +275,7 @@ export async function replyAsAssistant(input: {
 
   // §5 Handoff when the AI is not confident enough, with full context attached.
   const threshold = assistant.handoffThreshold > 0 ? assistant.handoffThreshold : 0.45;
-  const handoffAllowed = hasFeature(access.tierId, "human_handoff");
+  const handoffAllowed = featureUnlocked(access.tierId, "human_handoff", access.addons);
   const handedOff = handoffAllowed && confidence < threshold && !confirmed;
   if (handedOff) {
     await createHandoff({

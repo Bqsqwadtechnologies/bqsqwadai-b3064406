@@ -84,17 +84,24 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   quick_deploy: "One-click multi-channel deploy",
 };
 
+/**
+ * Tier feature lists = what the tier includes at no extra cost.
+ *
+ * The advanced differentiators are split three ways (see FEATURE_ADDONS):
+ *  - free on every paid tier: resolution_dashboard, forecasting, quick_deploy
+ *  - bundled free from a certain tier up, paid add-on below it
+ *  - paid add-on on every tier (A/B testing, outreach, industry, compliance)
+ */
 const STARTER_FEATURES: BusinessFeature[] = [
   "assistants",
   "knowledge",
   "widget",
   "inbox",
   "analytics_basic",
+  // Free on every paid tier — trust differentiators, never paywalled.
   "resolution_dashboard",
-  "industry_modules",
-  "compliance",
   "forecasting",
-  "audit_explain",
+  "quick_deploy",
 ];
 
 const PROFESSIONAL_FEATURES: BusinessFeature[] = [
@@ -108,11 +115,9 @@ const PROFESSIONAL_FEATURES: BusinessFeature[] = [
   "leads",
   "booking",
   "analytics_advanced",
-  "multimodal",
+  // Bundled from Professional up.
   "unified_memory",
   "human_handoff",
-  "quick_deploy",
-  "ab_testing",
 ];
 
 const PREMIUM_FEATURES: BusinessFeature[] = [
@@ -123,8 +128,17 @@ const PREMIUM_FEATURES: BusinessFeature[] = [
   "documents",
   "departments",
   "team_permissions",
-  "proactive",
+  // Bundled from Premium up.
+  "multimodal",
+  "audit_explain",
 ];
+
+export const TIER_IDS = [
+  "business_starter",
+  "business_professional",
+  "business_premium",
+  "business_enterprise",
+] as const;
 
 export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
   business_starter: STARTER_FEATURES,
@@ -133,8 +147,225 @@ export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
   business_enterprise: PREMIUM_FEATURES,
 };
 
+/** Tier-only check: true when the tier bundles the feature at no extra cost. */
 export function hasFeature(tierId: string | null | undefined, feature: BusinessFeature): boolean {
   return (TIER_FEATURES[tierId ?? ""] ?? []).includes(feature);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Advanced differentiators: add-on pricing + entitlement                      */
+/* -------------------------------------------------------------------------- */
+
+const ALL_TIERS: string[] = [...TIER_IDS];
+const PRO_PLUS: string[] = ["business_professional", "business_premium", "business_enterprise"];
+const PREMIUM_PLUS: string[] = ["business_premium", "business_enterprise"];
+
+/** Order the differentiators are presented in, matching the product spec. */
+export const DIFFERENTIATORS: BusinessFeature[] = [
+  "multimodal",
+  "unified_memory",
+  "resolution_dashboard",
+  "ab_testing",
+  "human_handoff",
+  "proactive",
+  "industry_modules",
+  "compliance",
+  "audit_explain",
+  "forecasting",
+  "quick_deploy",
+];
+
+export type FeatureAddon = {
+  /** Add-on id — also the purchase planId in the billing/webhook flow. */
+  id: string;
+  feature: BusinessFeature;
+  name: string;
+  /** USD per month. */
+  price: number;
+  /** Sold per unit (one industry module / one compliance mode at a time). */
+  perUnit?: boolean;
+  /** Tiers that bundle it free. */
+  includedIn: string[];
+  /** Tiers allowed to use it at all (bundled or purchased). */
+  availableIn: string[];
+  /** Units bundled free per tier (e.g. first industry module on Premium). */
+  freeUnits?: Record<string, number>;
+  blurb: string;
+};
+
+export const FEATURE_ADDONS: FeatureAddon[] = [
+  {
+    id: "adv_multimodal",
+    feature: "multimodal",
+    name: "Multimodal assistant (text + voice + vision)",
+    price: 39.99,
+    includedIn: PREMIUM_PLUS,
+    availableIn: ALL_TIERS,
+    blurb:
+      "One assistant that reads, sees shared photos and hears voice — with the same memory across all three in a single conversation.",
+  },
+  {
+    id: "adv_unified_memory",
+    feature: "unified_memory",
+    name: "Unified cross-channel memory",
+    price: 19.99,
+    includedIn: PRO_PLUS,
+    availableIn: ALL_TIERS,
+    blurb:
+      "One customer profile across widget, WhatsApp, Instagram, Messenger, Telegram and voice — the assistant already knows the earlier conversation.",
+  },
+  {
+    id: "adv_ab_testing",
+    feature: "ab_testing",
+    name: "A/B testing for AI responses",
+    price: 24.99,
+    includedIn: [],
+    availableIn: PRO_PLUS,
+    blurb:
+      "Run two response styles on live traffic and compare resolution rate, leads captured and satisfaction — no external analytics tool.",
+  },
+  {
+    id: "adv_human_handoff",
+    feature: "human_handoff",
+    name: "Real-time human handoff with context transfer",
+    price: 14.99,
+    includedIn: PRO_PLUS,
+    availableIn: ALL_TIERS,
+    blurb:
+      "Agents inherit the full multimodal history plus the AI's confidence score, so nobody asks the customer to repeat themselves.",
+  },
+  {
+    id: "adv_proactive",
+    feature: "proactive",
+    name: "Proactive outreach engine",
+    price: 29.99,
+    includedIn: [],
+    availableIn: ALL_TIERS,
+    blurb:
+      "Trigger-based outbound messages (abandoned cart, missed appointment, expiring subscription) on the customer's preferred channel, consent enforced server-side.",
+  },
+  {
+    id: "adv_industry_module",
+    feature: "industry_modules",
+    name: "Industry pre-trained module",
+    price: 19.99,
+    perUnit: true,
+    includedIn: [],
+    availableIn: ALL_TIERS,
+    freeUnits: { business_premium: 1, business_enterprise: 1 },
+    blurb:
+      "Day-one domain knowledge, terminology and common-question handling for banks, schools, hospitals, restaurants, hotels, churches or e-commerce. Priced per module — first module free on Premium and Enterprise.",
+  },
+  {
+    id: "adv_compliance_mode",
+    feature: "compliance",
+    name: "Compliance mode",
+    price: 34.99,
+    perUnit: true,
+    includedIn: [],
+    availableIn: PRO_PLUS,
+    blurb:
+      "Healthcare-safe, finance-safe and other guardrails enforced at the prompt and output-filter layer — not just a UI toggle. Priced per mode.",
+  },
+  {
+    id: "adv_audit_explain",
+    feature: "audit_explain",
+    name: "Explainable AI audit trail",
+    price: 14.99,
+    includedIn: PREMIUM_PLUS,
+    availableIn: ALL_TIERS,
+    blurb:
+      "A plain-language reason stored for every AI action — message sent, lead qualified, booking made, workflow fired.",
+  },
+];
+
+/** Differentiators that are free on every paid tier and must never be paywalled. */
+export const FREE_DIFFERENTIATORS: BusinessFeature[] = [
+  "resolution_dashboard",
+  "forecasting",
+  "quick_deploy",
+];
+
+export function featureAddon(feature: BusinessFeature): FeatureAddon | undefined {
+  return FEATURE_ADDONS.find((a) => a.feature === feature);
+}
+
+export function addonById(id: string): FeatureAddon | undefined {
+  return FEATURE_ADDONS.find((a) => a.id === id);
+}
+
+/** A subscriber's purchased add-on (quantity > 1 for per-unit add-ons). */
+export type ActiveAddonRef = { id: string; quantity: number };
+
+/** Free units of a per-unit add-on bundled with the tier. */
+export function bundledUnits(tierId: string | null | undefined, addon: FeatureAddon): number {
+  return addon.freeUnits?.[tierId ?? ""] ?? 0;
+}
+
+/** Total units of a per-unit add-on the account may use. */
+export function addonUnits(
+  tierId: string | null | undefined,
+  feature: BusinessFeature,
+  addons: ActiveAddonRef[] = [],
+): number {
+  const addon = featureAddon(feature);
+  if (!addon) return 0;
+  if (!addon.availableIn.includes(tierId ?? "")) return 0;
+  const purchased = addons
+    .filter((a) => a.id === addon.id)
+    .reduce((sum, a) => sum + Math.max(0, a.quantity), 0);
+  return bundledUnits(tierId, addon) + purchased;
+}
+
+export type EntitlementState = "included" | "purchased" | "addon" | "unavailable";
+
+/** How the account stands on one feature: bundled, bought, buyable, or not sold. */
+export function featureState(
+  tierId: string | null | undefined,
+  feature: BusinessFeature,
+  addons: ActiveAddonRef[] = [],
+): EntitlementState {
+  if (hasFeature(tierId, feature)) return "included";
+  const addon = featureAddon(feature);
+  if (!addon) return "unavailable";
+  if (!addon.availableIn.includes(tierId ?? "")) return "unavailable";
+  if (addon.includedIn.includes(tierId ?? "")) return "included";
+  if (bundledUnits(tierId, addon) > 0) return "included";
+  if (addons.some((a) => a.id === addon.id && a.quantity > 0)) return "purchased";
+  return "addon";
+}
+
+/** The single entitlement question: may this account use this feature right now? */
+export function featureUnlocked(
+  tierId: string | null | undefined,
+  feature: BusinessFeature,
+  addons: ActiveAddonRef[] = [],
+): boolean {
+  const state = featureState(tierId, feature, addons);
+  return state === "included" || state === "purchased";
+}
+
+/** Monthly cost of the account's active add-ons — feeds the bill forecast. */
+export function activeAddonMonthly(addons: ActiveAddonRef[]): number {
+  const total = addons.reduce((sum, ref) => {
+    const addon = addonById(ref.id);
+    if (!addon) return sum;
+    return sum + addon.price * Math.max(1, ref.quantity);
+  }, 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** Human-readable price tag for a feature on a tier ("Included" / "$24.99/mo"). */
+export function featurePriceLabel(
+  tierId: string | null | undefined,
+  feature: BusinessFeature,
+): string {
+  const state = featureState(tierId, feature, []);
+  if (state === "included") return "Included";
+  if (state === "unavailable") return "—";
+  const addon = featureAddon(feature);
+  if (!addon) return "—";
+  return `$${addon.price.toFixed(2)}/mo${addon.perUnit ? " each" : ""}`;
 }
 
 export type BusinessLimits = {

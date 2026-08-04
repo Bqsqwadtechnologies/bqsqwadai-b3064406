@@ -34,6 +34,7 @@ import {
   type BusinessAccess,
 } from "@/lib/business.server";
 import {
+  featureUnlocked,
   hasFeature,
   type BusinessFeature,
   type ChannelKind,
@@ -91,14 +92,14 @@ export async function requireFeature(
   ip?: string | null,
 ): Promise<void> {
   if (user.isAdmin) return;
-  if (hasFeature(access.tierId, feature)) return;
+  if (featureUnlocked(access.tierId, feature, access.addons)) return;
   await logAudit({
     uid: user.uid,
     email: user.email,
     route,
     ip: ip ?? null,
     kind: "denied_feature",
-    detail: `feature=${feature} tier=${access.tierId ?? "none"}`,
+    detail: `feature=${feature} tier=${access.tierId ?? "none"} addons=${access.addons.map((a) => a.id).join(",") || "none"}`,
   });
   throw new FeatureLockedError(feature);
 }
