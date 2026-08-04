@@ -767,6 +767,17 @@ export function ChatWindow() {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  aria-label={dictating ? "Stop dictation" : "Dictate your message"}
+                  title={dictating ? "Stop dictation" : "Speak to fill the message box"}
+                  onClick={startDictation}
+                  className={dictating ? "text-neon" : undefined}
+                >
+                  {dictating ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   aria-label="Voice-to-text and text-to-voice translator"
                   title="Voice ↔ text translator"
                   onClick={() => void navigate({ to: "/translator" })}
