@@ -691,12 +691,24 @@ export async function appendMessage(input: {
 
 export async function touchConversation(
   id: string,
-  patch: { lastMessage: string; messageCount: number; avgLatencyMs?: number },
+  patch: {
+    lastMessage: string;
+    messageCount: number;
+    avgLatencyMs?: number;
+    resolution?: string;
+    confidence?: number;
+    variant?: string;
+    resolved?: boolean;
+  },
 ): Promise<void> {
   await adminSetDoc(`businessConversations/${id}`, {
     lastMessage: patch.lastMessage.slice(0, 400),
     messageCount: patch.messageCount,
     ...(patch.avgLatencyMs === undefined ? {} : { avgLatencyMs: patch.avgLatencyMs }),
+    ...(patch.resolution === undefined ? {} : { resolution: patch.resolution }),
+    ...(patch.confidence === undefined ? {} : { confidence: patch.confidence }),
+    ...(patch.variant === undefined ? {} : { variant: patch.variant }),
+    ...(patch.resolved === undefined ? {} : { resolved: patch.resolved }),
     updatedAt: new Date().toISOString(),
   } as never);
 }
