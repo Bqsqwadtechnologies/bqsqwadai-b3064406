@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod";
-import { BQ_SYSTEM_PROMPT, createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { BQ_SYSTEM_PROMPT, resolveChatModel } from "@/lib/ai-gateway.server";
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -11,8 +11,6 @@ type ChatRequestBody = {
   userName?: unknown;
   webSearch?: unknown;
 };
-
-const MODEL_ID = "google/gemini-3.6-flash";
 
 export const Route = createFileRoute("/api/chat")({
   server: {
@@ -25,10 +23,14 @@ export const Route = createFileRoute("/api/chat")({
         }
         const searchEnabled = webSearch === true;
 
-        const key = process.env.LOVABLE_API_KEY;
-        if (!key) {
-          return new Response("AI is not configured", { status: 500 });
+        const resolved = resolveChatModel();
+        if (!resolved) {
+          return new Response(
+            "AI is not configured: the Gemini API key is missing on the server.",
+            { status: 500 },
+          );
         }
+        const MODEL_ID = resolved.modelId;
 
         // Persist conversations for signed-in users (best effort, never blocks the stream).
         let uid: string | null = null;
@@ -41,7 +43,6 @@ export const Route = createFileRoute("/api/chat")({
           }
         }
 
-        const gateway = createLovableAiGatewayProvider(key);
         const context: string[] = [];
         if (typeof aiAge === "string" && aiAge.length > 0) {
           context.push(`AI age context: today you are ${aiAge}.`);
@@ -101,7 +102,7 @@ export const Route = createFileRoute("/api/chat")({
         let result: ReturnType<typeof streamText<typeof searchTools>>;
         try {
           result = streamText({
-            model: gateway(MODEL_ID),
+            model: resolved.model,
             system,
             messages: await convertToModelMessages(messages as UIMessage[]),
             stopWhen: stepCountIs(6),
