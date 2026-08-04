@@ -11,6 +11,8 @@ const frameInput = z.object({
     .max(8_000_000, "Frame is too large. Try again."),
   question: z.string().trim().max(500).optional(),
   mode: z.enum(["describe", "read", "identify", "navigate", "ask"]).default("describe"),
+  /** Rolling session memory of objects/events already observed by the camera. */
+  memory: z.array(z.string().max(400)).max(40).optional(),
 });
 
 const PROMPTS: Record<string, string> = {
@@ -62,10 +64,18 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
     let text: string;
     let inputTokens = 0;
     let outputTokens = 0;
+    const memoryBlock =
+      data.memory && data.memory.length > 0
+        ? `\n\nSession memory of what you have already seen through this camera (oldest first):\n${data.memory
+            .map((m, i) => `${i + 1}. ${m}`)
+            .join(
+              "\n",
+            )}\nUse this memory to answer questions like "where did I put the cup?". If the memory does not contain the answer, say so honestly.`
+        : "";
     try {
       const response = await generateText({
         model: gateway(VISION_MODEL),
-        system: `${BQ_SYSTEM_PROMPT}\n\nYou are currently seeing through the user's live camera. Keep answers short and spoken-friendly (under 70 words) because they may be read aloud.`,
+        system: `${BQ_SYSTEM_PROMPT}\n\nYou are currently seeing through the user's live camera. Keep answers short and spoken-friendly (under 70 words) because they may be read aloud.${memoryBlock}\n\nAfter your answer, add one final line starting with "MEMO:" that records, in under 20 words, the key objects you can see and where they are. The user never sees that line.`,
         messages: [
           {
             role: "user",
@@ -86,6 +96,14 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
       throw new Error("The camera assistant could not analyse that frame. Please try again.");
     }
 
+    // Split the hidden memory line off the spoken answer.
+    let memo: string | null = null;
+    const memoMatch = text.match(/^\s*MEMO:\s*(.+)$/im);
+    if (memoMatch) {
+      memo = memoMatch[1]!.trim().slice(0, 400);
+      text = text.replace(/^\s*MEMO:.*$/im, "").trim();
+    }
+
     // Frame analysis itself is covered by the per-second session billing.
     const remaining = (await getBalance(uid)).total;
 
@@ -98,7 +116,7 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
       outputTokens,
     });
 
-    return { text, credits: remaining, plan, charged: false };
+    return { text, memo, credits: remaining, plan, charged: false };
   });
 const voiceInput = z.object({
   idToken: z.string().min(20),

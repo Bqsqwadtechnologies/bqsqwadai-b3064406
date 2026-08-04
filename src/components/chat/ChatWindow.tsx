@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
+  Camera,
   Check,
   ExternalLink,
   Globe,
   Languages,
+  Menu,
   MessageSquarePlus,
+  Mic,
   Paperclip,
   Pencil,
   Pin,
@@ -14,7 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -26,7 +29,6 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import {
   PromptInput,
   PromptInputFooter,
-  PromptInputButton,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
@@ -34,7 +36,18 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
+import { ModuleTiles } from "@/components/chat/ModuleTiles";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -127,6 +140,7 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow() {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState(() => newChatId());
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
@@ -136,6 +150,7 @@ export function ChatWindow() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -172,6 +187,9 @@ export function ChatWindow() {
           aiAge,
           chatId,
           userName: profile?.fullName ?? "",
+          // Local context so the assistant can greet by time of day.
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          localTime: new Date().toLocaleString(),
           idToken: await idToken().catch(() => ""),
         }),
       }),
@@ -262,9 +280,11 @@ export function ChatWindow() {
     setInitialMessages([]);
     setChatId(newChatId());
     setInput("");
+    setHistoryOpen(false);
   };
 
   const openChat = async (id: string) => {
+    setHistoryOpen(false);
     if (id === chatId) return;
     try {
       const token = await idToken();
@@ -322,7 +342,7 @@ export function ChatWindow() {
 
   return (
     <div
-      className="grid h-[calc(100dvh-4rem)] w-full grid-cols-1 lg:grid-cols-[280px_1fr]"
+      className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden"
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -334,255 +354,298 @@ export function ChatWindow() {
         addFiles(e.dataTransfer.files);
       }}
     >
-      <aside className="hidden flex-col overflow-hidden border-r border-border/60 bg-card/40 p-0 lg:flex">
-        <div className="space-y-3 border-b border-border/60 p-3">
-          <Button variant="hero" className="w-full" onClick={startNewChat}>
-            <MessageSquarePlus className="mr-2 size-4" />
-            New chat
-          </Button>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search chats"
-              className="pl-9"
-              aria-label="Search conversations"
-            />
-          </div>
+      {dragging && (
+        <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-neon/60 bg-background/80 text-sm text-neon">
+          Drop files to attach them
         </div>
-        <div className="flex-1 space-y-1 overflow-y-auto p-2">
-          {historyLoading && (
-            <p className="px-2 py-3 text-xs text-muted-foreground">Loading history...</p>
-          )}
-          {!historyLoading && visibleChats.length === 0 && (
-            <p className="px-2 py-3 text-xs text-muted-foreground">No saved conversations yet.</p>
-          )}
-          {visibleChats.map((chat) => (
-            <div
-              key={chat.id}
-              className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
-                chat.id === chatId ? "bg-neon/10 text-foreground" : "hover:bg-secondary/60"
-              }`}
-            >
-              {renaming === chat.id ? (
-                <>
-                  <Input
-                    autoFocus
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void commitRename(chat.id);
-                      if (e.key === "Escape") setRenaming(null);
-                    }}
-                    className="h-8 text-xs"
-                    aria-label="Conversation title"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Save title"
-                    className="p-1 text-neon"
-                    onClick={() => void commitRename(chat.id)}
-                  >
-                    <Check className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Cancel rename"
-                    className="p-1 text-muted-foreground"
-                    onClick={() => setRenaming(null)}
-                  >
-                    <X className="size-4" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void openChat(chat.id)}
-                    className="flex-1 truncate text-left text-xs"
-                    title={chat.title}
-                  >
-                    {chat.pinned && <Pin className="mr-1 inline size-3 text-neon" />}
-                    {chat.title}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={chat.pinned ? "Unpin conversation" : "Pin conversation"}
-                    className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-neon group-hover:opacity-100"
-                    onClick={() => void togglePin(chat)}
-                  >
-                    <Pin className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Rename conversation"
-                    className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-neon group-hover:opacity-100"
-                    onClick={() => {
-                      setRenaming(chat.id);
-                      setRenameValue(chat.title);
-                    }}
-                  >
-                    <Pencil className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Delete conversation"
-                    className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-                    onClick={() => void removeChat(chat.id)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </>
-              )}
+      )}
+
+      {/* Top bar: left menu (new chat / history / profile) + right three-dot menu */}
+      <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Chat menu">
+              <Menu className="size-5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-52">
+            <DropdownMenuLabel>Chats</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={startNewChat}>New chat</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>Chat history</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/profile">Profile</Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <LogoMark size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">BQ Sqwad AI</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
+          </p>
+        </div>
+        <Button variant="ghost" size="icon" aria-label="New chat" onClick={startNewChat}>
+          <MessageSquarePlus className="size-5" />
+        </Button>
+        <AppMenu />
+      </header>
+
+      {/* Chat history drawer */}
+      <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+        <SheetContent side="left" className="flex w-[86vw] max-w-sm flex-col p-0">
+          <SheetHeader className="border-b border-border/60 p-4">
+            <SheetTitle>Chat history</SheetTitle>
+          </SheetHeader>
+          <div className="space-y-3 border-b border-border/60 p-3">
+            <Button variant="hero" className="w-full" onClick={startNewChat}>
+              <MessageSquarePlus className="mr-2 size-4" />
+              New chat
+            </Button>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search chats"
+                className="pl-9"
+                aria-label="Search conversations"
+              />
             </div>
-          ))}
-        </div>
-      </aside>
-
-      <div className="relative flex min-h-0 flex-col overflow-hidden">
-        {dragging && (
-          <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-neon/60 bg-background/80 text-sm text-neon">
-            Drop files to attach them
           </div>
-        )}
-        <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
-          <LogoMark size="sm" />
-          <div className="flex-1">
-            <p className="text-sm font-semibold">BQ Sqwad AI</p>
-            <p className="text-xs text-muted-foreground">
-              {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
-            </p>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={startNewChat}
-            disabled={isBusy}
-            className="lg:hidden"
-          >
-            <MessageSquarePlus className="mr-2 size-4" />
-            New
-          </Button>
-        </header>
-
-        <Conversation className="min-h-0 flex-1">
-          <ConversationContent className="mx-auto w-full max-w-5xl">
-            {messages.length === 0 ? (
-              <ConversationEmptyState
-                icon={<LogoMark size="md" className="animate-float" />}
-                title={
-                  profile?.fullName
-                    ? `Hello ${profile.fullName.split(" ")[0]} 👋`
-                    : "Start chatting with your AI"
-                }
-                description="Ask anything — study help, writing, code, planning or translation."
-              >
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => submit(s)}
-                      className="rounded-full border border-neon/30 bg-neon/5 px-4 py-2 text-xs text-silver transition-colors hover:bg-neon/15"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </ConversationEmptyState>
-            ) : (
-              messages.map((message) => (
-                <Message key={message.id} from={message.role}>
-                  <MessageContent>
-                    {message.parts.map((part, i) => {
-                      if (part.type === "text") {
-                        return <MessageResponse key={i}>{part.text}</MessageResponse>;
-                      }
-                      if (part.type === "file") {
-                        const file = part as unknown as {
-                          filename?: string;
-                          mediaType?: string;
-                          url?: string;
-                        };
-                        if (file.mediaType?.startsWith("image/") && file.url) {
-                          return (
-                            <img
-                              key={i}
-                              src={file.url}
-                              alt={file.filename ?? "Attached image"}
-                              className="max-h-72 w-auto rounded-lg border border-border/60"
-                            />
-                          );
-                        }
-                        return (
-                          <p
-                            key={i}
-                            className="inline-flex items-center gap-2 rounded-lg border border-border/60 px-2 py-1 text-xs text-muted-foreground"
-                          >
-                            <Paperclip className="size-3.5" />
-                            {file.filename ?? "Attachment"}
-                          </p>
-                        );
-                      }
-                      if (part.type === "tool-webSearch") {
-                        const toolPart = part as unknown as {
-                          state?: string;
-                          input?: { query?: string };
-                          output?: WebSearchOutput;
-                        };
-                        if (toolPart.state === "output-available" && toolPart.output) {
-                          return <SearchSources key={i} output={toolPart.output} />;
-                        }
-                        return (
-                          <Shimmer key={i}>
-                            {`Searching the web${
-                              toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""
-                            }...`}
-                          </Shimmer>
-                        );
-                      }
-                      return null;
-                    })}
-                  </MessageContent>
-                </Message>
-              ))
+          <div className="flex-1 space-y-1 overflow-y-auto p-2">
+            {historyLoading && (
+              <p className="px-2 py-3 text-xs text-muted-foreground">Loading history...</p>
             )}
-            {status === "submitted" && (
-              <Message from="assistant">
+            {!historyLoading && visibleChats.length === 0 && (
+              <p className="px-2 py-3 text-xs text-muted-foreground">No saved conversations yet.</p>
+            )}
+            {visibleChats.map((chat) => (
+              <div
+                key={chat.id}
+                className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
+                  chat.id === chatId ? "bg-neon/10 text-foreground" : "hover:bg-secondary/60"
+                }`}
+              >
+                {renaming === chat.id ? (
+                  <>
+                    <Input
+                      autoFocus
+                      value={renameValue}
+                      onChange={(e) => setRenameValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void commitRename(chat.id);
+                        if (e.key === "Escape") setRenaming(null);
+                      }}
+                      className="h-8 text-xs"
+                      aria-label="Conversation title"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Save title"
+                      className="p-1 text-neon"
+                      onClick={() => void commitRename(chat.id)}
+                    >
+                      <Check className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Cancel rename"
+                      className="p-1 text-muted-foreground"
+                      onClick={() => setRenaming(null)}
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void openChat(chat.id)}
+                      className="flex-1 truncate text-left text-xs"
+                      title={chat.title}
+                    >
+                      {chat.pinned && <Pin className="mr-1 inline size-3 text-neon" />}
+                      {chat.title}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={chat.pinned ? "Unpin conversation" : "Pin conversation"}
+                      className="p-1 text-muted-foreground transition-colors hover:text-neon"
+                      onClick={() => void togglePin(chat)}
+                    >
+                      <Pin className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Rename conversation"
+                      className="p-1 text-muted-foreground transition-colors hover:text-neon"
+                      onClick={() => {
+                        setRenaming(chat.id);
+                        setRenameValue(chat.title);
+                      }}
+                    >
+                      <Pencil className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Delete conversation"
+                      className="p-1 text-muted-foreground transition-colors hover:text-destructive"
+                      onClick={() => void removeChat(chat.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Conversation className="min-h-0 flex-1">
+        <ConversationContent className="mx-auto w-full max-w-4xl">
+          {messages.length === 0 ? (
+            <ConversationEmptyState
+              icon={<LogoMark size="md" className="animate-float" />}
+              title={
+                profile?.fullName
+                  ? `Hello ${profile.fullName.split(" ")[0]} 👋`
+                  : "Start chatting with your AI"
+              }
+              description="Ask anything — study help, writing, code, planning or translation."
+            >
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => submit(s)}
+                    className="rounded-full border border-neon/30 bg-neon/5 px-4 py-2 text-xs text-silver transition-colors hover:bg-neon/15"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </ConversationEmptyState>
+          ) : (
+            messages.map((message) => (
+              <Message key={message.id} from={message.role}>
                 <MessageContent>
-                  <Shimmer>Thinking...</Shimmer>
+                  {message.parts.map((part, i) => {
+                    if (part.type === "text") {
+                      return <MessageResponse key={i}>{part.text}</MessageResponse>;
+                    }
+                    if (part.type === "file") {
+                      const file = part as unknown as {
+                        filename?: string;
+                        mediaType?: string;
+                        url?: string;
+                      };
+                      if (file.mediaType?.startsWith("image/") && file.url) {
+                        return (
+                          <img
+                            key={i}
+                            src={file.url}
+                            alt={file.filename ?? "Attached image"}
+                            className="max-h-72 w-auto rounded-lg border border-border/60"
+                          />
+                        );
+                      }
+                      return (
+                        <p
+                          key={i}
+                          className="inline-flex items-center gap-2 rounded-lg border border-border/60 px-2 py-1 text-xs text-muted-foreground"
+                        >
+                          <Paperclip className="size-3.5" />
+                          {file.filename ?? "Attachment"}
+                        </p>
+                      );
+                    }
+                    if (part.type === "tool-webSearch") {
+                      const toolPart = part as unknown as {
+                        state?: string;
+                        input?: { query?: string };
+                        output?: WebSearchOutput;
+                      };
+                      if (toolPart.state === "output-available" && toolPart.output) {
+                        return <SearchSources key={i} output={toolPart.output} />;
+                      }
+                      return (
+                        <Shimmer key={i}>
+                          {`Searching the web${
+                            toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""
+                          }...`}
+                        </Shimmer>
+                      );
+                    }
+                    return null;
+                  })}
                 </MessageContent>
               </Message>
-            )}
-          </ConversationContent>
-          <ConversationScrollButton />
-        </Conversation>
-
-        <div className="border-t border-border/60 p-3">
-          {files.length > 0 && (
-            <div className="mx-auto mb-2 flex w-full max-w-5xl flex-wrap gap-2">
-              {files.map((file, index) => (
-                <span
-                  key={`${file.name}-${index}`}
-                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs"
-                >
-                  <Paperclip className="size-3 shrink-0" />
-                  <span className="truncate">{file.name}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${file.name}`}
-                    onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
-                    className="shrink-0 text-muted-foreground hover:text-destructive"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
+            ))
           )}
+          {status === "submitted" && (
+            <Message from="assistant">
+              <MessageContent>
+                <Shimmer>Thinking...</Shimmer>
+              </MessageContent>
+            </Message>
+          )}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
+
+      {/* Dominant composer + the only two sections allowed beneath it */}
+      <div className="border-t border-border/60 px-3 pb-3 pt-3">
+        {files.length > 0 && (
+          <div className="mx-auto mb-2 flex w-full max-w-4xl flex-wrap gap-2">
+            {files.map((file, index) => (
+              <span
+                key={`${file.name}-${index}`}
+                className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs"
+              >
+                <Paperclip className="size-3 shrink-0" />
+                <span className="truncate">{file.name}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
+                  className="shrink-0 text-muted-foreground hover:text-destructive"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="mx-auto flex w-full max-w-4xl items-end gap-2">
+          {/* Left of the box: file upload, then the voice/text translator toggle */}
+          <div className="flex shrink-0 flex-col gap-2 pb-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Upload photos, PDFs or other files"
+              title="Upload photos, PDFs or files"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip className="size-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Voice-to-text and text-to-voice translator"
+              title="Voice ↔ text translator"
+              onClick={() => void navigate({ to: "/translator" })}
+            >
+              <Languages className="size-5" />
+            </Button>
+          </div>
+
           <PromptInput
-            className="mx-auto w-full max-w-5xl"
+            className="min-h-[112px] flex-1 rounded-3xl border-neon/25 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
             onSubmit={(_, event) => {
               event.preventDefault();
               submit(input);
@@ -592,24 +655,23 @@ export function ChatWindow() {
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message BQ Sqwad AI — attach files, ask anything..."
+              placeholder="Message BQ Sqwad AI — ask anything, attach files, or talk to it live…"
+              className="min-h-[84px] text-base sm:min-h-[104px] sm:text-lg"
             />
             <PromptInputFooter className="justify-between">
               <PromptInputTools>
-                <PromptInputButton
+                {/* Bottom-left: AI Live Camera */}
+                <Button
+                  type="button"
                   variant="ghost"
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Attach files"
+                  size="sm"
+                  aria-label="Open the AI Live Camera"
+                  title="AI Live Camera"
+                  onClick={() => void navigate({ to: "/camera" })}
                 >
-                  <Paperclip className="size-4" />
-                  <span>Attach</span>
-                </PromptInputButton>
-                <PromptInputButton variant="ghost" asChild aria-label="Open the audio translator">
-                  <Link to="/translator">
-                    <Languages className="size-4" />
-                    <span>Translator</span>
-                  </Link>
-                </PromptInputButton>
+                  <Camera className="size-4" />
+                  <span className="ml-1 hidden sm:inline">Live camera</span>
+                </Button>
               </PromptInputTools>
               <PromptInputSubmit
                 status={status}
@@ -618,20 +680,35 @@ export function ChatWindow() {
               />
             </PromptInputFooter>
           </PromptInput>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              addFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            BQ Sqwad AI searches the web automatically when a question needs live information.
-            Conversations are saved to your account.
-          </p>
+
+          {/* Right of the box: AI Live Voice chat */}
+          <div className="shrink-0 pb-1">
+            <Button
+              variant="hero"
+              size="icon"
+              aria-label="Start a live voice conversation"
+              title="AI Live Voice chat"
+              onClick={() => void navigate({ to: "/voice" })}
+            >
+              <Mic className="size-5" />
+            </Button>
+          </div>
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="image/*,application/pdf,.doc,.docx,.txt,.csv,.md,audio/*,video/*"
+          className="hidden"
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+
+        <div className="mt-3">
+          <ModuleTiles />
         </div>
       </div>
     </div>

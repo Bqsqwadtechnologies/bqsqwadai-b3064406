@@ -1,0 +1,93 @@
+/**
+ * Business & Education entry tiles shown directly under the chat box.
+ *
+ * The unlocked state comes from `getModuleAccess`, which reads verified
+ * subscription records on the server. There is no client-side unlock flag, and
+ * no user can grant access to another account — only a payment verified by the
+ * provider (or the admin account, for testing) unlocks a module.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { ArrowRight, Briefcase, GraduationCap, Lock } from "lucide-react";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { getModuleAccess } from "@/lib/access.functions";
+import { useAuth } from "@/lib/auth-context";
+
+type Access = Awaited<ReturnType<typeof getModuleAccess>>;
+
+export function ModuleTiles() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [access, setAccess] = useState<Access | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const current = getFirebaseAuth().currentUser;
+      const idToken = current ? await current.getIdToken() : undefined;
+      setAccess(await getModuleAccess({ data: idToken ? { idToken } : {} }));
+    } catch {
+      setAccess(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load, user?.uid]);
+
+  const tiles = [
+    {
+      key: "business" as const,
+      title: "Business",
+      blurb: "AI assistants trained on your company knowledge, deployed to your channels.",
+      icon: Briefcase,
+      to: "/business" as const,
+      state: access?.business,
+    },
+    {
+      key: "education" as const,
+      title: "Education",
+      blurb: "BQ Sqwad Learning — AI teachers, lessons, quizzes and certificates.",
+      icon: GraduationCap,
+      to: "/learning" as const,
+      state: access?.education,
+    },
+  ];
+
+  return (
+    <div className="mx-auto grid w-full max-w-4xl gap-3 sm:grid-cols-2">
+      {tiles.map((tile) => {
+        const unlocked = tile.state?.unlocked === true;
+        return (
+          <button
+            key={tile.key}
+            type="button"
+            onClick={() => void navigate({ to: tile.to })}
+            className="group flex items-center gap-3 rounded-2xl border border-border/60 bg-card/50 p-4 text-left transition-colors hover:border-neon/50 hover:bg-neon/5"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-neon/30 bg-neon/10 text-neon">
+              <tile.icon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                {tile.title}
+                {unlocked ? (
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[10px] text-emerald-300">
+                    {tile.state?.label ?? "Active"}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border/60 px-2 py-0.5 text-[10px] text-muted-foreground">
+                    <Lock className="size-2.5" /> Locked
+                  </span>
+                )}
+              </span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                {tile.blurb}
+              </span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-neon" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
