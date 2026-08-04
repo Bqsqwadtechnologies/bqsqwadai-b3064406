@@ -3,6 +3,7 @@ import {
   Camera,
   CameraOff,
   Eye,
+  EyeOff,
   Loader2,
   MapPin,
   Mic,
@@ -80,6 +81,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const speakingRef = useRef(false); // true only while the AI voice is talking
   const pendingRef = useRef<string | null>(null); // interruption captured mid-answer
   const memoryRef = useRef<string[]>([]); // session memory of observed objects/events
+  // Speech is buffered so a full sentence is captured instead of the first fragment.
+  const finalBufRef = useRef("");
+  const submitTimerRef = useRef<number | null>(null);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -100,6 +104,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [perSecond, setPerSecond] = useState(1);
   const [maxMinutes, setMaxMinutes] = useState(30);
   const [micSupported, setMicSupported] = useState(true);
+  // While a session is live the overlay text/controls collapse away by default.
+  const [showChrome, setShowChrome] = useState(true);
 
   useEffect(() => setMicSupported(speechSupported()), []);
 
@@ -108,6 +114,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const stopRecognition = useCallback(() => {
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
+    if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
+    submitTimerRef.current = null;
+    finalBufRef.current = "";
     if (!recognition) return;
     recognition.onresult = null;
     recognition.onend = null;
@@ -229,20 +238,33 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (result.isFinal) final += result[0].transcript;
         else interim += result[0].transcript;
       }
-      if (!gateRef.current) setTranscript(interim.trim());
       const spoken = final.trim();
       // Barge-in: the user talking over the AI stops it immediately.
-      if (spoken && speakingRef.current) {
+      if ((spoken || interim.trim()) && speakingRef.current) {
         speakingRef.current = false;
         cancelSpeech();
-        pendingRef.current = spoken;
-        setTranscript("");
-        return;
       }
-      if (spoken && !gateRef.current && !busyRef.current) {
+      if (interim.trim()) setTranscript((finalBufRef.current + " " + interim).trim());
+      if (!spoken) return;
+
+      // Buffer every final fragment, then submit once the user pauses, so
+      // nothing spoken is skipped mid-sentence.
+      finalBufRef.current = `${finalBufRef.current} ${spoken}`.trim();
+      setTranscript(finalBufRef.current);
+      if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
+      submitTimerRef.current = window.setTimeout(() => {
+        submitTimerRef.current = null;
+        const text = finalBufRef.current.trim();
+        finalBufRef.current = "";
+        if (!text || !activeRef.current) return;
         setTranscript("");
-        void runTurn("ask", spoken);
-      }
+        if (busyRef.current) {
+          // Queue instead of dropping it while the AI is still answering.
+          pendingRef.current = `${pendingRef.current ? `${pendingRef.current} ` : ""}${text}`;
+          return;
+        }
+        void runTurnRef.current?.("ask", text);
+      }, 900);
     };
     recognition.onerror = (event: any) => {
       if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
@@ -253,8 +275,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     recognition.onend = () => {
       recognitionRef.current = null;
       // Auto-restart so the conversation keeps going until the user ends it.
-      if (activeRef.current && micOn && !gateRef.current) {
-        window.setTimeout(() => startRecognition(), 250);
+      if (activeRef.current && micOn) {
+        window.setTimeout(() => startRecognition(), 150);
       }
     };
     try {
@@ -277,7 +299,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
       busyRef.current = true;
       gateRef.current = true;
-      stopRecognition();
       setStatus("processing");
       setHeard(mode === "ask" ? text : MODES.find((m) => m.id === mode)?.label ?? "");
       setAnswer("");
@@ -341,6 +362,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
     },
     [question, withCamera, voiceOn, voiceId, micOn, startRecognition, stopRecognition],
+    // stopRecognition intentionally kept out of the flow: the mic stays live.
   );
 
   // Lets the finally block re-enter a fresh turn after an interruption.
@@ -389,6 +411,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setFacing(mode);
         setActive(true);
         activeRef.current = true;
+        // Go flat: hide every overlay so only the credit counter stays visible.
+        setShowChrome(false);
+        setTranscript("");
+        setHeard("");
+        setAnswer("");
         setStatus(micOn ? "listening" : "idle");
         startRecognition();
       } catch (error) {
@@ -411,6 +438,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     if (withCamera) await flushBilling(true);
     sessionRef.current = null;
     historyRef.current = [];
+    setShowChrome(true);
     stopEverything();
   }, [withCamera, flushBilling, stopEverything]);
 
@@ -429,6 +457,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
   /* ---------------- UI ---------------- */
 
+  // "Flat" mode: session live with every overlay hidden except the credit meter.
+  const flat = active && !showChrome;
+
   return (
     <div className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-black">
       {withCamera ? (
@@ -436,14 +467,19 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           ref={videoRef}
           playsInline
           muted
+          onClick={() => active && setShowChrome((v) => !v)}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${active ? "opacity-100" : "opacity-25"}`}
         />
       ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,hsl(var(--neon)/0.25),transparent_60%)]" />
+        <div
+          onClick={() => active && setShowChrome((v) => !v)}
+          className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,hsl(var(--neon)/0.25),transparent_60%)]"
+        />
       )}
 
       {/* top status bar */}
       <div className="relative z-10 flex flex-wrap items-center gap-2 p-3 sm:p-4">
+        {!flat && (
         <span className="flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
           <span
             className={`size-2 rounded-full ${active ? STATUS_COLOR[status] : "bg-muted-foreground"} ${status === "listening" || status === "speaking" ? "animate-pulse" : ""}`}
@@ -454,7 +490,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               : STATUS_LABEL[status]
             : "Not started"}
         </span>
-        {active && (
+        )}
+        {active && !flat && (
           <span className="rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
             {withCamera ? formatClock(elapsed) : "Live"}
           </span>
@@ -464,8 +501,18 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             {credits} credits · {spent} spent
           </span>
         )}
-        {active && micOn && (
-          <span className="ml-auto flex h-6 items-end gap-[3px] rounded-full border border-border/60 bg-background/70 px-3 backdrop-blur-md">
+        {active && (
+          <button
+            type="button"
+            onClick={() => setShowChrome((v) => !v)}
+            aria-label={flat ? "Show controls" : "Hide controls"}
+            className="ml-auto grid size-8 place-items-center rounded-full border border-border/60 bg-background/70 text-muted-foreground backdrop-blur-md"
+          >
+            {flat ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+          </button>
+        )}
+        {active && micOn && !flat && (
+          <span className="flex h-6 items-end gap-[3px] rounded-full border border-border/60 bg-background/70 px-3 backdrop-blur-md">
             {[0, 1, 2, 3, 4].map((i) => (
               <span
                 key={i}
@@ -479,12 +526,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
       {/* transcript / answer overlay */}
       <div className="relative z-10 mt-auto space-y-2 p-3 sm:p-4">
-        {(transcript || heard) && (
+        {!flat && (transcript || heard) && (
           <p className="mx-auto max-w-3xl rounded-2xl border border-border/50 bg-background/60 px-4 py-2 text-sm text-muted-foreground backdrop-blur-md">
             <span className="text-neon">You:</span> {transcript || heard}
           </p>
         )}
-        {(answer || status === "processing") && (
+        {!flat && (answer || status === "processing") && (
           <div className="mx-auto max-w-3xl rounded-2xl border border-neon/30 bg-background/75 px-4 py-3 text-sm leading-relaxed shadow-[0_0_40px_hsl(var(--neon)/0.15)] backdrop-blur-xl">
             {status === "processing" && !answer ? (
               <span className="flex items-center gap-2 text-muted-foreground">
@@ -511,7 +558,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         )}
 
         {/* controls */}
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/50 bg-background/70 p-2 backdrop-blur-xl">
+        <div
+          className={`mx-auto ${flat ? "hidden" : "flex"} max-w-3xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/50 bg-background/70 p-2 backdrop-blur-xl`}
+        >
           {active ? (
             <Button variant="silver" size="sm" onClick={() => void end()}>
               {withCamera ? <CameraOff className="mr-2 size-4" /> : <MicOff className="mr-2 size-4" />}
@@ -557,7 +606,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           )}
         </div>
 
-        {voiceOn && (
+        {voiceOn && !flat && (
           <div className="mx-auto w-full max-w-sm">
             <VoiceSelect
               value={voiceId}
@@ -571,7 +620,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           </div>
         )}
 
-        {withCamera && (
+        {withCamera && !flat && (
           <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
             {MODES.map(({ id, label, icon: Icon }) => (
               <Button
@@ -589,7 +638,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         )}
 
         <form
-          className="mx-auto flex max-w-3xl gap-2"
+          className={`mx-auto ${flat ? "hidden" : "flex"} max-w-3xl gap-2`}
           onSubmit={(event) => {
             event.preventDefault();
             if (!question.trim()) return;
@@ -610,7 +659,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           </Button>
         </form>
 
-        {withCamera && (
+        {withCamera && !flat && (
           <p className="mx-auto max-w-3xl text-center text-[11px] text-muted-foreground">
             Billed at {perSecond} credit{perSecond === 1 ? "" : "s"} per second while the camera runs.{" "}
             <Link to="/credits" className="text-neon underline">
