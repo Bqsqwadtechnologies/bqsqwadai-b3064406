@@ -69,13 +69,14 @@ export const getWorkspace = createServerFn({ method: "POST" })
     const catalog = await import("./business-catalog");
     // Tier features plus any advanced add-on the account has actually paid for,
     // so the UI shows exactly what the server-side gate will allow.
+    // "custom_voice" is a paid add-on rather than a tier differentiator, so it
+    // is checked alongside the differentiator list.
+    const gated: catalog.BusinessFeature[] = [...catalog.DIFFERENTIATORS, "custom_voice"];
     const features = user.isAdmin
-      ? [...new Set([...(catalog.TIER_FEATURES["business_premium"] ?? []), ...catalog.DIFFERENTIATORS])]
+      ? [...new Set([...(catalog.TIER_FEATURES["business_premium"] ?? []), ...gated])]
       : [
           ...(catalog.TIER_FEATURES[access.tierId ?? ""] ?? []),
-          ...catalog.DIFFERENTIATORS.filter((f) =>
-            catalog.featureUnlocked(access.tierId, f, access.addons),
-          ),
+          ...gated.filter((f) => catalog.featureUnlocked(access.tierId, f, access.addons)),
         ].filter((f, i, arr) => arr.indexOf(f) === i);
 
     return {
@@ -994,4 +995,58 @@ export const quickDeploy = createServerFn({ method: "POST" })
       publicKey: assistant.publicKey,
       channels: await workspace.listChannels(user.uid),
     };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* §5 Custom brand voices                                                      */
+/* -------------------------------------------------------------------------- */
+
+export const listBrandVoices = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const { user } = await ctx(data.idToken, "/business/voices");
+    const voices = await import("./business-voice.server");
+    return { voices: await voices.listCustomVoices(user.uid) };
+  });
+
+export const createBrandVoice = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        name: z.string().trim().min(2).max(60),
+        language: z.string().trim().min(2).max(10).default("en"),
+        consentConfirmed: z.literal(true),
+        consentName: z.string().trim().min(2).max(120),
+        sampleBase64: z.string().min(100),
+        sampleMime: z.string().trim().max(60).default("audio/mpeg"),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/voices");
+    await workspace.requireFeature(user, access, "custom_voice", "/business/voices", ip);
+    const voices = await import("./business-voice.server");
+    const voice = await voices.createCustomVoice({
+      ownerUid: user.uid,
+      ownerEmail: user.email ?? null,
+      name: data.name,
+      language: data.language,
+      consentConfirmed: data.consentConfirmed,
+      consentName: data.consentName,
+      sampleBase64: data.sampleBase64,
+      sampleMime: data.sampleMime,
+    });
+    return { voice, voices: await voices.listCustomVoices(user.uid) };
+  });
+
+export const removeBrandVoice = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user } = await ctx(data.idToken, "/business/voices");
+    const voices = await import("./business-voice.server");
+    await voices.deleteCustomVoice(user.uid, data.id);
+    return { voices: await voices.listCustomVoices(user.uid) };
   });
