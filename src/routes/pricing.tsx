@@ -8,6 +8,7 @@ import {
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { PricingGrid } from "@/components/sections/PricingGrid";
+import { PremiumPlansGrid } from "@/components/sections/PremiumPlansGrid";
 import { faqs } from "@/lib/site-data";
 
 export const Route = createFileRoute("/pricing")({
@@ -35,6 +36,12 @@ function Pricing() {
       />
       <Section>
         <PricingGrid />
+      </Section>
+      <Section
+        title="Business & Educational subscriptions"
+        className="pt-0"
+      >
+        <PremiumPlansGrid />
       </Section>
       <Section title="Questions about plans" className="pt-0">
         <Accordion type="single" collapsible className="mx-auto max-w-3xl">
