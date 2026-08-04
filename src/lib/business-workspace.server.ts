@@ -145,6 +145,17 @@ export type Assistant = {
   messagesUsed: number;
   createdAt: string;
   updatedAt: string;
+  /** Advanced: pre-trained vertical module. */
+  industry: string;
+  /** Advanced: enforced compliance mode id. */
+  complianceMode: string;
+  /** Advanced: A/B test a second response style on live traffic. */
+  abEnabled: boolean;
+  abSplit: number;
+  personaB: string;
+  greetingB: string;
+  /** Advanced: confidence below this hands the conversation to a human (0-1). */
+  handoffThreshold: number;
 };
 
 function mapAssistant(row: Row): Assistant {
@@ -162,6 +173,13 @@ function mapAssistant(row: Row): Assistant {
     messagesUsed: num(row.messagesUsed),
     createdAt: str(row.createdAt),
     updatedAt: str(row.updatedAt),
+    industry: str(row.industry, "generic"),
+    complianceMode: str(row.complianceMode, "none"),
+    abEnabled: row.abEnabled === true,
+    abSplit: num(row.abSplit, 50),
+    personaB: str(row.personaB),
+    greetingB: str(row.greetingB),
+    handoffThreshold: num(row.handoffThreshold, 0.35),
   };
 }
 
@@ -181,6 +199,13 @@ export async function saveAssistant(
     language: string;
     allowedDomains: string[];
     enabled: boolean;
+    industry?: string;
+    complianceMode?: string;
+    abEnabled?: boolean;
+    abSplit?: number;
+    personaB?: string;
+    greetingB?: string;
+    handoffThreshold?: number;
   },
   user: { uid: string; email: string | null; isAdmin?: boolean },
 ): Promise<Assistant> {
@@ -189,9 +214,11 @@ export async function saveAssistant(
   let publicKey = "";
   let createdAt = now;
   let messagesUsed = 0;
+  let previous: Row | null = null;
 
   if (id) {
     const existing = await requireOwned("businessAssistants", id, user);
+    previous = existing;
     publicKey = str(existing.publicKey) || `bqa_${newId().replace(/-/g, "")}`;
     createdAt = str(existing.createdAt, now);
     messagesUsed = num(existing.messagesUsed);
@@ -199,6 +226,7 @@ export async function saveAssistant(
     id = newId();
     publicKey = `bqa_${newId().replace(/-/g, "")}`;
   }
+  const keep = <T>(value: T | undefined, fallback: T): T => (value === undefined ? fallback : value);
 
   const record: Record<string, unknown> = {
     ownerUid,
@@ -213,6 +241,13 @@ export async function saveAssistant(
     messagesUsed,
     createdAt,
     updatedAt: now,
+    industry: keep(input.industry, str(previous?.industry, "generic")),
+    complianceMode: keep(input.complianceMode, str(previous?.complianceMode, "none")),
+    abEnabled: keep(input.abEnabled, previous?.abEnabled === true),
+    abSplit: keep(input.abSplit, num(previous?.abSplit, 50)),
+    personaB: keep(input.personaB, str(previous?.personaB)),
+    greetingB: keep(input.greetingB, str(previous?.greetingB)),
+    handoffThreshold: keep(input.handoffThreshold, num(previous?.handoffThreshold, 0.35)),
   };
   await adminSetDoc(`businessAssistants/${id}`, record as never);
   return mapAssistant({ ...record, id });
