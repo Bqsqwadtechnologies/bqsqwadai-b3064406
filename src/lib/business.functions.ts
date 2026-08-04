@@ -96,6 +96,16 @@ export const startBusinessTrial = createServerFn({ method: "POST" })
     return { access: await business.getAccess(user.uid) };
   });
 
+async function detectBusinessCurrency(): Promise<string | null> {
+  try {
+    const { callerCountry } = await import("./learning-guard.server");
+    const { currencyForCountry } = await import("./currency");
+    return currencyForCountry(await callerCountry());
+  } catch {
+    return null;
+  }
+}
+
 function safeOrigin(origin: string): string {
   try {
     const url = new URL(origin);
@@ -143,7 +153,11 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQB-${Date.now().toString(36).toUpperCase()}`;
 
-    const settlement = paystack.settlementAmount(amount, pricing.currency, data.currency ?? null);
+    const settlement = paystack.settlementAmount(
+      amount,
+      pricing.currency,
+      data.currency ?? (await detectBusinessCurrency()),
+    );
 
     await credits.recordPurchase(
       {
@@ -355,7 +369,11 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = `BQA-${Date.now().toString(36).toUpperCase()}`;
 
-    const settlement = paystack.settlementAmount(amount, pricing.currency, data.currency ?? null);
+    const settlement = paystack.settlementAmount(
+      amount,
+      pricing.currency,
+      data.currency ?? (await detectBusinessCurrency()),
+    );
 
     await credits.recordPurchase(
       {

@@ -6,6 +6,17 @@ async function requireUser(idToken: string) {
   return admin.verifyIdToken(idToken);
 }
 
+/** Falls back to the currency that suits the caller's country. */
+async function detectCurrency(): Promise<string | null> {
+  try {
+    const { callerCountry } = await import("./learning-guard.server");
+    const { currencyForCountry } = await import("./currency");
+    return currencyForCountry(await callerCountry());
+  } catch {
+    return null;
+  }
+}
+
 function safeOrigin(origin: string): string {
   try {
     const url = new URL(origin);
@@ -115,7 +126,8 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = receiptNumber();
 
-    const settlement = paystack.settlementAmount(price, pricing.currency, data.currency ?? null);
+    const preferred = data.currency ?? (await detectCurrency());
+    const settlement = paystack.settlementAmount(price, pricing.currency, preferred);
 
     await credits.recordPurchase(
       {

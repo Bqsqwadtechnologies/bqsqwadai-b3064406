@@ -117,8 +117,10 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     }
 
     const chargeAmount = data.trial ? billing.VERIFICATION_AMOUNT : amount;
-    const settlement = paystack.settlementAmount(chargeAmount, plan.currency, data.currency ?? null);
-    const settledPlan = paystack.settlementAmount(amount, plan.currency, data.currency ?? null);
+    const { currencyForCountry } = await import("./currency");
+    const preferred = data.currency ?? currencyForCountry(country);
+    const settlement = paystack.settlementAmount(chargeAmount, plan.currency, preferred);
+    const settledPlan = paystack.settlementAmount(amount, plan.currency, preferred);
     const reference = `PB${Date.now().toString(36).toUpperCase()}${Math.random()
       .toString(36)
       .slice(2, 8)
