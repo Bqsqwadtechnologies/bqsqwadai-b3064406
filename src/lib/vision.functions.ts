@@ -10,7 +10,7 @@ const frameInput = z.object({
     .startsWith("data:image/")
     .max(8_000_000, "Frame is too large. Try again."),
   question: z.string().trim().max(500).optional(),
-  mode: z.enum(["describe", "read", "identify", "navigate", "ask"]).default("describe"),
+  mode: z.enum(["describe", "watch", "read", "identify", "navigate", "ask"]).default("describe"),
   /** Rolling session memory of objects/events already observed by the camera. */
   memory: z.array(z.string().max(400)).max(40).optional(),
 });
@@ -18,12 +18,14 @@ const frameInput = z.object({
 const PROMPTS: Record<string, string> = {
   describe:
     "Describe what you can see right now in 2-3 short, warm sentences. Mention people, objects and the setting.",
+  watch:
+    "The camera just moved to something new. In ONE short spoken sentence (max 18 words), say only what is in the CENTRE of the view right now. Never mention anything you described before and never mention objects that are no longer visible.",
   read: "Read out any text visible in this image, exactly as written. If there is no text, say so.",
   identify:
     "Identify the main object or subject in this image and give 2-3 useful facts about it, briefly.",
   navigate:
     "Act as a walking guide. Describe the path ahead, any obstacles, steps, doors or hazards, and give one short safety tip.",
-  ask: "Answer the user's question about this image, briefly and helpfully.",
+  ask: "Answer the user naturally and conversationally, like a friend on a video call. If the question is not about the view (for example \"how are you?\"), just answer it normally and do NOT describe the scene. Only mention what the camera sees when the question is about it.",
 };
 
 export const analyzeCameraFrame = createServerFn({ method: "POST" })
@@ -75,7 +77,7 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
     try {
       const response = await generateText({
         model: gateway(VISION_MODEL),
-        system: `${BQ_SYSTEM_PROMPT}\n\nYou are currently seeing through the user's live camera. Keep answers short and spoken-friendly (under 70 words) because they may be read aloud.${memoryBlock}\n\nAfter your answer, add one final line starting with "MEMO:" that records, in under 20 words, the key objects you can see and where they are. The user never sees that line.`,
+        system: `${BQ_SYSTEM_PROMPT}\n\nYou are currently seeing through the user's live camera in real time. Keep answers short and spoken-friendly (under 60 words) because they are read aloud.\n\nRules: the CURRENT frame always wins over anything you saw earlier. Never keep talking about an object that is no longer in view. Never start a reply with "Describe". Answer normal conversational questions naturally without describing the scene unless asked.${memoryBlock}\n\nAfter your answer, add one final line starting with "MEMO:" that records, in under 20 words, the key objects you can see and where they are. The user never sees that line.`,
         messages: [
           {
             role: "user",
