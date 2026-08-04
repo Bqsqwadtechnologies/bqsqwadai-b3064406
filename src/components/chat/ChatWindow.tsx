@@ -165,6 +165,8 @@ export function ChatWindow() {
   const dictTimerRef = useRef<number | null>(null);
   const dictBaseRef = useRef("");
   const dictSpokeRef = useRef(false);
+  /** Index of the next unseen result — stops browsers re-appending finals. */
+  const dictNextIndexRef = useRef(0);
   const submitRef = useRef<((text: string) => void) | null>(null);
 
   useEffect(() => {
