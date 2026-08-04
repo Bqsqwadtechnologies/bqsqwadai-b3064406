@@ -356,7 +356,7 @@ export type PurchaseRecord = {
   id: string;
   uid: string;
   email: string;
-  kind: "package" | "subscription" | "business";
+  kind: "package" | "subscription" | "business" | "business_addon";
   planId: string;
   planName: string;
   credits: number;
@@ -376,6 +376,8 @@ export type PurchaseRecord = {
   /** Business Plan orders only. */
   businessCycle?: "monthly" | "yearly";
   companyName?: string;
+  /** Business add-on orders only: how many units were bought. */
+  addonQuantity?: number;
 };
 
 export async function recordPurchase(
@@ -419,7 +421,17 @@ export async function fulfilPurchase(
   });
 
   try {
-    if (purchase.kind === "business") {
+    if (purchase.kind === "business_addon") {
+      const business = await import("@/lib/business.server");
+      await business.activateAddon({
+        uid: purchase.uid,
+        email: purchase.email,
+        addonId: purchase.planId,
+        quantity: purchase.addonQuantity ?? 1,
+        cycle: purchase.businessCycle ?? "monthly",
+        reference: purchase.reference ?? purchase.receiptNo,
+      });
+    } else if (purchase.kind === "business") {
       const business = await import("@/lib/business.server");
       const pricing = await business.getBusinessPricing();
       const tier = pricing.tiers.find((t) => t.id === purchase.planId);
@@ -552,6 +564,7 @@ export async function listPurchases(uid?: string, limit = 300): Promise<Purchase
       fulfilledAt: r.fulfilledAt ? String(r.fulfilledAt) : undefined,
       period: r.period ? (String(r.period) as SubscriptionPeriod) : undefined,
       autoRenew: r.autoRenew === true,
+      addonQuantity: r.addonQuantity ? Number(r.addonQuantity) : undefined,
       businessCycle: r.businessCycle
         ? (String(r.businessCycle) as "monthly" | "yearly")
         : undefined,
