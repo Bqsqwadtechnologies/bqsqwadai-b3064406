@@ -244,10 +244,33 @@ export async function getAssistantByKey(publicKey: string): Promise<Assistant | 
 }
 
 export async function bumpAssistantUsage(id: string, used: number): Promise<void> {
+  /* eslint-disable-next-line no-empty-function */
   await adminSetDoc(`businessAssistants/${id}`, {
     messagesUsed: used + 1,
     updatedAt: new Date().toISOString(),
   } as never);
+}
+
+/** Channel entry point: resolves an assistant by document id. */
+export async function getAssistantById(id: string): Promise<Assistant | null> {
+  const doc = await adminGetDoc(`businessAssistants/${id}`);
+  return doc ? mapAssistant({ ...doc, id }) : null;
+}
+
+/** Finds the channel whose Meta verify token matches (webhook verification). */
+export async function findChannelByVerifyToken(token: string): Promise<Row | null> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "businessChannels" }],
+    where: {
+      fieldFilter: {
+        field: { fieldPath: "verifyToken" },
+        op: "EQUAL",
+        value: { stringValue: token },
+      },
+    },
+    limit: 1,
+  } as never);
+  return rows[0] ?? null;
 }
 
 /* -------------------------------------------------------------------------- */
