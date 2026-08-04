@@ -116,6 +116,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   // Speech is buffered so a full sentence is captured instead of the first fragment.
   const finalBufRef = useRef("");
   const submitTimerRef = useRef<number | null>(null);
+  // Continuous narration: the assistant keeps talking on its own until the
+  // user tells it to stop.
+  const continuousRef = useRef(true);
+  const autoTimerRef = useRef<number | null>(null);
+  const lastAutoRef = useRef(0);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -136,6 +141,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [perSecond, setPerSecond] = useState(1);
   const [maxMinutes, setMaxMinutes] = useState(30);
   const [micSupported, setMicSupported] = useState(true);
+  const [continuous, setContinuous] = useState(true);
   // While a session is live the overlay text/controls collapse away by default.
   const [showChrome, setShowChrome] = useState(true);
 
@@ -160,9 +166,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     }
   }, []);
 
+  const clearAutoTimer = useCallback(() => {
+    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+    autoTimerRef.current = null;
+  }, []);
+
   const stopEverything = useCallback(() => {
     activeRef.current = false;
     stopRecognition();
+    clearAutoTimer();
     cancelSpeech();
     meterStopRef.current?.();
     meterStopRef.current = null;
@@ -173,7 +185,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     setStatus("idle");
     setLevel(0);
     setTranscript("");
-  }, [stopRecognition]);
+  }, [stopRecognition, clearAutoTimer]);
 
   useEffect(() => () => stopEverything(), [stopEverything]);
 
