@@ -12,6 +12,8 @@ import {
   ADDON_GROUP_LABEL,
   ANNUAL_BENEFITS,
   BUSINESS_AUDIENCES,
+  FEATURE_LABEL,
+  TIER_FEATURES,
   limitLabel,
   tierPrice,
   trialDaysFor,
@@ -20,7 +22,23 @@ import {
   type AddonGroup,
   type BillingCycle,
   type BusinessPricingConfig,
+  type BusinessFeature,
 } from "@/lib/business-catalog";
+
+/** Capabilities that set BQ Sqwad AI apart — all live, all gated per tier. */
+const DIFFERENTIATORS: BusinessFeature[] = [
+  "multimodal",
+  "unified_memory",
+  "resolution_dashboard",
+  "ab_testing",
+  "human_handoff",
+  "proactive",
+  "industry_modules",
+  "compliance",
+  "audit_explain",
+  "forecasting",
+  "quick_deploy",
+];
 
 type Props = {
   pricing: BusinessPricingConfig;
