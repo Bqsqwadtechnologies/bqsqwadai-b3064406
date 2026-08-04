@@ -142,10 +142,16 @@ export const Route = createFileRoute("/api/chat")({
             }
           },
           onError: (error) => {
-            const message =
+            const raw =
               error instanceof Error
                 ? error.message
                 : "The AI could not respond. Please try again.";
+            const lower = raw.toLowerCase();
+            const message = lower.includes("429")
+              ? "Gemini is rate limited or out of quota right now. Please try again in a moment."
+              : lower.includes("401") || lower.includes("403") || lower.includes("api key")
+                ? "The Gemini API key was rejected. Please check the key in your settings."
+                : raw;
             void import("@/lib/analytics.server").then(({ logError }) =>
               logError({ uid, source: "api/chat:stream", message }),
             );
