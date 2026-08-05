@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Coins, Loader2, Receipt, Save, Video, Camera, Tag, RefreshCw, Music, ImageIcon, Sparkles } from "lucide-react";
+import {
+  Coins,
+  Loader2,
+  Receipt,
+  Save,
+  Video,
+  Camera,
+  Tag,
+  RefreshCw,
+  Music,
+  ImageIcon,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -216,8 +228,8 @@ export function AdminCredits() {
         <div className="panel p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
-              Credits per second (per operation for AI Image Editing) charged at each output
-              quality level. Higher quality costs more credits.
+              Credits per second (per operation for AI Image Editing) charged at each output quality
+              level. Higher quality costs more credits.
             </p>
             <Button
               size="sm"
@@ -323,7 +335,9 @@ export function AdminCredits() {
                 value={String(pricing.maxVideoSeconds)}
                 inputMode="numeric"
                 className="mt-1 h-8 w-28"
-                onChange={(e) => update({ maxVideoSeconds: Math.max(1, Number(e.target.value) || 1) })}
+                onChange={(e) =>
+                  update({ maxVideoSeconds: Math.max(1, Number(e.target.value) || 1) })
+                }
               />
             </label>
           </div>
@@ -385,7 +399,9 @@ export function AdminCredits() {
                 <NumField
                   label="File uploads"
                   value={pricing.dailyLimits.fileUploads}
-                  onChange={(v) => update({ dailyLimits: { ...pricing.dailyLimits, fileUploads: v } })}
+                  onChange={(v) =>
+                    update({ dailyLimits: { ...pricing.dailyLimits, fileUploads: v } })
+                  }
                 />
                 <NumField
                   label="Image analysis"
@@ -576,7 +592,10 @@ export function AdminCredits() {
                     className="h-8 w-24"
                     onChange={(e) => {
                       const subscriptions = [...pricing.subscriptions];
-                      subscriptions[index] = { ...s, price: Math.max(0, Number(e.target.value) || 0) };
+                      subscriptions[index] = {
+                        ...s,
+                        price: Math.max(0, Number(e.target.value) || 0),
+                      };
                       update({ subscriptions });
                     }}
                   />
@@ -684,7 +703,11 @@ export function AdminCredits() {
 
         <div className="mt-4 flex gap-2">
           <Button variant="hero" onClick={() => void save()} disabled={saving}>
-            {saving ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Save className="mr-2 size-4" />}
+            {saving ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 size-4" />
+            )}
             Save pricing
           </Button>
           <Button variant="silver" onClick={() => void load()}>
@@ -718,16 +741,28 @@ export function AdminCredits() {
                     <span className="text-xs text-muted-foreground">{p.status}</span>
                     {p.status === "pending" && (
                       <>
-                        <Button size="sm" variant="hero" onClick={() => void managePurchase(p.id, "complete")}>
+                        <Button
+                          size="sm"
+                          variant="hero"
+                          onClick={() => void managePurchase(p.id, "complete")}
+                        >
                           Approve
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => void managePurchase(p.id, "fail")}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void managePurchase(p.id, "fail")}
+                        >
                           Reject
                         </Button>
                       </>
                     )}
                     {p.status === "completed" && (
-                      <Button size="sm" variant="ghost" onClick={() => void managePurchase(p.id, "refund")}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void managePurchase(p.id, "refund")}
+                      >
                         Refund
                       </Button>
                     )}
@@ -799,7 +834,10 @@ function QualityRateRow({
               onChange={(e) => {
                 const raw = e.target.value;
                 const num = Number(raw);
-                const value = raw.trim() === "" || !Number.isFinite(num) || num <= 0 ? defaults[level] : Math.min(1000, num);
+                const value =
+                  raw.trim() === "" || !Number.isFinite(num) || num <= 0
+                    ? defaults[level]
+                    : Math.min(1000, num);
                 onChange({ ...rates, [level]: value });
               }}
             />

@@ -103,9 +103,7 @@ function isAdminProfile(profile: UserDoc | null): boolean {
   if (!profile) return false;
   const email = typeof profile.email === "string" ? profile.email.toLowerCase() : "";
   return (
-    profile.isAdmin === true ||
-    profile.role === "admin" ||
-    email === ADMIN_EMAIL.toLowerCase()
+    profile.isAdmin === true || profile.role === "admin" || email === ADMIN_EMAIL.toLowerCase()
   );
 }
 
@@ -367,9 +365,7 @@ export async function listUserTransactions(uid: string, limit = 100): Promise<Le
     },
     limit,
   });
-  return rows
-    .map(mapLedger)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return rows.map(mapLedger).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function listAllTransactions(limit = 500): Promise<LedgerEntry[]> {
@@ -557,7 +553,10 @@ export async function fulfilPurchase(
   return { ok: true, alreadyFulfilled: false, purchase: { ...purchase, status: "completed" } };
 }
 
-export async function setPurchaseStatus(id: string, status: PurchaseRecord["status"]): Promise<void> {
+export async function setPurchaseStatus(
+  id: string,
+  status: PurchaseRecord["status"],
+): Promise<void> {
   await adminSetDoc(`purchases/${id}`, { status, updatedAt: new Date().toISOString() });
   if (status === "completed") {
     const purchase = await getPurchase(id);

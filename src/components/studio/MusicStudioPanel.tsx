@@ -8,7 +8,13 @@ import { useCredits } from "@/lib/credits-context";
 import { generateStudioMusic, getStudioQualityPricing } from "@/lib/studio.functions";
 import { musicRate, timedCost, QUALITY_LABEL, type QualityLevel } from "@/lib/quality-pricing";
 import type { QualityPricing } from "@/lib/quality-pricing";
-import { AttachBar, errorMessage, idToken, type Attachment, type Generation } from "@/components/studio/studio-shared";
+import {
+  AttachBar,
+  errorMessage,
+  idToken,
+  type Attachment,
+  type Generation,
+} from "@/components/studio/studio-shared";
 import { StudioConfirmDialog } from "@/components/studio/StudioConfirmDialog";
 
 type Mode = "song" | "background" | "instrumental" | "sfx";
@@ -129,7 +135,9 @@ export function MusicStudioPanel({ onGenerated }: { onGenerated: (record: Genera
               type="button"
               onClick={() => setQuality(q)}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
-                quality === q ? "border-neon/60 bg-neon/10" : "border-border/60 hover:border-neon/40"
+                quality === q
+                  ? "border-neon/60 bg-neon/10"
+                  : "border-border/60 hover:border-neon/40"
               }`}
             >
               {QUALITY_LABEL[q]}
@@ -153,7 +161,11 @@ export function MusicStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       />
 
       <Button disabled={busy || !canSubmit} onClick={openConfirm}>
-        {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Music className="mr-2 size-4" />}
+        {busy ? (
+          <Loader2 className="mr-2 size-4 animate-spin" />
+        ) : (
+          <Music className="mr-2 size-4" />
+        )}
         Generate music
       </Button>
 

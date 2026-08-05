@@ -35,9 +35,7 @@ export function AppMenu() {
           <DropdownMenuLabel>BQ Sqwad AI</DropdownMenuLabel>
           {user && (
             <>
-              <DropdownMenuItem onSelect={() => setVoiceOpen(true)}>
-                AI voice type
-              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setVoiceOpen(true)}>AI voice type</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
                 Password &amp; security
               </DropdownMenuItem>

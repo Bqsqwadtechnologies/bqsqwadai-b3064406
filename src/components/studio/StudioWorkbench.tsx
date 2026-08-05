@@ -89,7 +89,12 @@ const ACCEPT: Record<ToolId, { accept: string; hint: string }> = {
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: typeof ImageIcon; blurb: string }> = [
   { id: "image", label: "Image", icon: ImageIcon, blurb: "Text to image in Standard, HD or 4K" },
-  { id: "image-edit", label: "Edit Photo", icon: Wand2, blurb: "Remove/replace backgrounds, enhance, edit objects" },
+  {
+    id: "image-edit",
+    label: "Edit Photo",
+    icon: Wand2,
+    blurb: "Remove/replace backgrounds, enhance, edit objects",
+  },
   { id: "video", label: "Video", icon: Film, blurb: "Short AI video clips in HD or 4K" },
   { id: "music", label: "Music", icon: Music, blurb: "Original instrumental tracks" },
   { id: "pdf", label: "PDF", icon: FileText, blurb: "Documents from a brief or template" },
@@ -331,7 +336,9 @@ export function StudioWorkbench() {
 
   const loadHistory = useCallback(async () => {
     try {
-      const rows = (await listMyGenerations({ data: { idToken: await idToken() } })) as Generation[];
+      const rows = (await listMyGenerations({
+        data: { idToken: await idToken() },
+      })) as Generation[];
       setHistory(rows);
     } catch {
       /* history is best-effort */
@@ -339,7 +346,9 @@ export function StudioWorkbench() {
   }, []);
 
   useEffect(() => {
-    void getStudioPrices().then((p) => setPrices(p as Record<string, number>)).catch(() => {});
+    void getStudioPrices()
+      .then((p) => setPrices(p as Record<string, number>))
+      .catch(() => {});
     void loadHistory();
     return () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -455,15 +464,17 @@ export function StudioWorkbench() {
             <Button
               disabled={busy || imagePrompt.trim().length < 3}
               onClick={() =>
-                void run("Generating your image…", async () =>
-                  (await generateStudioImage({
-                    data: {
-                      idToken: await idToken(),
-                      prompt: imagePrompt,
-                      quality: imageQuality,
-                      attachments: payloadFiles,
-                    },
-                  })) as Generation,
+                void run(
+                  "Generating your image…",
+                  async () =>
+                    (await generateStudioImage({
+                      data: {
+                        idToken: await idToken(),
+                        prompt: imagePrompt,
+                        quality: imageQuality,
+                        attachments: payloadFiles,
+                      },
+                    })) as Generation,
                 )
               }
             >
@@ -473,17 +484,11 @@ export function StudioWorkbench() {
           </div>
         )}
 
-        {tool === "image-edit" && (
-          <ImageEditPanel onGenerated={(record) => void finish(record)} />
-        )}
+        {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
 
-        {tool === "video" && (
-          <VideoStudioPanel onGenerated={(record) => void finish(record)} />
-        )}
+        {tool === "video" && <VideoStudioPanel onGenerated={(record) => void finish(record)} />}
 
-        {tool === "music" && (
-          <MusicStudioPanel onGenerated={(record) => void finish(record)} />
-        )}
+        {tool === "music" && <MusicStudioPanel onGenerated={(record) => void finish(record)} />}
 
         {tool === "pdf" && (
           <div className="space-y-4">
@@ -534,17 +539,19 @@ export function StudioWorkbench() {
               <Button
                 disabled={busy || pdfTitle.trim().length < 2}
                 onClick={() =>
-                  void run("Building your PDF…", async () =>
-                    (await generateStudioPdf({
-                      data: {
-                        idToken: await idToken(),
-                        title: pdfTitle,
-                        content: pdfContent,
-                        template: pdfTemplate as "custom",
-                        expand: pdfExpand,
-                        attachments: payloadFiles,
-                      },
-                    })) as Generation,
+                  void run(
+                    "Building your PDF…",
+                    async () =>
+                      (await generateStudioPdf({
+                        data: {
+                          idToken: await idToken(),
+                          title: pdfTitle,
+                          content: pdfContent,
+                          template: pdfTemplate as "custom",
+                          expand: pdfExpand,
+                          attachments: payloadFiles,
+                        },
+                      })) as Generation,
                   )
                 }
               >
@@ -657,15 +664,17 @@ export function StudioWorkbench() {
               <Button
                 disabled={busy || resume.fullName.trim().length < 2}
                 onClick={() =>
-                  void run("Building your resume…", async () =>
-                    (await generateStudioResume({
-                      data: {
-                        idToken: await idToken(),
-                        ...resume,
-                        polish: resumePolish,
-                        attachments: payloadFiles,
-                      },
-                    })) as Generation,
+                  void run(
+                    "Building your resume…",
+                    async () =>
+                      (await generateStudioResume({
+                        data: {
+                          idToken: await idToken(),
+                          ...resume,
+                          polish: resumePolish,
+                          attachments: payloadFiles,
+                        },
+                      })) as Generation,
                   )
                 }
               >
@@ -724,17 +733,19 @@ export function StudioWorkbench() {
               <Button
                 disabled={busy || docTitle.trim().length < 2}
                 onClick={() =>
-                  void run("Generating your file…", async () =>
-                    (await generateStudioDocument({
-                      data: {
-                        idToken: await idToken(),
-                        title: docTitle,
-                        content: docContent,
-                        format: docFormat as "pdf",
-                        expand: docExpand,
-                        attachments: payloadFiles,
-                      },
-                    })) as Generation,
+                  void run(
+                    "Generating your file…",
+                    async () =>
+                      (await generateStudioDocument({
+                        data: {
+                          idToken: await idToken(),
+                          title: docTitle,
+                          content: docContent,
+                          format: docFormat as "pdf",
+                          expand: docExpand,
+                          attachments: payloadFiles,
+                        },
+                      })) as Generation,
                   )
                 }
               >

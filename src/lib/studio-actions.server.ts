@@ -33,12 +33,18 @@ import {
 
 const TEMPLATE_BRIEF: Record<string, string> = {
   custom: "Write the document exactly as the user describes.",
-  report: "Structure it as a professional report: executive summary, findings, analysis, recommendations, conclusion.",
-  letter: "Structure it as a formal letter with date placeholder, recipient block, body paragraphs and sign-off.",
-  proposal: "Structure it as a business proposal: overview, problem, proposed solution, deliverables, timeline, pricing, next steps.",
-  invoice: "Structure it as an invoice: parties, invoice number and date, itemised lines with amounts, subtotal, tax, total, payment terms.",
-  "study-notes": "Structure it as revision notes: key concepts, clear explanations, worked examples and a short summary quiz.",
-  certificate: "Structure it as a formal certificate of completion with recipient, achievement, date and signature lines.",
+  report:
+    "Structure it as a professional report: executive summary, findings, analysis, recommendations, conclusion.",
+  letter:
+    "Structure it as a formal letter with date placeholder, recipient block, body paragraphs and sign-off.",
+  proposal:
+    "Structure it as a business proposal: overview, problem, proposed solution, deliverables, timeline, pricing, next steps.",
+  invoice:
+    "Structure it as an invoice: parties, invoice number and date, itemised lines with amounts, subtotal, tax, total, payment terms.",
+  "study-notes":
+    "Structure it as revision notes: key concepts, clear explanations, worked examples and a short summary quiz.",
+  certificate:
+    "Structure it as a formal certificate of completion with recipient, achievement, date and signature lines.",
 };
 
 const DOC_SYSTEM =
@@ -120,7 +126,11 @@ export async function runVideoStart(input: {
 export async function runVideoCheck(input: {
   idToken: string;
   jobId: string;
-}): Promise<{ status: "pending" } | { status: "failed"; message: string } | { status: "ready"; record: GenerationRecord }> {
+}): Promise<
+  | { status: "pending" }
+  | { status: "failed"; message: string }
+  | { status: "ready"; record: GenerationRecord }
+> {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
@@ -387,7 +397,15 @@ export async function runPrices(): Promise<Record<string, number>> {
 /* -------------------------------------------------------------------------- */
 
 import { getPricing, refundCredits, spendCredits } from "@/lib/credits.server";
-import { imageEditCost, musicRate, videoEditRate, videoGenRate, timedCost, QUALITY_LABEL, type QualityLevel } from "@/lib/quality-pricing";
+import {
+  imageEditCost,
+  musicRate,
+  videoEditRate,
+  videoGenRate,
+  timedCost,
+  QUALITY_LABEL,
+  type QualityLevel,
+} from "@/lib/quality-pricing";
 import {
   editImageBytes,
   generateMusicBytes,
@@ -472,7 +490,11 @@ export async function runVideoGenerate(input: {
   });
   try {
     const reference = imageAttachments(input.attachments ?? [])[0];
-    const operation = await startVeoOperation(input.prompt, veoResolution(input.quality), reference);
+    const operation = await startVeoOperation(
+      input.prompt,
+      veoResolution(input.quality),
+      reference,
+    );
     const jobId = newId();
     await saveVideoJob(uid, {
       id: jobId,
@@ -525,7 +547,11 @@ export async function runVideoEditStart(input: {
     await saveVideoJob(uid, {
       id: jobId,
       operation,
-      title: `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(0, 120),
+      title:
+        `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
+          0,
+          120,
+        ),
       quality: input.quality,
       credits,
       seconds: input.seconds,

@@ -95,7 +95,10 @@ export function DictationBar({
           <span
             key={i}
             className="w-0.5 rounded-full bg-current transition-all"
-            style={{ height: i < activeBars ? `${6 + i * 2}px` : "3px", opacity: i < activeBars ? 1 : 0.35 }}
+            style={{
+              height: i < activeBars ? `${6 + i * 2}px` : "3px",
+              opacity: i < activeBars ? 1 : 0.35,
+            }}
           />
         ))}
       </span>

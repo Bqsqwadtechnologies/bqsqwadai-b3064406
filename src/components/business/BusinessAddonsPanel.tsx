@@ -93,8 +93,8 @@ export function BusinessAddonsPanel({ onChanged }: { onChanged?: () => void }) {
         <div>
           <h3 className="text-sm font-semibold">Advanced add-ons</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Bundled free on higher tiers, available per feature on lower ones. Nothing unlocks
-            until a payment is verified on our servers.
+            Bundled free on higher tiers, available per feature on lower ones. Nothing unlocks until
+            a payment is verified on our servers.
           </p>
         </div>
         <div className="text-right">

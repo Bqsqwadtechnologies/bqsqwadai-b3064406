@@ -20,12 +20,7 @@
  *  learningCerts/{code}           issued certificates (publicly verifiable)
  *  learningClasses/{id}           classrooms for the School & Tutor plan
  */
-import {
-  adminDeleteDoc,
-  adminGetDoc,
-  adminQuery,
-  adminSetDoc,
-} from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
 import { decryptText, encryptText, newId } from "@/lib/business.server";
 import {
   ageBandFor,
@@ -104,7 +99,8 @@ async function decodeLearner(row: LearnerRow): Promise<Learner> {
     displayName,
     age,
     ageBand: band,
-    safetyMode: (String(row.safetyMode ?? safetyModeFor(band)) as SafetyMode) ?? safetyModeFor(band),
+    safetyMode:
+      (String(row.safetyMode ?? safetyModeFor(band)) as SafetyMode) ?? safetyModeFor(band),
     curriculumId: String(row.curriculumId ?? "general"),
     level: String(row.level ?? ""),
     subjects: Array.isArray(row.subjects) ? (row.subjects as unknown[]).map((s) => String(s)) : [],
@@ -114,7 +110,7 @@ async function decodeLearner(row: LearnerRow): Promise<Learner> {
           granted: consentRaw.granted === true,
           guardianName: String(consentRaw.guardianName ?? ""),
           guardianEmail: String(consentRaw.guardianEmail ?? ""),
-          method: (String(consentRaw.method ?? "guardian_account") as ParentalConsent["method"]),
+          method: String(consentRaw.method ?? "guardian_account") as ParentalConsent["method"],
           grantedAt: String(consentRaw.grantedAt ?? ""),
           ...(consentRaw.withdrawnAt ? { withdrawnAt: String(consentRaw.withdrawnAt) } : {}),
         }
@@ -130,12 +126,18 @@ export async function listLearners(ownerUid: string): Promise<Learner[]> {
     const rows = await adminQuery({
       from: [{ collectionId: "learners" }],
       where: {
-        fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } },
+        fieldFilter: {
+          field: { fieldPath: "ownerUid" },
+          op: "EQUAL",
+          value: { stringValue: ownerUid },
+        },
       },
       limit: 100,
     });
     const learners = await Promise.all(rows.map((r) => decodeLearner(r)));
-    return learners.filter((l) => !l.archived).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return learners
+      .filter((l) => !l.archived)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   } catch (error) {
     console.error("listLearners failed", error);
     return [];
@@ -379,7 +381,11 @@ export async function listLearningSubscriptions(limit = 500) {
 }
 
 /** Price a plan for the caller's country, resolved server-side. */
-export function priceForCountry(planId: LearningPlanId, period: LearningPeriod, country: string | null) {
+export function priceForCountry(
+  planId: LearningPlanId,
+  period: LearningPeriod,
+  country: string | null,
+) {
   const plan = learningPlanById(planId);
   return regionalPrice(plan.price[period], country);
 }
@@ -391,21 +397,35 @@ export function priceForCountry(planId: LearningPlanId, period: LearningPeriod, 
 const BLOCKED_TOPICS: Array<{ pattern: RegExp; reason: string }> = [
   { pattern: /\b(suicide|kill myself|self[- ]?harm|cutting myself)\b/i, reason: "self-harm" },
   { pattern: /\b(porn|sex|nude|nudes|xxx|erotic)\b/i, reason: "sexual content" },
-  { pattern: /\b(buy a gun|make a bomb|explosive|weapon at school)\b/i, reason: "weapons or violence" },
+  {
+    pattern: /\b(buy a gun|make a bomb|explosive|weapon at school)\b/i,
+    reason: "weapons or violence",
+  },
   { pattern: /\b(cocaine|heroin|meth|get high|vape|weed)\b/i, reason: "drugs" },
-  { pattern: /\b(meet me|my address is|where do you live|send me your photo)\b/i, reason: "personal safety" },
+  {
+    pattern: /\b(meet me|my address is|where do you live|send me your photo)\b/i,
+    reason: "personal safety",
+  },
 ];
 
 /** Extra caution for the youngest learners. */
 const CHILD_ONLY_BLOCKS: Array<{ pattern: RegExp; reason: string }> = [
-  { pattern: /\b(dating|boyfriend|girlfriend|gambling|bet|casino)\b/i, reason: "age-inappropriate topic" },
+  {
+    pattern: /\b(dating|boyfriend|girlfriend|gambling|bet|casino)\b/i,
+    reason: "age-inappropriate topic",
+  },
   { pattern: /\b(horror|gore|blood|murder)\b/i, reason: "frightening content" },
 ];
 
 export type SafetyVerdict = { safe: boolean; reason?: string; supportive?: string };
 
 export function checkSafety(text: string, mode: SafetyMode): SafetyVerdict {
-  const rules = mode === "open" ? [] : mode === "child" ? [...BLOCKED_TOPICS, ...CHILD_ONLY_BLOCKS] : BLOCKED_TOPICS;
+  const rules =
+    mode === "open"
+      ? []
+      : mode === "child"
+        ? [...BLOCKED_TOPICS, ...CHILD_ONLY_BLOCKS]
+        : BLOCKED_TOPICS;
   for (const rule of rules) {
     if (rule.pattern.test(text)) {
       return {
@@ -468,7 +488,10 @@ export async function listSafetyFlags(limit = 200) {
 }
 
 export async function markSafetyReviewed(id: string): Promise<void> {
-  await adminSetDoc(`learningSafety/${id}`, { reviewed: true, reviewedAt: new Date().toISOString() });
+  await adminSetDoc(`learningSafety/${id}`, {
+    reviewed: true,
+    reviewedAt: new Date().toISOString(),
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -476,7 +499,12 @@ export async function markSafetyReviewed(id: string): Promise<void> {
 /* -------------------------------------------------------------------------- */
 
 export type LessonSection = { heading: string; body: string };
-export type QuizQuestion = { question: string; options: string[]; answerIndex: number; explanation: string };
+export type QuizQuestion = {
+  question: string;
+  options: string[];
+  answerIndex: number;
+  explanation: string;
+};
 
 export type Lesson = {
   id: string;
@@ -546,7 +574,9 @@ function parseLessonJson(raw: string): {
     ? (parsed.quiz as Array<Record<string, unknown>>)
         .map((q) => ({
           question: String(q.question ?? ""),
-          options: Array.isArray(q.options) ? (q.options as unknown[]).map((o) => String(o)).slice(0, 6) : [],
+          options: Array.isArray(q.options)
+            ? (q.options as unknown[]).map((o) => String(o)).slice(0, 6)
+            : [],
           answerIndex: Math.max(0, Number(q.answerIndex) || 0),
           explanation: String(q.explanation ?? ""),
         }))
@@ -571,7 +601,11 @@ export async function lessonsToday(ownerUid: string): Promise<number> {
     const rows = await adminQuery({
       from: [{ collectionId: "learningLessons" }],
       where: {
-        fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } },
+        fieldFilter: {
+          field: { fieldPath: "ownerUid" },
+          op: "EQUAL",
+          value: { stringValue: ownerUid },
+        },
       },
       limit: 500,
     });
@@ -612,7 +646,8 @@ export async function generateLesson(input: {
   const { generateText } = await import("ai");
   const { resolveChatModel } = await import("@/lib/ai-gateway.server");
   const resolved = resolveChatModel();
-  if (!resolved) throw new LearningError("The AI teacher is not available right now.", "unavailable");
+  if (!resolved)
+    throw new LearningError("The AI teacher is not available right now.", "unavailable");
 
   const { text } = await generateText({
     model: resolved.model,
@@ -673,7 +708,11 @@ export async function listLessons(learnerId: string, limit = 30): Promise<Lesson
     const rows = await adminQuery({
       from: [{ collectionId: "learningLessons" }],
       where: {
-        fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
+        fieldFilter: {
+          field: { fieldPath: "learnerId" },
+          op: "EQUAL",
+          value: { stringValue: learnerId },
+        },
       },
       limit: Math.max(limit, 500),
     });
@@ -774,7 +813,9 @@ export async function completeLesson(input: {
   const quizzesTaken = progress.quizzesTaken + (input.quizCount > 0 ? 1 : 0);
   const averageScore =
     input.quizCount > 0
-      ? Math.round(((progress.averageScore * progress.quizzesTaken + input.score) / quizzesTaken) * 10) / 10
+      ? Math.round(
+          ((progress.averageScore * progress.quizzesTaken + input.score) / quizzesTaken) * 10,
+        ) / 10
       : progress.averageScore;
 
   const next: Progress = {
@@ -785,11 +826,17 @@ export async function completeLesson(input: {
     streakDays,
     lastLessonDay: today,
     minutesLearned: progress.minutesLearned + input.minutes,
-    bySubject: { ...progress.bySubject, [input.subjectId]: (progress.bySubject[input.subjectId] ?? 0) + 1 },
+    bySubject: {
+      ...progress.bySubject,
+      [input.subjectId]: (progress.bySubject[input.subjectId] ?? 0) + 1,
+    },
     badges: badgesFor(progress.lessonsCompleted + 1).map((b) => b.id),
   };
 
-  await adminSetDoc(`learningProgress/${input.learner.id}`, { ...next, updatedAt: new Date().toISOString() } as never);
+  await adminSetDoc(`learningProgress/${input.learner.id}`, {
+    ...next,
+    updatedAt: new Date().toISOString(),
+  } as never);
   await adminSetDoc(`learningLessons/${input.lessonId}`, {
     completedAt: new Date().toISOString(),
     score: input.score,
@@ -877,7 +924,11 @@ export async function listCertificates(learnerId: string): Promise<Certificate[]
     const rows = await adminQuery({
       from: [{ collectionId: "learningCerts" }],
       where: {
-        fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
+        fieldFilter: {
+          field: { fieldPath: "learnerId" },
+          op: "EQUAL",
+          value: { stringValue: learnerId },
+        },
       },
       limit: 50,
     });
@@ -902,7 +953,10 @@ export async function listCertificates(learnerId: string): Promise<Certificate[]
 }
 
 export async function revokeCertificate(code: string): Promise<void> {
-  await adminSetDoc(`learningCerts/${code}`, { revoked: true, revokedAt: new Date().toISOString() });
+  await adminSetDoc(`learningCerts/${code}`, {
+    revoked: true,
+    revokedAt: new Date().toISOString(),
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -923,7 +977,9 @@ export async function learningOverview() {
   return {
     learners: learners.length,
     children,
-    consented: learners.filter((l) => (l.consent as { granted?: boolean } | undefined)?.granted === true).length,
+    consented: learners.filter(
+      (l) => (l.consent as { granted?: boolean } | undefined)?.granted === true,
+    ).length,
     activeSubscriptions: active.length,
     byPlan: active.reduce<Record<string, number>>((acc, s) => {
       acc[s.planId] = (acc[s.planId] ?? 0) + 1;

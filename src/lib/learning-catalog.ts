@@ -72,7 +72,9 @@ export const CURRICULA: Curriculum[] = [
 export const DEFAULT_CURRICULUM_ID = "general";
 
 export function curriculumById(id: string | null | undefined): Curriculum {
-  return CURRICULA.find((c) => c.id === id) ?? CURRICULA.find((c) => c.id === DEFAULT_CURRICULUM_ID)!;
+  return (
+    CURRICULA.find((c) => c.id === id) ?? CURRICULA.find((c) => c.id === DEFAULT_CURRICULUM_ID)!
+  );
 }
 
 /* -------------------------------- Subjects -------------------------------- */
@@ -86,16 +88,61 @@ export type Subject = {
 };
 
 export const SUBJECTS: Subject[] = [
-  { id: "maths", name: "Mathematics", blurb: "Numbers, algebra, geometry and problem solving.", icon: "🔢" },
-  { id: "english", name: "English & Literacy", blurb: "Reading, writing, grammar and comprehension.", icon: "📖" },
-  { id: "science", name: "Science", blurb: "Biology, chemistry, physics and how things work.", icon: "🔬" },
-  { id: "coding", name: "Coding & Computing", blurb: "Programming, logic and digital skills.", icon: "💻" },
+  {
+    id: "maths",
+    name: "Mathematics",
+    blurb: "Numbers, algebra, geometry and problem solving.",
+    icon: "🔢",
+  },
+  {
+    id: "english",
+    name: "English & Literacy",
+    blurb: "Reading, writing, grammar and comprehension.",
+    icon: "📖",
+  },
+  {
+    id: "science",
+    name: "Science",
+    blurb: "Biology, chemistry, physics and how things work.",
+    icon: "🔬",
+  },
+  {
+    id: "coding",
+    name: "Coding & Computing",
+    blurb: "Programming, logic and digital skills.",
+    icon: "💻",
+  },
   { id: "languages", name: "Languages", blurb: "Speak and understand a new language.", icon: "🗣️" },
-  { id: "social", name: "Social Studies & History", blurb: "People, places, government and the past.", icon: "🌍" },
-  { id: "business", name: "Business & Economics", blurb: "Money, trade, accounting and enterprise.", icon: "📈" },
-  { id: "creative", name: "Creative Arts", blurb: "Art, music, design and storytelling.", icon: "🎨" },
-  { id: "exam", name: "Exam Preparation", blurb: "Past-paper drills and timed practice.", icon: "🏁" },
-  { id: "study", name: "Study Skills", blurb: "Revision, focus, memory and note-taking.", icon: "🧠" },
+  {
+    id: "social",
+    name: "Social Studies & History",
+    blurb: "People, places, government and the past.",
+    icon: "🌍",
+  },
+  {
+    id: "business",
+    name: "Business & Economics",
+    blurb: "Money, trade, accounting and enterprise.",
+    icon: "📈",
+  },
+  {
+    id: "creative",
+    name: "Creative Arts",
+    blurb: "Art, music, design and storytelling.",
+    icon: "🎨",
+  },
+  {
+    id: "exam",
+    name: "Exam Preparation",
+    blurb: "Past-paper drills and timed practice.",
+    icon: "🏁",
+  },
+  {
+    id: "study",
+    name: "Study Skills",
+    blurb: "Revision, focus, memory and note-taking.",
+    icon: "🧠",
+  },
 ];
 
 export function subjectById(id: string | null | undefined): Subject | undefined {

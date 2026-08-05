@@ -15,7 +15,8 @@ export const Route = createFileRoute("/contact")({
       { title: "Contact — BQ Sqwad AI" },
       {
         name: "description",
-        content: "Get in touch with the BQ Sqwad AI team for support, partnerships or business plans.",
+        content:
+          "Get in touch with the BQ Sqwad AI team for support, partnerships or business plans.",
       },
       { property: "og:title", content: "Contact — BQ Sqwad AI" },
       { property: "og:description", content: "Reach the BQ Sqwad AI team." },
@@ -70,10 +71,7 @@ function Contact() {
       />
       <Section>
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          <form
-            className="panel space-y-5 p-7 sm:p-9"
-            onSubmit={handleSubmit}
-          >
+          <form className="panel space-y-5 p-7 sm:p-9" onSubmit={handleSubmit}>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="name">Name</Label>
@@ -81,7 +79,13 @@ function Contact() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" name="email" type="email" required placeholder="you@example.com" />
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                />
               </div>
             </div>
             <div className="space-y-2">
@@ -90,7 +94,13 @@ function Contact() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="message">Message</Label>
-              <Textarea id="message" name="message" required rows={6} placeholder="Tell us more..." />
+              <Textarea
+                id="message"
+                name="message"
+                required
+                rows={6}
+                placeholder="Tell us more..."
+              />
             </div>
             <Button type="submit" variant="hero" size="lg" className="w-full" disabled={sending}>
               {sending ? "Sending..." : "Send message"}

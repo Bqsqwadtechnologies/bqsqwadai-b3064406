@@ -20,12 +20,7 @@
  *  - businessTeam/{id}
  *  - businessCrm/{ownerUid}
  */
-import {
-  adminDeleteDoc,
-  adminGetDoc,
-  adminQuery,
-  adminSetDoc,
-} from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
 import {
   decryptText,
   encryptText,
@@ -53,19 +48,26 @@ async function ownedQuery(
   extra?: Row,
 ): Promise<Row[]> {
   const filters: Row[] = [
-    { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
+    {
+      fieldFilter: {
+        field: { fieldPath: "ownerUid" },
+        op: "EQUAL",
+        value: { stringValue: ownerUid },
+      },
+    },
   ];
   for (const [field, value] of Object.entries(extra ?? {})) {
     filters.push({
-      fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: String(value) } },
+      fieldFilter: {
+        field: { fieldPath: field },
+        op: "EQUAL",
+        value: { stringValue: String(value) },
+      },
     });
   }
   const rows = await adminQuery({
     from: [{ collectionId }],
-    where:
-      filters.length === 1
-        ? filters[0]
-        : { compositeFilter: { op: "AND", filters } },
+    where: filters.length === 1 ? filters[0] : { compositeFilter: { op: "AND", filters } },
     limit,
   } as never);
   // Defence in depth: never return a row that does not belong to the caller.
@@ -234,7 +236,8 @@ export async function saveAssistant(
     id = newId();
     publicKey = `bqa_${newId().replace(/-/g, "")}`;
   }
-  const keep = <T>(value: T | undefined, fallback: T): T => (value === undefined ? fallback : value);
+  const keep = <T>(value: T | undefined, fallback: T): T =>
+    value === undefined ? fallback : value;
 
   const record: Record<string, unknown> = {
     ownerUid,
@@ -346,10 +349,20 @@ export async function addKnowledge(
     createdAt: new Date().toISOString(),
   };
   await adminSetDoc(`businessKnowledge/${id}`, record as never);
-  return { id, assistantId: input.assistantId, title: input.title, kind: input.kind, chars: record.chars, createdAt: record.createdAt };
+  return {
+    id,
+    assistantId: input.assistantId,
+    title: input.title,
+    kind: input.kind,
+    chars: record.chars,
+    createdAt: record.createdAt,
+  };
 }
 
-export async function listKnowledge(ownerUid: string, assistantId?: string): Promise<KnowledgeDoc[]> {
+export async function listKnowledge(
+  ownerUid: string,
+  assistantId?: string,
+): Promise<KnowledgeDoc[]> {
   const rows = await ownedQuery(
     "businessKnowledge",
     ownerUid,
@@ -490,7 +503,13 @@ export async function findChannel(kind: ChannelKind, externalId: string): Promis
       compositeFilter: {
         op: "AND",
         filters: [
-          { fieldFilter: { field: { fieldPath: "kind" }, op: "EQUAL", value: { stringValue: kind } } },
+          {
+            fieldFilter: {
+              field: { fieldPath: "kind" },
+              op: "EQUAL",
+              value: { stringValue: kind },
+            },
+          },
           {
             fieldFilter: {
               field: { fieldPath: "externalId" },
@@ -1204,9 +1223,7 @@ export async function workspaceAnalytics(
   ]);
   const start = new Date(periodStartIso).getTime() || 0;
   const inPeriod = messages.filter((m) => new Date(str(m.createdAt)).getTime() >= start);
-  const latencies = inPeriod
-    .map((m) => num(m.latencyMs))
-    .filter((v) => v > 0);
+  const latencies = inPeriod.map((m) => num(m.latencyMs)).filter((v) => v > 0);
   const dayCounts = new Map<string, number>();
   for (const message of inPeriod) {
     const day = str(message.createdAt).slice(0, 10);

@@ -66,7 +66,9 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
 /** Replace the whole pricing document (features, video, packages, promos...). */
 export const savePricingConfig = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), pricing: z.record(z.string(), z.unknown()) }).parse(data),
+    z
+      .object({ idToken: z.string().min(20), pricing: z.record(z.string(), z.unknown()) })
+      .parse(data),
   )
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken);

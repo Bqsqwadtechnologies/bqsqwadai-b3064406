@@ -26,7 +26,12 @@ type Operation =
   | "remove-object"
   | "replace-object";
 
-const OPERATIONS: Array<{ id: Operation; label: string; needsDetail?: boolean; needsBgImage?: boolean }> = [
+const OPERATIONS: Array<{
+  id: Operation;
+  label: string;
+  needsDetail?: boolean;
+  needsBgImage?: boolean;
+}> = [
   { id: "remove-background", label: "Remove background" },
   { id: "replace-background-text", label: "Replace background (describe it)", needsDetail: true },
   { id: "replace-background-image", label: "Replace background (upload one)", needsBgImage: true },
@@ -172,7 +177,9 @@ export function ImageEditPanel({ onGenerated }: { onGenerated: (record: Generati
               type="button"
               onClick={() => setQuality(q)}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
-                quality === q ? "border-neon/60 bg-neon/10" : "border-border/60 hover:border-neon/40"
+                quality === q
+                  ? "border-neon/60 bg-neon/10"
+                  : "border-border/60 hover:border-neon/40"
               }`}
             >
               {QUALITY_LABEL[q]}

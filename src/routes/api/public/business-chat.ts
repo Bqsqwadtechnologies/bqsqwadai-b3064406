@@ -46,7 +46,10 @@ export const Route = createFileRoute("/api/public/business-chat")({
           if (!limit.allowed) {
             return new Response(
               JSON.stringify({ error: "Too many messages. Please wait a moment." }),
-              { status: 429, headers: { ...headers, "retry-after": String(limit.retryAfterSeconds) } },
+              {
+                status: 429,
+                headers: { ...headers, "retry-after": String(limit.retryAfterSeconds) },
+              },
             );
           }
           const { replyByPublicKey } = await import("@/lib/business-assistant.server");

@@ -9,12 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DEFAULT_PACKAGES,
-  DEFAULT_SUBSCRIPTIONS,
-  PERIOD_SHORT,
-  formatPrice,
-} from "@/lib/pricing";
+import { DEFAULT_PACKAGES, DEFAULT_SUBSCRIPTIONS, PERIOD_SHORT, formatPrice } from "@/lib/pricing";
 
 /** Monthly plans are the headline offer inside the popup. */
 const PLANS = DEFAULT_SUBSCRIPTIONS.filter((p) => p.enabled && p.period === "monthly").slice(0, 4);
@@ -76,10 +71,7 @@ export function OutOfCreditsDialog({
           </h4>
           <div className="grid gap-2 sm:grid-cols-4">
             {PACKS.map((pack) => (
-              <div
-                key={pack.id}
-                className="rounded-lg border border-border/60 px-3 py-2 text-xs"
-              >
+              <div key={pack.id} className="rounded-lg border border-border/60 px-3 py-2 text-xs">
                 <p className="font-semibold">{pack.credits.toLocaleString()} credits</p>
                 <p className="text-muted-foreground">{formatPrice(pack.price)}</p>
               </div>

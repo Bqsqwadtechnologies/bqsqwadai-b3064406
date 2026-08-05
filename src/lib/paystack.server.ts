@@ -167,9 +167,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
-  const payload = (await response.json().catch(() => null)) as
-    | { status?: boolean; message?: string; data?: T }
-    | null;
+  const payload = (await response.json().catch(() => null)) as {
+    status?: boolean;
+    message?: string;
+    data?: T;
+  } | null;
   if (!response.ok || !payload?.status) {
     throw new Error(payload?.message || `Paystack request failed (${response.status})`);
   }

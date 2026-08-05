@@ -85,7 +85,8 @@ export async function createCustomVoice(input: {
     );
   }
   const bytes = Uint8Array.from(atob(input.sampleBase64), (c) => c.charCodeAt(0));
-  if (bytes.length < 20_000) throw new Error("That sample is too short — record at least 15 seconds.");
+  if (bytes.length < 20_000)
+    throw new Error("That sample is too short — record at least 15 seconds.");
   if (bytes.length > 8_000_000) throw new Error("That sample is too large — keep it under 8 MB.");
 
   const id = newId();

@@ -61,10 +61,7 @@ export const Route = createFileRoute("/api/transcribe")({
         }
         const mime = (file.type || "").toLowerCase();
         if (mime && !ALLOWED_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix))) {
-          return Response.json(
-            { error: "Only audio recordings are accepted." },
-            { status: 400 },
-          );
+          return Response.json({ error: "Only audio recordings are accepted." }, { status: 400 });
         }
 
         const rawLanguage = form.get("language");
@@ -97,9 +94,7 @@ export const Route = createFileRoute("/api/transcribe")({
           try {
             const body = await upstream.json();
             message =
-              (typeof body?.error === "string" && body.error) ||
-              body?.error?.message ||
-              message;
+              (typeof body?.error === "string" && body.error) || body?.error?.message || message;
           } catch {
             /* ignore parse errors, use default message */
           }

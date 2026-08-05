@@ -17,7 +17,8 @@ export const Route = createFileRoute("/pricing")({
       { title: "Pricing — BQ Sqwad AI" },
       {
         name: "description",
-        content: "Free, Premium and Business plans for BQ Sqwad AI. Simple monthly pricing, cancel anytime.",
+        content:
+          "Free, Premium and Business plans for BQ Sqwad AI. Simple monthly pricing, cancel anytime.",
       },
       { property: "og:title", content: "Pricing — BQ Sqwad AI" },
       { property: "og:description", content: "Free, Premium and Business plans. Cancel anytime." },
@@ -37,10 +38,7 @@ function Pricing() {
       <Section>
         <PricingGrid />
       </Section>
-      <Section
-        title="Business & Educational subscriptions"
-        className="pt-0"
-      >
+      <Section title="Business & Educational subscriptions" className="pt-0">
         <PremiumPlansGrid />
       </Section>
       <Section title="Questions about plans" className="pt-0">

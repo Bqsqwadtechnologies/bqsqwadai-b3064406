@@ -56,7 +56,11 @@ export function StudioConfirmDialog({
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">Your balance</span>
-            <span className={balance !== null && balance < cost ? "font-medium text-destructive" : "font-medium"}>
+            <span
+              className={
+                balance !== null && balance < cost ? "font-medium text-destructive" : "font-medium"
+              }
+            >
               {balance ?? "—"}
             </span>
           </div>

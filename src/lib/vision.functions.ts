@@ -17,7 +17,7 @@ const frameInput = z.object({
 
 const PROMPTS: Record<string, string> = {
   describe:
-    "Describe what you can see right now in 2-3 short, warm sentences. Name each notable object with your confidence (e.g. \"almost certainly\", \"looks like\"), mention people, and briefly note the spatial layout (left/right/near/far).",
+    'Describe what you can see right now in 2-3 short, warm sentences. Name each notable object with your confidence (e.g. "almost certainly", "looks like"), mention people, and briefly note the spatial layout (left/right/near/far).',
   watch:
     "The camera just moved to something new. In ONE short spoken sentence (max 18 words), say only what is in the CENTRE of the view right now, naming the object with confidence. Never mention anything you described before and never mention objects that are no longer visible.",
   read: "Read out any text visible in this image, exactly as written, verbatim (signs, labels, screens, documents). If there is no text, say so plainly.",
@@ -25,7 +25,7 @@ const PROMPTS: Record<string, string> = {
     "Identify every distinct object or subject you can see, most confident first, with a short confidence word for each, and give 2-3 useful facts about the main one, briefly.",
   navigate:
     "Act as a walking guide. Describe the path ahead, its spatial layout (what is left, right, ahead, and how far), any obstacles, steps, doors, or hazards, and give one short safety tip.",
-  ask: "Answer the user's question directly and naturally, like a friend on a video call. If the question is not about the view (for example \"how are you?\"), just answer it normally and do NOT describe the scene. When the question is about the view, look carefully and answer specifically — name objects with confidence, read any relevant text verbatim, and describe spatial layout or hazards if relevant.",
+  ask: 'Answer the user\'s question directly and naturally, like a friend on a video call. If the question is not about the view (for example "how are you?"), just answer it normally and do NOT describe the scene. When the question is about the view, look carefully and answer specifically — name objects with confidence, read any relevant text verbatim, and describe spatial layout or hazards if relevant.',
 };
 
 export const analyzeCameraFrame = createServerFn({ method: "POST" })
@@ -53,9 +53,8 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
     }
 
     const { generateText } = await import("ai");
-    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } = await import(
-      "@/lib/ai-gateway.server"
-    );
+    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } =
+      await import("@/lib/ai-gateway.server");
     const gateway = createLovableAiGatewayProvider(key);
 
     const instruction =
@@ -144,9 +143,8 @@ export const askVoiceAssistant = createServerFn({ method: "POST" })
     if (profile?.suspended === true) throw new Error("Your account is suspended.");
 
     const { generateText } = await import("ai");
-    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } = await import(
-      "@/lib/ai-gateway.server"
-    );
+    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } =
+      await import("@/lib/ai-gateway.server");
     const gateway = createLovableAiGatewayProvider(key);
 
     try {

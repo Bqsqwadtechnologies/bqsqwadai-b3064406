@@ -91,7 +91,11 @@ export function readVideoFile(
         const frameDataUrl = canvas.toDataURL("image/jpeg", 0.85);
         const attachment = await readFile(file);
         cleanup();
-        resolve({ attachment, seconds: Math.max(1, Math.round(video.duration || 5)), frameDataUrl });
+        resolve({
+          attachment,
+          seconds: Math.max(1, Math.round(video.duration || 5)),
+          frameDataUrl,
+        });
       } catch (error) {
         cleanup();
         reject(error);

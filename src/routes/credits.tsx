@@ -213,14 +213,14 @@ function CreditStore() {
       </div>
     );
   }
-  if (!state) return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
+  if (!state)
+    return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
 
   const { balance, pricing, daily, transactions, purchases } = state;
   const base = pricing.currency;
   const display = currency || base;
   /** Catalogue price shown in the buyer's chosen currency. */
-  const price = (value: number) =>
-    formatMoney(convertMoney(value, base, display, rates), display);
+  const price = (value: number) => formatMoney(convertMoney(value, base, display, rates), display);
 
   const pickCurrency = (code: string) => {
     setCurrency(code);
@@ -231,8 +231,17 @@ function CreditStore() {
     <div className="space-y-8">
       {/* Balance */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon={Coins} label="Total credits" value={balance.total.toLocaleString()} accent />
-        <StatCard icon={BadgeCheck} label="Never expire" value={balance.permanent.toLocaleString()} />
+        <StatCard
+          icon={Coins}
+          label="Total credits"
+          value={balance.total.toLocaleString()}
+          accent
+        />
+        <StatCard
+          icon={BadgeCheck}
+          label="Never expire"
+          value={balance.permanent.toLocaleString()}
+        />
         <StatCard
           icon={Clock}
           label={
@@ -250,12 +259,25 @@ function CreditStore() {
           <Zap className="size-4 text-neon" /> Free every day (resets every 24 hours)
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Allowance label="File uploads" used={daily.fileUploads} limit={pricing.dailyLimits.fileUploads} />
-          <Allowance label="Image analysis" used={daily.imageAnalysis} limit={pricing.dailyLimits.imageAnalysis} />
-          <Allowance label="Homework help" used={daily.homeworkHelp} limit={pricing.dailyLimits.homeworkHelp} />
+          <Allowance
+            label="File uploads"
+            used={daily.fileUploads}
+            limit={pricing.dailyLimits.fileUploads}
+          />
+          <Allowance
+            label="Image analysis"
+            used={daily.imageAnalysis}
+            limit={pricing.dailyLimits.imageAnalysis}
+          />
+          <Allowance
+            label="Homework help"
+            used={daily.homeworkHelp}
+            limit={pricing.dailyLimits.homeworkHelp}
+          />
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          AI text chat, conversations, voice chat and translation stay free for every registered account.
+          AI text chat, conversations, voice chat and translation stay free for every registered
+          account.
         </p>
       </div>
 
@@ -422,7 +444,12 @@ function CreditStore() {
             </h3>
             <div className="flex flex-wrap gap-2">
               {VIDEO_TIERS.map((t) => (
-                <Button key={t} size="sm" variant={tier === t ? "hero" : "silver"} onClick={() => setTier(t)}>
+                <Button
+                  key={t}
+                  size="sm"
+                  variant={tier === t ? "hero" : "silver"}
+                  onClick={() => setTier(t)}
+                >
                   {t[0].toUpperCase() + t.slice(1)}
                 </Button>
               ))}
@@ -455,8 +482,8 @@ function CreditStore() {
             <h3 className="mb-2 text-sm font-semibold">Live Camera Assistant</h3>
             <p className="text-sm text-muted-foreground">
               {pricing.camera.creditsPerSecond} credit(s) per second while the camera is running ·
-              max session {pricing.camera.maxSessionMinutes} minutes. Deduction pauses when you pause
-              the session and stops automatically at zero credits.
+              max session {pricing.camera.maxSessionMinutes} minutes. Deduction pauses when you
+              pause the session and stops automatically at zero credits.
             </p>
           </div>
         </TabsContent>
@@ -482,7 +509,9 @@ function CreditStore() {
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {p.credits.toLocaleString()} credits · {formatMoney(p.amount, p.currency)} ·{" "}
-                      <span className={p.status === "completed" ? "text-neon" : ""}>{p.status}</span>
+                      <span className={p.status === "completed" ? "text-neon" : ""}>
+                        {p.status}
+                      </span>
                     </span>
                   </div>
                 ))}
@@ -505,7 +534,9 @@ function CreditStore() {
                   >
                     <span className="truncate">
                       {t.feature}
-                      {t.note ? <span className="ml-2 text-xs text-muted-foreground">{t.note}</span> : null}
+                      {t.note ? (
+                        <span className="ml-2 text-xs text-muted-foreground">{t.note}</span>
+                      ) : null}
                     </span>
                     <span
                       className={`shrink-0 font-semibold ${t.credits < 0 ? "text-destructive" : "text-neon"}`}
@@ -543,7 +574,8 @@ function Allowance({ label, used, limit }: { label: string; used: number; limit:
     <div className="rounded-lg border border-border/60 p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-lg font-semibold">
-        {left} <span className="text-xs font-normal text-muted-foreground">of {limit} left today</span>
+        {left}{" "}
+        <span className="text-xs font-normal text-muted-foreground">of {limit} left today</span>
       </p>
     </div>
   );

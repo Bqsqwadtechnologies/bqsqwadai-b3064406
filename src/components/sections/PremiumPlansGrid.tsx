@@ -204,7 +204,12 @@ export function PremiumPlansGrid() {
                   <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
                   <p className="mt-4 font-display text-2xl font-bold">
                     {money(
-                      convertMoney(priced, plan.currency, currency || plan.currency, data?.rates ?? {}),
+                      convertMoney(
+                        priced,
+                        plan.currency,
+                        currency || plan.currency,
+                        data?.rates ?? {},
+                      ),
                       currency || plan.currency,
                     )}
                     <span className="ml-1 text-sm font-normal text-muted-foreground">
@@ -255,7 +260,8 @@ export function PremiumPlansGrid() {
                 <li>Free for {data?.trialDays ?? 3} days — nothing is charged today.</li>
                 <li>Your card is verified and saved securely with our payment provider.</li>
                 <li>
-                  Billing starts automatically when the trial ends, at {confirmPlan?.name ?? "the plan"}
+                  Billing starts automatically when the trial ends, at{" "}
+                  {confirmPlan?.name ?? "the plan"}
                   &apos;s price, unless you cancel first.
                 </li>
                 <li>
@@ -266,7 +272,12 @@ export function PremiumPlansGrid() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={() => setConfirmPlan(null)} disabled={busy !== null}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmPlan(null)}
+              disabled={busy !== null}
+            >
               Cancel
             </Button>
             <Button

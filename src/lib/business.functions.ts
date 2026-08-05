@@ -303,12 +303,20 @@ export const confirmBusinessPayment = createServerFn({ method: "POST" })
     if (intent) {
       if (intent.uid !== user.uid) throw new Error("This order belongs to another account.");
       if (intent.status === "completed") {
-        return { status: "completed" as const, access: await business.getAccess(user.uid), purchase: null };
+        return {
+          status: "completed" as const,
+          access: await business.getAccess(user.uid),
+          purchase: null,
+        };
       }
       const verified = await paystack.verifyTransaction(data.reference);
       if (verified.status !== "success") {
         await billing.setIntentStatus(data.reference, "failed");
-        return { status: "failed" as const, access: await business.getAccess(user.uid), purchase: null };
+        return {
+          status: "failed" as const,
+          access: await business.getAccess(user.uid),
+          purchase: null,
+        };
       }
       if (verified.currency.toUpperCase() !== intent.currency.toUpperCase()) {
         await billing.setIntentStatus(data.reference, "failed");
@@ -327,7 +335,11 @@ export const confirmBusinessPayment = createServerFn({ method: "POST" })
         ...(verified.authorization?.last4 ? { last4: verified.authorization.last4 } : {}),
         ...(verified.customer?.email ? { email: verified.customer.email } : {}),
       });
-      return { status: "completed" as const, access: await business.getAccess(user.uid), purchase: null };
+      return {
+        status: "completed" as const,
+        access: await business.getAccess(user.uid),
+        purchase: null,
+      };
     }
 
     const purchase = await credits.getPurchase(data.reference);

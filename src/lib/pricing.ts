@@ -16,26 +16,93 @@ export type FeaturePrice = {
 };
 
 export const DEFAULT_FEATURES: FeaturePrice[] = [
-  { id: "live-camera", label: "AI Live Camera Assistant", credits: 0.5, enabled: true, category: "vision", unit: "per second" },
-  { id: "image-basic", label: "Basic AI Image Generation", credits: 20, enabled: true, category: "image" },
+  {
+    id: "live-camera",
+    label: "AI Live Camera Assistant",
+    credits: 0.5,
+    enabled: true,
+    category: "vision",
+    unit: "per second",
+  },
+  {
+    id: "image-basic",
+    label: "Basic AI Image Generation",
+    credits: 20,
+    enabled: true,
+    category: "image",
+  },
   { id: "image-hd", label: "HD Image Generation", credits: 40, enabled: true, category: "image" },
   { id: "image-4k", label: "4K Image Generation", credits: 80, enabled: true, category: "image" },
   { id: "music", label: "AI Music Generation", credits: 80, enabled: true, category: "media" },
-  { id: "video-hd", label: "HD Video Generation (Studio)", credits: 120, enabled: true, category: "media" },
-  { id: "video-4k", label: "4K / Ultra Video Generation (Studio)", credits: 250, enabled: true, category: "media" },
+  {
+    id: "video-hd",
+    label: "HD Video Generation (Studio)",
+    credits: 120,
+    enabled: true,
+    category: "media",
+  },
+  {
+    id: "video-4k",
+    label: "4K / Ultra Video Generation (Studio)",
+    credits: 250,
+    enabled: true,
+    category: "media",
+  },
   { id: "voice-clone", label: "AI Voice Cloning", credits: 150, enabled: true, category: "media" },
   { id: "avatar", label: "AI Avatar Generation", credits: 120, enabled: true, category: "media" },
-  { id: "website", label: "AI Website Generator", credits: 250, enabled: true, category: "builder" },
-  { id: "mobile-app", label: "AI Mobile App Generator", credits: 350, enabled: true, category: "builder" },
-  { id: "code-large", label: "AI Code Generator (Large Projects)", credits: 80, enabled: true, category: "builder" },
-  { id: "presentation", label: "AI Presentation Generator", credits: 50, enabled: true, category: "documents" },
-  { id: "business-plan", label: "AI Business Plan Generator", credits: 40, enabled: true, category: "documents" },
-  { id: "research", label: "AI Research Assistant (Advanced)", credits: 30, enabled: true, category: "assistant" },
+  {
+    id: "website",
+    label: "AI Website Generator",
+    credits: 250,
+    enabled: true,
+    category: "builder",
+  },
+  {
+    id: "mobile-app",
+    label: "AI Mobile App Generator",
+    credits: 350,
+    enabled: true,
+    category: "builder",
+  },
+  {
+    id: "code-large",
+    label: "AI Code Generator (Large Projects)",
+    credits: 80,
+    enabled: true,
+    category: "builder",
+  },
+  {
+    id: "presentation",
+    label: "AI Presentation Generator",
+    credits: 50,
+    enabled: true,
+    category: "documents",
+  },
+  {
+    id: "business-plan",
+    label: "AI Business Plan Generator",
+    credits: 40,
+    enabled: true,
+    category: "documents",
+  },
+  {
+    id: "research",
+    label: "AI Research Assistant (Advanced)",
+    credits: 30,
+    enabled: true,
+    category: "assistant",
+  },
   { id: "pdf", label: "AI PDF Generator", credits: 25, enabled: true, category: "documents" },
   { id: "resume", label: "AI Resume Generator", credits: 20, enabled: true, category: "documents" },
   { id: "logo", label: "AI Logo Generator", credits: 20, enabled: true, category: "image" },
   { id: "banner", label: "AI Banner Generator", credits: 20, enabled: true, category: "image" },
-  { id: "social-post", label: "AI Social Media Post Generator", credits: 10, enabled: true, category: "documents" },
+  {
+    id: "social-post",
+    label: "AI Social Media Post Generator",
+    credits: 10,
+    enabled: true,
+    category: "documents",
+  },
 ];
 
 export type VideoTier = "basic" | "standard" | "professional" | "business";
@@ -98,10 +165,38 @@ export const DEFAULT_PACKAGES: CreditPackage[] = [
   { id: "starter", name: "Starter Pack", credits: 100, bonus: 0, price: 7.99, enabled: true },
   { id: "basic", name: "Basic Pack", credits: 250, bonus: 0, price: 14.99, enabled: true },
   { id: "standard", name: "Standard Pack", credits: 500, bonus: 25, price: 29.99, enabled: true },
-  { id: "professional", name: "Professional Pack", credits: 1000, bonus: 75, price: 59.99, enabled: true },
-  { id: "business", name: "Business Pack", credits: 2500, bonus: 250, price: 139.99, enabled: true },
-  { id: "enterprise", name: "Enterprise Pack", credits: 5000, bonus: 600, price: 269.99, enabled: true },
-  { id: "ultimate", name: "Ultimate Pack", credits: 10000, bonus: 1500, price: 499.99, enabled: true },
+  {
+    id: "professional",
+    name: "Professional Pack",
+    credits: 1000,
+    bonus: 75,
+    price: 59.99,
+    enabled: true,
+  },
+  {
+    id: "business",
+    name: "Business Pack",
+    credits: 2500,
+    bonus: 250,
+    price: 139.99,
+    enabled: true,
+  },
+  {
+    id: "enterprise",
+    name: "Enterprise Pack",
+    credits: 5000,
+    bonus: 600,
+    price: 269.99,
+    enabled: true,
+  },
+  {
+    id: "ultimate",
+    name: "Ultimate Pack",
+    credits: 10000,
+    bonus: 1500,
+    price: 499.99,
+    enabled: true,
+  },
 ];
 
 export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly" | "twoyear";
@@ -333,7 +428,10 @@ export function videoCost(config: PricingConfig, tier: VideoTier, seconds: numbe
   const keys = Object.keys(table)
     .map(Number)
     .sort((a, b) => a - b);
-  const nearest = keys.reduce((best, k) => (Math.abs(k - seconds) < Math.abs(best - seconds) ? k : best), keys[0] ?? 10);
+  const nearest = keys.reduce(
+    (best, k) => (Math.abs(k - seconds) < Math.abs(best - seconds) ? k : best),
+    keys[0] ?? 10,
+  );
   const perSecond = (table[String(nearest)] ?? 0) / (nearest || 1);
   return Math.ceil(perSecond * seconds);
 }

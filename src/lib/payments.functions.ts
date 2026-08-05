@@ -43,14 +43,30 @@ const checkoutInput = z.object({
   /** Buyer's chosen display/checkout currency. */
   currency: z.string().trim().length(3).optional(),
   channel: z
-    .enum(["card", "bank", "bank_transfer", "ussd", "qr", "mobile_money", "eft", "apple_pay", "google_pay"])
+    .enum([
+      "card",
+      "bank",
+      "bank_transfer",
+      "ussd",
+      "qr",
+      "mobile_money",
+      "eft",
+      "apple_pay",
+      "google_pay",
+    ])
     .optional(),
 });
 
 /** Is card checkout available, and in which currencies? */
 export const getPaymentStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const { paystackConfigured, enabledChannels, ALL_CHANNELS, allowedCurrencies, baseCurrency, rateTable } =
-    await import("./paystack.server");
+  const {
+    paystackConfigured,
+    enabledChannels,
+    ALL_CHANNELS,
+    allowedCurrencies,
+    baseCurrency,
+    rateTable,
+  } = await import("./paystack.server");
   const { callerCountry } = await import("./learning-guard.server");
   const { currencyForCountry } = await import("./currency");
   const configured = enabledChannels();

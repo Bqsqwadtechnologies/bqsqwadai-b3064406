@@ -134,7 +134,9 @@ export const saveLearnerProfile = createServerFn({ method: "POST" })
 /** Guardians can withdraw consent at any time; lessons stop immediately. */
 export const withdrawLearnerConsent = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) }).parse(data),
+    z
+      .object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) })
+      .parse(data),
   )
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
@@ -147,7 +149,9 @@ export const withdrawLearnerConsent = createServerFn({ method: "POST" })
 /** Full erasure of a learner and everything attached to them. */
 export const deleteLearnerProfile = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) }).parse(data),
+    z
+      .object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) })
+      .parse(data),
   )
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
@@ -259,7 +263,11 @@ export const activateLearningPlanFn = createServerFn({ method: "POST" })
       await learning.cancelLearningPlan(user.uid);
       return learning.getEntitlement(user.uid, user.isAdmin);
     }
-    await learning.activateLearningPlan({ uid: user.uid, planId: data.planId, period: data.period });
+    await learning.activateLearningPlan({
+      uid: user.uid,
+      planId: data.planId,
+      period: data.period,
+    });
     return learning.getEntitlement(user.uid, user.isAdmin);
   });
 

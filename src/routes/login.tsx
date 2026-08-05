@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  sendPasswordResetEmail,
-} from "firebase/auth";
+import { signInWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail } from "firebase/auth";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,7 +15,10 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Log in — BQ Sqwad AI" },
-      { name: "description", content: "Log in to your BQ Sqwad AI account and continue where you left off." },
+      {
+        name: "description",
+        content: "Log in to your BQ Sqwad AI account and continue where you left off.",
+      },
       { property: "og:title", content: "Log in — BQ Sqwad AI" },
       { property: "og:description", content: "Access your personal AI companion." },
     ],

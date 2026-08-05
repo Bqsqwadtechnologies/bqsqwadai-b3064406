@@ -36,9 +36,7 @@ export const getMyReferrals = createServerFn({ method: "POST" })
 /** Called right after signup when the visitor arrived with `?ref=CODE`. */
 export const claimReferralCode = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z
-      .object({ idToken: z.string().min(20), code: z.string().trim().min(4).max(32) })
-      .parse(data),
+    z.object({ idToken: z.string().min(20), code: z.string().trim().min(4).max(32) }).parse(data),
   )
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);

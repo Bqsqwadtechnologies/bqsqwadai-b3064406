@@ -16,7 +16,11 @@ const profileInput = z.object({
 });
 
 function slugUsername(email: string, uid: string) {
-  const base = email.split("@")[0]?.replace(/[^a-z0-9._-]/gi, "").toLowerCase() || "user";
+  const base =
+    email
+      .split("@")[0]
+      ?.replace(/[^a-z0-9._-]/gi, "")
+      .toLowerCase() || "user";
   return `${base}${uid.slice(0, 4).toLowerCase()}`;
 }
 

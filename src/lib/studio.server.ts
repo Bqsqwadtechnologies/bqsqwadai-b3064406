@@ -408,9 +408,7 @@ export async function startVideoOperation(
             ? {
                 prompt,
                 image: {
-                  bytesBase64Encoded: reference.dataUrl.slice(
-                    reference.dataUrl.indexOf(",") + 1,
-                  ),
+                  bytesBase64Encoded: reference.dataUrl.slice(reference.dataUrl.indexOf(",") + 1),
                   mimeType: reference.mimeType,
                 },
               }
@@ -442,14 +440,16 @@ export async function pollVideoOperation(name: string): Promise<VideoOperationRe
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${name}`, {
     headers: { "x-goog-api-key": key },
   });
-  if (!res.ok) return { status: "failed", message: `Could not check the video job (${res.status}).` };
+  if (!res.ok)
+    return { status: "failed", message: `Could not check the video job (${res.status}).` };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const json = (await res.json()) as any;
   if (!json.done) return { status: "pending" };
   if (json.error) {
     return { status: "failed", message: String(json.error.message ?? "Video generation failed.") };
   }
-  const sample = json.response?.generateVideoResponse?.generatedSamples?.[0] ??
+  const sample =
+    json.response?.generateVideoResponse?.generatedSamples?.[0] ??
     json.response?.generatedSamples?.[0] ??
     json.response?.videos?.[0];
   const uri: string | undefined = sample?.video?.uri ?? sample?.uri ?? sample?.video?.url;
@@ -458,7 +458,8 @@ export async function pollVideoOperation(name: string): Promise<VideoOperationRe
   if (inlineB64) return { status: "ready", bytes: base64ToBytes(inlineB64) };
   if (!uri) return { status: "failed", message: "The video job finished without a file." };
   const file = await fetch(uri, { headers: { "x-goog-api-key": key } });
-  if (!file.ok) return { status: "failed", message: `Could not download the video (${file.status}).` };
+  if (!file.ok)
+    return { status: "failed", message: `Could not download the video (${file.status}).` };
   return { status: "ready", bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 
@@ -547,7 +548,10 @@ export function renderDocument(input: {
         .filter(Boolean);
       const rows = lines.map((line) => {
         const cells = line.includes("|")
-          ? line.split("|").map((c) => c.trim()).filter(Boolean)
+          ? line
+              .split("|")
+              .map((c) => c.trim())
+              .filter(Boolean)
           : [line.replace(/^([-*•]|\d+\.)\s*/, "")];
         return cells.map((c) => `"${c.replace(/"/g, '""')}"`).join(",");
       });
@@ -734,7 +738,8 @@ export async function editImageBytes(input: {
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    if (res.status === 429) throw new Error("The image editing service is busy. Please try again shortly.");
+    if (res.status === 429)
+      throw new Error("The image editing service is busy. Please try again shortly.");
     if (res.status === 402) throw new Error("The AI image service is out of provider credits.");
     throw new Error(`Image editing failed (${res.status}). ${detail.slice(0, 200)}`);
   }
@@ -837,7 +842,10 @@ export type VideoJob = {
 };
 
 export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
-  await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, { ...job, createdAt: new Date().toISOString() });
+  await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, {
+    ...job,
+    createdAt: new Date().toISOString(),
+  });
 }
 
 export async function readVideoJob(uid: string, id: string): Promise<VideoJob | null> {
@@ -867,7 +875,8 @@ export type MusicMode = "song" | "background" | "instrumental" | "sfx";
 const MUSIC_STYLE_BRIEF: Record<MusicMode, string> = {
   song: "This is a full song arrangement: energetic, structured, with a clear memorable hook.",
   background: "This is unobtrusive background/ambient music: mellow, loopable, non-distracting.",
-  instrumental: "This is a full instrumental track with a clear melodic hook and no implied vocals.",
+  instrumental:
+    "This is a full instrumental track with a clear melodic hook and no implied vocals.",
   sfx: "This is a short sound effect, not a musical arrangement: keep it simple and textural.",
 };
 

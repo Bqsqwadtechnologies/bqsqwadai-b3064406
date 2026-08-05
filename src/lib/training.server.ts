@@ -60,9 +60,12 @@ export async function trainingPrompt(): Promise<string> {
   try {
     const training = await getTraining();
     const parts: string[] = [];
-    if (training.persona.trim()) parts.push(`Additional personality guidance:\n${training.persona.trim()}`);
+    if (training.persona.trim())
+      parts.push(`Additional personality guidance:\n${training.persona.trim()}`);
     if (training.rules.length) {
-      parts.push(`Rules you must always follow:\n${training.rules.map((r) => `- ${r}`).join("\n")}`);
+      parts.push(
+        `Rules you must always follow:\n${training.rules.map((r) => `- ${r}`).join("\n")}`,
+      );
     }
     const knowledge = training.knowledge.filter((k) => k.enabled && k.content.trim());
     if (knowledge.length) {

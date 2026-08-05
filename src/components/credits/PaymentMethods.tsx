@@ -52,7 +52,14 @@ function Verve() {
     <svg viewBox="0 0 54 16" className="h-4 w-auto" role="img" aria-label="Verve">
       <rect width="54" height="16" rx="3" fill="#00425F" />
       <path d="M6 4l3 6 3-6" stroke="#EE3124" strokeWidth="2" fill="none" />
-      <text x="15" y="12" fontFamily="Arial, Helvetica, sans-serif" fontSize="9" fontWeight="700" fill="#fff">
+      <text
+        x="15"
+        y="12"
+        fontFamily="Arial, Helvetica, sans-serif"
+        fontSize="9"
+        fontWeight="700"
+        fill="#fff"
+      >
         verve
       </text>
     </svg>
@@ -66,7 +73,14 @@ function ApplePay() {
         d="M12.2 5.6c-.7.8-1.8 1.5-2.9 1.4-.1-1.1.4-2.2 1-2.9.7-.8 1.9-1.4 2.9-1.5.1 1.2-.4 2.3-1 3zM13.2 7.2c-1.6-.1-3 .9-3.8.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 3 2.3 1.2 0 1.7-.8 3.2-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.5 1.3-2.6-2.8-1.1-3.2-4.9-.4-6.4-.8-1.8-2.3-2.9-3.5-3z"
         fill="currentColor"
       />
-      <text x="21" y="15" fontFamily="Arial, Helvetica, sans-serif" fontSize="12" fontWeight="600" fill="currentColor">
+      <text
+        x="21"
+        y="15"
+        fontFamily="Arial, Helvetica, sans-serif"
+        fontSize="12"
+        fontWeight="600"
+        fill="currentColor"
+      >
         Pay
       </text>
     </svg>
@@ -76,11 +90,53 @@ function ApplePay() {
 function GooglePay() {
   return (
     <svg viewBox="0 0 52 20" className="h-5 w-auto" role="img" aria-label="Google Pay">
-      <circle cx="10" cy="10" r="8" fill="none" stroke="#4285F4" strokeWidth="3.4" strokeDasharray="30 60" />
-      <circle cx="10" cy="10" r="8" fill="none" stroke="#34A853" strokeWidth="3.4" strokeDasharray="14 60" strokeDashoffset="-30" />
-      <circle cx="10" cy="10" r="8" fill="none" stroke="#FBBC05" strokeWidth="3.4" strokeDasharray="10 60" strokeDashoffset="-44" />
-      <circle cx="10" cy="10" r="8" fill="none" stroke="#EA4335" strokeWidth="3.4" strokeDasharray="12 60" strokeDashoffset="-54" />
-      <text x="23" y="15" fontFamily="Arial, Helvetica, sans-serif" fontSize="12" fontWeight="600" fill="currentColor">
+      <circle
+        cx="10"
+        cy="10"
+        r="8"
+        fill="none"
+        stroke="#4285F4"
+        strokeWidth="3.4"
+        strokeDasharray="30 60"
+      />
+      <circle
+        cx="10"
+        cy="10"
+        r="8"
+        fill="none"
+        stroke="#34A853"
+        strokeWidth="3.4"
+        strokeDasharray="14 60"
+        strokeDashoffset="-30"
+      />
+      <circle
+        cx="10"
+        cy="10"
+        r="8"
+        fill="none"
+        stroke="#FBBC05"
+        strokeWidth="3.4"
+        strokeDasharray="10 60"
+        strokeDashoffset="-44"
+      />
+      <circle
+        cx="10"
+        cy="10"
+        r="8"
+        fill="none"
+        stroke="#EA4335"
+        strokeWidth="3.4"
+        strokeDasharray="12 60"
+        strokeDashoffset="-54"
+      />
+      <text
+        x="23"
+        y="15"
+        fontFamily="Arial, Helvetica, sans-serif"
+        fontSize="12"
+        fontWeight="600"
+        fill="currentColor"
+      >
         Pay
       </text>
     </svg>
@@ -103,7 +159,11 @@ function TransferMark() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" role="img" aria-label="Bank transfer">
       <path d="M4 9h13l-3-3 1.4-1.4L20.8 10 15.4 15.4 14 14l3-3H4V9z" fill="currentColor" />
-      <path d="M20 15H7l3 3-1.4 1.4L3.2 14 8.6 8.6 10 10l-3 3h13v2z" fill="currentColor" opacity="0.55" />
+      <path
+        d="M20 15H7l3 3-1.4 1.4L3.2 14 8.6 8.6 10 10l-3 3h13v2z"
+        fill="currentColor"
+        opacity="0.55"
+      />
     </svg>
   );
 }
@@ -111,8 +171,25 @@ function TransferMark() {
 function UssdMark() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" role="img" aria-label="USSD">
-      <rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <text x="12" y="15" textAnchor="middle" fontFamily="Arial" fontSize="8" fontWeight="700" fill="currentColor">
+      <rect
+        x="6"
+        y="2"
+        width="12"
+        height="20"
+        rx="2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <text
+        x="12"
+        y="15"
+        textAnchor="middle"
+        fontFamily="Arial"
+        fontSize="8"
+        fontWeight="700"
+        fill="currentColor"
+      >
         *#
       </text>
     </svg>
@@ -134,7 +211,16 @@ function QrMark() {
 function MobileMoneyMark() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" role="img" aria-label="Mobile money">
-      <rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <rect
+        x="6"
+        y="2"
+        width="12"
+        height="20"
+        rx="2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
       <circle cx="12" cy="11" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
       <path d="M12 9v4M10.6 10.2h2.8M10.6 11.8h2.8" stroke="currentColor" strokeWidth="1.2" />
     </svg>
@@ -208,9 +294,14 @@ function useApplePaySupported() {
   const [supported, setSupported] = useState(false);
   useEffect(() => {
     try {
-      const session = (window as unknown as {
-        ApplePaySession?: { canMakePayments?: () => boolean; supportsVersion?: (v: number) => boolean };
-      }).ApplePaySession;
+      const session = (
+        window as unknown as {
+          ApplePaySession?: {
+            canMakePayments?: () => boolean;
+            supportsVersion?: (v: number) => boolean;
+          };
+        }
+      ).ApplePaySession;
       if (!session || typeof session.canMakePayments !== "function") return;
       if (typeof session.supportsVersion === "function" && !session.supportsVersion(3)) return;
       setSupported(Boolean(session.canMakePayments()));
@@ -232,9 +323,7 @@ export function PaymentMethods({
   onSelect: (channel: PaymentChannel | null) => void;
 }) {
   const applePay = useApplePaySupported();
-  const base = available.length
-    ? METHODS.filter((m) => available.includes(m.channel))
-    : METHODS;
+  const base = available.length ? METHODS.filter((m) => available.includes(m.channel)) : METHODS;
   const list = base.filter((m) => m.channel !== "apple_pay" || applePay);
 
   useEffect(() => {

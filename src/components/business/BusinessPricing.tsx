@@ -443,7 +443,10 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
         </p>
       </Section>
 
-      <Dialog open={confirmTierId !== null} onOpenChange={(open) => !open && setConfirmTierId(null)}>
+      <Dialog
+        open={confirmTierId !== null}
+        onOpenChange={(open) => !open && setConfirmTierId(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Start your {trialDays}-day free trial</DialogTitle>
@@ -463,7 +466,12 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={() => setConfirmTierId(null)} disabled={busy !== null}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmTierId(null)}
+              disabled={busy !== null}
+            >
               Cancel
             </Button>
             <Button

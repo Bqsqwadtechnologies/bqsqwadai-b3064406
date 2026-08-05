@@ -46,7 +46,10 @@ const musicInput = auth.extend({
 const singleImage = z.object({
   name: z.string().trim().min(1).max(180),
   mimeType: z.string().trim().min(3).max(120),
-  dataUrl: z.string().max(14_000_000).refine((v) => v.startsWith("data:"), "Unsupported file"),
+  dataUrl: z
+    .string()
+    .max(14_000_000)
+    .refine((v) => v.startsWith("data:"), "Unsupported file"),
 });
 
 const imageEditInput = auth.extend({

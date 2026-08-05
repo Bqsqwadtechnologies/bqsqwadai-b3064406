@@ -103,8 +103,14 @@ const SCENE_CHANGE_DIFF = 0.1;
 /** Frame must settle below this before the new object is analysed. */
 const SCENE_SETTLE_DIFF = 0.045;
 function matchesCommand(text: string, words: string[]) {
-  const clean = text.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
-  return words.some((word) => clean === word || clean.startsWith(`${word} `) || clean.endsWith(` ${word}`));
+  const clean = text
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return words.some(
+    (word) => clean === word || clean.startsWith(`${word} `) || clean.endsWith(` ${word}`),
+  );
 }
 
 function formatClock(total: number) {
@@ -201,7 +207,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [aiPaused, setAiPaused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { total: accountCredits, ensureCredits, openUpgrade, refresh: refreshCredits } = useCredits();
+  const {
+    total: accountCredits,
+    ensureCredits,
+    openUpgrade,
+    refresh: refreshCredits,
+  } = useCredits();
 
   useEffect(() => setMicSupported(speechSupported()), []);
 
@@ -263,7 +274,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     const track = videoTrackRef.current;
     if (track) {
       try {
-        track.applyConstraints({ advanced: [{ torch: false } as unknown as MediaTrackConstraintSet] });
+        track.applyConstraints({
+          advanced: [{ torch: false } as unknown as MediaTrackConstraintSet],
+        });
       } catch {
         /* ignore */
       }
@@ -461,8 +474,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     } catch {
       recognitionRef.current = null;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [micOn, bargeIn]);
+  }, [micOn, bargeIn]);
 
   const runTurn = useCallback(
     async (mode: Mode, spoken?: string) => {
@@ -482,7 +494,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       sceneTurnRef.current = isScene;
       const seqAtStart = sceneSeqRef.current;
       setStatus("processing");
-      setHeard(mode === "ask" ? text : MODES.find((m) => m.id === mode)?.label ?? "");
+      setHeard(mode === "ask" ? text : (MODES.find((m) => m.id === mode)?.label ?? ""));
       setAnswer("");
       try {
         const idToken = await current.getIdToken();
@@ -520,7 +532,10 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setAnswer(reply);
         historyRef.current = [
           ...historyRef.current,
-          { role: "user" as const, text: text || (MODES.find((m) => m.id === mode)?.label ?? "look") },
+          {
+            role: "user" as const,
+            text: text || (MODES.find((m) => m.id === mode)?.label ?? "look"),
+          },
           { role: "assistant" as const, text: reply },
         ].slice(-10);
         if (voiceOn) {
@@ -539,7 +554,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (failStreakRef.current >= 2) {
           const delay = BACKOFF_MS[Math.min(failStreakRef.current - 2, BACKOFF_MS.length - 1)]!;
           backoffUntilRef.current = Date.now() + delay;
-          setNotice(`Connection is unstable — pausing camera analysis briefly (${Math.round(delay / 1000)}s).`);
+          setNotice(
+            `Connection is unstable — pausing camera analysis briefly (${Math.round(delay / 1000)}s).`,
+          );
           window.setTimeout(() => setNotice((n) => (n === null ? n : null)), delay);
         }
         toast.error(message);
@@ -661,7 +678,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             setSpent(0);
             unbilledRef.current = 0;
           } catch (error) {
-            openUpgrade(error instanceof Error ? error.message : "You need credits to start Live Camera.");
+            openUpgrade(
+              error instanceof Error ? error.message : "You need credits to start Live Camera.",
+            );
             setStarting(false);
             return;
           }
@@ -680,7 +699,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => undefined);
         }
-        const videoTrack = withCamera ? stream.getVideoTracks()[0] ?? null : null;
+        const videoTrack = withCamera ? (stream.getVideoTracks()[0] ?? null) : null;
         videoTrackRef.current = videoTrack;
         if (videoTrack) {
           videoTrack.onended = () => {
@@ -689,7 +708,10 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           };
           try {
             const caps = videoTrack.getCapabilities?.() as
-              | (MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number; step: number } })
+              | (MediaTrackCapabilities & {
+                  torch?: boolean;
+                  zoom?: { min: number; max: number; step: number };
+                })
               | undefined;
             setTorchSupported(Boolean(caps?.torch));
             setTorchOn(false);
@@ -737,7 +759,16 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setStarting(false);
       }
     },
-    [withCamera, micOn, quality, startRecognition, handleLevel, ensureCredits, openUpgrade, refreshCredits],
+    [
+      withCamera,
+      micOn,
+      quality,
+      startRecognition,
+      handleLevel,
+      ensureCredits,
+      openUpgrade,
+      refreshCredits,
+    ],
   );
 
   const end = useCallback(async () => {
@@ -766,7 +797,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     if (!track) return;
     const next = !torchOn;
     try {
-      await track.applyConstraints({ advanced: [{ torch: next } as unknown as MediaTrackConstraintSet] });
+      await track.applyConstraints({
+        advanced: [{ torch: next } as unknown as MediaTrackConstraintSet],
+      });
       setTorchOn(next);
     } catch {
       toast.error("This camera does not support the flashlight.");
@@ -778,7 +811,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     const track = videoTrackRef.current;
     if (!track) return;
     try {
-      await track.applyConstraints({ advanced: [{ zoom: value } as unknown as MediaTrackConstraintSet] });
+      await track.applyConstraints({
+        advanced: [{ zoom: value } as unknown as MediaTrackConstraintSet],
+      });
       setZoom(value);
     } catch {
       /* zoom not supported mid-stream on some devices */
@@ -824,16 +859,16 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       {/* top status bar */}
       <div className="relative z-10 flex flex-wrap items-center gap-2 p-3 sm:p-4">
         {!flat && (
-        <span className="flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
-          <span
-            className={`size-2 rounded-full ${active ? STATUS_COLOR[status] : "bg-muted-foreground"} ${status === "listening" || status === "speaking" ? "animate-pulse" : ""}`}
-          />
-          {active
-            ? withCamera
-              ? `Camera active · ${STATUS_LABEL[status]}`
-              : STATUS_LABEL[status]
-            : "Not started"}
-        </span>
+          <span className="flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
+            <span
+              className={`size-2 rounded-full ${active ? STATUS_COLOR[status] : "bg-muted-foreground"} ${status === "listening" || status === "speaking" ? "animate-pulse" : ""}`}
+            />
+            {active
+              ? withCamera
+                ? `Camera active · ${STATUS_LABEL[status]}`
+                : STATUS_LABEL[status]
+              : "Not started"}
+          </span>
         )}
         {active && !flat && (
           <span className="rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
@@ -862,7 +897,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               <span
                 key={i}
                 className="w-[3px] rounded-full bg-neon transition-all duration-100"
-                style={{ height: `${Math.max(3, Math.min(16, level * 22 * (i % 2 ? 0.7 : 1) + 3))}px` }}
+                style={{
+                  height: `${Math.max(3, Math.min(16, level * 22 * (i % 2 ? 0.7 : 1) + 3))}px`,
+                }}
               />
             ))}
           </span>
@@ -908,7 +945,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         >
           {active ? (
             <Button variant="silver" size="sm" onClick={() => void end()}>
-              {withCamera ? <CameraOff className="mr-2 size-4" /> : <MicOff className="mr-2 size-4" />}
+              {withCamera ? (
+                <CameraOff className="mr-2 size-4" />
+              ) : (
+                <MicOff className="mr-2 size-4" />
+              )}
               {withCamera ? "End camera" : "End session"}
             </Button>
           ) : (
@@ -951,7 +992,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           )}
           {withCamera && torchSupported && (
             <Button variant="ghost" size="sm" onClick={() => void toggleTorch()} disabled={!active}>
-              {torchOn ? <FlashlightOff className="mr-2 size-4" /> : <Flashlight className="mr-2 size-4" />}
+              {torchOn ? (
+                <FlashlightOff className="mr-2 size-4" />
+              ) : (
+                <Flashlight className="mr-2 size-4" />
+              )}
               {torchOn ? "Torch off" : "Torch on"}
             </Button>
           )}
@@ -1056,14 +1101,21 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             aria-label="Ask your assistant"
             className="bg-background/70 backdrop-blur-md"
           />
-          <Button type="submit" variant="hero" size="sm" disabled={!active || status === "processing"}>
+          <Button
+            type="submit"
+            variant="hero"
+            size="sm"
+            disabled={!active || status === "processing"}
+          >
             Ask
           </Button>
         </form>
 
         {withCamera && !flat && (
           <p className="mx-auto max-w-3xl text-center text-[11px] text-muted-foreground">
-            Billed at {formatCredits(perSecond)} credit{perSecond === 1 ? "" : "s"} per second ({QUALITY_LABEL[quality]}) while AI processing is active — pausing stops billing instantly.{" "}
+            Billed at {formatCredits(perSecond)} credit{perSecond === 1 ? "" : "s"} per second (
+            {QUALITY_LABEL[quality]}) while AI processing is active — pausing stops billing
+            instantly.{" "}
             <Link to="/credits" className="text-neon underline">
               Top up credits
             </Link>

@@ -184,7 +184,12 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
     });
 
     const { logUsage } = await import("./analytics.server");
-    await logUsage({ uid: user.uid, feature: "live-camera-time", model: "session", inputTokens: 0 });
+    await logUsage({
+      uid: user.uid,
+      feature: "live-camera-time",
+      model: "session",
+      inputTokens: 0,
+    });
 
     return { balance, charged: charge, perSecond, exhausted: balance.total <= 0 };
   });

@@ -153,7 +153,6 @@ function LearningPage() {
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
 
   // Premium-only: without a verified subscription we redirect to the
@@ -268,7 +267,10 @@ function LearnerWorkspace({
     if (!selected && learners[0]) setSelected(learners[0].id);
   }, [learners, selected]);
 
-  const learner = useMemo(() => learners.find((l) => l.id === selected) ?? null, [learners, selected]);
+  const learner = useMemo(
+    () => learners.find((l) => l.id === selected) ?? null,
+    [learners, selected],
+  );
 
   return (
     <Section className="py-10">
@@ -711,7 +713,10 @@ function LearnerPanel({
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
                 You scored <strong>{lastResult.score}%</strong>
-                {lastResult.total > 0 ? ` on ${lastResult.total} question${lastResult.total === 1 ? "" : "s"}` : ""}.
+                {lastResult.total > 0
+                  ? ` on ${lastResult.total} question${lastResult.total === 1 ? "" : "s"}`
+                  : ""}
+                .
               </span>
               {lesson.quiz.length > 0 && (
                 <Button size="sm" variant="silver" onClick={retryQuiz}>

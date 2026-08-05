@@ -38,7 +38,12 @@ type EditOperation =
   | "enhance-scene"
   | "auto-edit";
 
-const EDIT_OPS: Array<{ id: EditOperation; label: string; needsDetail?: boolean; needsBgFile?: boolean }> = [
+const EDIT_OPS: Array<{
+  id: EditOperation;
+  label: string;
+  needsDetail?: boolean;
+  needsBgFile?: boolean;
+}> = [
   { id: "replace-background-text", label: "Replace background (describe it)", needsDetail: true },
   { id: "replace-background-video", label: "Replace background (upload one)", needsBgFile: true },
   { id: "generate-background", label: "Generate a new background", needsDetail: true },
@@ -85,7 +90,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const editOp = EDIT_OPS.find((o) => o.id === operation)!;
 
-  const rate = mode === "generate" ? videoGenRate(pricing, quality) : videoEditRate(pricing, quality);
+  const rate =
+    mode === "generate" ? videoGenRate(pricing, quality) : videoEditRate(pricing, quality);
   const effectiveSeconds = mode === "generate" ? seconds : videoSeconds || 0;
   const cost = timedCost(rate, Math.max(1, effectiveSeconds));
 
@@ -156,7 +162,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           return;
         }
         if (attempt > 90) {
-          fail(new Error("The video is taking unusually long. Check your history in a few minutes."));
+          fail(
+            new Error("The video is taking unusually long. Check your history in a few minutes."),
+          );
           return;
         }
         setStatus(`Rendering your video… (${attempt * 5}s)`);
@@ -185,7 +193,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             prompt,
             quality,
             seconds,
-            attachments: refImage.map(({ name, mimeType, dataUrl }) => ({ name, mimeType, dataUrl })),
+            attachments: refImage.map(({ name, mimeType, dataUrl }) => ({
+              name,
+              mimeType,
+              dataUrl,
+            })),
           },
         })) as { jobId: string };
         await refreshCredits();
@@ -287,7 +299,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             )}
             {frameDataUrl && (
               <div className="flex items-center gap-3">
-                <img src={frameDataUrl} alt="Reference frame" className="h-16 rounded border border-border/60" />
+                <img
+                  src={frameDataUrl}
+                  alt="Reference frame"
+                  className="h-16 rounded border border-border/60"
+                />
                 <span className="text-xs text-muted-foreground">Duration: {videoSeconds}s</span>
               </div>
             )}
@@ -351,7 +367,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
               type="button"
               onClick={() => setQuality(q)}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
-                quality === q ? "border-neon/60 bg-neon/10" : "border-border/60 hover:border-neon/40"
+                quality === q
+                  ? "border-neon/60 bg-neon/10"
+                  : "border-border/60 hover:border-neon/40"
               }`}
             >
               {QUALITY_LABEL[q]}

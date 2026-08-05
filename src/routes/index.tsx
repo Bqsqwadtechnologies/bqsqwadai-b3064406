@@ -28,7 +28,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "BQ Sqwad AI — The AI that grows with you" },
       {
         property: "og:description",
-        content: "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
+        content:
+          "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
       },
     ],
     links: [{ rel: "preload", as: "image", href: heroBg, fetchpriority: "high" }],
@@ -57,9 +58,23 @@ export const Route = createFileRoute("/")({
           provider: { "@type": "Organization", name: "BQ Sqwad AI", url: "https://bqsqwadai.com" },
           url: "https://bqsqwadai.com/pricing",
           offers: [
-            { "@type": "Offer", name: "Free", description: "Core AI chat, voice replies and AI Birthday at no cost." },
-            { "@type": "Offer", name: "Premium", description: "Credit-powered live camera, advanced memory, translation and creative generation." },
-            { "@type": "Offer", name: "Business", description: "Trainable business assistant with widget and channel deployment, inbox and lead tools." },
+            {
+              "@type": "Offer",
+              name: "Free",
+              description: "Core AI chat, voice replies and AI Birthday at no cost.",
+            },
+            {
+              "@type": "Offer",
+              name: "Premium",
+              description:
+                "Credit-powered live camera, advanced memory, translation and creative generation.",
+            },
+            {
+              "@type": "Offer",
+              name: "Business",
+              description:
+                "Trainable business assistant with widget and channel deployment, inbox and lead tools.",
+            },
           ],
         }),
       },

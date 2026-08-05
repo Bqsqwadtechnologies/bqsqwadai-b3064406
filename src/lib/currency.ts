@@ -5,16 +5,7 @@
  * converted for display / checkout using rates supplied by the server.
  */
 
-export type CurrencyCode =
-  | "NGN"
-  | "USD"
-  | "GBP"
-  | "EUR"
-  | "CAD"
-  | "AUD"
-  | "GHS"
-  | "ZAR"
-  | "KES";
+export type CurrencyCode = "NGN" | "USD" | "GBP" | "EUR" | "CAD" | "AUD" | "GHS" | "ZAR" | "KES";
 
 export const SUPPORTED_CURRENCIES: Array<{
   code: CurrencyCode;
@@ -77,12 +68,7 @@ const WHOLE_UNIT: CurrencyCode[] = ["NGN", "KES"];
 /** Rates expressed as "how many X for 1 USD". */
 export type RateTable = Record<string, number>;
 
-export function convertMoney(
-  amount: number,
-  from: string,
-  to: string,
-  rates: RateTable,
-): number {
+export function convertMoney(amount: number, from: string, to: string, rates: RateTable): number {
   const source = from.toUpperCase();
   const target = to.toUpperCase();
   if (source === target) return roundMoney(amount, target);

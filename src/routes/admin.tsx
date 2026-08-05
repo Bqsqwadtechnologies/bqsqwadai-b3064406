@@ -110,7 +110,6 @@ function AdminDashboard() {
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const act = async (
@@ -349,9 +348,7 @@ function AdminDashboard() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() =>
-                        manageAnnouncement(a.id, a.active ? "deactivate" : "activate")
-                      }
+                      onClick={() => manageAnnouncement(a.id, a.active ? "deactivate" : "activate")}
                     >
                       {a.active ? "Hide" : "Show"}
                     </Button>
