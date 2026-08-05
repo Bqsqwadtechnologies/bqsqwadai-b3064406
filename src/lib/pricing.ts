@@ -4,6 +4,7 @@
  * These are DEFAULTS only. The live values are stored in Firestore at
  * `config/pricing` and can be edited by the administrator at any time.
  */
+import { DEFAULT_QUALITY_PRICING, type QualityPricing } from "@/lib/quality-pricing";
 
 export type FeaturePrice = {
   id: string;
@@ -300,6 +301,8 @@ export type PricingConfig = {
   currency: string;
   ads: AdSettings;
   referrals: ReferralSettings;
+  /** Quality-tiered per-second / per-operation rates (Standard → 4K). */
+  quality: QualityPricing;
   updatedAt?: string;
 };
 
@@ -315,6 +318,7 @@ export const DEFAULT_PRICING: PricingConfig = {
   currency: "USD",
   ads: DEFAULT_ADS,
   referrals: DEFAULT_REFERRALS,
+  quality: DEFAULT_QUALITY_PRICING,
 };
 
 export function featureCost(config: PricingConfig, featureId: string): FeaturePrice | null {
