@@ -58,11 +58,7 @@ import {
   upsertWorkflow,
 } from "@/lib/business-workspace.functions";
 import { CHANNEL_LABEL, FEATURE_LABEL, type BusinessFeature } from "@/lib/business-catalog";
-import { LazyPanel } from "@/components/LazyPanel";
-
-const BusinessAdvanced = lazy(() =>
-  import("@/components/business/BusinessAdvanced").then((m) => ({ default: m.BusinessAdvanced })),
-);
+import { BusinessAdvanced } from "@/components/business/BusinessAdvanced";
 import { BusinessAddonsPanel } from "@/components/business/BusinessAddonsPanel";
 import { BrandVoicePanel, type BrandVoice } from "@/components/business/BrandVoicePanel";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
@@ -514,14 +510,12 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
 
         {/* ------------------------------------------------------------- */}
         <TabsContent value="advanced">
-          <LazyPanel>
-            <BusinessAdvanced
-              assistants={ws.assistants}
-              can={can}
-              idToken={idToken}
-              onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
-            />
-          </LazyPanel>
+          <BusinessAdvanced
+            assistants={ws.assistants}
+            can={can}
+            idToken={idToken}
+            onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
+          />
         </TabsContent>
 
         <TabsContent value="addons">
