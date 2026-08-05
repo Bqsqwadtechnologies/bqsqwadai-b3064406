@@ -1,7 +1,12 @@
+import { lazy } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout, PageHeader } from "@/components/Layout";
 import { RequireAuth } from "@/components/RequireAuth";
-import { AudioTranslator } from "@/components/translator/AudioTranslator";
+import { LazyPanel } from "@/components/LazyPanel";
+
+const AudioTranslator = lazy(() =>
+  import("@/components/translator/AudioTranslator").then((m) => ({ default: m.AudioTranslator })),
+);
 
 export const Route = createFileRoute("/translator")({
   head: () => ({
@@ -34,7 +39,9 @@ function TranslatorPage() {
           description="Record or upload a clip, review the transcript, then translate it into as many languages as you need."
         />
         <div className="px-4 py-8 sm:px-6">
-          <AudioTranslator />
+          <LazyPanel>
+            <AudioTranslator />
+          </LazyPanel>
         </div>
       </RequireAuth>
     </Layout>
