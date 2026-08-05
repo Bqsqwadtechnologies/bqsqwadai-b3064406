@@ -761,6 +761,44 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     }
   };
 
+  const toggleTorch = useCallback(async () => {
+    const track = videoTrackRef.current;
+    if (!track) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next } as unknown as MediaTrackConstraintSet] });
+      setTorchOn(next);
+    } catch {
+      toast.error("This camera does not support the flashlight.");
+      setTorchSupported(false);
+    }
+  }, [torchOn]);
+
+  const changeZoom = useCallback(async (value: number) => {
+    const track = videoTrackRef.current;
+    if (!track) return;
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: value } as unknown as MediaTrackConstraintSet] });
+      setZoom(value);
+    } catch {
+      /* zoom not supported mid-stream on some devices */
+    }
+  }, []);
+
+  const toggleAiPaused = useCallback(() => {
+    const next = !aiPausedRef.current;
+    aiPausedRef.current = next;
+    setAiPaused(next);
+    if (next) {
+      cancelSpeech();
+      speakingRef.current = false;
+      setStatus("idle");
+      toast.info("AI camera processing paused — billing paused too.");
+    } else if (activeRef.current) {
+      setStatus(micOn ? "listening" : "idle");
+    }
+  }, [micOn]);
+
   /* ---------------- UI ---------------- */
 
   // "Flat" mode: session live with every overlay hidden except the credit meter.
