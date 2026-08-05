@@ -40,6 +40,7 @@ import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/publi
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
+import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 
 const VoiceRoute = VoiceRouteImport.update({
   id: '/voice',
@@ -197,6 +198,11 @@ const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
   path: '/api/public/billing-renew',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
+  id: '/api/file/$',
+  path: '/api/file/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -224,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
@@ -291,6 +299,7 @@ export interface FileRoutesById {
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
@@ -359,6 +369,7 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
@@ -392,6 +403,7 @@ export interface FileRouteTypes {
     | '/voice'
     | '/api/chat'
     | '/api/tts'
+    | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/meta'
@@ -426,6 +438,7 @@ export interface RootRouteChildren {
   VoiceRoute: typeof VoiceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTtsRoute: typeof ApiTtsRoute
+  ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
@@ -653,6 +666,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBillingRenewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/file/$': {
+      id: '/api/file/$'
+      path: '/api/file/$'
+      fullPath: '/api/file/$'
+      preLoaderRoute: typeof ApiFileSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -682,6 +702,7 @@ const rootRouteChildren: RootRouteChildren = {
   VoiceRoute: VoiceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTtsRoute: ApiTtsRoute,
+  ApiFileSplatRoute: ApiFileSplatRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
