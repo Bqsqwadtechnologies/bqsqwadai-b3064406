@@ -6,7 +6,15 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Briefcase, Check, GraduationCap, Loader2 } from "lucide-react";
+import { Briefcase, Check, GraduationCap, Loader2, ShieldCheck } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +49,7 @@ export function PremiumPlansGrid() {
   const [busy, setBusy] = useState<string | null>(null);
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [currency, setCurrency] = useState<string>("");
+  const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -66,7 +75,7 @@ export function PremiumPlansGrid() {
     void load();
   }, [load, user?.uid]);
 
-  const subscribe = async (plan: Plan) => {
+  const subscribe = async (plan: Plan, trial: boolean) => {
     if (!user) {
       void navigate({ to: "/login" });
       return;
@@ -84,7 +93,7 @@ export function PremiumPlansGrid() {
           module: plan.module,
           planId: plan.id,
           cycle: plan.prices[cycle] ? cycle : "monthly",
-          trial: false,
+          trial,
           ...(currency ? { currency } : {}),
           origin: window.location.origin,
         },
@@ -96,6 +105,19 @@ export function PremiumPlansGrid() {
     } finally {
       window.clearTimeout(unstick);
     }
+  };
+
+  const onSubscribeClick = (plan: Plan) => {
+    if (!user) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    const already = (data?.subscriptions ?? []).some((s) => s.module === plan.module);
+    if (already) {
+      void subscribe(plan, false);
+      return;
+    }
+    setConfirmPlan(plan);
   };
 
   const groups = useMemo(() => {
@@ -200,21 +222,69 @@ export function PremiumPlansGrid() {
                       </li>
                     ))}
                   </ul>
-                  <Button
-                    variant={plan.highlight ? "hero" : "silver"}
-                    size="sm"
-                    className="mt-5 w-full"
-                    onClick={() => void subscribe(plan)}
-                  >
-                    {busy === key ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                    Subscribe Now
-                  </Button>
+                  <div className="mt-5 space-y-2">
+                    <div className="flex justify-center">
+                      <Badge variant="secondary" className="gap-1 text-[10px]">
+                        <ShieldCheck className="size-3" /> {data?.trialDays ?? 3}-Day Free Trial
+                      </Badge>
+                    </div>
+                    <Button
+                      variant={plan.highlight ? "hero" : "silver"}
+                      size="sm"
+                      className="w-full"
+                      disabled={busy !== null}
+                      onClick={() => onSubscribeClick(plan)}
+                    >
+                      {busy === key ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                      Subscribe
+                    </Button>
+                  </div>
                 </article>
               );
             })}
           </div>
         </div>
       ))}
+
+      <Dialog open={confirmPlan !== null} onOpenChange={(open) => !open && setConfirmPlan(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Start your {data?.trialDays ?? 3}-day free trial</DialogTitle>
+            <DialogDescription asChild>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-left text-sm text-muted-foreground">
+                <li>Free for {data?.trialDays ?? 3} days — nothing is charged today.</li>
+                <li>Your card is verified and saved securely with our payment provider.</li>
+                <li>
+                  Billing starts automatically when the trial ends, at {confirmPlan?.name ?? "the plan"}
+                  &apos;s price, unless you cancel first.
+                </li>
+                <li>
+                  Cancel or turn off auto-renewal any time before the trial ends in Settings →
+                  Payment &amp; Subscription.
+                </li>
+              </ul>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setConfirmPlan(null)} disabled={busy !== null}>
+              Cancel
+            </Button>
+            <Button
+              variant="hero"
+              size="sm"
+              disabled={busy !== null}
+              onClick={() => {
+                const plan = confirmPlan;
+                setConfirmPlan(null);
+                if (plan) void subscribe(plan, true);
+              }}
+            >
+              {busy !== null ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              Agree &amp; start free trial
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
