@@ -644,25 +644,34 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         toast.error("This browser does not support camera or microphone access.");
         return;
       }
+      if (withCamera && !ensureCredits(1)) return;
       setStarting(true);
       try {
         const current = getFirebaseAuth().currentUser;
         if (!current) throw new Error("You are signed out.");
         if (withCamera && !sessionRef.current) {
           const idToken = await current.getIdToken();
-          const session = await startLiveCameraSession({ data: { idToken, quality: "standard" } });
-          sessionRef.current = session.sessionId;
-          setPerSecond(session.perSecond);
-          setCredits(session.balance.total);
-          setMaxMinutes(session.maxSessionMinutes);
-          setElapsed(0);
-          setSpent(0);
-          unbilledRef.current = 0;
+          try {
+            const session = await startLiveCameraSession({ data: { idToken, quality } });
+            sessionRef.current = session.sessionId;
+            setPerSecond(session.perSecond);
+            setCredits(session.balance.total);
+            setMaxMinutes(session.maxSessionMinutes);
+            setElapsed(0);
+            setSpent(0);
+            unbilledRef.current = 0;
+          } catch (error) {
+            openUpgrade(error instanceof Error ? error.message : "You need credits to start Live Camera.");
+            setStarting(false);
+            return;
+          }
         }
+        qualityRef.current = quality;
         streamRef.current?.getTracks().forEach((track) => track.stop());
+        const dims = QUALITY_VIDEO[quality];
         const stream = await navigator.mediaDevices.getUserMedia({
           video: withCamera
-            ? { facingMode: mode, width: { ideal: 1280 }, height: { ideal: 720 } }
+            ? { facingMode: mode, width: { ideal: dims.width }, height: { ideal: dims.height } }
             : false,
           audio: MIC_CONSTRAINTS,
         });
@@ -671,11 +680,38 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => undefined);
         }
+        const videoTrack = withCamera ? stream.getVideoTracks()[0] ?? null : null;
+        videoTrackRef.current = videoTrack;
+        if (videoTrack) {
+          videoTrack.onended = () => {
+            toast.error("Camera track ended unexpectedly — session stopped.");
+            void end();
+          };
+          try {
+            const caps = videoTrack.getCapabilities?.() as
+              | (MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number; step: number } })
+              | undefined;
+            setTorchSupported(Boolean(caps?.torch));
+            setTorchOn(false);
+            if (caps?.zoom) {
+              const z = caps.zoom as unknown as { min: number; max: number; step: number };
+              setZoomCaps({ min: z.min, max: z.max, step: z.step || 0.1 });
+              setZoom(1);
+            } else {
+              setZoomCaps(null);
+            }
+          } catch {
+            setTorchSupported(false);
+            setZoomCaps(null);
+          }
+        }
         meterStopRef.current?.();
         meterStopRef.current = createVoiceMeter(stream, handleLevel);
         setFacing(mode);
         setActive(true);
         activeRef.current = true;
+        setAiPaused(false);
+        aiPausedRef.current = false;
         // Go flat: hide every overlay so only the credit counter stays visible.
         setShowChrome(false);
         setTranscript("");
@@ -687,6 +723,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         // (or a tapped mode button) before it ever answers.
         userSpokeRef.current = false;
         lastSceneTurnRef.current = Date.now();
+        void refreshCredits();
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
         toast.error(
@@ -700,7 +737,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setStarting(false);
       }
     },
-    [withCamera, micOn, startRecognition, handleLevel],
+    [withCamera, micOn, quality, startRecognition, handleLevel, ensureCredits, openUpgrade, refreshCredits],
   );
 
   const end = useCallback(async () => {

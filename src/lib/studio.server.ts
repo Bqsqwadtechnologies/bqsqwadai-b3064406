@@ -679,3 +679,224 @@ export async function buildResume(
 
   return { bytes: buildPdf(blocks), markdown };
 }
+/* -------------------------------------------------------------------------- */
+/* Professional image editing                                                */
+/* -------------------------------------------------------------------------- */
+
+import type { QualityLevel } from "@/lib/quality-pricing";
+import { QUALITY_LABEL as QUALITY_LABEL_MAP } from "@/lib/quality-pricing";
+
+export type EditImageOperation =
+  | "remove-background"
+  | "replace-background-text"
+  | "replace-background-image"
+  | "enhance"
+  | "remove-object"
+  | "replace-object";
+
+const EDIT_QUALITY_HINT: Record<QualityLevel, string> = {
+  standard: "a clean, well-composed result",
+  hd: "a high definition result, sharp detail, professional lighting",
+  "2k": "a 2K-sharp result with refined detail and accurate colour",
+  "4k": "an ultra high resolution 4K result, hyper detailed, photographic clarity",
+};
+
+export function imageEditInstruction(
+  op: EditImageOperation,
+  detail: string,
+  quality: QualityLevel,
+): string {
+  const q = EDIT_QUALITY_HINT[quality];
+  switch (op) {
+    case "remove-background":
+      return `Remove the background from this photo completely, leaving only the main subject cleanly cut out on a plain white background. Do not alter the subject itself. Produce ${q}.`;
+    case "replace-background-text":
+      return `Replace the background of this photo with: ${detail}. Keep the main subject exactly as it is, but match its lighting, shadows and perspective to the new background. Produce ${q}.`;
+    case "replace-background-image":
+      return `Replace the background of the first photo with the scene shown in the second photo. Keep the main subject from the first photo unchanged, and match lighting, shadows and perspective to the new background. Produce ${q}.`;
+    case "enhance":
+      return `Enhance this photo: increase sharpness and clarity, correct exposure and colour balance, remove noise and compression artefacts, and add fine detail. Do not change the composition or the subject. Produce ${q}.`;
+    case "remove-object":
+      return `Remove the following from this photo and realistically reconstruct what should be behind it: ${detail}. Keep everything else in the photo unchanged. Produce ${q}.`;
+    case "replace-object":
+      return `In this photo, replace ${detail}. Keep the rest of the photo unchanged and match the lighting and perspective of the replacement. Produce ${q}.`;
+    default:
+      return detail;
+  }
+}
+
+/** Edit an existing image through the gateway's chat-shape image model. */
+export async function editImageBytes(input: {
+  image: StudioAttachment;
+  operation: EditImageOperation;
+  detail: string;
+  quality: QualityLevel;
+  backgroundImage?: StudioAttachment;
+}): Promise<Uint8Array> {
+  const key = process.env.LOVABLE_API_KEY;
+  if (!key) throw new Error("AI image editing is not configured.");
+  const instruction = imageEditInstruction(input.operation, input.detail, input.quality);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const content: any[] = [
+    { type: "text", text: instruction },
+    { type: "image_url", image_url: { url: input.image.dataUrl } },
+  ];
+  if (input.operation === "replace-background-image" && input.backgroundImage) {
+    content.push({ type: "image_url", image_url: { url: input.backgroundImage.dataUrl } });
+  }
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "google/gemini-3-pro-image",
+      messages: [{ role: "user", content }],
+      modalities: ["image", "text"],
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    if (res.status === 429) throw new Error("The image editing service is busy. Please try again shortly.");
+    if (res.status === 402) throw new Error("The AI image service is out of provider credits.");
+    throw new Error(`Image editing failed (${res.status}). ${detail.slice(0, 200)}`);
+  }
+  const json = (await res.json()) as {
+    data?: Array<{ b64_json?: string }>;
+    error?: { message?: string };
+  };
+  const b64 = json.data?.[0]?.b64_json;
+  if (!b64) {
+    throw new Error(
+      json.error?.message ?? "The image edit could not be completed. Try a clearer instruction.",
+    );
+  }
+  return base64ToBytes(b64);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Professional video editing (image-to-video regeneration via Veo)          */
+/* -------------------------------------------------------------------------- */
+
+export type EditVideoOperation =
+  | "replace-background-text"
+  | "replace-background-video"
+  | "generate-background"
+  | "remove-object"
+  | "enhance-scene"
+  | "auto-edit";
+
+export function videoEditInstruction(op: EditVideoOperation, detail: string): string {
+  switch (op) {
+    case "replace-background-text":
+      return `Recreate this scene as a smooth cinematic video, replacing the background with: ${detail}. Keep the main subject's appearance, pose and motion consistent with the reference frame.`;
+    case "replace-background-video":
+      return `Recreate this scene as a smooth cinematic video, placing the main subject from the reference frame in front of the background style shown, matched in lighting and perspective.`;
+    case "generate-background":
+      return `Generate a short cinematic video that continues naturally from the reference frame, rendering the background as: ${detail}.`;
+    case "remove-object":
+      return `Recreate this scene as a smooth cinematic video with the following removed and realistically filled in: ${detail}. Keep the rest of the scene and subject consistent with the reference frame.`;
+    case "enhance-scene":
+      return `Recreate this scene as a smooth, sharp, professionally graded cinematic video: improved lighting, colour and clarity, same subject and composition as the reference frame.`;
+    case "auto-edit":
+      return `Recreate this scene as a polished, professionally edited cinematic video with smooth camera motion, balanced colour grading and cinematic pacing, keeping the subject and composition from the reference frame. ${detail}`;
+    default:
+      return detail;
+  }
+}
+
+/** Generalised Veo kickoff used by both video generation and video editing. */
+export async function startVeoOperation(
+  prompt: string,
+  resolution: "720p" | "1080p",
+  reference?: StudioAttachment,
+): Promise<string> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${VEO_MODEL}:predictLongRunning`,
+    {
+      method: "POST",
+      headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
+      body: JSON.stringify({
+        instances: [
+          reference
+            ? {
+                prompt,
+                image: {
+                  bytesBase64Encoded: reference.dataUrl.slice(reference.dataUrl.indexOf(",") + 1),
+                  mimeType: reference.mimeType,
+                },
+              }
+            : { prompt },
+        ],
+        parameters: { aspectRatio: "16:9", resolution },
+      }),
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`The video job could not start (${res.status}). ${detail.slice(0, 200)}`);
+  }
+  const json = (await res.json()) as { name?: string };
+  if (!json.name) throw new Error("The video job did not return a job reference.");
+  return json.name;
+}
+
+export function veoResolution(quality: QualityLevel): "720p" | "1080p" {
+  return quality === "4k" || quality === "2k" ? "1080p" : "720p";
+}
+
+/* -------------------------------------------------------------------------- */
+/* Generalised video job record (used for both generation and editing)       */
+/* -------------------------------------------------------------------------- */
+
+export type VideoJob = {
+  id: string;
+  operation: string;
+  title: string;
+  quality: string;
+  credits: number;
+  seconds: number;
+  kind: "generate" | "edit";
+};
+
+export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
+  await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, { ...job, createdAt: new Date().toISOString() });
+}
+
+export async function readVideoJob(uid: string, id: string): Promise<VideoJob | null> {
+  const doc = await adminGetDoc(`users/${uid}/videoJobs/${id}`);
+  if (!doc?.operation) return null;
+  return {
+    id,
+    operation: String(doc.operation),
+    title: String(doc.title ?? ""),
+    quality: String(doc.quality ?? "hd"),
+    credits: Number(doc.credits ?? 0),
+    seconds: Number(doc.seconds ?? 5),
+    kind: doc.kind === "edit" ? "edit" : "generate",
+  };
+}
+
+export function qualityLabel(quality: string): string {
+  return (QUALITY_LABEL_MAP as Record<string, string>)[quality] ?? quality;
+}
+
+/* -------------------------------------------------------------------------- */
+/* AI Music Studio                                                            */
+/* -------------------------------------------------------------------------- */
+
+export type MusicMode = "song" | "background" | "instrumental" | "sfx";
+
+const MUSIC_STYLE_BRIEF: Record<MusicMode, string> = {
+  song: "This is a full song arrangement: energetic, structured, with a clear memorable hook.",
+  background: "This is unobtrusive background/ambient music: mellow, loopable, non-distracting.",
+  instrumental: "This is a full instrumental track with a clear melodic hook and no implied vocals.",
+  sfx: "This is a short sound effect, not a musical arrangement: keep it simple and textural.",
+};
+
+export async function generateMusicBytes(input: {
+  prompt: string;
+  seconds: number;
+  mode: MusicMode;
+}): Promise<{ spec: MusicSpec; bytes: Uint8Array }> {
+  const brief = MUSIC_STYLE_BRIEF[input.mode];
+  return composeMusic(`${input.prompt}\n\n${brief}`, input.seconds);
+}
