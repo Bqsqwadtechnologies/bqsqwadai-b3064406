@@ -230,6 +230,27 @@ export async function verifyTransaction(reference: string): Promise<VerifyResult
 }
 
 /**
+ * Refunds a transaction. Used to give back the tiny card-authorisation charge
+ * that Paystack requires to tokenise a card, so a free trial really is free.
+ */
+export async function refundTransaction(input: {
+  reference: string;
+  amount?: number;
+  currency?: string;
+  reason?: string;
+}): Promise<{ status?: string }> {
+  return call<{ status?: string }>("/refund", {
+    method: "POST",
+    body: JSON.stringify({
+      transaction: input.reference,
+      ...(input.amount ? { amount: toSubunits(input.amount) } : {}),
+      ...(input.currency ? { currency: input.currency } : {}),
+      merchant_note: input.reason ?? "Free trial card verification — no charge",
+    }),
+  });
+}
+
+/**
  * Charges a previously saved (reusable) card authorization. Used by the
  * automatic-renewal engine so trials convert without asking the user again.
  */

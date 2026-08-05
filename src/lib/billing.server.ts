@@ -26,8 +26,21 @@ export const CYCLE_DAYS: Record<BillingCycleAny, number> = {
 /** Days of free trial offered before the first real charge. */
 export const TRIAL_DAYS = 3;
 
-/** Small verification charge that proves the card works and yields a token. */
+/**
+ * The trial itself is completely free — the user is never charged during it.
+ *
+ * Paystack has no zero-amount "setup" transaction, so to tokenise a card we run
+ * the smallest possible authorisation and refund it immediately after the token
+ * is stored (see `fulfilIntent`). The customer's net charge for starting a
+ * trial is therefore 0.
+ */
 export const VERIFICATION_AMOUNT = 1;
+
+/** What the user actually pays to start a trial. Always zero. */
+export const TRIAL_CHARGE = 0;
+
+/** Hours before trial end at which reminders are sent. */
+export const REMINDER_STAGES = [48, 24] as const;
 
 /* -------------------------------------------------------------------------- */
 /* Payment methods                                                            */
@@ -344,6 +357,24 @@ export async function fulfilIntent(
     });
   }
 
+  // A free trial must cost nothing: give the card-verification amount straight
+  // back once the reusable token is safely stored.
+  let refunded = false;
+  if (intent.trial && intent.chargeAmount > 0) {
+    try {
+      const paystack = await import("./paystack.server");
+      await paystack.refundTransaction({
+        reference: intent.reference,
+        amount: intent.chargeAmount,
+        currency: intent.currency,
+        reason: "3-day free trial — card verification refunded",
+      });
+      refunded = true;
+    } catch (error) {
+      console.error("trial verification refund failed", intent.reference, error);
+    }
+  }
+
   if (intent.module === "business") {
     const business = await import("./business.server");
     await business.activateSubscription({
@@ -379,12 +410,24 @@ export async function fulfilIntent(
     module: intent.module,
     planName: intent.planName,
     cycle: intent.cycle,
-    amount: intent.chargeAmount,
+    // Trials are free: the verification amount is refunded, so history shows 0.
+    amount: intent.trial ? TRIAL_CHARGE : intent.chargeAmount,
     currency: intent.currency,
     reference: intent.reference,
     kind: intent.trial ? "verification" : "subscription",
     status: "paid",
   });
+  if (intent.trial && intent.chargeAmount > 0 && !refunded) {
+    // Refund could not be issued right now; the renewal worker retries it.
+    await adminSetDoc(`billingRefunds/${intent.reference}`, {
+      uid: intent.uid,
+      reference: intent.reference,
+      amount: intent.chargeAmount,
+      currency: intent.currency,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    });
+  }
   await setIntentStatus(intent.reference, "completed");
 }
 
@@ -408,7 +451,21 @@ export type MySubscription = {
   paymentFailed: boolean;
 };
 
-export async function mySubscriptions(uid: string): Promise<MySubscription[]> {
+/** Adds the derived trial / next-billing dates the Settings panel shows. */
+function withDates(sub: MySubscription): MySubscription & {
+  trialEndsAt: string | null;
+  nextBillingAt: string | null;
+} {
+  return {
+    ...sub,
+    trialEndsAt: sub.trialing ? sub.renewsAt : null,
+    nextBillingAt: sub.autoRenew ? sub.renewsAt : null,
+  };
+}
+
+export async function mySubscriptions(
+  uid: string,
+): Promise<Array<ReturnType<typeof withDates>>> {
   const out: MySubscription[] = [];
 
   const business = await import("./business.server");
@@ -454,7 +511,7 @@ export async function mySubscriptions(uid: string): Promise<MySubscription[]> {
     });
   }
 
-  return out;
+  return out.map(withDates);
 }
 
 export async function setAutoRenew(
@@ -487,11 +544,149 @@ export async function cancelModule(uid: string, module: PremiumModule): Promise<
   }
 }
 
-function renewalReference(module: PremiumModule): string {
-  return `RN${module === "business" ? "B" : "E"}${Date.now().toString(36).toUpperCase()}${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`;
+/**
+ * Deterministic renewal reference: one reference per (user, module, period end).
+ *
+ * This is the duplicate-charge guard — if the worker runs twice for the same due
+ * period, Paystack rejects the second attempt as a duplicate reference instead
+ * of taking the money again.
+ */
+function renewalReference(uid: string, module: PremiumModule, periodEnd: string): string {
+  const stamp = Date.parse(periodEnd) || 0;
+  const who = uid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toUpperCase();
+  return `RN${module === "business" ? "B" : "E"}${who}${stamp.toString(36).toUpperCase()}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Trial-ending reminders (in-app + email)                                    */
+/* -------------------------------------------------------------------------- */
+
+export type BillingReminder = {
+  id: string;
+  module: PremiumModule;
+  title: string;
+  body: string;
+  createdAt: string;
+};
+
+/** Reminders for the signed-in user, newest first. */
+export async function listReminders(uid: string, limit = 10): Promise<BillingReminder[]> {
+  const rows = await adminQuery({ from: [{ collectionId: "billingReminders" }], limit: 300 });
+  return rows
+    .filter((r) => String(r.uid ?? "") === uid)
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      module: (String(r.module ?? "business") as PremiumModule) ?? "business",
+      title: String(r.title ?? ""),
+      body: String(r.body ?? ""),
+      createdAt: String(r.createdAt ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+}
+
+function money(amount: number, currency: string): string {
+  return `${currency === "USD" ? "$" : `${currency} `}${amount.toFixed(2)}`;
+}
+
+/**
+ * Warns every trialing user before their first charge. Each (user, module,
+ * stage) reminder is written once — the document id is the idempotency key, so
+ * repeated worker runs never re-notify.
+ */
+export async function runTrialReminders(limit = 200): Promise<{ sent: number }> {
+  const now = Date.now();
+  let sent = 0;
+
+  const trialing: Array<{ uid: string; module: PremiumModule; expiresAt: string }> = [];
+  for (const row of await adminQuery({
+    from: [{ collectionId: "businessSubscriptions" }],
+    limit,
+  })) {
+    if (String(row.status ?? "") !== "trialing" || row.autoRenew !== true) continue;
+    const expiresAt = String(row.expiresAt ?? "");
+    if (expiresAt) {
+      trialing.push({ uid: String(row.uid ?? row.id ?? ""), module: "business", expiresAt });
+    }
+  }
+  for (const row of await adminQuery({ from: [{ collectionId: "learningSubs" }], limit })) {
+    if (row.trialing !== true || row.autoRenew === false) continue;
+    const expiresAt = String(row.expiresAt ?? "");
+    if (expiresAt) {
+      trialing.push({ uid: String(row.uid ?? row.id ?? ""), module: "education", expiresAt });
+    }
+  }
+
+  for (const item of trialing) {
+    if (!item.uid) continue;
+    const endsAt = Date.parse(item.expiresAt);
+    if (!Number.isFinite(endsAt) || endsAt <= now) continue;
+    const hoursLeft = (endsAt - now) / 3_600_000;
+    const stage = REMINDER_STAGES.find((s) => hoursLeft <= s);
+    if (!stage) continue;
+
+    const id = `${item.uid}_${item.module}_${stage}`;
+    if (await adminGetDoc(`billingReminders/${id}`)) continue;
+
+    const subs = await mySubscriptions(item.uid);
+    const sub = subs.find((s) => s.module === item.module);
+    if (!sub) continue;
+    const pm = await getPaymentMethod(item.uid);
+    const when = new Date(endsAt).toLocaleDateString("en-GB", { dateStyle: "medium" });
+    const title = `Your ${sub.label} free trial ends in ${stage} hours`;
+    const body = pm?.authorizationCode
+      ? `On ${when} your trial becomes the ${sub.planName} plan and we charge ${money(sub.amount, sub.currency)} (${sub.cycle}) to your saved ${pm.brand} ···· ${pm.last4}. Turn off auto-renewal or cancel before then in Settings and you will not be charged.`
+      : `On ${when} your trial ends. There is no payment method saved, so your premium access will stop unless you add one in Settings.`;
+
+    await adminSetDoc(`billingReminders/${id}`, {
+      id,
+      uid: item.uid,
+      module: item.module,
+      stage,
+      title,
+      body,
+      createdAt: new Date(now).toISOString(),
+    });
+
+    const { sendBillingEmail } = await import("./billing-email.server");
+    await sendBillingEmail({
+      to: pm?.email || "",
+      subject: title,
+      heading: title,
+      lines: [body, "No charge has been made during your free trial."],
+      idempotencyKey: id,
+    });
+    sent += 1;
+  }
+
+  return { sent };
+}
+
+/** Retries any trial verification refund that could not be issued earlier. */
+export async function retryPendingRefunds(limit = 100): Promise<{ refunded: number }> {
+  const paystack = await import("./paystack.server");
+  let refunded = 0;
+  for (const row of await adminQuery({ from: [{ collectionId: "billingRefunds" }], limit })) {
+    if (String(row.status ?? "") !== "pending") continue;
+    const reference = String(row.reference ?? row.id ?? "");
+    if (!reference) continue;
+    try {
+      await paystack.refundTransaction({
+        reference,
+        amount: Number(row.amount) || undefined,
+        currency: String(row.currency ?? "") || undefined,
+        reason: "3-day free trial — card verification refunded",
+      });
+      await adminSetDoc(`billingRefunds/${reference}`, {
+        status: "refunded",
+        updatedAt: new Date().toISOString(),
+      });
+      refunded += 1;
+    } catch (error) {
+      console.error("refund retry failed", reference, error);
+    }
+  }
+  return { refunded };
 }
 
 /**
@@ -511,7 +706,7 @@ export async function runRenewals(limit = 200): Promise<{
   let failed = 0;
   let skipped = 0;
 
-  const due: Array<{ uid: string; module: PremiumModule }> = [];
+  const due: Array<{ uid: string; module: PremiumModule; periodEnd: string }> = [];
 
   for (const row of await adminQuery({
     from: [{ collectionId: "businessSubscriptions" }],
@@ -520,13 +715,13 @@ export async function runRenewals(limit = 200): Promise<{
     const expiresAt = String(row.expiresAt ?? "");
     if (row.autoRenew !== true || row.suspended === true) continue;
     if (!expiresAt || Date.parse(expiresAt) > now) continue;
-    due.push({ uid: String(row.uid ?? row.id ?? ""), module: "business" });
+    due.push({ uid: String(row.uid ?? row.id ?? ""), module: "business", periodEnd: expiresAt });
   }
   for (const row of await adminQuery({ from: [{ collectionId: "learningSubs" }], limit })) {
     const expiresAt = String(row.expiresAt ?? "");
     if (row.autoRenew === false || String(row.status ?? "free") === "free") continue;
     if (!expiresAt || Date.parse(expiresAt) > now) continue;
-    due.push({ uid: String(row.uid ?? row.id ?? ""), module: "education" });
+    due.push({ uid: String(row.uid ?? row.id ?? ""), module: "education", periodEnd: expiresAt });
   }
 
   for (const item of due) {
@@ -551,7 +746,12 @@ export async function runRenewals(limit = 200): Promise<{
       continue;
     }
 
-    const reference = renewalReference(item.module);
+    const reference = renewalReference(item.uid, item.module, item.periodEnd);
+    // Duplicate-charge guard: a receipt for this exact period already exists.
+    if (await adminGetDoc(`billingReceipts/${reference}-renewal`)) {
+      skipped += 1;
+      continue;
+    }
     try {
       // Renew in the exact currency the card was authorised in — a saved
       // Paystack authorization can only be charged in its original currency.

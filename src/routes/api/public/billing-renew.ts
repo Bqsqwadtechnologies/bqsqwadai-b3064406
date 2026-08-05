@@ -29,9 +29,19 @@ async function handle(request: Request): Promise<Response> {
   }
 
   try {
-    const { runRenewals } = await import("@/lib/billing.server");
+    const { runRenewals, runTrialReminders, retryPendingRefunds } = await import(
+      "@/lib/billing.server"
+    );
+    // Remind first, then charge, then clean up any outstanding trial refunds.
+    const reminders = await runTrialReminders();
     const result = await runRenewals();
-    return Response.json({ ok: true, ...result });
+    const refunds = await retryPendingRefunds();
+    return Response.json({
+      ok: true,
+      ...result,
+      reminded: reminders.sent,
+      refunded: refunds.refunded,
+    });
   } catch (error) {
     console.error("billing renewal run failed", error);
     return Response.json({ ok: false }, { status: 500 });

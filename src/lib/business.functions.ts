@@ -81,16 +81,29 @@ export const startBusinessTrial = createServerFn({ method: "POST" })
     const access = await business.getAccess(user.uid);
     if (access.active) throw new Error("You already have an active Business Plan.");
 
+    // A free trial still requires a securely stored payment method so it can
+    // convert automatically when the trial ends. Tokenisation happens on the
+    // subscription page, never here.
+    const billing = await import("./billing.server");
+    const pm = await billing.getPaymentMethod(user.uid);
+    if (!pm?.authorizationCode) {
+      throw new Error(
+        "Add a payment method to start your free trial — you will not be charged during the trial. Open Subscription & Pricing to add one securely.",
+      );
+    }
+
+    const trialPrice = data.cycle === "yearly" ? tier.yearly : tier.monthly;
     await business.activateSubscription({
       uid: user.uid,
       email: user.email ?? "",
       tierId: tier.id,
       tierName: tier.name,
       cycle: data.cycle,
-      amount: 0,
+      // The plan price the automatic renewal will charge once the trial ends.
+      amount: trialPrice,
       currency: pricing.currency,
       trial: true,
-      autoRenew: false,
+      autoRenew: true,
       ...(data.companyName ? { companyName: data.companyName } : {}),
     });
     return { access: await business.getAccess(user.uid) };

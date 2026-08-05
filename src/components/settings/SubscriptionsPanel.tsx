@@ -65,6 +65,7 @@ export function SubscriptionsPanel() {
   };
 
   const subs = billing?.subscriptions ?? [];
+  const reminders = billing?.reminders ?? [];
 
   return (
     <div className="panel space-y-5 p-6">
@@ -74,6 +75,26 @@ export function SubscriptionsPanel() {
         </h2>
         {loading ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : null}
       </div>
+
+      {reminders.length > 0 ? (
+        <div className="space-y-2">
+          {reminders.map((reminder) => (
+            <div
+              key={reminder.id}
+              className="rounded-xl border border-neon/40 bg-neon/5 p-3 text-xs"
+            >
+              <p className="font-medium">{reminder.title}</p>
+              <p className="mt-1 text-muted-foreground">{reminder.body}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <p className="text-xs text-muted-foreground">
+        Free trials are completely free — nothing is charged while a trial is running. A payment
+        method is kept on file only so your plan can renew when the trial ends. Switch auto-renewal
+        off or cancel before the trial end date and you will never be charged.
+      </p>
 
       <div className="rounded-xl border border-border/60 p-4">
         <p className="text-xs font-medium">Payment method</p>
@@ -136,6 +157,16 @@ export function SubscriptionsPanel() {
                 {sub.amount > 0 ? money(sub.amount, sub.currency) : "—"} · {sub.cycle} ·{" "}
                 {sub.autoRenew ? "renews" : "ends"} {day(sub.renewsAt)}
               </p>
+              <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                {sub.trialEndsAt ? <p>Free trial ends {day(sub.trialEndsAt)} — no charge until then.</p> : null}
+                <p>
+                  {sub.nextBillingAt
+                    ? `Next billing date ${day(sub.nextBillingAt)} · ${
+                        sub.amount > 0 ? money(sub.amount, sub.currency) : "—"
+                      }`
+                    : "Auto-renewal is off — no further payments will be taken."}
+                </p>
+              </div>
               <div className="mt-3 flex flex-wrap items-center gap-4">
                 <label className="flex items-center gap-2 text-xs">
                   <Switch
