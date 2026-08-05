@@ -128,7 +128,7 @@ function ResultPreview({ item }: { item: Generation }) {
 }
 
 export function StudioWorkbench() {
-  const { refresh: refreshCredits } = useCredits();
+  const { refresh: refreshCredits, total: creditTotal, openUpgrade } = useCredits();
   const [tool, setTool] = useState<ToolId>("image");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -143,6 +143,7 @@ export function StudioWorkbench() {
   // Video
   const [videoPrompt, setVideoPrompt] = useState("");
   const [videoQuality, setVideoQuality] = useState<"hd" | "4k">("hd");
+  const [videoSeconds, setVideoSeconds] = useState(8);
   // Music
   const [musicPrompt, setMusicPrompt] = useState("");
   // PDF
@@ -247,20 +248,46 @@ export function StudioWorkbench() {
     [fail, finish],
   );
 
+  const videoRate = prices["video-per-second"] ?? 12;
+  const videoMaxSeconds = Math.max(5, Math.round(prices["video-max-seconds"] ?? 60));
+  const videoCost = Math.max(1, Math.ceil(videoRate * videoSeconds));
+
   const startVideo = useCallback(async () => {
+    if (creditTotal !== null && creditTotal < videoCost) {
+      toast.error(
+        `Insufficient credits. This ${videoSeconds}s video costs ${videoCost} credits and you have ${creditTotal}.`,
+      );
+      openUpgrade(`You need ${videoCost} credits for a ${videoSeconds}-second video.`);
+      return;
+    }
     setBusy(true);
     setResult(null);
     setStatus("Starting the video render…");
     try {
       const { jobId } = (await startStudioVideo({
-        data: { idToken: await idToken(), prompt: videoPrompt, quality: videoQuality },
+        data: {
+          idToken: await idToken(),
+          prompt: videoPrompt,
+          quality: videoQuality,
+          seconds: videoSeconds,
+        },
       })) as { jobId: string };
       await refreshCredits();
       pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
     } catch (error) {
       fail(error);
     }
-  }, [fail, pollVideo, refreshCredits, videoPrompt, videoQuality]);
+  }, [
+    creditTotal,
+    fail,
+    openUpgrade,
+    pollVideo,
+    refreshCredits,
+    videoCost,
+    videoPrompt,
+    videoQuality,
+    videoSeconds,
+  ]);
 
   const activeTool = useMemo(() => TOOLS.find((t) => t.id === tool)!, [tool]);
 
@@ -383,6 +410,36 @@ export function StudioWorkbench() {
                   <Price credits={prices[priceKey]} />
                 </button>
               ))}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="video-seconds">Length: {videoSeconds}s</Label>
+              <input
+                id="video-seconds"
+                type="range"
+                min={2}
+                max={videoMaxSeconds}
+                step={1}
+                value={videoSeconds}
+                onChange={(e) => setVideoSeconds(Number(e.target.value))}
+                className="w-full accent-[hsl(var(--neon,200_100%_60%))]"
+              />
+              <p className="text-sm">
+                Cost:{" "}
+                <span className="font-semibold text-neon">{videoCost} credits</span>{" "}
+                <span className="text-xs text-muted-foreground">
+                  ({videoSeconds}s × {videoRate} credits/second)
+                </span>
+                {creditTotal !== null && (
+                  <span
+                    className={`ml-2 text-xs ${
+                      creditTotal < videoCost ? "text-destructive" : "text-muted-foreground"
+                    }`}
+                  >
+                    Balance: {creditTotal}
+                    {creditTotal < videoCost ? " — insufficient credits" : ""}
+                  </span>
+                )}
+              </p>
             </div>
             <p className="text-xs text-muted-foreground">
               Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.

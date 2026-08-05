@@ -50,6 +50,12 @@ export function AppMenu() {
               <DropdownMenuItem asChild>
                 <Link to="/credits">Credits &amp; billing</Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/business">Business plan</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/learning">Education plan</Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
           )}

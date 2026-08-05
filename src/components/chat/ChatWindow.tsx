@@ -218,6 +218,17 @@ export function ChatWindow() {
 
   const isBusy = status === "submitted" || status === "streaming";
 
+  // Watchdog: if the model never starts answering, stop waiting instead of
+  // spinning forever.
+  useEffect(() => {
+    if (status !== "submitted") return;
+    const timer = window.setTimeout(() => {
+      stop();
+      toast.error("The AI is taking too long to respond. Please try again.");
+    }, 45_000);
+    return () => window.clearTimeout(timer);
+  }, [status, stop]);
+
   useEffect(() => {
     if (!isBusy) textareaRef.current?.focus();
   }, [chatId, isBusy]);

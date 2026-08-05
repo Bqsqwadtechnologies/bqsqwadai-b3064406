@@ -44,6 +44,16 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/** Never let a slow backend call hold the whole app on a loader. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("Profile sync timed out.")), ms),
+    ),
+  ]);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -60,13 +70,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       try {
         const idToken = await next.getIdToken();
-        const synced = (await syncUserProfile({
-          data: {
-            idToken,
-            fullName: next.displayName ?? undefined,
-            photoURL: next.photoURL ?? undefined,
-          },
-        })) as UserProfile;
+        const synced = (await withTimeout(
+          syncUserProfile({
+            data: {
+              idToken,
+              fullName: next.displayName ?? undefined,
+              photoURL: next.photoURL ?? undefined,
+            },
+          }),
+          8000,
+        )) as UserProfile;
         setProfile(synced);
       } catch (error) {
         console.error("Failed to sync profile", error);

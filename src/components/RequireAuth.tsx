@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loader2, MailCheck } from "lucide-react";
 import { sendEmailVerification } from "firebase/auth";
@@ -26,12 +26,21 @@ export function RequireAuth({
 }) {
   const { user, profile, loading, isAdmin } = useAuth();
   const navigate = useNavigate();
+  // Never block the page forever on a slow/failed profile sync: after a short
+  // grace period the app renders anyway (profile data is optional here).
+  const [profileTimedOut, setProfileTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (!user || profile) return;
+    const timer = window.setTimeout(() => setProfileTimedOut(true), 3500);
+    return () => window.clearTimeout(timer);
+  }, [user, profile]);
 
   useEffect(() => {
     if (!loading && !user) void navigate({ to: "/login", replace: true });
   }, [loading, user, navigate]);
 
-  if (loading || (user && !profile)) return <FullScreenLoader />;
+  if (loading || (user && !profile && !profileTimedOut)) return <FullScreenLoader />;
   if (!user) return <FullScreenLoader />;
 
   if (requireVerified && !user.emailVerified) {
