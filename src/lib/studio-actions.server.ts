@@ -108,9 +108,11 @@ export async function runVideoStart(input: {
   await saveVideoJob(uid, {
     id: jobId,
     operation,
-    prompt: input.prompt,
+    title: input.prompt,
     quality: input.quality,
     credits,
+    seconds: 8,
+    kind: "generate",
   });
   return { jobId, credits };
 }
@@ -124,7 +126,7 @@ export async function runVideoCheck(input: {
   if (!job) return { status: "failed", message: "That video job could not be found." };
   const result = await pollVideoOperation(job.operation);
   if (result.status !== "ready") return result;
-  const fileName = `${slugify(job.prompt)}-${job.quality}.mp4`;
+  const fileName = `${slugify(job.title)}-${job.quality}.mp4`;
   const { url } = await uploadGeneratedFile({
     uid,
     fileName,
@@ -133,8 +135,8 @@ export async function runVideoCheck(input: {
   });
   const record = await recordGeneration(uid, {
     kind: "video",
-    title: job.prompt.slice(0, 90),
-    prompt: job.prompt,
+    title: job.title.slice(0, 90),
+    prompt: job.title,
     url,
     fileName,
     contentType: "video/mp4",
