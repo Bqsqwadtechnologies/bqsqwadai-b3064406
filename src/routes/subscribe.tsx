@@ -109,7 +109,7 @@ function SubscribePage() {
         if (result.status === "completed") {
           toast.success(
             result.trial
-              ? "Payment method verified — your 3-day free trial is active."
+              ? "Payment method saved — your 3-day free trial is active. You have not been charged."
               : "Payment confirmed — your subscription is active.",
           );
           await navigate({ to: result.module === "business" ? "/business" : "/learning" });
@@ -189,16 +189,20 @@ function SubscribePage() {
       <PageHeader
         eyebrow="Subscription & Pricing"
         title="Premium modules"
-        description="Business and Education are premium-only. Pick a plan, verify your payment method, and your 3-day free trial starts immediately."
+        description="Business and Education are premium-only. Pick a plan, add a payment method securely, and your 3-day free trial starts immediately — with no charge during the trial."
       />
 
       <Section className="pt-8">
         <div className="panel flex flex-wrap items-center gap-3 p-4 text-xs text-muted-foreground">
           <ShieldCheck className="size-4 text-neon" />
           <span>
-            A {data?.trialDays ?? 3}-day free trial needs a verified payment method. We charge{" "}
-            {money(data?.verificationAmount ?? 1, "USD")} to confirm the card, then your plan starts
-            automatically when the trial ends. Manage renewals in{" "}
+            <strong className="text-foreground">
+              {data?.trialDays ?? 3}-Day Free Trial — no charge today.
+            </strong>{" "}
+            We ask for a payment method up front and store it securely with our payment provider (we
+            never see or keep your card details). Nothing is charged during the trial; when it ends
+            your selected plan starts automatically and the first payment is taken then. We remind
+            you before that happens, and you can turn off auto-renewal or cancel any time in{" "}
             <Link to="/settings" className="text-neon underline-offset-2 hover:underline">
               Settings → Payment methods & subscriptions
             </Link>
@@ -310,6 +314,11 @@ function SubscribePage() {
                           "Subscribe now"
                         )}
                       </Button>
+                      <p className="text-[11px] leading-snug text-muted-foreground">
+                        Free trial: no charge today. A payment method is required so your plan can
+                        renew automatically — cancel or switch auto-renewal off before the trial ends
+                        and you pay nothing.
+                      </p>
                     </div>
                   </div>
                 );

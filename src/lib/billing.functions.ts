@@ -46,7 +46,8 @@ export const getPremiumCatalog = createServerFn({ method: "POST" })
       paymentMethod,
       signedIn,
       trialDays: billing.TRIAL_DAYS,
-      verificationAmount: billing.VERIFICATION_AMOUNT,
+      /** Trials are free — this is always 0 and is what the page displays. */
+      trialCharge: billing.TRIAL_CHARGE,
       paymentsReady: paystackConfigured(),
       channels: enabledChannels(),
       country,
@@ -226,6 +227,7 @@ export const getMyBilling = createServerFn({ method: "POST" })
       subscriptions: await billing.mySubscriptions(user.uid),
       paymentMethod: billing.maskPaymentMethod(await billing.getPaymentMethod(user.uid)),
       receipts: await billing.listReceipts(user.uid),
+      reminders: await billing.listReminders(user.uid),
     };
   });
 
