@@ -339,7 +339,7 @@ export const adminSaveLearningCourse = createServerFn({ method: "POST" })
       target: course.id,
       summary: `Saved course "${course.title}"`,
       ip: identity.ip,
-      severity: "normal",
+      severity: "info",
     });
     return course;
   });
