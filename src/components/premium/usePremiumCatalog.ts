@@ -25,6 +25,7 @@ export function usePremiumCatalog() {
   const [busy, setBusy] = useState<string | null>(null);
   const [currency, setCurrencyState] = useState<string>("");
   const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null);
+  const [confirmCycle, setConfirmCycle] = useState<Cycle>("monthly");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,6 +104,7 @@ export function usePremiumCatalog() {
         void checkout(plan, cycle, false);
         return;
       }
+      setConfirmCycle(cycle);
       setConfirmPlan(plan);
     },
     [checkout, data?.subscriptions, navigate, user],
@@ -127,6 +129,7 @@ export function usePremiumCatalog() {
     currency,
     setCurrency,
     confirmPlan,
+    confirmCycle,
     setConfirmPlan,
     checkout,
     onSubscribeClick,
