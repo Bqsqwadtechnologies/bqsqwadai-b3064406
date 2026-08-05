@@ -242,8 +242,7 @@ export function AudioTranslator() {
                     onClick={() =>
                       void speakText(item.text, {
                         lang: item.voice,
-                        voiceId:
-                          voiceId === "auto" ? defaultVoiceForLang(item.voice).id : voiceId,
+                        voiceId: voiceId === "auto" ? defaultVoiceForLang(item.voice).id : voiceId,
                       })
                     }
                   >

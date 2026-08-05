@@ -29,9 +29,8 @@ async function handle(request: Request): Promise<Response> {
   }
 
   try {
-    const { runRenewals, runTrialReminders, retryPendingRefunds } = await import(
-      "@/lib/billing.server"
-    );
+    const { runRenewals, runTrialReminders, retryPendingRefunds } =
+      await import("@/lib/billing.server");
     // Remind first, then charge, then clean up any outstanding trial refunds.
     const reminders = await runTrialReminders();
     const result = await runRenewals();

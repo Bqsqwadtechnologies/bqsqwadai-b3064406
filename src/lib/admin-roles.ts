@@ -102,9 +102,20 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     "support.tickets",
     "audit.read",
   ],
-  finance_admin: ["billing.read", "billing.refund", "pricing.manage", "packages.manage", "analytics.read"],
+  finance_admin: [
+    "billing.read",
+    "billing.refund",
+    "pricing.manage",
+    "packages.manage",
+    "analytics.read",
+  ],
   support_admin: ["users.read", "support.tickets"],
-  content_admin: ["training.manage", "curriculum.manage", "content.moderate", "learning.certificates"],
+  content_admin: [
+    "training.manage",
+    "curriculum.manage",
+    "content.moderate",
+    "learning.certificates",
+  ],
 };
 
 /** Fields a role is allowed to receive when reading a user record. */

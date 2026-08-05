@@ -21,7 +21,10 @@ export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
       { title: "Profile — BQ Sqwad AI" },
-      { name: "description", content: "Manage your BQ Sqwad AI account, permissions and memory settings." },
+      {
+        name: "description",
+        content: "Manage your BQ Sqwad AI account, permissions and memory settings.",
+      },
       { property: "og:title", content: "Profile — BQ Sqwad AI" },
       { property: "og:description", content: "Account, permissions and memory settings." },
     ],
@@ -68,7 +71,9 @@ function ProfileContent() {
     setSaving(true);
     try {
       const { current, idToken } = await withToken();
-      await updateMyProfile({ data: { idToken, fullName: fullName.trim(), country: country.trim() } });
+      await updateMyProfile({
+        data: { idToken, fullName: fullName.trim(), country: country.trim() },
+      });
       if (fullName.trim()) await updateProfile(current, { displayName: fullName.trim() });
       await refreshProfile();
       toast.success("Profile updated.");
@@ -144,7 +149,11 @@ function ProfileContent() {
 
   return (
     <>
-      <PageHeader eyebrow="Profile" title="Your account" description="You are in control of what your AI knows." />
+      <PageHeader
+        eyebrow="Profile"
+        title="Your account"
+        description="You are in control of what your AI knows."
+      />
       <Section className="pt-12">
         <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
           <div className="panel flex flex-col items-center p-8 text-center">
@@ -160,7 +169,8 @@ function ProfileContent() {
             <h2 className="mt-6 text-lg font-semibold">{profile?.fullName || "Your account"}</h2>
             <p className="text-sm text-muted-foreground">{profile?.email || user?.email}</p>
             <p className="mt-4 rounded-full border border-neon/40 px-3 py-1 text-xs text-neon">
-              <span className="capitalize">{profile?.subscriptionPlan ?? "free"}</span> plan · AI is {aiAge}
+              <span className="capitalize">{profile?.subscriptionPlan ?? "free"}</span> plan · AI is{" "}
+              {aiAge}
             </p>
             <div className="mt-5 w-full rounded-xl border border-border/60 bg-background/40 p-3 text-left">
               <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -225,7 +235,12 @@ function ProfileContent() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="pemail">Email</Label>
-                <Input id="pemail" type="email" value={profile?.email ?? user?.email ?? ""} readOnly />
+                <Input
+                  id="pemail"
+                  type="email"
+                  value={profile?.email ?? user?.email ?? ""}
+                  readOnly
+                />
               </div>
               <Button variant="silver" size="lg" onClick={save} disabled={saving}>
                 {saving && <Loader2 className="mr-2 size-4 animate-spin" />}

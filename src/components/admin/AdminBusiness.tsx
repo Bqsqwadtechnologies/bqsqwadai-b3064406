@@ -16,8 +16,6 @@ import { usd, type BusinessTier } from "@/lib/business-catalog";
 
 type State = Awaited<ReturnType<typeof getBusinessAdminState>>;
 
-
-
 export function AdminBusiness() {
   const [state, setState] = useState<State | null>(null);
   const [loading, setLoading] = useState(true);
@@ -200,8 +198,18 @@ export function AdminBusiness() {
               </tbody>
             </table>
           </div>
-          <Button className="mt-3" size="sm" variant="hero" disabled={busy} onClick={() => void savePricing()}>
-            {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Save className="mr-2 size-4" />}
+          <Button
+            className="mt-3"
+            size="sm"
+            variant="hero"
+            disabled={busy}
+            onClick={() => void savePricing()}
+          >
+            {busy ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 size-4" />
+            )}
             Save pricing
           </Button>
 
@@ -242,14 +250,26 @@ export function AdminBusiness() {
                           size="sm"
                           variant="ghost"
                           disabled={busy}
-                          onClick={() => void act(sub.uid, sub.suspended ? "reactivate" : "suspend")}
+                          onClick={() =>
+                            void act(sub.uid, sub.suspended ? "reactivate" : "suspend")
+                          }
                         >
                           {sub.suspended ? "Reactivate" : "Suspend"}
                         </Button>
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(sub.uid, "extend")}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => void act(sub.uid, "extend")}
+                        >
                           Extend
                         </Button>
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(sub.uid, "cancel")}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => void act(sub.uid, "cancel")}
+                        >
                           Cancel
                         </Button>
                       </div>

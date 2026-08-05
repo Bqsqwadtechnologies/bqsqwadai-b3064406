@@ -35,6 +35,23 @@ export const Route = createFileRoute("/api/public/business-chat")({
         const headers = { ...cors(origin), "content-type": "application/json" };
         try {
           const parsed = bodySchema.parse(await request.json());
+          // Public surface: cap each visitor of each assistant to 20 msg/min.
+          const { rateLimit } = await import("@/lib/guard.server");
+          const limit = await rateLimit(
+            "business-chat",
+            `${parsed.key.slice(0, 40)}_${parsed.contactId}`,
+            20,
+            60_000,
+          );
+          if (!limit.allowed) {
+            return new Response(
+              JSON.stringify({ error: "Too many messages. Please wait a moment." }),
+              {
+                status: 429,
+                headers: { ...headers, "retry-after": String(limit.retryAfterSeconds) },
+              },
+            );
+          }
           const { replyByPublicKey } = await import("@/lib/business-assistant.server");
           const result = await replyByPublicKey({
             publicKey: parsed.key,

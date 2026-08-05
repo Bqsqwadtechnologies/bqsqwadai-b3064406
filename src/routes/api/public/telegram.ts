@@ -5,6 +5,14 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 
+/** Constant-time string compare so a wrong secret leaks no timing signal. */
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 type Update = {
   message?: {
     chat: { id: number; first_name?: string; username?: string };
@@ -24,7 +32,8 @@ export const Route = createFileRoute("/api/public/telegram")({
         if (!found) return new Response("unknown channel", { status: 404 });
 
         const secret = request.headers.get("x-telegram-bot-api-secret-token");
-        if (!secret || secret !== String(found.row.verifyToken ?? "")) {
+        const expected = String(found.row.verifyToken ?? "");
+        if (!secret || expected.length === 0 || !safeEqual(secret, expected)) {
           return new Response("invalid secret", { status: 401 });
         }
 

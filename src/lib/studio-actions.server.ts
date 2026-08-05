@@ -23,6 +23,7 @@ import {
   startVideoOperation,
   uploadGeneratedFile,
   writeCopy,
+  imageAttachments,
   type DocFormat,
   type GenerationRecord,
   type ImageQuality,
@@ -32,12 +33,18 @@ import {
 
 const TEMPLATE_BRIEF: Record<string, string> = {
   custom: "Write the document exactly as the user describes.",
-  report: "Structure it as a professional report: executive summary, findings, analysis, recommendations, conclusion.",
-  letter: "Structure it as a formal letter with date placeholder, recipient block, body paragraphs and sign-off.",
-  proposal: "Structure it as a business proposal: overview, problem, proposed solution, deliverables, timeline, pricing, next steps.",
-  invoice: "Structure it as an invoice: parties, invoice number and date, itemised lines with amounts, subtotal, tax, total, payment terms.",
-  "study-notes": "Structure it as revision notes: key concepts, clear explanations, worked examples and a short summary quiz.",
-  certificate: "Structure it as a formal certificate of completion with recipient, achievement, date and signature lines.",
+  report:
+    "Structure it as a professional report: executive summary, findings, analysis, recommendations, conclusion.",
+  letter:
+    "Structure it as a formal letter with date placeholder, recipient block, body paragraphs and sign-off.",
+  proposal:
+    "Structure it as a business proposal: overview, problem, proposed solution, deliverables, timeline, pricing, next steps.",
+  invoice:
+    "Structure it as an invoice: parties, invoice number and date, itemised lines with amounts, subtotal, tax, total, payment terms.",
+  "study-notes":
+    "Structure it as revision notes: key concepts, clear explanations, worked examples and a short summary quiz.",
+  certificate:
+    "Structure it as a formal certificate of completion with recipient, achievement, date and signature lines.",
 };
 
 const DOC_SYSTEM =
@@ -107,9 +114,11 @@ export async function runVideoStart(input: {
   await saveVideoJob(uid, {
     id: jobId,
     operation,
-    prompt: input.prompt,
+    title: input.prompt,
     quality: input.quality,
     credits,
+    seconds: 8,
+    kind: "generate",
   });
   return { jobId, credits };
 }
@@ -117,13 +126,17 @@ export async function runVideoStart(input: {
 export async function runVideoCheck(input: {
   idToken: string;
   jobId: string;
-}): Promise<{ status: "pending" } | { status: "failed"; message: string } | { status: "ready"; record: GenerationRecord }> {
+}): Promise<
+  | { status: "pending" }
+  | { status: "failed"; message: string }
+  | { status: "ready"; record: GenerationRecord }
+> {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
   const result = await pollVideoOperation(job.operation);
   if (result.status !== "ready") return result;
-  const fileName = `${slugify(job.prompt)}-${job.quality}.mp4`;
+  const fileName = `${slugify(job.title)}-${job.quality}.mp4`;
   const { url } = await uploadGeneratedFile({
     uid,
     fileName,
@@ -132,8 +145,8 @@ export async function runVideoCheck(input: {
   });
   const record = await recordGeneration(uid, {
     kind: "video",
-    title: job.prompt.slice(0, 90),
-    prompt: job.prompt,
+    title: job.title.slice(0, 90),
+    prompt: job.title,
     url,
     fileName,
     contentType: "video/mp4",
@@ -378,4 +391,289 @@ export async function runPrices(): Promise<Record<string, number>> {
     }
   }
   return out;
+}
+/* -------------------------------------------------------------------------- */
+/* Professional image editing                                                */
+/* -------------------------------------------------------------------------- */
+
+import { getPricing, refundCredits, spendCredits } from "@/lib/credits.server";
+import {
+  imageEditCost,
+  musicRate,
+  videoEditRate,
+  videoGenRate,
+  timedCost,
+  QUALITY_LABEL,
+  type QualityLevel,
+} from "@/lib/quality-pricing";
+import {
+  editImageBytes,
+  generateMusicBytes,
+  qualityLabel,
+  startVeoOperation,
+  veoResolution,
+  videoEditInstruction,
+  type EditImageOperation,
+  type EditVideoOperation,
+  type MusicMode,
+} from "@/lib/studio.server";
+
+export async function runImageEdit(input: {
+  idToken: string;
+  operation: EditImageOperation;
+  detail: string;
+  quality: QualityLevel;
+  image: StudioAttachment;
+  backgroundImage?: StudioAttachment;
+}): Promise<GenerationRecord> {
+  const uid = await requireUid(input.idToken);
+  const pricing = await getPricing();
+  const credits = imageEditCost(pricing.quality, input.quality);
+  await spendCredits({
+    uid,
+    feature: `image-edit-${input.quality}`,
+    credits,
+    note: `Image edit: ${input.operation}`,
+  });
+  let bytes: Uint8Array;
+  try {
+    bytes = await editImageBytes({
+      image: input.image,
+      operation: input.operation,
+      detail: input.detail,
+      quality: input.quality,
+      backgroundImage: input.backgroundImage,
+    });
+  } catch (error) {
+    await refundCredits({
+      uid,
+      credits,
+      feature: `image-edit-${input.quality}`,
+      note: "Image edit failed — refunded automatically.",
+    });
+    throw error;
+  }
+  const fileName = `${slugify(input.operation)}-${input.quality}.png`;
+  const { url } = await uploadGeneratedFile({ uid, fileName, contentType: "image/png", bytes });
+  return recordGeneration(uid, {
+    kind: "image",
+    title: `Image edit — ${input.operation.replace(/-/g, " ")}`,
+    prompt: input.detail || input.operation,
+    url,
+    fileName,
+    contentType: "image/png",
+    sizeBytes: bytes.length,
+    credits,
+    option: `${QUALITY_LABEL[input.quality]} · edit`,
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Video generation (quality-tiered, timed pricing)                          */
+/* -------------------------------------------------------------------------- */
+
+export async function runVideoGenerate(input: {
+  idToken: string;
+  prompt: string;
+  quality: QualityLevel;
+  seconds: number;
+  attachments?: StudioAttachment[];
+}): Promise<{ jobId: string; credits: number }> {
+  const uid = await requireUid(input.idToken);
+  const pricing = await getPricing();
+  const credits = timedCost(videoGenRate(pricing.quality, input.quality), input.seconds);
+  await spendCredits({
+    uid,
+    feature: `video-gen-${input.quality}`,
+    credits,
+    note: `Video generation (${QUALITY_LABEL[input.quality]})`,
+  });
+  try {
+    const reference = imageAttachments(input.attachments ?? [])[0];
+    const operation = await startVeoOperation(
+      input.prompt,
+      veoResolution(input.quality),
+      reference,
+    );
+    const jobId = newId();
+    await saveVideoJob(uid, {
+      id: jobId,
+      operation,
+      title: input.prompt.slice(0, 120),
+      quality: input.quality,
+      credits,
+      seconds: input.seconds,
+      kind: "generate",
+    });
+    return { jobId, credits };
+  } catch (error) {
+    await refundCredits({
+      uid,
+      credits,
+      feature: `video-gen-${input.quality}`,
+      note: "Video generation failed to start — refunded automatically.",
+    });
+    throw error;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Video editing (honest pipeline: reference-frame regeneration via Veo)     */
+/* -------------------------------------------------------------------------- */
+
+export async function runVideoEditStart(input: {
+  idToken: string;
+  operation: EditVideoOperation;
+  detail: string;
+  quality: QualityLevel;
+  seconds: number;
+  frame: StudioAttachment;
+  backgroundFrame?: StudioAttachment;
+}): Promise<{ jobId: string; credits: number }> {
+  const uid = await requireUid(input.idToken);
+  const pricing = await getPricing();
+  const credits = timedCost(videoEditRate(pricing.quality, input.quality), input.seconds);
+  await spendCredits({
+    uid,
+    feature: `video-edit-${input.quality}`,
+    credits,
+    note: `Video edit: ${input.operation}`,
+  });
+  try {
+    const instruction = videoEditInstruction(input.operation, input.detail);
+    const reference = input.backgroundFrame ?? input.frame;
+    const operation = await startVeoOperation(instruction, veoResolution(input.quality), reference);
+    const jobId = newId();
+    await saveVideoJob(uid, {
+      id: jobId,
+      operation,
+      title:
+        `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
+          0,
+          120,
+        ),
+      quality: input.quality,
+      credits,
+      seconds: input.seconds,
+      kind: "edit",
+    });
+    return { jobId, credits };
+  } catch (error) {
+    await refundCredits({
+      uid,
+      credits,
+      feature: `video-edit-${input.quality}`,
+      note: "Video edit failed to start — refunded automatically.",
+    });
+    throw error;
+  }
+}
+
+/** Shared poll handler for both generated and edited videos. */
+export async function runVideoJobCheck(input: {
+  idToken: string;
+  jobId: string;
+}): Promise<
+  | { status: "pending" }
+  | { status: "failed"; message: string }
+  | { status: "ready"; record: GenerationRecord }
+> {
+  const uid = await requireUid(input.idToken);
+  const job = await readVideoJob(uid, input.jobId);
+  if (!job) return { status: "failed", message: "That video job could not be found." };
+  const result = await pollVideoOperation(job.operation);
+  if (result.status === "pending") return result;
+  if (result.status === "failed") {
+    await refundCredits({
+      uid,
+      credits: job.credits,
+      feature: `video-${job.kind}-${job.quality}`,
+      reference: job.id,
+      note: `Video ${job.kind} failed: ${result.message}`,
+    });
+    return result;
+  }
+  const fileName = `${slugify(job.title || "video")}-${job.quality}.mp4`;
+  const { url } = await uploadGeneratedFile({
+    uid,
+    fileName,
+    contentType: "video/mp4",
+    bytes: result.bytes,
+  });
+  const record = await recordGeneration(uid, {
+    kind: "video",
+    title: job.title || "AI video",
+    prompt: job.title,
+    url,
+    fileName,
+    contentType: "video/mp4",
+    sizeBytes: result.bytes.length,
+    credits: job.credits,
+    option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${job.seconds}s`,
+  });
+  return { status: "ready", record };
+}
+
+/* -------------------------------------------------------------------------- */
+/* AI Music Studio                                                           */
+/* -------------------------------------------------------------------------- */
+
+export async function runMusicStudio(input: {
+  idToken: string;
+  prompt: string;
+  mode: MusicMode;
+  seconds: number;
+  quality: QualityLevel;
+  attachments?: StudioAttachment[];
+}): Promise<GenerationRecord> {
+  const uid = await requireUid(input.idToken);
+  const pricing = await getPricing();
+  const credits = timedCost(musicRate(pricing.quality, input.quality), input.seconds);
+  await spendCredits({
+    uid,
+    feature: `music-${input.quality}`,
+    credits,
+    note: `Music studio (${input.mode})`,
+  });
+  try {
+    const source = await readAttachments(
+      input.attachments,
+      "Describe the musical style, mood, tempo and instruments suggested by these files.",
+    );
+    const { spec, bytes } = await generateMusicBytes({
+      prompt: source ? `${input.prompt}\n\nReference material:\n${source}` : input.prompt,
+      seconds: input.seconds,
+      mode: input.mode,
+    });
+    const fileName = `${slugify(spec.title || input.prompt)}.wav`;
+    const { url } = await uploadGeneratedFile({ uid, fileName, contentType: "audio/wav", bytes });
+    return recordGeneration(uid, {
+      kind: "music",
+      title: spec.title || input.prompt.slice(0, 90),
+      prompt: input.prompt,
+      url,
+      fileName,
+      contentType: "audio/wav",
+      sizeBytes: bytes.length,
+      credits,
+      option: `${input.mode} · ${Math.round(spec.tempo || 96)} BPM · ${input.seconds}s · ${QUALITY_LABEL[input.quality]}`,
+    });
+  } catch (error) {
+    await refundCredits({
+      uid,
+      credits,
+      feature: `music-${input.quality}`,
+      note: "Music generation failed — refunded automatically.",
+    });
+    throw error;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Live quality pricing (for client-side estimates only)                     */
+/* -------------------------------------------------------------------------- */
+
+export async function runQualityPricing() {
+  const pricing = await getPricing();
+  return pricing.quality;
 }

@@ -233,9 +233,7 @@ export const getMyBilling = createServerFn({ method: "POST" })
 
 export const setPremiumAutoRenew = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z
-      .object({ idToken: z.string().min(20), module: moduleId, enabled: z.boolean() })
-      .parse(data),
+    z.object({ idToken: z.string().min(20), module: moduleId, enabled: z.boolean() }).parse(data),
   )
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");

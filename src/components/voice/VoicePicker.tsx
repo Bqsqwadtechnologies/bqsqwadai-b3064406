@@ -63,7 +63,13 @@ export function VoicePicker({
 }) {
   const { playing, preview } = useVoicePreview();
 
-  const cards: Array<{ id: string; name: string; blurb: string; meta: string; disabled?: boolean }> = [
+  const cards: Array<{
+    id: string;
+    name: string;
+    blurb: string;
+    meta: string;
+    disabled?: boolean;
+  }> = [
     ...VOICE_OPTIONS.map((v: VoiceOption) => ({
       id: v.id,
       name: v.name,
@@ -113,11 +119,7 @@ export function VoicePicker({
               disabled={card.disabled}
               onClick={() => void preview(card.id, lang, sample)}
             >
-              {playing === card.id ? (
-                <Square className="size-4" />
-              ) : (
-                <Play className="size-4" />
-              )}
+              {playing === card.id ? <Square className="size-4" /> : <Play className="size-4" />}
             </Button>
           </div>
         );
@@ -174,7 +176,11 @@ export function VoiceSelect({
         aria-label={`Preview the ${current?.name ?? "selected"} voice`}
         onClick={() => void preview(value, lang)}
       >
-        {playing === value ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+        {playing === value ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Play className="size-4" />
+        )}
       </Button>
     </div>
   );

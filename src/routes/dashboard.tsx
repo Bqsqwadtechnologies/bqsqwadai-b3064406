@@ -13,7 +13,10 @@ export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
       { title: "Dashboard — BQ Sqwad AI" },
-      { name: "description", content: "Your BQ Sqwad AI dashboard: chat, voice, memory and daily planning." },
+      {
+        name: "description",
+        content: "Your BQ Sqwad AI dashboard: chat, voice, memory and daily planning.",
+      },
       { property: "og:title", content: "Dashboard — BQ Sqwad AI" },
       { property: "og:description", content: "Your AI command center." },
     ],

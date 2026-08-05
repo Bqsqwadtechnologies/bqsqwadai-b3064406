@@ -81,7 +81,8 @@ export async function getAdminSecurity(force = false): Promise<AdminSecurityConf
     const doc = await adminGetDoc("config/adminSecurity");
     if (doc) {
       value = {
-        requireMfa: doc.requireMfa === undefined ? DEFAULT_SECURITY.requireMfa : doc.requireMfa === true,
+        requireMfa:
+          doc.requireMfa === undefined ? DEFAULT_SECURITY.requireMfa : doc.requireMfa === true,
         sessionMinutes: Number(doc.sessionMinutes) || DEFAULT_SECURITY.sessionMinutes,
         superAdminIpAllowlist: Array.isArray(doc.superAdminIpAllowlist)
           ? (doc.superAdminIpAllowlist as unknown[]).map((v) => String(v)).filter(Boolean)
@@ -207,7 +208,10 @@ export async function resolveAdmin(
     user = await verifyIdToken(idToken);
   } catch {
     await recordLoginFailure(ip, "invalid-token");
-    throw new AdminAccessError("Your session is no longer valid. Please sign in again.", "unauthenticated");
+    throw new AdminAccessError(
+      "Your session is no longer valid. Please sign in again.",
+      "unauthenticated",
+    );
   }
 
   const email = user.email ?? "";
@@ -272,7 +276,8 @@ export async function resolveAdmin(
   );
   const reviewed = account?.lastReviewedAt ? Date.parse(account.lastReviewedAt) : Date.now();
   const reviewDueInDays = Math.round(
-    ACCESS_REVIEW_DAYS - (Date.now() - (Number.isFinite(reviewed) ? reviewed : Date.now())) / 86_400_000,
+    ACCESS_REVIEW_DAYS -
+      (Date.now() - (Number.isFinite(reviewed) ? reviewed : Date.now())) / 86_400_000,
   );
 
   return {
@@ -365,7 +370,11 @@ export async function auditLog(entry: {
 }): Promise<void> {
   const id = `${Date.now()}_${newId()}`;
   const serialize = (value: unknown) =>
-    value === undefined ? "" : typeof value === "string" ? value.slice(0, 4000) : JSON.stringify(value).slice(0, 4000);
+    value === undefined
+      ? ""
+      : typeof value === "string"
+        ? value.slice(0, 4000)
+        : JSON.stringify(value).slice(0, 4000);
   const severity = entry.severity ?? "info";
   try {
     await adminSetDoc(
@@ -401,7 +410,9 @@ export async function auditLog(entry: {
   }
 }
 
-export async function listAudit(opts: { limit?: number; search?: string } = {}): Promise<AuditEntry[]> {
+export async function listAudit(
+  opts: { limit?: number; search?: string } = {},
+): Promise<AuditEntry[]> {
   const rows = await adminQuery({
     from: [{ collectionId: "adminAudit" }],
     orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
@@ -452,7 +463,10 @@ export async function listAlerts(limit = 50) {
 }
 
 export async function acknowledgeAlert(id: string): Promise<void> {
-  await adminSetDoc(`adminAlerts/${id}`, { acknowledged: true, acknowledgedAt: new Date().toISOString() });
+  await adminSetDoc(`adminAlerts/${id}`, {
+    acknowledged: true,
+    acknowledgedAt: new Date().toISOString(),
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -736,7 +750,10 @@ export async function revokeAdmin(input: {
   });
 }
 
-export async function markAdminReviewed(input: { identity: AdminIdentity; uid: string }): Promise<void> {
+export async function markAdminReviewed(input: {
+  identity: AdminIdentity;
+  uid: string;
+}): Promise<void> {
   await adminSetDoc(`adminAccounts/${input.uid}`, { lastReviewedAt: new Date().toISOString() });
   await auditLog({
     actorUid: input.identity.uid,

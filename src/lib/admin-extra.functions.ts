@@ -25,7 +25,10 @@ const knowledgeEntry = z.object({
   title: z.string().trim().min(2).max(120),
   content: z.string().trim().min(2).max(20_000),
   enabled: z.boolean(),
-  updatedAt: z.string().max(40).default(() => new Date().toISOString()),
+  updatedAt: z
+    .string()
+    .max(40)
+    .default(() => new Date().toISOString()),
 });
 
 export const saveTrainingConfig = createServerFn({ method: "POST" })

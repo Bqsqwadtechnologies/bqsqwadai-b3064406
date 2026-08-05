@@ -463,9 +463,7 @@ function withDates(sub: MySubscription): MySubscription & {
   };
 }
 
-export async function mySubscriptions(
-  uid: string,
-): Promise<Array<ReturnType<typeof withDates>>> {
+export async function mySubscriptions(uid: string): Promise<Array<ReturnType<typeof withDates>>> {
   const out: MySubscription[] = [];
 
   const business = await import("./business.server");
@@ -553,7 +551,10 @@ export async function cancelModule(uid: string, module: PremiumModule): Promise<
  */
 function renewalReference(uid: string, module: PremiumModule, periodEnd: string): string {
   const stamp = Date.parse(periodEnd) || 0;
-  const who = uid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toUpperCase();
+  const who = uid
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .slice(0, 10)
+    .toUpperCase();
   return `RN${module === "business" ? "B" : "E"}${who}${stamp.toString(36).toUpperCase()}`;
 }
 
@@ -824,10 +825,7 @@ export async function runRenewals(limit = 200): Promise<{
 }
 
 /** Premium access is revoked the moment a renewal charge fails. */
-export async function revokeForFailedPayment(
-  uid: string,
-  module: PremiumModule,
-): Promise<void> {
+export async function revokeForFailedPayment(uid: string, module: PremiumModule): Promise<void> {
   if (module === "business") {
     await adminSetDoc(`businessSubscriptions/${uid}`, {
       status: "expired",

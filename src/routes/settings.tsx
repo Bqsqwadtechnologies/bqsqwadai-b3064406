@@ -75,8 +75,7 @@ function SettingsContent() {
     setNotifications(localStorage.getItem(LOCAL_KEYS.notifications) !== "off");
   }, []);
 
-  const setLocal = (key: string, value: boolean) =>
-    localStorage.setItem(key, value ? "on" : "off");
+  const setLocal = (key: string, value: boolean) => localStorage.setItem(key, value ? "on" : "off");
 
   /** Voice choice is stored on the profile so it follows the user everywhere. */
   const chooseVoice = (next: string) => {
@@ -85,11 +84,7 @@ function SettingsContent() {
     if (getFirebaseAuth().currentUser) void save({ voiceId: next });
   };
 
-  const save = async (patch: {
-    fullName?: string;
-    memoryEnabled?: boolean;
-    voiceId?: string;
-  }) => {
+  const save = async (patch: { fullName?: string; memoryEnabled?: boolean; voiceId?: string }) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     setSaving(true);
@@ -142,7 +137,11 @@ function SettingsContent() {
                 </Button>
               </div>
             </div>
-            <Button variant="hero" onClick={() => void save({ fullName: fullName.trim() })} disabled={saving}>
+            <Button
+              variant="hero"
+              onClick={() => void save({ fullName: fullName.trim() })}
+              disabled={saving}
+            >
               {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
               Save profile
             </Button>
@@ -266,7 +265,9 @@ function SettingsContent() {
                 <Link to="/contact">Contact support</Link>
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">Version {APP_VERSION} · BQ Sqwad Technologies</p>
+            <p className="text-xs text-muted-foreground">
+              Version {APP_VERSION} · BQ Sqwad Technologies
+            </p>
             <Button variant="ghost" size="sm" onClick={() => void signOut()}>
               Sign out
             </Button>

@@ -12,12 +12,7 @@
  * `verifyIdToken` in `business.functions.ts`, and entitlement is recomputed from
  * this collection on every single request (never trusted from the client).
  */
-import {
-  adminDeleteDoc,
-  adminGetDoc,
-  adminQuery,
-  adminSetDoc,
-} from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
 import {
   activeAddonMonthly,
   addonById,
@@ -307,9 +302,7 @@ export async function activateSubscription(input: {
   const base = !input.trial && currentEnd > now ? currentEnd : now;
   const days =
     input.days ??
-    (input.trial
-      ? trialDaysFor(await getBusinessPricing(), input.cycle)
-      : CYCLE_DAYS[input.cycle]);
+    (input.trial ? trialDaysFor(await getBusinessPricing(), input.cycle) : CYCLE_DAYS[input.cycle]);
   const expiresAt = new Date(base + days * 86_400_000).toISOString();
 
   const record: Record<string, unknown> = {
@@ -456,16 +449,21 @@ export async function activateAddon(input: {
   const items = await listAddons(input.uid);
   const now = Date.now();
   const existing = items.find((a) => a.id === addon.id);
-  const base = existing && new Date(existing.expiresAt || 0).getTime() > now
-    ? new Date(existing.expiresAt).getTime()
-    : now;
+  const base =
+    existing && new Date(existing.expiresAt || 0).getTime() > now
+      ? new Date(existing.expiresAt).getTime()
+      : now;
   const expiresAt = new Date(base + days * 86_400_000).toISOString();
 
   const next: AddonSubscription = {
     id: addon.id,
     // Per-unit add-ons accumulate units; flat add-ons stay at one line.
     quantity: addon.perUnit
-      ? Math.min(20, (existing && new Date(existing.expiresAt || 0).getTime() > now ? existing.quantity : 0) + quantity)
+      ? Math.min(
+          20,
+          (existing && new Date(existing.expiresAt || 0).getTime() > now ? existing.quantity : 0) +
+            quantity,
+        )
       : 1,
     price: addon.price,
     cycle,
@@ -577,7 +575,9 @@ export type BusinessLead = {
   createdAt: string;
 };
 
-export async function createLead(input: Omit<BusinessLead, "id" | "createdAt" | "status">): Promise<string> {
+export async function createLead(
+  input: Omit<BusinessLead, "id" | "createdAt" | "status">,
+): Promise<string> {
   const id = newId();
   await adminSetDoc(`businessLeads/${id}`, {
     ...input,

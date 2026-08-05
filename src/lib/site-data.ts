@@ -27,30 +27,110 @@ export interface Feature {
 }
 
 export const features: Feature[] = [
-  { icon: Bot, title: "AI Chat", description: "Natural, fast conversations for anything on your mind." },
-  { icon: Mic, title: "Voice Conversations", description: "Talk hands-free with a lifelike, low-latency voice." },
-  { icon: Cake, title: "AI Birthday", description: "Your AI has a birthday and grows older alongside you." },
-  { icon: Brain, title: "Memory (with permission)", description: "Remembers what matters — only when you allow it." },
-  { icon: Camera, title: "Live Camera Assistant", description: "Point your camera and get instant visual understanding." },
-  { icon: Compass, title: "Smart Navigation", description: "Directions and guidance that adapt to your day." },
-  { icon: Languages, title: "Translation", description: "Real-time translation across dozens of languages." },
-  { icon: GraduationCap, title: "Homework Help", description: "Step-by-step explanations that actually teach." },
-  { icon: PenLine, title: "Creative Writing", description: "Stories, scripts, lyrics and ideas on demand." },
-  { icon: Code2, title: "Coding Assistant", description: "Write, debug and explain code in any language." },
-  { icon: BellRing, title: "Smart Reminders", description: "Context-aware nudges at exactly the right moment." },
-  { icon: CloudCog, title: "Cloud Sync", description: "Your chats and memory, synced securely everywhere." },
-  { icon: CalendarDays, title: "Calendar Assistance", description: "Schedule, reschedule and prepare automatically." },
-  { icon: ListChecks, title: "Daily Planning", description: "A realistic plan for your day, built in seconds." },
+  {
+    icon: Bot,
+    title: "AI Chat",
+    description: "Natural, fast conversations for anything on your mind.",
+  },
+  {
+    icon: Mic,
+    title: "Voice Conversations",
+    description: "Talk hands-free with a lifelike, low-latency voice.",
+  },
+  {
+    icon: Cake,
+    title: "AI Birthday",
+    description: "Your AI has a birthday and grows older alongside you.",
+  },
+  {
+    icon: Brain,
+    title: "Memory (with permission)",
+    description: "Remembers what matters — only when you allow it.",
+  },
+  {
+    icon: Camera,
+    title: "Live Camera Assistant",
+    description: "Point your camera and get instant visual understanding.",
+  },
+  {
+    icon: Compass,
+    title: "Smart Navigation",
+    description: "Directions and guidance that adapt to your day.",
+  },
+  {
+    icon: Languages,
+    title: "Translation",
+    description: "Real-time translation across dozens of languages.",
+  },
+  {
+    icon: GraduationCap,
+    title: "Homework Help",
+    description: "Step-by-step explanations that actually teach.",
+  },
+  {
+    icon: PenLine,
+    title: "Creative Writing",
+    description: "Stories, scripts, lyrics and ideas on demand.",
+  },
+  {
+    icon: Code2,
+    title: "Coding Assistant",
+    description: "Write, debug and explain code in any language.",
+  },
+  {
+    icon: BellRing,
+    title: "Smart Reminders",
+    description: "Context-aware nudges at exactly the right moment.",
+  },
+  {
+    icon: CloudCog,
+    title: "Cloud Sync",
+    description: "Your chats and memory, synced securely everywhere.",
+  },
+  {
+    icon: CalendarDays,
+    title: "Calendar Assistance",
+    description: "Schedule, reschedule and prepare automatically.",
+  },
+  {
+    icon: ListChecks,
+    title: "Daily Planning",
+    description: "A realistic plan for your day, built in seconds.",
+  },
 ];
 
 export const premiumFeatures: Feature[] = [
-  { icon: Brain, title: "Advanced AI Memory", description: "Deeper long-term recall across every conversation." },
+  {
+    icon: Brain,
+    title: "Advanced AI Memory",
+    description: "Deeper long-term recall across every conversation.",
+  },
   { icon: Camera, title: "Live Camera AI", description: "Continuous real-time vision assistance." },
-  { icon: Compass, title: "Smart Navigation", description: "Premium routing with live context awareness." },
-  { icon: Zap, title: "Faster AI Responses", description: "Priority compute for near-instant answers." },
-  { icon: ShieldCheck, title: "Cloud Backup", description: "Encrypted backups of your AI's world." },
-  { icon: Mic, title: "Voice Assistant", description: "Premium natural voices and interruption handling." },
-  { icon: Smartphone, title: "Multi-device Sync", description: "Phone, tablet, desktop — one continuous mind." },
+  {
+    icon: Compass,
+    title: "Smart Navigation",
+    description: "Premium routing with live context awareness.",
+  },
+  {
+    icon: Zap,
+    title: "Faster AI Responses",
+    description: "Priority compute for near-instant answers.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Cloud Backup",
+    description: "Encrypted backups of your AI's world.",
+  },
+  {
+    icon: Mic,
+    title: "Voice Assistant",
+    description: "Premium natural voices and interruption handling.",
+  },
+  {
+    icon: Smartphone,
+    title: "Multi-device Sync",
+    description: "Phone, tablet, desktop — one continuous mind.",
+  },
 ];
 
 export const plans = [
@@ -98,18 +178,62 @@ export const plans = [
 ];
 
 export const whyChoose: Feature[] = [
-  { icon: Bot, title: "Intelligent Conversations", description: "Answers that reason, not just autocomplete." },
-  { icon: Sparkles, title: "Personalized Experience", description: "Learns your style and adapts over time." },
-  { icon: ShieldCheck, title: "Privacy First", description: "Every sensitive capability is permission-gated." },
-  { icon: Mic, title: "Voice Assistance", description: "Natural spoken conversations, hands-free." },
-  { icon: Camera, title: "Live Camera Assistance", description: "Understands what your camera sees, on request." },
-  { icon: Compass, title: "Smart Navigation", description: "Guidance that fits your schedule and location." },
+  {
+    icon: Bot,
+    title: "Intelligent Conversations",
+    description: "Answers that reason, not just autocomplete.",
+  },
+  {
+    icon: Sparkles,
+    title: "Personalized Experience",
+    description: "Learns your style and adapts over time.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Privacy First",
+    description: "Every sensitive capability is permission-gated.",
+  },
+  {
+    icon: Mic,
+    title: "Voice Assistance",
+    description: "Natural spoken conversations, hands-free.",
+  },
+  {
+    icon: Camera,
+    title: "Live Camera Assistance",
+    description: "Understands what your camera sees, on request.",
+  },
+  {
+    icon: Compass,
+    title: "Smart Navigation",
+    description: "Guidance that fits your schedule and location.",
+  },
   { icon: Cake, title: "AI Birthday", description: "An AI that grows older together with you." },
-  { icon: Zap, title: "Fast Responses", description: "Optimized for near-instant, low-latency answers." },
-  { icon: Languages, title: "Multi-language Support", description: "Speak and write in dozens of languages." },
-  { icon: CloudCog, title: "Cloud Synchronization", description: "Securely synced chats, notes and memory." },
-  { icon: Smartphone, title: "Cross-device Experience", description: "Phone, tablet and desktop stay in step." },
-  { icon: ListChecks, title: "Continuous Improvement", description: "Gets better with every safe, private update." },
+  {
+    icon: Zap,
+    title: "Fast Responses",
+    description: "Optimized for near-instant, low-latency answers.",
+  },
+  {
+    icon: Languages,
+    title: "Multi-language Support",
+    description: "Speak and write in dozens of languages.",
+  },
+  {
+    icon: CloudCog,
+    title: "Cloud Synchronization",
+    description: "Securely synced chats, notes and memory.",
+  },
+  {
+    icon: Smartphone,
+    title: "Cross-device Experience",
+    description: "Phone, tablet and desktop stay in step.",
+  },
+  {
+    icon: ListChecks,
+    title: "Continuous Improvement",
+    description: "Gets better with every safe, private update.",
+  },
 ];
 
 export const faqs = [

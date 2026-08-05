@@ -71,7 +71,7 @@ export function SubscriptionsPanel() {
     <div className="panel space-y-5 p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <CreditCard className="size-4 text-neon" /> Payment methods & subscriptions
+          <CreditCard className="size-4 text-neon" /> Payment &amp; Subscription
         </h2>
         {loading ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : null}
       </div>
@@ -113,7 +113,9 @@ export function SubscriptionsPanel() {
               size="sm"
               variant="ghost"
               disabled={busy}
-              onClick={() => void withToken((idToken) => removeMyPaymentMethod({ data: { idToken } }))}
+              onClick={() =>
+                void withToken((idToken) => removeMyPaymentMethod({ data: { idToken } }))
+              }
             >
               Remove
             </Button>
@@ -158,7 +160,9 @@ export function SubscriptionsPanel() {
                 {sub.autoRenew ? "renews" : "ends"} {day(sub.renewsAt)}
               </p>
               <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                {sub.trialEndsAt ? <p>Free trial ends {day(sub.trialEndsAt)} — no charge until then.</p> : null}
+                {sub.trialEndsAt ? (
+                  <p>Free trial ends {day(sub.trialEndsAt)} — no charge until then.</p>
+                ) : null}
                 <p>
                   {sub.nextBillingAt
                     ? `Next billing date ${day(sub.nextBillingAt)} · ${

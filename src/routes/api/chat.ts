@@ -52,6 +52,16 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Your session expired. Please sign in again.", { status: 401 });
         }
 
+        // Abuse guard: a signed-in account gets 40 chat turns per minute.
+        const { rateLimit } = await import("@/lib/guard.server");
+        const limit = await rateLimit("chat", uid, 40, 60_000);
+        if (!limit.allowed) {
+          return new Response("You are sending messages too quickly. Please slow down.", {
+            status: 429,
+            headers: { "retry-after": String(limit.retryAfterSeconds) },
+          });
+        }
+
         const context: string[] = [];
         if (typeof aiAge === "string" && aiAge.length > 0) {
           context.push(`AI age context: today you are ${aiAge}.`);
@@ -102,10 +112,7 @@ export const Route = createFileRoute("/api/chat")({
             description:
               "Generate an image from a descriptive prompt and show it in the conversation. Use for any image/picture/artwork/logo request.",
             inputSchema: z.object({
-              prompt: z
-                .string()
-                .min(3)
-                .describe("A detailed, optimised image prompt in English."),
+              prompt: z.string().min(3).describe("A detailed, optimised image prompt in English."),
               quality: z.enum(["standard", "hd", "4k"]).default("standard"),
             }),
             execute: async ({
@@ -130,8 +137,7 @@ export const Route = createFileRoute("/api/chat")({
                   quality,
                 };
               } catch (error) {
-                const message =
-                  error instanceof Error ? error.message : "Image generation failed.";
+                const message = error instanceof Error ? error.message : "Image generation failed.";
                 void import("@/lib/analytics.server").then(({ logError }) =>
                   logError({ uid, source: "api/chat:generateImage", message }),
                 );

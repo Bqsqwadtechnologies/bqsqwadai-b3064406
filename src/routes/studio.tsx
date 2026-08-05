@@ -18,7 +18,10 @@ export const Route = createFileRoute("/studio")({
         content:
           "Generate images, short videos, music tracks, PDFs, resumes and Word documents with BQ Sqwad AI Studio. Preview, download and keep a history of every creation.",
       },
-      { property: "og:title", content: "BQ Sqwad AI Studio — Create images, video, music and documents" },
+      {
+        property: "og:title",
+        content: "BQ Sqwad AI Studio — Create images, video, music and documents",
+      },
       {
         property: "og:description",
         content:

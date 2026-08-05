@@ -1,13 +1,21 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, Loader2, Lock, Sparkles, Star } from "lucide-react";
+import { Check, Loader2, Lock, ShieldCheck, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Section } from "@/components/sections/Section";
 import { ContactSalesDialog } from "@/components/business/ContactSalesDialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { startBusinessCheckout, startBusinessTrial } from "@/lib/business.functions";
+import { startBusinessCheckout } from "@/lib/business.functions";
 import {
   ADDON_GROUP_LABEL,
   ANNUAL_BENEFITS,
@@ -51,6 +59,7 @@ type Props = {
 export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Props) {
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirmTierId, setConfirmTierId] = useState<string | null>(null);
   const trialDays = trialDaysFor(pricing, cycle);
 
   const tiers = useMemo(() => pricing.tiers.filter((t) => t.enabled), [pricing.tiers]);
@@ -70,6 +79,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
     return current.getIdToken();
   };
 
+  /** Direct paid checkout — used once a trial has already been used. */
   const subscribe = async (tierId: string) => {
     setBusy(`pay:${tierId}`);
     try {
@@ -88,17 +98,34 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
     }
   };
 
-  const startTrial = async (tierId: string) => {
+  /** Free trial: tokenizes a card via Paystack (verification amount, refunded
+   *  immediately) and activates the trial with auto-renewal on, so billing
+   *  starts automatically only once the trial ends. */
+  const startTrialCheckout = async (tierId: string) => {
     setBusy(`trial:${tierId}`);
     try {
-      await startBusinessTrial({ data: { idToken: await idToken(), tierId, cycle } });
-      toast.success(`Your ${trialDays}-day Business trial is active.`);
-      await onChanged();
+      const result = await startBusinessCheckout({
+        data: {
+          idToken: await idToken(),
+          tierId,
+          cycle,
+          origin: window.location.origin,
+          trial: true,
+        },
+      });
+      window.location.href = result.checkoutUrl;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start your trial.");
-    } finally {
       setBusy(null);
     }
+  };
+
+  const onSubscribeClick = (tierId: string) => {
+    if (trialUsed) {
+      void subscribe(tierId);
+      return;
+    }
+    setConfirmTierId(tierId);
   };
 
   return (
@@ -234,34 +261,27 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                       }
                     />
                   ) : (
-                    <Button
-                      variant={tier.popular ? "hero" : "silver"}
-                      size="sm"
-                      className="w-full"
-                      disabled={!signedIn || busy !== null}
-                      onClick={() => void subscribe(tier.id)}
-                    >
-                      {busy === `pay:${tier.id}` ? (
-                        <Loader2 className="mr-2 size-4 animate-spin" />
-                      ) : null}
-                      Subscribe {cycle === "yearly" ? "annually" : "monthly"}
-                    </Button>
-                  )}
-                  {!tier.custom && signedIn && !trialUsed && trialDays > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="w-full"
-                      disabled={busy !== null}
-                      onClick={() => void startTrial(tier.id)}
-                    >
-                      {busy === `trial:${tier.id}` ? (
-                        <Loader2 className="mr-2 size-4 animate-spin" />
-                      ) : (
-                        <Sparkles className="mr-2 size-4" />
+                    <>
+                      {!trialUsed && trialDays > 0 && (
+                        <div className="flex justify-center">
+                          <Badge variant="secondary" className="gap-1 text-[10px]">
+                            <ShieldCheck className="size-3" /> {trialDays}-Day Free Trial
+                          </Badge>
+                        </div>
                       )}
-                      Start {trialDays}-day free trial
-                    </Button>
+                      <Button
+                        variant={tier.popular ? "hero" : "silver"}
+                        size="sm"
+                        className="w-full"
+                        disabled={!signedIn || busy !== null}
+                        onClick={() => onSubscribeClick(tier.id)}
+                      >
+                        {busy === `pay:${tier.id}` || busy === `trial:${tier.id}` ? (
+                          <Loader2 className="mr-2 size-4 animate-spin" />
+                        ) : null}
+                        Subscribe
+                      </Button>
+                    </>
                   )}
                   {!signedIn && (
                     <p className="text-center text-[11px] text-muted-foreground">
@@ -422,6 +442,54 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
           revoked automatically when a subscription expires or is cancelled.
         </p>
       </Section>
+
+      <Dialog
+        open={confirmTierId !== null}
+        onOpenChange={(open) => !open && setConfirmTierId(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Start your {trialDays}-day free trial</DialogTitle>
+            <DialogDescription asChild>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-left text-sm text-muted-foreground">
+                <li>Free for {trialDays} days — nothing is charged today.</li>
+                <li>Your card is verified and saved securely with our payment provider.</li>
+                <li>
+                  Billing starts automatically when the trial ends, at the plan price shown, unless
+                  you cancel first.
+                </li>
+                <li>
+                  Cancel or turn off auto-renewal any time before the trial ends in Settings →
+                  Payment &amp; Subscription.
+                </li>
+              </ul>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmTierId(null)}
+              disabled={busy !== null}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="hero"
+              size="sm"
+              disabled={busy !== null}
+              onClick={() => {
+                const tierId = confirmTierId;
+                setConfirmTierId(null);
+                if (tierId) void startTrialCheckout(tierId);
+              }}
+            >
+              {busy?.startsWith("trial:") ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              Agree &amp; start free trial
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

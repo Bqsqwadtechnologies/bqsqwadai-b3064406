@@ -29,6 +29,20 @@ export const Route = createFileRoute("/api/tts")({
           return Response.json({ error: "Invalid speech request." }, { status: 400 });
         }
 
+        // Abuse guard: speech synthesis is metered per caller (IP or account).
+        const caller =
+          request.headers.get("cf-connecting-ip") ??
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+          "anonymous";
+        const { rateLimit } = await import("@/lib/guard.server");
+        const limit = await rateLimit("tts", caller, 90, 60_000);
+        if (!limit.allowed) {
+          return Response.json(
+            { error: "Too many speech requests. Please wait a moment." },
+            { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } },
+          );
+        }
+
         try {
           let customVoiceId: string | undefined;
           // §5 — a cloned brand voice is scoped to the business that owns it.

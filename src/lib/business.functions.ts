@@ -141,6 +141,10 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
         origin: z.string().trim().url().max(300),
         companyName: z.string().trim().max(120).optional(),
         autoRenew: z.boolean().optional(),
+        /** Start a free trial instead of paying in full: only a small
+         *  verification amount is charged and immediately refunded once the
+         *  card is tokenised (see billing.server.fulfilIntent). */
+        trial: z.boolean().optional().default(false),
       })
       .parse(data),
   )
@@ -149,6 +153,7 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
     const business = await import("./business.server");
     const credits = await import("./credits.server");
     const paystack = await import("./paystack.server");
+    const billing = await import("./billing.server");
 
     const origin = safeOrigin(data.origin);
     if (!origin) throw new Error("Invalid return address.");
@@ -159,6 +164,66 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
 
     const amount = data.cycle === "yearly" ? tier.yearly : tier.monthly;
     if (!(amount > 0)) throw new Error("Please contact sales for this plan.");
+
+    if (data.trial) {
+      const existing = await business.getSubscription(user.uid);
+      if (existing?.trialUsed) throw new Error("Your free trial has already been used.");
+      const access = await business.getAccess(user.uid);
+      if (access.active) throw new Error("You already have an active Business Plan.");
+
+      const reference = `BT${Date.now().toString(36).toUpperCase()}${Math.random()
+        .toString(36)
+        .slice(2, 8)
+        .toUpperCase()}`;
+      const settlement = paystack.settlementAmount(
+        billing.VERIFICATION_AMOUNT,
+        pricing.currency,
+        data.currency ?? (await detectBusinessCurrency()),
+      );
+      const settledPlan = paystack.settlementAmount(
+        amount,
+        pricing.currency,
+        data.currency ?? (await detectBusinessCurrency()),
+      );
+
+      await billing.saveIntent({
+        reference,
+        uid: user.uid,
+        email: user.email ?? "",
+        module: "business",
+        planId: tier.id,
+        planName: tier.name,
+        cycle: data.cycle,
+        planAmount: settledPlan.amount,
+        chargeAmount: settlement.amount,
+        currency: settlement.currency,
+        trial: true,
+        status: "pending",
+      });
+
+      const init = await paystack.initializeTransaction({
+        email: user.email ?? `${user.uid}@bqsqwad.ai`,
+        amount: settlement.amount,
+        currency: settlement.currency,
+        reference,
+        callbackUrl: `${origin}/business?reference=${reference}`,
+        metadata: {
+          uid: user.uid,
+          planId: tier.id,
+          kind: "business_trial",
+          cycle: data.cycle,
+        },
+      });
+
+      return {
+        checkoutUrl: init.authorization_url,
+        reference,
+        receiptNo: reference,
+        amount: settlement.amount,
+        currency: settlement.currency,
+        planName: tier.name,
+      };
+    }
 
     const reference = `BZ${Date.now().toString(36).toUpperCase()}${Math.random()
       .toString(36)
@@ -230,6 +295,52 @@ export const confirmBusinessPayment = createServerFn({ method: "POST" })
     const business = await import("./business.server");
     const credits = await import("./credits.server");
     const paystack = await import("./paystack.server");
+    const billing = await import("./billing.server");
+
+    // Free-trial checkouts are tracked as billing intents (tokenize-then-refund),
+    // not as credits purchases — check that store first.
+    const intent = await billing.getIntent(data.reference);
+    if (intent) {
+      if (intent.uid !== user.uid) throw new Error("This order belongs to another account.");
+      if (intent.status === "completed") {
+        return {
+          status: "completed" as const,
+          access: await business.getAccess(user.uid),
+          purchase: null,
+        };
+      }
+      const verified = await paystack.verifyTransaction(data.reference);
+      if (verified.status !== "success") {
+        await billing.setIntentStatus(data.reference, "failed");
+        return {
+          status: "failed" as const,
+          access: await business.getAccess(user.uid),
+          purchase: null,
+        };
+      }
+      if (verified.currency.toUpperCase() !== intent.currency.toUpperCase()) {
+        await billing.setIntentStatus(data.reference, "failed");
+        throw new Error("The payment currency does not match this order. Please contact support.");
+      }
+      const paid = paystack.fromSubunits(verified.amount);
+      if (paid + 0.01 < intent.chargeAmount) {
+        await billing.setIntentStatus(data.reference, "failed");
+        throw new Error("The amount paid does not match this order. Please contact support.");
+      }
+      await billing.fulfilIntent(intent, {
+        ...(verified.authorization?.authorization_code
+          ? { authorizationCode: verified.authorization.authorization_code }
+          : {}),
+        ...(verified.authorization?.card_type ? { brand: verified.authorization.card_type } : {}),
+        ...(verified.authorization?.last4 ? { last4: verified.authorization.last4 } : {}),
+        ...(verified.customer?.email ? { email: verified.customer.email } : {}),
+      });
+      return {
+        status: "completed" as const,
+        access: await business.getAccess(user.uid),
+        purchase: null,
+      };
+    }
 
     const purchase = await credits.getPurchase(data.reference);
     if (!purchase) throw new Error("We could not find that order.");

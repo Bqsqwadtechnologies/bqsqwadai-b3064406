@@ -16,17 +16,36 @@ export const Route = createFileRoute("/about")({
           "BQ Sqwad AI is designed to become a trusted AI companion that remembers, assists and creates — always with your permission.",
       },
       { property: "og:title", content: "About BQ Sqwad AI" },
-      { property: "og:description", content: "A trusted AI companion, built on permission and privacy." },
+      {
+        property: "og:description",
+        content: "A trusted AI companion, built on permission and privacy.",
+      },
     ],
   }),
   component: About,
 });
 
 const pillars = [
-  { icon: Brain, title: "Remembers with permission", body: "Memory is opt-in, editable and always yours to delete." },
-  { icon: MessageSquare, title: "Intelligent conversation", body: "Context-aware answers that stay useful over time." },
-  { icon: Sparkles, title: "Creative partner", body: "Writing, ideas, code and design support on demand." },
-  { icon: Lock, title: "Privacy first", body: "Encrypted by default. Sensitive capabilities need consent." },
+  {
+    icon: Brain,
+    title: "Remembers with permission",
+    body: "Memory is opt-in, editable and always yours to delete.",
+  },
+  {
+    icon: MessageSquare,
+    title: "Intelligent conversation",
+    body: "Context-aware answers that stay useful over time.",
+  },
+  {
+    icon: Sparkles,
+    title: "Creative partner",
+    body: "Writing, ideas, code and design support on demand.",
+  },
+  {
+    icon: Lock,
+    title: "Privacy first",
+    body: "Encrypted by default. Sensitive capabilities need consent.",
+  },
 ];
 
 function About() {

@@ -26,7 +26,9 @@ export function Section({
             </span>
           )}
           {title && <h2 className="text-2xl font-bold sm:text-4xl">{title}</h2>}
-          {description && <p className="mt-3 text-sm text-muted-foreground sm:text-base">{description}</p>}
+          {description && (
+            <p className="mt-3 text-sm text-muted-foreground sm:text-base">{description}</p>
+          )}
         </div>
       )}
       {children}

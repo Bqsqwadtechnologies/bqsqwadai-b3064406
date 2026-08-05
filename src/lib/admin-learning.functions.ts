@@ -15,13 +15,22 @@ export const adminListRoles = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
     const [admins, security, approvals] = await Promise.all([
       access.listAdminAccounts(),
       access.getAdminSecurity(true),
       access.listApprovals(50),
     ]);
-    return { identity: { role: identity.role, email: identity.email, isOwner: identity.isOwner }, admins, security, approvals };
+    return {
+      identity: { role: identity.role, email: identity.email, isOwner: identity.isOwner },
+      admins,
+      security,
+      approvals,
+    };
   });
 
 export const adminGrantRole = createServerFn({ method: "POST" })
@@ -31,7 +40,13 @@ export const adminGrantRole = createServerFn({ method: "POST" })
         idToken: z.string().min(20),
         uid: z.string().trim().min(6).max(128),
         email: z.string().trim().email().max(160),
-        role: z.enum(["super_admin", "platform_admin", "finance_admin", "support_admin", "content_admin"]),
+        role: z.enum([
+          "super_admin",
+          "platform_admin",
+          "finance_admin",
+          "support_admin",
+          "content_admin",
+        ]),
         note: z.string().trim().max(300).optional(),
       })
       .parse(data),
@@ -39,7 +54,11 @@ export const adminGrantRole = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
     return access.grantAdminRole({
       identity,
       uid: data.uid,
@@ -63,7 +82,11 @@ export const adminRevokeRole = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
     if (!data.approvalId && access.needsSecondApproval("access.revoke")) {
       const request = await access.requestApproval({
         identity,
@@ -89,7 +112,11 @@ export const adminReviewAccess = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
     await access.markAdminReviewed({ identity, uid: data.uid });
     return { ok: true };
   });
@@ -108,7 +135,11 @@ export const adminSaveSecurity = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
     const before = await access.getAdminSecurity(true);
     const saved = await access.saveAdminSecurity({
       requireMfa: data.requireMfa,
@@ -143,7 +174,11 @@ export const adminDecideApproval = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
     await access.decideApproval({ identity, id: data.id, approve: data.approve });
     return { ok: true };
   });
@@ -206,7 +241,11 @@ export const adminReviewSafetyFlag = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "learning.safety", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.safety",
+      await guard.callerIp(),
+    );
     const learning = await import("./learning.server");
     await learning.markSafetyReviewed(data.id);
     await access.auditLog({
@@ -229,7 +268,11 @@ export const adminRevokeCertificate = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
     const access = await import("./admin-access.server");
-    const identity = await access.requirePermission(data.idToken, "learning.certificates", await guard.callerIp());
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.certificates",
+      await guard.callerIp(),
+    );
     const learning = await import("./learning.server");
     await learning.revokeCertificate(data.code.trim().toUpperCase());
     await access.auditLog({

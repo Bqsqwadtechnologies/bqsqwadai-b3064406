@@ -50,10 +50,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ModuleTiles } from "@/components/chat/ModuleTiles";
+import { DictationBar } from "@/components/chat/DictationBar";
+import { useDictation } from "@/hooks/use-dictation";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { createRecognition, speechSupported } from "@/lib/speech";
 import {
   deleteMyChat,
   getMyChat,
@@ -156,19 +157,9 @@ export function ChatWindow() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [dictating, setDictating] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
-  // Dictation: speech only fills the box, then auto-sends after 3s of silence
-  // that follows real detected speech. Never sends on silence alone.
-  const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null);
-  const dictTimerRef = useRef<number | null>(null);
-  const dictBaseRef = useRef("");
-  const dictSpokeRef = useRef(false);
-  /** Index of the next unseen result — stops browsers re-appending finals. */
-  const dictNextIndexRef = useRef(0);
-  const submitRef = useRef<((text: string) => void) | null>(null);
 
   useEffect(() => {
     setAiAge(
@@ -285,107 +276,16 @@ export function ChatWindow() {
     [files, isBusy, sendMessage],
   );
 
-  useEffect(() => {
-    submitRef.current = submit;
-  }, [submit]);
-
-  const stopDictation = useCallback(() => {
-    const recognition = recognitionRef.current;
-    recognitionRef.current = null;
-    if (dictTimerRef.current) window.clearTimeout(dictTimerRef.current);
-    dictTimerRef.current = null;
-    dictSpokeRef.current = false;
-    setDictating(false);
-    if (!recognition) return;
-    recognition.onresult = null;
-    recognition.onend = null;
-    recognition.onerror = null;
-    try {
-      recognition.abort();
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  useEffect(() => () => stopDictation(), [stopDictation]);
-
-  const startDictation = useCallback(() => {
-    if (recognitionRef.current) {
-      stopDictation();
-      return;
-    }
-    if (!speechSupported()) {
-      toast.error("Speech recognition is not supported in this browser.");
-      return;
-    }
-    const recognition = createRecognition();
-    if (!recognition) return;
-    recognitionRef.current = recognition;
-    dictBaseRef.current = input.trim();
-    dictSpokeRef.current = false;
-    dictNextIndexRef.current = 0;
-    setDictating(true);
-
-    const scheduleSend = () => {
-      if (dictTimerRef.current) window.clearTimeout(dictTimerRef.current);
-      dictTimerRef.current = window.setTimeout(() => {
-        dictTimerRef.current = null;
-        // Only real detected speech may be sent — silence alone never sends.
-        if (!dictSpokeRef.current) return;
-        const text = dictBaseRef.current.trim();
-        stopDictation();
-        if (text.length >= 2) submitRef.current?.(text);
-      }, 3000);
-    };
-
-    recognition.onresult = (event: any) => {
-      let interim = "";
-      let final = "";
-      const start = Math.max(event.resultIndex ?? 0, dictNextIndexRef.current);
-      for (let i = start; i < event.results.length; i += 1) {
-        const result = event.results[i];
-        const text = result[0]?.transcript ?? "";
-        if (result.isFinal) {
-          final += text;
-          // Never read this result again, even if the browser re-emits it.
-          dictNextIndexRef.current = i + 1;
-        } else {
-          interim += text;
-        }
-      }
-      if (final.trim()) {
-        dictSpokeRef.current = true;
-        dictBaseRef.current = `${dictBaseRef.current} ${final.trim()}`.trim();
-      }
-      const draft = `${dictBaseRef.current} ${interim.trim()}`.trim();
-      // Speech-to-text only fills the input field; it never submits by itself.
-      setInput(draft);
-      if (final.trim() || interim.trim()) scheduleSend();
-    };
-    recognition.onerror = (event: any) => {
-      if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
-        toast.error("Microphone permission was blocked.");
-      }
-      stopDictation();
-    };
-    recognition.onend = () => {
-      // Keep the mic open until the user stops it or the 3s rule fires.
-      if (recognitionRef.current === recognition) {
-        try {
-          // A restarted session numbers its results from zero again.
-          dictNextIndexRef.current = 0;
-          recognition.start();
-        } catch {
-          stopDictation();
-        }
-      }
-    };
-    try {
-      recognition.start();
-    } catch {
-      stopDictation();
-    }
-  }, [input, stopDictation]);
+  // Advanced dictation: records one complete utterance (VAD-driven auto-stop
+  // or manual stop), then uploads a single WAV for transcription. Result is
+  // inserted as editable text — it never auto-sends.
+  const dictation = useDictation({
+    onTranscribed: (text) => {
+      setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+      textareaRef.current?.focus();
+    },
+    onError: (message) => toast.error(message),
+  });
 
   const addFiles = useCallback((incoming: FileList | null) => {
     if (!incoming || incoming.length === 0) return;
@@ -851,17 +751,46 @@ export function ChatWindow() {
                 >
                   <Paperclip className="size-4" />
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={dictating ? "Stop dictation" : "Dictate your message"}
-                  title={dictating ? "Stop dictation" : "Speak to fill the message box"}
-                  onClick={startDictation}
-                  className={dictating ? "text-neon" : undefined}
-                >
-                  {dictating ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-                </Button>
+                {dictation.state === "idle" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Dictate your message"
+                    title="Speak to fill the message box"
+                    onClick={() => void dictation.start()}
+                  >
+                    <Mic className="size-4" />
+                  </Button>
+                ) : dictation.state === "recording" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Stop dictation"
+                    title="Stop recording"
+                    onClick={dictation.stop}
+                    className="text-neon"
+                  >
+                    <MicOff className="size-4" />
+                  </Button>
+                ) : (
+                  <Button type="button" variant="ghost" size="sm" disabled className="text-neon">
+                    {dictation.state === "transcribing" ? (
+                      <Mic className="size-4 animate-pulse" />
+                    ) : (
+                      <MicOff className="size-4" />
+                    )}
+                  </Button>
+                )}
+                <DictationBar
+                  state={dictation.state}
+                  level={dictation.level}
+                  seconds={dictation.seconds}
+                  language={dictation.language}
+                  onLanguageChange={dictation.setLanguage}
+                  onStop={dictation.stop}
+                />
                 <Button
                   type="button"
                   variant="ghost"

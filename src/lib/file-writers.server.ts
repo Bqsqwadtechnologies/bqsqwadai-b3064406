@@ -59,16 +59,18 @@ function wrap(text: string, size: number, maxWidth: number): string[] {
 }
 
 function pdfEscape(text: string): string {
-  return text
-    // Base-14 fonts are single byte; drop what they cannot render.
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/[\u2022]/g, "-")
-    .replace(/[^\x20-\x7E]/g, "")
-    .replace(/\\/g, "\\\\")
-    .replace(/\(/g, "\\(")
-    .replace(/\)/g, "\\)");
+  return (
+    text
+      // Base-14 fonts are single byte; drop what they cannot render.
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/[\u2022]/g, "-")
+      .replace(/[^\x20-\x7E]/g, "")
+      .replace(/\\/g, "\\\\")
+      .replace(/\(/g, "\\(")
+      .replace(/\)/g, "\\)")
+  );
 }
 
 /** Build a multi-page, text-only PDF from simple blocks. */
@@ -388,8 +390,23 @@ export type MusicSpec = {
 };
 
 const NOTE_OFFSETS: Record<string, number> = {
-  C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5,
-  "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
+  C: 0,
+  "C#": 1,
+  Db: 1,
+  D: 2,
+  "D#": 3,
+  Eb: 3,
+  E: 4,
+  F: 5,
+  "F#": 6,
+  Gb: 6,
+  G: 7,
+  "G#": 8,
+  Ab: 8,
+  A: 9,
+  "A#": 10,
+  Bb: 10,
+  B: 11,
 };
 
 function noteToFreq(note: string): number | null {
@@ -456,7 +473,13 @@ export function renderMusic(spec: MusicSpec, maxSeconds = 45): Uint8Array {
   const buffer = new Float32Array(length);
   const soft = /calm|ambient|lofi|lo-fi|sleep|relax|slow|sad/i.test(spec.mood ?? "");
 
-  const addTone = (freq: number, startSec: number, durSec: number, gain: number, harmonic: number) => {
+  const addTone = (
+    freq: number,
+    startSec: number,
+    durSec: number,
+    gain: number,
+    harmonic: number,
+  ) => {
     const start = Math.floor(startSec * SAMPLE_RATE);
     const dur = Math.floor(durSec * SAMPLE_RATE);
     const attack = Math.max(1, Math.floor(dur * 0.08));
@@ -481,7 +504,9 @@ export function renderMusic(spec: MusicSpec, maxSeconds = 45): Uint8Array {
     const chord = chords[bar % chords.length]!;
     const freqs = chordFreqs(chord);
     const start = bar * barSec;
-    freqs.forEach((freq, i) => addTone(freq, start, barSec * 0.98, i === 0 ? 0.1 : 0.07, soft ? 0.05 : 0.12));
+    freqs.forEach((freq, i) =>
+      addTone(freq, start, barSec * 0.98, i === 0 ? 0.1 : 0.07, soft ? 0.05 : 0.12),
+    );
     if (freqs[0]) {
       addTone(freqs[0] / 2, start, beat * 0.9, 0.13, 0.02);
       addTone(freqs[0] / 2, start + beat * 2, beat * 0.9, 0.1, 0.02);

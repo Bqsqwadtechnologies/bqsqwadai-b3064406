@@ -117,7 +117,9 @@ function BusinessPage() {
           </Badge>
           {active ? (
             <Badge variant="secondary">
-              {overview?.access?.status === "trialing" ? "Free trial active" : "Subscription active"}
+              {overview?.access?.status === "trialing"
+                ? "Free trial active"
+                : "Subscription active"}
             </Badge>
           ) : (
             <Badge variant="secondary">Locked · subscription required</Badge>

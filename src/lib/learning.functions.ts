@@ -70,10 +70,24 @@ export const getLearningHome = createServerFn({ method: "POST" })
       };
     }
 
-    const user = await guard.requireUser(data.idToken);
+    let user;
+    try {
+      user = await guard.requireUser(data.idToken);
+    } catch {
+      return {
+        ...catalogue,
+        entitlement: null,
+        learners: [] as import("./learning.server").Learner[],
+        progress: {} as ProgressMap,
+        lessonsToday: 0,
+      };
+    }
     const learning = await import("./learning.server");
     const [entitlement, learners, lessonsToday] = await Promise.all([
-      learning.getEntitlement(user.uid, user.isAdmin),
+      learning.getEntitlement(user.uid, user.isAdmin).catch((error) => {
+        console.error("getLearningHome: entitlement failed", error);
+        return null;
+      }),
       learning.listLearners(user.uid),
       learning.lessonsToday(user.uid),
     ]);
@@ -120,7 +134,9 @@ export const saveLearnerProfile = createServerFn({ method: "POST" })
 /** Guardians can withdraw consent at any time; lessons stop immediately. */
 export const withdrawLearnerConsent = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) }).parse(data),
+    z
+      .object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) })
+      .parse(data),
   )
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
@@ -133,7 +149,9 @@ export const withdrawLearnerConsent = createServerFn({ method: "POST" })
 /** Full erasure of a learner and everything attached to them. */
 export const deleteLearnerProfile = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) }).parse(data),
+    z
+      .object({ idToken: z.string().min(20), learnerId: z.string().trim().min(1).max(128) })
+      .parse(data),
   )
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
@@ -188,6 +206,8 @@ export const getLearnerLessons = createServerFn({ method: "POST" })
       learning.listCertificates(data.learnerId),
     ]);
     return { lessons, progress, certificates };
+    // Individual list helpers already catch and degrade to empty results, so
+    // this handler never throws once ownership is confirmed.
   });
 
 /** Mark a lesson done, update streaks/badges and issue certificates. */
@@ -243,7 +263,11 @@ export const activateLearningPlanFn = createServerFn({ method: "POST" })
       await learning.cancelLearningPlan(user.uid);
       return learning.getEntitlement(user.uid, user.isAdmin);
     }
-    await learning.activateLearningPlan({ uid: user.uid, planId: data.planId, period: data.period });
+    await learning.activateLearningPlan({
+      uid: user.uid,
+      planId: data.planId,
+      period: data.period,
+    });
     return learning.getEntitlement(user.uid, user.isAdmin);
   });
 

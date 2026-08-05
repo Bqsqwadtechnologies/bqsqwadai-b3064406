@@ -45,7 +45,9 @@ function cleanUrl(href: string): string {
   }
 }
 
-type BraveResponse = { web?: { results?: Array<{ title: string; url: string; description?: string }> } };
+type BraveResponse = {
+  web?: { results?: Array<{ title: string; url: string; description?: string }> };
+};
 type TavilyResponse = { results?: Array<{ title: string; url: string; content?: string }> };
 type SerperResponse = { organic?: Array<{ title: string; link: string; snippet?: string }> };
 

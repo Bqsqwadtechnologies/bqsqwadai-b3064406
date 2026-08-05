@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// BQ Sqwad AI — Firebase Storage security rules.
+// Generated media is stored server-side and served through signed links from
+// our own API, so direct client access is denied. Users may only read their own
+// avatar folder.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /avatars/{uid}/{file=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.uid == uid
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

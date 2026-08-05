@@ -9,6 +9,7 @@ import {
   Music,
   Plus,
   Sparkles,
+  Wand2,
   X,
   UserRound,
   Files,
@@ -22,16 +23,16 @@ import { Switch } from "@/components/ui/switch";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useCredits } from "@/lib/credits-context";
 import {
-  checkStudioVideo,
   generateStudioDocument,
   generateStudioImage,
-  generateStudioMusic,
   generateStudioPdf,
   generateStudioResume,
   getStudioPrices,
   listMyGenerations,
-  startStudioVideo,
 } from "@/lib/studio.functions";
+import { ImageEditPanel } from "@/components/studio/ImageEditPanel";
+import { VideoStudioPanel } from "@/components/studio/VideoStudioPanel";
+import { MusicStudioPanel } from "@/components/studio/MusicStudioPanel";
 
 type Generation = {
   id: string;
@@ -47,7 +48,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "image" | "video" | "music" | "pdf" | "resume" | "document";
+type ToolId = "image" | "image-edit" | "video" | "music" | "pdf" | "resume" | "document";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
@@ -59,6 +60,10 @@ const ACCEPT: Record<ToolId, { accept: string; hint: string }> = {
   image: {
     accept: "image/*",
     hint: "Attach a photo to edit, restyle or use as a reference.",
+  },
+  "image-edit": {
+    accept: "image/*",
+    hint: "Upload a photo to edit professionally.",
   },
   video: {
     accept: "image/*",
@@ -84,6 +89,12 @@ const ACCEPT: Record<ToolId, { accept: string; hint: string }> = {
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: typeof ImageIcon; blurb: string }> = [
   { id: "image", label: "Image", icon: ImageIcon, blurb: "Text to image in Standard, HD or 4K" },
+  {
+    id: "image-edit",
+    label: "Edit Photo",
+    icon: Wand2,
+    blurb: "Remove/replace backgrounds, enhance, edit objects",
+  },
   { id: "video", label: "Video", icon: Film, blurb: "Short AI video clips in HD or 4K" },
   { id: "music", label: "Music", icon: Music, blurb: "Original instrumental tracks" },
   { id: "pdf", label: "PDF", icon: FileText, blurb: "Documents from a brief or template" },
@@ -325,7 +336,9 @@ export function StudioWorkbench() {
 
   const loadHistory = useCallback(async () => {
     try {
-      const rows = (await listMyGenerations({ data: { idToken: await idToken() } })) as Generation[];
+      const rows = (await listMyGenerations({
+        data: { idToken: await idToken() },
+      })) as Generation[];
       setHistory(rows);
     } catch {
       /* history is best-effort */
@@ -333,7 +346,9 @@ export function StudioWorkbench() {
   }, []);
 
   useEffect(() => {
-    void getStudioPrices().then((p) => setPrices(p as Record<string, number>)).catch(() => {});
+    void getStudioPrices()
+      .then((p) => setPrices(p as Record<string, number>))
+      .catch(() => {});
     void loadHistory();
     return () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -371,77 +386,6 @@ export function StudioWorkbench() {
     },
     [fail, finish],
   );
-
-  const pollVideo = useCallback(
-    async (jobId: string, attempt: number) => {
-      try {
-        const res = (await checkStudioVideo({ data: { idToken: await idToken(), jobId } })) as
-          | { status: "pending" }
-          | { status: "failed"; message: string }
-          | { status: "ready"; record: Generation };
-        if (res.status === "ready") {
-          await finish(res.record);
-          return;
-        }
-        if (res.status === "failed") {
-          fail(new Error(res.message));
-          return;
-        }
-        if (attempt > 90) {
-          fail(new Error("The video is taking unusually long. Check your history in a few minutes."));
-          return;
-        }
-        setStatus(`Rendering your video… (${attempt * 5}s)`);
-        pollTimer.current = setTimeout(() => void pollVideo(jobId, attempt + 1), 5000);
-      } catch (error) {
-        fail(error);
-      }
-    },
-    [fail, finish],
-  );
-
-  const videoRate = prices["video-per-second"] ?? 12;
-  const videoMaxSeconds = Math.max(5, Math.round(prices["video-max-seconds"] ?? 60));
-  const videoCost = Math.max(1, Math.ceil(videoRate * videoSeconds));
-
-  const startVideo = useCallback(async () => {
-    if (creditTotal !== null && creditTotal < videoCost) {
-      toast.error(
-        `Insufficient credits. This ${videoSeconds}s video costs ${videoCost} credits and you have ${creditTotal}.`,
-      );
-      openUpgrade(`You need ${videoCost} credits for a ${videoSeconds}-second video.`);
-      return;
-    }
-    setBusy(true);
-    setResult(null);
-    setStatus("Starting the video render…");
-    try {
-      const { jobId } = (await startStudioVideo({
-        data: {
-          idToken: await idToken(),
-          prompt: videoPrompt,
-          quality: videoQuality,
-          seconds: videoSeconds,
-          attachments: payloadFiles,
-        },
-      })) as { jobId: string };
-      await refreshCredits();
-      pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
-    } catch (error) {
-      fail(error);
-    }
-  }, [
-    creditTotal,
-    fail,
-    openUpgrade,
-    payloadFiles,
-    pollVideo,
-    refreshCredits,
-    videoCost,
-    videoPrompt,
-    videoQuality,
-    videoSeconds,
-  ]);
 
   const activeTool = useMemo(() => TOOLS.find((t) => t.id === tool)!, [tool]);
 
@@ -520,15 +464,17 @@ export function StudioWorkbench() {
             <Button
               disabled={busy || imagePrompt.trim().length < 3}
               onClick={() =>
-                void run("Generating your image…", async () =>
-                  (await generateStudioImage({
-                    data: {
-                      idToken: await idToken(),
-                      prompt: imagePrompt,
-                      quality: imageQuality,
-                      attachments: payloadFiles,
-                    },
-                  })) as Generation,
+                void run(
+                  "Generating your image…",
+                  async () =>
+                    (await generateStudioImage({
+                      data: {
+                        idToken: await idToken(),
+                        prompt: imagePrompt,
+                        quality: imageQuality,
+                        attachments: payloadFiles,
+                      },
+                    })) as Generation,
                 )
               }
             >
@@ -538,116 +484,11 @@ export function StudioWorkbench() {
           </div>
         )}
 
-        {tool === "video" && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="video-prompt">Prompt</Label>
-              <Textarea
-                id="video-prompt"
-                rows={4}
-                placeholder="A drone shot flying over golden savannah at sunrise, birds scattering…"
-                value={videoPrompt}
-                onChange={(e) => setVideoPrompt(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  ["hd", "HD", "video-hd"],
-                  ["4k", "4K / Ultra", "video-4k"],
-                ] as const
-              ).map(([value, label, priceKey]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setVideoQuality(value)}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
-                    videoQuality === value
-                      ? "border-neon/60 bg-neon/10"
-                      : "border-border/60 hover:border-neon/40"
-                  }`}
-                >
-                  {label}
-                  <Price credits={prices[priceKey]} />
-                </button>
-              ))}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="video-seconds">Length: {videoSeconds}s</Label>
-              <input
-                id="video-seconds"
-                type="range"
-                min={2}
-                max={videoMaxSeconds}
-                step={1}
-                value={videoSeconds}
-                onChange={(e) => setVideoSeconds(Number(e.target.value))}
-                className="w-full accent-[hsl(var(--neon,200_100%_60%))]"
-              />
-              <p className="text-sm">
-                Cost:{" "}
-                <span className="font-semibold text-neon">{videoCost} credits</span>{" "}
-                <span className="text-xs text-muted-foreground">
-                  ({videoSeconds}s × {videoRate} credits/second)
-                </span>
-                {creditTotal !== null && (
-                  <span
-                    className={`ml-2 text-xs ${
-                      creditTotal < videoCost ? "text-destructive" : "text-muted-foreground"
-                    }`}
-                  >
-                    Balance: {creditTotal}
-                    {creditTotal < videoCost ? " — insufficient credits" : ""}
-                  </span>
-                )}
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.
-            </p>
-            <AttachBar tool="video" files={files} onChange={setFiles} disabled={busy} />
-            <Button disabled={busy || videoPrompt.trim().length < 3} onClick={() => void startVideo()}>
-              {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-              {files.length > 0 ? "Animate my photo" : "Generate video"}
-            </Button>
-          </div>
-        )}
+        {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
 
-        {tool === "music" && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="music-prompt">Style or description</Label>
-              <Textarea
-                id="music-prompt"
-                rows={3}
-                placeholder="Warm lo-fi afrobeat loop, mellow keys, relaxed 90 BPM…"
-                value={musicPrompt}
-                onChange={(e) => setMusicPrompt(e.target.value)}
-              />
-            </div>
-            <Price credits={prices["music"]} />
-            <AttachBar tool="music" files={files} onChange={setFiles} disabled={busy} />
-            <div>
-              <Button
-                disabled={busy || musicPrompt.trim().length < 3}
-                onClick={() =>
-                  void run("Composing your track…", async () =>
-                    (await generateStudioMusic({
-                      data: {
-                        idToken: await idToken(),
-                        prompt: musicPrompt,
-                        attachments: payloadFiles,
-                      },
-                    })) as Generation,
-                  )
-                }
-              >
-                {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                Generate music
-              </Button>
-            </div>
-          </div>
-        )}
+        {tool === "video" && <VideoStudioPanel onGenerated={(record) => void finish(record)} />}
+
+        {tool === "music" && <MusicStudioPanel onGenerated={(record) => void finish(record)} />}
 
         {tool === "pdf" && (
           <div className="space-y-4">
@@ -698,17 +539,19 @@ export function StudioWorkbench() {
               <Button
                 disabled={busy || pdfTitle.trim().length < 2}
                 onClick={() =>
-                  void run("Building your PDF…", async () =>
-                    (await generateStudioPdf({
-                      data: {
-                        idToken: await idToken(),
-                        title: pdfTitle,
-                        content: pdfContent,
-                        template: pdfTemplate as "custom",
-                        expand: pdfExpand,
-                        attachments: payloadFiles,
-                      },
-                    })) as Generation,
+                  void run(
+                    "Building your PDF…",
+                    async () =>
+                      (await generateStudioPdf({
+                        data: {
+                          idToken: await idToken(),
+                          title: pdfTitle,
+                          content: pdfContent,
+                          template: pdfTemplate as "custom",
+                          expand: pdfExpand,
+                          attachments: payloadFiles,
+                        },
+                      })) as Generation,
                   )
                 }
               >
@@ -821,15 +664,17 @@ export function StudioWorkbench() {
               <Button
                 disabled={busy || resume.fullName.trim().length < 2}
                 onClick={() =>
-                  void run("Building your resume…", async () =>
-                    (await generateStudioResume({
-                      data: {
-                        idToken: await idToken(),
-                        ...resume,
-                        polish: resumePolish,
-                        attachments: payloadFiles,
-                      },
-                    })) as Generation,
+                  void run(
+                    "Building your resume…",
+                    async () =>
+                      (await generateStudioResume({
+                        data: {
+                          idToken: await idToken(),
+                          ...resume,
+                          polish: resumePolish,
+                          attachments: payloadFiles,
+                        },
+                      })) as Generation,
                   )
                 }
               >
@@ -888,17 +733,19 @@ export function StudioWorkbench() {
               <Button
                 disabled={busy || docTitle.trim().length < 2}
                 onClick={() =>
-                  void run("Generating your file…", async () =>
-                    (await generateStudioDocument({
-                      data: {
-                        idToken: await idToken(),
-                        title: docTitle,
-                        content: docContent,
-                        format: docFormat as "pdf",
-                        expand: docExpand,
-                        attachments: payloadFiles,
-                      },
-                    })) as Generation,
+                  void run(
+                    "Generating your file…",
+                    async () =>
+                      (await generateStudioDocument({
+                        data: {
+                          idToken: await idToken(),
+                          title: docTitle,
+                          content: docContent,
+                          format: docFormat as "pdf",
+                          expand: docExpand,
+                          attachments: payloadFiles,
+                        },
+                      })) as Generation,
                   )
                 }
               >

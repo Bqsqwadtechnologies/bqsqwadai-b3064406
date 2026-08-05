@@ -25,7 +25,11 @@ export function AdminAudit() {
     setLoading(true);
     try {
       const result = await adminListAudit({
-        data: { idToken: await token(), limit: 200, ...(term.trim() ? { search: term.trim() } : {}) },
+        data: {
+          idToken: await token(),
+          limit: 200,
+          ...(term.trim() ? { search: term.trim() } : {}),
+        },
       });
       setData(result);
       setDenied(null);

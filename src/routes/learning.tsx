@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Award,
@@ -14,11 +14,13 @@ import {
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { startPremiumCheckout } from "@/lib/billing.functions";
 import {
   createLesson,
   deleteLearnerProfile,
@@ -56,6 +58,79 @@ type LessonsData = Awaited<ReturnType<typeof getLearnerLessons>>;
 
 const money = (value: number) => (value === 0 ? "Free" : `$${value.toFixed(2)}`);
 
+function PlanCard({
+  plan,
+  period,
+}: {
+  plan: NonNullable<Home>["plans"][number];
+  period: "monthly" | "termly" | "yearly";
+}) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+
+  const subscribe = async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    setBusy(true);
+    const unstick = window.setTimeout(() => setBusy(false), 20000);
+    try {
+      const result = await startPremiumCheckout({
+        data: {
+          idToken: await current.getIdToken(),
+          module: "education",
+          planId: plan.id,
+          cycle: plan.price[period] ? period : "monthly",
+          trial: true,
+          origin: window.location.origin,
+        },
+      });
+      window.location.href = result.checkoutUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start checkout.");
+      setBusy(false);
+    } finally {
+      window.clearTimeout(unstick);
+    }
+  };
+
+  return (
+    <div className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}>
+      <h3 className="font-display text-lg font-bold">{plan.name}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
+      <p className="mt-4 font-display text-2xl font-bold">{money(plan.price[period])}</p>
+      <p className="text-xs text-muted-foreground">
+        {plan.price[period] === 0 ? "no card needed" : `per ${period.replace("ly", "")}`}
+      </p>
+      <ul className="mt-4 flex-1 space-y-2 text-xs">
+        {plan.features.map((f) => (
+          <li key={f} className="flex gap-2">
+            <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-col items-stretch gap-2">
+        <Badge variant="secondary" className="mx-auto w-fit">
+          3-Day Free Trial
+        </Badge>
+        <Button
+          variant={plan.highlight ? "hero" : "silver"}
+          size="sm"
+          className="w-full"
+          onClick={() => void subscribe()}
+          disabled={busy}
+        >
+          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Subscribe
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function LearningPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -78,7 +153,6 @@ function LearningPage() {
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
 
   // Premium-only: without a verified subscription we redirect to the
@@ -154,30 +228,7 @@ function LearningPage() {
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {(home?.plans ?? []).map((plan) => (
-            <div
-              key={plan.id}
-              className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}
-            >
-              <h3 className="font-display text-lg font-bold">{plan.name}</h3>
-              <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
-              <p className="mt-4 font-display text-2xl font-bold">{money(plan.price[period])}</p>
-              <p className="text-xs text-muted-foreground">
-                {plan.price[period] === 0 ? "no card needed" : `per ${period.replace("ly", "")}`}
-              </p>
-              <ul className="mt-4 flex-1 space-y-2 text-xs">
-                {plan.features.map((f) => (
-                  <li key={f} className="flex gap-2">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button asChild variant={plan.highlight ? "hero" : "silver"} size="sm" className="mt-4">
-                <Link to="/subscribe">
-                  {plan.price[period] === 0 ? "Start free" : `Choose ${plan.name}`}
-                </Link>
-              </Button>
-            </div>
+            <PlanCard key={plan.id} plan={plan} period={period} />
           ))}
         </div>
       </Section>
@@ -216,7 +267,10 @@ function LearnerWorkspace({
     if (!selected && learners[0]) setSelected(learners[0].id);
   }, [learners, selected]);
 
-  const learner = useMemo(() => learners.find((l) => l.id === selected) ?? null, [learners, selected]);
+  const learner = useMemo(
+    () => learners.find((l) => l.id === selected) ?? null,
+    [learners, selected],
+  );
 
   return (
     <Section className="py-10">
@@ -421,6 +475,8 @@ function LearnerPanel({
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<LessonsData | null>(null);
+  const [lastResult, setLastResult] = useState<{ score: number; total: number } | null>(null);
+  const completedRef = useRef(false);
 
   const loadHistory = async () => {
     try {
@@ -439,6 +495,8 @@ function LearnerPanel({
   useEffect(() => {
     setLesson(null);
     setAnswers({});
+    setLastResult(null);
+    completedRef.current = false;
     void loadHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [learner.id]);
@@ -447,6 +505,8 @@ function LearnerPanel({
     event.preventDefault();
     setBusy(true);
     setAnswers({});
+    setLastResult(null);
+    completedRef.current = false;
     try {
       const current = getFirebaseAuth().currentUser;
       if (!current) throw new Error("Please sign in again.");
@@ -473,6 +533,15 @@ function LearnerPanel({
     const total = lesson.quiz.length;
     const correct = lesson.quiz.filter((q, i) => answers[i] === q.answerIndex).length;
     const score = total > 0 ? Math.round((correct / total) * 100) : 100;
+
+    // Progress and any certificate are recorded once, on the first attempt.
+    // Retries let the learner practise again with immediate scoring only.
+    if (completedRef.current) {
+      setLastResult({ score, total });
+      toast.success(`You scored ${score}% this time.`);
+      return;
+    }
+
     setBusy(true);
     try {
       const current = getFirebaseAuth().currentUser;
@@ -488,6 +557,8 @@ function LearnerPanel({
           quizCount: total,
         },
       });
+      completedRef.current = true;
+      setLastResult({ score, total });
       toast.success(
         result.certificate
           ? `Lesson complete — certificate ${result.certificate.code} issued!`
@@ -499,6 +570,11 @@ function LearnerPanel({
     } finally {
       setBusy(false);
     }
+  };
+
+  const retryQuiz = () => {
+    setAnswers({});
+    setLastResult(null);
   };
 
   const removeLearner = async () => {
@@ -633,10 +709,27 @@ function LearnerPanel({
             </section>
           )}
 
-          <Button variant="hero" size="sm" onClick={submitQuiz} disabled={busy}>
-            {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Finish lesson
-          </Button>
+          {lastResult ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/60 p-3 text-sm">
+              <span>
+                You scored <strong>{lastResult.score}%</strong>
+                {lastResult.total > 0
+                  ? ` on ${lastResult.total} question${lastResult.total === 1 ? "" : "s"}`
+                  : ""}
+                .
+              </span>
+              {lesson.quiz.length > 0 && (
+                <Button size="sm" variant="silver" onClick={retryQuiz}>
+                  Retry quiz
+                </Button>
+              )}
+            </div>
+          ) : (
+            <Button variant="hero" size="sm" onClick={submitQuiz} disabled={busy}>
+              {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Finish lesson
+            </Button>
+          )}
         </article>
       )}
 

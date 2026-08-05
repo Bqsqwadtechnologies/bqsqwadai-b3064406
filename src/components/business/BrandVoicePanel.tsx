@@ -166,7 +166,11 @@ export function BrandVoicePanel({
         disabled={busy || !consent}
         onClick={() => fileRef.current?.click()}
       >
-        {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Upload className="mr-2 size-4" />}
+        {busy ? (
+          <Loader2 className="mr-2 size-4 animate-spin" />
+        ) : (
+          <Upload className="mr-2 size-4" />
+        )}
         Upload voice sample
       </Button>
 

@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// BQ Sqwad AI — Firestore security rules.
+//
+// Every read and write in this product goes through verified server code
+// (TanStack server functions using the Firebase Admin REST API, which bypasses
+// these rules). No browser code talks to Firestore directly, so the client SDK
+// surface is denied by default. This makes credit balances, subscriptions,
+// pricing, learning progress and admin data impossible to tamper with from a
+// browser or a stolen web API key.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deny every direct client read/write.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Public, read-only announcement banners (safe to expose; server-written).
+    match /announcements/{id} {
+      allow read: if resource.data.active == true;
+      allow write: if false;
+    }
+  }
+}

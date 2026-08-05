@@ -46,6 +46,14 @@ export async function getPricing(force = false): Promise<PricingConfig> {
     if (doc?.json && typeof doc.json === "string") {
       const parsed = JSON.parse(doc.json) as Partial<PricingConfig>;
       value = { ...DEFAULT_PRICING, ...parsed };
+      // Quality tiers were added later — merge stored overrides over defaults.
+      value = {
+        ...value,
+        quality: {
+          ...DEFAULT_PRICING.quality,
+          ...(parsed.quality ?? {}),
+        },
+      };
       // Live Camera moved to 0.5 credits/second — migrate legacy stored 1/s.
       if (value.camera?.creditsPerSecond === 1) {
         value = { ...value, camera: { ...value.camera, creditsPerSecond: 0.5 } };
@@ -95,9 +103,7 @@ function isAdminProfile(profile: UserDoc | null): boolean {
   if (!profile) return false;
   const email = typeof profile.email === "string" ? profile.email.toLowerCase() : "";
   return (
-    profile.isAdmin === true ||
-    profile.role === "admin" ||
-    email === ADMIN_EMAIL.toLowerCase()
+    profile.isAdmin === true || profile.role === "admin" || email === ADMIN_EMAIL.toLowerCase()
   );
 }
 
@@ -245,6 +251,30 @@ export async function grantCredits(input: {
   return after;
 }
 
+/**
+ * Refunds credits for a job that failed after it was charged.
+ * Safe to call more than once only with a distinct `reference`; callers pass the
+ * job id so the ledger keeps a clear audit trail.
+ */
+export async function refundCredits(input: {
+  uid: string;
+  credits: number;
+  feature: string;
+  reference?: string;
+  note?: string;
+}): Promise<CreditBalance | null> {
+  const amount = Math.max(0, Math.round(input.credits));
+  if (amount === 0) return null;
+  return grantCredits({
+    uid: input.uid,
+    credits: amount,
+    feature: input.feature,
+    type: "refund",
+    reference: input.reference,
+    note: input.note ?? "Automatic refund — job did not complete.",
+  });
+}
+
 /** Remove credits (admin correction). Never goes below zero. */
 export async function removeCredits(input: {
   uid: string;
@@ -335,9 +365,7 @@ export async function listUserTransactions(uid: string, limit = 100): Promise<Le
     },
     limit,
   });
-  return rows
-    .map(mapLedger)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return rows.map(mapLedger).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function listAllTransactions(limit = 500): Promise<LedgerEntry[]> {
@@ -525,7 +553,10 @@ export async function fulfilPurchase(
   return { ok: true, alreadyFulfilled: false, purchase: { ...purchase, status: "completed" } };
 }
 
-export async function setPurchaseStatus(id: string, status: PurchaseRecord["status"]): Promise<void> {
+export async function setPurchaseStatus(
+  id: string,
+  status: PurchaseRecord["status"],
+): Promise<void> {
   await adminSetDoc(`purchases/${id}`, { status, updatedAt: new Date().toISOString() });
   if (status === "completed") {
     const purchase = await getPurchase(id);

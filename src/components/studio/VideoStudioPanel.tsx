@@ -1,0 +1,423 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Film, Loader2, Wand2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useCredits } from "@/lib/credits-context";
+import {
+  checkStudioVideo,
+  getStudioQualityPricing,
+  startStudioVideo,
+  startStudioVideoEdit,
+} from "@/lib/studio.functions";
+import {
+  QUALITY_LABEL,
+  timedCost,
+  videoEditRate,
+  videoGenRate,
+  type QualityLevel,
+} from "@/lib/quality-pricing";
+import type { QualityPricing } from "@/lib/quality-pricing";
+import {
+  AttachBar,
+  errorMessage,
+  idToken,
+  readVideoFile,
+  type Attachment,
+  type Generation,
+} from "@/components/studio/studio-shared";
+import { StudioConfirmDialog } from "@/components/studio/StudioConfirmDialog";
+
+type Mode = "generate" | "edit";
+type EditOperation =
+  | "replace-background-text"
+  | "replace-background-video"
+  | "generate-background"
+  | "remove-object"
+  | "enhance-scene"
+  | "auto-edit";
+
+const EDIT_OPS: Array<{
+  id: EditOperation;
+  label: string;
+  needsDetail?: boolean;
+  needsBgFile?: boolean;
+}> = [
+  { id: "replace-background-text", label: "Replace background (describe it)", needsDetail: true },
+  { id: "replace-background-video", label: "Replace background (upload one)", needsBgFile: true },
+  { id: "generate-background", label: "Generate a new background", needsDetail: true },
+  { id: "remove-object", label: "Remove an object", needsDetail: true },
+  { id: "enhance-scene", label: "Enhance scene" },
+  { id: "auto-edit", label: "Auto edit" },
+];
+
+const QUALITIES: QualityLevel[] = ["standard", "hd", "2k", "4k"];
+
+export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Generation) => void }) {
+  const { total: creditTotal, refresh: refreshCredits, ensureCredits, openUpgrade } = useCredits();
+  const [pricing, setPricing] = useState<QualityPricing | undefined>(undefined);
+  const [mode, setMode] = useState<Mode>("generate");
+  const [quality, setQuality] = useState<QualityLevel>("hd");
+
+  // Generate
+  const [prompt, setPrompt] = useState("");
+  const [seconds, setSeconds] = useState(8);
+  const [refImage, setRefImage] = useState<Attachment[]>([]);
+
+  // Edit
+  const [operation, setOperation] = useState<EditOperation>("enhance-scene");
+  const [detail, setDetail] = useState("");
+  const [videoFile, setVideoFile] = useState<Attachment[]>([]);
+  const [videoSeconds, setVideoSeconds] = useState(0);
+  const [frameDataUrl, setFrameDataUrl] = useState("");
+  const [bgFile, setBgFile] = useState<Attachment[]>([]);
+  const [reading, setReading] = useState(false);
+
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    void getStudioQualityPricing()
+      .then((p) => setPricing(p as QualityPricing))
+      .catch(() => {});
+    return () => {
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+    };
+  }, []);
+
+  const editOp = EDIT_OPS.find((o) => o.id === operation)!;
+
+  const rate =
+    mode === "generate" ? videoGenRate(pricing, quality) : videoEditRate(pricing, quality);
+  const effectiveSeconds = mode === "generate" ? seconds : videoSeconds || 0;
+  const cost = timedCost(rate, Math.max(1, effectiveSeconds));
+
+  const handleVideoUpload = async (files: Attachment[]) => {
+    if (files.length === 0) {
+      setVideoFile([]);
+      setVideoSeconds(0);
+      setFrameDataUrl("");
+      return;
+    }
+    setReading(true);
+    try {
+      // Re-derive the underlying File from the data URL so we can read metadata.
+      const attachment = files[files.length - 1];
+      const res = await fetch(attachment.dataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], attachment.name, { type: attachment.mimeType });
+      const { seconds: dur, frameDataUrl: frame } = await readVideoFile(file);
+      setVideoFile([attachment]);
+      setVideoSeconds(dur);
+      setFrameDataUrl(frame);
+    } catch (error) {
+      toast.error(errorMessage(error));
+      setVideoFile([]);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const canSubmit =
+    mode === "generate"
+      ? prompt.trim().length >= 3
+      : videoFile.length > 0 &&
+        frameDataUrl &&
+        (!editOp.needsDetail || detail.trim().length > 0) &&
+        (!editOp.needsBgFile || bgFile.length > 0);
+
+  const finish = useCallback(
+    async (record: Generation) => {
+      onGenerated(record);
+      setBusy(false);
+      setStatus("");
+      await refreshCredits();
+      toast.success("Video ready — preview and download below.");
+    },
+    [onGenerated, refreshCredits],
+  );
+
+  const fail = useCallback((error: unknown) => {
+    setBusy(false);
+    setStatus("");
+    toast.error(errorMessage(error));
+  }, []);
+
+  const pollVideo = useCallback(
+    async (jobId: string, attempt: number) => {
+      try {
+        const res = (await checkStudioVideo({ data: { idToken: await idToken(), jobId } })) as
+          | { status: "pending" }
+          | { status: "failed"; message: string }
+          | { status: "ready"; record: Generation };
+        if (res.status === "ready") {
+          await finish(res.record);
+          return;
+        }
+        if (res.status === "failed") {
+          fail(new Error(res.message));
+          return;
+        }
+        if (attempt > 90) {
+          fail(
+            new Error("The video is taking unusually long. Check your history in a few minutes."),
+          );
+          return;
+        }
+        setStatus(`Rendering your video… (${attempt * 5}s)`);
+        pollTimer.current = setTimeout(() => void pollVideo(jobId, attempt + 1), 5000);
+      } catch (error) {
+        fail(error);
+      }
+    },
+    [fail, finish],
+  );
+
+  const openConfirm = () => {
+    if (!canSubmit) return;
+    if (!ensureCredits(cost)) return;
+    setConfirmOpen(true);
+  };
+
+  const submit = async () => {
+    setBusy(true);
+    setStatus(mode === "generate" ? "Starting the video render…" : "Starting your edit…");
+    try {
+      if (mode === "generate") {
+        const { jobId } = (await startStudioVideo({
+          data: {
+            idToken: await idToken(),
+            prompt,
+            quality,
+            seconds,
+            attachments: refImage.map(({ name, mimeType, dataUrl }) => ({
+              name,
+              mimeType,
+              dataUrl,
+            })),
+          },
+        })) as { jobId: string };
+        await refreshCredits();
+        setConfirmOpen(false);
+        pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
+      } else {
+        const { jobId } = (await startStudioVideoEdit({
+          data: {
+            idToken: await idToken(),
+            operation,
+            detail,
+            quality,
+            seconds: Math.max(2, Math.min(30, videoSeconds || 8)),
+            frame: { name: "frame.jpg", mimeType: "image/jpeg", dataUrl: frameDataUrl },
+            backgroundFrame: bgFile[0]
+              ? { name: bgFile[0].name, mimeType: bgFile[0].mimeType, dataUrl: bgFile[0].dataUrl }
+              : undefined,
+          },
+        })) as { jobId: string };
+        await refreshCredits();
+        setConfirmOpen(false);
+        pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
+      }
+    } catch (error) {
+      setConfirmOpen(false);
+      fail(error);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {(["generate", "edit"] as Mode[]).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => setMode(m)}
+            className={`rounded-lg border px-3 py-2 text-sm transition ${
+              mode === m ? "border-neon/60 bg-neon/10" : "border-border/60 hover:border-neon/40"
+            }`}
+          >
+            {m === "generate" ? "Generate a new video" : "Edit an existing video"}
+          </button>
+        ))}
+      </div>
+
+      {mode === "generate" && (
+        <>
+          <div className="space-y-2">
+            <Label htmlFor="video-prompt">Prompt</Label>
+            <Textarea
+              id="video-prompt"
+              rows={4}
+              placeholder="A drone shot flying over golden savannah at sunrise, birds scattering…"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+            />
+          </div>
+          <AttachBar
+            accept="image/*"
+            hint="Optionally attach a starting photo to animate."
+            files={refImage}
+            onChange={setRefImage}
+            disabled={busy}
+            max={1}
+          />
+          <div className="space-y-2">
+            <Label htmlFor="video-seconds">Length: {seconds}s</Label>
+            <input
+              id="video-seconds"
+              type="range"
+              min={2}
+              max={30}
+              step={1}
+              value={seconds}
+              onChange={(e) => setSeconds(Number(e.target.value))}
+              className="w-full accent-[hsl(var(--neon,200_100%_60%))]"
+            />
+          </div>
+        </>
+      )}
+
+      {mode === "edit" && (
+        <>
+          <div className="space-y-2">
+            <Label>Video to edit</Label>
+            <AttachBar
+              accept="video/*"
+              hint="Upload the clip you want to edit (we'll read its duration and a reference frame)."
+              files={videoFile}
+              onChange={(next) => void handleVideoUpload(next)}
+              disabled={busy || reading}
+              max={1}
+            />
+            {reading && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" /> Reading video…
+              </p>
+            )}
+            {frameDataUrl && (
+              <div className="flex items-center gap-3">
+                <img
+                  src={frameDataUrl}
+                  alt="Reference frame"
+                  className="h-16 rounded border border-border/60"
+                />
+                <span className="text-xs text-muted-foreground">Duration: {videoSeconds}s</span>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label>Operation</Label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {EDIT_OPS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setOperation(item.id)}
+                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                    operation === item.id
+                      ? "border-neon/60 bg-neon/10"
+                      : "border-border/60 hover:border-neon/40"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {editOp.needsDetail && (
+            <div className="space-y-2">
+              <Label htmlFor="video-detail">Describe it</Label>
+              <Textarea
+                id="video-detail"
+                rows={3}
+                value={detail}
+                onChange={(e) => setDetail(e.target.value)}
+                placeholder="e.g. a busy city street at night"
+              />
+            </div>
+          )}
+
+          {editOp.needsBgFile && (
+            <div className="space-y-2">
+              <Label>Background reference</Label>
+              <AttachBar
+                accept="image/*,video/*"
+                hint="Upload an image or video showing the background style."
+                files={bgFile}
+                onChange={setBgFile}
+                disabled={busy}
+                max={1}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="space-y-2">
+        <Label>Quality</Label>
+        <div className="flex flex-wrap gap-2">
+          {QUALITIES.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => setQuality(q)}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
+                quality === q
+                  ? "border-neon/60 bg-neon/10"
+                  : "border-border/60 hover:border-neon/40"
+              }`}
+            >
+              {QUALITY_LABEL[q]}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm">
+          Cost: <span className="font-semibold text-neon">{cost} credits</span>{" "}
+          <span className="text-xs text-muted-foreground">
+            ({Math.max(1, effectiveSeconds)}s × {rate} credits/second)
+          </span>
+        </p>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.
+      </p>
+
+      <Button disabled={busy || reading || !canSubmit} onClick={openConfirm}>
+        {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Film className="mr-2 size-4" />}
+        {mode === "generate" ? "Generate video" : "Edit video"}
+      </Button>
+
+      {busy && status && (
+        <div className="flex items-center gap-2 rounded-lg border border-neon/30 bg-neon/5 px-3 py-2 text-sm">
+          <Loader2 className="size-4 animate-spin text-neon" />
+          {status}
+        </div>
+      )}
+
+      <StudioConfirmDialog
+        open={confirmOpen}
+        onOpenChange={(open) => !busy && setConfirmOpen(open)}
+        title={mode === "generate" ? "Generate video" : `${editOp.label}`}
+        quality={QUALITY_LABEL[quality]}
+        duration={`${Math.max(1, effectiveSeconds)}s`}
+        cost={cost}
+        balance={creditTotal}
+        busy={busy}
+        onConfirm={() => {
+          if (creditTotal !== null && creditTotal < cost) {
+            setConfirmOpen(false);
+            openUpgrade(`You need ${cost} credits for this video.`);
+            return;
+          }
+          void submit();
+        }}
+      />
+    </div>
+  );
+}
