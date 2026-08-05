@@ -1,0 +1,103 @@
+/**
+ * Enterprise quote lead handling.
+ *
+ * Leads are always persisted to Firestore (`enterpriseLeads`) first — that
+ * write is the source of truth. Email notification to the sales inbox is
+ * best-effort on top of it, using the same Lovable email sender the billing
+ * flow already relies on (`@lovable.dev/email-js`), so a missing sender
+ * domain or API key can never drop a lead.
+ */
+import { sendLovableEmail } from "@lovable.dev/email-js";
+import { adminSetDoc } from "@/lib/firebase-admin.server";
+
+export const ENTERPRISE_INBOX = "hello@bqsqwadai.com";
+
+export type EnterpriseLead = {
+  fullName: string;
+  companyName: string;
+  position: string;
+  businessEmail: string;
+  phoneNumber: string;
+  country: string;
+  companyWebsite?: string;
+  numberOfEmployees: string;
+  expectedAiUsers: string;
+  message: string;
+};
+
+function senderDomain(): string | null {
+  const raw = process.env["BILLING_EMAIL_FROM"];
+  return raw && raw.includes("@") ? raw : null;
+}
+
+/** Best-effort notification email; returns whether it was actually sent. */
+async function notifyEnterpriseTeam(lead: EnterpriseLead, id: string): Promise<boolean> {
+  const apiKey = process.env["LOVABLE_API_KEY"];
+  const from = senderDomain();
+  if (!apiKey || !from) return false;
+
+  const rows: Array<[string, string]> = [
+    ["Full name", lead.fullName],
+    ["Company", lead.companyName],
+    ["Position", lead.position],
+    ["Business email", lead.businessEmail],
+    ["Phone number", lead.phoneNumber],
+    ["Country", lead.country],
+    ["Company website", lead.companyWebsite || "(not provided)"],
+    ["Number of employees", lead.numberOfEmployees],
+    ["Expected AI users", lead.expectedAiUsers],
+  ];
+  const rowsHtml = rows
+    .map(
+      ([label, value]) =>
+        `<p style="margin:0 0 8px"><strong>${label}:</strong> ${value}</p>`,
+    )
+    .join("");
+
+  try {
+    await sendLovableEmail(
+      {
+        to: ENTERPRISE_INBOX,
+        from,
+        subject: `New enterprise quote request — ${lead.companyName}`,
+        html: `<div style="font-family:system-ui,sans-serif;line-height:1.55"><h2 style="margin:0 0 16px">New enterprise quote request</h2>${rowsHtml}<p style="margin:16px 0 0"><strong>Message:</strong><br/>${lead.message}</p></div>`,
+        text: [
+          "New enterprise quote request",
+          ...rows.map(([label, value]) => `${label}: ${value}`),
+          `Message: ${lead.message}`,
+        ].join("\n"),
+        purpose: "enterprise-lead",
+        idempotency_key: id,
+      },
+      { apiKey },
+    );
+    return true;
+  } catch (error) {
+    console.error("enterprise lead email send failed", error);
+    return false;
+  }
+}
+
+/** Persists the lead and attempts notification. Never throws for delivery failures. */
+export async function recordEnterpriseLead(
+  lead: EnterpriseLead,
+): Promise<{ id: string; emailed: boolean }> {
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const emailed = await notifyEnterpriseTeam(lead, id);
+
+  await adminSetDoc(`enterpriseLeads/${id}`, {
+    ...lead,
+    status: "new",
+    emailed,
+    createdAt: new Date().toISOString(),
+  });
+
+  if (!emailed) {
+    console.warn(
+      `[enterprise-leads] Lead ${id} persisted to Firestore but NOT emailed ` +
+        `(no LOVABLE_API_KEY/BILLING_EMAIL_FROM configured). It must be checked manually in the enterpriseLeads collection.`,
+    );
+  }
+
+  return { id, emailed };
+}
