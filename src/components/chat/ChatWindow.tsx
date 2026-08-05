@@ -718,9 +718,11 @@ export function ChatWindow() {
                               />
                               <figcaption className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                                 <a
-                                  href={toolPart.output.url}
-                                  target="_blank"
-                                  rel="noreferrer"
+                                  href={
+                                    toolPart.output.url.startsWith("/api/file/")
+                                      ? `${toolPart.output.url}${toolPart.output.url.includes("?") ? "&" : "?"}dl=1`
+                                      : toolPart.output.url
+                                  }
                                   download={toolPart.output.fileName}
                                   className="inline-flex items-center gap-1 text-neon hover:underline"
                                 >
