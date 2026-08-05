@@ -5,6 +5,7 @@ import {
   Camera,
   Check,
   ExternalLink,
+  Download,
   Globe,
   Languages,
   Menu,
@@ -687,9 +688,6 @@ export function ChatWindow() {
                           {file.filename ?? "Attachment"}
                         </p>
                       );
-                    }
-                    if (part.type === "tool-webSearch") {
-                      // handled below
                     }
                     if (part.type === "tool-generateImage") {
                       const toolPart = part as unknown as {
