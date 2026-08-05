@@ -422,6 +422,7 @@ export function StudioWorkbench() {
           prompt: videoPrompt,
           quality: videoQuality,
           seconds: videoSeconds,
+          attachments: payloadFiles,
         },
       })) as { jobId: string };
       await refreshCredits();
@@ -433,6 +434,7 @@ export function StudioWorkbench() {
     creditTotal,
     fail,
     openUpgrade,
+    payloadFiles,
     pollVideo,
     refreshCredits,
     videoCost,
