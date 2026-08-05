@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Award,
@@ -474,6 +474,7 @@ function LearnerPanel({
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<LessonsData | null>(null);
   const [lastResult, setLastResult] = useState<{ score: number; total: number } | null>(null);
+  const completedRef = useRef(false);
 
   const loadHistory = async () => {
     try {
@@ -493,6 +494,7 @@ function LearnerPanel({
     setLesson(null);
     setAnswers({});
     setLastResult(null);
+    completedRef.current = false;
     void loadHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [learner.id]);
@@ -502,6 +504,7 @@ function LearnerPanel({
     setBusy(true);
     setAnswers({});
     setLastResult(null);
+    completedRef.current = false;
     try {
       const current = getFirebaseAuth().currentUser;
       if (!current) throw new Error("Please sign in again.");
@@ -528,6 +531,15 @@ function LearnerPanel({
     const total = lesson.quiz.length;
     const correct = lesson.quiz.filter((q, i) => answers[i] === q.answerIndex).length;
     const score = total > 0 ? Math.round((correct / total) * 100) : 100;
+
+    // Progress and any certificate are recorded once, on the first attempt.
+    // Retries let the learner practise again with immediate scoring only.
+    if (completedRef.current) {
+      setLastResult({ score, total });
+      toast.success(`You scored ${score}% this time.`);
+      return;
+    }
+
     setBusy(true);
     try {
       const current = getFirebaseAuth().currentUser;
@@ -543,6 +555,7 @@ function LearnerPanel({
           quizCount: total,
         },
       });
+      completedRef.current = true;
       setLastResult({ score, total });
       toast.success(
         result.certificate

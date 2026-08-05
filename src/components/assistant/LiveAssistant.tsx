@@ -260,6 +260,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     cancelSpeech();
     meterStopRef.current?.();
     meterStopRef.current = null;
+    const track = videoTrackRef.current;
+    if (track) {
+      try {
+        track.applyConstraints({ advanced: [{ torch: false } as unknown as MediaTrackConstraintSet] });
+      } catch {
+        /* ignore */
+      }
+    }
+    videoTrackRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -267,6 +276,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     setStatus("idle");
     setLevel(0);
     setTranscript("");
+    setTorchOn(false);
+    setTorchSupported(false);
+    setZoomCaps(null);
+    setAiPaused(false);
+    aiPausedRef.current = false;
   }, [stopRecognition]);
 
   useEffect(() => () => stopEverything(), [stopEverything]);
@@ -338,14 +352,16 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas || !video.videoWidth) return null;
-    const width = Math.min(video.videoWidth, 1024);
+    const maxWidth = FRAME_WIDTH[qualityRef.current] ?? 1024;
+    const width = Math.min(video.videoWidth, maxWidth);
     const scale = width / video.videoWidth;
     canvas.width = width;
     canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.7);
+    const jpegQuality = qualityRef.current === "standard" ? 0.7 : 0.85;
+    return canvas.toDataURL("image/jpeg", jpegQuality);
   };
 
   const startRecognition = useCallback(() => {
