@@ -272,6 +272,7 @@ export async function getLearningSubscription(uid: string): Promise<LearningSubs
     expiresAt: "",
     minutesUsed: 0,
     minutesResetAt: new Date().toISOString(),
+    premiumTier: "standard",
   };
   if (!doc) return { ...free, premiumTier: "standard" };
   const expiresAt = String(doc.expiresAt ?? "");
@@ -350,6 +351,7 @@ export async function activateLearningPlan(input: {
     status: "active" as const,
     startedAt: current.startedAt || new Date().toISOString(),
     expiresAt,
+    premiumTier: current.premiumTier || "standard",
     minutesUsed: current.planId === input.planId ? current.minutesUsed : 0,
     minutesResetAt: current.minutesResetAt,
     reference: input.reference ?? "",

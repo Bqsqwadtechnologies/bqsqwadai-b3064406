@@ -31,6 +31,7 @@ const lessonInput = z.object({
   subjectId: z.string().trim().min(1).max(40),
   topic: z.string().trim().min(2).max(200),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(20)]).default(10),
+  useAdvancedModel: z.boolean().optional(),
 });
 
 const completeInput = z.object({
@@ -177,6 +178,22 @@ export const createLesson = createServerFn({ method: "POST" })
       if (used >= entitlement.lessonsPerDay) {
         throw new Error(
           `Your ${entitlement.planName} plan includes ${entitlement.lessonsPerDay} lessons a day. Upgrade for unlimited lessons.`,
+        );
+      }
+    }
+    // Subject-lock: block questions outside the learner's enrolled scope.
+    // Server-side, not prompt-only — the request never reaches the AI.
+    if (!learning.isTopicInScope(learner, data.subjectId)) {
+      throw new Error(learning.OFF_TOPIC_MESSAGE);
+    }
+    // Advanced-model requests require the caller's premium tier to include
+    // the "advanced_models" capability. Verified server-side, never trusted
+    // from the client toggle.
+    if (data.useAdvancedModel) {
+      const allowed = await learning.hasCapability(user.uid, user.isAdmin, "advanced_models");
+      if (!allowed) {
+        throw new Error(
+          "Advanced AI models are a Plus feature or above. Upgrade your premium tier to use them.",
         );
       }
     }
