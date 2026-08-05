@@ -101,8 +101,9 @@ export async function recordGeneration(
     createdAt: new Date().toISOString(),
   };
   try {
-    await adminSetDoc(`users/${uid}/generations/${full.id}`, {
+    await adminSetDoc(`aiGenerations/${full.id}`, {
       ...full,
+      uid,
       createdAtMs: Date.now(),
     });
   } catch (error) {
@@ -115,13 +116,15 @@ export async function listGenerationHistory(uid: string, limit = 60): Promise<Ge
   const { adminQuery } = await import("@/lib/firebase-admin.server");
   try {
     const rows = await adminQuery({
-      from: [{ collectionId: "generations" }],
-      orderBy: [{ field: { fieldPath: "createdAtMs" }, direction: "DESCENDING" }],
+      from: [{ collectionId: "aiGenerations" }],
+      where: {
+        fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } },
+      },
       limit,
-      // Scope to this user's sub-collection.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any, `users/${uid}`);
-    return rows as unknown as GenerationRecord[];
+    });
+    return (rows as unknown as GenerationRecord[])
+      .map((row) => ({ ...row, createdAt: String(row.createdAt ?? "") }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch (error) {
     console.error("generation history read failed", error);
     return [];
