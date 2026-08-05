@@ -473,6 +473,7 @@ function LearnerPanel({
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<LessonsData | null>(null);
+  const [lastResult, setLastResult] = useState<{ score: number; total: number } | null>(null);
 
   const loadHistory = async () => {
     try {
@@ -491,6 +492,7 @@ function LearnerPanel({
   useEffect(() => {
     setLesson(null);
     setAnswers({});
+    setLastResult(null);
     void loadHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [learner.id]);
@@ -499,6 +501,7 @@ function LearnerPanel({
     event.preventDefault();
     setBusy(true);
     setAnswers({});
+    setLastResult(null);
     try {
       const current = getFirebaseAuth().currentUser;
       if (!current) throw new Error("Please sign in again.");
@@ -540,6 +543,7 @@ function LearnerPanel({
           quizCount: total,
         },
       });
+      setLastResult({ score, total });
       toast.success(
         result.certificate
           ? `Lesson complete — certificate ${result.certificate.code} issued!`
@@ -551,6 +555,11 @@ function LearnerPanel({
     } finally {
       setBusy(false);
     }
+  };
+
+  const retryQuiz = () => {
+    setAnswers({});
+    setLastResult(null);
   };
 
   const removeLearner = async () => {
@@ -685,10 +694,24 @@ function LearnerPanel({
             </section>
           )}
 
-          <Button variant="hero" size="sm" onClick={submitQuiz} disabled={busy}>
-            {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Finish lesson
-          </Button>
+          {lastResult ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/60 p-3 text-sm">
+              <span>
+                You scored <strong>{lastResult.score}%</strong>
+                {lastResult.total > 0 ? ` on ${lastResult.total} question${lastResult.total === 1 ? "" : "s"}` : ""}.
+              </span>
+              {lesson.quiz.length > 0 && (
+                <Button size="sm" variant="silver" onClick={retryQuiz}>
+                  Retry quiz
+                </Button>
+              )}
+            </div>
+          ) : (
+            <Button variant="hero" size="sm" onClick={submitQuiz} disabled={busy}>
+              {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Finish lesson
+            </Button>
+          )}
         </article>
       )}
 

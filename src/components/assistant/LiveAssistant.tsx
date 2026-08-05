@@ -155,6 +155,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const speakingRef = useRef(false); // true only while the AI voice is talking
   const pendingRef = useRef<string | null>(null); // interruption captured mid-answer
   const memoryRef = useRef<string[]>([]); // session memory of observed objects/events
+  const videoTrackRef = useRef<MediaStreamTrack | null>(null);
+  const aiPausedRef = useRef(false);
+  const qualityRef = useRef<QualityLevel>("standard");
+  const failStreakRef = useRef(0);
+  const backoffUntilRef = useRef(0);
   // Full-duplex voice isolation: mic energy decides whether a transcript came
   // from the user or from the assistant's own voice leaking through the speaker.
   const levelRef = useRef(0);
@@ -188,6 +193,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [micSupported, setMicSupported] = useState(true);
   // While a session is live the overlay text/controls collapse away by default.
   const [showChrome, setShowChrome] = useState(true);
+  const [quality, setQuality] = useState<QualityLevel>("standard");
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [zoomCaps, setZoomCaps] = useState<{ min: number; max: number; step: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [aiPaused, setAiPaused] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const { total: accountCredits, ensureCredits, openUpgrade, refresh: refreshCredits } = useCredits();
 
   useEffect(() => setMicSupported(speechSupported()), []);
 

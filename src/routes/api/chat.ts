@@ -52,6 +52,16 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Your session expired. Please sign in again.", { status: 401 });
         }
 
+        // Abuse guard: a signed-in account gets 40 chat turns per minute.
+        const { rateLimit } = await import("@/lib/guard.server");
+        const limit = await rateLimit("chat", uid, 40, 60_000);
+        if (!limit.allowed) {
+          return new Response("You are sending messages too quickly. Please slow down.", {
+            status: 429,
+            headers: { "retry-after": String(limit.retryAfterSeconds) },
+          });
+        }
+
         const context: string[] = [];
         if (typeof aiAge === "string" && aiAge.length > 0) {
           context.push(`AI age context: today you are ${aiAge}.`);
