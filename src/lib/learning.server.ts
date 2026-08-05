@@ -126,15 +126,20 @@ async function decodeLearner(row: LearnerRow): Promise<Learner> {
 }
 
 export async function listLearners(ownerUid: string): Promise<Learner[]> {
-  const rows = await adminQuery({
-    from: [{ collectionId: "learners" }],
-    where: {
-      fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } },
-    },
-    limit: 100,
-  });
-  const learners = await Promise.all(rows.map((r) => decodeLearner(r)));
-  return learners.filter((l) => !l.archived).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  try {
+    const rows = await adminQuery({
+      from: [{ collectionId: "learners" }],
+      where: {
+        fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } },
+      },
+      limit: 100,
+    });
+    const learners = await Promise.all(rows.map((r) => decodeLearner(r)));
+    return learners.filter((l) => !l.archived).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  } catch (error) {
+    console.error("listLearners failed", error);
+    return [];
+  }
 }
 
 export async function getLearner(id: string): Promise<Learner | null> {
@@ -357,15 +362,20 @@ export async function cancelLearningPlan(uid: string): Promise<void> {
 }
 
 export async function listLearningSubscriptions(limit = 500) {
-  const rows = await adminQuery({ from: [{ collectionId: "learningSubs" }], limit });
-  return rows.map((r) => ({
-    uid: String(r.uid ?? r.id ?? ""),
-    planId: String(r.planId ?? "explorer"),
-    period: String(r.period ?? "monthly"),
-    status: String(r.status ?? "free"),
-    expiresAt: String(r.expiresAt ?? ""),
-    startedAt: String(r.startedAt ?? ""),
-  }));
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: "learningSubs" }], limit });
+    return rows.map((r) => ({
+      uid: String(r.uid ?? r.id ?? ""),
+      planId: String(r.planId ?? "explorer"),
+      period: String(r.period ?? "monthly"),
+      status: String(r.status ?? "free"),
+      expiresAt: String(r.expiresAt ?? ""),
+      startedAt: String(r.startedAt ?? ""),
+    }));
+  } catch (error) {
+    console.error("listLearningSubscriptions failed", error);
+    return [];
+  }
 }
 
 /** Price a plan for the caller's country, resolved server-side. */
@@ -432,21 +442,29 @@ export async function flagSafetyEvent(input: {
 }
 
 export async function listSafetyFlags(limit = 200) {
-  const rows = await adminQuery({
-    from: [{ collectionId: "learningSafety" }],
-    orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-    limit,
-  });
-  return rows.map((r) => ({
-    id: String(r.id ?? ""),
-    learnerId: String(r.learnerId ?? ""),
-    ownerUid: String(r.ownerUid ?? ""),
-    reason: String(r.reason ?? ""),
-    excerpt: String(r.excerpt ?? ""),
-    side: String(r.side ?? "learner"),
-    reviewed: r.reviewed === true,
-    createdAt: String(r.createdAt ?? ""),
-  }));
+  try {
+    // Sorting by createdAt with no equality filter can require a composite
+    // index on some Firestore setups — fetch unordered and sort in JS.
+    const rows = await adminQuery({
+      from: [{ collectionId: "learningSafety" }],
+      limit,
+    });
+    return rows
+      .map((r) => ({
+        id: String(r.id ?? ""),
+        learnerId: String(r.learnerId ?? ""),
+        ownerUid: String(r.ownerUid ?? ""),
+        reason: String(r.reason ?? ""),
+        excerpt: String(r.excerpt ?? ""),
+        side: String(r.side ?? "learner"),
+        reviewed: r.reviewed === true,
+        createdAt: String(r.createdAt ?? ""),
+      }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch (error) {
+    console.error("listSafetyFlags failed", error);
+    return [];
+  }
 }
 
 export async function markSafetyReviewed(id: string): Promise<void> {
@@ -546,21 +564,22 @@ function parseLessonJson(raw: string): {
 
 /** How many lessons this learner's account has generated today. */
 export async function lessonsToday(ownerUid: string): Promise<number> {
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const rows = await adminQuery({
-    from: [{ collectionId: "learningLessons" }],
-    where: {
-      compositeFilter: {
-        op: "AND",
-        filters: [
-          { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
-          { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN", value: { stringValue: since } } },
-        ],
+  try {
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    // A composite filter here needs a Firestore index; filter by owner only
+    // and narrow down by date in JS to avoid missing-index failures.
+    const rows = await adminQuery({
+      from: [{ collectionId: "learningLessons" }],
+      where: {
+        fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } },
       },
-    },
-    limit: 200,
-  });
-  return rows.length;
+      limit: 500,
+    });
+    return rows.filter((r) => String(r.createdAt ?? "") > since).length;
+  } catch (error) {
+    console.error("lessonsToday failed", error);
+    return 0;
+  }
 }
 
 export async function generateLesson(input: {
@@ -650,29 +669,35 @@ export async function generateLesson(input: {
 }
 
 export async function listLessons(learnerId: string, limit = 30): Promise<Lesson[]> {
-  const rows = await adminQuery({
-    from: [{ collectionId: "learningLessons" }],
-    where: {
-      fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
-    },
-    limit,
-  });
-  return rows
-    .map((r) => ({
-      id: String(r.id ?? ""),
-      learnerId: String(r.learnerId ?? ""),
-      subjectId: String(r.subjectId ?? ""),
-      topic: String(r.topic ?? ""),
-      minutes: Number(r.minutes) || 10,
-      intro: String(r.intro ?? ""),
-      sections: (Array.isArray(r.sections) ? r.sections : []) as LessonSection[],
-      quiz: (Array.isArray(r.quiz) ? r.quiz : []) as QuizQuestion[],
-      practice: Array.isArray(r.practice) ? (r.practice as unknown[]).map((p) => String(p)) : [],
-      createdAt: String(r.createdAt ?? ""),
-      ...(r.completedAt ? { completedAt: String(r.completedAt) } : {}),
-      ...(r.score !== undefined ? { score: Number(r.score) } : {}),
-    }))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  try {
+    const rows = await adminQuery({
+      from: [{ collectionId: "learningLessons" }],
+      where: {
+        fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
+      },
+      limit: Math.max(limit, 500),
+    });
+    return rows
+      .map((r) => ({
+        id: String(r.id ?? ""),
+        learnerId: String(r.learnerId ?? ""),
+        subjectId: String(r.subjectId ?? ""),
+        topic: String(r.topic ?? ""),
+        minutes: Number(r.minutes) || 10,
+        intro: String(r.intro ?? ""),
+        sections: (Array.isArray(r.sections) ? r.sections : []) as LessonSection[],
+        quiz: (Array.isArray(r.quiz) ? r.quiz : []) as QuizQuestion[],
+        practice: Array.isArray(r.practice) ? (r.practice as unknown[]).map((p) => String(p)) : [],
+        createdAt: String(r.createdAt ?? ""),
+        ...(r.completedAt ? { completedAt: String(r.completedAt) } : {}),
+        ...(r.score !== undefined ? { score: Number(r.score) } : {}),
+      }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit);
+  } catch (error) {
+    console.error("listLessons failed", error);
+    return [];
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -706,19 +731,24 @@ function emptyProgress(learnerId: string): Progress {
 }
 
 export async function getProgress(learnerId: string): Promise<Progress> {
-  const doc = await adminGetDoc(`learningProgress/${learnerId}`);
-  if (!doc) return emptyProgress(learnerId);
-  return {
-    learnerId,
-    lessonsCompleted: Number(doc.lessonsCompleted) || 0,
-    quizzesTaken: Number(doc.quizzesTaken) || 0,
-    averageScore: Number(doc.averageScore) || 0,
-    streakDays: Number(doc.streakDays) || 0,
-    lastLessonDay: String(doc.lastLessonDay ?? ""),
-    minutesLearned: Number(doc.minutesLearned) || 0,
-    bySubject: (doc.bySubject as Record<string, number>) ?? {},
-    badges: Array.isArray(doc.badges) ? (doc.badges as unknown[]).map((b) => String(b)) : [],
-  };
+  try {
+    const doc = await adminGetDoc(`learningProgress/${learnerId}`);
+    if (!doc) return emptyProgress(learnerId);
+    return {
+      learnerId,
+      lessonsCompleted: Number(doc.lessonsCompleted) || 0,
+      quizzesTaken: Number(doc.quizzesTaken) || 0,
+      averageScore: Number(doc.averageScore) || 0,
+      streakDays: Number(doc.streakDays) || 0,
+      lastLessonDay: String(doc.lastLessonDay ?? ""),
+      minutesLearned: Number(doc.minutesLearned) || 0,
+      bySubject: (doc.bySubject as Record<string, number>) ?? {},
+      badges: Array.isArray(doc.badges) ? (doc.badges as unknown[]).map((b) => String(b)) : [],
+    };
+  } catch (error) {
+    console.error("getProgress failed", error);
+    return emptyProgress(learnerId);
+  }
 }
 
 const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -821,42 +851,54 @@ export async function issueCertificate(input: {
 
 /** Public verification — returns only what a certificate page should show. */
 export async function verifyCertificate(code: string): Promise<Certificate | null> {
-  const doc = await adminGetDoc(`learningCerts/${code.trim().toUpperCase()}`);
-  if (!doc) return null;
-  return {
-    code: String(doc.code ?? code),
-    learnerName: String(doc.learnerName ?? "Learner"),
-    learnerId: "",
-    subject: String(doc.subject ?? ""),
-    curriculum: String(doc.curriculum ?? ""),
-    level: String(doc.level ?? ""),
-    lessons: Number(doc.lessons) || CERTIFICATE_LESSONS,
-    score: Number(doc.score) || 0,
-    issuedAt: String(doc.issuedAt ?? ""),
-    revoked: doc.revoked === true,
-  };
+  try {
+    const doc = await adminGetDoc(`learningCerts/${code.trim().toUpperCase()}`);
+    if (!doc) return null;
+    return {
+      code: String(doc.code ?? code),
+      learnerName: String(doc.learnerName ?? "Learner"),
+      learnerId: "",
+      subject: String(doc.subject ?? ""),
+      curriculum: String(doc.curriculum ?? ""),
+      level: String(doc.level ?? ""),
+      lessons: Number(doc.lessons) || CERTIFICATE_LESSONS,
+      score: Number(doc.score) || 0,
+      issuedAt: String(doc.issuedAt ?? ""),
+      revoked: doc.revoked === true,
+    };
+  } catch (error) {
+    console.error("verifyCertificate failed", error);
+    return null;
+  }
 }
 
 export async function listCertificates(learnerId: string): Promise<Certificate[]> {
-  const rows = await adminQuery({
-    from: [{ collectionId: "learningCerts" }],
-    where: {
-      fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
-    },
-    limit: 50,
-  });
-  return rows.map((r) => ({
-    code: String(r.code ?? r.id ?? ""),
-    learnerName: String(r.learnerName ?? ""),
-    learnerId: String(r.learnerId ?? ""),
-    subject: String(r.subject ?? ""),
-    curriculum: String(r.curriculum ?? ""),
-    level: String(r.level ?? ""),
-    lessons: Number(r.lessons) || 0,
-    score: Number(r.score) || 0,
-    issuedAt: String(r.issuedAt ?? ""),
-    revoked: r.revoked === true,
-  }));
+  try {
+    const rows = await adminQuery({
+      from: [{ collectionId: "learningCerts" }],
+      where: {
+        fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: learnerId } },
+      },
+      limit: 50,
+    });
+    return rows
+      .map((r) => ({
+        code: String(r.code ?? r.id ?? ""),
+        learnerName: String(r.learnerName ?? ""),
+        learnerId: String(r.learnerId ?? ""),
+        subject: String(r.subject ?? ""),
+        curriculum: String(r.curriculum ?? ""),
+        level: String(r.level ?? ""),
+        lessons: Number(r.lessons) || 0,
+        score: Number(r.score) || 0,
+        issuedAt: String(r.issuedAt ?? ""),
+        revoked: r.revoked === true,
+      }))
+      .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+  } catch (error) {
+    console.error("listCertificates failed", error);
+    return [];
+  }
 }
 
 export async function revokeCertificate(code: string): Promise<void> {
@@ -871,7 +913,10 @@ export async function learningOverview() {
   const [subs, flags, learners] = await Promise.all([
     listLearningSubscriptions(500),
     listSafetyFlags(100),
-    adminQuery({ from: [{ collectionId: "learners" }], limit: 1000 }),
+    adminQuery({ from: [{ collectionId: "learners" }], limit: 1000 }).catch((error) => {
+      console.error("learningOverview: learners query failed", error);
+      return [] as Array<Record<string, unknown>>;
+    }),
   ]);
   const active = subs.filter((s) => s.status === "active");
   const children = learners.filter((l) => Number(l.age) < 13).length;
