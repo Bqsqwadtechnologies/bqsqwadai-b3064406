@@ -87,6 +87,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
       },
       { name: "author", content: "BQ Sqwad Technologies" },
+      {
+        name: "google-site-verification",
+        content: "Sjr0KJyVMIxvUyEjLTdfCxNJgjgep03x3XXxRSUcTXM",
+      },
       { property: "og:title", content: "BQ Sqwad AI — The AI that grows with you" },
       { property: "og:description", content: "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission." },
       { property: "og:type", content: "website" },
