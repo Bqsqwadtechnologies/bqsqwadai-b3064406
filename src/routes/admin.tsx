@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Loader2,
@@ -23,11 +23,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RequireAuth } from "@/components/RequireAuth";
-import { AdminCredits } from "@/components/admin/AdminCredits";
-import { AdminBusiness } from "@/components/admin/AdminBusiness";
-import { AdminRoles } from "@/components/admin/AdminRoles";
-import { AdminLearning } from "@/components/admin/AdminLearning";
-import { AdminAudit } from "@/components/admin/AdminAudit";
+import { LazyPanel } from "@/components/LazyPanel";
+
+// Admin panels (charts, large tables) are code-split so the rest of the app
+// never downloads them.
+const AdminCredits = lazy(() =>
+  import("@/components/admin/AdminCredits").then((m) => ({ default: m.AdminCredits })),
+);
+const AdminBusiness = lazy(() =>
+  import("@/components/admin/AdminBusiness").then((m) => ({ default: m.AdminBusiness })),
+);
+const AdminRoles = lazy(() =>
+  import("@/components/admin/AdminRoles").then((m) => ({ default: m.AdminRoles })),
+);
+const AdminLearning = lazy(() =>
+  import("@/components/admin/AdminLearning").then((m) => ({ default: m.AdminLearning })),
+);
+const AdminAudit = lazy(() =>
+  import("@/components/admin/AdminAudit").then((m) => ({ default: m.AdminAudit })),
+);
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   adminCreateAnnouncement,
