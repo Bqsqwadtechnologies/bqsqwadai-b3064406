@@ -5,6 +5,7 @@ import {
   Camera,
   Check,
   ExternalLink,
+  Download,
   Globe,
   Languages,
   Menu,
@@ -686,6 +687,68 @@ export function ChatWindow() {
                           <Paperclip className="size-3.5" />
                           {file.filename ?? "Attachment"}
                         </p>
+                      );
+                    }
+                    if (part.type === "tool-generateImage") {
+                      const toolPart = part as unknown as {
+                        state?: string;
+                        input?: { prompt?: string };
+                        output?: {
+                          url?: string;
+                          prompt?: string;
+                          fileName?: string;
+                          error?: string;
+                        };
+                      };
+                      if (toolPart.state === "output-available" && toolPart.output) {
+                        if (toolPart.output.error) {
+                          return (
+                            <p key={i} className="text-sm text-destructive">
+                              Image generation failed: {toolPart.output.error}
+                            </p>
+                          );
+                        }
+                        if (toolPart.output.url) {
+                          return (
+                            <figure key={i} className="space-y-2">
+                              <img
+                                src={toolPart.output.url}
+                                alt={toolPart.output.prompt ?? "Generated image"}
+                                className="max-h-96 w-auto rounded-xl border border-border/60"
+                              />
+                              <figcaption className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                <a
+                                  href={toolPart.output.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  download={toolPart.output.fileName}
+                                  className="inline-flex items-center gap-1 text-neon hover:underline"
+                                >
+                                  <Download className="size-3.5" /> Download
+                                </a>
+                                <button
+                                  type="button"
+                                  className="hover:text-foreground"
+                                  onClick={() => {
+                                    void navigator.clipboard.writeText(
+                                      toolPart.output?.prompt ?? "",
+                                    );
+                                    toast.success("Prompt copied");
+                                  }}
+                                >
+                                  Copy prompt
+                                </button>
+                              </figcaption>
+                            </figure>
+                          );
+                        }
+                      }
+                      return (
+                        <Shimmer key={i}>
+                          {`Creating your image${
+                            toolPart.input?.prompt ? `: ${toolPart.input.prompt}` : ""
+                          }...`}
+                        </Shimmer>
                       );
                     }
                     if (part.type === "tool-webSearch") {

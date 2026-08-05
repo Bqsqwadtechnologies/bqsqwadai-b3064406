@@ -80,6 +80,16 @@ export const Route = createFileRoute("/api/chat")({
             "answer from your own knowledge and say the information may not be current.",
           ].join(" "),
         );
+        context.push(
+          [
+            "You have a generateImage tool. Whenever the user asks you to create, generate, draw, design,",
+            "illustrate or make a picture/image/logo/wallpaper, call generateImage immediately with a rich,",
+            "optimised English prompt (subject, style, lighting, composition, detail) — never ask them to go",
+            "to another page or paste the prompt anywhere. After the tool returns, reply with one short",
+            "sentence about the image; the image itself is displayed automatically, so do not paste the URL",
+            "or markdown image syntax.",
+          ].join(" "),
+        );
         // Admin-curated persona, rules and knowledge base (AI Training Center).
         const { trainingPrompt } = await import("@/lib/training.server");
         const training = await trainingPrompt();
@@ -88,6 +98,47 @@ export const Route = createFileRoute("/api/chat")({
           training;
 
         const searchTools = {
+          generateImage: tool({
+            description:
+              "Generate an image from a descriptive prompt and show it in the conversation. Use for any image/picture/artwork/logo request.",
+            inputSchema: z.object({
+              prompt: z
+                .string()
+                .min(3)
+                .describe("A detailed, optimised image prompt in English."),
+              quality: z.enum(["standard", "hd", "4k"]).default("standard"),
+            }),
+            execute: async ({
+              prompt,
+              quality,
+            }: {
+              prompt: string;
+              quality: "standard" | "hd" | "4k";
+            }) => {
+              try {
+                const { runImageGeneration } = await import("@/lib/studio-actions.server");
+                const record = await runImageGeneration({
+                  idToken: idToken as string,
+                  prompt,
+                  quality,
+                });
+                return {
+                  prompt,
+                  url: record.url,
+                  fileName: record.fileName,
+                  credits: record.credits,
+                  quality,
+                };
+              } catch (error) {
+                const message =
+                  error instanceof Error ? error.message : "Image generation failed.";
+                void import("@/lib/analytics.server").then(({ logError }) =>
+                  logError({ uid, source: "api/chat:generateImage", message }),
+                );
+                return { prompt, error: message };
+              }
+            },
+          }),
           webSearch: tool({
             description:
               "Search the live web and return ranked results with titles, URLs and snippets.",
