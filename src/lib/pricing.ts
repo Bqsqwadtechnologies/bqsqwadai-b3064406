@@ -20,6 +20,8 @@ export const DEFAULT_FEATURES: FeaturePrice[] = [
   { id: "image-hd", label: "HD Image Generation", credits: 40, enabled: true, category: "image" },
   { id: "image-4k", label: "4K Image Generation", credits: 80, enabled: true, category: "image" },
   { id: "music", label: "AI Music Generation", credits: 80, enabled: true, category: "media" },
+  { id: "video-hd", label: "HD Video Generation (Studio)", credits: 120, enabled: true, category: "media" },
+  { id: "video-4k", label: "4K / Ultra Video Generation (Studio)", credits: 250, enabled: true, category: "media" },
   { id: "voice-clone", label: "AI Voice Cloning", credits: 150, enabled: true, category: "media" },
   { id: "avatar", label: "AI Avatar Generation", credits: 120, enabled: true, category: "media" },
   { id: "website", label: "AI Website Generator", credits: 250, enabled: true, category: "builder" },

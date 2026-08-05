@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Briefcase, GraduationCap, Lock } from "lucide-react";
+import { ArrowRight, Briefcase, GraduationCap, Lock, Wand2 } from "lucide-react";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getModuleAccess } from "@/lib/access.functions";
 import { useAuth } from "@/lib/auth-context";
@@ -36,6 +36,14 @@ export function ModuleTiles() {
 
   const tiles = [
     {
+      key: "studio" as const,
+      title: "AI Studio",
+      blurb: "Generate images, video, music, PDFs, resumes and documents.",
+      icon: Wand2,
+      to: "/studio" as const,
+      state: { unlocked: true, label: "Open" },
+    },
+    {
       key: "business" as const,
       title: "Business",
       blurb: "AI assistants trained on your company knowledge, deployed to your channels.",
@@ -54,7 +62,7 @@ export function ModuleTiles() {
   ];
 
   return (
-    <div className="mx-auto grid w-full max-w-7xl gap-3 sm:grid-cols-2">
+    <div className="mx-auto grid w-full max-w-7xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {tiles.map((tile) => {
         const unlocked = tile.state?.unlocked === true;
         return (
