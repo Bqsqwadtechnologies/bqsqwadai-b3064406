@@ -143,8 +143,7 @@ function attachPlaybackMeter(audio: HTMLAudioElement, onLevel: (level: number) =
   const AudioCtx = (window as any).AudioContext ?? (window as any).webkitAudioContext;
   if (!AudioCtx) return () => undefined;
   try {
-    sharedMeterCtx ??= new AudioCtx();
-    const ctx = sharedMeterCtx;
+    const ctx: AudioContext = (sharedMeterCtx ??= new AudioCtx() as AudioContext);
     const source = ctx.createMediaElementSource(audio);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 512;
