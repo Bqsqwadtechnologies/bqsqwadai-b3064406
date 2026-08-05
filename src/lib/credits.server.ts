@@ -253,6 +253,30 @@ export async function grantCredits(input: {
   return after;
 }
 
+/**
+ * Refunds credits for a job that failed after it was charged.
+ * Safe to call more than once only with a distinct `reference`; callers pass the
+ * job id so the ledger keeps a clear audit trail.
+ */
+export async function refundCredits(input: {
+  uid: string;
+  credits: number;
+  feature: string;
+  reference?: string;
+  note?: string;
+}): Promise<CreditBalance | null> {
+  const amount = Math.max(0, Math.round(input.credits));
+  if (amount === 0) return null;
+  return grantCredits({
+    uid: input.uid,
+    credits: amount,
+    feature: input.feature,
+    type: "refund",
+    reference: input.reference,
+    note: input.note ?? "Automatic refund — job did not complete.",
+  });
+}
+
 /** Remove credits (admin correction). Never goes below zero. */
 export async function removeCredits(input: {
   uid: string;
