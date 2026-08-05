@@ -241,7 +241,7 @@ function ResultPreview({ item }: { item: Generation }) {
           </p>
         </div>
         <Button asChild size="sm" variant="secondary">
-          <a href={item.url} download={item.fileName} target="_blank" rel="noreferrer">
+          <a href={downloadUrl(item)} download={item.fileName}>
             <Download className="mr-1.5 size-4" /> Download
           </a>
         </Button>
@@ -280,7 +280,14 @@ export function StudioWorkbench() {
   const [result, setResult] = useState<Generation | null>(null);
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [history, setHistory] = useState<Generation[]>([]);
+  const [files, setFiles] = useState<Attachment[]>([]);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** Attachments as sent to the server (no local size field). */
+  const payloadFiles = useMemo(
+    () => files.map(({ name, mimeType, dataUrl }) => ({ name, mimeType, dataUrl })),
+    [files],
+  );
 
   // Image
   const [imagePrompt, setImagePrompt] = useState("");
@@ -450,6 +457,7 @@ export function StudioWorkbench() {
               onClick={() => {
                 setTool(item.id);
                 setResult(null);
+                setFiles([]);
               }}
               className={`rounded-xl border p-3 text-left transition ${
                 active
@@ -506,18 +514,24 @@ export function StudioWorkbench() {
                 </button>
               ))}
             </div>
+            <AttachBar tool="image" files={files} onChange={setFiles} disabled={busy} />
             <Button
               disabled={busy || imagePrompt.trim().length < 3}
               onClick={() =>
                 void run("Generating your image…", async () =>
                   (await generateStudioImage({
-                    data: { idToken: await idToken(), prompt: imagePrompt, quality: imageQuality },
+                    data: {
+                      idToken: await idToken(),
+                      prompt: imagePrompt,
+                      quality: imageQuality,
+                      attachments: payloadFiles,
+                    },
                   })) as Generation,
                 )
               }
             >
               {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-              Generate image
+              {files.length > 0 ? "Generate from my photo" : "Generate image"}
             </Button>
           </div>
         )}
