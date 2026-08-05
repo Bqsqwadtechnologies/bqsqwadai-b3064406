@@ -4,7 +4,7 @@
  * training, the embeddable widget, messaging channels, the conversation inbox,
  * leads, bookings, workflow automation, document analysis and team seats.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
   Brain,
