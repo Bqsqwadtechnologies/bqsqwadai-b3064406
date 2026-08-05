@@ -15,6 +15,7 @@ import {
   listGenerationHistory,
   pollVideoOperation,
   readVideoJob,
+  readAttachments,
   recordGeneration,
   renderDocument,
   saveVideoJob,
@@ -25,6 +26,7 @@ import {
   type DocFormat,
   type GenerationRecord,
   type ImageQuality,
+  type StudioAttachment,
   type VideoQuality,
 } from "@/lib/studio.server";
 
@@ -51,6 +53,7 @@ export async function runImageGeneration(input: {
   idToken: string;
   prompt: string;
   quality: ImageQuality;
+  attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const tier = IMAGE_QUALITY[input.quality];
@@ -60,7 +63,7 @@ export async function runImageGeneration(input: {
     fallback: tier.fallback,
     note: `Image generation (${tier.label})`,
   });
-  const bytes = await generateImageBytes(input.prompt, input.quality);
+  const bytes = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
   const fileName = `${slugify(input.prompt)}-${input.quality}.png`;
   const { url } = await uploadGeneratedFile({
     uid,
@@ -89,6 +92,7 @@ export async function runVideoStart(input: {
   idToken: string;
   prompt: string;
   quality: VideoQuality;
+  attachments?: StudioAttachment[];
 }): Promise<{ jobId: string; credits: number }> {
   const uid = await requireUid(input.idToken);
   const featureId = input.quality === "4k" ? "video-4k" : "video-hd";
@@ -98,7 +102,7 @@ export async function runVideoStart(input: {
     fallback: input.quality === "4k" ? 250 : 120,
     note: `Video generation (${input.quality.toUpperCase()})`,
   });
-  const operation = await startVideoOperation(input.prompt, input.quality);
+  const operation = await startVideoOperation(input.prompt, input.quality, input.attachments ?? []);
   const jobId = newId();
   await saveVideoJob(uid, {
     id: jobId,
@@ -147,6 +151,7 @@ export async function runVideoCheck(input: {
 export async function runMusicGeneration(input: {
   idToken: string;
   prompt: string;
+  attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const credits = await chargeFeature({
@@ -155,7 +160,13 @@ export async function runMusicGeneration(input: {
     fallback: 80,
     note: "Music generation",
   });
-  const { spec, bytes } = await composeMusic(input.prompt);
+  const source = await readAttachments(
+    input.attachments,
+    "Describe the musical style, mood, tempo and instruments suggested by these files.",
+  );
+  const { spec, bytes } = await composeMusic(
+    source ? `${input.prompt}\n\nReference material:\n${source}` : input.prompt,
+  );
   const fileName = `${slugify(spec.title || input.prompt)}.wav`;
   const { url } = await uploadGeneratedFile({
     uid,
@@ -186,6 +197,7 @@ export async function runPdfGeneration(input: {
   content: string;
   template: string;
   expand: boolean;
+  attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const credits = await chargeFeature({
@@ -194,13 +206,17 @@ export async function runPdfGeneration(input: {
     fallback: 25,
     note: `PDF generation (${input.template})`,
   });
+  const source = await readAttachments(input.attachments);
+  const brief = [input.content, source && `Attached source files:\n${source}`]
+    .filter(Boolean)
+    .join("\n\n");
   const markdown =
-    input.expand || input.content.trim().length < 40
+    input.expand || brief.trim().length < 40
       ? await writeCopy(
           DOC_SYSTEM,
-          `Document title: ${input.title}\n${TEMPLATE_BRIEF[input.template] ?? TEMPLATE_BRIEF.custom}\n\nSource material / brief:\n${input.content || input.title}`,
+          `Document title: ${input.title}\n${TEMPLATE_BRIEF[input.template] ?? TEMPLATE_BRIEF.custom}\n\nSource material / brief:\n${brief || input.title}`,
         )
-      : input.content;
+      : brief;
   const bytes = renderDocument({ format: "pdf", title: input.title, markdown });
   const fileName = `${slugify(input.title)}.pdf`;
   const { url } = await uploadGeneratedFile({
@@ -239,6 +255,7 @@ export async function runResumeGeneration(input: {
   education?: string;
   skills?: string;
   polish: boolean;
+  attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const credits = await chargeFeature({
@@ -247,7 +264,17 @@ export async function runResumeGeneration(input: {
     fallback: 20,
     note: "Resume generation",
   });
-  const { bytes } = await buildResume(input);
+  const source = await readAttachments(
+    input.attachments,
+    "Extract the work history, education, skills and contact details from these files.",
+  );
+  const { bytes } = await buildResume({
+    ...input,
+    experience: [input.experience, source && `Extracted from attachments:\n${source}`]
+      .filter(Boolean)
+      .join("\n\n"),
+    polish: input.polish || Boolean(source),
+  });
   const fileName = `${slugify(input.fullName)}-resume.pdf`;
   const { url } = await uploadGeneratedFile({
     uid,
@@ -279,6 +306,7 @@ export async function runDocumentGeneration(input: {
   format: DocFormat;
   instructions?: string;
   expand: boolean;
+  attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const spec = DOC_FORMATS[input.format];
@@ -288,13 +316,17 @@ export async function runDocumentGeneration(input: {
     fallback: input.format === "pdf" ? 25 : 10,
     note: `Document generation (${spec.label})`,
   });
+  const source = await readAttachments(input.attachments);
+  const brief = [input.content, source && `Attached source files:\n${source}`]
+    .filter(Boolean)
+    .join("\n\n");
   const markdown =
-    input.expand || input.content.trim().length < 40
+    input.expand || brief.trim().length < 40
       ? await writeCopy(
           DOC_SYSTEM,
-          `Document title: ${input.title}\nOutput format: ${spec.label}\n${input.instructions ?? ""}\n\nSource material / brief:\n${input.content || input.title}`,
+          `Document title: ${input.title}\nOutput format: ${spec.label}\n${input.instructions ?? ""}\n\nSource material / brief:\n${brief || input.title}`,
         )
-      : input.content;
+      : brief;
   const bytes = renderDocument({ format: input.format, title: input.title, markdown });
   const fileName = `${slugify(input.title)}.${spec.ext}`;
   const { url } = await uploadGeneratedFile({

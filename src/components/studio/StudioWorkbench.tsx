@@ -7,7 +7,9 @@ import {
   Image as ImageIcon,
   Loader2,
   Music,
+  Plus,
   Sparkles,
+  X,
   UserRound,
   Files,
 } from "lucide-react";
@@ -47,6 +49,39 @@ type Generation = {
 
 type ToolId = "image" | "video" | "music" | "pdf" | "resume" | "document";
 
+type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
+
+const MAX_FILES = 4;
+const MAX_BYTES = 10 * 1024 * 1024;
+
+/** What each tool can usefully take as an attachment. */
+const ACCEPT: Record<ToolId, { accept: string; hint: string }> = {
+  image: {
+    accept: "image/*",
+    hint: "Attach a photo to edit, restyle or use as a reference.",
+  },
+  video: {
+    accept: "image/*",
+    hint: "Attach a starting photo to animate into a clip.",
+  },
+  music: {
+    accept: "audio/*,image/*,text/*,.pdf",
+    hint: "Attach a reference track, lyric sheet or mood image.",
+  },
+  pdf: {
+    accept: "image/*,application/pdf,text/*,.doc,.docx,.csv,.md",
+    hint: "Attach notes, scans or documents to build the PDF from.",
+  },
+  resume: {
+    accept: "image/*,application/pdf,text/*,.doc,.docx",
+    hint: "Attach your old CV or certificates — details are pulled in automatically.",
+  },
+  document: {
+    accept: "image/*,application/pdf,text/*,.doc,.docx,.csv,.md",
+    hint: "Attach source files to convert or rewrite into the chosen format.",
+  },
+};
+
 const TOOLS: Array<{ id: ToolId; label: string; icon: typeof ImageIcon; blurb: string }> = [
   { id: "image", label: "Image", icon: ImageIcon, blurb: "Text to image in Standard, HD or 4K" },
   { id: "video", label: "Video", icon: Film, blurb: "Short AI video clips in HD or 4K" },
@@ -74,6 +109,116 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** Force a download for files served by our own signed file route. */
+function downloadUrl(item: Generation): string {
+  if (!item.url.startsWith("/api/file/")) return item.url;
+  return `${item.url}${item.url.includes("?") ? "&" : "?"}dl=1`;
+}
+
+function readFile(file: File): Promise<Attachment> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    reader.onload = () =>
+      resolve({
+        name: file.name,
+        mimeType: file.type || "application/octet-stream",
+        dataUrl: String(reader.result),
+        size: file.size,
+      });
+    reader.readAsDataURL(file);
+  });
+}
+
+/** The "+" attach control shown on every Studio tool. */
+function AttachBar({
+  tool,
+  files,
+  onChange,
+  disabled,
+}: {
+  tool: ToolId;
+  files: Attachment[];
+  onChange: (next: Attachment[]) => void;
+  disabled?: boolean;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const config = ACCEPT[tool];
+
+  const add = async (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    const picked: Attachment[] = [];
+    for (const file of Array.from(list)) {
+      if (files.length + picked.length >= MAX_FILES) {
+        toast.error(`You can attach up to ${MAX_FILES} files.`);
+        break;
+      }
+      if (file.size > MAX_BYTES) {
+        toast.error(`${file.name} is larger than 10 MB.`);
+        continue;
+      }
+      try {
+        picked.push(await readFile(file));
+      } catch {
+        toast.error(`Could not read ${file.name}.`);
+      }
+    }
+    if (picked.length > 0) onChange([...files, ...picked]);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={disabled || files.length >= MAX_FILES}
+          onClick={() => inputRef.current?.click()}
+        >
+          <Plus className="mr-1.5 size-4" /> Add file
+        </Button>
+        <span className="text-xs text-muted-foreground">{config.hint}</span>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={config.accept}
+          className="hidden"
+          onChange={(e) => {
+            void add(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {files.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {files.map((file, index) => (
+            <span
+              key={`${file.name}-${index}`}
+              className="flex max-w-full items-center gap-2 rounded-full border border-border/60 bg-background/60 px-3 py-1 text-xs"
+            >
+              {file.mimeType.startsWith("image/") && (
+                <img src={file.dataUrl} alt="" className="size-6 rounded object-cover" />
+              )}
+              <span className="max-w-[12rem] truncate">{file.name}</span>
+              <span className="text-muted-foreground">{formatSize(file.size)}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${file.name}`}
+                onClick={() => onChange(files.filter((_, i) => i !== index))}
+                className="text-muted-foreground transition hover:text-destructive"
+              >
+                <X className="size-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Price({ credits }: { credits: number | undefined }) {
   if (credits === undefined) return null;
   return (
@@ -96,7 +241,7 @@ function ResultPreview({ item }: { item: Generation }) {
           </p>
         </div>
         <Button asChild size="sm" variant="secondary">
-          <a href={item.url} download={item.fileName} target="_blank" rel="noreferrer">
+          <a href={downloadUrl(item)} download={item.fileName}>
             <Download className="mr-1.5 size-4" /> Download
           </a>
         </Button>
@@ -135,7 +280,14 @@ export function StudioWorkbench() {
   const [result, setResult] = useState<Generation | null>(null);
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [history, setHistory] = useState<Generation[]>([]);
+  const [files, setFiles] = useState<Attachment[]>([]);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** Attachments as sent to the server (no local size field). */
+  const payloadFiles = useMemo(
+    () => files.map(({ name, mimeType, dataUrl }) => ({ name, mimeType, dataUrl })),
+    [files],
+  );
 
   // Image
   const [imagePrompt, setImagePrompt] = useState("");
@@ -270,6 +422,7 @@ export function StudioWorkbench() {
           prompt: videoPrompt,
           quality: videoQuality,
           seconds: videoSeconds,
+          attachments: payloadFiles,
         },
       })) as { jobId: string };
       await refreshCredits();
@@ -281,6 +434,7 @@ export function StudioWorkbench() {
     creditTotal,
     fail,
     openUpgrade,
+    payloadFiles,
     pollVideo,
     refreshCredits,
     videoCost,
@@ -305,6 +459,7 @@ export function StudioWorkbench() {
               onClick={() => {
                 setTool(item.id);
                 setResult(null);
+                setFiles([]);
               }}
               className={`rounded-xl border p-3 text-left transition ${
                 active
@@ -361,18 +516,24 @@ export function StudioWorkbench() {
                 </button>
               ))}
             </div>
+            <AttachBar tool="image" files={files} onChange={setFiles} disabled={busy} />
             <Button
               disabled={busy || imagePrompt.trim().length < 3}
               onClick={() =>
                 void run("Generating your image…", async () =>
                   (await generateStudioImage({
-                    data: { idToken: await idToken(), prompt: imagePrompt, quality: imageQuality },
+                    data: {
+                      idToken: await idToken(),
+                      prompt: imagePrompt,
+                      quality: imageQuality,
+                      attachments: payloadFiles,
+                    },
                   })) as Generation,
                 )
               }
             >
               {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-              Generate image
+              {files.length > 0 ? "Generate from my photo" : "Generate image"}
             </Button>
           </div>
         )}
@@ -444,9 +605,10 @@ export function StudioWorkbench() {
             <p className="text-xs text-muted-foreground">
               Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.
             </p>
+            <AttachBar tool="video" files={files} onChange={setFiles} disabled={busy} />
             <Button disabled={busy || videoPrompt.trim().length < 3} onClick={() => void startVideo()}>
               {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-              Generate video
+              {files.length > 0 ? "Animate my photo" : "Generate video"}
             </Button>
           </div>
         )}
@@ -464,13 +626,18 @@ export function StudioWorkbench() {
               />
             </div>
             <Price credits={prices["music"]} />
+            <AttachBar tool="music" files={files} onChange={setFiles} disabled={busy} />
             <div>
               <Button
                 disabled={busy || musicPrompt.trim().length < 3}
                 onClick={() =>
                   void run("Composing your track…", async () =>
                     (await generateStudioMusic({
-                      data: { idToken: await idToken(), prompt: musicPrompt },
+                      data: {
+                        idToken: await idToken(),
+                        prompt: musicPrompt,
+                        attachments: payloadFiles,
+                      },
                     })) as Generation,
                   )
                 }
@@ -526,6 +693,7 @@ export function StudioWorkbench() {
               <span className="text-sm">Let AI write and structure it</span>
               <Switch checked={pdfExpand} onCheckedChange={setPdfExpand} />
             </div>
+            <AttachBar tool="pdf" files={files} onChange={setFiles} disabled={busy} />
             <div className="flex items-center gap-3">
               <Button
                 disabled={busy || pdfTitle.trim().length < 2}
@@ -538,6 +706,7 @@ export function StudioWorkbench() {
                         content: pdfContent,
                         template: pdfTemplate as "custom",
                         expand: pdfExpand,
+                        attachments: payloadFiles,
                       },
                     })) as Generation,
                   )
@@ -647,13 +816,19 @@ export function StudioWorkbench() {
               <span className="text-sm">Let AI polish the wording</span>
               <Switch checked={resumePolish} onCheckedChange={setResumePolish} />
             </div>
+            <AttachBar tool="resume" files={files} onChange={setFiles} disabled={busy} />
             <div className="flex items-center gap-3">
               <Button
                 disabled={busy || resume.fullName.trim().length < 2}
                 onClick={() =>
                   void run("Building your resume…", async () =>
                     (await generateStudioResume({
-                      data: { idToken: await idToken(), ...resume, polish: resumePolish },
+                      data: {
+                        idToken: await idToken(),
+                        ...resume,
+                        polish: resumePolish,
+                        attachments: payloadFiles,
+                      },
                     })) as Generation,
                   )
                 }
@@ -708,6 +883,7 @@ export function StudioWorkbench() {
               <span className="text-sm">Let AI write and structure it</span>
               <Switch checked={docExpand} onCheckedChange={setDocExpand} />
             </div>
+            <AttachBar tool="document" files={files} onChange={setFiles} disabled={busy} />
             <div className="flex items-center gap-3">
               <Button
                 disabled={busy || docTitle.trim().length < 2}
@@ -720,6 +896,7 @@ export function StudioWorkbench() {
                         content: docContent,
                         format: docFormat as "pdf",
                         expand: docExpand,
+                        attachments: payloadFiles,
                       },
                     })) as Generation,
                   )
@@ -781,7 +958,7 @@ export function StudioWorkbench() {
                     .join(" · ")}
                 </p>
                 <Button asChild size="sm" variant="secondary" className="mt-2 w-full">
-                  <a href={item.url} download={item.fileName} target="_blank" rel="noreferrer">
+                  <a href={downloadUrl(item)} download={item.fileName}>
                     <Download className="mr-1.5 size-4" /> Download
                   </a>
                 </Button>

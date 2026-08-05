@@ -1,12 +1,13 @@
 /**
  * AI Studio server engine: generation, file storage and history.
  *
- * Generated files are uploaded to Firebase Storage (the same bucket the app
- * already uses) with a download token, and a record of every generation is
- * written to Firestore so a signed-in user always sees their history.
+ * Generated files are stored in the platform's managed object storage and are
+ * served back through the app's own signed `/api/file/...` route, so previews
+ * and downloads always resolve. A record of every generation is written to
+ * Firestore so a signed-in user always sees their history.
  */
 import { generateText } from "ai";
-import { getAccessToken, adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getPricing, newId, spendCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 import {
@@ -18,9 +19,17 @@ import {
   type PdfBlock,
 } from "@/lib/file-writers.server";
 
-const BUCKET = "bqsqwadai.firebasestorage.app";
+const BUCKET = "generations";
 
 export type StudioKind = "image" | "video" | "music" | "pdf" | "resume" | "document";
+
+/** A file the user attached to a Studio request (reference photo, brief, CV…). */
+export type StudioAttachment = {
+  name: string;
+  mimeType: string;
+  /** `data:<mime>;base64,...` */
+  dataUrl: string;
+};
 
 export type GenerationRecord = {
   id: string;
@@ -40,51 +49,146 @@ export type GenerationRecord = {
 /* Storage                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/** Upload bytes to Firebase Storage and return a public download URL. */
+function storageConfig(): { base: string; key: string } {
+  const base = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !key) throw new Error("File storage is not configured on this server.");
+  return { base: base.replace(/\/+$/, ""), key };
+}
+
+/** Signature that lets the `/api/file` route serve one stored object safely. */
+export async function signStoragePath(path: string): Promise<string> {
+  const { key } = storageConfig();
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(`bq-studio-file:${key}`),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(path));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 40);
+}
+
+export function storageObjectUrl(path: string): string {
+  const { base } = storageConfig();
+  return `${base}/storage/v1/object/${BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+export function storageAuthHeaders(): Record<string, string> {
+  const { key } = storageConfig();
+  return { authorization: `Bearer ${key}`, apikey: key };
+}
+
+/** App-served, signed link for a stored object. */
+export async function fileLink(path: string, fileName: string): Promise<string> {
+  const token = await signStoragePath(path);
+  return `/api/file/${path.split("/").map(encodeURIComponent).join("/")}?t=${token}&name=${encodeURIComponent(fileName)}`;
+}
+
+/** Upload bytes to managed storage and return the app link that serves them. */
 export async function uploadGeneratedFile(input: {
   uid: string;
   fileName: string;
   contentType: string;
   bytes: Uint8Array;
 }): Promise<{ url: string; path: string }> {
-  const token = await getAccessToken();
-  const downloadToken = newId();
-  const path = `generations/${input.uid}/${Date.now()}_${input.fileName}`;
-  const boundary = `bq${newId().replace(/-/g, "")}`;
-  const metadata = JSON.stringify({
-    name: path,
-    contentType: input.contentType,
-    metadata: { firebaseStorageDownloadTokens: downloadToken },
-  });
-
-  const encoder = new TextEncoder();
-  const head = encoder.encode(
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${input.contentType}\r\n\r\n`,
-  );
-  const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
-  const body = new Uint8Array(head.length + input.bytes.length + tail.length);
-  body.set(head, 0);
-  body.set(input.bytes, head.length);
-  body.set(tail, head.length + input.bytes.length);
-
-  const res = await fetch(
-    `https://storage.googleapis.com/upload/storage/v1/b/${BUCKET}/o?uploadType=multipart`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": `multipart/related; boundary=${boundary}`,
-      },
-      body,
+  const safeName = input.fileName.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 90) || "file";
+  const path = `${input.uid}/${Date.now()}-${newId().slice(0, 8)}-${safeName}`;
+  const res = await fetch(storageObjectUrl(path), {
+    method: "POST",
+    headers: {
+      ...storageAuthHeaders(),
+      "content-type": input.contentType,
+      "cache-control": "3600",
+      "x-upsert": "true",
     },
-  );
+    body: input.bytes as unknown as BodyInit,
+  });
   if (!res.ok) {
-    throw new Error(`Could not save the generated file (${res.status}). Please try again.`);
+    const detail = await res.text().catch(() => "");
+    throw new Error(
+      `Could not save the generated file (${res.status}). ${detail.slice(0, 160)}`.trim(),
+    );
   }
-  const url = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(
-    path,
-  )}?alt=media&token=${downloadToken}`;
-  return { url, path };
+  return { url: await fileLink(path, safeName), path };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Attachments                                                                */
+/* -------------------------------------------------------------------------- */
+
+const TEXTUAL = /^(text\/|application\/(json|xml|csv|x-yaml))/i;
+
+function decodeDataUrl(dataUrl: string): Uint8Array {
+  return base64ToBytes(dataUrl);
+}
+
+export function imageAttachments(attachments: StudioAttachment[] = []): StudioAttachment[] {
+  return attachments.filter((a) => a.mimeType.startsWith("image/"));
+}
+
+/**
+ * Turn attached files into plain text the writer model can use as source
+ * material. Text-like files are decoded locally; images, PDFs and Office files
+ * are read by the multimodal model.
+ */
+export async function readAttachments(
+  attachments: StudioAttachment[] = [],
+  hint = "Extract every useful detail from these files.",
+): Promise<string> {
+  if (attachments.length === 0) return "";
+  const chunks: string[] = [];
+  const forModel: StudioAttachment[] = [];
+
+  for (const file of attachments.slice(0, 5)) {
+    if (TEXTUAL.test(file.mimeType)) {
+      const text = new TextDecoder().decode(decodeDataUrl(file.dataUrl)).slice(0, 12_000);
+      chunks.push(`--- ${file.name} ---\n${text}`);
+    } else {
+      forModel.push(file);
+    }
+  }
+
+  if (forModel.length > 0) {
+    const resolved = resolveChatModel();
+    if (resolved) {
+      try {
+        const { text } = await generateText({
+          model: resolved.model,
+          system:
+            "You read attached files for a document generator. Transcribe and summarise the useful content faithfully. " +
+            "Never invent details that are not in the files.",
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: hint },
+                ...forModel.map((file) =>
+                  file.mimeType.startsWith("image/")
+                    ? ({ type: "image", image: file.dataUrl } as const)
+                    : ({
+                        type: "file",
+                        data: file.dataUrl,
+                        mediaType: file.mimeType,
+                        filename: file.name,
+                      } as const),
+                ),
+              ],
+            },
+          ],
+        });
+        if (text.trim()) chunks.push(`--- attached files ---\n${text.trim()}`);
+      } catch (error) {
+        console.error("attachment read failed", error);
+      }
+    }
+  }
+
+  return chunks.join("\n\n").slice(0, 16_000);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -219,9 +323,16 @@ function base64ToBytes(base64: string): Uint8Array {
 export async function generateImageBytes(
   prompt: string,
   quality: ImageQuality,
+  attachments: StudioAttachment[] = [],
 ): Promise<Uint8Array> {
   const key = process.env.LOVABLE_API_KEY;
   if (!key) throw new Error("AI image generation is not configured.");
+  const refs = imageAttachments(attachments).slice(0, 3);
+  const instruction = `${prompt}\n\nRender this as a ${IMAGE_QUALITY[quality].hint}.${
+    refs.length > 0
+      ? "\n\nUse the attached image(s) as the base: apply the requested edit and keep the subject recognisable."
+      : ""
+  }`;
   const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -230,7 +341,16 @@ export async function generateImageBytes(
       messages: [
         {
           role: "user",
-          content: `${prompt}\n\nRender this as a ${IMAGE_QUALITY[quality].hint}.`,
+          content:
+            refs.length > 0
+              ? [
+                  { type: "text", text: instruction },
+                  ...refs.map((file) => ({
+                    type: "image_url",
+                    image_url: { url: file.dataUrl },
+                  })),
+                ]
+              : instruction,
         },
       ],
       modalities: ["image", "text"],
@@ -274,14 +394,28 @@ function geminiKey(): string {
 export async function startVideoOperation(
   prompt: string,
   quality: VideoQuality,
+  attachments: StudioAttachment[] = [],
 ): Promise<string> {
+  const reference = imageAttachments(attachments)[0];
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${VEO_MODEL}:predictLongRunning`,
     {
       method: "POST",
       headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
       body: JSON.stringify({
-        instances: [{ prompt }],
+        instances: [
+          reference
+            ? {
+                prompt,
+                image: {
+                  bytesBase64Encoded: reference.dataUrl.slice(
+                    reference.dataUrl.indexOf(",") + 1,
+                  ),
+                  mimeType: reference.mimeType,
+                },
+              }
+            : { prompt },
+        ],
         parameters: {
           aspectRatio: "16:9",
           resolution: quality === "4k" ? "1080p" : "720p",

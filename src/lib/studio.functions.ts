@@ -7,18 +7,36 @@ import { z } from "zod";
 
 const auth = z.object({ idToken: z.string().min(20) });
 
+/** Files the user attached to the request (reference photo, brief, old CV…). */
+const attachments = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(180),
+      mimeType: z.string().trim().min(3).max(120),
+      dataUrl: z
+        .string()
+        .max(14_000_000)
+        .refine((v) => v.startsWith("data:"), "Unsupported file"),
+    }),
+  )
+  .max(4)
+  .default([]);
+
 const imageInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
   quality: z.enum(["standard", "hd", "4k"]).default("standard"),
+  attachments,
 });
 
 const videoInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
   quality: z.enum(["hd", "4k"]).default("hd"),
+  attachments,
 });
 
 const musicInput = auth.extend({
   prompt: z.string().trim().min(3).max(600),
+  attachments,
 });
 
 const pdfInput = auth.extend({
@@ -28,6 +46,7 @@ const pdfInput = auth.extend({
     .enum(["custom", "report", "letter", "proposal", "invoice", "study-notes", "certificate"])
     .default("custom"),
   expand: z.boolean().default(true),
+  attachments,
 });
 
 const resumeInput = auth.extend({
@@ -42,6 +61,7 @@ const resumeInput = auth.extend({
   education: z.string().trim().max(3000).optional(),
   skills: z.string().trim().max(2000).optional(),
   polish: z.boolean().default(true),
+  attachments,
 });
 
 const documentInput = auth.extend({
@@ -50,6 +70,7 @@ const documentInput = auth.extend({
   format: z.enum(["pdf", "docx", "txt", "md", "html", "csv"]).default("pdf"),
   instructions: z.string().trim().max(1200).optional(),
   expand: z.boolean().default(true),
+  attachments,
 });
 
 export const generateStudioImage = createServerFn({ method: "POST" })
