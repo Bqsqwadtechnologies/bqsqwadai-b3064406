@@ -46,6 +46,14 @@ export async function getPricing(force = false): Promise<PricingConfig> {
     if (doc?.json && typeof doc.json === "string") {
       const parsed = JSON.parse(doc.json) as Partial<PricingConfig>;
       value = { ...DEFAULT_PRICING, ...parsed };
+      // Quality tiers were added later — merge stored overrides over defaults.
+      value = {
+        ...value,
+        quality: {
+          ...DEFAULT_PRICING.quality,
+          ...(parsed.quality ?? {}),
+        },
+      };
       // Live Camera moved to 0.5 credits/second — migrate legacy stored 1/s.
       if (value.camera?.creditsPerSecond === 1) {
         value = { ...value, camera: { ...value.camera, creditsPerSecond: 0.5 } };
