@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, useCallback, useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Briefcase } from "lucide-react";
 import { toast } from "sonner";
 import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
-import { BusinessConsole } from "@/components/business/BusinessConsole";
+import { LazyPanel } from "@/components/LazyPanel";
+
+const BusinessConsole = lazy(() =>
+  import("@/components/business/BusinessConsole").then((m) => ({ default: m.BusinessConsole })),
+);
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { confirmBusinessPayment, getBusinessOverview } from "@/lib/business.functions";
@@ -126,7 +130,9 @@ function BusinessPage() {
           <div className="h-64 animate-pulse rounded-2xl border border-border/50 bg-card/40" />
         </Section>
       ) : active ? (
-        <BusinessConsole onChanged={load} />
+        <LazyPanel>
+          <BusinessConsole onChanged={load} />
+        </LazyPanel>
       ) : (
         <Section className="pt-0">
           <div className="panel p-6 text-sm text-muted-foreground">
