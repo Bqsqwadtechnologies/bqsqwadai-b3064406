@@ -355,7 +355,10 @@ export async function activateEducation(input: {
   await logAudit({
     actorUid: input.uid,
     actorEmail: input.email,
-    action: currentEnd > now && !input.trial ? "billing.subscription.renewed" : "billing.subscription.activated",
+    action:
+      currentEnd > now && !input.trial
+        ? "billing.subscription.renewed"
+        : "billing.subscription.activated",
     target: `education:${input.planId}`,
     amount: input.amount,
     metadata: {

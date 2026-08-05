@@ -1285,6 +1285,24 @@ export async function quoteLearningChange(input: {
   };
 }
 
+/** Applies a plan/premium-tier change immediately after payment (or when free). */
+export async function applyLearningChange(input: {
+  uid: string;
+  planId: LearningPlanId;
+  premiumTierId: PremiumTierId;
+  period: LearningPeriod;
+  reference?: string;
+}): Promise<LearningSubscription> {
+  const sub = await activateLearningPlan({
+    uid: input.uid,
+    planId: input.planId,
+    period: input.period,
+    ...(input.reference ? { reference: input.reference } : {}),
+  });
+  await adminSetDoc(`learningSubs/${input.uid}`, { premiumTier: input.premiumTierId });
+  return { ...sub, premiumTier: input.premiumTierId };
+}
+
 /** Subject-lock: the topic must belong to a subject the learner is enrolled in. */
 export function isTopicInScope(learner: Learner, subjectId: string): boolean {
   if (!learner.subjects.length) return true; // no restriction configured yet
