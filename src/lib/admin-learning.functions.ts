@@ -287,3 +287,279 @@ export const adminRevokeCertificate = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+/* ------------------------- Courses (learning.manage) ---------------------- */
+
+export const adminListLearningCourses = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    await access.requirePermission(data.idToken, "learning.manage", await guard.callerIp());
+    const learning = await import("./learning.server");
+    return learning.adminListCourses();
+  });
+
+export const adminSaveLearningCourse = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().trim().max(128).optional(),
+        title: z.string().trim().min(1).max(160),
+        curriculumId: z.string().trim().min(1).max(40),
+        subjectId: z.string().trim().min(1).max(40),
+        description: z.string().trim().max(2000).default(""),
+        status: z.enum(["draft", "published", "archived"]).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.manage",
+      await guard.callerIp(),
+    );
+    const learning = await import("./learning.server");
+    const course = await learning.adminSaveCourse({
+      ...(data.id ? { id: data.id } : {}),
+      title: data.title,
+      curriculumId: data.curriculumId,
+      subjectId: data.subjectId,
+      description: data.description,
+      ...(data.status ? { status: data.status } : {}),
+    });
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "learning.course.save",
+      target: course.id,
+      summary: `Saved course "${course.title}"`,
+      ip: identity.ip,
+      severity: "normal",
+    });
+    return course;
+  });
+
+export const adminSetLearningCourseStatus = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().trim().min(1).max(128),
+        status: z.enum(["draft", "published", "archived"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    await access.requirePermission(data.idToken, "learning.manage", await guard.callerIp());
+    const learning = await import("./learning.server");
+    await learning.adminSetCourseStatus(data.id, data.status);
+    return { ok: true };
+  });
+
+export const adminDeleteLearningCourse = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), id: z.string().trim().min(1).max(128) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    await access.requirePermission(data.idToken, "learning.manage", await guard.callerIp());
+    const learning = await import("./learning.server");
+    await learning.adminDeleteCourse(data.id);
+    return { ok: true };
+  });
+
+/* -------------------- Pricing / capability config (learning.manage) ------- */
+
+export const adminGetLearningPricing = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    await access.requirePermission(data.idToken, "learning.manage", await guard.callerIp());
+    const learning = await import("./learning.server");
+    const [plans, premiumTiers, exams, capabilities] = await Promise.all([
+      learning.getDynamicPlans(),
+      learning.getDynamicPremiumTiers(),
+      learning.getDynamicExams(),
+      learning.getCapabilityConfig(),
+    ]);
+    return { plans, premiumTiers, exams, capabilities };
+  });
+
+const periodPrice = z.object({
+  monthly: z.number().min(0).max(100000),
+  termly: z.number().min(0).max(100000),
+  yearly: z.number().min(0).max(100000),
+});
+
+export const adminSaveLearningPlanPricing = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), planId: z.string().trim().min(1).max(40), price: periodPrice })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.manage",
+      await guard.callerIp(),
+    );
+    const learning = await import("./learning.server");
+    await learning.adminSavePlanOverride(data.planId, { price: data.price });
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "learning.pricing.plan",
+      target: data.planId,
+      summary: `Updated pricing for learning plan "${data.planId}"`,
+      ip: identity.ip,
+      severity: "sensitive",
+    });
+    return { ok: true };
+  });
+
+export const adminSaveLearningPremiumTierPricing = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), tierId: z.string().trim().min(1).max(40), price: periodPrice })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.manage",
+      await guard.callerIp(),
+    );
+    const learning = await import("./learning.server");
+    await learning.adminSavePremiumTierOverride(data.tierId, { priceAddOn: data.price });
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "learning.pricing.premium_tier",
+      target: data.tierId,
+      summary: `Updated pricing for premium tier "${data.tierId}"`,
+      ip: identity.ip,
+      severity: "sensitive",
+    });
+    return { ok: true };
+  });
+
+export const adminSaveLearningExamPricing = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), examId: z.string().trim().min(1).max(60), price: periodPrice })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.manage",
+      await guard.callerIp(),
+    );
+    const learning = await import("./learning.server");
+    await learning.adminSaveExamOverride(data.examId, { price: data.price });
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "learning.pricing.exam",
+      target: data.examId,
+      summary: `Updated pricing for exam "${data.examId}"`,
+      ip: identity.ip,
+      severity: "sensitive",
+    });
+    return { ok: true };
+  });
+
+export const adminSaveLearningRegionPricing = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        country: z.string().trim().min(2).max(3),
+        multiplier: z.number().min(0.05).max(2),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.manage",
+      await guard.callerIp(),
+    );
+    const learning = await import("./learning.server");
+    await learning.adminSaveRegionOverride(data.country, data.multiplier);
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "learning.pricing.region",
+      target: data.country.toUpperCase(),
+      summary: `Updated regional multiplier for ${data.country.toUpperCase()}`,
+      ip: identity.ip,
+      severity: "sensitive",
+    });
+    return { ok: true };
+  });
+
+export const adminSaveLearningCapability = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        capabilityId: z.enum([
+          "camera_tutor",
+          "voice_tutor",
+          "advanced_models",
+          "ai_studio",
+          "deep_research",
+          "realtime_demo",
+        ]),
+        enabled: z.boolean(),
+        minTier: z.enum(["standard", "plus", "premium", "elite"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "learning.manage",
+      await guard.callerIp(),
+    );
+    const learning = await import("./learning.server");
+    await learning.adminSaveCapabilityConfig(data.capabilityId, {
+      enabled: data.enabled,
+      minTier: data.minTier,
+    });
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "learning.capability.config",
+      target: data.capabilityId,
+      summary: `Set capability "${data.capabilityId}" enabled=${data.enabled} minTier=${data.minTier}`,
+      ip: identity.ip,
+      severity: "sensitive",
+    });
+    return { ok: true };
+  });
