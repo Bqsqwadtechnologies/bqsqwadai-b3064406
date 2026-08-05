@@ -32,6 +32,38 @@ export const Route = createFileRoute("/")({
       },
     ],
     links: [{ rel: "preload", as: "image", href: heroBg, fetchpriority: "high" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Service",
+          name: "BQ Sqwad AI assistant",
+          serviceType: "AI personal assistant",
+          description:
+            "AI chat, voice conversations, live camera assistance, long-term memory, translation and creative generation in one personal assistant.",
+          provider: { "@type": "Organization", name: "BQ Sqwad AI", url: "https://bqsqwadai.com" },
+          url: "https://bqsqwadai.com/pricing",
+          offers: [
+            { "@type": "Offer", name: "Free", description: "Core AI chat, voice replies and AI Birthday at no cost." },
+            { "@type": "Offer", name: "Premium", description: "Credit-powered live camera, advanced memory, translation and creative generation." },
+            { "@type": "Offer", name: "Business", description: "Trainable business assistant with widget and channel deployment, inbox and lead tools." },
+          ],
+        }),
+      },
+    ],
   }),
   component: Home,
 });
@@ -55,9 +87,12 @@ function Home() {
           <LogoMark size="lg" className="animate-float mx-auto" />
           <h1 className="animate-rise mt-8 text-4xl font-bold sm:text-6xl md:text-7xl">
             BQ <span className="text-gradient">Sqwad AI</span>
+            <span className="mt-3 block text-2xl font-semibold sm:text-3xl md:text-4xl">
+              The AI that grows with you
+            </span>
           </h1>
           <p className="animate-rise mt-4 text-lg text-silver sm:text-2xl">
-            The AI that grows with you.
+            Your personal AI for chat, voice, memory and creativity.
           </p>
           <p className="animate-rise mx-auto mt-6 max-w-2xl text-sm text-muted-foreground sm:text-base">
             BQ Sqwad AI is an intelligent personal AI assistant that helps people learn, create,
@@ -69,7 +104,7 @@ function Home() {
               <Link to="/chat">Start Chatting</Link>
             </Button>
             <Button asChild variant="neon" size="xl" className="w-full sm:w-auto">
-              <Link to="/about">Learn More</Link>
+              <Link to="/about">Discover how BQ Sqwad AI works</Link>
             </Button>
             <SignupCta variant="silver" size="xl" className="w-full sm:w-auto" />
           </div>
