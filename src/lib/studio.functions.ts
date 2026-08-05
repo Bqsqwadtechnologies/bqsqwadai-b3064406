@@ -30,13 +30,54 @@ const imageInput = auth.extend({
 
 const videoInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
-  quality: z.enum(["hd", "4k"]).default("hd"),
+  quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
+  seconds: z.number().min(2).max(30).default(8),
   attachments,
 });
 
 const musicInput = auth.extend({
   prompt: z.string().trim().min(3).max(600),
+  mode: z.enum(["song", "background", "instrumental", "sfx"]).default("song"),
+  seconds: z.number().min(5).max(180).default(30),
+  quality: z.enum(["standard", "hd", "2k", "4k"]).default("standard"),
   attachments,
+});
+
+const singleImage = z.object({
+  name: z.string().trim().min(1).max(180),
+  mimeType: z.string().trim().min(3).max(120),
+  dataUrl: z.string().max(14_000_000).refine((v) => v.startsWith("data:"), "Unsupported file"),
+});
+
+const imageEditInput = auth.extend({
+  operation: z.enum([
+    "remove-background",
+    "replace-background-text",
+    "replace-background-image",
+    "enhance",
+    "remove-object",
+    "replace-object",
+  ]),
+  detail: z.string().trim().max(600).default(""),
+  quality: z.enum(["standard", "hd", "2k", "4k"]).default("standard"),
+  image: singleImage,
+  backgroundImage: singleImage.optional(),
+});
+
+const videoEditInput = auth.extend({
+  operation: z.enum([
+    "replace-background-text",
+    "replace-background-video",
+    "generate-background",
+    "remove-object",
+    "enhance-scene",
+    "auto-edit",
+  ]),
+  detail: z.string().trim().max(600).default(""),
+  quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
+  seconds: z.number().min(2).max(30),
+  frame: singleImage,
+  backgroundFrame: singleImage.optional(),
 });
 
 const pdfInput = auth.extend({
@@ -83,23 +124,42 @@ export const generateStudioImage = createServerFn({ method: "POST" })
 export const startStudioVideo = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => videoInput.parse(data))
   .handler(async ({ data }) => {
-    const { runVideoStart } = await import("@/lib/studio-actions.server");
-    return runVideoStart(data);
+    const { runVideoGenerate } = await import("@/lib/studio-actions.server");
+    return runVideoGenerate(data);
   });
 
 export const checkStudioVideo = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => auth.extend({ jobId: z.string().min(6) }).parse(data))
   .handler(async ({ data }) => {
-    const { runVideoCheck } = await import("@/lib/studio-actions.server");
-    return runVideoCheck(data);
+    const { runVideoJobCheck } = await import("@/lib/studio-actions.server");
+    return runVideoJobCheck(data);
   });
 
 export const generateStudioMusic = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => musicInput.parse(data))
   .handler(async ({ data }) => {
-    const { runMusicGeneration } = await import("@/lib/studio-actions.server");
-    return runMusicGeneration(data);
+    const { runMusicStudio } = await import("@/lib/studio-actions.server");
+    return runMusicStudio(data);
   });
+
+export const editStudioImage = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => imageEditInput.parse(data))
+  .handler(async ({ data }) => {
+    const { runImageEdit } = await import("@/lib/studio-actions.server");
+    return runImageEdit(data);
+  });
+
+export const startStudioVideoEdit = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => videoEditInput.parse(data))
+  .handler(async ({ data }) => {
+    const { runVideoEditStart } = await import("@/lib/studio-actions.server");
+    return runVideoEditStart(data);
+  });
+
+export const getStudioQualityPricing = createServerFn({ method: "GET" }).handler(async () => {
+  const { runQualityPricing } = await import("@/lib/studio-actions.server");
+  return runQualityPricing();
+});
 
 export const generateStudioPdf = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => pdfInput.parse(data))

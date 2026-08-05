@@ -462,27 +462,6 @@ export async function pollVideoOperation(name: string): Promise<VideoOperationRe
   return { status: "ready", bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 
-export async function saveVideoJob(
-  uid: string,
-  job: { id: string; operation: string; prompt: string; quality: string; credits: number },
-): Promise<void> {
-  await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, { ...job, createdAt: new Date().toISOString() });
-}
-
-export async function readVideoJob(
-  uid: string,
-  id: string,
-): Promise<{ operation: string; prompt: string; quality: string; credits: number } | null> {
-  const doc = await adminGetDoc(`users/${uid}/videoJobs/${id}`);
-  if (!doc?.operation) return null;
-  return {
-    operation: String(doc.operation),
-    prompt: String(doc.prompt ?? ""),
-    quality: String(doc.quality ?? "hd"),
-    credits: Number(doc.credits ?? 0),
-  };
-}
-
 /* -------------------------------------------------------------------------- */
 /* Music                                                                      */
 /* -------------------------------------------------------------------------- */
