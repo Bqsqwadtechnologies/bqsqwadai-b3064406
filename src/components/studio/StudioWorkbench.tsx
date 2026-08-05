@@ -693,6 +693,7 @@ export function StudioWorkbench() {
               <span className="text-sm">Let AI write and structure it</span>
               <Switch checked={pdfExpand} onCheckedChange={setPdfExpand} />
             </div>
+            <AttachBar tool="pdf" files={files} onChange={setFiles} disabled={busy} />
             <div className="flex items-center gap-3">
               <Button
                 disabled={busy || pdfTitle.trim().length < 2}
@@ -705,6 +706,7 @@ export function StudioWorkbench() {
                         content: pdfContent,
                         template: pdfTemplate as "custom",
                         expand: pdfExpand,
+                        attachments: payloadFiles,
                       },
                     })) as Generation,
                   )
@@ -814,13 +816,19 @@ export function StudioWorkbench() {
               <span className="text-sm">Let AI polish the wording</span>
               <Switch checked={resumePolish} onCheckedChange={setResumePolish} />
             </div>
+            <AttachBar tool="resume" files={files} onChange={setFiles} disabled={busy} />
             <div className="flex items-center gap-3">
               <Button
                 disabled={busy || resume.fullName.trim().length < 2}
                 onClick={() =>
                   void run("Building your resume…", async () =>
                     (await generateStudioResume({
-                      data: { idToken: await idToken(), ...resume, polish: resumePolish },
+                      data: {
+                        idToken: await idToken(),
+                        ...resume,
+                        polish: resumePolish,
+                        attachments: payloadFiles,
+                      },
                     })) as Generation,
                   )
                 }
@@ -875,6 +883,7 @@ export function StudioWorkbench() {
               <span className="text-sm">Let AI write and structure it</span>
               <Switch checked={docExpand} onCheckedChange={setDocExpand} />
             </div>
+            <AttachBar tool="document" files={files} onChange={setFiles} disabled={busy} />
             <div className="flex items-center gap-3">
               <Button
                 disabled={busy || docTitle.trim().length < 2}
@@ -887,6 +896,7 @@ export function StudioWorkbench() {
                         content: docContent,
                         format: docFormat as "pdf",
                         expand: docExpand,
+                        attachments: payloadFiles,
                       },
                     })) as Generation,
                   )
@@ -948,7 +958,7 @@ export function StudioWorkbench() {
                     .join(" · ")}
                 </p>
                 <Button asChild size="sm" variant="secondary" className="mt-2 w-full">
-                  <a href={item.url} download={item.fileName} target="_blank" rel="noreferrer">
+                  <a href={downloadUrl(item)} download={item.fileName}>
                     <Download className="mr-1.5 size-4" /> Download
                   </a>
                 </Button>
