@@ -6,6 +6,7 @@
  * passed to the server, which forwards it to Paystack at checkout.
  */
 import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
 
 export type PaymentChannel =
   | "card"
@@ -198,6 +199,28 @@ const METHODS: Method[] = [
   },
 ];
 
+/**
+ * Apple Pay is only offered by Paystack on Apple devices/browsers that expose
+ * a usable ApplePaySession. We mirror that check client-side so the tile never
+ * appears where the sheet could not open (Android, Windows, Firefox, …).
+ */
+function useApplePaySupported() {
+  const [supported, setSupported] = useState(false);
+  useEffect(() => {
+    try {
+      const session = (window as unknown as {
+        ApplePaySession?: { canMakePayments?: () => boolean; supportsVersion?: (v: number) => boolean };
+      }).ApplePaySession;
+      if (!session || typeof session.canMakePayments !== "function") return;
+      if (typeof session.supportsVersion === "function" && !session.supportsVersion(3)) return;
+      setSupported(Boolean(session.canMakePayments()));
+    } catch {
+      /* Apple Pay unavailable in this context (e.g. insecure origin) */
+    }
+  }, []);
+  return supported;
+}
+
 export function PaymentMethods({
   available,
   selected,
@@ -208,9 +231,15 @@ export function PaymentMethods({
   selected: PaymentChannel | null;
   onSelect: (channel: PaymentChannel | null) => void;
 }) {
-  const list = available.length
+  const applePay = useApplePaySupported();
+  const base = available.length
     ? METHODS.filter((m) => available.includes(m.channel))
     : METHODS;
+  const list = base.filter((m) => m.channel !== "apple_pay" || applePay);
+
+  useEffect(() => {
+    if (selected === "apple_pay" && !applePay) onSelect(null);
+  }, [applePay, selected, onSelect]);
 
   return (
     <div className="space-y-2">
