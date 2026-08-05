@@ -463,11 +463,13 @@ function AdminDashboard() {
           </table>
         </div>
       </Section>
-      <AdminRoles />
-      <AdminLearning />
-      <AdminAudit />
-      <AdminCredits />
-      <AdminBusiness />
+      <LazyPanel>
+        <AdminRoles />
+        <AdminLearning />
+        <AdminAudit />
+        <AdminCredits />
+        <AdminBusiness />
+      </LazyPanel>
     </>
   );
 }
