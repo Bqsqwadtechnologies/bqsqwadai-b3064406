@@ -4,15 +4,20 @@ import {
   CameraOff,
   Eye,
   EyeOff,
+  Flashlight,
+  FlashlightOff,
   Loader2,
   MapPin,
   Mic,
   MicOff,
+  Pause,
+  Play,
   RefreshCw,
   ScanText,
   Sparkles,
   Volume2,
   VolumeX,
+  ZoomIn,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -32,6 +37,13 @@ import {
 import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { applyVoicePreference, writeLocalVoice } from "@/lib/voice-preference";
 import { DEFAULT_VOICE_ID } from "@/lib/voices";
+import { useCredits } from "@/lib/credits-context";
+import {
+  QUALITY_LABEL,
+  QUALITY_LEVELS,
+  formatCredits,
+  type QualityLevel,
+} from "@/lib/quality-pricing";
 
 type Mode = "describe" | "watch" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
@@ -44,6 +56,23 @@ const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
 ];
 
 const TICK_SECONDS = 10;
+
+/** Real video capture constraints per selected quality tier. */
+const QUALITY_VIDEO: Record<QualityLevel, { width: number; height: number }> = {
+  standard: { width: 1280, height: 720 },
+  hd: { width: 1920, height: 1080 },
+  "2k": { width: 2560, height: 1440 },
+  "4k": { width: 3840, height: 2160 },
+};
+/** Captured frame max width sent to the AI, scaled with quality. */
+const FRAME_WIDTH: Record<QualityLevel, number> = {
+  standard: 1024,
+  hd: 1280,
+  "2k": 1536,
+  "4k": 1792,
+};
+/** Non-fatal backoff after repeated vision failures (429 / 5xx-like errors). */
+const BACKOFF_MS = [4000, 10000, 20000];
 
 /** Spoken commands that silence the assistant mid-answer. */
 const STOP_WORDS = [

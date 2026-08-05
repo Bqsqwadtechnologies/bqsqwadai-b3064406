@@ -58,6 +58,79 @@ type LessonsData = Awaited<ReturnType<typeof getLearnerLessons>>;
 
 const money = (value: number) => (value === 0 ? "Free" : `$${value.toFixed(2)}`);
 
+function PlanCard({
+  plan,
+  period,
+}: {
+  plan: NonNullable<Home>["plans"][number];
+  period: "monthly" | "termly" | "yearly";
+}) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+
+  const subscribe = async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    setBusy(true);
+    const unstick = window.setTimeout(() => setBusy(false), 20000);
+    try {
+      const result = await startPremiumCheckout({
+        data: {
+          idToken: await current.getIdToken(),
+          module: "education",
+          planId: plan.id,
+          cycle: plan.price[period] ? period : "monthly",
+          trial: true,
+          origin: window.location.origin,
+        },
+      });
+      window.location.href = result.checkoutUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start checkout.");
+      setBusy(false);
+    } finally {
+      window.clearTimeout(unstick);
+    }
+  };
+
+  return (
+    <div className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}>
+      <h3 className="font-display text-lg font-bold">{plan.name}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
+      <p className="mt-4 font-display text-2xl font-bold">{money(plan.price[period])}</p>
+      <p className="text-xs text-muted-foreground">
+        {plan.price[period] === 0 ? "no card needed" : `per ${period.replace("ly", "")}`}
+      </p>
+      <ul className="mt-4 flex-1 space-y-2 text-xs">
+        {plan.features.map((f) => (
+          <li key={f} className="flex gap-2">
+            <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-col items-stretch gap-2">
+        <Badge variant="secondary" className="mx-auto w-fit">
+          3-Day Free Trial
+        </Badge>
+        <Button
+          variant={plan.highlight ? "hero" : "silver"}
+          size="sm"
+          className="w-full"
+          onClick={() => void subscribe()}
+          disabled={busy}
+        >
+          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Subscribe
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function LearningPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
