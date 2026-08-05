@@ -842,7 +842,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         )}
         {withCamera && credits !== null && (
           <span className="rounded-full border border-border/60 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md">
-            {credits} credits · {spent} spent
+            {formatCredits(credits)} left · {formatCredits(spent)} spent{" "}
+            {active && !aiPaused ? `· ${formatCredits(perSecond)}/s` : "· paused"}
           </span>
         )}
         {active && (
@@ -948,7 +949,64 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               Flip
             </Button>
           )}
+          {withCamera && torchSupported && (
+            <Button variant="ghost" size="sm" onClick={() => void toggleTorch()} disabled={!active}>
+              {torchOn ? <FlashlightOff className="mr-2 size-4" /> : <Flashlight className="mr-2 size-4" />}
+              {torchOn ? "Torch off" : "Torch on"}
+            </Button>
+          )}
+          {withCamera && (
+            <Button variant="ghost" size="sm" onClick={toggleAiPaused} disabled={!active}>
+              {aiPaused ? <Play className="mr-2 size-4" /> : <Pause className="mr-2 size-4" />}
+              {aiPaused ? "Resume AI" : "Pause AI"}
+            </Button>
+          )}
         </div>
+
+        {notice && !flat && (
+          <p className="mx-auto max-w-3xl rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-center text-xs text-amber-300">
+            {notice}
+          </p>
+        )}
+
+        {withCamera && !flat && (
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Quality
+              <select
+                value={quality}
+                onChange={(event) => setQuality(event.target.value as QualityLevel)}
+                disabled={active}
+                className="rounded-md border border-border/60 bg-background/70 px-2 py-1 text-xs text-foreground backdrop-blur-md"
+              >
+                {QUALITY_LEVELS.map((q) => (
+                  <option key={q} value={q}>
+                    {QUALITY_LABEL[q]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {active && zoomCaps && (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <ZoomIn className="size-3.5" />
+                <input
+                  type="range"
+                  min={zoomCaps.min}
+                  max={zoomCaps.max}
+                  step={zoomCaps.step}
+                  value={zoom}
+                  onChange={(event) => void changeZoom(Number(event.target.value))}
+                  className="w-24"
+                />
+              </label>
+            )}
+            {accountCredits !== null && !active && (
+              <span className="text-xs text-muted-foreground">
+                Available: {formatCredits(accountCredits)} credits
+              </span>
+            )}
+          </div>
+        )}
 
         {voiceOn && !flat && (
           <div className="mx-auto w-full max-w-sm">
@@ -1005,7 +1063,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
         {withCamera && !flat && (
           <p className="mx-auto max-w-3xl text-center text-[11px] text-muted-foreground">
-            Billed at {perSecond} credit{perSecond === 1 ? "" : "s"} per second while the camera runs.{" "}
+            Billed at {formatCredits(perSecond)} credit{perSecond === 1 ? "" : "s"} per second ({QUALITY_LABEL[quality]}) while AI processing is active — pausing stops billing instantly.{" "}
             <Link to="/credits" className="text-neon underline">
               Top up credits
             </Link>
