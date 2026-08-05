@@ -133,7 +133,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
 
       <Section
         title="Business plans"
-        description={`Monthly or annual billing. ${trialDaysFor(pricing, "monthly")}-day free trial on monthly, ${trialDaysFor(pricing, "yearly")}-day on annual — no commitment, cancel anytime.`}
+        description={`Monthly or annual billing. ${trialDaysFor(pricing, "monthly")}-day free trial on monthly, ${trialDaysFor(pricing, "yearly")}-day on annual — no charge during the trial. A payment method is stored securely so your plan can renew when the trial ends; cancel or switch auto-renewal off in Settings any time.`}
       >
         <div className="mb-6 flex justify-center">
           <div className="inline-flex rounded-full border border-border/60 bg-card/60 p-1">
