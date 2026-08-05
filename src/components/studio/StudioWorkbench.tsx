@@ -605,9 +605,10 @@ export function StudioWorkbench() {
             <p className="text-xs text-muted-foreground">
               Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.
             </p>
+            <AttachBar tool="video" files={files} onChange={setFiles} disabled={busy} />
             <Button disabled={busy || videoPrompt.trim().length < 3} onClick={() => void startVideo()}>
               {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-              Generate video
+              {files.length > 0 ? "Animate my photo" : "Generate video"}
             </Button>
           </div>
         )}
@@ -625,13 +626,18 @@ export function StudioWorkbench() {
               />
             </div>
             <Price credits={prices["music"]} />
+            <AttachBar tool="music" files={files} onChange={setFiles} disabled={busy} />
             <div>
               <Button
                 disabled={busy || musicPrompt.trim().length < 3}
                 onClick={() =>
                   void run("Composing your track…", async () =>
                     (await generateStudioMusic({
-                      data: { idToken: await idToken(), prompt: musicPrompt },
+                      data: {
+                        idToken: await idToken(),
+                        prompt: musicPrompt,
+                        attachments: payloadFiles,
+                      },
                     })) as Generation,
                   )
                 }
