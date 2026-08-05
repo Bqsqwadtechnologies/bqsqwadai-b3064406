@@ -109,6 +109,33 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
     ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              "@id": "https://bqsqwadai.com/#organization",
+              name: "BQ Sqwad AI",
+              url: "https://bqsqwadai.com",
+              description:
+                "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
+            },
+            {
+              "@type": "WebSite",
+              "@id": "https://bqsqwadai.com/#website",
+              name: "BQ Sqwad AI",
+              url: "https://bqsqwadai.com",
+              description:
+                "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
+              publisher: { "@id": "https://bqsqwadai.com/#organization" },
+            },
+          ],
+        }),
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
