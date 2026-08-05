@@ -23,6 +23,10 @@ import {
   type BillingCycle,
   type BusinessPricingConfig,
 } from "@/lib/business-catalog";
+import {
+  clampEnterpriseConfig,
+  type EnterpriseConfig,
+} from "@/lib/enterprise-plan";
 
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -165,6 +169,8 @@ export type BusinessAccess = {
   addons: ActiveAddonRef[];
   /** Monthly cost of those add-ons, in the pricing currency. */
   addonMonthly: number;
+  /** The buyer's custom Enterprise configuration, when on the Enterprise tier. */
+  enterpriseConfig: EnterpriseConfig | null;
 };
 
 const NO_ACCESS: BusinessAccess = {
@@ -181,6 +187,7 @@ const NO_ACCESS: BusinessAccess = {
   companyName: null,
   addons: [],
   addonMonthly: 0,
+  enterpriseConfig: null,
 };
 
 function mapSubscription(uid: string, doc: Record<string, unknown>): BusinessSubscription {
@@ -248,7 +255,37 @@ export async function getAccess(uid: string): Promise<BusinessAccess> {
     companyName: sub.companyName ?? null,
     addons: entitled ? addons.map((a) => ({ id: a.id, quantity: a.quantity })) : [],
     addonMonthly: entitled ? activeAddonMonthly(addons) : 0,
+    enterpriseConfig:
+      entitled && sub.tierId === "business_enterprise" ? await getEnterpriseConfig(uid) : null,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Business Enterprise (Custom) — persisted configuration                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Persists the buyer's chosen Enterprise configuration so entitlements
+ * (assistant/team/message/storage limits and feature toggles) derive from it
+ * once the subscription is active. The price itself is always recomputed
+ * server-side from `enterprise-plan.ts` — this document never stores a price.
+ */
+export async function saveEnterpriseConfig(uid: string, config: EnterpriseConfig): Promise<void> {
+  const clamped = clampEnterpriseConfig(config);
+  await adminSetDoc(`businessEnterpriseConfigs/${uid}`, {
+    json: JSON.stringify(clamped),
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function getEnterpriseConfig(uid: string): Promise<EnterpriseConfig | null> {
+  const doc = await adminGetDoc(`businessEnterpriseConfigs/${uid}`);
+  if (!doc?.json || typeof doc.json !== "string") return null;
+  try {
+    return clampEnterpriseConfig(JSON.parse(doc.json));
+  } catch {
+    return null;
+  }
 }
 
 export class BusinessAccessDeniedError extends Error {

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { submitContactMessage } from "@/lib/contact.functions";
+import { EnterpriseQuoteForm } from "@/components/business/EnterpriseQuoteForm";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -56,7 +57,7 @@ function Contact() {
       setSent(true);
       form.reset();
     } catch {
-      setError("We couldn't send that just now — please email hello@bqsqwad.ai instead.");
+      setError("We couldn't send that just now — please email hello@bqsqwadai.com instead.");
     } finally {
       setSending(false);
     }
@@ -118,17 +119,15 @@ function Contact() {
               <Mail className="mb-4 size-5 text-neon" />
               <h2 className="text-sm font-semibold">Email us</h2>
               <a
-                href="mailto:hello@bqsqwad.ai"
+                href="mailto:hello@bqsqwadai.com"
                 className="mt-1 block text-sm text-muted-foreground transition-colors hover:text-neon"
               >
-                hello@bqsqwad.ai
+                hello@bqsqwadai.com
               </a>
-              <a
-                href="mailto:support@bqsqwad.ai"
-                className="mt-1 block text-sm text-muted-foreground transition-colors hover:text-neon"
-              >
-                support@bqsqwad.ai
-              </a>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Official contact for support, bug reports, business enquiries, enterprise sales,
+                partnerships, billing and general questions.
+              </p>
             </div>
             <div className="panel p-7">
               <h2 className="text-sm font-semibold">Follow us</h2>
@@ -146,6 +145,18 @@ function Contact() {
               </div>
             </div>
           </div>
+        </div>
+      </Section>
+      <Section>
+        <div className="mb-6 text-center">
+          <h2 className="text-2xl font-semibold sm:text-3xl">Request Enterprise Quote</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Tell us about your organization and our Enterprise Team will follow up with a tailored
+            plan.
+          </p>
+        </div>
+        <div className="mx-auto max-w-2xl">
+          <EnterpriseQuoteForm />
         </div>
       </Section>
     </Layout>

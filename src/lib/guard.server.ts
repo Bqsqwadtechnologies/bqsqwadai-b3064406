@@ -98,3 +98,17 @@ export async function claimOnce(scope: string, id: string, ttlMs = 86_400_000): 
     return false;
   }
 }
+
+/**
+ * Best-effort caller IP for rate limiting keys and audit trails. Trusts the
+ * `X-Forwarded-For` chain from the platform's edge proxy; never sourced from
+ * client-supplied body/JSON fields.
+ */
+export async function callerIp(): Promise<string | null> {
+  try {
+    const { getRequestIP } = await import("@tanstack/react-start/server");
+    return getRequestIP({ xForwardedFor: true }) ?? null;
+  } catch {
+    return null;
+  }
+}

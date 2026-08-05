@@ -35,6 +35,7 @@ import {
   speechSupported,
 } from "@/lib/speech";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
+import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
 import { applyVoicePreference, writeLocalVoice } from "@/lib/voice-preference";
 import { DEFAULT_VOICE_ID } from "@/lib/voices";
 import { useCredits } from "@/lib/credits-context";
@@ -133,6 +134,21 @@ const STATUS_COLOR: Record<Status, string> = {
   speaking: "bg-neon",
 };
 
+const PRESENTER_LABEL: Record<PresenterMode, string> = {
+  camera: "Real camera",
+  female: "AI female presenter",
+  male: "AI male presenter",
+  robot: "AI robot presenter",
+  custom: "Custom uploaded avatar",
+};
+
+/** Voice auto-matched to the chosen presenter (custom keeps the user's pick). */
+const PRESENTER_VOICE: Partial<Record<PresenterMode, string>> = {
+  female: "aurora",
+  male: "atlas",
+  robot: "still",
+};
+
 export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -177,6 +193,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const submitTimerRef = useRef<number | null>(null);
   // Only a transcript backed by real detected user speech may be sent.
   const userSpokeRef = useRef(false);
+  // TTS playback amplitude, used only to lip-sync the presenter avatar.
+  const presenterLevelRef = useRef(0);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -206,6 +224,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [zoom, setZoom] = useState(1);
   const [aiPaused, setAiPaused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [presenterMode, setPresenterMode] = useState<PresenterMode>("camera");
+  const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
+  const [avatarConsent, setAvatarConsent] = useState(false);
 
   const {
     total: accountCredits,
@@ -294,9 +315,19 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     setZoomCaps(null);
     setAiPaused(false);
     aiPausedRef.current = false;
+    presenterLevelRef.current = 0;
   }, [stopRecognition]);
 
   useEffect(() => () => stopEverything(), [stopEverything]);
+
+  // Custom avatar images are held only as an in-memory object URL for this
+  // session — never uploaded or persisted anywhere — and are released on unmount.
+  useEffect(
+    () => () => {
+      if (customAvatarUrl) URL.revokeObjectURL(customAvatarUrl);
+    },
+    [customAvatarUrl],
+  );
 
   /* ---------------- billing (camera sessions only) ---------------- */
 
@@ -544,7 +575,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           speakingRef.current = true;
           gateRef.current = false;
           startRecognition();
-          await speakText(reply, { voiceId });
+          await speakText(reply, {
+            voiceId: PRESENTER_VOICE[presenterMode] ?? voiceId,
+            onLevel: (v) => {
+              presenterLevelRef.current = v;
+            },
+          });
           speakingRef.current = false;
           speechEndedAtRef.current = Date.now();
         }
@@ -581,7 +617,16 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         }
       }
     },
-    [question, withCamera, voiceOn, voiceId, micOn, startRecognition, stopRecognition],
+    [
+      question,
+      withCamera,
+      voiceOn,
+      voiceId,
+      micOn,
+      presenterMode,
+      startRecognition,
+      stopRecognition,
+    ],
     // stopRecognition intentionally kept out of the flow: the mic stays live.
   );
 
@@ -842,13 +887,29 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   return (
     <div className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-black">
       {withCamera ? (
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          onClick={() => active && setShowChrome((v) => !v)}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${active ? "opacity-100" : "opacity-25"}`}
-        />
+        <>
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            onClick={() => active && setShowChrome((v) => !v)}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+              active && presenterMode === "camera" ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          {/* The camera keeps capturing frames for AI vision even when a
+              presenter avatar is shown instead of the raw feed. */}
+          {presenterMode !== "camera" && (
+            <div onClick={() => active && setShowChrome((v) => !v)} className="absolute inset-0">
+              <PresenterAvatar
+                mode={presenterMode}
+                active={active && status === "speaking"}
+                getLevel={() => presenterLevelRef.current}
+                customImageUrl={customAvatarUrl}
+              />
+            </div>
+          )}
+        </>
       ) : (
         <div
           onClick={() => active && setShowChrome((v) => !v)}
@@ -1016,6 +1077,53 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
         {withCamera && !flat && (
           <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Presenter
+              <select
+                value={presenterMode}
+                onChange={(event) => {
+                  const next = event.target.value as PresenterMode;
+                  if (next === "custom" && !avatarConsent) {
+                    toast.error(
+                      "Please confirm you own or have permission to use the uploaded face first.",
+                    );
+                    return;
+                  }
+                  setPresenterMode(next);
+                }}
+                className="rounded-md border border-border/60 bg-background/70 px-2 py-1 text-xs text-foreground backdrop-blur-md"
+              >
+                {(Object.keys(PRESENTER_LABEL) as PresenterMode[]).map((id) => (
+                  <option key={id} value={id}>
+                    {PRESENTER_LABEL[id]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {presenterMode === "custom" && (
+              <label className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={avatarConsent}
+                    onChange={(event) => setAvatarConsent(event.target.checked)}
+                  />
+                  I only upload faces I own or have permission to use
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={!avatarConsent}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (customAvatarUrl) URL.revokeObjectURL(customAvatarUrl);
+                    setCustomAvatarUrl(URL.createObjectURL(file));
+                  }}
+                  className="text-xs text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-background/70 file:px-2 file:py-1"
+                />
+              </label>
+            )}
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Quality
               <select

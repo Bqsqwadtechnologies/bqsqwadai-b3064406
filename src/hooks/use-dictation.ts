@@ -16,7 +16,7 @@ const MAX_DURATION_MS = 120_000; // hard cap
 const SPEECH_RMS_THRESHOLD = 0.015; // above this = considered speech
 const MIN_WAV_BYTES = 2048;
 
-function floatTo16BitPCM(input: Float32Array): Int16Array {
+export function floatTo16BitPCM(input: Float32Array): Int16Array {
   const output = new Int16Array(input.length);
   for (let i = 0; i < input.length; i += 1) {
     const s = Math.max(-1, Math.min(1, input[i]));
@@ -25,7 +25,11 @@ function floatTo16BitPCM(input: Float32Array): Int16Array {
   return output;
 }
 
-function downsampleBuffer(buffer: Float32Array, inRate: number, outRate: number): Float32Array {
+export function downsampleBuffer(
+  buffer: Float32Array,
+  inRate: number,
+  outRate: number,
+): Float32Array {
   if (outRate === inRate) return buffer;
   const ratio = inRate / outRate;
   const newLength = Math.round(buffer.length / ratio);
@@ -47,7 +51,7 @@ function downsampleBuffer(buffer: Float32Array, inRate: number, outRate: number)
   return result;
 }
 
-function encodeWav(samples: Int16Array, sampleRate: number): Blob {
+export function encodeWav(samples: Int16Array, sampleRate: number): Blob {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
   const writeString = (offset: number, str: string) => {

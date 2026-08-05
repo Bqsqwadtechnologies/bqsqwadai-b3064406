@@ -257,6 +257,8 @@ export type LearningSubscription = {
   expiresAt: string;
   minutesUsed: number;
   minutesResetAt: string;
+  /** Premium AI add-on tier stacked on top of the base plan. */
+  premiumTier: string;
 };
 
 export async function getLearningSubscription(uid: string): Promise<LearningSubscription> {
@@ -270,8 +272,9 @@ export async function getLearningSubscription(uid: string): Promise<LearningSubs
     expiresAt: "",
     minutesUsed: 0,
     minutesResetAt: new Date().toISOString(),
+    premiumTier: "standard",
   };
-  if (!doc) return free;
+  if (!doc) return { ...free, premiumTier: "standard" };
   const expiresAt = String(doc.expiresAt ?? "");
   const expired = expiresAt ? Date.parse(expiresAt) < Date.now() : true;
   const status = (String(doc.status ?? "free") as LearningSubscription["status"]) ?? "free";
@@ -284,6 +287,7 @@ export async function getLearningSubscription(uid: string): Promise<LearningSubs
     expiresAt,
     minutesUsed: Number(doc.minutesUsed) || 0,
     minutesResetAt: String(doc.minutesResetAt ?? new Date().toISOString()),
+    premiumTier: String(doc.premiumTier ?? "standard"),
   };
 }
 
@@ -347,6 +351,7 @@ export async function activateLearningPlan(input: {
     status: "active" as const,
     startedAt: current.startedAt || new Date().toISOString(),
     expiresAt,
+    premiumTier: current.premiumTier || "standard",
     minutesUsed: current.planId === input.planId ? current.minutesUsed : 0,
     minutesResetAt: current.minutesResetAt,
     reference: input.reference ?? "",
@@ -989,3 +994,322 @@ export async function learningOverview() {
     flags: flags.slice(0, 40),
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Dynamic pricing / capability configuration (admin-editable, no redeploy)    */
+/* -------------------------------------------------------------------------- */
+
+import {
+  EXAMS,
+  LEARNING_PLANS,
+  PREMIUM_TIERS,
+  REGION_MULTIPLIER,
+  premiumTierById,
+  type CapabilityId,
+  type Exam,
+  type PremiumTier,
+  type PremiumTierId,
+} from "@/lib/learning-catalog";
+
+type PricingConfigDoc = {
+  planOverrides?: Record<string, Partial<Record<string, unknown>>>;
+  premiumTierOverrides?: Record<string, Partial<Record<string, unknown>>>;
+  examOverrides?: Record<string, Partial<Record<string, unknown>>>;
+  regionOverrides?: Record<string, number>;
+  capabilityConfig?: Record<string, { enabled: boolean; minTier: PremiumTierId }>;
+};
+
+async function readPricingDoc(): Promise<PricingConfigDoc> {
+  const doc = await adminGetDoc("learningConfig/pricing");
+  return (doc as unknown as PricingConfigDoc) ?? {};
+}
+
+/** Base plans merged with admin overrides. Read at request time. */
+export async function getDynamicPlans(): Promise<
+  Array<ReturnType<typeof learningPlanById>>
+> {
+  const cfg = await readPricingDoc();
+  return LEARNING_PLANS.map((plan) => {
+    const patch = cfg.planOverrides?.[plan.id] as Partial<typeof plan> | undefined;
+    return patch ? { ...plan, ...patch, price: { ...plan.price, ...(patch.price ?? {}) } } : plan;
+  });
+}
+
+export async function getDynamicPremiumTiers(): Promise<PremiumTier[]> {
+  const cfg = await readPricingDoc();
+  return PREMIUM_TIERS.map((tier) => {
+    const patch = cfg.premiumTierOverrides?.[tier.id] as Partial<PremiumTier> | undefined;
+    return patch
+      ? { ...tier, ...patch, priceAddOn: { ...tier.priceAddOn, ...(patch.priceAddOn ?? {}) } }
+      : tier;
+  });
+}
+
+export async function getDynamicExams(): Promise<Exam[]> {
+  const cfg = await readPricingDoc();
+  return EXAMS.map((exam) => {
+    const patch = cfg.examOverrides?.[exam.id] as Partial<Exam> | undefined;
+    return patch ? { ...exam, ...patch, price: { ...exam.price, ...(patch.price ?? {}) } } : exam;
+  });
+}
+
+export async function getDynamicRegionMultiplier(country: string | null): Promise<number> {
+  if (!country) return 1;
+  const cfg = await readPricingDoc();
+  const key = country.toUpperCase();
+  return cfg.regionOverrides?.[key] ?? REGION_MULTIPLIER[key] ?? 1;
+}
+
+const DEFAULT_CAPABILITY_MIN_TIER: Record<CapabilityId, PremiumTierId> = {
+  voice_tutor: "plus",
+  advanced_models: "plus",
+  camera_tutor: "premium",
+  realtime_demo: "premium",
+  deep_research: "elite",
+  ai_studio: "elite",
+};
+
+export async function getCapabilityConfig(): Promise<
+  Record<CapabilityId, { enabled: boolean; minTier: PremiumTierId }>
+> {
+  const cfg = await readPricingDoc();
+  const out = {} as Record<CapabilityId, { enabled: boolean; minTier: PremiumTierId }>;
+  (Object.keys(DEFAULT_CAPABILITY_MIN_TIER) as CapabilityId[]).forEach((id) => {
+    out[id] = cfg.capabilityConfig?.[id] ?? { enabled: true, minTier: DEFAULT_CAPABILITY_MIN_TIER[id] };
+  });
+  return out;
+}
+
+async function mergePricingDoc(patch: Partial<PricingConfigDoc>): Promise<void> {
+  const current = await readPricingDoc();
+  const next: PricingConfigDoc = { ...current };
+  if (patch.planOverrides) {
+    next.planOverrides = { ...current.planOverrides, ...patch.planOverrides };
+  }
+  if (patch.premiumTierOverrides) {
+    next.premiumTierOverrides = { ...current.premiumTierOverrides, ...patch.premiumTierOverrides };
+  }
+  if (patch.examOverrides) {
+    next.examOverrides = { ...current.examOverrides, ...patch.examOverrides };
+  }
+  if (patch.regionOverrides) {
+    next.regionOverrides = { ...current.regionOverrides, ...patch.regionOverrides };
+  }
+  if (patch.capabilityConfig) {
+    next.capabilityConfig = { ...current.capabilityConfig, ...patch.capabilityConfig };
+  }
+  await adminSetDoc("learningConfig/pricing", next as never, false);
+}
+
+export async function adminSavePlanOverride(
+  planId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await mergePricingDoc({ planOverrides: { [planId]: patch } });
+}
+
+export async function adminSavePremiumTierOverride(
+  tierId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await mergePricingDoc({ premiumTierOverrides: { [tierId]: patch } });
+}
+
+export async function adminSaveExamOverride(
+  examId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await mergePricingDoc({ examOverrides: { [examId]: patch } });
+}
+
+export async function adminSaveRegionOverride(country: string, multiplier: number): Promise<void> {
+  await mergePricingDoc({ regionOverrides: { [country.toUpperCase()]: multiplier } });
+}
+
+export async function adminSaveCapabilityConfig(
+  capabilityId: CapabilityId,
+  config: { enabled: boolean; minTier: PremiumTierId },
+): Promise<void> {
+  await mergePricingDoc({ capabilityConfig: { [capabilityId]: config } });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Courses (admin-managed, published/archived, no redeploy)                    */
+/* -------------------------------------------------------------------------- */
+
+export type CourseStatus = "draft" | "published" | "archived";
+
+export type Course = {
+  id: string;
+  title: string;
+  curriculumId: string;
+  subjectId: string;
+  description: string;
+  status: CourseStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function adminListCourses(): Promise<Course[]> {
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: "learningCourses" }], limit: 500 });
+    return rows
+      .map((r) => ({
+        id: String(r.id ?? ""),
+        title: String(r.title ?? ""),
+        curriculumId: String(r.curriculumId ?? "general"),
+        subjectId: String(r.subjectId ?? ""),
+        description: String(r.description ?? ""),
+        status: (String(r.status ?? "draft") as CourseStatus) ?? "draft",
+        createdAt: String(r.createdAt ?? ""),
+        updatedAt: String(r.updatedAt ?? ""),
+      }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  } catch (error) {
+    console.error("adminListCourses failed", error);
+    return [];
+  }
+}
+
+export async function adminSaveCourse(input: {
+  id?: string;
+  title: string;
+  curriculumId: string;
+  subjectId: string;
+  description: string;
+  status?: CourseStatus;
+}): Promise<Course> {
+  const id = input.id ?? newId();
+  const now = new Date().toISOString();
+  const existing = input.id ? await adminGetDoc(`learningCourses/${id}`) : null;
+  const record = {
+    title: input.title.trim().slice(0, 160),
+    curriculumId: input.curriculumId,
+    subjectId: input.subjectId,
+    description: input.description.slice(0, 2000),
+    status: input.status ?? (existing?.status as CourseStatus | undefined) ?? "draft",
+    createdAt: String(existing?.createdAt ?? now),
+    updatedAt: now,
+  };
+  await adminSetDoc(`learningCourses/${id}`, record as never);
+  return { id, ...record };
+}
+
+export async function adminSetCourseStatus(id: string, status: CourseStatus): Promise<void> {
+  await adminSetDoc(`learningCourses/${id}`, { status, updatedAt: new Date().toISOString() });
+}
+
+export async function adminDeleteCourse(id: string): Promise<void> {
+  await adminDeleteDoc(`learningCourses/${id}`);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Premium capability entitlements                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Server-side gate for a premium AI capability. Admins always pass. */
+export async function hasCapability(
+  uid: string,
+  isAdmin: boolean,
+  capability: CapabilityId,
+): Promise<boolean> {
+  if (isAdmin) return true;
+  const [sub, capConfig] = await Promise.all([getLearningSubscription(uid), getCapabilityConfig()]);
+  const cap = capConfig[capability];
+  if (!cap || !cap.enabled) return false;
+  if (sub.status !== "active") return false;
+  const tier = premiumTierById(sub.premiumTier);
+  if (!tier.capabilities.includes(capability)) return false;
+  const order: PremiumTierId[] = ["standard", "plus", "premium", "elite"];
+  return order.indexOf(tier.id) >= order.indexOf(cap.minTier);
+}
+
+/** Reads the caller's stored premium add-on tier (defaults to "standard"). */
+export async function getPremiumTierId(uid: string): Promise<PremiumTierId> {
+  const doc = await adminGetDoc(`learningSubs/${uid}`);
+  return (String(doc?.premiumTier ?? "standard") as PremiumTierId) ?? "standard";
+}
+
+/**
+ * Server-computed prorated cost of switching plan and/or premium tier.
+ * Never double-charges: any time already paid for the current period is
+ * credited back against the new rate for the remaining days.
+ */
+export async function quoteLearningChange(input: {
+  uid: string;
+  targetPlanId: LearningPlanId;
+  targetPremiumTierId: PremiumTierId;
+  period: LearningPeriod;
+  country: string | null;
+}): Promise<{ amountDue: number; prorated: boolean; description: string }> {
+  const [plans, tiers, current] = await Promise.all([
+    getDynamicPlans(),
+    getDynamicPremiumTiers(),
+    getLearningSubscription(input.uid),
+  ]);
+  const region = await getDynamicRegionMultiplier(input.country);
+  const targetPlan = plans.find((p) => p.id === input.targetPlanId) ?? plans[0]!;
+  const targetTier = tiers.find((t) => t.id === input.targetPremiumTierId) ?? tiers[0]!;
+  const targetTotal =
+    (targetPlan.price[input.period] + targetTier.priceAddOn[input.period]) * region;
+
+  const now = Date.now();
+  const isSwitchingActive =
+    current.status === "active" && current.expiresAt && Date.parse(current.expiresAt) > now;
+
+  if (!isSwitchingActive) {
+    return {
+      amountDue: Math.round(targetTotal * 100) / 100,
+      prorated: false,
+      description: `Full price for ${targetPlan.name} (${targetTier.name}), ${input.period}.`,
+    };
+  }
+
+  const currentPlan = plans.find((p) => p.id === current.planId) ?? plans[0]!;
+  const currentTier = tiers.find((t) => t.id === current.premiumTier) ?? tiers[0]!;
+  const cycleDays = LEARNING_PERIOD_DAYS[current.period];
+  const remainingDays = Math.max(
+    0,
+    Math.min(cycleDays, Math.ceil((Date.parse(current.expiresAt) - now) / 86_400_000)),
+  );
+  const currentDailyRate =
+    ((currentPlan.price[current.period] + currentTier.priceAddOn[current.period]) * region) /
+    Math.max(1, cycleDays);
+  const targetDailyRate = targetTotal / Math.max(1, LEARNING_PERIOD_DAYS[input.period]);
+  const amountDue = Math.max(0, (targetDailyRate - currentDailyRate) * remainingDays);
+  return {
+    amountDue: Math.round(amountDue * 100) / 100,
+    prorated: true,
+    description:
+      amountDue > 0
+        ? `Prorated upgrade for the remaining ${remainingDays} day(s) of your current period.`
+        : "No extra charge — this change takes effect and any difference is already covered.",
+  };
+}
+
+/** Applies a plan/premium-tier change immediately after payment (or when free). */
+export async function applyLearningChange(input: {
+  uid: string;
+  planId: LearningPlanId;
+  premiumTierId: PremiumTierId;
+  period: LearningPeriod;
+  reference?: string;
+}): Promise<LearningSubscription> {
+  const sub = await activateLearningPlan({
+    uid: input.uid,
+    planId: input.planId,
+    period: input.period,
+    ...(input.reference ? { reference: input.reference } : {}),
+  });
+  await adminSetDoc(`learningSubs/${input.uid}`, { premiumTier: input.premiumTierId });
+  return { ...sub, premiumTier: input.premiumTierId };
+}
+
+/** Subject-lock: the topic must belong to a subject the learner is enrolled in. */
+export function isTopicInScope(learner: Learner, subjectId: string): boolean {
+  if (!learner.subjects.length) return true; // no restriction configured yet
+  return learner.subjects.includes(subjectId);
+}
+
+export const OFF_TOPIC_MESSAGE =
+  "This question is outside your current learning programme. Please return to your selected course or continue this conversation in the main BQ Sqwad AI Chat.";

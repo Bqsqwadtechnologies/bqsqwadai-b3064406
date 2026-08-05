@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
+import { CapabilityLock } from "@/components/learning/CapabilityLock";
+import { PremiumUpgrades } from "@/components/learning/PremiumUpgrades";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -233,6 +235,12 @@ function LearningPage() {
         </div>
       </Section>
 
+      {user && entitled && (
+        <Section className="pb-4">
+          <PremiumUpgrades home={home} period={period} reload={load} />
+        </Section>
+      )}
+
       <Section className="pb-16">
         <h2 className="mb-4 text-lg font-semibold">Curricula we teach</h2>
         <div className="flex flex-wrap gap-2">
@@ -300,6 +308,27 @@ function LearnerWorkspace({
             {learners.length}/{entitlement?.seats ?? 1}
           </p>
           <p className="mt-1 text-xs text-muted-foreground uppercase">Learner seats</p>
+        </div>
+      </div>
+
+      <div className="panel mb-6 p-6">
+        <h3 className="mb-3 text-sm font-semibold">AI capabilities on your tier</h3>
+        <div className="flex flex-wrap gap-2">
+          {(home?.capabilities ?? []).map((cap) => {
+            const tier = (home?.premiumTiers ?? []).find((t) => t.id === home?.premiumTierId);
+            const unlocked = tier ? tier.capabilities.includes(cap.id) : false;
+            return unlocked ? (
+              <span
+                key={cap.id}
+                className="inline-flex items-center gap-1.5 rounded-full border border-neon/40 bg-neon/10 px-2.5 py-1 text-[11px] text-foreground"
+              >
+                <Check className="size-3 text-neon" />
+                {cap.name}
+              </span>
+            ) : (
+              <CapabilityLock key={cap.id} label={cap.name} />
+            );
+          })}
         </div>
       </div>
 
@@ -471,6 +500,11 @@ function LearnerPanel({
   const [subjectId, setSubjectId] = useState("maths");
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState<5 | 10 | 20>(10);
+  const [useAdvancedModel, setUseAdvancedModel] = useState(false);
+  const advancedModelsUnlocked = useMemo(() => {
+    const tier = (home?.premiumTiers ?? []).find((t) => t.id === home?.premiumTierId);
+    return tier ? tier.capabilities.includes("advanced_models") : false;
+  }, [home?.premiumTierId, home?.premiumTiers]);
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
@@ -517,6 +551,7 @@ function LearnerPanel({
           subjectId,
           topic: topic.trim(),
           minutes,
+          useAdvancedModel: advancedModelsUnlocked ? useAdvancedModel : undefined,
         },
       });
       setLesson(result);
@@ -651,6 +686,18 @@ function LearnerPanel({
           maxLength={200}
           required
         />
+        {advancedModelsUnlocked ? (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={useAdvancedModel}
+              onChange={(e) => setUseAdvancedModel(e.target.checked)}
+            />
+            Use advanced AI model for this lesson
+          </label>
+        ) : (
+          <CapabilityLock label="Advanced AI Models" />
+        )}
         <Button type="submit" variant="hero" size="sm" disabled={busy}>
           {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
           Teach me

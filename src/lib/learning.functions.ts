@@ -31,6 +31,7 @@ const lessonInput = z.object({
   subjectId: z.string().trim().min(1).max(40),
   topic: z.string().trim().min(2).max(200),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(20)]).default(10),
+  useAdvancedModel: z.boolean().optional(),
 });
 
 const completeInput = z.object({
@@ -50,9 +51,17 @@ export const getLearningHome = createServerFn({ method: "POST" })
     const guard = await import("./learning-guard.server");
     const { CURRICULA, SUBJECTS, LESSON_LENGTHS, BADGES } = await import("./learning-catalog");
     const country = await guard.callerCountry();
-    const plans = await guard.pricedPlans(country);
+    const [plans, premiumTiers, exams, capabilities] = await Promise.all([
+      guard.pricedPlans(country),
+      guard.pricedPremiumTiers(country),
+      guard.pricedExams(country),
+      guard.pricedCapabilities(),
+    ]);
     const catalogue = {
       plans,
+      premiumTiers,
+      exams,
+      capabilities,
       curricula: CURRICULA,
       subjects: SUBJECTS,
       lessonLengths: [...LESSON_LENGTHS],
@@ -64,6 +73,7 @@ export const getLearningHome = createServerFn({ method: "POST" })
       return {
         ...catalogue,
         entitlement: null,
+        premiumTierId: "standard" as const,
         learners: [] as import("./learning.server").Learner[],
         progress: {} as ProgressMap,
         lessonsToday: 0,
@@ -77,17 +87,19 @@ export const getLearningHome = createServerFn({ method: "POST" })
       return {
         ...catalogue,
         entitlement: null,
+        premiumTierId: "standard" as const,
         learners: [] as import("./learning.server").Learner[],
         progress: {} as ProgressMap,
         lessonsToday: 0,
       };
     }
     const learning = await import("./learning.server");
-    const [entitlement, learners, lessonsToday] = await Promise.all([
+    const [entitlement, premiumTierId, learners, lessonsToday] = await Promise.all([
       learning.getEntitlement(user.uid, user.isAdmin).catch((error) => {
         console.error("getLearningHome: entitlement failed", error);
         return null;
       }),
+      learning.getPremiumTierId(user.uid),
       learning.listLearners(user.uid),
       learning.lessonsToday(user.uid),
     ]);
@@ -96,7 +108,7 @@ export const getLearningHome = createServerFn({ method: "POST" })
     progressList.forEach((p) => {
       progress[p.learnerId] = p;
     });
-    return { ...catalogue, entitlement, learners, progress, lessonsToday };
+    return { ...catalogue, entitlement, premiumTierId, learners, progress, lessonsToday };
   });
 
 /** Create or update a learner profile (encrypted name, COPPA consent gate). */
@@ -177,6 +189,22 @@ export const createLesson = createServerFn({ method: "POST" })
       if (used >= entitlement.lessonsPerDay) {
         throw new Error(
           `Your ${entitlement.planName} plan includes ${entitlement.lessonsPerDay} lessons a day. Upgrade for unlimited lessons.`,
+        );
+      }
+    }
+    // Subject-lock: block questions outside the learner's enrolled scope.
+    // Server-side, not prompt-only — the request never reaches the AI.
+    if (!learning.isTopicInScope(learner, data.subjectId)) {
+      throw new Error(learning.OFF_TOPIC_MESSAGE);
+    }
+    // Advanced-model requests require the caller's premium tier to include
+    // the "advanced_models" capability. Verified server-side, never trusted
+    // from the client toggle.
+    if (data.useAdvancedModel) {
+      const allowed = await learning.hasCapability(user.uid, user.isAdmin, "advanced_models");
+      if (!allowed) {
+        throw new Error(
+          "Advanced AI models are a Plus feature or above. Upgrade your premium tier to use them.",
         );
       }
     }
@@ -269,6 +297,133 @@ export const activateLearningPlanFn = createServerFn({ method: "POST" })
       period: data.period,
     });
     return learning.getEntitlement(user.uid, user.isAdmin);
+  });
+
+/** Server-computed prorated cost of switching plan and/or premium tier. */
+export const quoteLearningUpgrade = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        targetPlanId: z.enum(["explorer", "scholar", "academy", "school"]),
+        targetPremiumTierId: z.enum(["standard", "plus", "premium", "elite"]),
+        period: z.enum(["monthly", "termly", "yearly"]).default("monthly"),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    const country = await guard.callerCountry();
+    return learning.quoteLearningChange({
+      uid: user.uid,
+      targetPlanId: data.targetPlanId,
+      targetPremiumTierId: data.targetPremiumTierId,
+      period: data.period,
+      country,
+    });
+  });
+
+/**
+ * Purchases a premium add-on tier / plan upgrade. Charges the caller's saved
+ * card for the server-computed prorated amount via Paystack. If there is no
+ * saved card, returns `{ requiresCheckout: true }` so the UI can send the
+ * user through the existing checkout flow instead of double-handling cards
+ * here. Idempotent: retried with the same `idempotencyKey` never charges twice.
+ */
+export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        targetPlanId: z.enum(["explorer", "scholar", "academy", "school"]),
+        targetPremiumTierId: z.enum(["standard", "plus", "premium", "elite"]),
+        period: z.enum(["monthly", "termly", "yearly"]).default("monthly"),
+        idempotencyKey: z.string().trim().min(8).max(128),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    const country = await guard.callerCountry();
+    const quote = await learning.quoteLearningChange({
+      uid: user.uid,
+      targetPlanId: data.targetPlanId,
+      targetPremiumTierId: data.targetPremiumTierId,
+      period: data.period,
+      country,
+    });
+
+    if (quote.amountDue <= 0) {
+      const sub = await learning.applyLearningChange({
+        uid: user.uid,
+        planId: data.targetPlanId,
+        premiumTierId: data.targetPremiumTierId,
+        period: data.period,
+      });
+      return { charged: false, requiresCheckout: false as const, quote, subscription: sub };
+    }
+
+    const billing = await import("./billing.server");
+    const pm = await billing.getPaymentMethod(user.uid);
+    if (!pm?.authorizationCode) {
+      return { charged: false, requiresCheckout: true as const, quote, subscription: null };
+    }
+
+    const idGuard = await import("./guard.server");
+    const claimed = await idGuard.claimOnce(
+      "learning-upgrade",
+      `${user.uid}:${data.idempotencyKey}`,
+    );
+    if (!claimed) {
+      // Already processed (or in flight) for this exact attempt — never
+      // double-charge. Report the current state instead.
+      const entitlement = await learning.getEntitlement(user.uid, user.isAdmin);
+      return { charged: true, requiresCheckout: false as const, quote, entitlement };
+    }
+
+    const paystack = await import("./paystack.server");
+    const reference = `learning-upg-${user.uid}-${data.idempotencyKey}`;
+    const result = await paystack.chargeAuthorization({
+      email: pm.email || user.email || "",
+      amount: quote.amountDue,
+      currency: "USD",
+      authorizationCode: pm.authorizationCode,
+      reference,
+      metadata: {
+        uid: user.uid,
+        module: "education",
+        planId: data.targetPlanId,
+        premiumTier: data.targetPremiumTierId,
+      },
+    });
+    if (result.status !== "success") {
+      throw new Error("Your card was declined for this upgrade. Please update your payment method.");
+    }
+
+    const sub = await learning.applyLearningChange({
+      uid: user.uid,
+      planId: data.targetPlanId,
+      premiumTierId: data.targetPremiumTierId,
+      period: data.period,
+      reference,
+    });
+    await billing.recordReceipt({
+      uid: user.uid,
+      email: pm.email,
+      module: "education",
+      planName: `${data.targetPlanId} (${data.targetPremiumTierId})`,
+      cycle: data.period,
+      amount: quote.amountDue,
+      currency: "USD",
+      reference,
+      kind: "subscription",
+      status: "paid",
+    });
+    return { charged: true, requiresCheckout: false as const, quote, subscription: sub };
   });
 
 /** Current admin identity summary, used to render the admin tabs. */

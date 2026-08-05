@@ -131,9 +131,60 @@ async function fetchVoiceClip(
  * Falls back to the device voice if the AI voice cannot be produced, so voice
  * features keep working offline and on unsupported plans/browsers.
  */
+let sharedMeterCtx: AudioContext | null = null;
+
+/**
+ * Attach a lightweight amplitude meter to a playing <audio> element (used to
+ * drive waveform / avatar lip-sync visuals). Returns a cleanup function.
+ * Safe no-op when the Web Audio API is unavailable.
+ */
+function attachPlaybackMeter(audio: HTMLAudioElement, onLevel: (level: number) => void) {
+  if (typeof window === "undefined") return () => undefined;
+  const AudioCtx = (window as any).AudioContext ?? (window as any).webkitAudioContext;
+  if (!AudioCtx) return () => undefined;
+  try {
+    const ctx: AudioContext = (sharedMeterCtx ??= new AudioCtx() as AudioContext);
+    const source = ctx.createMediaElementSource(audio);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    // Must reach the destination or the element would otherwise be captured
+    // silently by the Web Audio graph.
+    analyser.connect(ctx.destination);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const interval = window.setInterval(() => {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        const v = (data[i]! - 128) / 128;
+        sum += v * v;
+      }
+      onLevel(Math.min(1, Math.sqrt(sum / data.length) * 4.5));
+    }, 60);
+    return () => {
+      window.clearInterval(interval);
+      onLevel(0);
+      try {
+        source.disconnect();
+        analyser.disconnect();
+      } catch {
+        /* already disconnected */
+      }
+    };
+  } catch {
+    return () => undefined;
+  }
+}
+
 export async function speakText(
   text: string,
-  opts: { rate?: number; lang?: string; voiceId?: string | null } = {},
+  opts: {
+    rate?: number;
+    lang?: string;
+    voiceId?: string | null;
+    /** Fires ~every 60ms with 0..1 playback amplitude — drives live visuals. */
+    onLevel?: (level: number) => void;
+  } = {},
 ): Promise<void> {
   if (typeof window === "undefined" || !text.trim()) return;
   cancelSpeech();
@@ -147,11 +198,13 @@ export async function speakText(
         const audio = new Audio(url);
         audio.playbackRate = opts.rate ?? 1;
         currentAudio = audio;
+        const stopMeter = opts.onLevel ? attachPlaybackMeter(audio, opts.onLevel) : null;
         await new Promise<void>((resolve) => {
           let done = false;
           const finish = () => {
             if (done) return;
             done = true;
+            stopMeter?.();
             URL.revokeObjectURL(url);
             if (currentAudio === audio) currentAudio = null;
             resolve();

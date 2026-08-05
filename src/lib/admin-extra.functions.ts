@@ -6,7 +6,18 @@ const tokenOnly = z.object({ idToken: z.string().min(20) });
 async function requireAdmin(idToken: string) {
   const admin = await import("./firebase-admin.server");
   const user = await admin.verifyIdToken(idToken);
-  if (!user.isAdmin) throw new Error("Forbidden: administrator access required");
+  const { enforceRateLimit } = await import("./guard.server");
+  await enforceRateLimit("admin-extra-fn", user.uid, 120, 60_000);
+  if (!user.isAdmin) {
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: user.uid,
+      actorEmail: user.email,
+      action: "admin.access_denied",
+      target: "admin-extra.functions",
+    });
+    throw new Error("Forbidden: administrator access required");
+  }
   return user;
 }
 

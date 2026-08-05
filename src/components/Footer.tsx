@@ -49,6 +49,12 @@ export function Footer() {
               </a>
             ))}
           </div>
+          <p className="text-sm text-muted-foreground">
+            Support, business enquiries, enterprise sales, partnerships or billing help:{" "}
+            <a href="mailto:hello@bqsqwadai.com" className="text-neon hover:underline">
+              hello@bqsqwadai.com
+            </a>
+          </p>
           <div className="space-y-1 text-xs text-muted-foreground">
             <p>© 2026 BQ Sqwad AI. All Rights Reserved.</p>
             <p>Powered by BQ Sqwad Technologies.</p>

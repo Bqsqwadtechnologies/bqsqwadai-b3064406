@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { DEFAULT_VOICE_ID, voiceById } from "./voices";
+import { ensureSignupBonus } from "./credits.server";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -69,7 +70,17 @@ export const syncUserProfile = createServerFn({ method: "POST" })
         voiceId: DEFAULT_VOICE_ID,
       };
       await admin.adminSetDoc(path, profile, false);
-      return { ...profile, createdAt: now.toISOString(), lastLogin: now.toISOString() };
+      // Seed the universal, one-time welcome grant via the shared, idempotent
+      // helper so the ledger/audit trail stays consistent and the bonus can
+      // never be double-granted (ensureSignupBonus is a no-op on later calls).
+      await ensureSignupBonus(user.uid);
+      const seeded = await admin.adminGetDoc(path);
+      return {
+        ...profile,
+        ...seeded,
+        createdAt: now.toISOString(),
+        lastLogin: now.toISOString(),
+      };
     }
 
     const patch: Record<string, unknown> = {

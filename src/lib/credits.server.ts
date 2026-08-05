@@ -99,6 +99,9 @@ type UserDoc = Record<string, unknown>;
 /** Unlimited allowance so the administrator can test every paid feature. */
 export const ADMIN_CREDITS = 999_999_999;
 
+/** Universal, one-time welcome grant — spendable across every feature. */
+export const SIGNUP_BONUS_CREDITS = 20;
+
 function isAdminProfile(profile: UserDoc | null): boolean {
   if (!profile) return false;
   const email = typeof profile.email === "string" ? profile.email.toLowerCase() : "";
@@ -133,6 +136,41 @@ function readBalance(profile: UserDoc | null): CreditBalance {
 export async function getBalance(uid: string): Promise<CreditBalance> {
   const profile = await adminGetDoc(`users/${uid}`);
   return readBalance(profile);
+}
+
+/**
+ * Grants every account 20 universal credits, spendable on any feature
+ * (chat, studio, voice, camera, translator), exactly once.
+ *
+ * Idempotency is enforced server-side with `claimOnce` (a long-lived
+ * Firestore claim keyed by uid) so retries, duplicate tab loads or a client
+ * replaying this call can never farm the bonus more than once. The claim is
+ * only taken after the user's profile document exists so a call that races
+ * `syncUserProfile` simply retries next time instead of losing the grant.
+ */
+export async function ensureSignupBonus(uid: string): Promise<void> {
+  const profile = await adminGetDoc(`users/${uid}`);
+  if (!profile) return; // profile not created yet — retry on next call
+  if (isAdminProfile(profile)) return; // admins already have unlimited credits
+  if (profile.signupBonusGranted === true) return; // fast path, avoids the claim round-trip
+
+  const { claimOnce } = await import("@/lib/guard.server");
+  // 10-year TTL: this is a permanent, one-time grant, not a rolling window.
+  const claimed = await claimOnce("signup-credits", uid, 10 * 365 * 24 * 3600 * 1000);
+  if (!claimed) return;
+
+  try {
+    await grantCredits({
+      uid,
+      credits: SIGNUP_BONUS_CREDITS,
+      feature: "signup-bonus",
+      type: "grant",
+      note: "Welcome bonus — 20 universal credits",
+    });
+    await adminSetDoc(`users/${uid}`, { signupBonusGranted: true, updatedAt: new Date() });
+  } catch (error) {
+    console.error("ensureSignupBonus failed", error);
+  }
 }
 
 export type LedgerEntry = {
@@ -183,6 +221,15 @@ export async function spendCredits(input: {
       credits: 0,
       balanceAfter: balance.total,
       note: input.note ? `${input.note} (admin, not charged)` : "admin, not charged",
+    });
+    const { logAudit } = await import("@/lib/audit.server");
+    await logAudit({
+      actorUid: input.uid,
+      actorEmail: typeof profile.email === "string" ? profile.email : null,
+      action: "credits.admin_bypass",
+      target: input.feature,
+      amount: cost,
+      metadata: { note: input.note },
     });
     return balance;
   }
@@ -248,6 +295,15 @@ export async function grantCredits(input: {
     reference: input.reference,
     note: input.note,
   });
+  const { logAudit } = await import("@/lib/audit.server");
+  await logAudit({
+    actorUid: input.uid,
+    actorEmail: typeof profile.email === "string" ? profile.email : null,
+    action: `credits.${input.type ?? "grant"}`,
+    target: `users/${input.uid}`,
+    amount,
+    metadata: { feature: input.feature, reference: input.reference, note: input.note },
+  });
   return after;
 }
 
@@ -305,6 +361,15 @@ export async function removeCredits(input: {
     credits: -(fromPerm + fromSub),
     balanceAfter: after.total,
     note: input.note,
+  });
+  const { logAudit } = await import("@/lib/audit.server");
+  await logAudit({
+    actorUid: input.uid,
+    actorEmail: typeof profile.email === "string" ? profile.email : null,
+    action: "credits.remove",
+    target: `users/${input.uid}`,
+    amount: fromPerm + fromSub,
+    metadata: { note: input.note },
   });
   return after;
 }

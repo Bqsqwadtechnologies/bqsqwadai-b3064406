@@ -49,7 +49,15 @@ export type BusinessFeature =
   | "audit_explain"
   | "forecasting"
   | "quick_deploy"
-  | "custom_voice";
+  | "custom_voice"
+  // Enterprise-reserved capabilities (§4 gating tightening).
+  | "ai_studio"
+  | "video_generation"
+  | "video_editing"
+  | "live_camera"
+  | "music_generation"
+  | "white_label"
+  | "custom_ai_training";
 
 export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   assistants: "AI assistants",
@@ -84,6 +92,13 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   forecasting: "Usage forecasting & bill prediction",
   quick_deploy: "One-click multi-channel deploy",
   custom_voice: "Custom cloned brand voice",
+  ai_studio: "AI Studio",
+  video_generation: "AI video generation",
+  video_editing: "AI video editing",
+  live_camera: "AI live camera",
+  music_generation: "AI music generation",
+  white_label: "White-label branding",
+  custom_ai_training: "Custom AI training",
 };
 
 /**
@@ -135,6 +150,23 @@ const PREMIUM_FEATURES: BusinessFeature[] = [
   "audit_explain",
 ];
 
+/**
+ * Reserved for Business Enterprise only — never bundled below it. These are
+ * the highest-cost, highest-risk capabilities (branding rights, model
+ * training on customer data, unrestricted generation) so they are gated to
+ * the top tier and enforced server-side by `hasFeature()` / `featureUnlocked()`.
+ */
+const ENTERPRISE_FEATURES: BusinessFeature[] = [
+  ...PREMIUM_FEATURES,
+  "ai_studio",
+  "video_generation",
+  "video_editing",
+  "live_camera",
+  "music_generation",
+  "white_label",
+  "custom_ai_training",
+];
+
 export const TIER_IDS = [
   "business_starter",
   "business_professional",
@@ -146,7 +178,7 @@ export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
   business_starter: STARTER_FEATURES,
   business_professional: PROFESSIONAL_FEATURES,
   business_premium: PREMIUM_FEATURES,
-  business_enterprise: PREMIUM_FEATURES,
+  business_enterprise: ENTERPRISE_FEATURES,
 };
 
 /** Tier-only check: true when the tier bundles the feature at no extra cost. */

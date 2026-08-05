@@ -192,15 +192,39 @@ export const confirmPremiumCheckout = createServerFn({ method: "POST" })
     const verified = await paystack.verifyTransaction(data.reference);
     if (verified.status !== "success") {
       await billing.setIntentStatus(data.reference, "failed");
+      await billing.recordFailedPaymentAudit({
+        uid: user.uid,
+        email: intent.email,
+        reference: data.reference,
+        reason: "verification_failed",
+        module: intent.module,
+      });
       return { status: "failed" as const, module: intent.module, trial: intent.trial };
     }
     if (verified.currency.toUpperCase() !== intent.currency.toUpperCase()) {
       await billing.setIntentStatus(data.reference, "failed");
+      await billing.recordFailedPaymentAudit({
+        uid: user.uid,
+        email: intent.email,
+        reference: data.reference,
+        reason: "currency_mismatch",
+        module: intent.module,
+        currency: verified.currency,
+      });
       throw new Error("The payment currency does not match this order. Please contact support.");
     }
     const paid = paystack.fromSubunits(verified.amount);
     if (paid + 0.01 < intent.chargeAmount) {
       await billing.setIntentStatus(data.reference, "failed");
+      await billing.recordFailedPaymentAudit({
+        uid: user.uid,
+        email: intent.email,
+        reference: data.reference,
+        reason: "amount_mismatch",
+        module: intent.module,
+        amount: paid,
+        currency: intent.currency,
+      });
       throw new Error("The amount paid does not match this order. Please contact support.");
     }
 

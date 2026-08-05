@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Section } from "@/components/sections/Section";
 import { ContactSalesDialog } from "@/components/business/ContactSalesDialog";
+import { EnterprisePlanBuilder } from "@/components/business/EnterprisePlanBuilder";
+import { EnterpriseQuoteForm } from "@/components/business/EnterpriseQuoteForm";
 import {
   Dialog,
   DialogContent,
@@ -422,6 +424,16 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
               </ul>
             </div>
           ))}
+        </div>
+      </Section>
+
+      <Section
+        title="Enterprise — build your own plan"
+        className="pt-0"
+      >
+        <EnterprisePlanBuilder signedIn={signedIn} trialUsed={trialUsed} />
+        <div className="mt-10">
+          <EnterpriseQuoteForm />
         </div>
       </Section>
 

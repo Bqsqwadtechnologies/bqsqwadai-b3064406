@@ -4,7 +4,14 @@ import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { adminLearningOverview, adminReviewSafetyFlag } from "@/lib/admin-learning.functions";
+import {
+  adminLearningOverview,
+  adminReviewSafetyFlag,
+  adminGetLearningPricing,
+  adminSaveLearningPlanPricing,
+  adminSaveLearningPremiumTierPricing,
+  adminSaveLearningCapability,
+} from "@/lib/admin-learning.functions";
 
 type Data = Awaited<ReturnType<typeof adminLearningOverview>>;
 
@@ -14,15 +21,24 @@ async function token() {
   return current.getIdToken();
 }
 
+type PricingData = Awaited<ReturnType<typeof adminGetLearningPricing>>;
+
 export function AdminLearning() {
   const [data, setData] = useState<Data | null>(null);
+  const [pricing, setPricing] = useState<PricingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
     try {
-      setData(await adminLearningOverview({ data: { idToken: await token() } }));
+      const idToken = await token();
+      const [overview, pricingData] = await Promise.all([
+        adminLearningOverview({ data: { idToken } }),
+        adminGetLearningPricing({ data: { idToken } }),
+      ]);
+      setData(overview);
+      setPricing(pricingData);
       setDenied(null);
     } catch (error) {
       setDenied(error instanceof Error ? error.message : "Access denied");
@@ -34,6 +50,42 @@ export function AdminLearning() {
   useEffect(() => {
     void load();
   }, []);
+
+  const savePlanPrice = async (planId: string, price: { monthly: number; termly: number; yearly: number }) => {
+    try {
+      await adminSaveLearningPlanPricing({ data: { idToken: await token(), planId, price } });
+      toast.success("Plan pricing updated — live immediately.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save pricing");
+    }
+  };
+
+  const saveTierPrice = async (tierId: string, price: { monthly: number; termly: number; yearly: number }) => {
+    try {
+      await adminSaveLearningPremiumTierPricing({ data: { idToken: await token(), tierId, price } });
+      toast.success("Premium tier pricing updated — live immediately.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save pricing");
+    }
+  };
+
+  const toggleCapability = async (
+    capabilityId: PricingData extends null ? never : keyof NonNullable<PricingData>["capabilities"],
+    enabled: boolean,
+    minTier: "standard" | "plus" | "premium" | "elite",
+  ) => {
+    try {
+      await adminSaveLearningCapability({
+        data: { idToken: await token(), capabilityId: capabilityId as never, enabled, minTier },
+      });
+      toast.success("Capability config updated — live immediately.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save capability");
+    }
+  };
 
   if (denied) {
     return (
@@ -130,6 +182,61 @@ export function AdminLearning() {
         </div>
       </div>
 
+      <h3 className="mt-8 mb-3 text-sm font-semibold">Plan pricing (no redeploy needed)</h3>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {(pricing?.plans ?? []).map((plan) => (
+          <PriceEditor
+            key={plan.id}
+            title={plan.name}
+            price={plan.price}
+            onSave={(price) => savePlanPrice(plan.id, price)}
+          />
+        ))}
+      </div>
+
+      <h3 className="mt-8 mb-3 text-sm font-semibold">Premium add-on tier pricing</h3>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {(pricing?.premiumTiers ?? []).map((tier) => (
+          <PriceEditor
+            key={tier.id}
+            title={tier.name}
+            price={tier.priceAddOn}
+            onSave={(price) => saveTierPrice(tier.id, price)}
+          />
+        ))}
+      </div>
+
+      <h3 className="mt-8 mb-3 text-sm font-semibold">Premium AI capabilities</h3>
+      <div className="panel divide-y divide-border/40 p-0">
+        {Object.entries(pricing?.capabilities ?? {}).map(([id, cfg]) => (
+          <div key={id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+            <span className="font-medium capitalize">{id.replace(/_/g, " ")}</span>
+            <div className="flex items-center gap-2">
+              <select
+                value={cfg.minTier}
+                onChange={(e) =>
+                  toggleCapability(id as never, cfg.enabled, e.target.value as typeof cfg.minTier)
+                }
+                className="rounded-lg border border-border/60 bg-background/60 px-2 py-1 text-xs"
+              >
+                {(["standard", "plus", "premium", "elite"] as const).map((t) => (
+                  <option key={t} value={t}>
+                    min: {t}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                variant={cfg.enabled ? "silver" : "ghost"}
+                onClick={() => toggleCapability(id as never, !cfg.enabled, cfg.minTier)}
+              >
+                {cfg.enabled ? "Enabled" : "Disabled"}
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <h3 className="mt-8 mb-3 text-sm font-semibold">Learning subscriptions</h3>
       <div className="panel overflow-x-auto p-0">
         <table className="w-full min-w-[640px] text-left text-sm">
@@ -165,5 +272,45 @@ export function AdminLearning() {
         </table>
       </div>
     </Section>
+  );
+}
+
+function PriceEditor({
+  title,
+  price,
+  onSave,
+}: {
+  title: string;
+  price: { monthly: number; termly: number; yearly: number };
+  onSave: (price: { monthly: number; termly: number; yearly: number }) => void;
+}) {
+  const [monthly, setMonthly] = useState(price.monthly);
+  const [termly, setTermly] = useState(price.termly);
+  const [yearly, setYearly] = useState(price.yearly);
+
+  return (
+    <div className="panel space-y-2 p-4">
+      <p className="text-sm font-semibold">{title}</p>
+      {[
+        { label: "Monthly", value: monthly, set: setMonthly },
+        { label: "Termly", value: termly, set: setTermly },
+        { label: "Yearly", value: yearly, set: setYearly },
+      ].map((row) => (
+        <label key={row.label} className="flex items-center justify-between gap-2 text-xs">
+          {row.label}
+          <input
+            type="number"
+            min={0}
+            step={0.01}
+            value={row.value}
+            onChange={(e) => row.set(Number(e.target.value) || 0)}
+            className="w-24 rounded-lg border border-border/60 bg-background/60 px-2 py-1 text-right"
+          />
+        </label>
+      ))}
+      <Button size="sm" variant="silver" className="w-full" onClick={() => onSave({ monthly, termly, yearly })}>
+        Save
+      </Button>
+    </div>
   );
 }
