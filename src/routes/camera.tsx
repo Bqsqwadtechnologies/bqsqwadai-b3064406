@@ -1,7 +1,12 @@
+import { lazy } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
 import { RequireAuth } from "@/components/RequireAuth";
-import { LiveAssistant } from "@/components/assistant/LiveAssistant";
+import { LazyPanel } from "@/components/LazyPanel";
+
+const LiveAssistant = lazy(() =>
+  import("@/components/assistant/LiveAssistant").then((m) => ({ default: m.LiveAssistant })),
+);
 
 export const Route = createFileRoute("/camera")({
   head: () => ({
@@ -29,7 +34,9 @@ function CameraPage() {
     <Layout>
       <RequireAuth>
         <h1 className="sr-only">Live Camera Assistant</h1>
-        <LiveAssistant withCamera />
+        <LazyPanel>
+          <LiveAssistant withCamera />
+        </LazyPanel>
       </RequireAuth>
     </Layout>
   );
