@@ -1,7 +1,12 @@
+import { lazy } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
 import { RequireAuth } from "@/components/RequireAuth";
-import { LiveAssistant } from "@/components/assistant/LiveAssistant";
+import { LazyPanel } from "@/components/LazyPanel";
+
+const LiveAssistant = lazy(() =>
+  import("@/components/assistant/LiveAssistant").then((m) => ({ default: m.LiveAssistant })),
+);
 
 export const Route = createFileRoute("/voice")({
   head: () => ({
@@ -29,7 +34,9 @@ function VoicePage() {
     <Layout>
       <RequireAuth>
         <h1 className="sr-only">Live Voice Assistant</h1>
-        <LiveAssistant withCamera={false} />
+        <LazyPanel>
+          <LiveAssistant withCamera={false} />
+        </LazyPanel>
       </RequireAuth>
     </Layout>
   );
