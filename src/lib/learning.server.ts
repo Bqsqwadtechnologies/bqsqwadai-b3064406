@@ -257,6 +257,8 @@ export type LearningSubscription = {
   expiresAt: string;
   minutesUsed: number;
   minutesResetAt: string;
+  /** Premium AI add-on tier stacked on top of the base plan. */
+  premiumTier: string;
 };
 
 export async function getLearningSubscription(uid: string): Promise<LearningSubscription> {
@@ -271,7 +273,7 @@ export async function getLearningSubscription(uid: string): Promise<LearningSubs
     minutesUsed: 0,
     minutesResetAt: new Date().toISOString(),
   };
-  if (!doc) return free;
+  if (!doc) return { ...free, premiumTier: "standard" };
   const expiresAt = String(doc.expiresAt ?? "");
   const expired = expiresAt ? Date.parse(expiresAt) < Date.now() : true;
   const status = (String(doc.status ?? "free") as LearningSubscription["status"]) ?? "free";
@@ -284,6 +286,7 @@ export async function getLearningSubscription(uid: string): Promise<LearningSubs
     expiresAt,
     minutesUsed: Number(doc.minutesUsed) || 0,
     minutesResetAt: String(doc.minutesResetAt ?? new Date().toISOString()),
+    premiumTier: String(doc.premiumTier ?? "standard"),
   };
 }
 
@@ -1213,7 +1216,7 @@ export async function hasCapability(
   const cap = capConfig[capability];
   if (!cap || !cap.enabled) return false;
   if (sub.status !== "active") return false;
-  const tier = premiumTierById((sub as { premiumTier?: string }).premiumTier);
+  const tier = premiumTierById(sub.premiumTier);
   if (!tier.capabilities.includes(capability)) return false;
   const order: PremiumTierId[] = ["standard", "plus", "premium", "elite"];
   return order.indexOf(tier.id) >= order.indexOf(cap.minTier);
@@ -1261,7 +1264,7 @@ export async function quoteLearningChange(input: {
   }
 
   const currentPlan = plans.find((p) => p.id === current.planId) ?? plans[0]!;
-  const currentTier = tiers.find((t) => t.id === (current as { premiumTier?: string }).premiumTier) ?? tiers[0]!;
+  const currentTier = tiers.find((t) => t.id === current.premiumTier) ?? tiers[0]!;
   const cycleDays = LEARNING_PERIOD_DAYS[current.period];
   const remainingDays = Math.max(
     0,
