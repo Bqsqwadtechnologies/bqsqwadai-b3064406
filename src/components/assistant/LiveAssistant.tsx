@@ -331,6 +331,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   useEffect(() => {
     if (!withCamera || !active) return;
     const interval = window.setInterval(() => {
+      // Stop charging immediately whenever AI processing is paused.
+      if (aiPausedRef.current) return;
       unbilledRef.current += 1;
       setElapsed((prev) => {
         const next = prev + 1;
@@ -465,6 +467,8 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const runTurn = useCallback(
     async (mode: Mode, spoken?: string) => {
       if (busyRef.current) return;
+      if (aiPausedRef.current) return;
+      if (Date.now() < backoffUntilRef.current) return;
       const text = (spoken ?? question).trim();
       if (mode === "ask" && !text) return;
       const current = getFirebaseAuth().currentUser;
@@ -512,6 +516,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           });
           reply = result.text;
         }
+        failStreakRef.current = 0;
         setAnswer(reply);
         historyRef.current = [
           ...historyRef.current,
@@ -529,7 +534,15 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           speechEndedAtRef.current = Date.now();
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "The assistant failed. Try again.");
+        const message = error instanceof Error ? error.message : "The assistant failed. Try again.";
+        failStreakRef.current += 1;
+        if (failStreakRef.current >= 2) {
+          const delay = BACKOFF_MS[Math.min(failStreakRef.current - 2, BACKOFF_MS.length - 1)]!;
+          backoffUntilRef.current = Date.now() + delay;
+          setNotice(`Connection is unstable — pausing camera analysis briefly (${Math.round(delay / 1000)}s).`);
+          window.setTimeout(() => setNotice((n) => (n === null ? n : null)), delay);
+        }
+        toast.error(message);
       } finally {
         busyRef.current = false;
         gateRef.current = false;

@@ -9,6 +9,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Briefcase, Check, GraduationCap, Loader2, ShieldCheck } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { CurrencySelect } from "@/components/credits/CurrencySelect";
 import { convertMoney, formatMoney, isCurrency } from "@/lib/currency";
@@ -66,6 +74,7 @@ function SubscribePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [currency, setCurrency] = useState<string>("");
+  const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,6 +132,19 @@ function SubscribePage() {
       }
     })();
   }, [authLoading, user, navigate]);
+
+  const onSubscribeClick = (plan: Plan) => {
+    if (!user) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    const already = (data?.subscriptions ?? []).some((s) => s.module === plan.module);
+    if (already) {
+      void checkout(plan, false);
+      return;
+    }
+    setConfirmPlan(plan);
+  };
 
   const checkout = async (plan: Plan, trial: boolean) => {
     if (!user) {
@@ -290,35 +312,24 @@ function SubscribePage() {
                       ))}
                     </ul>
                     <div className="mt-5 space-y-2">
+                      <div className="flex justify-center">
+                        <Badge variant="secondary" className="gap-1 text-[10px]">
+                          <ShieldCheck className="size-3" /> {data?.trialDays ?? 3}-Day Free Trial
+                        </Badge>
+                      </div>
                       <Button
                         variant="hero"
                         size="sm"
                         className="w-full"
-                        onClick={() => void checkout(plan, true)}
+                        disabled={busy !== null}
+                        onClick={() => onSubscribeClick(plan)}
                       >
-                        {busy === `${plan.module}:${plan.id}:t` ? (
+                        {busy === `${plan.module}:${plan.id}:t` || busy === `${plan.module}:${plan.id}:p` ? (
                           <Loader2 className="size-4 animate-spin" />
                         ) : (
-                          `Start ${data?.trialDays ?? 3}-day free trial`
+                          "Subscribe"
                         )}
                       </Button>
-                      <Button
-                        variant="silver"
-                        size="sm"
-                        className="w-full"
-                        onClick={() => void checkout(plan, false)}
-                      >
-                        {busy === `${plan.module}:${plan.id}:p` ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          "Subscribe now"
-                        )}
-                      </Button>
-                      <p className="text-[11px] leading-snug text-muted-foreground">
-                        Free trial: no charge today. A payment method is required so your plan can
-                        renew automatically — cancel or switch auto-renewal off before the trial ends
-                        and you pay nothing.
-                      </p>
                     </div>
                   </div>
                 );
@@ -345,6 +356,46 @@ function SubscribePage() {
           </p>
         </Section>
       )}
+
+      <Dialog open={confirmPlan !== null} onOpenChange={(open) => !open && setConfirmPlan(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Start your {data?.trialDays ?? 3}-day free trial</DialogTitle>
+            <DialogDescription asChild>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-left text-sm text-muted-foreground">
+                <li>Free for {data?.trialDays ?? 3} days — nothing is charged today.</li>
+                <li>Your card is verified and saved securely with our payment provider.</li>
+                <li>
+                  Billing starts automatically when the trial ends, at {confirmPlan?.name ?? "the plan"}
+                  &apos;s price, unless you cancel first.
+                </li>
+                <li>
+                  Cancel or turn off auto-renewal any time before the trial ends in Settings →
+                  Payment &amp; Subscription.
+                </li>
+              </ul>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setConfirmPlan(null)} disabled={busy !== null}>
+              Cancel
+            </Button>
+            <Button
+              variant="hero"
+              size="sm"
+              disabled={busy !== null}
+              onClick={() => {
+                const plan = confirmPlan;
+                setConfirmPlan(null);
+                if (plan) void checkout(plan, true);
+              }}
+            >
+              {busy?.endsWith(":t") ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              Agree &amp; start free trial
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

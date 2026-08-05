@@ -487,7 +487,10 @@ export async function readVideoJob(
 /* Music                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export async function composeMusic(prompt: string): Promise<{ spec: MusicSpec; bytes: Uint8Array }> {
+export async function composeMusic(
+  prompt: string,
+  seconds = 45,
+): Promise<{ spec: MusicSpec; bytes: Uint8Array }> {
   const raw = await writeCopy(
     "You are a composer. Reply with ONLY minified JSON, no prose and no code fences. Shape: " +
       '{"title":string,"tempo":number,"mood":string,"chords":string[],"melody":[{"note":"A4","beats":1}]}. ' +
@@ -509,7 +512,7 @@ export async function composeMusic(prompt: string): Promise<{ spec: MusicSpec; b
         .map((n) => ({ note: String(n?.note ?? "A4"), beats: Number(n?.beats ?? 1) || 1 }))
     : [];
   if (!spec.title) spec.title = "AI track";
-  return { spec, bytes: renderMusic(spec) };
+  return { spec, bytes: renderMusic(spec, Math.min(180, Math.max(5, Math.round(seconds)))) };
 }
 
 /* -------------------------------------------------------------------------- */
