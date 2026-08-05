@@ -19,8 +19,10 @@ export function LogoMark({
     <img
       src={logo}
       alt="BQ Sqwad AI logo"
-      width={816}
-      height={816}
+      width={384}
+      height={384}
+      decoding="async"
+      fetchPriority={size === "lg" ? "high" : "low"}
       className={cn("glow-logo object-contain", sizes[size], className)}
     />
   );

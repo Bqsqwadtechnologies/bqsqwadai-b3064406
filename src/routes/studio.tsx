@@ -1,8 +1,13 @@
+import { lazy } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { RequireAuth } from "@/components/RequireAuth";
-import { StudioWorkbench } from "@/components/studio/StudioWorkbench";
+import { LazyPanel } from "@/components/LazyPanel";
+
+const StudioWorkbench = lazy(() =>
+  import("@/components/studio/StudioWorkbench").then((m) => ({ default: m.StudioWorkbench })),
+);
 
 export const Route = createFileRoute("/studio")({
   head: () => ({
@@ -37,7 +42,9 @@ function StudioPage() {
             description="Images, short videos, original music, PDFs, resumes and Word files — generated securely on our servers and saved to your history."
           />
         </Section>
-        <StudioWorkbench />
+        <LazyPanel>
+          <StudioWorkbench />
+        </LazyPanel>
       </RequireAuth>
     </Layout>
   );

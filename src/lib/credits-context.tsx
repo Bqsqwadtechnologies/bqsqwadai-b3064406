@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -31,6 +32,9 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<string | undefined>(undefined);
+  // Share one in-flight balance request between every caller so a page with
+  // several credit-aware widgets never fires the same request twice.
+  const inFlight = useRef<Promise<void> | null>(null);
 
   const refresh = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -38,16 +42,22 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       setTotal(null);
       return;
     }
+    if (inFlight.current) return inFlight.current;
     setLoading(true);
-    try {
-      const idToken = await current.getIdToken();
-      const balance = await getMyBalance({ data: { idToken } });
-      setTotal(balance.total);
-    } catch {
-      /* non-fatal — the store page still shows the real balance */
-    } finally {
-      setLoading(false);
-    }
+    const run = (async () => {
+      try {
+        const idToken = await current.getIdToken();
+        const balance = await getMyBalance({ data: { idToken } });
+        setTotal(balance.total);
+      } catch {
+        /* non-fatal — the store page still shows the real balance */
+      } finally {
+        setLoading(false);
+        inFlight.current = null;
+      }
+    })();
+    inFlight.current = run;
+    return run;
   }, []);
 
   useEffect(() => {
