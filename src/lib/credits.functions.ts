@@ -115,7 +115,7 @@ export const consumeDailyAllowance = createServerFn({ method: "POST" })
 
 const sessionStart = z.object({
   idToken: z.string().min(20),
-  quality: z.enum(["standard", "hd", "ultra"]).default("standard"),
+  quality: z.enum(["standard", "hd", "2k", "4k"]).default("standard"),
 });
 
 export const startLiveCameraSession = createServerFn({ method: "POST" })
@@ -123,12 +123,12 @@ export const startLiveCameraSession = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
+    const { cameraRate } = await import("./quality-pricing");
     const pricing = await credits.getPricing();
     if (!pricing.camera.enabled) throw new Error("Live Camera is temporarily disabled.");
 
     const balance = await credits.getBalance(user.uid);
-    const perSecond =
-      pricing.camera.creditsPerSecond * (pricing.camera.qualityMultipliers[data.quality] ?? 1);
+    const perSecond = cameraRate(pricing.quality, data.quality);
     if (balance.total < Math.ceil(perSecond)) {
       throw new Error("You need credits to start Live Camera. Visit the Credit Store to top up.");
     }
@@ -146,7 +146,7 @@ const sessionTick = z.object({
   idToken: z.string().min(20),
   sessionId: z.string().trim().min(4).max(80),
   seconds: z.number().int().min(1).max(120),
-  quality: z.enum(["standard", "hd", "ultra"]).default("standard"),
+  quality: z.enum(["standard", "hd", "2k", "4k"]).default("standard"),
   end: z.boolean().default(false),
 });
 
@@ -160,10 +160,10 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
+    const { cameraRate, timedCost } = await import("./quality-pricing");
     const pricing = await credits.getPricing();
-    const perSecond =
-      pricing.camera.creditsPerSecond * (pricing.camera.qualityMultipliers[data.quality] ?? 1);
-    const cost = Math.ceil(perSecond * data.seconds);
+    const perSecond = cameraRate(pricing.quality, data.quality);
+    const cost = timedCost(perSecond, data.seconds);
 
     const current = await credits.getBalance(user.uid);
     const charge = Math.min(cost, current.total);
@@ -173,7 +173,7 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
         uid: user.uid,
         feature: "live-camera",
         credits: charge,
-        note: `Live Camera ${data.seconds}s @ ${perSecond}/s`,
+        note: `Live Camera ${data.seconds}s @ ${perSecond}/s (${data.quality})`,
       });
     }
 

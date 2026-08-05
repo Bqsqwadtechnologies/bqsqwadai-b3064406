@@ -751,17 +751,46 @@ export function ChatWindow() {
                 >
                   <Paperclip className="size-4" />
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={dictating ? "Stop dictation" : "Dictate your message"}
-                  title={dictating ? "Stop dictation" : "Speak to fill the message box"}
-                  onClick={startDictation}
-                  className={dictating ? "text-neon" : undefined}
-                >
-                  {dictating ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-                </Button>
+                {dictation.state === "idle" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Dictate your message"
+                    title="Speak to fill the message box"
+                    onClick={() => void dictation.start()}
+                  >
+                    <Mic className="size-4" />
+                  </Button>
+                ) : dictation.state === "recording" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Stop dictation"
+                    title="Stop recording"
+                    onClick={dictation.stop}
+                    className="text-neon"
+                  >
+                    <MicOff className="size-4" />
+                  </Button>
+                ) : (
+                  <Button type="button" variant="ghost" size="sm" disabled className="text-neon">
+                    {dictation.state === "transcribing" ? (
+                      <Mic className="size-4 animate-pulse" />
+                    ) : (
+                      <MicOff className="size-4" />
+                    )}
+                  </Button>
+                )}
+                <DictationBar
+                  state={dictation.state}
+                  level={dictation.level}
+                  seconds={dictation.seconds}
+                  language={dictation.language}
+                  onLanguageChange={dictation.setLanguage}
+                  onStop={dictation.stop}
+                />
                 <Button
                   type="button"
                   variant="ghost"

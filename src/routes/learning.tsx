@@ -14,11 +14,13 @@ import {
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { startPremiumCheckout } from "@/lib/billing.functions";
 import {
   createLesson,
   deleteLearnerProfile,
@@ -154,30 +156,7 @@ function LearningPage() {
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {(home?.plans ?? []).map((plan) => (
-            <div
-              key={plan.id}
-              className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}
-            >
-              <h3 className="font-display text-lg font-bold">{plan.name}</h3>
-              <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
-              <p className="mt-4 font-display text-2xl font-bold">{money(plan.price[period])}</p>
-              <p className="text-xs text-muted-foreground">
-                {plan.price[period] === 0 ? "no card needed" : `per ${period.replace("ly", "")}`}
-              </p>
-              <ul className="mt-4 flex-1 space-y-2 text-xs">
-                {plan.features.map((f) => (
-                  <li key={f} className="flex gap-2">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button asChild variant={plan.highlight ? "hero" : "silver"} size="sm" className="mt-4">
-                <Link to="/subscribe">
-                  {plan.price[period] === 0 ? "Start free" : `Choose ${plan.name}`}
-                </Link>
-              </Button>
-            </div>
+            <PlanCard key={plan.id} plan={plan} period={period} />
           ))}
         </div>
       </Section>
