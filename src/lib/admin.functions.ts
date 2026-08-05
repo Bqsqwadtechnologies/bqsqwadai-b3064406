@@ -26,7 +26,20 @@ const announcementAction = z.object({
 async function requireAdmin(idToken: string) {
   const admin = await import("./firebase-admin.server");
   const user = await admin.verifyIdToken(idToken);
-  if (!user.isAdmin) throw new Error("Forbidden: administrator access required");
+  const { enforceRateLimit } = await import("./guard.server");
+  // Bound admin-endpoint traffic per caller regardless of outcome — a stolen
+  // or expired token cannot be used to brute-force / hammer these routes.
+  await enforceRateLimit("admin-fn", user.uid, 120, 60_000);
+  if (!user.isAdmin) {
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: user.uid,
+      actorEmail: user.email,
+      action: "admin.access_denied",
+      target: "admin.functions",
+    });
+    throw new Error("Forbidden: administrator access required");
+  }
   return { admin, user };
 }
 
@@ -127,6 +140,14 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
       action: data.action,
       amount: data.amount ?? 0,
       createdAt: new Date(),
+    });
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: user.uid,
+      actorEmail: user.email,
+      action: `admin.user.${data.action}`,
+      target: `users/${data.uid}`,
+      amount: data.amount ?? 0,
     });
     return { ok: true };
   });

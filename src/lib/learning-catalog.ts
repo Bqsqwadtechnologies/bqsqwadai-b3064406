@@ -349,3 +349,167 @@ export function badgesFor(lessons: number) {
 
 /** Lessons needed to complete a course and earn a certificate. */
 export const CERTIFICATE_LESSONS = 20;
+
+/* ------------------------- Premium capabilities ---------------------------- */
+
+export type CapabilityId =
+  | "camera_tutor"
+  | "voice_tutor"
+  | "advanced_models"
+  | "ai_studio"
+  | "deep_research"
+  | "realtime_demo";
+
+export type Capability = {
+  id: CapabilityId;
+  name: string;
+  description: string;
+  /** Only ever offered in BQ Sqwad Learning (Education), never Business. */
+  educationOnly?: boolean;
+};
+
+export const LEARNING_CAPABILITIES: Capability[] = [
+  {
+    id: "voice_tutor",
+    name: "Premium Voice Tutor",
+    description: "Natural, low-latency AI voice tutoring sessions.",
+  },
+  {
+    id: "camera_tutor",
+    name: "AI Live Camera Tutor",
+    description: "Point a camera at a page or board and get live help.",
+  },
+  {
+    id: "advanced_models",
+    name: "Advanced AI Models",
+    description: "Higher-reasoning AI models for harder subjects and exam prep.",
+  },
+  {
+    id: "ai_studio",
+    name: "AI Studio",
+    description: "Build interactive study projects and simulations.",
+    educationOnly: true,
+  },
+  {
+    id: "deep_research",
+    name: "Deep Research",
+    description: "A multi-step research assistant for projects and essays.",
+  },
+  {
+    id: "realtime_demo",
+    name: "Real-time AI Demonstrations",
+    description: "Live worked demonstrations of experiments and processes.",
+  },
+];
+
+export function capabilityById(id: string | null | undefined): Capability | undefined {
+  return LEARNING_CAPABILITIES.find((c) => c.id === id);
+}
+
+export type PremiumTierId = "standard" | "plus" | "premium" | "elite";
+
+export type PremiumTier = {
+  id: PremiumTierId;
+  name: string;
+  tagline: string;
+  /** Add-on USD price per period, on top of the base learning plan. */
+  priceAddOn: Record<LearningPeriod, number>;
+  capabilities: CapabilityId[];
+};
+
+/**
+ * Premium add-on tiers. Each is strictly cumulative and cheaper than the
+ * comparable Business add-on spend, since Learning targets individual
+ * families rather than companies.
+ */
+export const PREMIUM_TIERS: PremiumTier[] = [
+  {
+    id: "standard",
+    name: "Standard",
+    tagline: "Included with your plan.",
+    priceAddOn: { monthly: 0, termly: 0, yearly: 0 },
+    capabilities: [],
+  },
+  {
+    id: "plus",
+    name: "Plus",
+    tagline: "Faster models and a premium voice tutor.",
+    priceAddOn: { monthly: 3.99, termly: 12.99, yearly: 34.99 },
+    capabilities: ["voice_tutor", "advanced_models"],
+  },
+  {
+    id: "premium",
+    name: "Premium",
+    tagline: "Live camera tutoring and real-time demonstrations.",
+    priceAddOn: { monthly: 7.99, termly: 24.99, yearly: 69.99 },
+    capabilities: ["voice_tutor", "advanced_models", "camera_tutor", "realtime_demo"],
+  },
+  {
+    id: "elite",
+    name: "Elite",
+    tagline: "Deep research and AI Studio for advanced learners.",
+    priceAddOn: { monthly: 14.99, termly: 44.99, yearly: 129.99 },
+    capabilities: [
+      "voice_tutor",
+      "advanced_models",
+      "camera_tutor",
+      "realtime_demo",
+      "deep_research",
+      "ai_studio",
+    ],
+  },
+];
+
+export function premiumTierById(id: string | null | undefined): PremiumTier {
+  return PREMIUM_TIERS.find((t) => t.id === id) ?? PREMIUM_TIERS[0]!;
+}
+
+export function tierHasCapability(tierId: string | null | undefined, cap: CapabilityId): boolean {
+  return premiumTierById(tierId).capabilities.includes(cap);
+}
+
+/* ------------------------------ Examinations -------------------------------- */
+
+export type Exam = {
+  id: string;
+  name: string;
+  curriculumId: string;
+  description: string;
+  /** USD price per period; 0 means "not offered on that period". */
+  price: Record<LearningPeriod, number>;
+};
+
+export const EXAMS: Exam[] = [
+  {
+    id: "waec-prep",
+    name: "WAEC / NECO Exam Prep",
+    curriculumId: "waec",
+    description: "Timed past papers, instant marking and weak-topic drills.",
+    price: { monthly: 6.99, termly: 19.99, yearly: 0 },
+  },
+  {
+    id: "gcse-prep",
+    name: "GCSE Exam Prep",
+    curriculumId: "uk",
+    description: "GCSE-aligned past papers and revision plans.",
+    price: { monthly: 6.99, termly: 19.99, yearly: 0 },
+  },
+  {
+    id: "sat-prep",
+    name: "SAT / ACT Exam Prep",
+    curriculumId: "us",
+    description: "Full-length timed practice tests with score tracking.",
+    price: { monthly: 7.99, termly: 22.99, yearly: 0 },
+  },
+  {
+    id: "igcse-alevel-prep",
+    name: "IGCSE / A Level Exam Prep",
+    curriculumId: "cambridge",
+    description: "Cambridge-aligned past papers and mark schemes.",
+    price: { monthly: 7.99, termly: 22.99, yearly: 0 },
+  },
+];
+
+export function examById(id: string | null | undefined): Exam | undefined {
+  return EXAMS.find((e) => e.id === id);
+}

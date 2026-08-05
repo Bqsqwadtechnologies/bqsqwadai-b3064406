@@ -25,6 +25,8 @@ export const getCreditState = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
+    // Idempotent — grants the universal 20-credit welcome bonus exactly once.
+    await credits.ensureSignupBonus(user.uid);
     const [pricing, balance, daily, transactions, purchases] = await Promise.all([
       credits.getPricing(),
       credits.getBalance(user.uid),
@@ -39,8 +41,10 @@ export const getMyBalance = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenOnly.parse(data))
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
-    const { getBalance } = await import("./credits.server");
-    return getBalance(user.uid);
+    const credits = await import("./credits.server");
+    // Idempotent — grants the universal 20-credit welcome bonus exactly once.
+    await credits.ensureSignupBonus(user.uid);
+    return credits.getBalance(user.uid);
   });
 
 /* -------------------------------------------------------------------------- */
@@ -105,6 +109,8 @@ export const consumeDailyAllowance = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => dailyInput.parse(data))
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
+    const { enforceRateLimit } = await import("./guard.server");
+    await enforceRateLimit("daily-allowance", user.uid, 60, 60_000);
     const { consumeDaily } = await import("./credits.server");
     return consumeDaily(user.uid, data.kind);
   });
@@ -122,6 +128,8 @@ export const startLiveCameraSession = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => sessionStart.parse(data))
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
+    const { enforceRateLimit } = await import("./guard.server");
+    await enforceRateLimit("camera-session-start", user.uid, 20, 60_000);
     const credits = await import("./credits.server");
     const { cameraRate } = await import("./quality-pricing");
     const pricing = await credits.getPricing();
@@ -159,6 +167,8 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => sessionTick.parse(data))
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
+    const { enforceRateLimit } = await import("./guard.server");
+    await enforceRateLimit("camera-session-tick", user.uid, 120, 60_000);
     const credits = await import("./credits.server");
     const { cameraRate, timedCost } = await import("./quality-pricing");
     const pricing = await credits.getPricing();
@@ -215,6 +225,8 @@ export const createPurchaseIntent = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => purchaseInput.parse(data))
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
+    const { enforceRateLimit } = await import("./guard.server");
+    await enforceRateLimit("purchase-intent", user.uid, 10, 60_000);
     const credits = await import("./credits.server");
     const pricing = await credits.getPricing();
 

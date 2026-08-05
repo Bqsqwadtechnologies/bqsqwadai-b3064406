@@ -283,6 +283,172 @@ export const startBusinessCheckout = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Starts checkout for the custom Business Enterprise plan. The client sends a
+ * configuration (assistants, team, messages, storage, feature toggles); the
+ * server clamps it and RECOMPUTES the authoritative price from
+ * `enterprise-plan.ts` — the client never gets to name its own price. The
+ * configuration is persisted immediately so entitlements can derive from it
+ * once the subscription becomes active; the trial/payment machinery below is
+ * the same one used for every other Business tier.
+ */
+const enterpriseFeatureSchema = z.record(z.string(), z.boolean()).default({});
+
+export const startEnterpriseCheckout = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        cycle: z.enum(["monthly", "yearly"]),
+        currency: z.string().trim().length(3).optional(),
+        origin: z.string().trim().url().max(300),
+        companyName: z.string().trim().max(120).optional(),
+        autoRenew: z.boolean().optional(),
+        trial: z.boolean().optional().default(false),
+        config: z.object({
+          assistants: z.number().finite(),
+          teamMembers: z.number().finite(),
+          messages: z.number().finite(),
+          storageGb: z.number().finite(),
+          features: enterpriseFeatureSchema,
+        }),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const business = await import("./business.server");
+    const enterprisePlan = await import("./enterprise-plan");
+    const credits = await import("./credits.server");
+    const paystack = await import("./paystack.server");
+    const billing = await import("./billing.server");
+
+    const origin = safeOrigin(data.origin);
+    if (!origin) throw new Error("Invalid return address.");
+
+    // Never trust a client-sent price: clamp the config and recompute here.
+    const config = enterprisePlan.clampEnterpriseConfig(data.config);
+    const quote = enterprisePlan.computeEnterpriseQuote(config, data.cycle);
+    const amount = quote.total;
+    if (!(amount > 0)) throw new Error("Invalid enterprise configuration.");
+
+    const pricing = await business.getBusinessPricing();
+    const tierId = "business_enterprise";
+    const tierName = "Business Enterprise (Custom)";
+
+    // Persist the chosen configuration now — entitlements derive from it once
+    // the subscription is active.
+    await business.saveEnterpriseConfig(user.uid, config);
+
+    if (data.trial) {
+      const existing = await business.getSubscription(user.uid);
+      if (existing?.trialUsed) throw new Error("Your free trial has already been used.");
+      const access = await business.getAccess(user.uid);
+      if (access.active) throw new Error("You already have an active Business Plan.");
+
+      const reference = `BE${Date.now().toString(36).toUpperCase()}${Math.random()
+        .toString(36)
+        .slice(2, 8)
+        .toUpperCase()}`;
+      const settlement = paystack.settlementAmount(
+        billing.VERIFICATION_AMOUNT,
+        pricing.currency,
+        data.currency ?? (await detectBusinessCurrency()),
+      );
+      const settledPlan = paystack.settlementAmount(
+        amount,
+        pricing.currency,
+        data.currency ?? (await detectBusinessCurrency()),
+      );
+
+      await billing.saveIntent({
+        reference,
+        uid: user.uid,
+        email: user.email ?? "",
+        module: "business",
+        planId: tierId,
+        planName: tierName,
+        cycle: data.cycle,
+        planAmount: settledPlan.amount,
+        chargeAmount: settlement.amount,
+        currency: settlement.currency,
+        trial: true,
+        status: "pending",
+      });
+
+      const init = await paystack.initializeTransaction({
+        email: user.email ?? `${user.uid}@bqsqwad.ai`,
+        amount: settlement.amount,
+        currency: settlement.currency,
+        reference,
+        callbackUrl: `${origin}/business?reference=${reference}`,
+        metadata: { uid: user.uid, planId: tierId, kind: "business_trial", cycle: data.cycle },
+      });
+
+      return {
+        checkoutUrl: init.authorization_url,
+        reference,
+        receiptNo: reference,
+        amount: settlement.amount,
+        currency: settlement.currency,
+        planName: tierName,
+        quote,
+      };
+    }
+
+    const reference = `BE${Date.now().toString(36).toUpperCase()}${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`;
+    const receiptNo = `BQE-${Date.now().toString(36).toUpperCase()}`;
+
+    const settlement = paystack.settlementAmount(
+      amount,
+      pricing.currency,
+      data.currency ?? (await detectBusinessCurrency()),
+    );
+
+    await credits.recordPurchase(
+      {
+        uid: user.uid,
+        email: user.email ?? "",
+        kind: "business",
+        planId: tierId,
+        planName: `${tierName} — ${data.cycle}`,
+        credits: 0,
+        amount: settlement.amount,
+        currency: settlement.currency,
+        status: "pending",
+        provider: "paystack",
+        receiptNo,
+        reference,
+        autoRenew: data.autoRenew !== false,
+        businessCycle: data.cycle,
+        ...(data.companyName ? { companyName: data.companyName } : {}),
+      },
+      reference,
+    );
+
+    const init = await paystack.initializeTransaction({
+      email: user.email ?? `${user.uid}@bqsqwad.ai`,
+      amount: settlement.amount,
+      currency: settlement.currency,
+      reference,
+      callbackUrl: `${origin}/business?reference=${reference}`,
+      metadata: { uid: user.uid, planId: tierId, kind: "business", cycle: data.cycle, receiptNo },
+    });
+
+    return {
+      checkoutUrl: init.authorization_url,
+      reference,
+      receiptNo,
+      amount: settlement.amount,
+      currency: settlement.currency,
+      planName: tierName,
+      quote,
+    };
+  });
+
 /** Verifies a Business Plan payment with Paystack and activates access once. */
 export const confirmBusinessPayment = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
