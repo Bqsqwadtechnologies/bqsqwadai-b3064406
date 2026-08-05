@@ -50,10 +50,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ModuleTiles } from "@/components/chat/ModuleTiles";
+import { DictationBar } from "@/components/chat/DictationBar";
+import { useDictation } from "@/hooks/use-dictation";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { createRecognition, speechSupported } from "@/lib/speech";
 import {
   deleteMyChat,
   getMyChat,
