@@ -31,6 +31,7 @@ export const Route = createFileRoute("/")({
         content: "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
       },
     ],
+    links: [{ rel: "preload", as: "image", href: heroBg, fetchpriority: "high" }],
   }),
   component: Home,
 });
@@ -45,6 +46,8 @@ function Home() {
           aria-hidden="true"
           width={1920}
           height={1088}
+          decoding="async"
+          fetchPriority="high"
           className="absolute inset-0 size-full object-cover opacity-40"
         />
         <div className="absolute inset-0 bg-[linear-gradient(to_bottom,color-mix(in_oklab,var(--background)_55%,transparent),var(--background))]" />
