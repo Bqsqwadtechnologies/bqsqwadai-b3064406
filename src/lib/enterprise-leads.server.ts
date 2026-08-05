@@ -48,10 +48,7 @@ async function notifyEnterpriseTeam(lead: EnterpriseLead, id: string): Promise<b
     ["Expected AI users", lead.expectedAiUsers],
   ];
   const rowsHtml = rows
-    .map(
-      ([label, value]) =>
-        `<p style="margin:0 0 8px"><strong>${label}:</strong> ${value}</p>`,
-    )
+    .map(([label, value]) => `<p style="margin:0 0 8px"><strong>${label}:</strong> ${value}</p>`)
     .join("");
 
   try {

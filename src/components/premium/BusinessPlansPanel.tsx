@@ -41,8 +41,8 @@ export function BusinessPlansPanel({
             {active ? <Badge variant="secondary">Active</Badge> : null}
           </h3>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            AI assistants trained on your company knowledge and deployed to your website,
-            WhatsApp, Instagram, Messenger and Telegram.
+            AI assistants trained on your company knowledge and deployed to your website, WhatsApp,
+            Instagram, Messenger and Telegram.
           </p>
         </div>
         <CycleTabs cycles={CYCLES} value={cycle} onChange={setCycle} />

@@ -27,7 +27,9 @@ export function CycleTabs({
           type="button"
           onClick={() => onChange(c)}
           className={`rounded-lg px-3 py-1.5 text-xs transition-colors duration-150 ${
-            value === c ? "bg-neon/20 text-foreground" : "text-muted-foreground hover:text-foreground"
+            value === c
+              ? "bg-neon/20 text-foreground"
+              : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {CYCLE_LABEL[c]}

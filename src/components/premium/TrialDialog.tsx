@@ -40,8 +40,8 @@ export function TrialDialog({
                 &apos;s price, unless you cancel first.
               </li>
               <li>
-                Cancel or turn off auto-renewal any time before the trial ends in Settings →
-                Payment &amp; Subscription.
+                Cancel or turn off auto-renewal any time before the trial ends in Settings → Payment
+                &amp; Subscription.
               </li>
             </ul>
           </DialogDescription>

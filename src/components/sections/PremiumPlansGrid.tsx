@@ -12,7 +12,7 @@ import { ModuleSelector } from "@/components/premium/ModuleSelector";
 import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
 import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
 import { TrialDialog } from "@/components/premium/TrialDialog";
-import { usePremiumCatalog, type Cycle, type ModuleId } from "@/components/premium/usePremiumCatalog";
+import { usePremiumCatalog, type ModuleId } from "@/components/premium/usePremiumCatalog";
 
 export function PremiumPlansGrid() {
   const {
@@ -22,6 +22,7 @@ export function PremiumPlansGrid() {
     currency,
     setCurrency,
     confirmPlan,
+    confirmCycle,
     setConfirmPlan,
     checkout,
     onSubscribeClick,
@@ -40,7 +41,6 @@ export function PremiumPlansGrid() {
 
   const rates = data?.rates ?? {};
   const trialDays = data?.trialDays ?? 3;
-  const [lastCycle, setLastCycle] = null as unknown as [Cycle | null, never];
 
   return (
     <div className="space-y-8">
@@ -87,7 +87,7 @@ export function PremiumPlansGrid() {
         onConfirm={() => {
           const plan = confirmPlan;
           setConfirmPlan(null);
-          if (plan) void checkout(plan, "monthly", true);
+          if (plan) void checkout(plan, confirmCycle, true);
         }}
       />
     </div>

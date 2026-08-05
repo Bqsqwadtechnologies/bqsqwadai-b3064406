@@ -56,8 +56,7 @@ export function PlanCard({
   const key = `${plan.module}:${plan.id}`;
   const savings = shownCycle === "yearly" ? yearlySavingsPct(plan) : null;
   const isBusy = busyKey === `${key}:t` || busyKey === `${key}:p`;
-  const ring =
-    accent === "gold" ? "ring-1 ring-yellow-400/40" : "ring-1 ring-neon/40";
+  const ring = accent === "gold" ? "ring-1 ring-yellow-400/40" : "ring-1 ring-neon/40";
 
   return (
     <article
