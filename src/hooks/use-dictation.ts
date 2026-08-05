@@ -25,7 +25,11 @@ export function floatTo16BitPCM(input: Float32Array): Int16Array {
   return output;
 }
 
-export function downsampleBuffer(buffer: Float32Array, inRate: number, outRate: number): Float32Array {
+export function downsampleBuffer(
+  buffer: Float32Array,
+  inRate: number,
+  outRate: number,
+): Float32Array {
   if (outRate === inRate) return buffer;
   const ratio = inRate / outRate;
   const newLength = Math.round(buffer.length / ratio);

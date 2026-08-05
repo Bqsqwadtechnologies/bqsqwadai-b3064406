@@ -259,7 +259,7 @@ export const LEARNING_PLANS: LearningPlan[] = [
     id: "school",
     name: "School & Tutor",
     tagline: "Classrooms, teachers and reporting.",
-    price: { monthly: 199.99, termly: 649.99, yearly: 1799.99 },
+    price: { monthly: 179.99, termly: 599.99, yearly: 1799.99 },
     seats: 60,
     lessonsPerDay: -1,
     liveTeacherMinutes: 3000,

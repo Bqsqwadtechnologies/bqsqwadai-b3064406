@@ -73,6 +73,14 @@ export async function savePaymentMethod(
     reusable: true,
     addedAt: new Date().toISOString(),
   });
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: uid,
+    actorEmail: input.email,
+    action: "billing.payment_method.save",
+    target: `paymentMethods/${uid}`,
+    metadata: { brand: input.brand ?? "card", last4: input.last4 ?? "••••" },
+  });
 }
 
 export async function getPaymentMethod(uid: string): Promise<StoredPaymentMethod | null> {
@@ -98,6 +106,12 @@ export async function removePaymentMethod(uid: string): Promise<void> {
     authorizationCode: "",
     reusable: false,
     removedAt: new Date().toISOString(),
+  });
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: uid,
+    action: "billing.payment_method.remove",
+    target: `paymentMethods/${uid}`,
   });
 }
 
@@ -336,6 +350,21 @@ export async function activateEducation(input: {
     paymentFailed: false,
     updatedAt: new Date(now).toISOString(),
   });
+
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: input.uid,
+    actorEmail: input.email,
+    action: currentEnd > now && !input.trial ? "billing.subscription.renewed" : "billing.subscription.activated",
+    target: `education:${input.planId}`,
+    amount: input.amount,
+    metadata: {
+      currency: input.currency,
+      cycle: input.cycle,
+      reference: input.reference,
+      trial: input.trial === true,
+    },
+  });
 }
 
 /** Fulfils a verified checkout: stores the card, then unlocks the module. */
@@ -429,6 +458,22 @@ export async function fulfilIntent(
     });
   }
   await setIntentStatus(intent.reference, "completed");
+
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: intent.uid,
+    actorEmail: intent.email,
+    action: "billing.intent.fulfilled",
+    target: `${intent.module}:${intent.planId}`,
+    amount: intent.trial ? TRIAL_CHARGE : intent.chargeAmount,
+    metadata: {
+      currency: intent.currency,
+      cycle: intent.cycle,
+      reference: intent.reference,
+      trial: intent.trial,
+      planAmount: intent.planAmount,
+    },
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -526,6 +571,13 @@ export async function setAutoRenew(
       updatedAt: new Date().toISOString(),
     });
   }
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: uid,
+    action: "billing.auto_renew.toggle",
+    target: `${module}`,
+    metadata: { enabled },
+  });
 }
 
 /** Cancels renewal; paid access continues until the current period ends. */
@@ -540,6 +592,12 @@ export async function cancelModule(uid: string, module: PremiumModule): Promise<
       updatedAt: new Date().toISOString(),
     });
   }
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: uid,
+    action: "billing.subscription.cancelled",
+    target: `${module}`,
+  });
 }
 
 /**
@@ -804,6 +862,15 @@ export async function runRenewals(limit = 200): Promise<{
         status: "paid",
       });
       charged += 1;
+      const { logAudit } = await import("./audit.server");
+      await logAudit({
+        actorUid: item.uid,
+        actorEmail: pm.email,
+        action: "billing.subscription.renewed",
+        target: `${item.module}:${sub.planId}`,
+        amount: settlement.amount,
+        metadata: { currency: settlement.currency, cycle: sub.cycle, reference },
+      });
     } catch {
       await recordReceipt({
         uid: item.uid,
@@ -824,6 +891,31 @@ export async function runRenewals(limit = 200): Promise<{
   return { charged, failed, skipped };
 }
 
+/**
+ * Records an audit entry for a checkout that failed verification, currency
+ * mismatch, or an amount mismatch. Called from the thin client-facing wrapper
+ * in billing.functions.ts so every rejected payment leaves a trail.
+ */
+export async function recordFailedPaymentAudit(input: {
+  uid: string;
+  email?: string;
+  reference: string;
+  reason: string;
+  module?: PremiumModule;
+  amount?: number;
+  currency?: string;
+}): Promise<void> {
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: input.uid,
+    actorEmail: input.email ?? null,
+    action: "billing.payment.failed",
+    target: input.module ? `${input.module}` : `reference:${input.reference}`,
+    amount: input.amount,
+    metadata: { reference: input.reference, reason: input.reason, currency: input.currency },
+  });
+}
+
 /** Premium access is revoked the moment a renewal charge fails. */
 export async function revokeForFailedPayment(uid: string, module: PremiumModule): Promise<void> {
   if (module === "business") {
@@ -841,4 +933,11 @@ export async function revokeForFailedPayment(uid: string, module: PremiumModule)
       updatedAt: new Date().toISOString(),
     });
   }
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: uid,
+    action: "billing.payment.failed",
+    target: `${module}`,
+    metadata: { reason: "renewal charge failed or no payment method" },
+  });
 }

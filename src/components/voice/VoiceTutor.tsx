@@ -62,7 +62,11 @@ export function VoiceTutor() {
   const utteranceStartRef = useRef(0);
   const rafRef = useRef<number | null>(null);
 
-  useEffect(() => setMicSupported(typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia), []);
+  useEffect(
+    () =>
+      setMicSupported(typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia),
+    [],
+  );
   useEffect(() => setVoiceId(applyVoicePreference()), []);
   useEffect(() => {
     statusRef.current = status;
@@ -132,7 +136,10 @@ export function VoiceTutor() {
       merged.set(c, offset);
       offset += c.length;
     }
-    const wav = encodeWav(floatTo16BitPCM(downsampleBuffer(merged, inRate, TARGET_SAMPLE_RATE)), TARGET_SAMPLE_RATE);
+    const wav = encodeWav(
+      floatTo16BitPCM(downsampleBuffer(merged, inRate, TARGET_SAMPLE_RATE)),
+      TARGET_SAMPLE_RATE,
+    );
     if (wav.size < MIN_WAV_BYTES) {
       setStatusBoth("listening");
       return;
@@ -182,7 +189,8 @@ export function VoiceTutor() {
         levelRef.current = 0;
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "The tutor could not respond. Try again.";
+      const message =
+        error instanceof Error ? error.message : "The tutor could not respond. Try again.";
       setErrorMsg(message);
       toast.error(message);
     } finally {
@@ -311,7 +319,13 @@ export function VoiceTutor() {
       <div className="flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-4 py-1.5 text-xs backdrop-blur-md">
         <span
           className={`size-2 rounded-full ${
-            !active ? "bg-muted-foreground" : status === "speaking" ? "bg-neon" : status === "thinking" ? "bg-amber-400" : "bg-emerald-400"
+            !active
+              ? "bg-muted-foreground"
+              : status === "speaking"
+                ? "bg-neon"
+                : status === "thinking"
+                  ? "bg-amber-400"
+                  : "bg-emerald-400"
           } ${active && status !== "idle" ? "animate-pulse" : ""}`}
         />
         {active ? STATUS_LABEL[status] : "Not started"}
@@ -346,7 +360,9 @@ export function VoiceTutor() {
             the tutor waits for you to finish before it replies, and you can talk over it anytime to
             interrupt.
             {!micSupported && (
-              <span className="mt-2 block text-amber-400">Microphone recording is not supported in this browser.</span>
+              <span className="mt-2 block text-amber-400">
+                Microphone recording is not supported in this browser.
+              </span>
             )}
           </p>
         )}
