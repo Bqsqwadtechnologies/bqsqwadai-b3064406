@@ -384,6 +384,36 @@ export function StudioWorkbench() {
                 </button>
               ))}
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="video-seconds">Length: {videoSeconds}s</Label>
+              <input
+                id="video-seconds"
+                type="range"
+                min={2}
+                max={videoMaxSeconds}
+                step={1}
+                value={videoSeconds}
+                onChange={(e) => setVideoSeconds(Number(e.target.value))}
+                className="w-full accent-[hsl(var(--neon,200_100%_60%))]"
+              />
+              <p className="text-sm">
+                Cost:{" "}
+                <span className="font-semibold text-neon">{videoCost} credits</span>{" "}
+                <span className="text-xs text-muted-foreground">
+                  ({videoSeconds}s × {videoRate} credits/second)
+                </span>
+                {creditTotal !== null && (
+                  <span
+                    className={`ml-2 text-xs ${
+                      creditTotal < videoCost ? "text-destructive" : "text-muted-foreground"
+                    }`}
+                  >
+                    Balance: {creditTotal}
+                    {creditTotal < videoCost ? " — insufficient credits" : ""}
+                  </span>
+                )}
+              </p>
+            </div>
             <p className="text-xs text-muted-foreground">
               Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.
             </p>
