@@ -70,10 +70,24 @@ export const getLearningHome = createServerFn({ method: "POST" })
       };
     }
 
-    const user = await guard.requireUser(data.idToken);
+    let user;
+    try {
+      user = await guard.requireUser(data.idToken);
+    } catch {
+      return {
+        ...catalogue,
+        entitlement: null,
+        learners: [] as import("./learning.server").Learner[],
+        progress: {} as ProgressMap,
+        lessonsToday: 0,
+      };
+    }
     const learning = await import("./learning.server");
     const [entitlement, learners, lessonsToday] = await Promise.all([
-      learning.getEntitlement(user.uid, user.isAdmin),
+      learning.getEntitlement(user.uid, user.isAdmin).catch((error) => {
+        console.error("getLearningHome: entitlement failed", error);
+        return null;
+      }),
       learning.listLearners(user.uid),
       learning.lessonsToday(user.uid),
     ]);
@@ -188,6 +202,8 @@ export const getLearnerLessons = createServerFn({ method: "POST" })
       learning.listCertificates(data.learnerId),
     ]);
     return { lessons, progress, certificates };
+    // Individual list helpers already catch and degrade to empty results, so
+    // this handler never throws once ownership is confirmed.
   });
 
 /** Mark a lesson done, update streaks/badges and issue certificates. */

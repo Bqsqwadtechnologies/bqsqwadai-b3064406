@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Coins, Loader2, Receipt, Save, Video, Camera, Tag, RefreshCw } from "lucide-react";
+import { Coins, Loader2, Receipt, Save, Video, Camera, Tag, RefreshCw, Music, ImageIcon, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,13 @@ import {
   type CreditPackage,
   type Promotion,
 } from "@/lib/pricing";
+import {
+  QUALITY_LEVELS,
+  QUALITY_LABEL,
+  DEFAULT_QUALITY_PRICING,
+  type QualityLevel,
+  type QualityPricing,
+} from "@/lib/quality-pricing";
 
 type State = Awaited<ReturnType<typeof getCreditAdminState>>;
 
@@ -200,6 +207,63 @@ export function AdminCredits() {
                 />
               </div>
             ))}
+          </div>
+        </div>
+      </Section>
+
+      {/* Quality-based pricing */}
+      <Section title="Quality pricing" className="pt-0">
+        <div className="panel p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Credits per second (per operation for AI Image Editing) charged at each output
+              quality level. Higher quality costs more credits.
+            </p>
+            <Button
+              size="sm"
+              variant="silver"
+              onClick={() => update({ quality: DEFAULT_QUALITY_PRICING })}
+            >
+              <RefreshCw className="mr-2 size-4" />
+              Reset to defaults
+            </Button>
+          </div>
+          <div className="space-y-6">
+            <QualityRateRow
+              icon={<Camera className="size-4 text-neon" />}
+              title="Live Camera (credits/sec)"
+              rates={pricing.quality.camera}
+              defaults={DEFAULT_QUALITY_PRICING.camera}
+              onChange={(rates) => update({ quality: { ...pricing.quality, camera: rates } })}
+            />
+            <QualityRateRow
+              icon={<Video className="size-4 text-neon" />}
+              title="AI Video Editing (credits/sec)"
+              rates={pricing.quality.videoEdit}
+              defaults={DEFAULT_QUALITY_PRICING.videoEdit}
+              onChange={(rates) => update({ quality: { ...pricing.quality, videoEdit: rates } })}
+            />
+            <QualityRateRow
+              icon={<Sparkles className="size-4 text-neon" />}
+              title="AI Video Generation (credits/sec)"
+              rates={pricing.quality.videoGen}
+              defaults={DEFAULT_QUALITY_PRICING.videoGen}
+              onChange={(rates) => update({ quality: { ...pricing.quality, videoGen: rates } })}
+            />
+            <QualityRateRow
+              icon={<Music className="size-4 text-neon" />}
+              title="AI Music (credits/sec)"
+              rates={pricing.quality.music}
+              defaults={DEFAULT_QUALITY_PRICING.music}
+              onChange={(rates) => update({ quality: { ...pricing.quality, music: rates } })}
+            />
+            <QualityRateRow
+              icon={<ImageIcon className="size-4 text-neon" />}
+              title="AI Image Editing (credits/operation)"
+              rates={pricing.quality.imageEdit}
+              defaults={DEFAULT_QUALITY_PRICING.imageEdit}
+              onChange={(rates) => update({ quality: { ...pricing.quality, imageEdit: rates } })}
+            />
           </div>
         </div>
       </Section>
@@ -702,6 +766,48 @@ export function AdminCredits() {
     promotions[index] = { ...promotions[index], ...patch };
     setPricing({ ...pricing, promotions });
   }
+}
+
+function QualityRateRow({
+  icon,
+  title,
+  rates,
+  defaults,
+  onChange,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  rates: Record<QualityLevel, number>;
+  defaults: Record<QualityLevel, number>;
+  onChange: (rates: Record<QualityLevel, number>) => void;
+}) {
+  return (
+    <div>
+      <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+        {icon} {title}
+      </h4>
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
+        {QUALITY_LEVELS.map((level) => (
+          <label key={level} className="text-[11px] text-muted-foreground">
+            {QUALITY_LABEL[level]}
+            <Input
+              value={String(rates?.[level] ?? "")}
+              inputMode="decimal"
+              placeholder={String(defaults[level])}
+              aria-label={`${title} ${QUALITY_LABEL[level]}`}
+              className="mt-1 h-8"
+              onChange={(e) => {
+                const raw = e.target.value;
+                const num = Number(raw);
+                const value = raw.trim() === "" || !Number.isFinite(num) || num <= 0 ? defaults[level] : Math.min(1000, num);
+                onChange({ ...rates, [level]: value });
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function NumField({
