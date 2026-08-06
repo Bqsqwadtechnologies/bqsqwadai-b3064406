@@ -34,7 +34,9 @@ export const newId = () =>
 /* -------------------------------------------------------------------------- */
 
 let pricingCache: { value: PricingConfig; at: number } | null = null;
-const PRICING_TTL = 30_000;
+// Kept short so administrator pricing edits reach every server instance almost
+// immediately (each isolate keeps its own cache).
+const PRICING_TTL = 5_000;
 
 export async function getPricing(force = false): Promise<PricingConfig> {
   if (!force && pricingCache && Date.now() - pricingCache.at < PRICING_TTL) {
