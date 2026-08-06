@@ -31,7 +31,7 @@ const imageInput = auth.extend({
 const videoInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
   quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
-  seconds: z.number().min(2).max(30).default(8),
+  seconds: z.number().min(4).max(60).default(8),
   attachments,
 });
 
@@ -78,7 +78,7 @@ const videoEditInput = auth.extend({
   ]),
   detail: z.string().trim().max(600).default(""),
   quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
-  seconds: z.number().min(2).max(30),
+  seconds: z.number().min(4).max(60),
   frame: singleImage,
   backgroundFrame: singleImage.optional(),
 });
