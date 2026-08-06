@@ -749,35 +749,42 @@ export async function startVeoOperation(
   prompt: string,
   resolution: "720p" | "1080p",
   reference?: StudioAttachment,
+  seconds = 8,
 ): Promise<string> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${VEO_MODEL}:predictLongRunning`,
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
-      body: JSON.stringify({
-        instances: [
-          reference
-            ? {
-                prompt,
-                image: {
-                  bytesBase64Encoded: reference.dataUrl.slice(reference.dataUrl.indexOf(",") + 1),
-                  mimeType: reference.mimeType,
-                },
-              }
-            : { prompt },
-        ],
-        parameters: { aspectRatio: "16:9", resolution },
-      }),
-    },
-  );
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`The video job could not start (${res.status}). ${detail.slice(0, 200)}`);
+  const { operation } = await startVeoClip({ prompt, resolution, seconds, reference });
+  return operation;
+}
+
+export type VideoSegment = { operation: string; model: string; seconds: number };
+
+/**
+ * Start a full-length video job. Longer requests (9s, 15s, 30s, 60s) are split
+ * into continuation shots the model can actually render, all validated before
+ * the first request goes out.
+ */
+export async function startVeoJob(input: {
+  prompt: string;
+  resolution: "720p" | "1080p";
+  seconds: number;
+  reference?: StudioAttachment;
+  uid?: string | null;
+}): Promise<VideoSegment[]> {
+  const { models } = await veoPreflight();
+  const plan: VeoSegmentSpec[] = planSegments(input.prompt, input.seconds);
+  const segments: VideoSegment[] = [];
+  for (const [index, shot] of plan.entries()) {
+    const { operation, model } = await startVeoClip({
+      prompt: shot.prompt,
+      resolution: input.resolution,
+      seconds: shot.seconds,
+      // Only the opening shot is anchored to the reference photo.
+      reference: index === 0 ? input.reference : undefined,
+      models,
+      uid: input.uid,
+    });
+    segments.push({ operation, model, seconds: shot.seconds });
   }
-  const json = (await res.json()) as { name?: string };
-  if (!json.name) throw new Error("The video job did not return a job reference.");
-  return json.name;
+  return segments;
 }
 
 export function veoResolution(quality: QualityLevel): "720p" | "1080p" {
