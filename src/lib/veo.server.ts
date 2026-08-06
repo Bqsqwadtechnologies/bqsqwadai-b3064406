@@ -173,12 +173,8 @@ async function startOnModel(
       aspectRatio: "16:9",
       resolution: input.resolution,
       durationSeconds: snapSegmentSeconds(input.seconds),
-      personGeneration: "allow_adult",
-studio_placeholder_removed: undefined,
     },
   };
-  delete (body.parameters as Record<string, unknown>)["studio_placeholder_removed"];
-
   const res = await fetch(`${API}/v1beta/models/${model}:predictLongRunning`, {
     method: "POST",
     headers: { "x-goog-api-key": geminiVideoKey(), "content-type": "application/json" },
