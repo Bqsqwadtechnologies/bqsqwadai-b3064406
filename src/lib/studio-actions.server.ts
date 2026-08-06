@@ -502,7 +502,6 @@ export async function runVideoGenerate(input: {
       uid,
       feature: `video-gen-${input.quality}`,
       credits,
-      reference: jobId,
       note: `Video generation (${QUALITY_LABEL[input.quality]}, ${input.seconds}s)`,
     });
   } catch (error) {
@@ -556,7 +555,6 @@ export async function runVideoEditStart(input: {
     uid,
     feature: `video-edit-${input.quality}`,
     credits,
-    reference: jobId,
     note: `Video edit: ${input.operation}`,
   });
   await saveVideoJob(uid, {
