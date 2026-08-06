@@ -1043,6 +1043,13 @@ export function limitLabel(value: number): string {
   return value < 0 ? "Unlimited" : value.toLocaleString("en-US");
 }
 
+/** Human storage label: unlimited, TB above 1024 GB, GB otherwise. */
+export function storageLabel(gb: number): string {
+  if (gb < 0) return "Unlimited";
+  if (gb >= 1024) return `${Math.round((gb / 1024) * 10) / 10} TB`;
+  return `${gb} GB`;
+}
+
 /** Channels a business can connect an assistant to. */
 export type ChannelKind = "widget" | "telegram" | "whatsapp" | "messenger" | "instagram";
 
