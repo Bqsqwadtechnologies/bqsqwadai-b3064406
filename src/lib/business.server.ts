@@ -16,6 +16,7 @@ import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/fire
 import {
   activeAddonMonthly,
   addonById,
+  BUSINESS_TIERS_VERSION,
   CYCLE_DAYS,
   DEFAULT_BUSINESS_PRICING,
   trialDaysFor,
@@ -107,6 +108,16 @@ export async function getBusinessPricing(force = false): Promise<BusinessPricing
     if (doc?.json && typeof doc.json === "string") {
       const parsed = JSON.parse(doc.json) as Partial<BusinessPricingConfig>;
       value = { ...DEFAULT_BUSINESS_PRICING, ...parsed };
+      // A stored tier list from an older catalogue version would hide newly
+      // shipped plans, so fall back to the shipped tiers until an admin edits
+      // and re-saves them under the current version.
+      if ((parsed.tiersVersion ?? 0) !== BUSINESS_TIERS_VERSION) {
+        value = {
+          ...value,
+          tiers: DEFAULT_BUSINESS_PRICING.tiers,
+          tiersVersion: BUSINESS_TIERS_VERSION,
+        };
+      }
     }
   } catch (error) {
     console.error("getBusinessPricing failed, using defaults", error);
