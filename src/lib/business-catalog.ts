@@ -967,7 +967,7 @@ export const DEFAULT_BUSINESS_ADDONS: BusinessAddon[] = [
 ];
 
 export const ANNUAL_BENEFITS = [
-  "1 month free",
+  "17% off every plan",
   "Free AI setup",
   "Free Business AI training",
   "Priority feature access",
