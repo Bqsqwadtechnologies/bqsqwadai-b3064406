@@ -73,6 +73,9 @@ export function PlanCard({
       <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
       <div className="mt-4 flex flex-wrap items-baseline gap-2">
         <p className="font-display text-2xl font-bold">
+          {plan.startingAt ? (
+            <span className="mr-1 text-xs font-normal text-muted-foreground">Starting at</span>
+          ) : null}
           {formatMoney(
             convertMoney(priced, plan.currency, currency || plan.currency, rates),
             currency || plan.currency,
