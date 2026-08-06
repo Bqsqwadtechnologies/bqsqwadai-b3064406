@@ -996,15 +996,22 @@ export type BusinessPricingConfig = {
   currency: string;
   trialDays: number;
   trialDaysYearly?: number;
+  /** Bumped whenever the shipped tier line-up changes, so stale admin-saved
+   *  tier lists are replaced by the new defaults instead of hiding new plans. */
+  tiersVersion?: number;
   tiers: BusinessTier[];
   addons: BusinessAddon[];
   updatedAt?: string;
 };
 
+/** Current shipped tier line-up (5 enterprise-grade Business plans). */
+export const BUSINESS_TIERS_VERSION = 2;
+
 export const DEFAULT_BUSINESS_PRICING: BusinessPricingConfig = {
   currency: "USD",
   trialDays: BUSINESS_TRIAL_DAYS,
   trialDaysYearly: BUSINESS_TRIAL_DAYS_YEARLY,
+  tiersVersion: BUSINESS_TIERS_VERSION,
   tiers: DEFAULT_BUSINESS_TIERS,
   addons: DEFAULT_BUSINESS_ADDONS,
 };
