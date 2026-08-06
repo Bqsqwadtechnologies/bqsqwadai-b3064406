@@ -129,7 +129,11 @@ export async function getBusinessPricing(force = false): Promise<BusinessPricing
 export async function saveBusinessPricing(
   next: BusinessPricingConfig,
 ): Promise<BusinessPricingConfig> {
-  const value: BusinessPricingConfig = { ...next, updatedAt: new Date().toISOString() };
+  const value: BusinessPricingConfig = {
+    ...next,
+    tiersVersion: BUSINESS_TIERS_VERSION,
+    updatedAt: new Date().toISOString(),
+  };
   await adminSetDoc("config/businessPricing", {
     json: JSON.stringify(value),
     updatedAt: new Date(),
