@@ -3,13 +3,18 @@
  * dense plan grid — kept visually distinct from the Learning panel.
  */
 import { useState } from "react";
-import { Briefcase } from "lucide-react";
+import { Briefcase, Check, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ContactSalesDialog } from "@/components/business/ContactSalesDialog";
+import { Button } from "@/components/ui/button";
 import { CycleTabs } from "@/components/premium/CycleTabs";
 import { PlanCard } from "@/components/premium/PlanCard";
+import { DEFAULT_BUSINESS_TIERS } from "@/lib/business-catalog";
 import type { Cycle, Plan } from "@/components/premium/usePremiumCatalog";
 
 const CYCLES: Cycle[] = ["monthly", "yearly"];
+
+const ENTERPRISE = DEFAULT_BUSINESS_TIERS.find((t) => t.custom === true);
 
 export function BusinessPlansPanel({
   plans,
@@ -48,6 +53,10 @@ export function BusinessPlansPanel({
         <CycleTabs cycles={CYCLES} value={cycle} onChange={setCycle} />
       </div>
 
+      {cycle === "yearly" ? (
+        <p className="mb-4 text-xs text-neon">Yearly billing saves 17% on every Business plan.</p>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {plans.map((plan) => (
           <PlanCard
@@ -60,9 +69,38 @@ export function BusinessPlansPanel({
             busyKey={busyKey}
             disabled={disabled}
             onSubscribe={(p) => onSubscribe(p, cycle)}
-            accent="neon"
+            accent={plan.highlight ? "gold" : "neon"}
           />
         ))}
+
+        {ENTERPRISE ? (
+          <article className="panel relative flex flex-col p-6 ring-1 ring-yellow-400/40 transition-all duration-300 hover:-translate-y-1">
+            <Badge className="absolute -top-2.5 right-5 gap-1 bg-yellow-400/20 text-[10px] text-yellow-300">
+              <Star className="size-3" /> Best for Large Enterprises
+            </Badge>
+            <h4 className="font-display text-lg font-bold">{ENTERPRISE.name}</h4>
+            <p className="mt-1 text-xs text-muted-foreground">{ENTERPRISE.tagline}</p>
+            <p className="mt-4 font-display text-2xl font-bold text-yellow-300">Contact Sales</p>
+            <ul className="mt-4 flex-1 space-y-2 text-xs">
+              {ENTERPRISE.features.slice(0, 8).map((f) => (
+                <li key={f} className="flex gap-2">
+                  <Check className="mt-0.5 size-3.5 shrink-0 text-yellow-300" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5">
+              <ContactSalesDialog
+                defaultMessage="We are interested in the BQ Sqwad AI Enterprise plan."
+                trigger={
+                  <Button variant="silver" size="sm" className="w-full">
+                    Contact sales
+                  </Button>
+                }
+              />
+            </div>
+          </article>
+        ) : null}
       </div>
     </div>
   );
