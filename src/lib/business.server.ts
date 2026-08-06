@@ -588,7 +588,8 @@ const TIER_RANK: Record<string, number> = {
   business_starter: 1,
   business_professional: 2,
   business_premium: 3,
-  business_enterprise: 4,
+  business_super_premium: 4,
+  business_enterprise: 5,
 };
 
 export function tierRank(tierId: string | null | undefined): number {
