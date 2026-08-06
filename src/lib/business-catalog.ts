@@ -171,6 +171,7 @@ export const TIER_IDS = [
   "business_starter",
   "business_professional",
   "business_premium",
+  "business_super_premium",
   "business_enterprise",
 ] as const;
 
@@ -178,6 +179,7 @@ export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
   business_starter: STARTER_FEATURES,
   business_professional: PROFESSIONAL_FEATURES,
   business_premium: PREMIUM_FEATURES,
+  business_super_premium: ENTERPRISE_FEATURES,
   business_enterprise: ENTERPRISE_FEATURES,
 };
 
@@ -191,8 +193,17 @@ export function hasFeature(tierId: string | null | undefined, feature: BusinessF
 /* -------------------------------------------------------------------------- */
 
 const ALL_TIERS: string[] = [...TIER_IDS];
-const PRO_PLUS: string[] = ["business_professional", "business_premium", "business_enterprise"];
-const PREMIUM_PLUS: string[] = ["business_premium", "business_enterprise"];
+const PRO_PLUS: string[] = [
+  "business_professional",
+  "business_premium",
+  "business_super_premium",
+  "business_enterprise",
+];
+const PREMIUM_PLUS: string[] = [
+  "business_premium",
+  "business_super_premium",
+  "business_enterprise",
+];
 
 /** Order the differentiators are presented in, matching the product spec. */
 export const DIFFERENTIATORS: BusinessFeature[] = [
