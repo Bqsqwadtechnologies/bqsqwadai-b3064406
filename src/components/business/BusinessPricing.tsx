@@ -347,17 +347,17 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                 },
                 {
                   label: "Storage",
-                  read: (t: (typeof tiers)[number]) =>
-                    t.limits.storageGb < 0 ? "Unlimited" : `${t.limits.storageGb} GB`,
+                  read: (t: (typeof tiers)[number]) => storageLabel(t.limits.storageGb),
                 },
                 {
                   label: "Price (monthly)",
                   read: (t: (typeof tiers)[number]) =>
-                    `${t.custom ? "from " : ""}${usd(t.monthly)}`,
+                    t.custom ? "Contact sales" : `${t.startingAt ? "from " : ""}${usd(t.monthly)}`,
                 },
                 {
                   label: "Price (annual)",
-                  read: (t: (typeof tiers)[number]) => `${t.custom ? "custom" : usd(t.yearly)}`,
+                  read: (t: (typeof tiers)[number]) =>
+                    t.custom ? "Custom contract" : usd(t.yearly),
                 },
               ].map((row) => (
                 <tr key={row.label} className="border-b border-border/40 last:border-0">
