@@ -11,6 +11,13 @@ import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getPricing, newId, spendCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 import {
+  planSegments,
+  pollVeoClip,
+  startVeoClip,
+  veoPreflight,
+  type VeoSegmentSpec,
+} from "@/lib/veo.server";
+import {
   buildDocx,
   buildPdf,
   markdownToBlocks,
@@ -382,8 +389,6 @@ export async function generateImageBytes(
 
 export type VideoQuality = "hd" | "4k";
 
-const VEO_MODEL = "veo-3.0-fast-generate-001";
-
 function geminiKey(): string {
   const key = process.env.GEMINI_API_KEY ?? process.env.Geminiapikey;
   if (!key) throw new Error("AI video generation is not configured on this account.");
@@ -397,37 +402,13 @@ export async function startVideoOperation(
   attachments: StudioAttachment[] = [],
 ): Promise<string> {
   const reference = imageAttachments(attachments)[0];
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${VEO_MODEL}:predictLongRunning`,
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
-      body: JSON.stringify({
-        instances: [
-          reference
-            ? {
-                prompt,
-                image: {
-                  bytesBase64Encoded: reference.dataUrl.slice(reference.dataUrl.indexOf(",") + 1),
-                  mimeType: reference.mimeType,
-                },
-              }
-            : { prompt },
-        ],
-        parameters: {
-          aspectRatio: "16:9",
-          resolution: quality === "4k" ? "1080p" : "720p",
-        },
-      }),
-    },
-  );
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Video generation could not start (${res.status}). ${detail.slice(0, 200)}`);
-  }
-  const json = (await res.json()) as { name?: string };
-  if (!json.name) throw new Error("Video generation did not return a job reference.");
-  return json.name;
+  const { operation } = await startVeoClip({
+    prompt,
+    resolution: quality === "4k" ? "1080p" : "720p",
+    seconds: 8,
+    reference,
+  });
+  return operation;
 }
 
 export type VideoOperationResult =
@@ -436,31 +417,7 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
-  const key = geminiKey();
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${name}`, {
-    headers: { "x-goog-api-key": key },
-  });
-  if (!res.ok)
-    return { status: "failed", message: `Could not check the video job (${res.status}).` };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const json = (await res.json()) as any;
-  if (!json.done) return { status: "pending" };
-  if (json.error) {
-    return { status: "failed", message: String(json.error.message ?? "Video generation failed.") };
-  }
-  const sample =
-    json.response?.generateVideoResponse?.generatedSamples?.[0] ??
-    json.response?.generatedSamples?.[0] ??
-    json.response?.videos?.[0];
-  const uri: string | undefined = sample?.video?.uri ?? sample?.uri ?? sample?.video?.url;
-  const inlineB64: string | undefined =
-    sample?.video?.bytesBase64Encoded ?? sample?.bytesBase64Encoded;
-  if (inlineB64) return { status: "ready", bytes: base64ToBytes(inlineB64) };
-  if (!uri) return { status: "failed", message: "The video job finished without a file." };
-  const file = await fetch(uri, { headers: { "x-goog-api-key": key } });
-  if (!file.ok)
-    return { status: "failed", message: `Could not download the video (${file.status}).` };
-  return { status: "ready", bytes: new Uint8Array(await file.arrayBuffer()) };
+  return pollVeoClip(name);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -792,35 +749,42 @@ export async function startVeoOperation(
   prompt: string,
   resolution: "720p" | "1080p",
   reference?: StudioAttachment,
+  seconds = 8,
 ): Promise<string> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${VEO_MODEL}:predictLongRunning`,
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
-      body: JSON.stringify({
-        instances: [
-          reference
-            ? {
-                prompt,
-                image: {
-                  bytesBase64Encoded: reference.dataUrl.slice(reference.dataUrl.indexOf(",") + 1),
-                  mimeType: reference.mimeType,
-                },
-              }
-            : { prompt },
-        ],
-        parameters: { aspectRatio: "16:9", resolution },
-      }),
-    },
-  );
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`The video job could not start (${res.status}). ${detail.slice(0, 200)}`);
+  const { operation } = await startVeoClip({ prompt, resolution, seconds, reference });
+  return operation;
+}
+
+export type VideoSegment = { operation: string; model: string; seconds: number };
+
+/**
+ * Start a full-length video job. Longer requests (9s, 15s, 30s, 60s) are split
+ * into continuation shots the model can actually render, all validated before
+ * the first request goes out.
+ */
+export async function startVeoJob(input: {
+  prompt: string;
+  resolution: "720p" | "1080p";
+  seconds: number;
+  reference?: StudioAttachment;
+  uid?: string | null;
+}): Promise<VideoSegment[]> {
+  const { models } = await veoPreflight();
+  const plan: VeoSegmentSpec[] = planSegments(input.prompt, input.seconds);
+  const segments: VideoSegment[] = [];
+  for (const [index, shot] of plan.entries()) {
+    const { operation, model } = await startVeoClip({
+      prompt: shot.prompt,
+      resolution: input.resolution,
+      seconds: shot.seconds,
+      // Only the opening shot is anchored to the reference photo.
+      reference: index === 0 ? input.reference : undefined,
+      models,
+      uid: input.uid,
+    });
+    segments.push({ operation, model, seconds: shot.seconds });
   }
-  const json = (await res.json()) as { name?: string };
-  if (!json.name) throw new Error("The video job did not return a job reference.");
-  return json.name;
+  return segments;
 }
 
 export function veoResolution(quality: QualityLevel): "720p" | "1080p" {
@@ -839,11 +803,14 @@ export type VideoJob = {
   credits: number;
   seconds: number;
   kind: "generate" | "edit";
+  /** One entry per rendered shot. Single-shot jobs have exactly one. */
+  segments?: VideoSegment[];
 };
 
 export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
   await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, {
     ...job,
+    segments: JSON.stringify(job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }]),
     createdAt: new Date().toISOString(),
   });
 }
@@ -851,6 +818,21 @@ export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
 export async function readVideoJob(uid: string, id: string): Promise<VideoJob | null> {
   const doc = await adminGetDoc(`users/${uid}/videoJobs/${id}`);
   if (!doc?.operation) return null;
+  let segments: VideoSegment[] = [];
+  try {
+    const parsed = typeof doc.segments === "string" ? JSON.parse(doc.segments) : [];
+    if (Array.isArray(parsed)) {
+      segments = parsed
+        .filter((s) => s && typeof s.operation === "string")
+        .map((s) => ({
+          operation: String(s.operation),
+          model: String(s.model ?? ""),
+          seconds: Number(s.seconds) || 8,
+        }));
+    }
+  } catch {
+    segments = [];
+  }
   return {
     id,
     operation: String(doc.operation),
@@ -859,6 +841,10 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
     credits: Number(doc.credits ?? 0),
     seconds: Number(doc.seconds ?? 5),
     kind: doc.kind === "edit" ? "edit" : "generate",
+    segments:
+      segments.length > 0
+        ? segments
+        : [{ operation: String(doc.operation), model: "", seconds: Number(doc.seconds) || 8 }],
   };
 }
 

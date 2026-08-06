@@ -3,7 +3,7 @@
  * authenticate, charge credits, generate, store the file, record history.
  */
 import { requireUid } from "@/lib/chat.server";
-import { newId } from "@/lib/credits.server";
+import { getBalance, newId } from "@/lib/credits.server";
 import {
   buildResume,
   chargeFeature,
@@ -21,6 +21,7 @@ import {
   saveVideoJob,
   slugify,
   startVideoOperation,
+  startVeoJob,
   uploadGeneratedFile,
   writeCopy,
   imageAttachments,
@@ -482,39 +483,42 @@ export async function runVideoGenerate(input: {
   const uid = await requireUid(input.idToken);
   const pricing = await getPricing();
   const credits = timedCost(videoGenRate(pricing.quality, input.quality), input.seconds);
-  await spendCredits({
+  // Check the balance up front, but only charge once the render has actually begun.
+  const balance = await getBalance(uid);
+  if (balance.total < credits) {
+    throw new Error(`You need ${credits} credits for this video. Top up to continue.`);
+  }
+  const reference = imageAttachments(input.attachments ?? [])[0];
+  const segments = await startVeoJob({
+    prompt: input.prompt,
+    resolution: veoResolution(input.quality),
+    seconds: input.seconds,
+    reference,
     uid,
-    feature: `video-gen-${input.quality}`,
-    credits,
-    note: `Video generation (${QUALITY_LABEL[input.quality]})`,
   });
+  const jobId = newId();
   try {
-    const reference = imageAttachments(input.attachments ?? [])[0];
-    const operation = await startVeoOperation(
-      input.prompt,
-      veoResolution(input.quality),
-      reference,
-    );
-    const jobId = newId();
-    await saveVideoJob(uid, {
-      id: jobId,
-      operation,
-      title: input.prompt.slice(0, 120),
-      quality: input.quality,
-      credits,
-      seconds: input.seconds,
-      kind: "generate",
-    });
-    return { jobId, credits };
-  } catch (error) {
-    await refundCredits({
+    await spendCredits({
       uid,
-      credits,
       feature: `video-gen-${input.quality}`,
-      note: "Video generation failed to start — refunded automatically.",
+      credits,
+      note: `Video generation (${QUALITY_LABEL[input.quality]}, ${input.seconds}s)`,
     });
+  } catch (error) {
+    console.error("[studio] video started but charging failed", error);
     throw error;
   }
+  await saveVideoJob(uid, {
+    id: jobId,
+    operation: segments[0]!.operation,
+    title: input.prompt.slice(0, 120),
+    quality: input.quality,
+    credits,
+    seconds: input.seconds,
+    kind: "generate",
+    segments,
+  });
+  return { jobId, credits };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -533,40 +537,41 @@ export async function runVideoEditStart(input: {
   const uid = await requireUid(input.idToken);
   const pricing = await getPricing();
   const credits = timedCost(videoEditRate(pricing.quality, input.quality), input.seconds);
+  const balance = await getBalance(uid);
+  if (balance.total < credits) {
+    throw new Error(`You need ${credits} credits for this edit. Top up to continue.`);
+  }
+  const instruction = videoEditInstruction(input.operation, input.detail);
+  const reference = input.backgroundFrame ?? input.frame;
+  const segments = await startVeoJob({
+    prompt: instruction,
+    resolution: veoResolution(input.quality),
+    seconds: input.seconds,
+    reference,
+    uid,
+  });
+  const jobId = newId();
   await spendCredits({
     uid,
     feature: `video-edit-${input.quality}`,
     credits,
     note: `Video edit: ${input.operation}`,
   });
-  try {
-    const instruction = videoEditInstruction(input.operation, input.detail);
-    const reference = input.backgroundFrame ?? input.frame;
-    const operation = await startVeoOperation(instruction, veoResolution(input.quality), reference);
-    const jobId = newId();
-    await saveVideoJob(uid, {
-      id: jobId,
-      operation,
-      title:
-        `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
-          0,
-          120,
-        ),
-      quality: input.quality,
-      credits,
-      seconds: input.seconds,
-      kind: "edit",
-    });
-    return { jobId, credits };
-  } catch (error) {
-    await refundCredits({
-      uid,
-      credits,
-      feature: `video-edit-${input.quality}`,
-      note: "Video edit failed to start — refunded automatically.",
-    });
-    throw error;
-  }
+  await saveVideoJob(uid, {
+    id: jobId,
+    operation: segments[0]!.operation,
+    title:
+      `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
+        0,
+        120,
+      ),
+    quality: input.quality,
+    credits,
+    seconds: input.seconds,
+    kind: "edit",
+    segments,
+  });
+  return { jobId, credits };
 }
 
 /** Shared poll handler for both generated and edited videos. */
@@ -574,44 +579,65 @@ export async function runVideoJobCheck(input: {
   idToken: string;
   jobId: string;
 }): Promise<
-  | { status: "pending" }
+  | { status: "pending"; phase: string; progress: number }
   | { status: "failed"; message: string }
-  | { status: "ready"; record: GenerationRecord }
+  | { status: "ready"; record: GenerationRecord; parts: number }
 > {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
-  const result = await pollVideoOperation(job.operation);
-  if (result.status === "pending") return result;
-  if (result.status === "failed") {
+  const segments = job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }];
+  const results = await Promise.all(segments.map((s) => pollVideoOperation(s.operation)));
+  const failure = results.find((r) => r.status === "failed");
+  if (failure && failure.status === "failed") {
     await refundCredits({
       uid,
       credits: job.credits,
       feature: `video-${job.kind}-${job.quality}`,
       reference: job.id,
-      note: `Video ${job.kind} failed: ${result.message}`,
+      note: `Video ${job.kind} failed: ${failure.message}`,
     });
-    return result;
+    console.error(`[studio] video job ${job.id} failed: ${failure.message}`);
+    return { status: "failed", message: failure.message };
   }
-  const fileName = `${slugify(job.title || "video")}-${job.quality}.mp4`;
-  const { url } = await uploadGeneratedFile({
-    uid,
-    fileName,
-    contentType: "video/mp4",
-    bytes: result.bytes,
-  });
-  const record = await recordGeneration(uid, {
-    kind: "video",
-    title: job.title || "AI video",
-    prompt: job.title,
-    url,
-    fileName,
-    contentType: "video/mp4",
-    sizeBytes: result.bytes.length,
-    credits: job.credits,
-    option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${job.seconds}s`,
-  });
-  return { status: "ready", record };
+  const done = results.filter((r) => r.status === "ready").length;
+  if (done < segments.length) {
+    return {
+      status: "pending",
+      phase: done === 0 ? "Generating" : "Rendering",
+      progress: Math.round((done / segments.length) * 80) + 10,
+    };
+  }
+
+  // Every shot is rendered — save them all to the user's library, newest last.
+  let main: GenerationRecord | null = null;
+  for (const [index, result] of results.entries()) {
+    if (result.status !== "ready") continue;
+    const suffix = segments.length > 1 ? `-part-${index + 1}` : "";
+    const fileName = `${slugify(job.title || "video")}-${job.quality}${suffix}.mp4`;
+    const { url } = await uploadGeneratedFile({
+      uid,
+      fileName,
+      contentType: "video/mp4",
+      bytes: result.bytes,
+    });
+    const record = await recordGeneration(uid, {
+      kind: "video",
+      title:
+        (job.title || "AI video") +
+        (segments.length > 1 ? ` — part ${index + 1}/${segments.length}` : ""),
+      prompt: job.title,
+      url,
+      fileName,
+      contentType: "video/mp4",
+      sizeBytes: result.bytes.length,
+      credits: index === 0 ? job.credits : 0,
+      option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${segments[index]?.seconds ?? job.seconds}s`,
+    });
+    if (index === 0) main = record;
+  }
+  if (!main) return { status: "failed", message: "The finished video could not be saved." };
+  return { status: "ready", record: main, parts: segments.length };
 }
 
 /* -------------------------------------------------------------------------- */

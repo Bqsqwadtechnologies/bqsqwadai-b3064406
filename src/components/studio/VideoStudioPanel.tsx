@@ -53,6 +53,7 @@ const EDIT_OPS: Array<{
 ];
 
 const QUALITIES: QualityLevel[] = ["standard", "hd", "2k", "4k"];
+const LENGTHS = [8, 9, 15, 30, 60];
 
 export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Generation) => void }) {
   const { total: creditTotal, refresh: refreshCredits, ensureCredits, openUpgrade } = useCredits();
@@ -150,7 +151,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     async (jobId: string, attempt: number) => {
       try {
         const res = (await checkStudioVideo({ data: { idToken: await idToken(), jobId } })) as
-          | { status: "pending" }
+          | { status: "pending"; phase?: string; progress?: number }
           | { status: "failed"; message: string }
           | { status: "ready"; record: Generation };
         if (res.status === "ready") {
@@ -161,13 +162,15 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           fail(new Error(res.message));
           return;
         }
-        if (attempt > 90) {
+        if (attempt > 150) {
           fail(
             new Error("The video is taking unusually long. Check your history in a few minutes."),
           );
           return;
         }
-        setStatus(`Rendering your video… (${attempt * 5}s)`);
+        setStatus(
+          `${res.phase ?? "Generating"}${typeof res.progress === "number" ? ` — ${res.progress}%` : ""} · ${attempt * 5}s elapsed`,
+        );
         pollTimer.current = setTimeout(() => void pollVideo(jobId, attempt + 1), 5000);
       } catch (error) {
         fail(error);
@@ -184,9 +187,10 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const submit = async () => {
     setBusy(true);
-    setStatus(mode === "generate" ? "Starting the video render…" : "Starting your edit…");
+    setStatus(mode === "generate" ? "Preparing your video…" : "Preparing your edit…");
     try {
       if (mode === "generate") {
+        setStatus("Uploading assets…");
         const { jobId } = (await startStudioVideo({
           data: {
             idToken: await idToken(),
@@ -202,6 +206,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         })) as { jobId: string };
         await refreshCredits();
         setConfirmOpen(false);
+        setStatus("Generating — 10%");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       } else {
         const { jobId } = (await startStudioVideoEdit({
@@ -210,7 +215,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             operation,
             detail,
             quality,
-            seconds: Math.max(2, Math.min(30, videoSeconds || 8)),
+            seconds: Math.max(4, Math.min(60, videoSeconds || 8)),
             frame: { name: "frame.jpg", mimeType: "image/jpeg", dataUrl: frameDataUrl },
             backgroundFrame: bgFile[0]
               ? { name: bgFile[0].name, mimeType: bgFile[0].mimeType, dataUrl: bgFile[0].dataUrl }
@@ -219,6 +224,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         })) as { jobId: string };
         await refreshCredits();
         setConfirmOpen(false);
+        setStatus("Generating — 10%");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       }
     } catch (error) {
@@ -265,17 +271,26 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             max={1}
           />
           <div className="space-y-2">
-            <Label htmlFor="video-seconds">Length: {seconds}s</Label>
-            <input
-              id="video-seconds"
-              type="range"
-              min={2}
-              max={30}
-              step={1}
-              value={seconds}
-              onChange={(e) => setSeconds(Number(e.target.value))}
-              className="w-full accent-[hsl(var(--neon,200_100%_60%))]"
-            />
+            <Label>Length</Label>
+            <div className="flex flex-wrap gap-2">
+              {LENGTHS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setSeconds(value)}
+                  className={`rounded-lg border px-3 py-2 text-sm transition ${
+                    seconds === value
+                      ? "border-neon/60 bg-neon/10"
+                      : "border-border/60 hover:border-neon/40"
+                  }`}
+                >
+                  {value}s
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Longer videos are rendered as continuation shots and saved together in your library.
+            </p>
           </div>
         </>
       )}
