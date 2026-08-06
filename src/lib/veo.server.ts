@@ -146,6 +146,11 @@ function friendlyStartError(status: number, detail: string): string {
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
 
+/** Distinguish "busy, retry" from "this key has no video quota at all". */
+function isQuotaExhausted(status: number, detail: string): boolean {
+  return status === 429 && /quota|billing|plan/i.test(detail);
+}
+
 async function startOnModel(
   model: string,
   input: {
@@ -187,6 +192,12 @@ async function startOnModel(
   }
   const detail = await res.text().catch(() => "");
   console.error(`[veo] start failed model=${model} status=${res.status} ${detail.slice(0, 400)}`);
+  if (isQuotaExhausted(res.status, detail)) {
+    return {
+      permanent:
+        "Video generation is temporarily unavailable: the platform's video quota is exhausted. An administrator needs to enable billing or raise the quota on the Google AI key.",
+    };
+  }
   if (RETRYABLE.has(res.status)) return { retry: true };
   if (res.status === 404 || res.status === 400) {
     // Model gone, or it rejected a parameter it does not support — try the next.
@@ -213,7 +224,7 @@ export async function startVeoClip(input: {
   const models = (input.models ?? (await veoPreflight()).models).filter((m) => !isBlocked(m));
   let lastMessage = "Video generation is unavailable right now. Please try again shortly.";
   for (const model of models.length > 0 ? models : (await listVeoModels(true)).slice(0, 3)) {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       const result = await startOnModel(model, input);
       if ("operation" in result) {
         console.info(`[veo] started ${result.operation} on ${model} (${input.seconds}s)`);
