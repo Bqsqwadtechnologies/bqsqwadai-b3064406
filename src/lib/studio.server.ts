@@ -11,6 +11,13 @@ import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getPricing, newId, spendCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 import {
+  planSegments,
+  pollVeoClip,
+  startVeoClip,
+  veoPreflight,
+  type VeoSegmentSpec,
+} from "@/lib/veo.server";
+import {
   buildDocx,
   buildPdf,
   markdownToBlocks,
