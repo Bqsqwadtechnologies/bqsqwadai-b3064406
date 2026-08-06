@@ -443,6 +443,10 @@ export type BusinessTier = {
   yearly: number;
   /** Enterprise: quoted per deal — no public price, "Contact sales" only. */
   custom?: boolean;
+  /** Price is a floor, shown as "Starting at". */
+  startingAt?: boolean;
+  /** Optional marketing badge shown on the pricing card. */
+  badge?: string;
   popular?: boolean;
   enabled: boolean;
   limits: BusinessLimits;
