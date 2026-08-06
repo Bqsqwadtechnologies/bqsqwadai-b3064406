@@ -803,11 +803,14 @@ export type VideoJob = {
   credits: number;
   seconds: number;
   kind: "generate" | "edit";
+  /** One entry per rendered shot. Single-shot jobs have exactly one. */
+  segments?: VideoSegment[];
 };
 
 export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
   await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, {
     ...job,
+    segments: JSON.stringify(job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }]),
     createdAt: new Date().toISOString(),
   });
 }
@@ -815,6 +818,21 @@ export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
 export async function readVideoJob(uid: string, id: string): Promise<VideoJob | null> {
   const doc = await adminGetDoc(`users/${uid}/videoJobs/${id}`);
   if (!doc?.operation) return null;
+  let segments: VideoSegment[] = [];
+  try {
+    const parsed = typeof doc.segments === "string" ? JSON.parse(doc.segments) : [];
+    if (Array.isArray(parsed)) {
+      segments = parsed
+        .filter((s) => s && typeof s.operation === "string")
+        .map((s) => ({
+          operation: String(s.operation),
+          model: String(s.model ?? ""),
+          seconds: Number(s.seconds) || 8,
+        }));
+    }
+  } catch {
+    segments = [];
+  }
   return {
     id,
     operation: String(doc.operation),
@@ -823,6 +841,10 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
     credits: Number(doc.credits ?? 0),
     seconds: Number(doc.seconds ?? 5),
     kind: doc.kind === "edit" ? "edit" : "generate",
+    segments:
+      segments.length > 0
+        ? segments
+        : [{ operation: String(doc.operation), model: "", seconds: Number(doc.seconds) || 8 }],
   };
 }
 
