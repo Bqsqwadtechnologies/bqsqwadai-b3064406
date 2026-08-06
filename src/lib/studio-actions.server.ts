@@ -3,7 +3,7 @@
  * authenticate, charge credits, generate, store the file, record history.
  */
 import { requireUid } from "@/lib/chat.server";
-import { newId } from "@/lib/credits.server";
+import { getBalance, newId } from "@/lib/credits.server";
 import {
   buildResume,
   chargeFeature,
@@ -21,6 +21,7 @@ import {
   saveVideoJob,
   slugify,
   startVideoOperation,
+  startVeoJob,
   uploadGeneratedFile,
   writeCopy,
   imageAttachments,
