@@ -382,8 +382,6 @@ export async function generateImageBytes(
 
 export type VideoQuality = "hd" | "4k";
 
-const VEO_MODEL = "veo-3.0-fast-generate-001";
-
 function geminiKey(): string {
   const key = process.env.GEMINI_API_KEY ?? process.env.Geminiapikey;
   if (!key) throw new Error("AI video generation is not configured on this account.");
@@ -397,37 +395,13 @@ export async function startVideoOperation(
   attachments: StudioAttachment[] = [],
 ): Promise<string> {
   const reference = imageAttachments(attachments)[0];
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${VEO_MODEL}:predictLongRunning`,
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
-      body: JSON.stringify({
-        instances: [
-          reference
-            ? {
-                prompt,
-                image: {
-                  bytesBase64Encoded: reference.dataUrl.slice(reference.dataUrl.indexOf(",") + 1),
-                  mimeType: reference.mimeType,
-                },
-              }
-            : { prompt },
-        ],
-        parameters: {
-          aspectRatio: "16:9",
-          resolution: quality === "4k" ? "1080p" : "720p",
-        },
-      }),
-    },
-  );
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Video generation could not start (${res.status}). ${detail.slice(0, 200)}`);
-  }
-  const json = (await res.json()) as { name?: string };
-  if (!json.name) throw new Error("Video generation did not return a job reference.");
-  return json.name;
+  const { operation } = await startVeoClip({
+    prompt,
+    resolution: quality === "4k" ? "1080p" : "720p",
+    seconds: 8,
+    reference,
+  });
+  return operation;
 }
 
 export type VideoOperationResult =
@@ -436,31 +410,7 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
-  const key = geminiKey();
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${name}`, {
-    headers: { "x-goog-api-key": key },
-  });
-  if (!res.ok)
-    return { status: "failed", message: `Could not check the video job (${res.status}).` };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const json = (await res.json()) as any;
-  if (!json.done) return { status: "pending" };
-  if (json.error) {
-    return { status: "failed", message: String(json.error.message ?? "Video generation failed.") };
-  }
-  const sample =
-    json.response?.generateVideoResponse?.generatedSamples?.[0] ??
-    json.response?.generatedSamples?.[0] ??
-    json.response?.videos?.[0];
-  const uri: string | undefined = sample?.video?.uri ?? sample?.uri ?? sample?.video?.url;
-  const inlineB64: string | undefined =
-    sample?.video?.bytesBase64Encoded ?? sample?.bytesBase64Encoded;
-  if (inlineB64) return { status: "ready", bytes: base64ToBytes(inlineB64) };
-  if (!uri) return { status: "failed", message: "The video job finished without a file." };
-  const file = await fetch(uri, { headers: { "x-goog-api-key": key } });
-  if (!file.ok)
-    return { status: "failed", message: `Could not download the video (${file.status}).` };
-  return { status: "ready", bytes: new Uint8Array(await file.arrayBuffer()) };
+  return pollVeoClip(name);
 }
 
 /* -------------------------------------------------------------------------- */
