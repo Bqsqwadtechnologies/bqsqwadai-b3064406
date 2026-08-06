@@ -252,6 +252,8 @@ export type PremiumPlan = {
   tagline: string;
   features: string[];
   highlight: boolean;
+  /** Price is a floor ("Starting at"), not a fixed monthly rate. */
+  startingAt?: boolean;
   /** Price per available billing frequency. */
   prices: Partial<Record<BillingCycleAny, number>>;
   currency: string;
@@ -269,6 +271,7 @@ export async function premiumCatalog(country: string | null): Promise<PremiumPla
       tagline: tier.tagline ?? "AI assistants for your company",
       features: tier.highlights?.length ? tier.highlights : (tier.features ?? []),
       highlight: tier.popular === true,
+      ...(tier.startingAt === true ? { startingAt: true } : {}),
       prices: { monthly: tier.monthly, yearly: tier.yearly },
       currency: pricing.currency,
     }));

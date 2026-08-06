@@ -56,23 +56,26 @@ export function PlanCard({
   const key = `${plan.module}:${plan.id}`;
   const savings = shownCycle === "yearly" ? yearlySavingsPct(plan) : null;
   const isBusy = busyKey === `${key}:t` || busyKey === `${key}:p`;
-  const ring = accent === "gold" ? "ring-1 ring-yellow-400/40" : "ring-1 ring-neon/40";
+  const ring = accent === "gold" ? "ring-1 ring-yellow-400/50" : "ring-1 ring-neon/40";
 
   return (
     <article
-      className={`panel relative flex flex-col p-6 transition-transform duration-200 hover:-translate-y-0.5 ${
+      className={`panel relative flex flex-col p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_60px_-30px_hsl(var(--primary))] ${
         plan.highlight ? ring : ""
       }`}
     >
       {plan.highlight ? (
         <Badge className="absolute -top-2.5 right-5" variant="secondary">
-          Most popular
+          Most Popular
         </Badge>
       ) : null}
       <h4 className="font-display text-lg font-bold">{plan.name}</h4>
       <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
       <div className="mt-4 flex flex-wrap items-baseline gap-2">
         <p className="font-display text-2xl font-bold">
+          {plan.startingAt ? (
+            <span className="mr-1 text-xs font-normal text-muted-foreground">Starting at</span>
+          ) : null}
           {formatMoney(
             convertMoney(priced, plan.currency, currency || plan.currency, rates),
             currency || plan.currency,

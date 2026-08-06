@@ -26,6 +26,7 @@ import {
   featurePriceLabel,
   featureState,
   limitLabel,
+  storageLabel,
   tierPrice,
   trialDaysFor,
   usd,
@@ -164,61 +165,77 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
         title="Business plans"
         description={`Monthly or annual billing. ${trialDaysFor(pricing, "monthly")}-day free trial on monthly, ${trialDaysFor(pricing, "yearly")}-day on annual — no charge during the trial. A payment method is stored securely so your plan can renew when the trial ends; cancel or switch auto-renewal off in Settings any time.`}
       >
-        <div className="mb-6 flex justify-center">
-          <div className="inline-flex rounded-full border border-border/60 bg-card/60 p-1">
+        <div className="mb-6 flex flex-col items-center gap-2">
+          <div className="inline-flex rounded-full border border-yellow-400/30 bg-card/60 p-1">
             {(["monthly", "yearly"] as BillingCycle[]).map((option) => (
               <button
                 key={option}
                 onClick={() => setCycle(option)}
-                className={`rounded-full px-4 py-1.5 text-sm capitalize transition-colors ${
+                className={`rounded-full px-4 py-1.5 text-sm capitalize transition-all duration-300 ${
                   cycle === option
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-primary text-primary-foreground shadow-[0_0_24px_-8px_hsl(var(--primary))]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {option === "yearly" ? "Annual · 1 month free" : "Monthly"}
+                {option === "yearly" ? "Yearly · save 17%" : "Monthly"}
               </button>
             ))}
           </div>
+          <p className="text-xs text-muted-foreground">
+            Yearly billing applies a 17% discount on every paid plan.
+          </p>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           {tiers.map((tier) => {
             const price = tierPrice(tier, cycle);
             const saving = yearlySavingPercent(tier);
             return (
               <div
                 key={tier.id}
-                className={`flex flex-col rounded-2xl border p-5 transition-colors ${
+                className={`flex flex-col rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_60px_-30px_hsl(var(--primary))] ${
                   tier.popular
                     ? "border-primary/60 bg-primary/5 shadow-[0_0_40px_-20px_hsl(var(--primary))]"
-                    : "border-border/60 bg-card/50"
+                    : tier.custom
+                      ? "border-yellow-400/40 bg-yellow-400/[0.04] shadow-[0_0_40px_-24px_rgba(250,204,21,0.6)]"
+                      : "border-border/60 bg-card/50"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base font-semibold">{tier.name}</h3>
-                  {tier.popular && (
-                    <Badge className="gap-1 text-[10px]">
-                      <Star className="size-3" /> Popular
+                  {tier.badge && (
+                    <Badge
+                      className={`gap-1 text-[10px] ${
+                        tier.custom ? "bg-yellow-400/20 text-yellow-300" : ""
+                      }`}
+                      variant={tier.custom ? "secondary" : "default"}
+                    >
+                      <Star className="size-3" /> {tier.badge}
                     </Badge>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{tier.tagline}</p>
 
                 <div className="mt-4">
-                  <p className="text-2xl font-semibold">
-                    {tier.custom ? `From ${usd(price)}` : usd(price)}
-                    <span className="text-sm font-normal text-muted-foreground">
-                      {cycle === "yearly" ? "/yr" : "/mo"}
-                    </span>
-                  </p>
-                  {cycle === "yearly" && saving > 0 && (
-                    <p className="mt-1 text-xs text-neon">Save {saving}% vs monthly</p>
-                  )}
-                  {tier.custom && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      or a custom annual contract
-                    </p>
+                  {tier.custom ? (
+                    <p className="text-2xl font-semibold text-yellow-300">Contact Sales</p>
+                  ) : (
+                    <>
+                      <p className="text-2xl font-semibold">
+                        {tier.startingAt ? (
+                          <span className="mr-1 text-xs font-normal text-muted-foreground">
+                            Starting at
+                          </span>
+                        ) : null}
+                        {usd(price)}
+                        <span className="text-sm font-normal text-muted-foreground">
+                          {cycle === "yearly" ? "/yr" : "/mo"}
+                        </span>
+                      </p>
+                      {cycle === "yearly" && saving > 0 && (
+                        <p className="mt-1 text-xs text-neon">Save {saving}% vs monthly</p>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -238,7 +255,7 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                   <div>
                     <dt className="text-muted-foreground">Storage</dt>
                     <dd className="font-medium">
-                      {tier.limits.storageGb < 0 ? "Unlimited" : `${tier.limits.storageGb} GB`}
+                      {storageLabel(tier.limits.storageGb)}
                     </dd>
                   </div>
                 </dl>
@@ -330,17 +347,17 @@ export function BusinessPricing({ pricing, signedIn, trialUsed, onChanged }: Pro
                 },
                 {
                   label: "Storage",
-                  read: (t: (typeof tiers)[number]) =>
-                    t.limits.storageGb < 0 ? "Unlimited" : `${t.limits.storageGb} GB`,
+                  read: (t: (typeof tiers)[number]) => storageLabel(t.limits.storageGb),
                 },
                 {
                   label: "Price (monthly)",
                   read: (t: (typeof tiers)[number]) =>
-                    `${t.custom ? "from " : ""}${usd(t.monthly)}`,
+                    t.custom ? "Contact sales" : `${t.startingAt ? "from " : ""}${usd(t.monthly)}`,
                 },
                 {
                   label: "Price (annual)",
-                  read: (t: (typeof tiers)[number]) => `${t.custom ? "custom" : usd(t.yearly)}`,
+                  read: (t: (typeof tiers)[number]) =>
+                    t.custom ? "Custom contract" : usd(t.yearly),
                 },
               ].map((row) => (
                 <tr key={row.label} className="border-b border-border/40 last:border-0">

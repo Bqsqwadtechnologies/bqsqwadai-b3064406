@@ -16,6 +16,7 @@ import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/fire
 import {
   activeAddonMonthly,
   addonById,
+  BUSINESS_TIERS_VERSION,
   CYCLE_DAYS,
   DEFAULT_BUSINESS_PRICING,
   trialDaysFor,
@@ -107,6 +108,16 @@ export async function getBusinessPricing(force = false): Promise<BusinessPricing
     if (doc?.json && typeof doc.json === "string") {
       const parsed = JSON.parse(doc.json) as Partial<BusinessPricingConfig>;
       value = { ...DEFAULT_BUSINESS_PRICING, ...parsed };
+      // A stored tier list from an older catalogue version would hide newly
+      // shipped plans, so fall back to the shipped tiers until an admin edits
+      // and re-saves them under the current version.
+      if ((parsed.tiersVersion ?? 0) !== BUSINESS_TIERS_VERSION) {
+        value = {
+          ...value,
+          tiers: DEFAULT_BUSINESS_PRICING.tiers,
+          tiersVersion: BUSINESS_TIERS_VERSION,
+        };
+      }
     }
   } catch (error) {
     console.error("getBusinessPricing failed, using defaults", error);
@@ -118,7 +129,11 @@ export async function getBusinessPricing(force = false): Promise<BusinessPricing
 export async function saveBusinessPricing(
   next: BusinessPricingConfig,
 ): Promise<BusinessPricingConfig> {
-  const value: BusinessPricingConfig = { ...next, updatedAt: new Date().toISOString() };
+  const value: BusinessPricingConfig = {
+    ...next,
+    tiersVersion: BUSINESS_TIERS_VERSION,
+    updatedAt: new Date().toISOString(),
+  };
   await adminSetDoc("config/businessPricing", {
     json: JSON.stringify(value),
     updatedAt: new Date(),
@@ -588,7 +603,8 @@ const TIER_RANK: Record<string, number> = {
   business_starter: 1,
   business_professional: 2,
   business_premium: 3,
-  business_enterprise: 4,
+  business_super_premium: 4,
+  business_enterprise: 5,
 };
 
 export function tierRank(tierId: string | null | undefined): number {
