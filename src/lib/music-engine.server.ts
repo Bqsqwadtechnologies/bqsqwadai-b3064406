@@ -497,10 +497,11 @@ export function renderTrack(
   if (mode === "sfx") {
     // One shaped gesture rather than an arrangement.
     const base = 220 + rng() * 500;
-    playNote(bus, base, 0, Math.min(target, 1.2), {
+    playNote(bus, base, 0, target * 0.85, {
       wave: "saw", gain: 0.5, attack: 0.02, release: 0.6, cutoff: 3000, detune: 0.01,
     });
-    for (let i = 0; i < 6; i += 1) hat(bus, rng() * Math.max(0.1, target - 0.2), 0.3, rng);
+    const hits = Math.max(4, Math.round(target * 2));
+    for (let i = 0; i < hits; i += 1) hat(bus, rng() * Math.max(0.1, target - 0.2), 0.3, rng);
     reverb(bus, 0.28);
     master(bus);
     return { bytes: encodeWavStereo(bus), seconds: target, tempo, sections, vocals: false };
