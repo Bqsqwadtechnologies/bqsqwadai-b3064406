@@ -171,18 +171,23 @@ const TEMPLATES: Record<MusicMode, SectionName[]> = {
   sfx: ["intro"],
 };
 
+/** Compact arrangements so even a 9s request still resolves properly. */
+const SHORT_TEMPLATE: SectionName[] = ["intro", "verse", "chorus", "outro"];
+
 /** Plan sections so the bar count adds up to (almost) exactly the duration. */
 export function planArrangement(mode: MusicMode, tempo: number, seconds: number): Section[] {
   const barSec = (60 / tempo) * 4;
   const totalBars = Math.max(2, Math.round(seconds / barSec));
   const template = TEMPLATES[mode];
-  if (mode === "sfx" || totalBars <= 4) return [{ name: template[0]!, bars: totalBars }];
+  if (mode === "sfx") return [{ name: "intro", bars: totalBars }];
+  if (totalBars <= 3) return [{ name: "chorus", bars: totalBars }];
 
   // Weight sections, then hand out whole bars until the budget is spent.
   const weight: Record<SectionName, number> = {
     intro: 0.6, verse: 1.2, prechorus: 0.7, chorus: 1.4, bridge: 0.8, solo: 1, outro: 0.6,
   };
-  const chosen = template.filter((_, i) => i === 0 || totalBars >= 8 || i < 3);
+  // Never plan more sections than there are bars, and always end on an outro.
+  const chosen = totalBars < template.length + 2 ? SHORT_TEMPLATE.slice(0, Math.min(4, totalBars)) : template;
   const sum = chosen.reduce((t, n) => t + weight[n], 0);
   const sections: Section[] = chosen.map((name) => ({
     name,
