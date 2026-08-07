@@ -4,6 +4,7 @@
  */
 import { requireUid } from "@/lib/chat.server";
 import { getBalance, newId } from "@/lib/credits.server";
+import { enforceRateLimit } from "@/lib/guard.server";
 import {
   buildResume,
   chargeFeature,
