@@ -980,7 +980,7 @@ export async function generateMusicBytes(input: {
   prompt: string;
   seconds: number;
   mode: MusicMode;
-}): Promise<{ spec: MusicSpec; bytes: Uint8Array }> {
+}) {
   const brief = MUSIC_STYLE_BRIEF[input.mode];
-  return composeMusic(`${input.prompt}\n\n${brief}`, input.seconds);
+  return composeMusic(`${input.prompt}\n\n${brief}`, input.seconds, input.mode);
 }
