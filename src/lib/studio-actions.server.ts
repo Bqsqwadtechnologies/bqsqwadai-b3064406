@@ -4,6 +4,7 @@
  */
 import { requireUid } from "@/lib/chat.server";
 import { getBalance, newId } from "@/lib/credits.server";
+import { enforceRateLimit } from "@/lib/guard.server";
 import {
   buildResume,
   chargeFeature,
@@ -655,6 +656,8 @@ export async function runMusicStudio(input: {
   const uid = await requireUid(input.idToken);
   const pricing = await getPricing();
   const credits = timedCost(musicRate(pricing.quality, input.quality), input.seconds);
+  // Server-side abuse guard: music renders are expensive, so cap bursts per user.
+  await enforceRateLimit("studio-music", uid, 12, 5 * 60_000);
   await spendCredits({
     uid,
     feature: `music-${input.quality}`,
@@ -666,7 +669,7 @@ export async function runMusicStudio(input: {
       input.attachments,
       "Describe the musical style, mood, tempo and instruments suggested by these files.",
     );
-    const { spec, bytes } = await generateMusicBytes({
+    const { spec, bytes, detail } = await generateMusicBytes({
       prompt: source ? `${input.prompt}\n\nReference material:\n${source}` : input.prompt,
       seconds: input.seconds,
       mode: input.mode,
@@ -682,7 +685,9 @@ export async function runMusicStudio(input: {
       contentType: "audio/wav",
       sizeBytes: bytes.length,
       credits,
-      option: `${input.mode} · ${Math.round(spec.tempo || 96)} BPM · ${input.seconds}s · ${QUALITY_LABEL[input.quality]}`,
+      option:
+        `${input.mode} · ${Math.round(spec.tempo || 96)} BPM · ${detail.seconds}s · ` +
+        `${detail.vocals ? "vocal" : "instrumental"} · ${QUALITY_LABEL[input.quality]}`,
     });
   } catch (error) {
     await refundCredits({
