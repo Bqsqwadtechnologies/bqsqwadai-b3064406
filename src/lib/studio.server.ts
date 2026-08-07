@@ -21,10 +21,16 @@ import {
   buildDocx,
   buildPdf,
   markdownToBlocks,
-  renderMusic,
   type MusicSpec,
   type PdfBlock,
 } from "@/lib/file-writers.server";
+import {
+  EMPTY_PLAN,
+  readPromptHints,
+  renderTrack,
+  type MusicPlan,
+  type SectionName,
+} from "@/lib/music-engine.server";
 
 const BUCKET = "generations";
 
