@@ -19,7 +19,8 @@
  */
 import { generateText } from "ai";
 import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
-import { decryptText, encryptText, logAudit, newId } from "@/lib/business.server";
+import { decryptText, encryptText, logAudit } from "@/lib/business.server";
+import { newId } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 
 type Row = Record<string, unknown>;

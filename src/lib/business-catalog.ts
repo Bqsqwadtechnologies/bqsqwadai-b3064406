@@ -37,6 +37,13 @@ export type BusinessFeature =
   | "documents"
   | "departments"
   | "team_permissions"
+  // Business Center (operating-system layer)
+  | "vault"
+  | "faq"
+  | "business_plan"
+  | "intelligence"
+  | "agents"
+  | "orchestration"
   // Advanced differentiators
   | "multimodal"
   | "unified_memory"
@@ -80,6 +87,12 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   documents: "AI document analysis",
   departments: "Multiple departments",
   team_permissions: "Team permissions",
+  vault: "Organised Knowledge Vault",
+  faq: "FAQ knowledge base",
+  business_plan: "AI business plan builder",
+  intelligence: "Business intelligence & health score",
+  agents: "Specialised AI business agents",
+  orchestration: "Multi-agent orchestration",
   multimodal: "Multimodal assistant (text + voice + vision)",
   unified_memory: "Unified cross-channel memory",
   resolution_dashboard: "Resolution transparency dashboard",
@@ -115,6 +128,10 @@ const STARTER_FEATURES: BusinessFeature[] = [
   "widget",
   "inbox",
   "analytics_basic",
+  // Business Center essentials — included on every paid tier.
+  "vault",
+  "faq",
+  "business_plan",
   // Free on every paid tier — trust differentiators, never paywalled.
   "resolution_dashboard",
   "forecasting",
@@ -135,6 +152,8 @@ const PROFESSIONAL_FEATURES: BusinessFeature[] = [
   // Bundled from Professional up.
   "unified_memory",
   "human_handoff",
+  "intelligence",
+  "agents",
 ];
 
 const PREMIUM_FEATURES: BusinessFeature[] = [
@@ -165,6 +184,7 @@ const ENTERPRISE_FEATURES: BusinessFeature[] = [
   "music_generation",
   "white_label",
   "custom_ai_training",
+  "orchestration",
 ];
 
 export const TIER_IDS = [
