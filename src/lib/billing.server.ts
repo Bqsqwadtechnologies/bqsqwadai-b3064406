@@ -638,6 +638,28 @@ export async function mySubscriptions(uid: string): Promise<Array<ReturnType<typ
     });
   }
 
+  const companion = await adminGetDoc(`companionSubs/${uid}`);
+  if (companion && String(companion.status ?? "free") !== "free") {
+    const { companionPlanById } = await import("./companion-catalog");
+    const expiresAt = String(companion.expiresAt ?? "");
+    const live = expiresAt ? Date.parse(expiresAt) > Date.now() : false;
+    out.push({
+      module: "companion",
+      label: "Loneliness AI",
+      planId: String(companion.planId ?? ""),
+      planName: companionPlanById(String(companion.planId ?? "")).name,
+      cycle: (String(companion.period ?? "monthly") as BillingCycleAny) ?? "monthly",
+      status: live ? (companion.trialing === true ? "trialing" : "active") : "expired",
+      active: live && String(companion.status) === "active",
+      trialing: companion.trialing === true,
+      autoRenew: companion.autoRenew !== false,
+      amount: Number(companion.amount) || 0,
+      currency: String(companion.currency ?? "USD"),
+      renewsAt: expiresAt || null,
+      paymentFailed: companion.paymentFailed === true,
+    });
+  }
+
   return out.map(withDates);
 }
 
@@ -650,7 +672,7 @@ export async function setAutoRenew(
     const business = await import("./business.server");
     await business.setAutoRenew(uid, enabled);
   } else {
-    await adminSetDoc(`learningSubs/${uid}`, {
+    await adminSetDoc(`${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`, {
       autoRenew: enabled,
       updatedAt: new Date().toISOString(),
     });
@@ -670,7 +692,7 @@ export async function cancelModule(uid: string, module: PremiumModule): Promise<
     const business = await import("./business.server");
     await business.cancelSubscription(uid, false);
   } else {
-    await adminSetDoc(`learningSubs/${uid}`, {
+    await adminSetDoc(`${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`, {
       autoRenew: false,
       cancelledAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -697,7 +719,8 @@ function renewalReference(uid: string, module: PremiumModule, periodEnd: string)
     .replace(/[^a-zA-Z0-9]/g, "")
     .slice(0, 10)
     .toUpperCase();
-  return `RN${module === "business" ? "B" : "E"}${who}${stamp.toString(36).toUpperCase()}`;
+  const letter = module === "business" ? "B" : module === "companion" ? "C" : "E";
+  return `RN${letter}${who}${stamp.toString(36).toUpperCase()}`;
 }
 
 /* -------------------------------------------------------------------------- */
