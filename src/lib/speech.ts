@@ -203,9 +203,15 @@ export async function speakText(
   cancelSpeech();
 
   const voiceId = opts.voiceId?.trim() || activeVoiceId;
+  const epoch = speechEpoch;
   if (aiVoiceAvailable) {
     try {
-      const clip = await fetchVoiceClip(text, voiceId, opts.lang);
+      const controller = new AbortController();
+      currentClipFetch = controller;
+      const clip = await fetchVoiceClip(text, voiceId, opts.lang, controller.signal);
+      if (currentClipFetch === controller) currentClipFetch = null;
+      // The user interrupted while the clip was being fetched — drop it.
+      if (epoch !== speechEpoch) return;
       if (clip && clip.size > 0) {
         const url = URL.createObjectURL(clip);
         const audio = new Audio(url);
@@ -229,9 +235,11 @@ export async function speakText(
         return;
       }
     } catch {
-      /* network/abort — fall through to the device voice */
+      if (epoch !== speechEpoch) return; // aborted by an interruption
+      /* network failure — fall through to the device voice */
     }
   }
+  if (epoch !== speechEpoch) return;
   await speakOnDevice(text, opts);
 }
 
