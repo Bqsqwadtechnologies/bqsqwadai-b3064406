@@ -9,12 +9,16 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { getPremiumCatalog, startPremiumCheckout } from "@/lib/billing.functions";
+import {
+  activateCompanionFree,
+  getPremiumCatalog,
+  startPremiumCheckout,
+} from "@/lib/billing.functions";
 
 export type Catalog = Awaited<ReturnType<typeof getPremiumCatalog>>;
 export type Plan = Catalog["plans"][number];
 export type Cycle = "monthly" | "termly" | "yearly";
-export type ModuleId = "business" | "education";
+export type ModuleId = "business" | "education" | "companion";
 
 export function usePremiumCatalog() {
   const { user, loading: authLoading } = useAuth();
@@ -24,6 +28,7 @@ export function usePremiumCatalog() {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null);
   const [confirmCycle, setConfirmCycle] = useState<Cycle>("monthly");
+  const [freeBusy, setFreeBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,6 +96,11 @@ export function usePremiumCatalog() {
         void navigate({ to: "/login" });
         return;
       }
+      // Loneliness AI has a free tier instead of a trial: go straight to payment.
+      if (plan.module === "companion") {
+        void checkout(plan, cycle, false);
+        return;
+      }
       const already = (data?.subscriptions ?? []).some((s) => s.module === plan.module);
       if (already) {
         void checkout(plan, cycle, false);
@@ -112,6 +122,26 @@ export function usePremiumCatalog() {
     [data?.plans],
   );
 
+  /** Grants the permanently free Loneliness AI plan — no card, no checkout. */
+  const startCompanionFree = useCallback(async () => {
+    if (!user) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    setFreeBusy(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      const result = await activateCompanionFree({ data: { idToken: await current.getIdToken() } });
+      toast.success(`${result.planName} is active.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start the free plan.");
+    } finally {
+      setFreeBusy(false);
+    }
+  }, [load, navigate, user]);
+
   return {
     user,
     authLoading,
@@ -125,5 +155,7 @@ export function usePremiumCatalog() {
     onSubscribeClick,
     activeModules,
     plansFor,
+    startCompanionFree,
+    freeBusy,
   };
 }

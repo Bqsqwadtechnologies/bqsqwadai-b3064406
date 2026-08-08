@@ -8,7 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const cycle = z.enum(["monthly", "termly", "yearly"]);
-const moduleId = z.enum(["business", "education"]);
+const moduleId = z.enum(["business", "education", "companion"]);
 
 /** Plans, prices and features for the Subscription & Pricing page. */
 export const getPremiumCatalog = createServerFn({ method: "POST" })
@@ -96,6 +96,10 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     const origin = safeOrigin(data.origin);
     if (!origin) throw new Error("Invalid return address.");
 
+    // Loneliness AI has a permanently free tier instead of a trial, so its paid
+    // plans always start as a real subscription.
+    const trial = data.module === "companion" ? false : data.trial;
+
     const country = await guard.callerCountry();
     const { plan, amount } = await billing.resolvePlan(
       data.module,
@@ -105,7 +109,7 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     );
 
     // One trial per account per module, enforced from stored records.
-    if (data.trial) {
+    if (trial) {
       if (data.module === "business") {
         const business = await import("./business.server");
         const sub = await business.getSubscription(user.uid);
@@ -120,10 +124,10 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     // A card already proven on this account is never re-verified: the trial
     // starts straight away on the stored token, so the small verification
     // charge can only ever happen once per user (and never per device).
-    const saved = data.trial ? await billing.getPaymentMethod(user.uid) : null;
+    const saved = trial ? await billing.getPaymentMethod(user.uid) : null;
 
     const reuse = Boolean(saved?.reusable && saved.authorizationCode);
-    const chargeAmount = data.trial ? billing.VERIFICATION_AMOUNT : amount;
+    const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
     const { currencyForCountry } = await import("./currency");
     const preferred = data.currency ?? currencyForCountry(country);
     const settlement = paystack.settlementAmount(chargeAmount, plan.currency, preferred);
@@ -145,7 +149,7 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
       planAmount: settledPlan.amount,
       chargeAmount: reuse ? 0 : settlement.amount,
       currency: settlement.currency,
-      trial: data.trial,
+      trial,
       status: "pending",
     });
 
@@ -181,7 +185,7 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
         module: data.module,
         planId: plan.id,
         cycle: data.cycle,
-        trial: data.trial,
+        trial,
       },
     });
 
@@ -193,7 +197,7 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
       planAmount: settledPlan.amount,
       currency: settlement.currency,
       planName: plan.name,
-      trial: data.trial,
+      trial,
     };
   });
 
@@ -269,6 +273,18 @@ export const confirmPremiumCheckout = createServerFn({ method: "POST" })
   });
 
 /** Settings → Payment methods & subscriptions. */
+export const activateCompanionFree = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const user = await guard.requireUser(data.idToken);
+    const { companionPlanById } = await import("./companion-catalog");
+    const plan = companionPlanById("companion_free");
+    await billing.activateCompanionFreePlan(user.uid, user.email ?? `${user.uid}@bqsqwad.ai`);
+    return { ok: true, planId: plan.id, planName: plan.name };
+  });
+
 export const getMyBilling = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
   .handler(async ({ data }) => {

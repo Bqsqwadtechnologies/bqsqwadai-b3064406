@@ -52,23 +52,39 @@ export async function resolveEntitlements(user: {
     const tiers: EntitlementTiers = {
       business: "business_enterprise",
       learning: "enterprise",
-      companion: "premium",
+      companion: "ultimate",
     };
     return { ...tiers, isAdmin, features: [...featuresFor(tiers)] };
   }
 
-  const [business, learning, general] = await Promise.all([
+  const [business, learning, general, companionPlan] = await Promise.all([
     resolveBusinessTier(user.uid),
     resolveLearningTier(user.uid),
     resolveGeneralTier(user.uid),
+    resolveCompanionTier(user.uid),
   ]);
 
   const tiers: EntitlementTiers = {
     business,
     learning,
-    companion: companionTierFor(general),
+    companion: companionPlan ?? companionTierFor(general),
   };
   return { ...tiers, isAdmin, features: [...featuresFor(tiers)] };
+}
+
+/** Live Loneliness AI tier, from the user's own companion subscription. */
+async function resolveCompanionTier(uid: string): Promise<EntitlementTiers["companion"] | null> {
+  try {
+    const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+    const doc = await adminGetDoc(`companionSubs/${uid}`);
+    if (!doc || String(doc.status ?? "free") !== "active") return null;
+    const expiresAt = String(doc.expiresAt ?? "");
+    if (expiresAt && Date.parse(expiresAt) <= Date.now()) return null;
+    const { companionTierForPlan } = await import("@/lib/companion-catalog");
+    return companionTierForPlan(String(doc.planId ?? ""));
+  } catch {
+    return null;
+  }
 }
 
 async function resolveBusinessTier(uid: string): Promise<EntitlementTiers["business"]> {

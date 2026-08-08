@@ -189,6 +189,8 @@ const ENTERPRISE_FEATURES: BusinessFeature[] = [
 
 export const TIER_IDS = [
   "business_starter",
+  "business_basic",
+  "business_standard",
   "business_professional",
   "business_premium",
   "business_super_premium",
@@ -197,6 +199,8 @@ export const TIER_IDS = [
 
 export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
   business_starter: STARTER_FEATURES,
+  business_basic: STARTER_FEATURES,
+  business_standard: PROFESSIONAL_FEATURES,
   business_professional: PROFESSIONAL_FEATURES,
   business_premium: PREMIUM_FEATURES,
   business_super_premium: ENTERPRISE_FEATURES,
@@ -214,6 +218,7 @@ export function hasFeature(tierId: string | null | undefined, feature: BusinessF
 
 const ALL_TIERS: string[] = [...TIER_IDS];
 const PRO_PLUS: string[] = [
+  "business_standard",
   "business_professional",
   "business_premium",
   "business_super_premium",
@@ -480,7 +485,7 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
     name: "Business Starter",
     tagline: "For small teams putting their first AI assistant to work.",
     monthly: 29.99,
-    yearly: 298.99,
+    yearly: 299.99,
     enabled: true,
     limits: { assistants: 2, teamMembers: 5, messages: 25_000, storageGb: 20 },
     highlights: ["2 AI Assistants", "5 Team Members", "25,000 AI Messages/month", "20 GB Storage"],
@@ -499,11 +504,64 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
     ],
   },
   {
+    id: "business_basic",
+    name: "Business Basic",
+    tagline: "More assistants and more room as your AI starts to earn its keep.",
+    monthly: 59.99,
+    yearly: 599.99,
+    enabled: true,
+    limits: { assistants: 4, teamMembers: 10, messages: 60_000, storageGb: 50 },
+    highlights: [
+      "4 AI Assistants",
+      "10 Team Members",
+      "60,000 AI Messages/month",
+      "50 GB Storage",
+    ],
+    features: [
+      "Everything in Starter",
+      "4 AI Assistants",
+      "10 Team Members",
+      "60,000 AI Messages/month",
+      "50 GB Storage",
+      "Knowledge Vault",
+      "FAQ knowledge base",
+      "AI Business Plan builder",
+      "Email Support",
+    ],
+  },
+  {
+    id: "business_standard",
+    name: "Business Standard",
+    tagline: "Multi-channel AI, CRM and lead capture for busy teams.",
+    monthly: 99.99,
+    yearly: 999.99,
+    enabled: true,
+    limits: { assistants: 6, teamMembers: 15, messages: 100_000, storageGb: 75 },
+    highlights: [
+      "6 AI Assistants",
+      "15 Team Members",
+      "100,000 AI Messages/month",
+      "75 GB Storage",
+    ],
+    features: [
+      "Everything in Basic",
+      "6 AI Assistants",
+      "15 Team Members",
+      "100,000 AI Messages/month",
+      "75 GB Storage",
+      "WhatsApp, Telegram, Messenger & Instagram",
+      "CRM & Lead capture",
+      "Appointment booking",
+      "Advanced analytics",
+      "REST API access",
+    ],
+  },
+  {
     id: "business_professional",
     name: "Business Professional",
     tagline: "Multi-channel AI for growing companies and sales teams.",
-    monthly: 79.99,
-    yearly: 796.99,
+    monthly: 179.99,
+    yearly: 1799.99,
     enabled: true,
     limits: { assistants: 10, teamMembers: 25, messages: 150_000, storageGb: 100 },
     highlights: [
@@ -513,7 +571,7 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
       "100 GB Storage",
     ],
     features: [
-      "Everything in Starter",
+      "Everything in Standard",
       "10 AI Assistants",
       "25 Team Members",
       "150,000 AI Messages/month",
@@ -534,10 +592,10 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
   },
   {
     id: "business_premium",
-    name: "Business Premium",
+    name: "Business",
     tagline: "Voice, vision and enterprise integrations for AI-run departments.",
-    monthly: 199.99,
-    yearly: 1991.99,
+    monthly: 299.99,
+    yearly: 2999.99,
     popular: true,
     badge: "Most Popular",
     enabled: true,
@@ -574,10 +632,10 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
   },
   {
     id: "business_super_premium",
-    name: "Business Super Premium",
+    name: "Business Enterprise",
     tagline: "Omnichannel, call-centre-grade AI with dedicated infrastructure.",
     monthly: 599.99,
-    yearly: 5975.99,
+    yearly: 5999.99,
     startingAt: true,
     badge: "Highest Capacity",
     enabled: true,
@@ -618,13 +676,13 @@ export const DEFAULT_BUSINESS_TIERS: BusinessTier[] = [
   },
   {
     id: "business_enterprise",
-    name: "Enterprise",
+    name: "Business Ultimate",
     tagline:
       "Custom pricing for Banks, Airlines, Airports, Telecom Companies, Universities, Hospitals, Governments and Global Enterprises.",
     monthly: 0,
     yearly: 0,
     custom: true,
-    badge: "Best for Large Enterprises",
+    badge: "Custom — contact sales",
     enabled: true,
     limits: { assistants: -1, teamMembers: -1, messages: -1, storageGb: -1 },
     highlights: [
@@ -1025,7 +1083,7 @@ export type BusinessPricingConfig = {
 };
 
 /** Current shipped tier line-up (5 enterprise-grade Business plans). */
-export const BUSINESS_TIERS_VERSION = 2;
+export const BUSINESS_TIERS_VERSION = 3;
 
 export const DEFAULT_BUSINESS_PRICING: BusinessPricingConfig = {
   currency: "USD",

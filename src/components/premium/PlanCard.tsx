@@ -39,6 +39,7 @@ export function PlanCard({
   onSubscribe,
   onContactSales,
   accent = "neon",
+  trial = true,
 }: {
   plan: Plan;
   cycle: Cycle;
@@ -47,14 +48,21 @@ export function PlanCard({
   disabled: boolean;
   onSubscribe: (plan: Plan) => void;
   onContactSales?: (plan: Plan) => void;
-  accent?: "neon" | "gold";
+  accent?: "neon" | "gold" | "rose";
+  /** Loneliness AI has a free tier instead of a trial, so it hides the badge. */
+  trial?: boolean;
 }) {
   const shownCycle: Cycle = plan.prices[cycle] ? cycle : "monthly";
   const priced = plan.prices[shownCycle] ?? 0;
   const key = `${plan.module}:${plan.id}`;
   const savings = shownCycle === "yearly" ? yearlySavingsPct(plan) : null;
   const isBusy = busyKey === `${key}:t` || busyKey === `${key}:p`;
-  const ring = accent === "gold" ? "ring-1 ring-yellow-400/50" : "ring-1 ring-neon/40";
+  const ring =
+    accent === "gold"
+      ? "ring-1 ring-yellow-400/50"
+      : accent === "rose"
+        ? "ring-1 ring-pink-400/50"
+        : "ring-1 ring-neon/40";
   /**
    * A plan with no published price is quoted per deal — show a sales route
    * instead of inventing a number or opening a checkout that cannot succeed.
@@ -131,11 +139,13 @@ export function PlanCard({
           </>
         ) : (
           <>
-            <div className="flex justify-center">
-              <Badge variant="secondary" className="gap-1 text-[10px]">
-                <ShieldCheck className="size-3" /> {trialDays}-Day Free Trial
-              </Badge>
-            </div>
+            {trial ? (
+              <div className="flex justify-center">
+                <Badge variant="secondary" className="gap-1 text-[10px]">
+                  <ShieldCheck className="size-3" /> {trialDays}-Day Free Trial
+                </Badge>
+              </div>
+            ) : null}
             <Button
               variant={plan.highlight ? "hero" : "silver"}
               size="sm"

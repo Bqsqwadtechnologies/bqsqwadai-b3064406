@@ -10,6 +10,7 @@ import { useState } from "react";
 import { ModuleSelector } from "@/components/premium/ModuleSelector";
 import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
 import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
+import { CompanionPlansPanel } from "@/components/premium/CompanionPlansPanel";
 import { TrialDialog } from "@/components/premium/TrialDialog";
 import { usePremiumCatalog, type ModuleId } from "@/components/premium/usePremiumCatalog";
 
@@ -25,6 +26,8 @@ export function PremiumPlansGrid() {
     onSubscribeClick,
     activeModules,
     plansFor,
+    startCompanionFree,
+    freeBusy,
   } = usePremiumCatalog();
   const [module, setModule] = useState<ModuleId>("business");
 
@@ -34,7 +37,10 @@ export function PremiumPlansGrid() {
 
   const businessPlans = plansFor("business");
   const educationPlans = plansFor("education");
-  if (businessPlans.length === 0 && educationPlans.length === 0) return null;
+  const companionPlans = plansFor("companion");
+  if (businessPlans.length === 0 && educationPlans.length === 0 && companionPlans.length === 0) {
+    return null;
+  }
 
   const rates = data?.rates ?? {};
   const trialDays = data?.trialDays ?? 3;
@@ -67,6 +73,18 @@ export function PremiumPlansGrid() {
           disabled={busy !== null}
           onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
           active={activeModules.has("education")}
+        />
+      ) : null}
+
+      {module === "companion" ? (
+        <CompanionPlansPanel
+          plans={companionPlans}
+          busyKey={busy}
+          disabled={busy !== null}
+          onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
+          onStartFree={() => void startCompanionFree()}
+          freeBusy={freeBusy}
+          active={activeModules.has("companion")}
         />
       ) : null}
 

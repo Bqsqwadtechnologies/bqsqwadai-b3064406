@@ -1,8 +1,8 @@
 /**
- * Large selector cards used to pick between the two premium modules —
- * Business and BQ Sqwad Learning — before any plans are shown.
+ * Large selector cards used to pick between the premium modules — Business,
+ * BQ Sqwad Learning and Loneliness AI — before any plans are shown.
  */
-import { Briefcase, Check, GraduationCap } from "lucide-react";
+import { Briefcase, Check, GraduationCap, Heart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { ModuleId } from "@/components/premium/usePremiumCatalog";
 
@@ -27,6 +27,13 @@ const MODULES: Array<{
     points: ["Lessons, quizzes & streaks", "Certificates & child-safe mode"],
     icon: GraduationCap,
   },
+  {
+    id: "companion",
+    title: "Loneliness AI",
+    tagline: "A warm companion, any hour of the day.",
+    points: ["Free tier — upgrade only if you want more", "Voice, avatar & memory you control"],
+    icon: Heart,
+  },
 ];
 
 export function ModuleSelector({
@@ -39,7 +46,7 @@ export function ModuleSelector({
   activeModules: Set<string>;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {MODULES.map((mod) => {
         const isActive = active === mod.id;
         const subscribed = activeModules.has(mod.id);

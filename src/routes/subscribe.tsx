@@ -23,6 +23,7 @@ import { usePremiumCatalog, type ModuleId } from "@/components/premium/usePremiu
 import { ModuleSelector } from "@/components/premium/ModuleSelector";
 import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
 import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
+import { CompanionPlansPanel } from "@/components/premium/CompanionPlansPanel";
 import { TrialDialog } from "@/components/premium/TrialDialog";
 
 export const Route = createFileRoute("/subscribe")({
@@ -62,6 +63,8 @@ function SubscribePage() {
     onSubscribeClick,
     activeModules,
     plansFor,
+    startCompanionFree,
+    freeBusy,
   } = usePremiumCatalog();
   const [module, setModule] = useState<ModuleId>("business");
 
@@ -84,7 +87,14 @@ function SubscribePage() {
               ? "Payment method saved — your 3-day free trial is active. You have not been charged."
               : "Payment confirmed — your subscription is active.",
           );
-          await navigate({ to: result.module === "business" ? "/business" : "/learning" });
+          await navigate({
+            to:
+              result.module === "business"
+                ? "/business"
+                : result.module === "companion"
+                  ? "/companion"
+                  : "/learning",
+          });
           return;
         }
         toast.error("That payment did not complete. No access was granted.");
@@ -98,6 +108,7 @@ function SubscribePage() {
 
   const businessPlans = plansFor("business");
   const educationPlans = plansFor("education");
+  const companionPlans = plansFor("companion");
   const trialDays = data?.trialDays ?? 3;
 
   return (
@@ -164,6 +175,18 @@ function SubscribePage() {
               disabled={busy !== null}
               onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
               active={activeModules.has("education")}
+            />
+          ) : null}
+
+          {module === "companion" ? (
+            <CompanionPlansPanel
+              plans={companionPlans}
+              busyKey={busy}
+              disabled={busy !== null}
+              onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
+              onStartFree={() => void startCompanionFree()}
+              freeBusy={freeBusy}
+              active={activeModules.has("companion")}
             />
           ) : null}
         </Section>

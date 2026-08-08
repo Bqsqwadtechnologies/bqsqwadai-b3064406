@@ -14,7 +14,7 @@
  */
 import { adminGetDoc, adminQuery, adminSetDoc } from "./firebase-admin.server";
 
-export type PremiumModule = "business" | "education";
+export type PremiumModule = "business" | "education" | "companion";
 export type BillingCycleAny = "monthly" | "termly" | "yearly";
 
 export const CYCLE_DAYS: Record<BillingCycleAny, number> = {
@@ -214,7 +214,7 @@ export async function recordReceipt(
       email: input.email ?? "",
       amount: input.amount,
       currency: input.currency,
-      kind: input.module === "business" ? "business" : "education",
+      kind: input.module,
       createdAt: new Date().toISOString(),
     });
   }
@@ -295,7 +295,19 @@ export async function premiumCatalog(country: string | null): Promise<PremiumPla
       currency: "USD",
     }));
 
-  return [...businessPlans, ...educationPlans];
+  const { COMPANION_PAID_PLANS } = await import("./companion-catalog");
+  const companionPlans: PremiumPlan[] = COMPANION_PAID_PLANS.map((plan) => ({
+    module: "companion" as const,
+    id: plan.id,
+    name: plan.name,
+    tagline: plan.tagline,
+    features: plan.features,
+    highlight: plan.highlight === true,
+    prices: { monthly: plan.monthly, yearly: plan.yearly },
+    currency: "USD",
+  }));
+
+  return [...businessPlans, ...educationPlans, ...companionPlans];
 }
 
 export async function resolvePlan(
@@ -373,6 +385,85 @@ export async function activateEducation(input: {
   });
 }
 
+/** Writes the Loneliness AI (companion) subscription record. */
+export async function activateCompanion(input: {
+  uid: string;
+  email: string;
+  planId: string;
+  cycle: BillingCycleAny;
+  amount: number;
+  currency: string;
+  reference?: string;
+  trial?: boolean;
+  autoRenew?: boolean;
+}): Promise<void> {
+  const existing = await adminGetDoc(`companionSubs/${input.uid}`);
+  const now = Date.now();
+  const currentEnd = existing?.expiresAt ? Date.parse(String(existing.expiresAt)) : 0;
+  const base = !input.trial && currentEnd > now ? currentEnd : now;
+  const days = input.trial ? TRIAL_DAYS : CYCLE_DAYS[input.cycle];
+  await adminSetDoc(`companionSubs/${input.uid}`, {
+    uid: input.uid,
+    email: input.email,
+    planId: input.planId,
+    period: input.cycle,
+    status: "active",
+    startedAt: String(existing?.startedAt ?? "") || new Date(now).toISOString(),
+    expiresAt: new Date(base + days * 86_400_000).toISOString(),
+    trialing: input.trial === true,
+    trialUsed: existing?.trialUsed === true || input.trial === true,
+    autoRenew: input.autoRenew !== false,
+    amount: input.amount,
+    currency: input.currency,
+    reference: input.reference ?? "",
+    paymentFailed: false,
+    updatedAt: new Date(now).toISOString(),
+  });
+
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: input.uid,
+    actorEmail: input.email,
+    action:
+      currentEnd > now && !input.trial
+        ? "billing.subscription.renewed"
+        : "billing.subscription.activated",
+    target: `companion:${input.planId}`,
+    amount: input.amount,
+    metadata: {
+      currency: input.currency,
+      cycle: input.cycle,
+      reference: input.reference,
+      trial: input.trial === true,
+    },
+  });
+}
+
+/**
+ * Grants the permanently free Loneliness AI plan. No card, no checkout and no
+ * renewal: auto-renewal stays off so the renewal worker never touches it.
+ */
+export async function activateCompanionFreePlan(uid: string, email: string): Promise<void> {
+  const existing = await adminGetDoc(`companionSubs/${uid}`);
+  if (existing && String(existing.status ?? "free") === "active") return;
+  const now = new Date();
+  await adminSetDoc(`companionSubs/${uid}`, {
+    uid,
+    email,
+    planId: "companion_free",
+    period: "yearly",
+    status: "active",
+    startedAt: String(existing?.startedAt ?? "") || now.toISOString(),
+    expiresAt: new Date(now.getTime() + 100 * 365 * 86_400_000).toISOString(),
+    trialing: false,
+    autoRenew: false,
+    amount: 0,
+    currency: "USD",
+    paymentFailed: false,
+    updatedAt: now.toISOString(),
+  });
+}
+
 /** Fulfils a verified checkout: stores the card, then unlocks the module. */
 export async function fulfilIntent(
   intent: BillingIntent,
@@ -424,6 +515,18 @@ export async function fulfilIntent(
       trial: intent.trial,
       autoRenew: true,
       ...(intent.trial ? { days: TRIAL_DAYS } : {}),
+    });
+  } else if (intent.module === "companion") {
+    await activateCompanion({
+      uid: intent.uid,
+      email: intent.email,
+      planId: intent.planId,
+      cycle: intent.cycle,
+      amount: intent.planAmount,
+      currency: intent.currency,
+      reference: intent.reference,
+      trial: intent.trial,
+      autoRenew: true,
     });
   } else {
     await activateEducation({
@@ -560,6 +663,28 @@ export async function mySubscriptions(uid: string): Promise<Array<ReturnType<typ
     });
   }
 
+  const companion = await adminGetDoc(`companionSubs/${uid}`);
+  if (companion && String(companion.status ?? "free") !== "free") {
+    const { companionPlanById } = await import("./companion-catalog");
+    const expiresAt = String(companion.expiresAt ?? "");
+    const live = expiresAt ? Date.parse(expiresAt) > Date.now() : false;
+    out.push({
+      module: "companion",
+      label: "Loneliness AI",
+      planId: String(companion.planId ?? ""),
+      planName: companionPlanById(String(companion.planId ?? "")).name,
+      cycle: (String(companion.period ?? "monthly") as BillingCycleAny) ?? "monthly",
+      status: live ? (companion.trialing === true ? "trialing" : "active") : "expired",
+      active: live && String(companion.status) === "active",
+      trialing: companion.trialing === true,
+      autoRenew: companion.autoRenew !== false,
+      amount: Number(companion.amount) || 0,
+      currency: String(companion.currency ?? "USD"),
+      renewsAt: expiresAt || null,
+      paymentFailed: companion.paymentFailed === true,
+    });
+  }
+
   return out.map(withDates);
 }
 
@@ -572,7 +697,7 @@ export async function setAutoRenew(
     const business = await import("./business.server");
     await business.setAutoRenew(uid, enabled);
   } else {
-    await adminSetDoc(`learningSubs/${uid}`, {
+    await adminSetDoc(`${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`, {
       autoRenew: enabled,
       updatedAt: new Date().toISOString(),
     });
@@ -592,7 +717,7 @@ export async function cancelModule(uid: string, module: PremiumModule): Promise<
     const business = await import("./business.server");
     await business.cancelSubscription(uid, false);
   } else {
-    await adminSetDoc(`learningSubs/${uid}`, {
+    await adminSetDoc(`${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`, {
       autoRenew: false,
       cancelledAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -619,7 +744,8 @@ function renewalReference(uid: string, module: PremiumModule, periodEnd: string)
     .replace(/[^a-zA-Z0-9]/g, "")
     .slice(0, 10)
     .toUpperCase();
-  return `RN${module === "business" ? "B" : "E"}${who}${stamp.toString(36).toUpperCase()}`;
+  const letter = module === "business" ? "B" : module === "companion" ? "C" : "E";
+  return `RN${letter}${who}${stamp.toString(36).toUpperCase()}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -679,6 +805,13 @@ export async function runTrialReminders(limit = 200): Promise<{ sent: number }> 
     const expiresAt = String(row.expiresAt ?? "");
     if (expiresAt) {
       trialing.push({ uid: String(row.uid ?? row.id ?? ""), module: "education", expiresAt });
+    }
+  }
+  for (const row of await adminQuery({ from: [{ collectionId: "companionSubs" }], limit })) {
+    if (row.trialing !== true || row.autoRenew === false) continue;
+    const expiresAt = String(row.expiresAt ?? "");
+    if (expiresAt) {
+      trialing.push({ uid: String(row.uid ?? row.id ?? ""), module: "companion", expiresAt });
     }
   }
 
@@ -788,6 +921,12 @@ export async function runRenewals(limit = 200): Promise<{
     if (!expiresAt || Date.parse(expiresAt) > now) continue;
     due.push({ uid: String(row.uid ?? row.id ?? ""), module: "education", periodEnd: expiresAt });
   }
+  for (const row of await adminQuery({ from: [{ collectionId: "companionSubs" }], limit })) {
+    const expiresAt = String(row.expiresAt ?? "");
+    if (row.autoRenew === false || String(row.status ?? "free") === "free") continue;
+    if (!expiresAt || Date.parse(expiresAt) > now) continue;
+    due.push({ uid: String(row.uid ?? row.id ?? ""), module: "companion", periodEnd: expiresAt });
+  }
 
   for (const item of due) {
     if (!item.uid) continue;
@@ -838,6 +977,17 @@ export async function runRenewals(limit = 200): Promise<{
           tierId: sub.planId,
           tierName: sub.planName,
           cycle: sub.cycle === "yearly" ? "yearly" : "monthly",
+          amount: settlement.amount,
+          currency: settlement.currency,
+          reference,
+          autoRenew: true,
+        });
+      } else if (item.module === "companion") {
+        await activateCompanion({
+          uid: item.uid,
+          email: pm.email,
+          planId: sub.planId,
+          cycle: sub.cycle,
           amount: settlement.amount,
           currency: settlement.currency,
           reference,
@@ -933,7 +1083,7 @@ export async function revokeForFailedPayment(uid: string, module: PremiumModule)
       updatedAt: new Date().toISOString(),
     });
   } else {
-    await adminSetDoc(`learningSubs/${uid}`, {
+    await adminSetDoc(`${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`, {
       status: "expired",
       paymentFailed: true,
       updatedAt: new Date().toISOString(),
