@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
   CameraOff,
@@ -24,20 +24,10 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { analyzeCameraFrame, askVoiceAssistant } from "@/lib/vision.functions";
 import { startLiveCameraSession, tickLiveCameraSession } from "@/lib/credits.functions";
-import {
-  cancelSpeech,
-  createRecognition,
-  createVoiceMeter,
-  MIC_CONSTRAINTS,
-  speakText,
-  speechSupported,
-} from "@/lib/speech";
+import { cancelSpeech } from "@/lib/speech";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
-import { applyVoicePreference, writeLocalVoice } from "@/lib/voice-preference";
-import { DEFAULT_VOICE_ID } from "@/lib/voices";
 import { useCredits } from "@/lib/credits-context";
 import {
   QUALITY_LABEL,
@@ -45,15 +35,27 @@ import {
   formatCredits,
   type QualityLevel,
 } from "@/lib/quality-pricing";
+import { useVoiceEngine, type VoiceEngineState } from "@/hooks/use-voice-engine";
+import {
+  DEFAULT_VOICE_SETTINGS,
+  readLocalVoiceSettings,
+  writeLocalVoiceSettings,
+  type VoiceSettings,
+} from "@/lib/voice-settings";
 
 type Mode = "describe" | "watch" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
 
-const MODES: Array<{ id: Mode; label: string; icon: typeof Eye }> = [
-  { id: "describe", label: "Describe", icon: Eye },
-  { id: "read", label: "Read text", icon: ScanText },
-  { id: "identify", label: "Identify", icon: Sparkles },
-  { id: "navigate", label: "Guide me", icon: MapPin },
+const MODES: Array<{ id: Mode; label: string; icon: typeof Eye; prompt: string }> = [
+  { id: "describe", label: "Describe", icon: Eye, prompt: "Describe what you can see right now." },
+  { id: "read", label: "Read text", icon: ScanText, prompt: "Read any text you can see, word for word." },
+  { id: "identify", label: "Identify", icon: Sparkles, prompt: "Identify the main object in view." },
+  {
+    id: "navigate",
+    label: "Guide me",
+    icon: MapPin,
+    prompt: "Guide me safely — tell me what is ahead and where I should move.",
+  },
 ];
 
 const TICK_SECONDS = 10;
@@ -72,47 +74,12 @@ const FRAME_WIDTH: Record<QualityLevel, number> = {
   "2k": 1536,
   "4k": 1792,
 };
-/** Non-fatal backoff after repeated vision failures (429 / 5xx-like errors). */
-const BACKOFF_MS = [4000, 10000, 20000];
-
-/** Spoken commands that silence the assistant mid-answer. */
-const STOP_WORDS = [
-  "stop talking",
-  "stop speaking",
-  "stop it",
-  "be quiet",
-  "keep quiet",
-  "shut up",
-  "silence",
-  "quiet please",
-  "pause",
-  "stop",
-];
-/** Silence (ms) after real user speech before the turn is sent automatically. */
-const TURN_SILENCE_MS = 3000;
-/** Mic energy that counts as real speech while the AI is quiet / speaking. */
-const VAD_IDLE = 0.1;
-const VAD_WHILE_SPEAKING = 0.24;
-/** How long a detected user voice keeps the transcript trusted (ms). */
-const USER_VOICE_TTL_MS = 900;
-/** Echo tail after the AI stops speaking — transcripts here are ignored. */
-const ECHO_TAIL_MS = 450;
-/** How often the live frame is sampled to detect a new object (ms). */
+/** How often the live frame is sampled to keep scene tracking fresh (ms). */
 const WATCH_INTERVAL_MS = 300;
 /** Mean pixel change (0..1) that counts as "the camera moved to something new". */
 const SCENE_CHANGE_DIFF = 0.1;
-/** Frame must settle below this before the new object is analysed. */
+/** Frame must settle below this before tracking is considered stable again. */
 const SCENE_SETTLE_DIFF = 0.045;
-function matchesCommand(text: string, words: string[]) {
-  const clean = text
-    .toLowerCase()
-    .replace(/[^a-z\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return words.some(
-    (word) => clean === word || clean.startsWith(`${word} `) || clean.endsWith(` ${word}`),
-  );
-}
 
 function formatClock(total: number) {
   const m = Math.floor(total / 60);
@@ -134,6 +101,23 @@ const STATUS_COLOR: Record<Status, string> = {
   speaking: "bg-neon",
 };
 
+/** Engine state -> the four visual states this screen has always shown. */
+function toStatus(state: VoiceEngineState, muted: boolean): Status {
+  switch (state) {
+    case "listening":
+    case "user_speaking":
+    case "interrupted":
+      return muted ? "idle" : "listening";
+    case "processing":
+    case "requesting_permission":
+      return "processing";
+    case "ai_speaking":
+      return "speaking";
+    default:
+      return "idle";
+  }
+}
+
 const PRESENTER_LABEL: Record<PresenterMode, string> = {
   camera: "Real camera",
   female: "AI female presenter",
@@ -149,65 +133,36 @@ const PRESENTER_VOICE: Partial<Record<PresenterMode, string>> = {
   robot: "still",
 };
 
+/**
+ * Live Camera is Live Voice with eyes: the exact same voice engine
+ * (`useVoiceEngine`) drives both, so a camera session is a natural spoken
+ * conversation where the current frame is attached to the turns that need it.
+ */
 export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sampleCanvasRef = useRef<HTMLCanvasElement>(null);
-  // Real-time scene tracking: the last low-res frame signature, plus the state
-  // machine that fires a fresh analysis as soon as the camera lands on a new
-  // object and settles.
+  // Real-time scene tracking: low-res frame signature used to keep the model
+  // looking at whatever is currently in view.
   const signatureRef = useRef<Float32Array | null>(null);
   const sceneMovingRef = useRef(false);
-  const lastSceneTurnRef = useRef(0);
-  // Bumped on every scene change so in-flight replies about the old object are
-  // discarded instead of being spoken after the camera has moved on.
-  const sceneSeqRef = useRef(0);
-  // True while the AI is speaking about the scene (not answering a question).
-  const sceneTurnRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<string | null>(null);
-  const recognitionRef = useRef<ReturnType<typeof createRecognition>>(null);
-  const meterStopRef = useRef<(() => void) | null>(null);
-  const historyRef = useRef<Array<{ role: "user" | "assistant"; text: string }>>([]);
   const unbilledRef = useRef(0);
   const billingRef = useRef(false);
   const activeRef = useRef(false);
-  const gateRef = useRef(false); // true while processing/speaking -> ignore mic input
-  const busyRef = useRef(false);
-  const speakingRef = useRef(false); // true only while the AI voice is talking
-  const pendingRef = useRef<string | null>(null); // interruption captured mid-answer
-  const memoryRef = useRef<string[]>([]); // session memory of observed objects/events
   const videoTrackRef = useRef<MediaStreamTrack | null>(null);
   const aiPausedRef = useRef(false);
   const qualityRef = useRef<QualityLevel>("standard");
-  const failStreakRef = useRef(0);
-  const backoffUntilRef = useRef(0);
-  // Full-duplex voice isolation: mic energy decides whether a transcript came
-  // from the user or from the assistant's own voice leaking through the speaker.
-  const levelRef = useRef(0);
-  const voiceHitsRef = useRef(0);
-  const userVoiceAtRef = useRef(0);
-  const speechEndedAtRef = useRef(0);
-  // Speech is buffered so a full sentence is captured instead of the first fragment.
-  const finalBufRef = useRef("");
-  const submitTimerRef = useRef<number | null>(null);
-  // Only a transcript backed by real detected user speech may be sent.
-  const userSpokeRef = useRef(false);
   // TTS playback amplitude, used only to lip-sync the presenter avatar.
   const presenterLevelRef = useRef(0);
 
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [status, setStatus] = useState<Status>("idle");
   const [facing, setFacing] = useState<"user" | "environment">("environment");
-  const [micOn, setMicOn] = useState(true);
   const [voiceOn, setVoiceOn] = useState(true);
-  // The AI voice used for spoken replies; changing it here saves the choice.
-  const [voiceId, setVoiceId] = useState(DEFAULT_VOICE_ID);
+  const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const [level, setLevel] = useState(0);
-  const [transcript, setTranscript] = useState("");
-  const [heard, setHeard] = useState("");
-  const [answer, setAnswer] = useState("");
   const [question, setQuestion] = useState("");
   const [credits, setCredits] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -235,63 +190,78 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     refresh: refreshCredits,
   } = useCredits();
 
-  useEffect(() => setMicSupported(speechSupported()), []);
-
-  /* ---------------- voice isolation + barge-in ---------------- */
-
-  /** Cut the AI voice instantly so the user can talk over it (<200ms). */
-  const bargeIn = useCallback(() => {
-    if (!speakingRef.current) return;
-    speakingRef.current = false;
-    speechEndedAtRef.current = 0;
-    cancelSpeech();
-    setStatus("listening");
+  useEffect(() => {
+    setMicSupported(
+      typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia),
+    );
+    setVoiceSettings(readLocalVoiceSettings());
   }, []);
 
-  const handleLevel = useCallback(
-    (value: number) => {
-      levelRef.current = value;
-      setLevel(value);
-      const threshold = speakingRef.current ? VAD_WHILE_SPEAKING : VAD_IDLE;
-      if (value > threshold) {
-        voiceHitsRef.current += 1;
-        if (voiceHitsRef.current >= 2) {
-          userVoiceAtRef.current = Date.now();
-          userSpokeRef.current = true;
-          if (speakingRef.current) bargeIn();
-        }
-      } else {
-        voiceHitsRef.current = 0;
-      }
-    },
-    [bargeIn],
+  /* ---------------- frame capture ---------------- */
+
+  const captureFrame = useCallback((): string | null => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return null;
+    const maxWidth = FRAME_WIDTH[qualityRef.current] ?? 1024;
+    const width = Math.min(video.videoWidth, maxWidth);
+    const scale = width / video.videoWidth;
+    canvas.width = width;
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const jpegQuality = qualityRef.current === "standard" ? 0.7 : 0.85;
+    return canvas.toDataURL("image/jpeg", jpegQuality);
+  }, []);
+
+  /* ---------------- the shared voice engine ---------------- */
+
+  // The presenter voice wins while an AI presenter is on screen; otherwise the
+  // user's saved voice is used, exactly as chosen in Settings.
+  const engineSettings = useMemo<VoiceSettings>(
+    () => ({
+      ...voiceSettings,
+      voiceId: PRESENTER_VOICE[presenterMode] ?? voiceSettings.voiceId,
+    }),
+    [voiceSettings, presenterMode],
   );
 
-  /* ---------------- recognition control ---------------- */
+  const voice = useVoiceEngine({
+    settings: engineSettings,
+    voiceOut: voiceOn,
+    getExternalStream: () => streamRef.current,
+    getFrame: withCamera ? captureFrame : undefined,
+    getIdToken: async () => {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("You are signed out.");
+      return current.getIdToken();
+    },
+    onSpeechLevel: (value) => {
+      presenterLevelRef.current = value;
+    },
+    onError: (message) => toast.error(message),
+  });
 
-  const stopRecognition = useCallback(() => {
-    const recognition = recognitionRef.current;
-    recognitionRef.current = null;
-    if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
-    submitTimerRef.current = null;
-    finalBufRef.current = "";
-    if (!recognition) return;
-    recognition.onresult = null;
-    recognition.onend = null;
-    recognition.onerror = null;
-    try {
-      recognition.abort();
-    } catch {
-      /* ignore */
+  const status = toStatus(voice.state, voice.muted);
+  const micOn = !voice.muted;
+
+  // Mirror the engine's live mic level into the waveform meter.
+  useEffect(() => {
+    if (!active) {
+      setLevel(0);
+      return;
     }
-  }, []);
+    const interval = window.setInterval(() => setLevel(voice.level.current), 90);
+    return () => window.clearInterval(interval);
+  }, [active, voice.level]);
+
+  /* ---------------- teardown ---------------- */
 
   const stopEverything = useCallback(() => {
     activeRef.current = false;
-    stopRecognition();
+    voice.stop();
     cancelSpeech();
-    meterStopRef.current?.();
-    meterStopRef.current = null;
     const track = videoTrackRef.current;
     if (track) {
       try {
@@ -303,22 +273,22 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       }
     }
     videoTrackRef.current = null;
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setActive(false);
-    setStatus("idle");
     setLevel(0);
-    setTranscript("");
     setTorchOn(false);
     setTorchSupported(false);
     setZoomCaps(null);
     setAiPaused(false);
     aiPausedRef.current = false;
     presenterLevelRef.current = 0;
-  }, [stopRecognition]);
+  }, [voice]);
 
-  useEffect(() => () => stopEverything(), [stopEverything]);
+  const stopRef = useRef(stopEverything);
+  stopRef.current = stopEverything;
+  useEffect(() => () => stopRef.current(), []);
 
   // Custom avatar images are held only as an in-memory object URL for this
   // session — never uploaded or persisted anywhere — and are released on unmount.
@@ -350,7 +320,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (result.exhausted) {
           toast.error("Credits exhausted — Live Camera stopped. Top up to continue.");
           sessionRef.current = null;
-          stopEverything();
+          stopRef.current();
         } else if (result.balance.total <= result.perSecond * 60) {
           toast.warning(
             `Low credits: ${result.balance.total} left (about ${Math.floor(result.balance.total / Math.max(1, result.perSecond))}s of camera time).`,
@@ -359,18 +329,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Billing failed — session stopped.");
         sessionRef.current = null;
-        stopEverything();
+        stopRef.current();
       } finally {
         billingRef.current = false;
       }
     },
-    [stopEverything],
+    [],
   );
-
-  // Load the saved voice (account preference falls back to this device).
-  useEffect(() => {
-    setVoiceId(applyVoicePreference());
-  }, []);
 
   useEffect(() => {
     if (!withCamera || !active) return;
@@ -383,258 +348,14 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         if (next >= maxMinutes * 60) {
           toast.info("Maximum session length reached — camera stopped.");
           void flushBilling(true);
-          stopEverything();
+          stopRef.current();
         }
         return next;
       });
       if (unbilledRef.current >= TICK_SECONDS) void flushBilling(false);
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [withCamera, active, maxMinutes, flushBilling, stopEverything]);
-
-  /* ---------------- frame capture + AI turn ---------------- */
-
-  const captureFrame = (): string | null => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || !video.videoWidth) return null;
-    const maxWidth = FRAME_WIDTH[qualityRef.current] ?? 1024;
-    const width = Math.min(video.videoWidth, maxWidth);
-    const scale = width / video.videoWidth;
-    canvas.width = width;
-    canvas.height = Math.round(video.videoHeight * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const jpegQuality = qualityRef.current === "standard" ? 0.7 : 0.85;
-    return canvas.toDataURL("image/jpeg", jpegQuality);
-  };
-
-  const startRecognition = useCallback(() => {
-    if (!activeRef.current || !micOn || recognitionRef.current) return;
-    const recognition = createRecognition();
-    if (!recognition) return;
-    recognitionRef.current = recognition;
-    recognition.onstart = () => {
-      if (!gateRef.current) setStatus("listening");
-    };
-    recognition.onresult = (event: any) => {
-      let interim = "";
-      let final = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const result = event.results[i];
-        if (result.isFinal) final += result[0].transcript;
-        else interim += result[0].transcript;
-      }
-      const spoken = final.trim();
-      const candidate = (spoken || interim).trim();
-
-      // Spoken commands are honoured at any time, even mid-answer.
-      if (candidate && matchesCommand(candidate, STOP_WORDS)) {
-        finalBufRef.current = "";
-        if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
-        submitTimerRef.current = null;
-        speakingRef.current = false;
-        cancelSpeech();
-        setTranscript("");
-        setStatus("listening");
-        return;
-      }
-
-      // Voice isolation: the assistant must never hear or transcribe itself.
-      // While it speaks, a transcript is only trusted when the mic meter (with
-      // AEC/NS/AGC applied) proves a real human voice is present — otherwise it
-      // is speaker echo and is dropped. A trusted voice barges in immediately.
-      const recentUserVoice = Date.now() - userVoiceAtRef.current < USER_VOICE_TTL_MS;
-      if (speakingRef.current) {
-        if (!recentUserVoice) {
-          finalBufRef.current = "";
-          return;
-        }
-        bargeIn();
-      } else if (
-        speechEndedAtRef.current &&
-        Date.now() - speechEndedAtRef.current < ECHO_TAIL_MS &&
-        !recentUserVoice
-      ) {
-        // Echo tail right after playback ended — not the user.
-        finalBufRef.current = "";
-        return;
-      }
-
-      if (interim.trim()) setTranscript((finalBufRef.current + " " + interim).trim());
-      if (!spoken) return;
-
-      // Buffer every final fragment, then submit once the user pauses, so
-      // nothing spoken is skipped mid-sentence.
-      finalBufRef.current = `${finalBufRef.current} ${spoken}`.trim();
-      setTranscript(finalBufRef.current);
-      if (submitTimerRef.current) window.clearTimeout(submitTimerRef.current);
-      submitTimerRef.current = window.setTimeout(() => {
-        submitTimerRef.current = null;
-        const text = finalBufRef.current.trim();
-        finalBufRef.current = "";
-        // Never send anything the mic did not actually hear the user say.
-        const spokeForReal = userSpokeRef.current;
-        userSpokeRef.current = false;
-        if (!text || text.length < 2 || !activeRef.current || !spokeForReal) return;
-        setTranscript("");
-        if (busyRef.current) {
-          // Queue instead of dropping it while the AI is still answering.
-          pendingRef.current = `${pendingRef.current ? `${pendingRef.current} ` : ""}${text}`;
-          return;
-        }
-        void runTurnRef.current?.("ask", text);
-      }, TURN_SILENCE_MS);
-    };
-    recognition.onerror = (event: any) => {
-      if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
-        toast.error("Microphone permission was blocked. Allow it to talk to your assistant.");
-        setMicOn(false);
-      }
-    };
-    recognition.onend = () => {
-      recognitionRef.current = null;
-      // Auto-restart so the conversation keeps going until the user ends it.
-      if (activeRef.current && micOn) {
-        window.setTimeout(() => startRecognition(), 150);
-      }
-    };
-    try {
-      recognition.start();
-    } catch {
-      recognitionRef.current = null;
-    }
-  }, [micOn, bargeIn]);
-
-  const runTurn = useCallback(
-    async (mode: Mode, spoken?: string) => {
-      if (busyRef.current) return;
-      if (aiPausedRef.current) return;
-      if (Date.now() < backoffUntilRef.current) return;
-      const text = (spoken ?? question).trim();
-      if (mode === "ask" && !text) return;
-      const current = getFirebaseAuth().currentUser;
-      if (!current) {
-        toast.error("You are signed out.");
-        return;
-      }
-      busyRef.current = true;
-      gateRef.current = true;
-      const isScene = mode !== "ask";
-      sceneTurnRef.current = isScene;
-      const seqAtStart = sceneSeqRef.current;
-      setStatus("processing");
-      setHeard(mode === "ask" ? text : (MODES.find((m) => m.id === mode)?.label ?? ""));
-      setAnswer("");
-      try {
-        const idToken = await current.getIdToken();
-        let reply: string;
-        if (withCamera) {
-          const imageDataUrl = captureFrame();
-          if (!imageDataUrl) throw new Error("Could not capture a frame — try again in a moment.");
-          const result = await analyzeCameraFrame({
-            data: {
-              idToken,
-              imageDataUrl,
-              mode,
-              question: text || undefined,
-              memory: memoryRef.current.slice(-20),
-            },
-          });
-          reply = result.text;
-          if (result.memo) {
-            memoryRef.current = [...memoryRef.current, result.memo].slice(-40);
-          }
-          setCredits(result.credits);
-          // The camera moved while we were analysing: this answer is about an
-          // object that is no longer visible, so never speak it.
-          if (isScene && sceneSeqRef.current !== seqAtStart) {
-            setStatus(micOn ? "listening" : "idle");
-            return;
-          }
-        } else {
-          const result = await askVoiceAssistant({
-            data: { idToken, question: text, history: historyRef.current.slice(-8) },
-          });
-          reply = result.text;
-        }
-        failStreakRef.current = 0;
-        setAnswer(reply);
-        historyRef.current = [
-          ...historyRef.current,
-          {
-            role: "user" as const,
-            text: text || (MODES.find((m) => m.id === mode)?.label ?? "look"),
-          },
-          { role: "assistant" as const, text: reply },
-        ].slice(-10);
-        if (voiceOn) {
-          setStatus("speaking");
-          // Keep the mic open while speaking so the user can interrupt.
-          speakingRef.current = true;
-          gateRef.current = false;
-          startRecognition();
-          await speakText(reply, {
-            voiceId: PRESENTER_VOICE[presenterMode] ?? voiceId,
-            onLevel: (v) => {
-              presenterLevelRef.current = v;
-            },
-          });
-          speakingRef.current = false;
-          speechEndedAtRef.current = Date.now();
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "The assistant failed. Try again.";
-        failStreakRef.current += 1;
-        if (failStreakRef.current >= 2) {
-          const delay = BACKOFF_MS[Math.min(failStreakRef.current - 2, BACKOFF_MS.length - 1)]!;
-          backoffUntilRef.current = Date.now() + delay;
-          setNotice(
-            `Connection is unstable — pausing camera analysis briefly (${Math.round(delay / 1000)}s).`,
-          );
-          window.setTimeout(() => setNotice((n) => (n === null ? n : null)), delay);
-        }
-        toast.error(message);
-      } finally {
-        busyRef.current = false;
-        gateRef.current = false;
-        if (speakingRef.current) {
-          speakingRef.current = false;
-          speechEndedAtRef.current = Date.now();
-        }
-        setQuestion("");
-        const interrupted = pendingRef.current;
-        pendingRef.current = null;
-        if (activeRef.current) {
-          setStatus(micOn ? "listening" : "idle");
-          startRecognition();
-          // One user turn = one AI reply. The only follow-up allowed is real
-          // speech the user said while the assistant was answering.
-          if (interrupted) void runTurnRef.current?.("ask", interrupted);
-        } else {
-          setStatus("idle");
-        }
-      }
-    },
-    [
-      question,
-      withCamera,
-      voiceOn,
-      voiceId,
-      micOn,
-      presenterMode,
-      startRecognition,
-      stopRecognition,
-    ],
-    // stopRecognition intentionally kept out of the flow: the mic stays live.
-  );
-
-  // Lets the finally block re-enter a fresh turn after an interruption.
-  const runTurnRef = useRef<typeof runTurn | null>(null);
-  useEffect(() => {
-    runTurnRef.current = runTurn;
-  }, [runTurn]);
+  }, [withCamera, active, maxMinutes, flushBilling]);
 
   /* ---------------- real-time scene tracking ---------------- */
 
@@ -670,35 +391,16 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       let sum = 0;
       for (let i = 0; i < next.length; i += 1) sum += Math.abs(next[i]! - prev[i]!);
       const diff = sum / next.length;
-
       if (diff > SCENE_CHANGE_DIFF) {
-        // A new object is coming into view: drop whatever is being said about
-        // the old one right away and invalidate any in-flight analysis.
-        if (!sceneMovingRef.current) {
-          sceneSeqRef.current += 1;
-          sceneMovingRef.current = true;
-          if (speakingRef.current && sceneTurnRef.current) {
-            speakingRef.current = false;
-            cancelSpeech();
-            setAnswer("");
-            setStatus("listening");
-          }
-        }
+        sceneMovingRef.current = true;
         return;
       }
-
-      // The camera settling on a new object never starts a turn on its own —
-      // it only resets tracking so the next user question is about what is
-      // currently in view.
-      if (sceneMovingRef.current && diff < SCENE_SETTLE_DIFF) {
-        sceneMovingRef.current = false;
-        lastSceneTurnRef.current = Date.now();
-      }
+      if (sceneMovingRef.current && diff < SCENE_SETTLE_DIFF) sceneMovingRef.current = false;
     }, WATCH_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [withCamera, active, sampleSignature]);
 
-  /* ---------------- session start ---------------- */
+  /* ---------------- session start / end ---------------- */
 
   const start = useCallback(
     async (mode: "user" | "environment") => {
@@ -731,13 +433,21 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           }
         }
         qualityRef.current = quality;
+        // One stream carries mic + camera; the voice engine shares it, so the
+        // microphone is opened exactly once per session.
+        voice.stop();
         streamRef.current?.getTracks().forEach((track) => track.stop());
         const dims = QUALITY_VIDEO[quality];
         const stream = await navigator.mediaDevices.getUserMedia({
           video: withCamera
             ? { facingMode: mode, width: { ideal: dims.width }, height: { ideal: dims.height } }
             : false,
-          audio: MIC_CONSTRAINTS,
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+          },
         });
         streamRef.current = stream;
         if (withCamera && videoRef.current) {
@@ -772,8 +482,6 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             setZoomCaps(null);
           }
         }
-        meterStopRef.current?.();
-        meterStopRef.current = createVoiceMeter(stream, handleLevel);
         setFacing(mode);
         setActive(true);
         activeRef.current = true;
@@ -781,15 +489,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         aiPausedRef.current = false;
         // Go flat: hide every overlay so only the credit counter stays visible.
         setShowChrome(false);
-        setTranscript("");
-        setHeard("");
-        setAnswer("");
-        setStatus(micOn ? "listening" : "idle");
-        startRecognition();
-        // The session starts silent: the assistant waits for real user speech
-        // (or a tapped mode button) before it ever answers.
-        userSpokeRef.current = false;
-        lastSceneTurnRef.current = Date.now();
+        // The session starts silent and simply listens — the assistant only
+        // answers once the user actually says something.
+        const started = await voice.start();
+        if (!started) {
+          stopRef.current();
+          return;
+        }
         void refreshCredits();
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
@@ -804,38 +510,37 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         setStarting(false);
       }
     },
-    [
-      withCamera,
-      micOn,
-      quality,
-      startRecognition,
-      handleLevel,
-      ensureCredits,
-      openUpgrade,
-      refreshCredits,
-    ],
+    [withCamera, quality, ensureCredits, openUpgrade, refreshCredits, voice],
   );
 
   const end = useCallback(async () => {
     if (withCamera) await flushBilling(true);
     sessionRef.current = null;
-    historyRef.current = [];
+    voice.clearConversation();
     setShowChrome(true);
-    stopEverything();
-  }, [withCamera, flushBilling, stopEverything]);
+    stopRef.current();
+  }, [withCamera, flushBilling, voice]);
 
   const toggleMic = () => {
-    const next = !micOn;
-    setMicOn(next);
-    if (!next) {
-      stopRecognition();
-      setTranscript("");
-      setStatus(active ? "idle" : "idle");
-    } else if (activeRef.current) {
-      setStatus("listening");
-      window.setTimeout(() => startRecognition(), 100);
-    }
+    if (!activeRef.current) return;
+    voice.toggleMute();
   };
+
+  /** Mode buttons simply ask the question out loud for the user. */
+  const runTurn = useCallback(
+    (mode: Mode) => {
+      const preset = MODES.find((m) => m.id === mode);
+      voice.sendText(preset?.prompt ?? "Describe what you can see right now.");
+    },
+    [voice],
+  );
+
+  const askTyped = useCallback(
+    (text: string) => {
+      voice.sendText(text);
+    },
+    [voice],
+  );
 
   const toggleTorch = useCallback(async () => {
     const track = videoTrackRef.current;
@@ -870,14 +575,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     aiPausedRef.current = next;
     setAiPaused(next);
     if (next) {
-      cancelSpeech();
-      speakingRef.current = false;
-      setStatus("idle");
+      voice.interrupt();
+      if (!voice.muted) voice.toggleMute();
       toast.info("AI camera processing paused — billing paused too.");
-    } else if (activeRef.current) {
-      setStatus(micOn ? "listening" : "idle");
+    } else if (activeRef.current && voice.muted) {
+      voice.toggleMute();
     }
-  }, [micOn]);
+  }, [voice]);
 
   /* ---------------- UI ---------------- */
 
@@ -969,19 +673,19 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
       {/* transcript / answer overlay */}
       <div className="relative z-10 mt-auto space-y-2 p-3 sm:p-4">
-        {!flat && (transcript || heard) && (
+        {!flat && voice.transcript && (
           <p className="mx-auto max-w-3xl rounded-2xl border border-border/50 bg-background/60 px-4 py-2 text-sm text-muted-foreground backdrop-blur-md">
-            <span className="text-neon">You:</span> {transcript || heard}
+            <span className="text-neon">You:</span> {voice.transcript}
           </p>
         )}
-        {!flat && (answer || status === "processing") && (
+        {!flat && voiceSettings.captions && (voice.answer || status === "processing") && (
           <div className="mx-auto max-w-3xl rounded-2xl border border-neon/30 bg-background/75 px-4 py-3 text-sm leading-relaxed shadow-[0_0_40px_hsl(var(--neon)/0.15)] backdrop-blur-xl">
-            {status === "processing" && !answer ? (
+            {status === "processing" && !voice.answer ? (
               <span className="flex items-center gap-2 text-muted-foreground">
                 <Loader2 className="size-4 animate-spin text-neon" /> Thinking...
               </span>
             ) : (
-              <p className="whitespace-pre-wrap">{answer}</p>
+              <p className="whitespace-pre-wrap">{voice.answer}</p>
             )}
           </div>
         )}
@@ -993,7 +697,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               : "Your microphone is used only while the live voice session is running."}
             {!micSupported && (
               <span className="mt-2 block text-amber-400">
-                Live voice recognition is not supported in this browser — you can still type your
+                Live microphone access is not supported in this browser — you can still type your
                 question.
               </span>
             )}
@@ -1034,7 +738,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             size="sm"
             onClick={() => {
               setVoiceOn((v) => !v);
-              cancelSpeech();
+              voice.interrupt();
             }}
           >
             {voiceOn ? <Volume2 className="mr-2 size-4" /> : <VolumeX className="mr-2 size-4" />}
@@ -1164,11 +868,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         {voiceOn && !flat && (
           <div className="mx-auto w-full max-w-sm">
             <VoiceSelect
-              value={voiceId}
+              value={voiceSettings.voiceId}
               onChange={(next) => {
-                setVoiceId(next);
-                writeLocalVoice(next);
-                cancelSpeech();
+                setVoiceSettings((prev) => ({ ...prev, voiceId: next }));
+                writeLocalVoiceSettings({ voiceId: next });
+                voice.interrupt();
               }}
               label="AI voice"
             />
@@ -1183,7 +887,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
                 variant="silver"
                 size="sm"
                 disabled={!active || status === "processing"}
-                onClick={() => void runTurn(id)}
+                onClick={() => runTurn(id)}
               >
                 <Icon className="mr-2 size-4" />
                 {label}
@@ -1196,8 +900,10 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           className={`mx-auto ${flat ? "hidden" : "flex"} max-w-3xl gap-2`}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!question.trim()) return;
-            void runTurn("ask");
+            const text = question.trim();
+            if (!text) return;
+            setQuestion("");
+            askTyped(text);
           }}
         >
           <Input

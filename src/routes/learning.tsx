@@ -89,7 +89,14 @@ function PlanCard({
           origin: window.location.origin,
         },
       });
-      window.location.href = result.checkoutUrl;
+      if (result.checkoutUrl) {
+        window.location.href = result.checkoutUrl;
+        return;
+      }
+      // Card already on file — the trial starts without charging again.
+      toast.success(`Your ${result.planName} trial is active.`);
+      setBusy(false);
+      window.location.reload();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start checkout.");
       setBusy(false);

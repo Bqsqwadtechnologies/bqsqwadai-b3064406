@@ -17,6 +17,16 @@ import { VoicePicker } from "@/components/voice/VoicePicker";
 import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { DEFAULT_VOICE_ID, voiceById } from "@/lib/voices";
 import { readLocalVoice, writeLocalVoice } from "@/lib/voice-preference";
+import {
+  RESPONSE_SPEEDS,
+  RESPONSE_STYLES,
+  VOICE_LANGUAGES,
+  resolveVoiceSettings,
+  writeLocalVoiceSettings,
+  type ResponseSpeed,
+  type ResponseStyle,
+  type VoiceSettings,
+} from "@/lib/voice-settings";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -60,6 +70,7 @@ function SettingsContent() {
   const [autoListen, setAutoListen] = useState(true);
   const [notifications, setNotifications] = useState(true);
   const [voiceId, setVoiceId] = useState(DEFAULT_VOICE_ID);
+  const [voicePrefs, setVoicePrefs] = useState<VoiceSettings | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -67,6 +78,9 @@ function SettingsContent() {
     setMemory(profile?.memoryEnabled === true);
     // The account voice wins; new accounts inherit whatever this device used.
     setVoiceId(voiceById(profile?.voiceId)?.id ?? readLocalVoice());
+    // One authoritative voice configuration: the account wins, this device is
+    // the fallback, and both are kept in sync.
+    setVoicePrefs(resolveVoiceSettings(profile as Record<string, unknown> | null));
   }, [profile]);
 
   useEffect(() => {
@@ -84,7 +98,28 @@ function SettingsContent() {
     if (getFirebaseAuth().currentUser) void save({ voiceId: next });
   };
 
-  const save = async (patch: { fullName?: string; memoryEnabled?: boolean; voiceId?: string }) => {
+  /** Voice engine preferences follow the account across every device. */
+  const changeVoicePrefs = (patch: Partial<VoiceSettings>) => {
+    setVoicePrefs((prev) => ({ ...(prev ?? resolveVoiceSettings(null)), ...patch }));
+    writeLocalVoiceSettings(patch);
+    if (!getFirebaseAuth().currentUser) return;
+    void save({
+      ...(patch.language !== undefined ? { voiceLanguage: patch.language } : {}),
+      ...(patch.style !== undefined ? { voiceStyle: patch.style } : {}),
+      ...(patch.speed !== undefined ? { voiceSpeed: patch.speed } : {}),
+      ...(patch.captions !== undefined ? { voiceCaptions: patch.captions } : {}),
+    });
+  };
+
+  const save = async (patch: {
+    fullName?: string;
+    memoryEnabled?: boolean;
+    voiceId?: string;
+    voiceLanguage?: string;
+    voiceStyle?: ResponseStyle;
+    voiceSpeed?: ResponseSpeed;
+    voiceCaptions?: boolean;
+  }) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     setSaving(true);
@@ -196,6 +231,66 @@ function SettingsContent() {
               </p>
             </div>
             <VoicePicker value={voiceId} onChange={chooseVoice} lang="en" />
+            {voicePrefs && (
+              <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                <label className="space-y-1.5 text-xs text-muted-foreground">
+                  Spoken language
+                  <select
+                    value={voicePrefs.language}
+                    onChange={(event) => changeVoicePrefs({ language: event.target.value })}
+                    className="w-full rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm text-foreground"
+                  >
+                    {VOICE_LANGUAGES.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1.5 text-xs text-muted-foreground">
+                  Reply style
+                  <select
+                    value={voicePrefs.style}
+                    onChange={(event) =>
+                      changeVoicePrefs({ style: event.target.value as ResponseStyle })
+                    }
+                    className="w-full rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm text-foreground"
+                  >
+                    {RESPONSE_STYLES.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1.5 text-xs text-muted-foreground">
+                  Speaking speed
+                  <select
+                    value={voicePrefs.speed}
+                    onChange={(event) =>
+                      changeVoicePrefs({ speed: event.target.value as ResponseSpeed })
+                    }
+                    className="w-full rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm text-foreground"
+                  >
+                    {RESPONSE_SPEEDS.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+            {voicePrefs && (
+              <label className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={voicePrefs.captions}
+                  onChange={(event) => changeVoicePrefs({ captions: event.target.checked })}
+                />
+                Show live captions of what the assistant says
+              </label>
+            )}
             <p className="text-xs text-muted-foreground">
               Speaking another language? Your chosen voice does its best in that language, and new
               accounts start with the closest native-sounding voice automatically.

@@ -82,7 +82,14 @@ export function usePremiumCatalog() {
             origin: window.location.origin,
           },
         });
-        window.location.href = result.checkoutUrl;
+        if (result.checkoutUrl) {
+          window.location.href = result.checkoutUrl;
+          return;
+        }
+        // The card saved on this account was reused — no second verification.
+        toast.success(`Your ${result.planName} trial is active.`);
+        setBusy(null);
+        window.location.reload();
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not start checkout.");
         setBusy(null);

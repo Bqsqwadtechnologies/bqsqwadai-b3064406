@@ -14,6 +14,12 @@ const profileInput = z.object({
   memoryEnabled: z.boolean().optional(),
   /** Selected AI voice id from the shared voice catalogue. */
   voiceId: z.string().trim().max(40).optional(),
+  /** Voice engine preferences, shared by Live Voice, Live Camera and Settings. */
+  voiceLanguage: z.string().trim().max(20).optional(),
+  voiceStyle: z.enum(["concise", "balanced", "detailed", "friendly", "professional"]).optional(),
+  voiceSpeed: z.enum(["slow", "normal", "fast"]).optional(),
+  voiceCaptions: z.boolean().optional(),
+  voiceBackground: z.boolean().optional(),
 });
 
 function slugUsername(email: string, uid: string) {
@@ -122,6 +128,11 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.memoryEnabled !== undefined) patch.memoryEnabled = data.memoryEnabled;
     // Only accept a voice that exists in the catalogue.
     if (data.voiceId !== undefined && voiceById(data.voiceId)) patch.voiceId = data.voiceId;
+    if (data.voiceLanguage !== undefined) patch.voiceLanguage = data.voiceLanguage;
+    if (data.voiceStyle !== undefined) patch.voiceStyle = data.voiceStyle;
+    if (data.voiceSpeed !== undefined) patch.voiceSpeed = data.voiceSpeed;
+    if (data.voiceCaptions !== undefined) patch.voiceCaptions = data.voiceCaptions;
+    if (data.voiceBackground !== undefined) patch.voiceBackground = data.voiceBackground;
     await admin.adminSetDoc(`users/${user.uid}`, patch);
     return { ok: true };
   });
