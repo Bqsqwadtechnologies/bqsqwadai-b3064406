@@ -350,7 +350,7 @@ export async function deleteFaq(ownerUid: string, id: string): Promise<void> {
   await adminDeleteDoc(`bizFaqs/${id}`);
 }
 
-export async function importFaqs(
+export async function importBusinessFaqsCompat(
   ownerUid: string,
   workspaceId: string,
   items: Array<{ question: string; answer: string; category?: string }>,
