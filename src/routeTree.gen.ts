@@ -23,10 +23,12 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LearningRouteImport } from './routes/learning'
+import { Route as FrontierRouteImport } from './routes/frontier'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CameraRouteImport } from './routes/camera'
 import { Route as BusinessRouteImport } from './routes/business'
@@ -115,6 +117,11 @@ const LearningRoute = LearningRouteImport.update({
   path: '/learning',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FrontierRoute = FrontierRouteImport.update({
+  id: '/frontier',
+  path: '/frontier',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeaturesRoute = FeaturesRouteImport.update({
   id: '/features',
   path: '/features',
@@ -133,6 +140,11 @@ const CreditsRoute = CreditsRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompanionRoute = CompanionRouteImport.update({
+  id: '/companion',
+  path: '/companion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatRoute = ChatRouteImport.update({
@@ -229,10 +241,12 @@ export interface FileRoutesByFullPath {
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/companion': typeof CompanionRoute
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
+  '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
@@ -266,10 +280,12 @@ export interface FileRoutesByTo {
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/companion': typeof CompanionRoute
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
+  '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
@@ -304,10 +320,12 @@ export interface FileRoutesById {
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/companion': typeof CompanionRoute
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
+  '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
@@ -343,10 +361,12 @@ export interface FileRouteTypes {
     | '/business'
     | '/camera'
     | '/chat'
+    | '/companion'
     | '/contact'
     | '/credits'
     | '/dashboard'
     | '/features'
+    | '/frontier'
     | '/learning'
     | '/login'
     | '/pricing'
@@ -380,10 +400,12 @@ export interface FileRouteTypes {
     | '/business'
     | '/camera'
     | '/chat'
+    | '/companion'
     | '/contact'
     | '/credits'
     | '/dashboard'
     | '/features'
+    | '/frontier'
     | '/learning'
     | '/login'
     | '/pricing'
@@ -417,10 +439,12 @@ export interface FileRouteTypes {
     | '/business'
     | '/camera'
     | '/chat'
+    | '/companion'
     | '/contact'
     | '/credits'
     | '/dashboard'
     | '/features'
+    | '/frontier'
     | '/learning'
     | '/login'
     | '/pricing'
@@ -455,10 +479,12 @@ export interface RootRouteChildren {
   BusinessRoute: typeof BusinessRoute
   CameraRoute: typeof CameraRoute
   ChatRoute: typeof ChatRoute
+  CompanionRoute: typeof CompanionRoute
   ContactRoute: typeof ContactRoute
   CreditsRoute: typeof CreditsRoute
   DashboardRoute: typeof DashboardRoute
   FeaturesRoute: typeof FeaturesRoute
+  FrontierRoute: typeof FrontierRoute
   LearningRoute: typeof LearningRoute
   LoginRoute: typeof LoginRoute
   PricingRoute: typeof PricingRoute
@@ -586,6 +612,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearningRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/frontier': {
+      id: '/frontier'
+      path: '/frontier'
+      fullPath: '/frontier'
+      preLoaderRoute: typeof FrontierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/features': {
       id: '/features'
       path: '/features'
@@ -612,6 +645,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/companion': {
+      id: '/companion'
+      path: '/companion'
+      fullPath: '/companion'
+      preLoaderRoute: typeof CompanionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat': {
@@ -743,10 +783,12 @@ const rootRouteChildren: RootRouteChildren = {
   BusinessRoute: BusinessRoute,
   CameraRoute: CameraRoute,
   ChatRoute: ChatRoute,
+  CompanionRoute: CompanionRoute,
   ContactRoute: ContactRoute,
   CreditsRoute: CreditsRoute,
   DashboardRoute: DashboardRoute,
   FeaturesRoute: FeaturesRoute,
+  FrontierRoute: FrontierRoute,
   LearningRoute: LearningRoute,
   LoginRoute: LoginRoute,
   PricingRoute: PricingRoute,
@@ -776,13 +818,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

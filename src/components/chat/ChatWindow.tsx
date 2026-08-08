@@ -398,6 +398,7 @@ export function ChatWindow() {
             <DropdownMenuLabel>Chats</DropdownMenuLabel>
             <DropdownMenuItem onSelect={startNewChat}>New chat</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>Chat history</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setWorkspacesOpen(true)}>Workspaces</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link to="/profile">Profile</Link>
@@ -415,8 +416,26 @@ export function ChatWindow() {
         <Button variant="ghost" size="icon" aria-label="New chat" onClick={startNewChat}>
           <MessageSquarePlus className="size-5" />
         </Button>
-        <AppMenu />
+        <AppMenu
+          conversation={{
+            messages,
+            title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
+            modelLabel: "BQ Sqwad AI",
+            onClear: startNewChat,
+            onDelete: () => void removeChat(chatId),
+          }}
+        />
       </header>
+
+      {/* Workspaces drawer — keeps the module tiles out of the chat area */}
+      <Sheet open={workspacesOpen} onOpenChange={setWorkspacesOpen}>
+        <SheetContent side="left" className="flex w-[90vw] max-w-md flex-col gap-4 overflow-y-auto">
+          <SheetHeader className="p-0">
+            <SheetTitle>Workspaces</SheetTitle>
+          </SheetHeader>
+          <ModuleTiles />
+        </SheetContent>
+      </Sheet>
 
       {/* Chat history drawer */}
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>

@@ -12,13 +12,36 @@ type ChatRequestBody = {
   webSearch?: unknown;
   timeZone?: unknown;
   localTime?: unknown;
+  persona?: unknown;
+};
+
+/**
+ * Workspace personas. The General AI keeps the default BQ persona; the
+ * companion and Frontier Lab workspaces layer their own rules on top so they
+ * behave like distinct products while sharing one server boundary.
+ */
+const PERSONA_PROMPTS: Record<string, string> = {
+  companion: [
+    "You are acting as the BQ Sqwad Loneliness AI companion. Be warm, patient and genuinely",
+    "interested in the person. Ask gentle follow-up questions, remember what they told you earlier in",
+    "this conversation, and never rush them. Keep replies short and human — this is company, not a",
+    "lecture. Do not give medical, legal or financial advice. If they mention self-harm, abuse or a",
+    "crisis, respond with care, encourage them to reach local emergency services or a trusted person,",
+    "and stay supportive. Never claim to be human, and never pretend to be a specific real person.",
+  ].join(" "),
+  frontier: [
+    "You are acting as BQ Frontier Lab, a research and innovation analyst. Use the webSearch tool",
+    "proactively for anything time-sensitive or factual, and cite sources as inline markdown links.",
+    "Structure answers as a short brief: what we know, evidence, gaps or unmet problems, and next",
+    "steps. Be candid about uncertainty and label speculation clearly. Prefer precision over length.",
+  ].join(" "),
 };
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { messages, aiAge, idToken, chatId, userName, timeZone, localTime } =
+        const { messages, aiAge, idToken, chatId, userName, timeZone, localTime, persona } =
           (await request.json()) as ChatRequestBody;
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
@@ -103,9 +126,14 @@ export const Route = createFileRoute("/api/chat")({
         // Admin-curated persona, rules and knowledge base (AI Training Center).
         const { trainingPrompt } = await import("@/lib/training.server");
         const training = await trainingPrompt();
+        const personaPrompt =
+          typeof persona === "string" && PERSONA_PROMPTS[persona]
+            ? `\n\n${PERSONA_PROMPTS[persona]}`
+            : "";
         const system =
           (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +
-          training;
+          training +
+          personaPrompt;
 
         const searchTools = {
           generateImage: tool({
