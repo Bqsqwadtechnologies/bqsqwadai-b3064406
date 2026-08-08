@@ -163,6 +163,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [voiceOn, setVoiceOn] = useState(true);
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const [level, setLevel] = useState(0);
+  const [question, setQuestion] = useState("");
   const [credits, setCredits] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [spent, setSpent] = useState(0);
