@@ -678,7 +678,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             <span className="text-neon">You:</span> {voice.transcript}
           </p>
         )}
-        {!flat && (voice.answer || status === "processing") && (
+        {!flat && voiceSettings.captions && (voice.answer || status === "processing") && (
           <div className="mx-auto max-w-3xl rounded-2xl border border-neon/30 bg-background/75 px-4 py-3 text-sm leading-relaxed shadow-[0_0_40px_hsl(var(--neon)/0.15)] backdrop-blur-xl">
             {status === "processing" && !voice.answer ? (
               <span className="flex items-center gap-2 text-muted-foreground">
