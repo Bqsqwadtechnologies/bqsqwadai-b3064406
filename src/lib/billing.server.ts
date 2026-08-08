@@ -782,6 +782,13 @@ export async function runTrialReminders(limit = 200): Promise<{ sent: number }> 
       trialing.push({ uid: String(row.uid ?? row.id ?? ""), module: "education", expiresAt });
     }
   }
+  for (const row of await adminQuery({ from: [{ collectionId: "companionSubs" }], limit })) {
+    if (row.trialing !== true || row.autoRenew === false) continue;
+    const expiresAt = String(row.expiresAt ?? "");
+    if (expiresAt) {
+      trialing.push({ uid: String(row.uid ?? row.id ?? ""), module: "companion", expiresAt });
+    }
+  }
 
   for (const item of trialing) {
     if (!item.uid) continue;
@@ -889,6 +896,12 @@ export async function runRenewals(limit = 200): Promise<{
     if (!expiresAt || Date.parse(expiresAt) > now) continue;
     due.push({ uid: String(row.uid ?? row.id ?? ""), module: "education", periodEnd: expiresAt });
   }
+  for (const row of await adminQuery({ from: [{ collectionId: "companionSubs" }], limit })) {
+    const expiresAt = String(row.expiresAt ?? "");
+    if (row.autoRenew === false || String(row.status ?? "free") === "free") continue;
+    if (!expiresAt || Date.parse(expiresAt) > now) continue;
+    due.push({ uid: String(row.uid ?? row.id ?? ""), module: "companion", periodEnd: expiresAt });
+  }
 
   for (const item of due) {
     if (!item.uid) continue;
@@ -939,6 +952,17 @@ export async function runRenewals(limit = 200): Promise<{
           tierId: sub.planId,
           tierName: sub.planName,
           cycle: sub.cycle === "yearly" ? "yearly" : "monthly",
+          amount: settlement.amount,
+          currency: settlement.currency,
+          reference,
+          autoRenew: true,
+        });
+      } else if (item.module === "companion") {
+        await activateCompanion({
+          uid: item.uid,
+          email: pm.email,
+          planId: sub.planId,
+          cycle: sub.cycle,
           amount: settlement.amount,
           currency: settlement.currency,
           reference,
