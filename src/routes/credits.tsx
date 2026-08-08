@@ -93,6 +93,9 @@ function CreditStore() {
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState<string | null>(null);
   const [promo, setPromo] = useState("");
+  /** Payment & currency notice shown before any payment is submitted. */
+  const [notice, setNotice] = useState<PaymentPreview | null>(null);
+  const [noticePlan, setNoticePlan] = useState<string | null>(null);
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
   const [tier, setTier] = useState<VideoTier>("basic");
   const [seconds, setSeconds] = useState<number>(10);
