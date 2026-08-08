@@ -36,6 +36,8 @@ async function ctx(idToken: string, route: string) {
 
 const VAULT_LIMITS: Record<string, number> = {
   business_starter: 100,
+  business_basic: 250,
+  business_standard: 400,
   business_professional: 500,
   business_premium: 2000,
   business_super_premium: 10_000,
@@ -43,6 +45,8 @@ const VAULT_LIMITS: Record<string, number> = {
 };
 const WORKSPACE_LIMITS: Record<string, number> = {
   business_starter: 1,
+  business_basic: 2,
+  business_standard: 2,
   business_professional: 3,
   business_premium: 10,
   business_super_premium: 30,
