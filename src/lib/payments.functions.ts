@@ -49,6 +49,67 @@ export const getPaymentStatus = createServerFn({ method: "GET" }).handler(async 
 });
 
 /**
+ * Honest pre-payment summary for a credit-plan subscription, read from the live
+ * provider configuration: the amount and currency actually charged, whether a
+ * conversion is applied, and which methods are genuinely available.
+ */
+export const getCreditPaymentPreview = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        planId: z.string().trim().min(2).max(60),
+        promoCode: z.string().trim().max(40).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireUser(data.idToken);
+    const credits = await import("./credits.server");
+    const paystack = await import("./paystack.server");
+    const pricing = await credits.getPricing();
+
+    const plan = pricing.subscriptions.find((p) => p.id === data.planId && p.enabled);
+    if (!plan) throw new Error("That plan is no longer available.");
+
+    let price = plan.price;
+    if (data.promoCode) {
+      const promo = pricing.promotions.find(
+        (p) => p.enabled && p.code.toUpperCase() === data.promoCode!.toUpperCase(),
+      );
+      if (!promo) throw new Error("That promo code is not valid.");
+      if (promo.expiresAt && new Date(promo.expiresAt).getTime() < Date.now()) {
+        throw new Error("That promo code has expired.");
+      }
+      price = Math.max(0.5, Number((price * (1 - promo.discountPercent / 100)).toFixed(2)));
+    }
+
+    const settlement = paystack.settlementAmount(price, pricing.currency, null);
+    const allowList = paystack.enabledChannels();
+    const cardEnabled = allowList.length === 0 || allowList.includes("card");
+    const cards = cardEnabled
+      ? settlement.currency === "NGN"
+        ? ["Verve", "Visa", "Mastercard"]
+        : ["Visa", "Mastercard"]
+      : [];
+
+    return {
+      planName: `${plan.name} — ${plan.period}`,
+      cycle: (plan.period === "yearly" ? "yearly" : "monthly") as "monthly" | "yearly",
+      trial: false,
+      noChargeNow: false,
+      chargeAmount: settlement.amount,
+      planAmount: settlement.amount,
+      currency: settlement.currency,
+      listedAmount: price,
+      listedCurrency: pricing.currency,
+      converted: settlement.currency !== pricing.currency,
+      cards,
+      otherMethods: allowList.filter((c) => c !== "card"),
+    };
+  });
+
+/**
  * Creates a pending order and returns the Paystack hosted checkout URL.
  * No credits are added here — delivery only happens after verification.
  */

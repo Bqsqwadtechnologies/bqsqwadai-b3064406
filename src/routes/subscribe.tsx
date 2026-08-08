@@ -25,6 +25,7 @@ import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
 import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
 import { CompanionPlansPanel } from "@/components/premium/CompanionPlansPanel";
 import { TrialDialog } from "@/components/premium/TrialDialog";
+import { PaymentNoticeDialog } from "@/components/premium/PaymentNoticeDialog";
 
 export const Route = createFileRoute("/subscribe")({
   head: () => ({
@@ -65,6 +66,10 @@ function SubscribePage() {
     plansFor,
     startCompanionFree,
     freeBusy,
+    notice,
+    noticeBusy,
+    cancelNotice,
+    continueNotice,
   } = usePremiumCatalog();
   const [module, setModule] = useState<ModuleId>("business");
 
@@ -220,6 +225,13 @@ function SubscribePage() {
           setConfirmPlan(null);
           if (plan) void checkout(plan, confirmCycle, true);
         }}
+      />
+
+      <PaymentNoticeDialog
+        preview={notice}
+        busy={noticeBusy || busy !== null}
+        onCancel={cancelNotice}
+        onContinue={continueNotice}
       />
     </Layout>
   );

@@ -12,8 +12,10 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import {
   activateCompanionFree,
   getPremiumCatalog,
+  getPaymentPreview,
   startPremiumCheckout,
 } from "@/lib/billing.functions";
+import type { PaymentPreview } from "@/components/premium/PaymentNoticeDialog";
 
 export type Catalog = Awaited<ReturnType<typeof getPremiumCatalog>>;
 export type Plan = Catalog["plans"][number];
@@ -29,6 +31,9 @@ export function usePremiumCatalog() {
   const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null);
   const [confirmCycle, setConfirmCycle] = useState<Cycle>("monthly");
   const [freeBusy, setFreeBusy] = useState(false);
+  const [notice, setNotice] = useState<PaymentPreview | null>(null);
+  const [noticeBusy, setNoticeBusy] = useState(false);
+  const [pending, setPending] = useState<{ plan: Plan; cycle: Cycle; trial: boolean } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,7 +54,7 @@ export function usePremiumCatalog() {
     void load();
   }, [authLoading, load, user?.uid]);
 
-  const checkout = useCallback(
+  const runCheckout = useCallback(
     async (plan: Plan, cycle: Cycle, trial: boolean) => {
       if (!user) {
         void navigate({ to: "/login" });
@@ -89,6 +94,54 @@ export function usePremiumCatalog() {
     },
     [navigate, user],
   );
+
+  /**
+   * Every payment passes through the payment & currency notice first: we read
+   * the real charge amount, currency and available methods from the provider
+   * configuration, show them, and only submit after the user taps Continue.
+   */
+  const checkout = useCallback(
+    async (plan: Plan, cycle: Cycle, trial: boolean) => {
+      if (!user) {
+        void navigate({ to: "/login" });
+        return;
+      }
+      setNoticeBusy(true);
+      try {
+        const current = getFirebaseAuth().currentUser;
+        if (!current) throw new Error("Please sign in again.");
+        const preview = await getPaymentPreview({
+          data: {
+            idToken: await current.getIdToken(),
+            module: plan.module,
+            planId: plan.id,
+            cycle: plan.prices[cycle] ? cycle : "monthly",
+            trial,
+          },
+        });
+        setPending({ plan, cycle, trial });
+        setNotice(preview);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not prepare your payment.");
+      } finally {
+        setNoticeBusy(false);
+      }
+    },
+    [navigate, user],
+  );
+
+  const cancelNotice = useCallback(() => {
+    setNotice(null);
+    setPending(null);
+  }, []);
+
+  /** CONTINUE → the existing, unchanged provider checkout with the same amount. */
+  const continueNotice = useCallback(() => {
+    const next = pending;
+    setNotice(null);
+    setPending(null);
+    if (next) void runCheckout(next.plan, next.cycle, next.trial);
+  }, [pending, runCheckout]);
 
   const onSubscribeClick = useCallback(
     (plan: Plan, cycle: Cycle) => {
@@ -157,5 +210,9 @@ export function usePremiumCatalog() {
     plansFor,
     startCompanionFree,
     freeBusy,
+    notice,
+    noticeBusy,
+    cancelNotice,
+    continueNotice,
   };
 }

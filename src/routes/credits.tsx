@@ -27,9 +27,14 @@ import { getCreditState } from "@/lib/credits.functions";
 import { useCredits } from "@/lib/credits-context";
 import {
   confirmPaystackPayment,
+  getCreditPaymentPreview,
   getPaymentStatus,
   startPaystackCheckout,
 } from "@/lib/payments.functions";
+import {
+  PaymentNoticeDialog,
+  type PaymentPreview,
+} from "@/components/premium/PaymentNoticeDialog";
 import {
   PERIOD_LABEL,
   PERIOD_SHORT,
@@ -88,6 +93,9 @@ function CreditStore() {
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState<string | null>(null);
   const [promo, setPromo] = useState("");
+  /** Payment & currency notice shown before any payment is submitted. */
+  const [notice, setNotice] = useState<PaymentPreview | null>(null);
+  const [noticePlan, setNoticePlan] = useState<string | null>(null);
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
   const [tier, setTier] = useState<VideoTier>("basic");
   const [seconds, setSeconds] = useState<number>(10);
@@ -151,6 +159,30 @@ function CreditStore() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * Step 1 — read the real charge amount, currency and available methods from
+   * the provider configuration and show the payment & currency notice. Nothing
+   * is submitted and no amount changes here.
+   */
+  const reviewBuy = async (planId: string) => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setBuying(planId);
+    try {
+      const idToken = await current.getIdToken();
+      const preview = await getCreditPaymentPreview({
+        data: { idToken, planId, promoCode: promo.trim() || undefined },
+      });
+      setNoticePlan(planId);
+      setNotice(preview);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not prepare your payment.");
+    } finally {
+      setBuying(null);
+    }
+  };
+
+  /** Step 2 — CONTINUE: the existing, unchanged provider checkout. */
   const buy = async (planId: string) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
@@ -342,7 +374,7 @@ function CreditStore() {
                   size="sm"
                   className="mt-2 h-11"
                   disabled={buying === s.id}
-                  onClick={() => void buy(s.id)}
+                  onClick={() => void reviewBuy(s.id)}
                 >
                   {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                   Subscribe · {price(s.price)}
@@ -501,6 +533,21 @@ function CreditStore() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <PaymentNoticeDialog
+        preview={notice}
+        busy={buying !== null}
+        onCancel={() => {
+          setNotice(null);
+          setNoticePlan(null);
+        }}
+        onContinue={() => {
+          const planId = noticePlan;
+          setNotice(null);
+          setNoticePlan(null);
+          if (planId) void buy(planId);
+        }}
+      />
     </div>
   );
 }
