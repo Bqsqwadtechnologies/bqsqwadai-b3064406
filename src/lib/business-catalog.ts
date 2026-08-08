@@ -1083,7 +1083,7 @@ export type BusinessPricingConfig = {
 };
 
 /** Current shipped tier line-up (5 enterprise-grade Business plans). */
-export const BUSINESS_TIERS_VERSION = 2;
+export const BUSINESS_TIERS_VERSION = 3;
 
 export const DEFAULT_BUSINESS_PRICING: BusinessPricingConfig = {
   currency: "USD",
