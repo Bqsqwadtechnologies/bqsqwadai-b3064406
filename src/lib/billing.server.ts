@@ -491,6 +491,18 @@ export async function fulfilIntent(
       autoRenew: true,
       ...(intent.trial ? { days: TRIAL_DAYS } : {}),
     });
+  } else if (intent.module === "companion") {
+    await activateCompanion({
+      uid: intent.uid,
+      email: intent.email,
+      planId: intent.planId,
+      cycle: intent.cycle,
+      amount: intent.planAmount,
+      currency: intent.currency,
+      reference: intent.reference,
+      trial: intent.trial,
+      autoRenew: true,
+    });
   } else {
     await activateEducation({
       uid: intent.uid,
