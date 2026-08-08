@@ -1213,7 +1213,11 @@ function InboxTab(props: {
                   }
                 }}
               />
-              <Button size="sm" disabled={sending || reply.trim().length === 0} onClick={() => void send()}>
+              <Button
+                size="sm"
+                disabled={sending || reply.trim().length === 0}
+                onClick={() => void send()}
+              >
                 {sending ? "Sending…" : "Send"}
               </Button>
             </div>
