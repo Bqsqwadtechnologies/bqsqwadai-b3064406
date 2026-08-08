@@ -601,10 +601,12 @@ export async function listAudit(limit = 200): Promise<BusinessAuditEntry[]> {
 
 const TIER_RANK: Record<string, number> = {
   business_starter: 1,
-  business_professional: 2,
-  business_premium: 3,
-  business_super_premium: 4,
-  business_enterprise: 5,
+  business_basic: 2,
+  business_standard: 3,
+  business_professional: 4,
+  business_premium: 5,
+  business_super_premium: 6,
+  business_enterprise: 7,
 };
 
 export function tierRank(tierId: string | null | undefined): number {
