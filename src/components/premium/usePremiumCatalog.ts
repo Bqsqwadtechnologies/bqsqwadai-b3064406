@@ -89,7 +89,7 @@ export function usePremiumCatalog() {
         // The card saved on this account was reused — no second verification.
         toast.success(`Your ${result.planName} trial is active.`);
         setBusy(null);
-        void navigate({ to: "/subscribe", search: { reference: result.reference } });
+        window.location.reload();
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not start checkout.");
         setBusy(null);
