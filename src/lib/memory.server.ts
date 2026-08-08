@@ -56,7 +56,8 @@ function mapRow(id: string, row: Record<string, unknown>): MemoryEntry {
 }
 
 async function ownedRows(ownerUid: string): Promise<Record<string, unknown>[]> {
-  return adminQuery("aiMemories", {
+  return adminQuery({
+    from: [{ collectionId: "aiMemories" }],
     where: {
       fieldFilter: {
         field: { fieldPath: "ownerUid" },
@@ -65,7 +66,7 @@ async function ownedRows(ownerUid: string): Promise<Record<string, unknown>[]> {
       },
     },
     limit: MAX_ENTRIES,
-  });
+  }) as Promise<Record<string, unknown>[]>;
 }
 
 /** Every remembered fact, newest first, pinned entries on top. */
