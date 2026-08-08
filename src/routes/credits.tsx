@@ -374,7 +374,7 @@ function CreditStore() {
                   size="sm"
                   className="mt-2 h-11"
                   disabled={buying === s.id}
-                  onClick={() => void buy(s.id)}
+                  onClick={() => void reviewBuy(s.id)}
                 >
                   {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                   Subscribe · {price(s.price)}
