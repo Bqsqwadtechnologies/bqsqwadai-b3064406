@@ -52,7 +52,7 @@ export async function resolveEntitlements(user: {
     const tiers: EntitlementTiers = {
       business: "business_enterprise",
       learning: "enterprise",
-      companion: "premium",
+      companion: "ultimate",
     };
     return { ...tiers, isAdmin, features: [...featuresFor(tiers)] };
   }
