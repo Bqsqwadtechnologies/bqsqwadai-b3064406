@@ -1,0 +1,691 @@
+/**
+ * BQ Sqwad Voice Engine — the single authoritative real-time voice engine.
+ *
+ * Live Voice and Live Camera both run on this hook: there is no second engine,
+ * no browser SpeechRecognition (its Android start/stop chime was the repeated
+ * microphone beep, and its auto-restart loop made it constant) and no
+ * record → stop → upload → reset button behaviour.
+ *
+ * Pipeline:
+ *   mic PCM (AEC/NS/AGC) → adaptive VAD → end-of-turn detection
+ *   → /api/transcribe (one complete WAV) → /api/voice-turn (streamed text)
+ *   → sentence-by-sentence speech in the user's saved voice
+ *   → barge-in cancels playback AND the in-flight reply, then listens again.
+ *
+ * Everything is torn down on end/unmount: MediaStream tracks, AudioContext,
+ * ScriptProcessor, rAF loop, fetches and speech playback.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { cancelSpeech, speakText, MIC_CONSTRAINTS } from "@/lib/speech";
+import { downsampleBuffer, encodeWav, floatTo16BitPCM } from "@/hooks/use-dictation";
+import { speedRate, type VoiceSettings } from "@/lib/voice-settings";
+
+export type VoiceEngineState =
+  | "idle"
+  | "requesting_permission"
+  | "ready"
+  | "listening"
+  | "user_speaking"
+  | "processing"
+  | "ai_speaking"
+  | "interrupted"
+  | "paused"
+  | "ending"
+  | "error";
+
+export type VoiceTurn = { role: "user" | "assistant"; text: string };
+
+const TARGET_SAMPLE_RATE = 16000;
+/** Silence after real speech before the turn is sent (long enough for a breath). */
+const END_SILENCE_MS = 1150;
+/** A very short utterance gets extra grace so "hello…" is not cut in half. */
+const SHORT_UTTERANCE_MS = 1200;
+const SHORT_END_SILENCE_MS = 1600;
+const MAX_UTTERANCE_MS = 45_000;
+/** Speech must clear the adaptive noise floor by this margin. */
+const SPEECH_MARGIN = 2.6;
+const SPEECH_FLOOR = 0.016;
+/** While the AI speaks, only clearly louder, sustained input counts (echo guard). */
+const BARGE_FLOOR = 0.1;
+const BARGE_FRAMES = 4;
+/** Frames of level above the speech threshold before a turn is considered started. */
+const SPEECH_FRAMES = 2;
+/** Rolling pre-roll kept while not capturing, so an interruption keeps its first words. */
+const PREROLL_CHUNKS = 12;
+const MIN_WAV_BYTES = 3600;
+
+/** Only one voice session may exist in the whole app at a time. */
+let sessionOwner: symbol | null = null;
+
+function permissionMessage(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : "";
+  switch (name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "Microphone access is blocked. Allow the microphone for this site in your browser settings, then start voice again.";
+    case "NotFoundError":
+    case "OverconstrainedError":
+      return "No microphone was found on this device.";
+    case "NotReadableError":
+    case "TrackStartError":
+      return "Your microphone is being used by another app or tab. Close it and try again.";
+    case "AbortError":
+      return "The microphone stopped unexpectedly. Please try again.";
+    default:
+      return error instanceof Error
+        ? error.message
+        : "Could not start the microphone. Please try again.";
+  }
+}
+
+/** Split a streamed buffer into complete sentences plus the unfinished tail. */
+function takeSentences(buffer: string): { sentences: string[]; rest: string } {
+  const sentences: string[] = [];
+  let rest = buffer;
+  const pattern = /^[\s\S]*?[.!?…]+(\s|$)/;
+  let match = pattern.exec(rest);
+  while (match) {
+    const chunk = match[0].trim();
+    if (chunk.length < 3) break;
+    sentences.push(chunk);
+    rest = rest.slice(match[0].length);
+    match = pattern.exec(rest);
+  }
+  // Don't let a very long clause wait for a full stop before it is spoken.
+  if (!sentences.length && rest.length > 180) {
+    const cut = rest.lastIndexOf(" ", 180);
+    if (cut > 60) {
+      sentences.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut + 1);
+    }
+  }
+  return { sentences, rest };
+}
+
+export type VoiceEngineOptions = {
+  /** Authoritative voice/language/style/speed settings. Never overridden here. */
+  settings: VoiceSettings;
+  /** Provides the current camera frame as a JPEG data URL, when a camera is on. */
+  getFrame?: () => string | null;
+  /** Returns an already-open MediaStream (camera page owns camera + mic). */
+  getExternalStream?: () => MediaStream | null;
+  /** Decides whether this turn needs the camera frame. */
+  needsVision?: (text: string) => boolean;
+  /** Fires after each completed exchange (for chat persistence / transcripts). */
+  onTurn?: (user: string, assistant: string) => void;
+  onError?: (message: string) => void;
+  /** Called when the engine wants an ID token for the server call. */
+  getIdToken: () => Promise<string>;
+  /** Speak replies aloud (the user can mute the AI voice separately). */
+  voiceOut?: boolean;
+};
+
+export function useVoiceEngine(options: VoiceEngineOptions) {
+  const {
+    settings,
+    getFrame,
+    getExternalStream,
+    needsVision,
+    onTurn,
+    onError,
+    getIdToken,
+    voiceOut = true,
+  } = options;
+
+  const [state, setState] = useState<VoiceEngineState>("idle");
+  const [muted, setMuted] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<VoiceTurn[]>([]);
+
+  const idRef = useRef<symbol | null>(null);
+  const stateRef = useRef<VoiceEngineState>("idle");
+  const mutedRef = useRef(false);
+  const levelRef = useRef(0);
+  const historyRef = useRef<VoiceTurn[]>([]);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+
+  const streamRef = useRef<MediaStream | null>(null);
+  const ownsStreamRef = useRef(false);
+  const ctxRef = useRef<AudioContext | null>(null);
+  const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const sinkRef = useRef<GainNode | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const chunksRef = useRef<Float32Array[]>([]);
+  const prerollRef = useRef<Float32Array[]>([]);
+  const inRateRef = useRef(TARGET_SAMPLE_RATE);
+  const spokeRef = useRef(false);
+  const speechFramesRef = useRef(0);
+  const bargeFramesRef = useRef(0);
+  const silenceSinceRef = useRef<number | null>(null);
+  const speechStartedAtRef = useRef(0);
+  const utteranceStartRef = useRef(0);
+  const noiseFloorRef = useRef(0.006);
+
+  const turnSeqRef = useRef(0);
+  const replyAbortRef = useRef<AbortController | null>(null);
+  const busyRef = useRef(false);
+
+  const setEngineState = useCallback((next: VoiceEngineState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  const resetUtterance = useCallback(() => {
+    chunksRef.current = [];
+    prerollRef.current = [];
+    spokeRef.current = false;
+    speechFramesRef.current = 0;
+    bargeFramesRef.current = 0;
+    silenceSinceRef.current = null;
+    speechStartedAtRef.current = 0;
+    utteranceStartRef.current = Date.now();
+  }, []);
+
+  const teardownAudio = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (processorRef.current) {
+      processorRef.current.onaudioprocess = null;
+      processorRef.current.disconnect();
+      processorRef.current = null;
+    }
+    sinkRef.current?.disconnect();
+    sinkRef.current = null;
+    analyserRef.current?.disconnect();
+    analyserRef.current = null;
+    sourceRef.current?.disconnect();
+    sourceRef.current = null;
+    if (ctxRef.current) {
+      void ctxRef.current.close().catch(() => undefined);
+      ctxRef.current = null;
+    }
+    if (ownsStreamRef.current) {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    } else {
+      streamRef.current?.getAudioTracks().forEach((track) => {
+        track.enabled = true;
+      });
+    }
+    streamRef.current = null;
+    ownsStreamRef.current = false;
+    levelRef.current = 0;
+  }, []);
+
+  /** Cancel speech and the in-flight reply so the user can talk immediately. */
+  const interrupt = useCallback(() => {
+    const wasSpeaking =
+      stateRef.current === "ai_speaking" || stateRef.current === "processing";
+    turnSeqRef.current += 1;
+    replyAbortRef.current?.abort();
+    replyAbortRef.current = null;
+    cancelSpeech();
+    busyRef.current = false;
+    if (!idRef.current) return;
+    if (wasSpeaking) setEngineState("interrupted");
+    // Keep whatever the mic already heard: the pre-roll seeds the new utterance.
+    chunksRef.current = [...prerollRef.current];
+    prerollRef.current = [];
+    spokeRef.current = chunksRef.current.length > 0;
+    speechFramesRef.current = 0;
+    bargeFramesRef.current = 0;
+    silenceSinceRef.current = null;
+    speechStartedAtRef.current = Date.now();
+    utteranceStartRef.current = Date.now();
+    setEngineState(mutedRef.current ? "paused" : spokeRef.current ? "user_speaking" : "listening");
+  }, [setEngineState]);
+
+  const fail = useCallback(
+    (message: string) => {
+      setError(message);
+      optionsRef.current.onError?.(message);
+    },
+    [],
+  );
+
+  /** Transcribe the captured utterance, stream the reply, speak it. */
+  const runTurn = useCallback(
+    async (payload: { audio?: Blob; text?: string }) => {
+      const owner = idRef.current;
+      if (!owner || busyRef.current) return;
+      const seq = (turnSeqRef.current += 1);
+      busyRef.current = true;
+      setError(null);
+      setEngineState("processing");
+
+      const alive = () => idRef.current === owner && turnSeqRef.current === seq;
+
+      try {
+        let spoken = payload.text?.trim() ?? "";
+
+        if (!spoken && payload.audio) {
+          const form = new FormData();
+          form.append("file", payload.audio, "turn.wav");
+          const lang = settings.language.split("-")[0];
+          if (lang) form.append("language", lang);
+          const res = await fetch("/api/transcribe", { method: "POST", body: form });
+          const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+          if (!res.ok) throw new Error(data.error || "We could not hear that. Please try again.");
+          spoken = (data.text ?? "").trim();
+        }
+
+        if (!alive()) return;
+        if (!spoken) {
+          busyRef.current = false;
+          if (idRef.current) setEngineState(mutedRef.current ? "paused" : "listening");
+          return;
+        }
+        setTranscript(spoken);
+        setAnswer("");
+
+        // Vision is attached only when this turn actually needs the camera.
+        let imageDataUrl: string | undefined;
+        const frameProvider = optionsRef.current.getFrame;
+        if (frameProvider) {
+          const wanted = optionsRef.current.needsVision
+            ? optionsRef.current.needsVision(spoken)
+            : true;
+          if (wanted) imageDataUrl = frameProvider() ?? undefined;
+        }
+
+        const idToken = await optionsRef.current.getIdToken();
+        if (!alive()) return;
+
+        const controller = new AbortController();
+        replyAbortRef.current = controller;
+        const res = await fetch("/api/voice-turn", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idToken,
+            question: spoken,
+            history: historyRef.current.slice(-10),
+            style: settings.style,
+            language: settings.language,
+            ...(imageDataUrl ? { imageDataUrl } : {}),
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(data.error || "The assistant could not answer that. Please try again.");
+        }
+        if (!res.body) throw new Error("The assistant sent an empty response. Please try again.");
+
+        // Stream the reply: text appears progressively and each finished
+        // sentence is spoken while the rest is still being generated.
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        let full = "";
+        const speakQueue: string[] = [];
+        let speaking = false;
+
+        const drain = async () => {
+          if (speaking) return;
+          speaking = true;
+          while (speakQueue.length && alive() && optionsRef.current.voiceOut !== false) {
+            const line = speakQueue.shift()!;
+            setEngineState("ai_speaking");
+            await speakText(line, {
+              voiceId: settings.voiceId,
+              lang: settings.language,
+              rate: speedRate(settings.speed),
+            });
+          }
+          speaking = false;
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!alive()) {
+            void reader.cancel().catch(() => undefined);
+            return;
+          }
+          buffer += value;
+          full += value;
+          setAnswer(full);
+          const { sentences, rest } = takeSentences(buffer);
+          buffer = rest;
+          if (sentences.length) {
+            speakQueue.push(...sentences);
+            void drain();
+          }
+        }
+
+        if (!alive()) return;
+        const tail = buffer.trim();
+        if (tail) {
+          speakQueue.push(tail);
+          void drain();
+        }
+        // Wait for the queue to finish speaking before listening again.
+        while (alive() && (speaking || speakQueue.length)) {
+          await new Promise((resolve) => window.setTimeout(resolve, 80));
+        }
+        if (!alive()) return;
+
+        const reply = full.trim();
+        historyRef.current = [
+          ...historyRef.current,
+          { role: "user", text: spoken },
+          { role: "assistant", text: reply },
+        ].slice(-16);
+        setHistory(historyRef.current);
+        optionsRef.current.onTurn?.(spoken, reply);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return; // interrupted
+        if (!alive()) return;
+        fail(
+          err instanceof Error
+            ? err.message
+            : "Voice is having trouble connecting. Check your network and try again.",
+        );
+      } finally {
+        replyAbortRef.current = null;
+        if (turnSeqRef.current === seq) {
+          busyRef.current = false;
+          resetUtterance();
+          if (idRef.current) setEngineState(mutedRef.current ? "paused" : "listening");
+        }
+      }
+    },
+    [fail, resetUtterance, setEngineState, settings],
+  );
+
+  const runTurnRef = useRef(runTurn);
+  runTurnRef.current = runTurn;
+
+  /** Build the WAV for the finished utterance and hand it to the AI turn. */
+  const submitUtterance = useCallback(() => {
+    const chunks = chunksRef.current;
+    const spoke = spokeRef.current;
+    const inRate = inRateRef.current;
+    resetUtterance();
+    if (!spoke || !chunks.length) {
+      if (idRef.current) setEngineState(mutedRef.current ? "paused" : "listening");
+      return;
+    }
+    const total = chunks.reduce((sum, c) => sum + c.length, 0);
+    const merged = new Float32Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.length;
+    }
+    const wav = encodeWav(
+      floatTo16BitPCM(downsampleBuffer(merged, inRate, TARGET_SAMPLE_RATE)),
+      TARGET_SAMPLE_RATE,
+    );
+    if (wav.size < MIN_WAV_BYTES) {
+      if (idRef.current) setEngineState(mutedRef.current ? "paused" : "listening");
+      return;
+    }
+    void runTurnRef.current({ audio: wav });
+  }, [resetUtterance, setEngineState]);
+
+  /** rAF VAD loop: adaptive noise floor, turn detection and barge-in. */
+  const tick = useCallback(() => {
+    const analyser = analyserRef.current;
+    if (!analyser || !idRef.current) return;
+    const buffer = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(buffer);
+    let sum = 0;
+    for (let i = 0; i < buffer.length; i += 1) {
+      const n = (buffer[i]! - 128) / 128;
+      sum += n * n;
+    }
+    const rms = Math.sqrt(sum / buffer.length);
+    levelRef.current = Math.min(1, rms * 6);
+
+    const current = stateRef.current;
+    const speakingNow = current === "ai_speaking";
+    // Track the quiet background level so noisy rooms don't trigger turns.
+    if (!speakingNow && rms < noiseFloorRef.current * 1.5) {
+      noiseFloorRef.current = noiseFloorRef.current * 0.95 + rms * 0.05;
+    }
+    const speechThreshold = Math.max(SPEECH_FLOOR, noiseFloorRef.current * SPEECH_MARGIN);
+
+    if (!mutedRef.current) {
+      if (speakingNow) {
+        // Echo guard: the AI's own output arrives quiet (AEC/NS/AGC) and
+        // unsustained. Only clearly louder, sustained input is a real barge-in.
+        if (rms >= Math.max(BARGE_FLOOR, speechThreshold * 2.2)) {
+          bargeFramesRef.current += 1;
+          if (bargeFramesRef.current >= BARGE_FRAMES) interrupt();
+        } else {
+          bargeFramesRef.current = 0;
+        }
+      } else if (current === "listening" || current === "user_speaking" || current === "interrupted") {
+        const now = Date.now();
+        if (rms >= speechThreshold) {
+          speechFramesRef.current += 1;
+          if (speechFramesRef.current >= SPEECH_FRAMES) {
+            if (!spokeRef.current) {
+              spokeRef.current = true;
+              speechStartedAtRef.current = now;
+              setEngineState("user_speaking");
+            }
+            silenceSinceRef.current = null;
+          }
+        } else {
+          speechFramesRef.current = 0;
+          if (spokeRef.current) {
+            if (silenceSinceRef.current === null) silenceSinceRef.current = now;
+            else {
+              const spokenMs = now - speechStartedAtRef.current;
+              const needed =
+                spokenMs < SHORT_UTTERANCE_MS ? SHORT_END_SILENCE_MS : END_SILENCE_MS;
+              if (now - silenceSinceRef.current >= needed) submitUtterance();
+            }
+          }
+        }
+        if (spokeRef.current && now - utteranceStartRef.current >= MAX_UTTERANCE_MS) {
+          submitUtterance();
+        }
+      }
+    }
+
+    rafRef.current = requestAnimationFrame(tick);
+  }, [interrupt, setEngineState, submitUtterance]);
+
+  const stop = useCallback(() => {
+    if (!idRef.current) return;
+    setEngineState("ending");
+    turnSeqRef.current += 1;
+    replyAbortRef.current?.abort();
+    replyAbortRef.current = null;
+    cancelSpeech();
+    busyRef.current = false;
+    teardownAudio();
+    resetUtterance();
+    if (sessionOwner === idRef.current) sessionOwner = null;
+    idRef.current = null;
+    setTranscript("");
+    setMuted(false);
+    mutedRef.current = false;
+    setEngineState("idle");
+  }, [resetUtterance, setEngineState, teardownAudio]);
+
+  const start = useCallback(async () => {
+    if (idRef.current) return true; // exactly one session
+    if (sessionOwner) {
+      fail("A voice session is already running in this app. End it before starting another.");
+      return false;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      fail("This browser cannot access the microphone. Try Chrome, Edge or Safari.");
+      setEngineState("error");
+      return false;
+    }
+    const AudioCtx =
+      typeof window !== "undefined"
+        ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+        : undefined;
+    if (!AudioCtx) {
+      fail("This browser does not support live audio processing.");
+      setEngineState("error");
+      return false;
+    }
+
+    const owner = Symbol("voice-session");
+    sessionOwner = owner;
+    idRef.current = owner;
+    setError(null);
+    setEngineState("requesting_permission");
+
+    try {
+      const external = optionsRef.current.getExternalStream?.() ?? null;
+      let stream = external;
+      if (stream && stream.getAudioTracks().length === 0) stream = null;
+      if (!stream) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS });
+        ownsStreamRef.current = true;
+      } else {
+        ownsStreamRef.current = false;
+      }
+      if (idRef.current !== owner) {
+        if (ownsStreamRef.current) stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
+      streamRef.current = stream;
+
+      const ctx: AudioContext = new AudioCtx();
+      ctxRef.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume().catch(() => undefined);
+      inRateRef.current = ctx.sampleRate;
+
+      const source = ctx.createMediaStreamSource(stream);
+      sourceRef.current = source;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyserRef.current = analyser;
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      processorRef.current = processor;
+
+      processor.onaudioprocess = (event) => {
+        if (!idRef.current || mutedRef.current) return;
+        const frame = new Float32Array(event.inputBuffer.getChannelData(0));
+        const s = stateRef.current;
+        if (s === "listening" || s === "user_speaking" || s === "interrupted") {
+          chunksRef.current.push(frame);
+        } else {
+          // Rolling pre-roll so an interruption never loses its first words.
+          prerollRef.current.push(frame);
+          if (prerollRef.current.length > PREROLL_CHUNKS) prerollRef.current.shift();
+        }
+      };
+
+      source.connect(analyser);
+      analyser.connect(processor);
+      // A ScriptProcessorNode only runs while connected to a destination; a
+      // silent gain keeps it alive without ever playing the mic back (no beep,
+      // no feedback loop).
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      sinkRef.current = sink;
+      processor.connect(sink);
+      sink.connect(ctx.destination);
+
+      noiseFloorRef.current = 0.006;
+      resetUtterance();
+      setTranscript("");
+      setAnswer("");
+      setEngineState("listening");
+      rafRef.current = requestAnimationFrame(tick);
+      return true;
+    } catch (err) {
+      teardownAudio();
+      if (sessionOwner === owner) sessionOwner = null;
+      idRef.current = null;
+      fail(permissionMessage(err));
+      setEngineState("error");
+      return false;
+    }
+  }, [fail, resetUtterance, setEngineState, teardownAudio, tick]);
+
+  const toggleMute = useCallback(() => {
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    // A muted mic is really muted at the track level — never a fake UI state.
+    streamRef.current?.getAudioTracks().forEach((track) => {
+      track.enabled = !next;
+    });
+    if (next) {
+      chunksRef.current = [];
+      prerollRef.current = [];
+      spokeRef.current = false;
+      if (idRef.current) setEngineState("paused");
+    } else if (idRef.current) {
+      resetUtterance();
+      setEngineState(busyRef.current ? "processing" : "listening");
+    }
+  }, [resetUtterance, setEngineState]);
+
+  /** Typed message in the same conversation (text + voice share one context). */
+  const sendText = useCallback((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    turnSeqRef.current += 1;
+    cancelSpeech();
+    busyRef.current = false;
+    void runTurnRef.current({ text: trimmed });
+  }, []);
+
+  const clearConversation = useCallback(() => {
+    historyRef.current = [];
+    setHistory([]);
+    setTranscript("");
+    setAnswer("");
+  }, []);
+
+  useEffect(() => () => stop(), [stop]);
+
+  // Changing the voice mid-answer must not leave the old voice talking.
+  useEffect(() => {
+    if (stateRef.current === "ai_speaking") interrupt();
+  }, [settings.voiceId, settings.speed, interrupt]);
+
+  const active = state !== "idle" && state !== "error";
+
+  return {
+    state,
+    active,
+    muted,
+    transcript,
+    answer,
+    error,
+    history,
+    level: levelRef,
+    start,
+    stop,
+    interrupt,
+    toggleMute,
+    sendText,
+    clearConversation,
+    isSpeaking: state === "ai_speaking",
+  };
+}
+
+export const VOICE_STATE_LABEL: Record<VoiceEngineState, string> = {
+  idle: "Not started",
+  requesting_permission: "Asking for microphone…",
+  ready: "Ready",
+  listening: "Listening…",
+  user_speaking: "Listening — you're speaking",
+  processing: "Thinking…",
+  ai_speaking: "Speaking…",
+  interrupted: "Go ahead…",
+  paused: "Microphone muted",
+  ending: "Ending…",
+  error: "Voice error",
+};
