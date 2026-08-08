@@ -12,6 +12,7 @@ import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
 import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
 import { CompanionPlansPanel } from "@/components/premium/CompanionPlansPanel";
 import { TrialDialog } from "@/components/premium/TrialDialog";
+import { PaymentNoticeDialog } from "@/components/premium/PaymentNoticeDialog";
 import { usePremiumCatalog, type ModuleId } from "@/components/premium/usePremiumCatalog";
 
 export function PremiumPlansGrid() {
@@ -28,6 +29,10 @@ export function PremiumPlansGrid() {
     plansFor,
     startCompanionFree,
     freeBusy,
+    notice,
+    noticeBusy,
+    cancelNotice,
+    continueNotice,
   } = usePremiumCatalog();
   const [module, setModule] = useState<ModuleId>("business");
 
@@ -98,6 +103,13 @@ export function PremiumPlansGrid() {
           setConfirmPlan(null);
           if (plan) void checkout(plan, confirmCycle, true);
         }}
+      />
+
+      <PaymentNoticeDialog
+        preview={notice}
+        busy={noticeBusy || busy !== null}
+        onCancel={cancelNotice}
+        onContinue={continueNotice}
       />
     </div>
   );
