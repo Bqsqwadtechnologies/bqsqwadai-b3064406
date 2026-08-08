@@ -54,6 +54,9 @@ export function AppMenu() {
               <DropdownMenuItem asChild>
                 <Link to="/learning">Education plan</Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/truthguard">TruthGuard AI</Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
           )}
