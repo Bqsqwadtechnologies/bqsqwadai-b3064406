@@ -116,6 +116,71 @@ export async function writeChat(
   messages: unknown[],
   title?: string,
 ): Promise<ChatSummary> {
+  return writeChatInner(uid, chatId, messages, title);
+}
+
+// Firestore rejects any document field larger than 1 MiB, so a long chat used to
+// fail to save entirely (silently losing history). Shrink heavy inline payloads
+// first, then drop the oldest turns until the serialised array fits.
+const MAX_MESSAGES_BYTES = 900_000;
+
+function byteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+function shrinkPart(part: unknown): unknown {
+  if (!part || typeof part !== "object") return part;
+  const p = part as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...p };
+  for (const key of ["url", "image", "data", "mediaUrl", "base64"]) {
+    const value = next[key];
+    if (typeof value === "string" && value.startsWith("data:") && value.length > 4000) {
+      next[key] = "[inline media removed to save space]";
+    }
+  }
+  for (const key of ["output", "result", "input"]) {
+    const value = next[key];
+    if (typeof value === "string" && byteLength(value) > 20_000) {
+      next[key] = `${value.slice(0, 20_000)}… [truncated]`;
+    } else if (value && typeof value === "object") {
+      const json = JSON.stringify(value);
+      if (byteLength(json) > 40_000) next[key] = { truncated: true };
+    }
+  }
+  if (typeof next.text === "string" && byteLength(next.text) > 200_000) {
+    next.text = `${next.text.slice(0, 200_000)}… [truncated]`;
+  }
+  return next;
+}
+
+function shrinkMessage(message: unknown): unknown {
+  if (!message || typeof message !== "object") return message;
+  const m = message as Record<string, unknown>;
+  if (!Array.isArray(m.parts)) return m;
+  return { ...m, parts: m.parts.map(shrinkPart) };
+}
+
+export function compactMessages(messages: unknown[]): string {
+  let list = messages.map(shrinkMessage);
+  let json = JSON.stringify(list);
+  if (byteLength(json) <= MAX_MESSAGES_BYTES) return json;
+  // Drop oldest turns (keep at least the final exchange) until it fits.
+  while (list.length > 2 && byteLength(json) > MAX_MESSAGES_BYTES) {
+    list = list.slice(1);
+    json = JSON.stringify(list);
+  }
+  if (byteLength(json) <= MAX_MESSAGES_BYTES) return json;
+  const last = list[list.length - 1];
+  const fallback = JSON.stringify([last]);
+  return byteLength(fallback) <= MAX_MESSAGES_BYTES ? fallback : "[]";
+}
+
+async function writeChatInner(
+  uid: string,
+  chatId: string,
+  messages: unknown[],
+  title?: string,
+): Promise<ChatSummary> {
   const existing = await adminGetDoc(`${COLLECTION}/${chatId}`);
   if (existing && existing.uid !== uid) throw new Error("Chat not found");
   const now = new Date().toISOString();
