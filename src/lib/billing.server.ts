@@ -214,7 +214,7 @@ export async function recordReceipt(
       email: input.email ?? "",
       amount: input.amount,
       currency: input.currency,
-      kind: input.module === "business" ? "business" : "education",
+      kind: input.module,
       createdAt: new Date().toISOString(),
     });
   }
