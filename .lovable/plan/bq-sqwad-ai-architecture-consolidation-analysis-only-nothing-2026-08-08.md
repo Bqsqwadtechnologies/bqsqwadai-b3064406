@@ -75,4 +75,4 @@ No pricing changes are proposed here, and nothing existing is renamed or deleted
 
 ## What I need from you
 
-Approve this structure (or correct any placement) before I build. Pricing stays untouched until you ask for it.
+Approve this structure (or correct any placement) before I build. Pricing stays untouched until you ask for  do this first I will send you e the price with the rest prompt 
