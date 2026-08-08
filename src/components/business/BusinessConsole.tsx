@@ -1098,14 +1098,42 @@ function InboxTab(props: {
   const [messages, setMessages] = useState<
     Array<{ id: string; role: "user" | "assistant"; text: string; createdAt: string }>
   >([]);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
 
   const open = async (id: string) => {
     setSelected(id);
+    setReply("");
     try {
       const result = await readConversation({ data: { idToken: await props.idToken(), id } });
       setMessages(result.messages);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not open that conversation.");
+    }
+  };
+
+  const send = async () => {
+    const text = reply.trim();
+    if (!text || !selected || sending) return;
+    setSending(true);
+    try {
+      const result = await replyToConversation({
+        data: { idToken: await props.idToken(), id: selected, text },
+      });
+      setMessages(result.messages);
+      setReply("");
+      const channel = ws.conversations.find((c) => c.id === selected)?.channel;
+      toast.success(
+        result.delivered
+          ? "Reply sent to the customer."
+          : channel === "widget"
+            ? "Reply saved — the visitor sees it in the widget."
+            : "Reply saved on the thread.",
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send that reply.");
+    } finally {
+      setSending(false);
     }
   };
 
@@ -1171,6 +1199,23 @@ function InboxTab(props: {
                   {m.text}
                 </div>
               ))}
+            </div>
+            <div className="flex items-end gap-2 border-t border-border/40 pt-3">
+              <Textarea
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                placeholder="Reply as a human — this goes straight to the customer."
+                className="min-h-[44px] flex-1"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+              />
+              <Button size="sm" disabled={sending || reply.trim().length === 0} onClick={() => void send()}>
+                {sending ? "Sending…" : "Send"}
+              </Button>
             </div>
           </div>
         )}
