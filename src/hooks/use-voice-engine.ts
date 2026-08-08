@@ -374,11 +374,12 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         if (!alive()) return;
 
         const reply = full.trim();
-        historyRef.current = [
+        const nextHistory: VoiceTurn[] = [
           ...historyRef.current,
           { role: "user", text: spoken },
           { role: "assistant", text: reply },
-        ].slice(-16);
+        ];
+        historyRef.current = nextHistory.slice(-16);
         setHistory(historyRef.current);
         optionsRef.current.onTurn?.(spoken, reply);
       } catch (err) {
