@@ -14,7 +14,7 @@
  */
 import { adminGetDoc, adminQuery, adminSetDoc } from "./firebase-admin.server";
 
-export type PremiumModule = "business" | "education";
+export type PremiumModule = "business" | "education" | "companion";
 export type BillingCycleAny = "monthly" | "termly" | "yearly";
 
 export const CYCLE_DAYS: Record<BillingCycleAny, number> = {
