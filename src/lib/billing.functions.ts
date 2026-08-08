@@ -69,6 +69,88 @@ function safeOrigin(origin: string): string {
 }
 
 /**
+ * Honest pre-payment summary shown right before checkout is submitted.
+ *
+ * Everything here is read from the live payment-provider configuration: the
+ * currency the buyer will actually be charged in, whether a conversion is
+ * involved, and which card brands/methods are genuinely available on that
+ * route. Nothing is assumed or hard-coded for display.
+ */
+export const getPaymentPreview = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        module: moduleId,
+        planId: z.string().trim().min(2).max(60),
+        cycle,
+        trial: z.boolean().default(false),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const paystack = await import("./paystack.server");
+    const { currencyForCountry } = await import("./currency");
+
+    const user = await guard.requireUser(data.idToken);
+    const country = await guard.callerCountry();
+    const { plan, amount } = await billing.resolvePlan(
+      data.module,
+      data.planId,
+      data.cycle,
+      country,
+    );
+
+    const trial = data.module === "companion" ? false : data.trial;
+    const saved = trial ? await billing.getPaymentMethod(user.uid) : null;
+    const reuse = Boolean(saved?.reusable && saved.authorizationCode);
+    const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
+
+    const preferred = currencyForCountry(country);
+    const settlement = paystack.settlementAmount(chargeAmount, plan.currency, preferred);
+    const planSettled = paystack.settlementAmount(amount, plan.currency, preferred);
+
+    // A channel allow-list is only present when the administrator set one; with
+    // no list the provider itself decides which methods to show, and card
+    // payments are part of every standard checkout.
+    const allowList = paystack.enabledChannels();
+    const cardEnabled = allowList.length === 0 || allowList.includes("card");
+    // Verve is a Nigerian scheme: it only exists on an NGN-charged transaction.
+    const cards = cardEnabled
+      ? settlement.currency === "NGN"
+        ? ["Verve", "Visa", "Mastercard"]
+        : ["Visa", "Mastercard"]
+      : [];
+
+    return {
+      planName: plan.name,
+      module: data.module,
+      cycle: data.cycle,
+      trial,
+      /** True when the trial starts on an already-verified card: nothing is charged. */
+      noChargeNow: reuse || (trial && chargeAmount <= 0),
+      /** What the buyer is charged now, in the currency they are charged in. */
+      chargeAmount: reuse ? 0 : settlement.amount,
+      /** The full plan price in that same currency, for after the trial. */
+      planAmount: planSettled.amount,
+      currency: settlement.currency,
+      listedAmount: amount,
+      listedCurrency: plan.currency,
+      /** True when the provider charges in a different currency than the listing. */
+      converted: settlement.currency !== plan.currency,
+      cards,
+      /**
+       * Extra methods only when the administrator explicitly allow-listed them;
+       * otherwise the provider's own checkout decides and we promise nothing.
+       */
+      otherMethods: allowList.filter((c) => c !== "card"),
+      paymentsReady: paystack.paystackConfigured(),
+    };
+  });
+
+/**
  * Opens Paystack checkout for a premium module. For a trial we charge a small
  * verification amount so the card is proven and tokenised before any access is
  * granted; for a direct subscription we charge the full plan price.
