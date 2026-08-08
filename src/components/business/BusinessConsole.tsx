@@ -32,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BusinessCenter } from "@/components/business/BusinessCenter";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { speakText } from "@/lib/speech";
 import {
@@ -186,6 +187,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
       <Tabs defaultValue="overview">
         <TabsList className="mb-6 flex w-full flex-wrap justify-start gap-1">
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="center">Business Center</TabsTrigger>
           <TabsTrigger value="assistants">Assistants</TabsTrigger>
           <TabsTrigger value="channels">Channels</TabsTrigger>
           <TabsTrigger value="inbox">Inbox</TabsTrigger>
@@ -258,6 +260,10 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
         </TabsContent>
 
         {/* ------------------------------------------------------------- */}
+        <TabsContent value="center">
+          <BusinessCenter />
+        </TabsContent>
+
         <TabsContent value="assistants" className="space-y-6">
           <AssistantsTab
             ws={ws}
