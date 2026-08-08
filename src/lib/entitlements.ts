@@ -492,6 +492,6 @@ export function featureLabel(feature: FeatureId): string {
 }
 
 /** Where the user goes to buy the plan that unlocks a feature (§55). */
-export function upgradePathFor(feature: FeatureId): "/subscribe" | "/pricing" {
-  return productOf(feature) === "companion" ? "/pricing" : "/subscribe";
+export function upgradePathFor(_feature: FeatureId): "/subscribe" | "/pricing" {
+  return "/subscribe";
 }
