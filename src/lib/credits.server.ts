@@ -464,7 +464,7 @@ export type PurchaseRecord = {
   id: string;
   uid: string;
   email: string;
-  kind: "package" | "subscription" | "business" | "business_addon";
+  kind: "package" | "subscription" | "business" | "business_addon" | "product";
   planId: string;
   planName: string;
   credits: number;
@@ -486,6 +486,9 @@ export type PurchaseRecord = {
   companyName?: string;
   /** Business add-on orders only: how many units were bought. */
   addonQuantity?: number;
+  /** Specialist product orders only (TruthGuard AI and friends). */
+  productId?: string;
+  productPeriod?: "monthly" | "yearly";
 };
 
 export async function recordPurchase(
@@ -529,7 +532,17 @@ export async function fulfilPurchase(
   });
 
   try {
-    if (purchase.kind === "business_addon") {
+    if (purchase.kind === "product") {
+      const solutions = await import("@/lib/solutions.server");
+      await solutions.activatePlan({
+        uid: purchase.uid,
+        email: purchase.email,
+        productId: purchase.productId ?? "truthguard",
+        planId: purchase.planId as "plus" | "pro" | "team",
+        period: purchase.productPeriod ?? "monthly",
+        reference: purchase.reference ?? purchase.receiptNo,
+      });
+    } else if (purchase.kind === "business_addon") {
       const business = await import("@/lib/business.server");
       await business.activateAddon({
         uid: purchase.uid,
