@@ -64,9 +64,22 @@ export function setBrandVoiceAuth(auth: { idToken: string; assistantId: string }
 /** Set to false after the server reports no TTS engine, so we stop retrying. */
 let aiVoiceAvailable = true;
 let currentAudio: HTMLAudioElement | null = null;
+/** In-flight TTS fetch, aborted the instant the user interrupts. */
+let currentClipFetch: AbortController | null = null;
+/**
+ * Bumped by every cancel so a clip that was already in flight can never start
+ * playing after the user has interrupted (the single biggest source of the AI
+ * "talking over" the user).
+ */
+let speechEpoch = 0;
 
 export function cancelSpeech() {
   if (typeof window === "undefined") return;
+  speechEpoch += 1;
+  if (currentClipFetch) {
+    currentClipFetch.abort();
+    currentClipFetch = null;
+  }
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.src = "";
