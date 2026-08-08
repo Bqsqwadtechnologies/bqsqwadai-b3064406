@@ -159,6 +159,30 @@ function CreditStore() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * Step 1 — read the real charge amount, currency and available methods from
+   * the provider configuration and show the payment & currency notice. Nothing
+   * is submitted and no amount changes here.
+   */
+  const reviewBuy = async (planId: string) => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setBuying(planId);
+    try {
+      const idToken = await current.getIdToken();
+      const preview = await getCreditPaymentPreview({
+        data: { idToken, planId, promoCode: promo.trim() || undefined },
+      });
+      setNoticePlan(planId);
+      setNotice(preview);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not prepare your payment.");
+    } finally {
+      setBuying(null);
+    }
+  };
+
+  /** Step 2 — CONTINUE: the existing, unchanged provider checkout. */
   const buy = async (planId: string) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
