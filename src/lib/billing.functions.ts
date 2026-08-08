@@ -273,6 +273,26 @@ export const confirmPremiumCheckout = createServerFn({ method: "POST" })
   });
 
 /** Settings → Payment methods & subscriptions. */
+export const activateCompanionFree = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const billing = await import("./billing.server");
+    const user = await guard.requireUser(data.idToken);
+    const { companionPlanById } = await import("./companion-catalog");
+    const plan = companionPlanById("companion_free");
+    await billing.activateCompanion({
+      uid: user.uid,
+      email: user.email ?? `${user.uid}@bqsqwad.ai`,
+      planId: plan.id,
+      cycle: "yearly",
+      amount: 0,
+      currency: "USD",
+      autoRenew: true,
+    });
+    return { ok: true, planId: plan.id, planName: plan.name };
+  });
+
 export const getMyBilling = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
   .handler(async ({ data }) => {
