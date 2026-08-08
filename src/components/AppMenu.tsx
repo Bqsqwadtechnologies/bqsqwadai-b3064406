@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MoreVertical } from "lucide-react";
+import { toast } from "sonner";
+import type { UIMessage } from "ai";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,12 +18,70 @@ import { useAuth } from "@/lib/auth-context";
 
 export const APP_VERSION = "1.0.0";
 
-/** Three-dot overflow menu holding every secondary destination and setting. */
-export function AppMenu() {
+export type ConversationActions = {
+  messages: UIMessage[];
+  title: string;
+  modelLabel: string;
+  onClear: () => void;
+  onDelete: () => void;
+};
+
+function transcript(messages: UIMessage[]): string {
+  return messages
+    .map((message) => {
+      const text = message.parts
+        .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+        .join("")
+        .trim();
+      if (!text) return "";
+      return `${message.role === "user" ? "You" : "BQ Sqwad AI"}: ${text}`;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/**
+ * Three-dot overflow menu holding every secondary destination and setting.
+ * On the chat surface it also carries the conversation controls (export,
+ * share, clear, delete) so the chat area itself stays clean.
+ */
+export function AppMenu({ conversation }: { conversation?: ConversationActions } = {}) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+
+  const emptyConversation = (conversation?.messages.length ?? 0) === 0;
+
+  const exportConversation = () => {
+    if (!conversation) return;
+    const body = transcript(conversation.messages);
+    if (!body) return toast.error("This conversation is empty.");
+    const blob = new Blob([`# ${conversation.title}\n\n${body}\n`], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${conversation.title.replace(/[^\w-]+/g, "-").slice(0, 50) || "conversation"}.md`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success("Conversation exported.");
+  };
+
+  const shareConversation = async () => {
+    if (!conversation) return;
+    const body = transcript(conversation.messages);
+    if (!body) return toast.error("This conversation is empty.");
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: conversation.title, text: body });
+        return;
+      }
+      await navigator.clipboard.writeText(body);
+      toast.success("Conversation copied to your clipboard.");
+    } catch {
+      /* the user dismissed the share sheet */
+    }
+  };
 
   return (
     <>
@@ -32,6 +92,48 @@ export function AppMenu() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
+          {conversation && (
+            <>
+              <DropdownMenuLabel>Conversation</DropdownMenuLabel>
+              <DropdownMenuItem disabled>Model · {conversation.modelLabel}</DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={exportConversation}>
+                Export conversation
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={emptyConversation}
+                onSelect={() => void shareConversation()}
+              >
+                Share conversation
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={conversation.onClear}>
+                Clear conversation
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={conversation.onDelete}>
+                Delete conversation
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <Link to="/chat">General AI</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/business">Business</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/learning">Learning</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/companion">Loneliness AI companion</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/frontier">Frontier Lab</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/studio">AI Studio</Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuLabel>BQ Sqwad AI</DropdownMenuLabel>
           {user && (
             <>
@@ -49,10 +151,7 @@ export function AppMenu() {
                 <Link to="/credits">Credits &amp; billing</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/business">Business plan</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/learning">Education plan</Link>
+                <Link to="/subscribe">Subscriptions &amp; plans</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/truthguard">TruthGuard AI</Link>
