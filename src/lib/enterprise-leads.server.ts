@@ -70,7 +70,6 @@ async function notifyEnterpriseTeam(lead: EnterpriseLead, id: string): Promise<b
         to: ENTERPRISE_INBOX,
         from,
         subject: `New enterprise quote request — ${lead.companyName}`,
-        subject: `New enterprise quote request — ${lead.companyName}`,
         html: `<div style="font-family:system-ui,sans-serif;line-height:1.55"><h2 style="margin:0 0 16px">New enterprise quote request</h2>${rowsHtml}<p style="margin:16px 0 0"><strong>Message:</strong><br/>${esc(
           lead.message,
         ).replace(/\n/g, "<br/>")}</p></div>`,
