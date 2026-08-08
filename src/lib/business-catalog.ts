@@ -189,6 +189,8 @@ const ENTERPRISE_FEATURES: BusinessFeature[] = [
 
 export const TIER_IDS = [
   "business_starter",
+  "business_basic",
+  "business_standard",
   "business_professional",
   "business_premium",
   "business_super_premium",
@@ -197,6 +199,8 @@ export const TIER_IDS = [
 
 export const TIER_FEATURES: Record<string, BusinessFeature[]> = {
   business_starter: STARTER_FEATURES,
+  business_basic: STARTER_FEATURES,
+  business_standard: PROFESSIONAL_FEATURES,
   business_professional: PROFESSIONAL_FEATURES,
   business_premium: PREMIUM_FEATURES,
   business_super_premium: ENTERPRISE_FEATURES,
@@ -214,6 +218,7 @@ export function hasFeature(tierId: string | null | undefined, feature: BusinessF
 
 const ALL_TIERS: string[] = [...TIER_IDS];
 const PRO_PLUS: string[] = [
+  "business_standard",
   "business_professional",
   "business_premium",
   "business_super_premium",
