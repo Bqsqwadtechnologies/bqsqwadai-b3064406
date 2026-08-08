@@ -397,6 +397,23 @@ export const resolveConversation = createServerFn({ method: "POST" })
     return { conversations: await workspace.listConversations(user.uid, 100) };
   });
 
+/** Human handoff — the owner replies in the thread and we push it to the customer. */
+export const replyToConversation = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: token,
+        id: z.string().trim().min(1).max(120),
+        text: z.string().trim().min(1).max(4000),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/inbox/reply");
+    await workspace.requireFeature(user, access, "inbox", "/business/inbox", ip);
+    return workspace.replyAsHuman(data.id, data.text, user);
+  });
+
 /** Owner-side test chat — exercises exactly the same runtime as the live widget. */
 export const testAssistant = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
