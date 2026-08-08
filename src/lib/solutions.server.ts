@@ -167,7 +167,7 @@ export async function activatePlan(input: {
       actorUid: input.uid,
       action: "solution.activate",
       target: `${input.productId}:${input.planId}`,
-      detail: `${input.period} · ref ${input.reference ?? "n/a"}`,
+      metadata: { period: input.period, reference: input.reference ?? "" },
     });
   } catch {
     /* audit is best-effort */
