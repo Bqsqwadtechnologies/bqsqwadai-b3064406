@@ -15,6 +15,7 @@ import { updateMyProfile } from "@/lib/account.functions";
 import { APP_VERSION } from "@/components/AppMenu";
 import { VoicePicker } from "@/components/voice/VoicePicker";
 import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
+import { MemoryPanel } from "@/components/settings/MemoryPanel";
 import { DEFAULT_VOICE_ID, voiceById } from "@/lib/voices";
 import { readLocalVoice, writeLocalVoice } from "@/lib/voice-preference";
 import {
@@ -323,6 +324,10 @@ function SettingsContent() {
                 Clear local chat cache
               </Button>
             </div>
+          </div>
+
+          <div className="lg:col-span-2">
+            <MemoryPanel enabled={memory} />
           </div>
 
           <div className="lg:col-span-2">
