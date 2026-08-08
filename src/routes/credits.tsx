@@ -533,6 +533,21 @@ function CreditStore() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <PaymentNoticeDialog
+        preview={notice}
+        busy={buying !== null}
+        onCancel={() => {
+          setNotice(null);
+          setNoticePlan(null);
+        }}
+        onContinue={() => {
+          const planId = noticePlan;
+          setNotice(null);
+          setNoticePlan(null);
+          if (planId) void buy(planId);
+        }}
+      />
     </div>
   );
 }
