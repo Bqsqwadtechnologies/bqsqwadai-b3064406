@@ -218,10 +218,11 @@ export const uploadKnowledge = createServerFn({ method: "POST" })
 
     let content = data.content;
     if (data.kind === "url") {
-      const url = z.string().url().parse(data.content);
-      const res = await fetch(url, { headers: { "user-agent": "BQSqwadAI-Trainer/1.0" } });
-      if (!res.ok) throw new Error("Could not read that website page.");
-      const html = await res.text();
+      const { safeFetchText } = await import("./safe-fetch.server");
+      const { body: html } = await safeFetchText(data.content, {
+        maxBytes: 2_000_000,
+        timeoutMs: 10_000,
+      });
       content = html
         .replace(/<script[\s\S]*?<\/script>/gi, " ")
         .replace(/<style[\s\S]*?<\/style>/gi, " ")
