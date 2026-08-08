@@ -295,7 +295,19 @@ export async function premiumCatalog(country: string | null): Promise<PremiumPla
       currency: "USD",
     }));
 
-  return [...businessPlans, ...educationPlans];
+  const { COMPANION_PAID_PLANS } = await import("./companion-catalog");
+  const companionPlans: PremiumPlan[] = COMPANION_PAID_PLANS.map((plan) => ({
+    module: "companion" as const,
+    id: plan.id,
+    name: plan.name,
+    tagline: plan.tagline,
+    features: plan.features,
+    highlight: plan.highlight === true,
+    prices: { monthly: plan.monthly, yearly: plan.yearly },
+    currency: "USD",
+  }));
+
+  return [...businessPlans, ...educationPlans, ...companionPlans];
 }
 
 export async function resolvePlan(
@@ -363,6 +375,60 @@ export async function activateEducation(input: {
         ? "billing.subscription.renewed"
         : "billing.subscription.activated",
     target: `education:${input.planId}`,
+    amount: input.amount,
+    metadata: {
+      currency: input.currency,
+      cycle: input.cycle,
+      reference: input.reference,
+      trial: input.trial === true,
+    },
+  });
+}
+
+/** Writes the Loneliness AI (companion) subscription record. */
+export async function activateCompanion(input: {
+  uid: string;
+  email: string;
+  planId: string;
+  cycle: BillingCycleAny;
+  amount: number;
+  currency: string;
+  reference?: string;
+  trial?: boolean;
+  autoRenew?: boolean;
+}): Promise<void> {
+  const existing = await adminGetDoc(`companionSubs/${input.uid}`);
+  const now = Date.now();
+  const currentEnd = existing?.expiresAt ? Date.parse(String(existing.expiresAt)) : 0;
+  const base = !input.trial && currentEnd > now ? currentEnd : now;
+  const days = input.trial ? TRIAL_DAYS : CYCLE_DAYS[input.cycle];
+  await adminSetDoc(`companionSubs/${input.uid}`, {
+    uid: input.uid,
+    email: input.email,
+    planId: input.planId,
+    period: input.cycle,
+    status: "active",
+    startedAt: String(existing?.startedAt ?? "") || new Date(now).toISOString(),
+    expiresAt: new Date(base + days * 86_400_000).toISOString(),
+    trialing: input.trial === true,
+    trialUsed: existing?.trialUsed === true || input.trial === true,
+    autoRenew: input.autoRenew !== false,
+    amount: input.amount,
+    currency: input.currency,
+    reference: input.reference ?? "",
+    paymentFailed: false,
+    updatedAt: new Date(now).toISOString(),
+  });
+
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: input.uid,
+    actorEmail: input.email,
+    action:
+      currentEnd > now && !input.trial
+        ? "billing.subscription.renewed"
+        : "billing.subscription.activated",
+    target: `companion:${input.planId}`,
     amount: input.amount,
     metadata: {
       currency: input.currency,
