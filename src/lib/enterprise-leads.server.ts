@@ -12,6 +12,16 @@ import { adminSetDoc } from "@/lib/firebase-admin.server";
 
 export const ENTERPRISE_INBOX = "hello@bqsqwadai.com";
 
+/** Escapes user-supplied text before it is interpolated into email HTML. */
+function esc(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export type EnterpriseLead = {
   fullName: string;
   companyName: string;
@@ -48,7 +58,10 @@ async function notifyEnterpriseTeam(lead: EnterpriseLead, id: string): Promise<b
     ["Expected AI users", lead.expectedAiUsers],
   ];
   const rowsHtml = rows
-    .map(([label, value]) => `<p style="margin:0 0 8px"><strong>${label}:</strong> ${value}</p>`)
+    .map(
+      ([label, value]) =>
+        `<p style="margin:0 0 8px"><strong>${esc(label)}:</strong> ${esc(value)}</p>`,
+    )
     .join("");
 
   try {
@@ -57,7 +70,10 @@ async function notifyEnterpriseTeam(lead: EnterpriseLead, id: string): Promise<b
         to: ENTERPRISE_INBOX,
         from,
         subject: `New enterprise quote request — ${lead.companyName}`,
-        html: `<div style="font-family:system-ui,sans-serif;line-height:1.55"><h2 style="margin:0 0 16px">New enterprise quote request</h2>${rowsHtml}<p style="margin:16px 0 0"><strong>Message:</strong><br/>${lead.message}</p></div>`,
+        subject: `New enterprise quote request — ${lead.companyName}`,
+        html: `<div style="font-family:system-ui,sans-serif;line-height:1.55"><h2 style="margin:0 0 16px">New enterprise quote request</h2>${rowsHtml}<p style="margin:16px 0 0"><strong>Message:</strong><br/>${esc(
+          lead.message,
+        ).replace(/\n/g, "<br/>")}</p></div>`,
         text: [
           "New enterprise quote request",
           ...rows.map(([label, value]) => `${label}: ${value}`),
