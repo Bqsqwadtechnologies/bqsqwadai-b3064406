@@ -1058,7 +1058,7 @@ export async function revokeForFailedPayment(uid: string, module: PremiumModule)
       updatedAt: new Date().toISOString(),
     });
   } else {
-    await adminSetDoc(`learningSubs/${uid}`, {
+    await adminSetDoc(`${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`, {
       status: "expired",
       paymentFailed: true,
       updatedAt: new Date().toISOString(),
