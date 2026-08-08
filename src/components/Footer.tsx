@@ -12,6 +12,16 @@ const nav = [
   { to: "/terms", label: "Terms of Service" },
 ] as const;
 
+/** The five BQ Sqwad AI products, so every one is reachable from any page. */
+const products = [
+  { to: "/chat", label: "General AI" },
+  { to: "/business", label: "Business" },
+  { to: "/learning", label: "Learning AI" },
+  { to: "/companion", label: "Loneliness AI" },
+  { to: "/frontier", label: "Frontier Lab" },
+  { to: "/products", label: "Product Hub" },
+] as const;
+
 const socials = [
   { icon: Twitter, label: "X" },
   { icon: Instagram, label: "Instagram" },
@@ -32,6 +42,17 @@ export function Footer() {
                 key={l.label}
                 to={l.to}
                 className="text-sm text-muted-foreground transition-colors hover:text-neon"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+          <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-border/60 pt-5">
+            {products.map((l) => (
+              <Link
+                key={l.label}
+                to={l.to}
+                className="text-xs text-muted-foreground transition-colors hover:text-neon"
               >
                 {l.label}
               </Link>
