@@ -1,0 +1,163 @@
+/**
+ * Streaming conversational turn for the shared BQ Sqwad Voice Engine.
+ *
+ * One endpoint serves Live Voice and Live Camera: the caller sends the spoken
+ * turn (plus the current camera frame when the question needs eyes) and the
+ * reply is streamed back as plain text so the UI can show it progressively and
+ * start speaking the first sentence long before generation finishes.
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+const MODEL = "google/gemini-3.6-flash";
+
+const bodySchema = z.object({
+  idToken: z.string().min(20),
+  question: z.string().trim().min(1).max(2000),
+  history: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(4000) }))
+    .max(16)
+    .optional(),
+  /** Current camera frame — only sent when the turn actually needs vision. */
+  imageDataUrl: z.string().startsWith("data:image/").max(8_000_000).optional(),
+  style: z.enum(["concise", "balanced", "detailed", "friendly", "professional"]).default("balanced"),
+  language: z.string().trim().max(20).default("en-US"),
+});
+
+const STYLE_RULES: Record<string, string> = {
+  concise: "Answer in one or two short sentences. No preamble.",
+  balanced: "Answer in two or three natural sentences.",
+  detailed: "Answer thoroughly but stay spoken-friendly, up to about 120 words.",
+  friendly: "Answer warmly and personally, like a close friend on a call.",
+  professional: "Answer precisely and professionally, calm and measured.",
+};
+
+export const Route = createFileRoute("/api/voice-turn")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        let parsed: z.infer<typeof bodySchema>;
+        try {
+          parsed = bodySchema.parse(await request.json());
+        } catch {
+          return Response.json({ error: "Invalid voice request." }, { status: 400 });
+        }
+
+        const key = process.env["LOVABLE_API_KEY"];
+        if (!key) {
+          return Response.json({ error: "AI voice is not configured." }, { status: 500 });
+        }
+
+        let uid: string;
+        try {
+          const { requireUid } = await import("@/lib/chat.server");
+          uid = await requireUid(parsed.idToken);
+        } catch {
+          return Response.json({ error: "Please sign in again to use voice." }, { status: 401 });
+        }
+
+        // Abuse guard — one conversational turn is one request per caller.
+        const { rateLimit } = await import("@/lib/guard.server");
+        const limit = await rateLimit("voice-turn", uid, 60, 60_000);
+        if (!limit.allowed) {
+          return Response.json(
+            { error: "You are speaking faster than we can answer. Give it a second." },
+            { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } },
+          );
+        }
+
+        const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+        const profile = await adminGetDoc(`users/${uid}`);
+        if (profile?.suspended === true) {
+          return Response.json({ error: "Your account is suspended." }, { status: 403 });
+        }
+
+        if (parsed.imageDataUrl) {
+          const { getBalance, getPricing } = await import("@/lib/credits.server");
+          const pricing = await getPricing();
+          if (!pricing.camera.enabled) {
+            return Response.json(
+              { error: "Live Camera is temporarily disabled." },
+              { status: 503 },
+            );
+          }
+          const balance = await getBalance(uid);
+          if (balance.total < 1) {
+            return Response.json(
+              { error: "You are out of credits. Top up to keep using Live Camera." },
+              { status: 402 },
+            );
+          }
+        }
+
+        const { streamText } = await import("ai");
+        const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } = await import(
+          "@/lib/ai-gateway.server"
+        );
+        const gateway = createLovableAiGatewayProvider(key);
+
+        const system = [
+          BQ_SYSTEM_PROMPT,
+          `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
+          STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced,
+          `Speak in the user's language (${parsed.language}) unless they clearly switch language.`,
+          parsed.imageDataUrl
+            ? `You can also see the user's live camera. The CURRENT frame always wins over anything seen earlier: name what is in view with a confidence word, read visible text verbatim, and mention left/right/near/far only when it matters. If the question is not about the view, just answer it and do not describe the scene.`
+            : `You have no camera in this turn — never claim to see anything.`,
+          `The user may interrupt you at any moment, so lead with the answer.`,
+        ].join("\n\n");
+
+        const history = (parsed.history ?? []).map((m) => ({
+          role: m.role as "user" | "assistant",
+          content: m.text,
+        }));
+
+        try {
+          const result = streamText({
+            model: gateway(MODEL),
+            system,
+            messages: [
+              ...history,
+              parsed.imageDataUrl
+                ? {
+                    role: "user" as const,
+                    content: [
+                      { type: "text" as const, text: parsed.question },
+                      { type: "image" as const, image: new URL(parsed.imageDataUrl) },
+                    ],
+                  }
+                : { role: "user" as const, content: parsed.question },
+            ],
+            abortSignal: request.signal,
+            onFinish: async ({ usage }) => {
+              try {
+                const { logUsage } = await import("@/lib/analytics.server");
+                await logUsage({
+                  uid,
+                  feature: parsed.imageDataUrl ? "live-camera" : "live-voice",
+                  model: MODEL,
+                  inputTokens: usage?.inputTokens ?? 0,
+                  outputTokens: usage?.outputTokens ?? 0,
+                });
+              } catch (error) {
+                console.error("voice-turn usage log failed", error);
+              }
+            },
+          });
+          return result.toTextStreamResponse({
+            headers: { "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
+          });
+        } catch (error) {
+          if (request.signal.aborted) return new Response(null, { status: 499 });
+          const message = error instanceof Error ? error.message : "Voice request failed.";
+          const { logError } = await import("@/lib/analytics.server");
+          await logError({ uid, source: "voice-engine", message });
+          return Response.json(
+            { error: "The assistant could not answer that. Please try again." },
+            { status: 502 },
+          );
+        }
+      },
+    },
+  },
+});
