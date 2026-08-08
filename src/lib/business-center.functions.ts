@@ -131,7 +131,7 @@ export const saveBusinessWorkspace = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/workspace");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/workspace");
     await needFeature("business.workspace");
     const { idToken: _t, ...rest } = data;
     const limit = user.isAdmin ? 999 : (WORKSPACE_LIMITS[access.tierId ?? ""] ?? 1);
@@ -141,7 +141,7 @@ export const saveBusinessWorkspace = createServerFn({ method: "POST" })
 export const deleteBusinessWorkspace = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenInput.extend({ id: z.string().min(1).max(80) }).parse(data))
   .handler(async ({ data }) => {
-    const { user, center } = await ctx(data.idToken, "/business/center/workspace-delete");
+    const { user, center , needFeature } = await ctx(data.idToken, "/business/center/workspace-delete");
     await center.deleteWorkspace(user.uid, data.id);
     return { ok: true } as const;
   });
@@ -163,7 +163,7 @@ export const saveVaultEntry = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/vault");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/vault");
     await needFeature("business.knowledge_vault");
     const { idToken: _t, ...rest } = data;
     const limit = user.isAdmin ? 100_000 : (VAULT_LIMITS[access.tierId ?? ""] ?? 100);
@@ -173,7 +173,7 @@ export const saveVaultEntry = createServerFn({ method: "POST" })
 export const deleteVaultEntry = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenInput.extend({ id: z.string().min(1).max(80) }).parse(data))
   .handler(async ({ data }) => {
-    const { user, center } = await ctx(data.idToken, "/business/center/vault-delete");
+    const { user, center , needFeature } = await ctx(data.idToken, "/business/center/vault-delete");
     await center.deleteVaultEntry(user.uid, data.id);
     return { ok: true } as const;
   });
@@ -181,7 +181,7 @@ export const deleteVaultEntry = createServerFn({ method: "POST" })
 export const duplicateVaultEntry = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenInput.extend({ id: z.string().min(1).max(80) }).parse(data))
   .handler(async ({ data }) => {
-    const { user, center } = await ctx(data.idToken, "/business/center/vault-copy");
+    const { user, center , needFeature } = await ctx(data.idToken, "/business/center/vault-copy");
     return center.duplicateVaultEntry(user.uid, data.id);
   });
 
@@ -200,7 +200,7 @@ export const saveBusinessFaq = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/faq");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/faq");
     await needFeature("business.faq");
     const { idToken: _t, ...rest } = data;
     return center.saveFaq(user.uid, rest);
@@ -209,7 +209,7 @@ export const saveBusinessFaq = createServerFn({ method: "POST" })
 export const deleteBusinessFaq = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenInput.extend({ id: z.string().min(1).max(80) }).parse(data))
   .handler(async ({ data }) => {
-    const { user, center } = await ctx(data.idToken, "/business/center/faq-delete");
+    const { user, center , needFeature } = await ctx(data.idToken, "/business/center/faq-delete");
     await center.deleteFaq(user.uid, data.id);
     return { ok: true } as const;
   });
@@ -232,7 +232,7 @@ export const importBusinessFaqs = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/faq-import");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/faq-import");
     await needFeature("business.faq_ai");
     const saved = await center.importBusinessFaqsCompat(user.uid, data.workspaceId, data.items);
     return { saved };
@@ -245,7 +245,7 @@ export const generatePlanSection = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/plan");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/plan");
     await needFeature("business.plan_basic");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
@@ -267,7 +267,7 @@ export const saveBusinessPlan = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/plan-save");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/plan-save");
     await needFeature("business.plan_basic");
     const { idToken: _t, ...rest } = data;
     return center.savePlan(user.uid, rest);
@@ -276,7 +276,7 @@ export const saveBusinessPlan = createServerFn({ method: "POST" })
 export const deleteBusinessPlan = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenInput.extend({ id: z.string().min(1).max(80) }).parse(data))
   .handler(async ({ data }) => {
-    const { user, center } = await ctx(data.idToken, "/business/center/plan-delete");
+    const { user, center , needFeature } = await ctx(data.idToken, "/business/center/plan-delete");
     await center.deletePlan(user.uid, data.id);
     return { ok: true } as const;
   });
@@ -286,7 +286,7 @@ export const runBusinessIntelligence = createServerFn({ method: "POST" })
     tokenInput.extend({ workspaceId: z.string().min(1).max(80) }).parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/intelligence");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/intelligence");
     await needFeature("business.intelligence");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
@@ -314,7 +314,7 @@ export const runBusinessAgent = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/agent");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/agent");
     const feature = data.agent === "executive" ? "business.multi_agent" : "business.agents";
     await needFeature(feature);
     const list = await center.listWorkspaces(user.uid);
@@ -330,7 +330,7 @@ export const askBusinessAi = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/ask");
+    const { user, access, workspace, center , needFeature } = await ctx(data.idToken, "/business/center/ask");
     await needFeature("business.chat");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
@@ -341,7 +341,7 @@ export const askBusinessAi = createServerFn({ method: "POST" })
 export const deleteBusinessReport = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenInput.extend({ id: z.string().min(1).max(80) }).parse(data))
   .handler(async ({ data }) => {
-    const { user, center } = await ctx(data.idToken, "/business/center/report-delete");
+    const { user, center , needFeature } = await ctx(data.idToken, "/business/center/report-delete");
     await center.deleteReport(user.uid, data.id);
     return { ok: true } as const;
   });
