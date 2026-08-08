@@ -85,6 +85,16 @@ export const Route = createFileRoute("/api/chat")({
           });
         }
 
+        // Organized Memory: only read when the account has memory switched on.
+        let memoryEnabled = false;
+        try {
+          const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+          const profile = await adminGetDoc(`users/${uid}`);
+          memoryEnabled = profile?.memoryEnabled === true;
+        } catch {
+          memoryEnabled = false;
+        }
+
         const context: string[] = [];
         if (typeof aiAge === "string" && aiAge.length > 0) {
           context.push(`AI age context: today you are ${aiAge}.`);
@@ -130,10 +140,13 @@ export const Route = createFileRoute("/api/chat")({
           typeof persona === "string" && PERSONA_PROMPTS[persona]
             ? `\n\n${PERSONA_PROMPTS[persona]}`
             : "";
+        const { memoryPrompt } = await import("@/lib/memory.server");
+        const remembered = await memoryPrompt(uid, memoryEnabled);
         const system =
           (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +
           training +
-          personaPrompt;
+          personaPrompt +
+          remembered;
 
         const searchTools = {
           generateImage: tool({
@@ -170,6 +183,66 @@ export const Route = createFileRoute("/api/chat")({
                   logError({ uid, source: "api/chat:generateImage", message }),
                 );
                 return { prompt, error: message };
+              }
+            },
+          }),
+          rememberFact: tool({
+            description:
+              "Store one lasting detail about the user (name, family, work, preference, goal) so it is remembered in future conversations. Only call this when memory is enabled and the detail is clearly worth keeping.",
+            inputSchema: z.object({
+              category: z
+                .enum([
+                  "personal",
+                  "family",
+                  "work",
+                  "preferences",
+                  "goals",
+                  "health",
+                  "learning",
+                  "other",
+                ])
+                .default("other"),
+              label: z.string().min(2).describe("Short label, e.g. \"Daughter's birthday\""),
+              value: z.string().min(1).describe("The detail to remember, in a short phrase."),
+            }),
+            execute: async ({
+              category,
+              label,
+              value,
+            }: {
+              category:
+                | "personal"
+                | "family"
+                | "work"
+                | "preferences"
+                | "goals"
+                | "health"
+                | "learning"
+                | "other";
+              label: string;
+              value: string;
+            }) => {
+              if (!memoryEnabled) {
+                return {
+                  saved: false,
+                  reason:
+                    "Memory is switched off for this account. Ask the user to turn it on in Settings.",
+                };
+              }
+              try {
+                const { saveMemory } = await import("@/lib/memory.server");
+                const entry = await saveMemory(uid, {
+                  category,
+                  key: label,
+                  value,
+                  source: "assistant",
+                });
+                return { saved: true, category: entry.category, label: entry.key };
+              } catch (error) {
+                return {
+                  saved: false,
+                  reason: error instanceof Error ? error.message : "Could not save that memory.",
+                };
               }
             },
           }),
