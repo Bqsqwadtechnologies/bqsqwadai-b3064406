@@ -114,7 +114,10 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+          <DropdownMenuLabel>Products</DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <Link to="/products">Product Hub</Link>
+          </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link to="/chat">General AI</Link>
           </DropdownMenuItem>
@@ -122,10 +125,10 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
             <Link to="/business">Business</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to="/learning">Learning</Link>
+            <Link to="/learning">Learning AI</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to="/companion">Loneliness AI companion</Link>
+            <Link to="/companion">Loneliness AI</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link to="/frontier">Frontier Lab</Link>
