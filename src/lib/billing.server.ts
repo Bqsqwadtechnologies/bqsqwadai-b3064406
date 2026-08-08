@@ -439,6 +439,31 @@ export async function activateCompanion(input: {
   });
 }
 
+/**
+ * Grants the permanently free Loneliness AI plan. No card, no checkout and no
+ * renewal: auto-renewal stays off so the renewal worker never touches it.
+ */
+export async function activateCompanionFreePlan(uid: string, email: string): Promise<void> {
+  const existing = await adminGetDoc(`companionSubs/${uid}`);
+  if (existing && String(existing.status ?? "free") === "active") return;
+  const now = new Date();
+  await adminSetDoc(`companionSubs/${uid}`, {
+    uid,
+    email,
+    planId: "companion_free",
+    period: "yearly",
+    status: "active",
+    startedAt: String(existing?.startedAt ?? "") || now.toISOString(),
+    expiresAt: new Date(now.getTime() + 100 * 365 * 86_400_000).toISOString(),
+    trialing: false,
+    autoRenew: false,
+    amount: 0,
+    currency: "USD",
+    paymentFailed: false,
+    updatedAt: now.toISOString(),
+  });
+}
+
 /** Fulfils a verified checkout: stores the card, then unlocks the module. */
 export async function fulfilIntent(
   intent: BillingIntent,
