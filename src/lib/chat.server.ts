@@ -124,7 +124,7 @@ export async function writeChat(
     uid,
     title: title || (existing?.title as string) || deriveTitle(messages),
     preview,
-    messages: JSON.stringify(messages),
+    messages: compactMessages(messages),
     createdAt: (existing?.createdAt as string) || now,
     updatedAt: now,
     pinned: existing?.pinned === true,
