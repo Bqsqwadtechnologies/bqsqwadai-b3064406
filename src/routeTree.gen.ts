@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as VoiceRouteImport } from './routes/voice'
+import { Route as TruthguardRouteImport } from './routes/truthguard'
 import { Route as TranslatorRouteImport } from './routes/translator'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
@@ -46,6 +47,11 @@ import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 const VoiceRoute = VoiceRouteImport.update({
   id: '/voice',
   path: '/voice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TruthguardRoute = TruthguardRouteImport.update({
+  id: '/truthguard',
+  path: '/truthguard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TranslatorRoute = TranslatorRouteImport.update({
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/subscribe': typeof SubscribeRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
+  '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/subscribe': typeof SubscribeRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
+  '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
@@ -304,6 +312,7 @@ export interface FileRoutesById {
   '/subscribe': typeof SubscribeRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
+  '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
@@ -341,6 +350,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/terms'
     | '/translator'
+    | '/truthguard'
     | '/voice'
     | '/api/chat'
     | '/api/transcribe'
@@ -376,6 +386,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/terms'
     | '/translator'
+    | '/truthguard'
     | '/voice'
     | '/api/chat'
     | '/api/transcribe'
@@ -411,6 +422,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/terms'
     | '/translator'
+    | '/truthguard'
     | '/voice'
     | '/api/chat'
     | '/api/transcribe'
@@ -447,6 +459,7 @@ export interface RootRouteChildren {
   SubscribeRoute: typeof SubscribeRoute
   TermsRoute: typeof TermsRoute
   TranslatorRoute: typeof TranslatorRoute
+  TruthguardRoute: typeof TruthguardRoute
   VoiceRoute: typeof VoiceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
@@ -467,6 +480,13 @@ declare module '@tanstack/react-router' {
       path: '/voice'
       fullPath: '/voice'
       preLoaderRoute: typeof VoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/truthguard': {
+      id: '/truthguard'
+      path: '/truthguard'
+      fullPath: '/truthguard'
+      preLoaderRoute: typeof TruthguardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/translator': {
@@ -719,6 +739,7 @@ const rootRouteChildren: RootRouteChildren = {
   SubscribeRoute: SubscribeRoute,
   TermsRoute: TermsRoute,
   TranslatorRoute: TranslatorRoute,
+  TruthguardRoute: TruthguardRoute,
   VoiceRoute: VoiceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
@@ -734,13 +755,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

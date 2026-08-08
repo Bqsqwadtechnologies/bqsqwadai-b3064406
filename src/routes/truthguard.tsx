@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -47,7 +47,8 @@ export const Route = createFileRoute("/truthguard")({
 });
 
 type Home = Awaited<ReturnType<typeof getSolutionHome>>;
-type Check = NonNullable<Home["checks"]>[number];
+type Check = Awaited<ReturnType<typeof runTruthCheck>>["check"];
+type Entitlement = Awaited<ReturnType<typeof runTruthCheck>>["entitlement"];
 
 const PRODUCT = productById("truthguard")!;
 
@@ -186,7 +187,8 @@ function PlanCard({
 
 function TruthGuardPage() {
   const { user } = useAuth();
-  const [home, setHome] = useState<Home | null>(null);
+  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
+  const [checks, setChecks] = useState<Check[]>([]);
   const [claim, setClaim] = useState("");
   const [checking, setChecking] = useState(false);
   const [period, setPeriod] = useState<SolutionPeriod>("monthly");
@@ -202,7 +204,8 @@ function TruthGuardPage() {
     const data = await getSolutionHome({
       data: { productId: "truthguard", ...(idToken ? { idToken } : {}) },
     });
-    setHome(data);
+    setEntitlement((data as Home).entitlement ?? null);
+    setChecks(((data as Home).checks ?? []) as Check[]);
   }, [token]);
 
   useEffect(() => {
@@ -233,8 +236,6 @@ function TruthGuardPage() {
     })();
   }, [user, token, load]);
 
-  const entitlement = home?.entitlement ?? null;
-  const checks = useMemo(() => home?.checks ?? [], [home]);
 
   const submit = async () => {
     const idToken = await token();
@@ -249,11 +250,8 @@ function TruthGuardPage() {
     setChecking(true);
     try {
       const result = await runTruthCheck({ data: { idToken, claim: claim.trim() } });
-      setHome((prev) =>
-        prev
-          ? { ...prev, entitlement: result.entitlement, checks: [result.check, ...prev.checks] }
-          : prev,
-      );
+      setEntitlement(result.entitlement);
+      setChecks((prev) => [result.check, ...prev]);
       setClaim("");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That check could not be completed.");
