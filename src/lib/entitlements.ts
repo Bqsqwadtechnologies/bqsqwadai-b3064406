@@ -157,6 +157,8 @@ export function productOf(feature: FeatureId): ProductId {
 /** Existing billing tier ids, lowest → highest. */
 export const BUSINESS_TIER_ORDER = [
   "business_starter",
+  "business_basic",
+  "business_standard",
   "business_professional",
   "business_premium",
   "business_super_premium",
@@ -167,10 +169,12 @@ export type BusinessTierId = (typeof BUSINESS_TIER_ORDER)[number];
 /** Plain-language step names used in upgrade copy. */
 export const BUSINESS_STEP_NAME: Record<BusinessTierId, string> = {
   business_starter: "Business Starter",
-  business_professional: "Business Growth",
-  business_premium: "Business Professional",
-  business_super_premium: "Business Pro",
-  business_enterprise: "Business Enterprise",
+  business_basic: "Business Basic",
+  business_standard: "Business Standard",
+  business_professional: "Business Professional",
+  business_premium: "Business",
+  business_super_premium: "Business Enterprise",
+  business_enterprise: "Business Ultimate",
 };
 
 const BUSINESS_STARTER: BusinessFeatureId[] = [
@@ -246,6 +250,8 @@ const BUSINESS_ENTERPRISE: BusinessFeatureId[] = [
 
 export const BUSINESS_FEATURES: Record<BusinessTierId, BusinessFeatureId[]> = {
   business_starter: BUSINESS_STARTER,
+  business_basic: BUSINESS_STARTER,
+  business_standard: BUSINESS_GROWTH,
   business_professional: BUSINESS_GROWTH,
   business_premium: BUSINESS_PROFESSIONAL,
   business_super_premium: BUSINESS_PRO,
@@ -353,18 +359,24 @@ export const LEARNING_FEATURES: Record<LearningTierId, LearningFeatureId[]> = {
 /* Companion progression (§43)                                                 */
 /* -------------------------------------------------------------------------- */
 
-export const COMPANION_TIER_ORDER = ["basic", "plus", "premium"] as const;
+export const COMPANION_TIER_ORDER = ["free", "basic", "plus", "premium", "ultimate"] as const;
 export type CompanionTierId = (typeof COMPANION_TIER_ORDER)[number];
 
 export const COMPANION_STEP_NAME: Record<CompanionTierId, string> = {
+  free: "Companion Free",
   basic: "Companion Basic",
   plus: "Companion Plus",
   premium: "Companion Premium",
+  ultimate: "Companion Ultimate",
 };
 
-const COMPANION_BASIC: CompanionFeatureId[] = [
+const COMPANION_FREE: CompanionFeatureId[] = [
   "companion.text",
   "companion.personality",
+];
+
+const COMPANION_BASIC: CompanionFeatureId[] = [
+  ...COMPANION_FREE,
   "companion.memory",
   "companion.history",
 ];
@@ -381,25 +393,32 @@ const COMPANION_PREMIUM: CompanionFeatureId[] = [
   "companion.realtime",
   "companion.avatar_animated",
   "companion.interruptible",
+];
+
+const COMPANION_ULTIMATE: CompanionFeatureId[] = [
+  ...COMPANION_PREMIUM,
   "companion.advanced_memory",
   "companion.routines",
 ];
 
 export const COMPANION_FEATURES: Record<CompanionTierId, CompanionFeatureId[]> = {
+  free: COMPANION_FREE,
   basic: COMPANION_BASIC,
   plus: COMPANION_PLUS,
   premium: COMPANION_PREMIUM,
+  ultimate: COMPANION_ULTIMATE,
 };
 
 /**
- * Companion tier follows the general BQ Sqwad subscription: free accounts get
- * Basic, any paid plan gets Plus, and the top general plans get Premium.
+ * Loneliness AI now has its own plans (see `companion-catalog.ts`). This helper
+ * remains for accounts with no companion subscription: they keep the free tier,
+ * while a paid general plan still gets a courtesy step up.
  */
 export function companionTierFor(generalTier: string | null | undefined): CompanionTierId {
   const tier = (generalTier ?? "").toLowerCase();
-  if (["business", "enterprise", "ultimate", "professional"].includes(tier)) return "premium";
-  if (["starter", "basic", "standard"].includes(tier)) return "plus";
-  return "basic";
+  if (["business", "enterprise", "ultimate", "professional"].includes(tier)) return "plus";
+  if (["starter", "basic", "standard"].includes(tier)) return "basic";
+  return "free";
 }
 
 /* -------------------------------------------------------------------------- */
