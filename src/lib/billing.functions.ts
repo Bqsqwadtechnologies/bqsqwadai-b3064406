@@ -122,6 +122,7 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     // charge can only ever happen once per user (and never per device).
     const saved = data.trial ? await billing.getPaymentMethod(user.uid) : null;
 
+    const reuse = Boolean(saved?.reusable && saved.authorizationCode);
     const chargeAmount = data.trial ? billing.VERIFICATION_AMOUNT : amount;
     const { currencyForCountry } = await import("./currency");
     const preferred = data.currency ?? currencyForCountry(country);
@@ -142,37 +143,23 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
       planName: plan.name,
       cycle: data.cycle,
       planAmount: settledPlan.amount,
-      chargeAmount: settlement.amount,
+      chargeAmount: reuse ? 0 : settlement.amount,
       currency: settlement.currency,
       trial: data.trial,
       status: "pending",
     });
 
-    if (saved?.reusable && saved.authorizationCode) {
-      await billing.fulfilIntent(
-        {
-          reference,
-          uid: user.uid,
-          email,
-          module: data.module,
-          planId: plan.id,
-          planName: plan.name,
-          cycle: data.cycle,
-          planAmount: settledPlan.amount,
-          chargeAmount: 0,
-          currency: settlement.currency,
-          trial: true,
-          status: "pending",
-        },
-        {
-          authorizationCode: saved.authorizationCode,
-          brand: saved.brand,
-          last4: saved.last4,
-          email: saved.email || email,
-        },
-      );
+    if (reuse && saved) {
+      const stored = await billing.getIntent(reference);
+      if (!stored) throw new Error("Could not start your trial. Please try again.");
+      await billing.fulfilIntent(stored, {
+        authorizationCode: saved.authorizationCode,
+        brand: saved.brand,
+        last4: saved.last4,
+        email: saved.email || email,
+      });
       return {
-        checkoutUrl: null,
+        checkoutUrl: null as string | null,
         reused: true,
         reference,
         chargeAmount: 0,
