@@ -29,9 +29,9 @@ async function ctx(idToken: string, route: string) {
   const user = await admin.verifyIdToken(idToken);
   const access = await business.requireBusinessAccess(user, route, ip);
   const entitlements = await gate.resolveEntitlements(user);
-  const require = (feature: Parameters<typeof gate.requireEntitlement>[1]) =>
+  const needFeature = (feature: Parameters<typeof gate.requireEntitlement>[1]) =>
     gate.requireEntitlement(user, feature, route, ip, entitlements);
-  return { user, access, business, workspace, center, gate, entitlements, require, ip };
+  return { user, access, business, workspace, center, gate, entitlements, needFeature, ip };
 }
 
 const VAULT_LIMITS: Record<string, number> = {
@@ -54,8 +54,8 @@ export const getBusinessCenter = createServerFn({ method: "POST" })
     tokenInput.extend({ workspaceId: z.string().max(80).optional() }).parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, center, entitlements, require } = await ctx(data.idToken, "/business/center");
-    await require("business.knowledge_vault");
+    const { user, access, center, entitlements, needFeature } = await ctx(data.idToken, "/business/center");
+    await needFeature("business.knowledge_vault");
     const workspaces = await center.ensureWorkspace(
       user.uid,
       user.email ? `${user.email.split("@")[0]}'s business` : "My business",
@@ -71,7 +71,7 @@ export const getBusinessCenter = createServerFn({ method: "POST" })
       center.listReports(user.uid, activeId),
     ]);
     const tierId = access.tierId ?? "";
-    const can = (f: Parameters<typeof require>[0]) => entitlements.features.includes(f);
+    const can = (f: Parameters<typeof needFeature>[0]) => entitlements.features.includes(f);
     return {
       activeId,
       workspaces,
@@ -132,7 +132,7 @@ export const saveBusinessWorkspace = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/workspace");
-    await require("business.workspace");
+    await needFeature("business.workspace");
     const { idToken: _t, ...rest } = data;
     const limit = user.isAdmin ? 999 : (WORKSPACE_LIMITS[access.tierId ?? ""] ?? 1);
     return center.saveWorkspace(user.uid, rest, limit);
@@ -164,7 +164,7 @@ export const saveVaultEntry = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/vault");
-    await require("business.knowledge_vault");
+    await needFeature("business.knowledge_vault");
     const { idToken: _t, ...rest } = data;
     const limit = user.isAdmin ? 100_000 : (VAULT_LIMITS[access.tierId ?? ""] ?? 100);
     return center.saveVaultEntry(user.uid, rest, limit);
@@ -201,7 +201,7 @@ export const saveBusinessFaq = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/faq");
-    await require("business.faq");
+    await needFeature("business.faq");
     const { idToken: _t, ...rest } = data;
     return center.saveFaq(user.uid, rest);
   });
@@ -233,7 +233,7 @@ export const importBusinessFaqs = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/faq-import");
-    await require("business.faq_ai");
+    await needFeature("business.faq_ai");
     const saved = await center.importBusinessFaqsCompat(user.uid, data.workspaceId, data.items);
     return { saved };
   });
@@ -246,7 +246,7 @@ export const generatePlanSection = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/plan");
-    await require("business.plan_basic");
+    await needFeature("business.plan_basic");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
@@ -268,7 +268,7 @@ export const saveBusinessPlan = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/plan-save");
-    await require("business.plan_basic");
+    await needFeature("business.plan_basic");
     const { idToken: _t, ...rest } = data;
     return center.savePlan(user.uid, rest);
   });
@@ -287,7 +287,7 @@ export const runBusinessIntelligence = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/intelligence");
-    await require("business.intelligence");
+    await needFeature("business.intelligence");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
@@ -316,7 +316,7 @@ export const runBusinessAgent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/agent");
     const feature = data.agent === "executive" ? "business.multi_agent" : "business.agents";
-    await require(feature);
+    await needFeature(feature);
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
@@ -331,7 +331,7 @@ export const askBusinessAi = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/ask");
-    await require("business.chat");
+    await needFeature("business.chat");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
