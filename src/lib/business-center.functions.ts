@@ -8,6 +8,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requiredStepName } from "@/lib/entitlements";
 
 const token = z.string().min(20);
 const tokenInput = z.object({ idToken: token });
@@ -17,6 +18,7 @@ async function ctx(idToken: string, route: string) {
   const business = await import("./business.server");
   const workspace = await import("./business-workspace.server");
   const center = await import("./business-center.server");
+  const gate = await import("./entitlements.server");
   let ip: string | null = null;
   try {
     const { getRequestIP } = await import("@tanstack/react-start/server");
@@ -26,7 +28,10 @@ async function ctx(idToken: string, route: string) {
   }
   const user = await admin.verifyIdToken(idToken);
   const access = await business.requireBusinessAccess(user, route, ip);
-  return { user, access, business, workspace, center, ip };
+  const entitlements = await gate.resolveEntitlements(user);
+  const require = (feature: Parameters<typeof gate.requireEntitlement>[1]) =>
+    gate.requireEntitlement(user, feature, route, ip, entitlements);
+  return { user, access, business, workspace, center, gate, entitlements, require, ip };
 }
 
 const VAULT_LIMITS: Record<string, number> = {
@@ -49,9 +54,8 @@ export const getBusinessCenter = createServerFn({ method: "POST" })
     tokenInput.extend({ workspaceId: z.string().max(80).optional() }).parse(data),
   )
   .handler(async ({ data }) => {
-    const { user, access, workspace, center } = await ctx(data.idToken, "/business/center");
-    await workspace.requireFeature(user, access, "vault", "/business/center");
-    const catalog = await import("./business-catalog");
+    const { user, access, center, entitlements, require } = await ctx(data.idToken, "/business/center");
+    await require("business.knowledge_vault");
     const workspaces = await center.ensureWorkspace(
       user.uid,
       user.email ? `${user.email.split("@")[0]}'s business` : "My business",
@@ -67,8 +71,7 @@ export const getBusinessCenter = createServerFn({ method: "POST" })
       center.listReports(user.uid, activeId),
     ]);
     const tierId = access.tierId ?? "";
-    const can = (f: Parameters<typeof catalog.featureUnlocked>[1]) =>
-      user.isAdmin === true || catalog.featureUnlocked(tierId, f, access.addons);
+    const can = (f: Parameters<typeof require>[0]) => entitlements.features.includes(f);
     return {
       activeId,
       workspaces,
@@ -83,13 +86,28 @@ export const getBusinessCenter = createServerFn({ method: "POST" })
         workspaces: WORKSPACE_LIMITS[tierId] ?? 1,
         vault: VAULT_LIMITS[tierId] ?? 100,
       },
+      tiers: {
+        business: entitlements.business,
+        step: tierId,
+      },
       can: {
-        vault: can("vault"),
-        faq: can("faq"),
-        businessPlan: can("business_plan"),
-        intelligence: can("intelligence"),
-        agents: can("agents"),
-        orchestration: can("orchestration"),
+        vault: can("business.knowledge_vault"),
+        multiWorkspace: can("business.workspaces_multi"),
+        faq: can("business.faq"),
+        faqAi: can("business.faq_ai"),
+        businessPlan: can("business.plan_basic"),
+        planAdvanced: can("business.plan_advanced"),
+        intelligence: can("business.intelligence"),
+        agents: can("business.agents"),
+        orchestration: can("business.multi_agent"),
+      },
+      requiredPlan: {
+        vault: requiredStepName("business.knowledge_vault"),
+        faq: requiredStepName("business.faq"),
+        businessPlan: requiredStepName("business.plan_basic"),
+        intelligence: requiredStepName("business.intelligence"),
+        agents: requiredStepName("business.agents"),
+        orchestration: requiredStepName("business.multi_agent"),
       },
     };
   });
@@ -114,7 +132,7 @@ export const saveBusinessWorkspace = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/workspace");
-    await workspace.requireFeature(user, access, "vault", "/business/center/workspace");
+    await require("business.workspace");
     const { idToken: _t, ...rest } = data;
     const limit = user.isAdmin ? 999 : (WORKSPACE_LIMITS[access.tierId ?? ""] ?? 1);
     return center.saveWorkspace(user.uid, rest, limit);
@@ -146,7 +164,7 @@ export const saveVaultEntry = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/vault");
-    await workspace.requireFeature(user, access, "vault", "/business/center/vault");
+    await require("business.knowledge_vault");
     const { idToken: _t, ...rest } = data;
     const limit = user.isAdmin ? 100_000 : (VAULT_LIMITS[access.tierId ?? ""] ?? 100);
     return center.saveVaultEntry(user.uid, rest, limit);
@@ -183,7 +201,7 @@ export const saveBusinessFaq = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/faq");
-    await workspace.requireFeature(user, access, "faq", "/business/center/faq");
+    await require("business.faq");
     const { idToken: _t, ...rest } = data;
     return center.saveFaq(user.uid, rest);
   });
@@ -215,7 +233,7 @@ export const importBusinessFaqs = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/faq-import");
-    await workspace.requireFeature(user, access, "faq", "/business/center/faq-import");
+    await require("business.faq_ai");
     const saved = await center.importBusinessFaqsCompat(user.uid, data.workspaceId, data.items);
     return { saved };
   });
@@ -228,7 +246,7 @@ export const generatePlanSection = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/plan");
-    await workspace.requireFeature(user, access, "business_plan", "/business/center/plan");
+    await require("business.plan_basic");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
@@ -250,7 +268,7 @@ export const saveBusinessPlan = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/plan-save");
-    await workspace.requireFeature(user, access, "business_plan", "/business/center/plan-save");
+    await require("business.plan_basic");
     const { idToken: _t, ...rest } = data;
     return center.savePlan(user.uid, rest);
   });
@@ -269,7 +287,7 @@ export const runBusinessIntelligence = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/intelligence");
-    await workspace.requireFeature(user, access, "intelligence", "/business/center/intelligence");
+    await require("business.intelligence");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
@@ -297,8 +315,8 @@ export const runBusinessAgent = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/agent");
-    const feature = data.agent === "executive" ? "orchestration" : "agents";
-    await workspace.requireFeature(user, access, feature, "/business/center/agent");
+    const feature = data.agent === "executive" ? "business.multi_agent" : "business.agents";
+    await require(feature);
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
@@ -313,7 +331,7 @@ export const askBusinessAi = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { user, access, workspace, center } = await ctx(data.idToken, "/business/center/ask");
-    await workspace.requireFeature(user, access, "vault", "/business/center/ask");
+    await require("business.chat");
     const list = await center.listWorkspaces(user.uid);
     const ws = list.find((w) => w.id === data.workspaceId);
     if (!ws) throw new Error("That business workspace no longer exists.");
