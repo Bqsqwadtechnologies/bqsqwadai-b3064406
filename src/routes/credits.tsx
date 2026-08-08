@@ -27,9 +27,14 @@ import { getCreditState } from "@/lib/credits.functions";
 import { useCredits } from "@/lib/credits-context";
 import {
   confirmPaystackPayment,
+  getCreditPaymentPreview,
   getPaymentStatus,
   startPaystackCheckout,
 } from "@/lib/payments.functions";
+import {
+  PaymentNoticeDialog,
+  type PaymentPreview,
+} from "@/components/premium/PaymentNoticeDialog";
 import {
   PERIOD_LABEL,
   PERIOD_SHORT,
