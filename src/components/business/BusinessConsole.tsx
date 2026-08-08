@@ -45,6 +45,7 @@ import {
   getWorkspace,
   inviteTeamMember,
   readConversation,
+  replyToConversation,
   removeAssistant,
   removeKnowledge,
   removeTeamMemberFn,
