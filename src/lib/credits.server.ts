@@ -18,6 +18,7 @@ import {
 } from "@/lib/firebase-admin.server";
 import {
   DEFAULT_PRICING,
+  DEFAULT_CAMERA,
   PERIOD_DAYS,
   type DailyLimits,
   type PricingConfig,
@@ -56,19 +57,18 @@ export async function getPricing(force = false): Promise<PricingConfig> {
           ...(parsed.quality ?? {}),
         },
       };
-      // Live Camera moved to 0.5 credits/second — migrate legacy stored 1/s.
-      if (value.camera?.creditsPerSecond === 1) {
-        value = { ...value, camera: { ...value.camera, creditsPerSecond: 0.5 } };
-      }
-      const cam = value.features?.find((f) => f.id === "live-camera");
-      if (cam && cam.credits === 1) {
-        value = {
-          ...value,
-          features: value.features.map((f) =>
-            f.id === "live-camera" ? { ...f, credits: 0.5 } : f,
-          ),
-        };
-      }
+      // Live Camera is priced solely by `quality.camera`. Drop any legacy
+      // stored per-second rate so an old value can never win over it.
+      value = {
+        ...value,
+        camera: {
+          maxSessionMinutes: value.camera?.maxSessionMinutes ?? DEFAULT_CAMERA.maxSessionMinutes,
+          enabled: value.camera?.enabled ?? DEFAULT_CAMERA.enabled,
+        },
+        features: (value.features ?? []).filter((f) => f.id !== "live-camera"),
+      };
+      // One-time credit packages are retired; never resurrect stored ones.
+      value = { ...value, packages: [] };
     }
   } catch (error) {
     console.error("getPricing failed, using defaults", error);

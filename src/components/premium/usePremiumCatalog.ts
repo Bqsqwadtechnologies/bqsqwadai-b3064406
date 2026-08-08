@@ -10,7 +10,6 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getPremiumCatalog, startPremiumCheckout } from "@/lib/billing.functions";
-import { isCurrency } from "@/lib/currency";
 
 export type Catalog = Awaited<ReturnType<typeof getPremiumCatalog>>;
 export type Plan = Catalog["plans"][number];
@@ -23,7 +22,6 @@ export function usePremiumCatalog() {
   const [data, setData] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [currency, setCurrencyState] = useState<string>("");
   const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null);
   const [confirmCycle, setConfirmCycle] = useState<Cycle>("monthly");
 
@@ -34,13 +32,6 @@ export function usePremiumCatalog() {
       const idToken = current ? await current.getIdToken() : undefined;
       const catalog = await getPremiumCatalog({ data: idToken ? { idToken } : {} });
       setData(catalog);
-      const saved =
-        typeof window !== "undefined" ? window.localStorage.getItem("bq-currency") : null;
-      setCurrencyState(
-        saved && isCurrency(saved) && catalog.currencies.includes(saved)
-          ? saved
-          : catalog.detectedCurrency,
-      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load plans.");
     } finally {
@@ -52,11 +43,6 @@ export function usePremiumCatalog() {
     if (authLoading) return;
     void load();
   }, [authLoading, load, user?.uid]);
-
-  const setCurrency = useCallback((code: string) => {
-    setCurrencyState(code);
-    if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
-  }, []);
 
   const checkout = useCallback(
     async (plan: Plan, cycle: Cycle, trial: boolean) => {
@@ -78,7 +64,6 @@ export function usePremiumCatalog() {
             planId: plan.id,
             cycle: plan.prices[cycle] ? cycle : "monthly",
             trial,
-            ...(currency ? { currency } : {}),
             origin: window.location.origin,
           },
         });
@@ -97,7 +82,7 @@ export function usePremiumCatalog() {
         window.clearTimeout(unstick);
       }
     },
-    [currency, navigate, user],
+    [navigate, user],
   );
 
   const onSubscribeClick = useCallback(
@@ -133,8 +118,6 @@ export function usePremiumCatalog() {
     data,
     loading,
     busy,
-    currency,
-    setCurrency,
     confirmPlan,
     confirmCycle,
     setConfirmPlan,

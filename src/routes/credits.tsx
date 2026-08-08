@@ -5,6 +5,7 @@ import {
   Clock,
   Coins,
   CreditCard,
+  Gift,
   History,
   Loader2,
   Receipt,
@@ -17,9 +18,7 @@ import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { RequireAuth } from "@/components/RequireAuth";
-import { CurrencySelect } from "@/components/credits/CurrencySelect";
-import { convertMoney, formatMoney, isCurrency, type RateTable } from "@/lib/currency";
-import { PaymentMethods, type PaymentChannel } from "@/components/credits/PaymentMethods";
+import { formatMoney } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -37,10 +36,11 @@ import {
   VIDEO_LENGTHS,
   VIDEO_TIERS,
   videoCost,
-  validityLabel,
+  formatPrice,
   type SubscriptionPeriod,
   type VideoTier,
 } from "@/lib/pricing";
+import { QUALITY_LABEL, QUALITY_LEVELS, cameraRate } from "@/lib/quality-pricing";
 
 export const Route = createFileRoute("/credits")({
   head: () => ({
@@ -71,8 +71,8 @@ function CreditsPage() {
       <RequireAuth>
         <PageHeader
           eyebrow="AI Credits"
-          title="Credit Store"
-          description="Top up once, or subscribe for recurring credits. Free chat, voice and translation always stay available."
+          title="Credits & subscriptions"
+          description="See your balance, how credits are used and every transaction. Credits come from your welcome grant, referral rewards and your subscription — free chat, voice and translation always stay available."
         />
         <Section className="py-8">
           <CreditStore />
@@ -92,12 +92,7 @@ function CreditStore() {
   const [tier, setTier] = useState<VideoTier>("basic");
   const [seconds, setSeconds] = useState<number>(10);
   const [paymentsReady, setPaymentsReady] = useState<boolean | null>(null);
-  const [channels, setChannels] = useState<string[]>([]);
-  const [channel, setChannel] = useState<PaymentChannel | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [currencies, setCurrencies] = useState<string[]>([]);
-  const [rates, setRates] = useState<RateTable>({});
-  const [currency, setCurrency] = useState<string>("");
 
   const load = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -118,19 +113,7 @@ function CreditStore() {
 
   useEffect(() => {
     void getPaymentStatus()
-      .then((s) => {
-        setPaymentsReady(s.ready);
-        setChannels(s.channels ?? []);
-        setCurrencies(s.currencies ?? []);
-        setRates(s.rates ?? {});
-        const saved =
-          typeof window !== "undefined" ? window.localStorage.getItem("bq-currency") : null;
-        const preferred =
-          saved && isCurrency(saved) && (s.currencies ?? []).includes(saved)
-            ? saved
-            : s.detectedCurrency;
-        setCurrency(preferred);
-      })
+      .then((s) => setPaymentsReady(s.ready))
       .catch(() => setPaymentsReady(false));
   }, []);
 
@@ -168,7 +151,7 @@ function CreditStore() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const buy = async (kind: "package" | "subscription", planId: string) => {
+  const buy = async (planId: string) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     setBuying(planId);
@@ -179,13 +162,11 @@ function CreditStore() {
       const result = await startPaystackCheckout({
         data: {
           idToken,
-          kind,
+          kind: "subscription",
           planId,
           promoCode: promo.trim() || undefined,
           origin: window.location.origin,
-          autoRenew: kind === "subscription",
-          ...(currency ? { currency } : {}),
-          ...(channel ? { channel } : {}),
+          autoRenew: true,
         },
       });
       toast.success(
@@ -217,15 +198,8 @@ function CreditStore() {
     return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
 
   const { balance, pricing, daily, transactions, purchases } = state;
-  const base = pricing.currency;
-  const display = currency || base;
-  /** Catalogue price shown in the buyer's chosen currency. */
-  const price = (value: number) => formatMoney(convertMoney(value, base, display, rates), display);
-
-  const pickCurrency = (code: string) => {
-    setCurrency(code);
-    if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
-  };
+  /** Every published price is USD; Paystack settles in its own currency. */
+  const price = (value: number) => formatPrice(value, "USD");
 
   return (
     <div className="space-y-8">
@@ -252,6 +226,20 @@ function CreditStore() {
           value={balance.subscription.toLocaleString()}
         />
       </div>
+
+      {balance.total > 0 && purchases.length === 0 && (
+        <div className="panel flex items-start gap-3 border-neon/40 p-4 text-sm">
+          <Gift className="mt-0.5 size-4 shrink-0 text-neon" />
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              You have {balance.total.toLocaleString()} free credits.
+            </span>{" "}
+            They were added automatically when you joined — spend them anywhere in BQ Sqwad AI. Earn
+            20 more each time a friend joins with your referral link, and subscribe only when you
+            want a bigger monthly allowance.
+          </p>
+        </div>
+      )}
 
       {/* Free allowances */}
       <div className="panel p-4">
@@ -291,71 +279,20 @@ function CreditStore() {
         </div>
       )}
 
-      <CurrencySelect
-        value={display}
-        options={currencies}
-        onChange={pickCurrency}
-        className="panel p-3"
-      />
-
-      <Tabs defaultValue="onetime">
+      <Tabs defaultValue="subscription">
         <TabsList className="flex-wrap">
-          <TabsTrigger value="onetime">One-time credits</TabsTrigger>
           <TabsTrigger value="subscription">Subscriptions</TabsTrigger>
           <TabsTrigger value="costs">Feature costs</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
-        {/* One-time packages */}
-        <TabsContent value="onetime" className="mt-5 space-y-4">
-          <PromoField promo={promo} setPromo={setPromo} />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {pricing.packages
-              .filter((p) => p.enabled)
-              .map((p) => (
-                <div key={p.id} className="panel flex flex-col gap-2 p-5">
-                  <h3 className="text-sm font-semibold">{p.name}</h3>
-                  <p className="text-2xl font-bold text-gradient">
-                    {p.credits.toLocaleString()}
-                    <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
-                  </p>
-                  {p.bonus > 0 && (
-                    <p className="text-xs text-neon">+ {p.bonus.toLocaleString()} bonus credits</p>
-                  )}
-                  <p className="text-lg font-semibold">{price(p.price)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {p.validityDays && p.validityDays > 0
-                      ? `Credits valid for ${validityLabel(p.validityDays).toLowerCase()}.`
-                      : "Never expires."}
-                  </p>
-                  <Button
-                    variant="hero"
-                    size="sm"
-                    className="mt-2"
-                    disabled={buying === p.id}
-                    onClick={() => void buy("package", p.id)}
-                  >
-                    {buying === p.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                    Buy Credits · {price(p.price)}
-                  </Button>
-                </div>
-              ))}
-          </div>
-          <div className="space-y-2">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="size-3.5 text-neon" /> Payments are processed securely by
-              Paystack. Cards are never stored on BQ Sqwad servers.
-            </p>
-            <PaymentMethods available={channels} selected={channel} onSelect={setChannel} />
-            <p className="text-[10px] text-muted-foreground">
-              Only the methods available in your country are shown at checkout. Leave nothing
-              selected to see every method Paystack offers you.
-            </p>
-          </div>
-        </TabsContent>
-
         {/* Subscriptions */}
         <TabsContent value="subscription" className="mt-5 space-y-4">
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <ShieldCheck className="size-3.5 text-neon" /> Prices are in US dollars. Tapping
+            Subscribe opens Paystack&apos;s secure checkout — card details are entered there, never
+            in BQ Sqwad AI, and your plan only activates after Paystack confirms the payment.
+          </p>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(PERIOD_LABEL) as SubscriptionPeriod[]).map((p) => (
               <Button
@@ -403,12 +340,12 @@ function CreditStore() {
                 <Button
                   variant="hero"
                   size="sm"
-                  className="mt-2"
+                  className="mt-2 h-11"
                   disabled={buying === s.id}
-                  onClick={() => void buy("subscription", s.id)}
+                  onClick={() => void buy(s.id)}
                 >
                   {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  Subscribe Now
+                  Subscribe · {price(s.price)}
                 </Button>
               </div>
             ))}
@@ -480,10 +417,23 @@ function CreditStore() {
 
           <div className="panel p-5">
             <h3 className="mb-2 text-sm font-semibold">Live Camera Assistant</h3>
-            <p className="text-sm text-muted-foreground">
-              {pricing.camera.creditsPerSecond} credit(s) per second while the camera is running ·
-              max session {pricing.camera.maxSessionMinutes} minutes. Deduction pauses when you
-              pause the session and stops automatically at zero credits.
+            <div className="grid gap-2 sm:grid-cols-2">
+              {QUALITY_LEVELS.map((q) => (
+                <div
+                  key={q}
+                  className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-sm"
+                >
+                  <span>{QUALITY_LABEL[q]}</span>
+                  <span className="font-semibold text-neon">
+                    {cameraRate(pricing.quality, q)} credits / second
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Max session {pricing.camera.maxSessionMinutes} minutes. Opening the camera is free —
+              credits are only deducted for the seconds the AI actually processes, deduction pauses
+              when you pause, and the session stops automatically at zero credits.
             </p>
           </div>
         </TabsContent>

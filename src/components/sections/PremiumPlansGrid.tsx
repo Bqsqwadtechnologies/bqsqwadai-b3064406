@@ -7,7 +7,6 @@
  * Paystack's secure hosted page.
  */
 import { useState } from "react";
-import { CurrencySelect } from "@/components/credits/CurrencySelect";
 import { ModuleSelector } from "@/components/premium/ModuleSelector";
 import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
 import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
@@ -19,8 +18,6 @@ export function PremiumPlansGrid() {
     data,
     loading,
     busy,
-    currency,
-    setCurrency,
     confirmPlan,
     confirmCycle,
     setConfirmPlan,
@@ -46,18 +43,14 @@ export function PremiumPlansGrid() {
     <div className="space-y-8">
       <ModuleSelector active={module} onSelect={setModule} activeModules={activeModules} />
 
-      <CurrencySelect
-        value={currency || data?.baseCurrency || "USD"}
-        options={data?.currencies ?? []}
-        onChange={setCurrency}
-        className="panel w-fit p-3"
-      />
+      <p className="text-xs text-muted-foreground">
+        Prices are published in US dollars. Checkout is handled by Paystack, which may charge you in
+        its supported local currency at the current rate.
+      </p>
 
       {module === "business" && businessPlans.length > 0 ? (
         <BusinessPlansPanel
           plans={businessPlans}
-          currency={currency}
-          rates={rates}
           trialDays={trialDays}
           busyKey={busy}
           disabled={busy !== null}
@@ -69,8 +62,6 @@ export function PremiumPlansGrid() {
       {module === "education" && educationPlans.length > 0 ? (
         <LearningPlansPanel
           plans={educationPlans}
-          currency={currency}
-          rates={rates}
           trialDays={trialDays}
           busyKey={busy}
           disabled={busy !== null}

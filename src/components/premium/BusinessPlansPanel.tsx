@@ -18,8 +18,6 @@ const ENTERPRISE = DEFAULT_BUSINESS_TIERS.find((t) => t.custom === true);
 
 export function BusinessPlansPanel({
   plans,
-  currency,
-  rates,
   trialDays,
   busyKey,
   disabled,
@@ -27,8 +25,6 @@ export function BusinessPlansPanel({
   active,
 }: {
   plans: Plan[];
-  currency: string;
-  rates: Record<string, number>;
   trialDays: number;
   busyKey: string | null;
   disabled: boolean;
@@ -63,8 +59,6 @@ export function BusinessPlansPanel({
             key={`${plan.module}:${plan.id}`}
             plan={plan}
             cycle={cycle}
-            currency={currency}
-            rates={rates}
             trialDays={trialDays}
             busyKey={busyKey}
             disabled={disabled}

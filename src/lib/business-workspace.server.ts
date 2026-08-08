@@ -638,6 +638,49 @@ export async function setConversationResolved(
   } as never);
 }
 
+/**
+ * Human handoff: the owner (or an admin) answers a thread themselves. The reply
+ * is stored on the thread exactly like an assistant turn and pushed back to the
+ * customer on the channel they wrote from, so replies never silently vanish.
+ */
+export async function replyAsHuman(
+  id: string,
+  text: string,
+  user: { uid: string; email: string | null; isAdmin?: boolean },
+): Promise<{ delivered: boolean; messages: BusinessMessage[] }> {
+  const row = await requireOwned("businessConversations", id, user);
+  const conversation = mapConversation(row);
+  const ownerUid = str(row.ownerUid) || user.uid;
+
+  await appendMessage({
+    ownerUid,
+    conversationId: id,
+    role: "assistant",
+    text,
+    channel: conversation.channel,
+    ...(conversation.profileId ? { profileId: conversation.profileId } : {}),
+  });
+  await touchConversation(id, {
+    lastMessage: text,
+    messageCount: conversation.messageCount + 1,
+    resolution: "escalated",
+  });
+
+  let delivered = false;
+  if (conversation.channel !== "widget" && conversation.contactId) {
+    const { deliverOutbound } = await import("@/lib/business-outbound.server");
+    delivered = await deliverOutbound({
+      ownerUid,
+      assistantId: conversation.assistantId,
+      channel: conversation.channel,
+      contactId: conversation.contactId,
+      text,
+    }).catch(() => false);
+  }
+
+  return { delivered, messages: await listMessages(ownerUid, id) };
+}
+
 /** Finds or creates the conversation for a channel contact. */
 export async function upsertConversation(input: {
   ownerUid: string;

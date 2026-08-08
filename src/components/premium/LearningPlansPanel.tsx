@@ -13,8 +13,6 @@ const CYCLES: Cycle[] = ["monthly", "termly", "yearly"];
 
 export function LearningPlansPanel({
   plans,
-  currency,
-  rates,
   trialDays,
   busyKey,
   disabled,
@@ -22,8 +20,6 @@ export function LearningPlansPanel({
   active,
 }: {
   plans: Plan[];
-  currency: string;
-  rates: Record<string, number>;
   trialDays: number;
   busyKey: string | null;
   disabled: boolean;
@@ -54,8 +50,6 @@ export function LearningPlansPanel({
             key={`${plan.module}:${plan.id}`}
             plan={plan}
             cycle={cycle}
-            currency={currency}
-            rates={rates}
             trialDays={trialDays}
             busyKey={busyKey}
             disabled={disabled}

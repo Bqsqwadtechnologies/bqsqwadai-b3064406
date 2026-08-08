@@ -16,14 +16,8 @@ export type FeaturePrice = {
 };
 
 export const DEFAULT_FEATURES: FeaturePrice[] = [
-  {
-    id: "live-camera",
-    label: "AI Live Camera Assistant",
-    credits: 0.5,
-    enabled: true,
-    category: "vision",
-    unit: "per second",
-  },
+  // NOTE: AI Live Camera is deliberately NOT listed here. Its per-second cost
+  // has exactly one source of truth: `quality.camera` (see quality-pricing.ts).
   {
     id: "image-basic",
     label: "Basic AI Image Generation",
@@ -160,44 +154,15 @@ export function validityLabel(days?: number): string {
   return VALIDITY_OPTIONS.find((v) => v.days === (days ?? 0))?.label ?? `${days} days`;
 }
 
-/** One-time credits never expire. */
-export const DEFAULT_PACKAGES: CreditPackage[] = [
-  { id: "starter", name: "Starter Pack", credits: 100, bonus: 0, price: 7.99, enabled: true },
-  { id: "basic", name: "Basic Pack", credits: 250, bonus: 0, price: 14.99, enabled: true },
-  { id: "standard", name: "Standard Pack", credits: 500, bonus: 25, price: 29.99, enabled: true },
-  {
-    id: "professional",
-    name: "Professional Pack",
-    credits: 1000,
-    bonus: 75,
-    price: 59.99,
-    enabled: true,
-  },
-  {
-    id: "business",
-    name: "Business Pack",
-    credits: 2500,
-    bonus: 250,
-    price: 139.99,
-    enabled: true,
-  },
-  {
-    id: "enterprise",
-    name: "Enterprise Pack",
-    credits: 5000,
-    bonus: 600,
-    price: 269.99,
-    enabled: true,
-  },
-  {
-    id: "ultimate",
-    name: "Ultimate Pack",
-    credits: 10000,
-    bonus: 1500,
-    price: 499.99,
-    enabled: true,
-  },
-];
+/**
+ * RETIRED: one-time credit packages are no longer sold.
+ *
+ * Credits now arrive through the welcome grant, referral rewards and
+ * subscription allocations only. The list stays empty (rather than deleted) so
+ * historical purchase records that reference a package still render, and so any
+ * stored admin configuration keeps a valid shape.
+ */
+export const DEFAULT_PACKAGES: CreditPackage[] = [];
 
 export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly" | "twoyear";
 
@@ -353,9 +318,9 @@ export type ReferralSettings = {
 export const DEFAULT_REFERRALS: ReferralSettings = {
   enabled: true,
   signupCredits: 20,
-  verifyCredits: 100,
-  firstPaymentCredits: 250,
-  maxRewardedReferralsPerUser: 500,
+  verifyCredits: 20,
+  firstPaymentCredits: 20,
+  maxRewardedReferralsPerUser: 100,
 };
 
 export type Promotion = {
@@ -369,19 +334,21 @@ export type Promotion = {
   expiresAt?: string;
 };
 
+/**
+ * Live Camera availability and session length only.
+ *
+ * The per-second cost is NOT here: `quality.camera` (quality-pricing.ts) is the
+ * single authoritative source, so the admin screen, the pricing page and the
+ * server-side deduction can never drift apart.
+ */
 export type CameraSettings = {
-  creditsPerSecond: number;
   maxSessionMinutes: number;
   enabled: boolean;
-  /** Multipliers applied to creditsPerSecond by capture quality. */
-  qualityMultipliers: Record<"standard" | "hd" | "ultra", number>;
 };
 
 export const DEFAULT_CAMERA: CameraSettings = {
-  creditsPerSecond: 0.5,
   maxSessionMinutes: 30,
   enabled: true,
-  qualityMultipliers: { standard: 1, hd: 1.5, ultra: 2 },
 };
 
 export type PricingConfig = {

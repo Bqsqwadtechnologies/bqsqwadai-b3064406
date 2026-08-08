@@ -731,17 +731,17 @@ export function ChatWindow() {
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-none items-end gap-1.5 sm:gap-2">
+        <div className="mx-auto flex w-full max-w-none items-end gap-2 sm:gap-3">
           {/* Left of the box: AI Live Camera */}
           <Button
-            variant="ghost"
+            variant="silver"
             size="icon"
-            className="shrink-0"
+            className="size-12 shrink-0 rounded-full sm:size-14"
             aria-label="Open the AI Live Camera"
             title="AI Live Camera"
             onClick={() => void navigate({ to: "/camera" })}
           >
-            <Camera className="size-5" />
+            <Camera className="size-6" />
           </Button>
 
           <PromptInput
@@ -756,7 +756,7 @@ export function ChatWindow() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Message BQ Sqwad AI — ask anything, attach files, or talk to it live…"
-              className="max-h-40 min-h-[40px] text-base sm:min-h-[44px]"
+              className="max-h-56 min-h-[52px] text-base sm:min-h-[60px] sm:text-lg"
             />
             <PromptInputFooter className="justify-between gap-1 py-1">
               <PromptInputTools>
@@ -834,12 +834,12 @@ export function ChatWindow() {
           <Button
             variant="hero"
             size="icon"
-            className="shrink-0"
+            className="size-12 shrink-0 rounded-full sm:size-14"
             aria-label="Start a live voice conversation"
             title="AI Live Voice chat"
             onClick={() => void navigate({ to: "/voice" })}
           >
-            <Mic className="size-5" />
+            <Mic className="size-6" />
           </Button>
         </div>
 
