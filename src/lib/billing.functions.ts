@@ -281,15 +281,7 @@ export const activateCompanionFree = createServerFn({ method: "POST" })
     const user = await guard.requireUser(data.idToken);
     const { companionPlanById } = await import("./companion-catalog");
     const plan = companionPlanById("companion_free");
-    await billing.activateCompanion({
-      uid: user.uid,
-      email: user.email ?? `${user.uid}@bqsqwad.ai`,
-      planId: plan.id,
-      cycle: "yearly",
-      amount: 0,
-      currency: "USD",
-      autoRenew: true,
-    });
+    await billing.activateCompanionFreePlan(user.uid, user.email ?? `${user.uid}@bqsqwad.ai`);
     return { ok: true, planId: plan.id, planName: plan.name };
   });
 
