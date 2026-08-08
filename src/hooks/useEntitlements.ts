@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth } from "@/lib/auth-context";
 import { getMyEntitlements } from "@/lib/entitlements.functions";
 import type { FeatureId } from "@/lib/entitlements";
 
