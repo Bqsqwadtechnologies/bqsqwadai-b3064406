@@ -118,6 +118,8 @@ export type VoiceEngineOptions = {
   getIdToken: () => Promise<string>;
   /** Speak replies aloud (the user can mute the AI voice separately). */
   voiceOut?: boolean;
+  /** Live playback amplitude while the AI speaks (used for avatar lip-sync). */
+  onSpeechLevel?: (level: number) => void;
 };
 
 export function useVoiceEngine(options: VoiceEngineOptions) {
@@ -338,6 +340,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
               voiceId: settings.voiceId,
               lang: settings.language,
               rate: speedRate(settings.speed),
+              onLevel: optionsRef.current.onSpeechLevel,
             });
           }
           speaking = false;
