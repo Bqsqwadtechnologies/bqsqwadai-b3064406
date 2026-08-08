@@ -139,6 +139,21 @@ export async function rewardVerifiedInvitee(inviteeUid: string): Promise<void> {
   const row = await rowForInvitee(inviteeUid);
   if (!row || row.status !== "pending") return;
 
+  // Abuse guard: a single account can only ever be paid for a limited number of
+  // referrals. The link is still recorded, it simply earns nothing beyond the cap.
+  const cap = pricing.referrals.maxRewardedReferralsPerUser;
+  if (cap > 0) {
+    const existing = await listReferralsFor(row.referrerUid, cap + 1);
+    const rewarded = existing.filter((r) => r.creditsAwarded > 0).length;
+    if (rewarded >= cap) {
+      await adminSetDoc(`referrals/${row.id}`, {
+        status: "verified",
+        updatedAt: new Date().toISOString(),
+      });
+      return;
+    }
+  }
+
   await adminSetDoc(`referrals/${row.id}`, {
     status: "verified",
     creditsAwarded: row.creditsAwarded + pricing.referrals.verifyCredits,

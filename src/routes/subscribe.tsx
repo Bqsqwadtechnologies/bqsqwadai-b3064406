@@ -14,7 +14,6 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { CurrencySelect } from "@/components/credits/CurrencySelect";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
@@ -56,8 +55,6 @@ function SubscribePage() {
     data,
     loading,
     busy,
-    currency,
-    setCurrency,
     confirmPlan,
     confirmCycle,
     setConfirmPlan,
@@ -101,7 +98,6 @@ function SubscribePage() {
 
   const businessPlans = plansFor("business");
   const educationPlans = plansFor("education");
-  const rates = data?.rates ?? {};
   const trialDays = data?.trialDays ?? 3;
 
   return (
@@ -135,12 +131,10 @@ function SubscribePage() {
           ) : null}
         </div>
 
-        <CurrencySelect
-          value={currency || data?.baseCurrency || "USD"}
-          options={data?.currencies ?? []}
-          onChange={setCurrency}
-          className="panel mt-3 p-3"
-        />
+        <p className="mt-3 text-xs text-muted-foreground">
+          Every plan price is shown in US dollars. Paystack handles the checkout and may charge you
+          in its supported local currency at the current rate.
+        </p>
       </Section>
 
       {loading || authLoading ? (
@@ -154,8 +148,6 @@ function SubscribePage() {
           {module === "business" && businessPlans.length > 0 ? (
             <BusinessPlansPanel
               plans={businessPlans}
-              currency={currency}
-              rates={rates}
               trialDays={trialDays}
               busyKey={busy}
               disabled={busy !== null}
@@ -167,8 +159,6 @@ function SubscribePage() {
           {module === "education" && educationPlans.length > 0 ? (
             <LearningPlansPanel
               plans={educationPlans}
-              currency={currency}
-              rates={rates}
               trialDays={trialDays}
               busyKey={busy}
               disabled={busy !== null}

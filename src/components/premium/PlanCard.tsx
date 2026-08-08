@@ -6,7 +6,7 @@
 import { Check, Loader2, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { convertMoney, formatMoney } from "@/lib/currency";
+import { formatPrice } from "@/lib/pricing";
 import type { Cycle, Plan } from "@/components/premium/usePremiumCatalog";
 
 const CYCLE_LABEL: Record<Cycle, string> = {
@@ -33,22 +33,20 @@ function yearlySavingsPct(plan: Plan): number | null {
 export function PlanCard({
   plan,
   cycle,
-  currency,
-  rates,
   trialDays,
   busyKey,
   disabled,
   onSubscribe,
+  onContactSales,
   accent = "neon",
 }: {
   plan: Plan;
   cycle: Cycle;
-  currency: string;
-  rates: Record<string, number>;
   trialDays: number;
   busyKey: string | null;
   disabled: boolean;
   onSubscribe: (plan: Plan) => void;
+  onContactSales?: (plan: Plan) => void;
   accent?: "neon" | "gold";
 }) {
   const shownCycle: Cycle = plan.prices[cycle] ? cycle : "monthly";
@@ -57,6 +55,11 @@ export function PlanCard({
   const savings = shownCycle === "yearly" ? yearlySavingsPct(plan) : null;
   const isBusy = busyKey === `${key}:t` || busyKey === `${key}:p`;
   const ring = accent === "gold" ? "ring-1 ring-yellow-400/50" : "ring-1 ring-neon/40";
+  /**
+   * A plan with no published price is quoted per deal — show a sales route
+   * instead of inventing a number or opening a checkout that cannot succeed.
+   */
+  const custom = priced <= 0;
 
   return (
     <article
@@ -73,26 +76,36 @@ export function PlanCard({
       <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
       <div className="mt-4 flex flex-wrap items-baseline gap-2">
         <p className="font-display text-2xl font-bold">
-          {plan.startingAt ? (
-            <span className="mr-1 text-xs font-normal text-muted-foreground">Starting at</span>
-          ) : null}
-          {formatMoney(
-            convertMoney(priced, plan.currency, currency || plan.currency, rates),
-            currency || plan.currency,
+          {custom ? (
+            "Custom pricing"
+          ) : (
+            <>
+              {plan.startingAt ? (
+                <span className="mr-1 text-xs font-normal text-muted-foreground">Starting at</span>
+              ) : null}
+              {formatPrice(priced, "USD")}
+              <span className="ml-1 text-sm font-normal text-muted-foreground">
+                {CYCLE_SHORT[shownCycle]}
+              </span>
+            </>
           )}
-          <span className="ml-1 text-sm font-normal text-muted-foreground">
-            {CYCLE_SHORT[shownCycle]}
-          </span>
         </p>
-        {savings ? (
+        {savings && !custom ? (
           <Badge variant="secondary" className="bg-neon/15 text-neon">
             Save {savings}%
           </Badge>
         ) : null}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Billed {CYCLE_LABEL[shownCycle].toLowerCase()} · auto-renews · cancel anytime
-      </p>
+      {custom ? (
+        <p className="text-xs text-muted-foreground">
+          Priced per deal — tell us what you need and we send a written quotation.
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Billed {CYCLE_LABEL[shownCycle].toLowerCase()} in US dollars · auto-renews · cancel
+          anytime
+        </p>
+      )}
       <ul className="mt-4 flex-1 space-y-2 text-xs">
         {plan.features.slice(0, 7).map((f) => (
           <li key={f} className="flex gap-2">
@@ -102,21 +115,39 @@ export function PlanCard({
         ))}
       </ul>
       <div className="mt-5 space-y-2">
-        <div className="flex justify-center">
-          <Badge variant="secondary" className="gap-1 text-[10px]">
-            <ShieldCheck className="size-3" /> {trialDays}-Day Free Trial
-          </Badge>
-        </div>
-        <Button
-          variant={plan.highlight ? "hero" : "silver"}
-          size="sm"
-          className="w-full"
-          disabled={disabled}
-          onClick={() => onSubscribe(plan)}
-        >
-          {isBusy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-          Subscribe
-        </Button>
+        {custom ? (
+          <>
+            <Button
+              variant="hero"
+              size="sm"
+              className="h-11 w-full"
+              onClick={() => onContactSales?.(plan)}
+            >
+              Contact sales
+            </Button>
+            <p className="text-center text-[10px] text-muted-foreground">
+              Request a custom quote — hello@bqsqwadai.com
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="flex justify-center">
+              <Badge variant="secondary" className="gap-1 text-[10px]">
+                <ShieldCheck className="size-3" /> {trialDays}-Day Free Trial
+              </Badge>
+            </div>
+            <Button
+              variant={plan.highlight ? "hero" : "silver"}
+              size="sm"
+              className="h-11 w-full"
+              disabled={disabled}
+              onClick={() => onSubscribe(plan)}
+            >
+              {isBusy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              Subscribe
+            </Button>
+          </>
+        )}
       </div>
     </article>
   );

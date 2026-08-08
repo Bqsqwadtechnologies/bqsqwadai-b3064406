@@ -1,46 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { CurrencySelect } from "@/components/credits/CurrencySelect";
-import { convertMoney, formatMoney, isCurrency, type RateTable } from "@/lib/currency";
-import { getPaymentStatus } from "@/lib/payments.functions";
 import {
-  DEFAULT_PACKAGES,
   DEFAULT_SUBSCRIPTIONS,
   PERIOD_LABEL,
   PERIOD_SHORT,
   SUBSCRIPTION_PERIODS,
-  DEFAULT_PRICING,
+  formatPrice,
   type SubscriptionPeriod,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 export function PricingGrid() {
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
-  const [currencies, setCurrencies] = useState<string[]>([]);
-  const [rates, setRates] = useState<RateTable>({});
-  const [currency, setCurrency] = useState<string>("");
-
-  // Same source of truth as the Credits page so both pricing views agree.
-  useEffect(() => {
-    void getPaymentStatus()
-      .then((s) => {
-        setCurrencies(s.currencies ?? []);
-        setRates(s.rates ?? {});
-        const saved =
-          typeof window !== "undefined" ? window.localStorage.getItem("bq-currency") : null;
-        setCurrency(
-          saved && isCurrency(saved) && (s.currencies ?? []).includes(saved)
-            ? saved
-            : s.detectedCurrency,
-        );
-      })
-      .catch(() => undefined);
-  }, []);
-
-  const base = DEFAULT_PRICING.currency;
-  const display = currency || base;
-  const price = (value: number) => formatMoney(convertMoney(value, base, display, rates), display);
+  /** Every published price is USD. Paystack settles in its own currency. */
+  const price = (value: number) => formatPrice(value, "USD");
 
   const plans = useMemo(
     () => DEFAULT_SUBSCRIPTIONS.filter((p) => p.enabled && p.period === period),
@@ -49,15 +23,6 @@ export function PricingGrid() {
 
   return (
     <div className="space-y-10">
-      <CurrencySelect
-        value={display}
-        options={currencies}
-        onChange={(code) => {
-          setCurrency(code);
-          if (typeof window !== "undefined") window.localStorage.setItem("bq-currency", code);
-        }}
-        className="panel mx-auto w-fit p-3"
-      />
       <div>
         <div className="mb-5 flex flex-wrap justify-center gap-2">
           {SUBSCRIPTION_PERIODS.map((p) => (
@@ -123,30 +88,10 @@ export function PricingGrid() {
         )}
       </div>
 
-      <div>
-        <h3 className="mb-1 text-center text-lg font-semibold">One-time credit packages</h3>
-        <p className="mb-5 text-center text-sm text-muted-foreground">
-          Pay once, use anytime — one-time credits never expire.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {DEFAULT_PACKAGES.filter((p) => p.enabled).map((pack) => (
-            <article key={pack.id} className="panel flex flex-col gap-1 p-5">
-              <h4 className="text-sm font-semibold">{pack.name}</h4>
-              <p className="text-2xl font-bold text-gradient">
-                {pack.credits.toLocaleString()}
-                <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
-              </p>
-              {pack.bonus > 0 && (
-                <p className="text-xs text-neon">+ {pack.bonus.toLocaleString()} bonus credits</p>
-              )}
-              <p className="text-lg font-semibold">{price(pack.price)}</p>
-              <Button asChild variant="silver" size="sm" className="mt-3 w-full">
-                <Link to="/credits">Buy credits</Link>
-              </Button>
-            </article>
-          ))}
-        </div>
-      </div>
+      <p className="text-center text-xs text-muted-foreground">
+        All prices are shown in US dollars. Checkout is processed securely by Paystack, which may
+        charge you in its supported local currency at the current rate.
+      </p>
     </div>
   );
 }

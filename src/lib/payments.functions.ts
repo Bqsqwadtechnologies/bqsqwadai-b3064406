@@ -6,17 +6,6 @@ async function requireUser(idToken: string) {
   return admin.verifyIdToken(idToken);
 }
 
-/** Falls back to the currency that suits the caller's country. */
-async function detectCurrency(): Promise<string | null> {
-  try {
-    const { callerCountry } = await import("./learning-guard.server");
-    const { currencyForCountry } = await import("./currency");
-    return currencyForCountry(await callerCountry());
-  } catch {
-    return null;
-  }
-}
-
 function safeOrigin(origin: string): string {
   try {
     const url = new URL(origin);
@@ -35,54 +24,27 @@ function receiptNumber() {
 
 const checkoutInput = z.object({
   idToken: z.string().min(20),
-  kind: z.enum(["package", "subscription"]),
+  /** One-time credit packages are retired — subscriptions only. */
+  kind: z.literal("subscription"),
   planId: z.string().trim().min(2).max(60),
   promoCode: z.string().trim().max(40).optional(),
   origin: z.string().trim().url().max(300),
   autoRenew: z.boolean().optional(),
-  /** Buyer's chosen display/checkout currency. */
-  currency: z.string().trim().length(3).optional(),
-  channel: z
-    .enum([
-      "card",
-      "bank",
-      "bank_transfer",
-      "ussd",
-      "qr",
-      "mobile_money",
-      "eft",
-      "apple_pay",
-      "google_pay",
-    ])
-    .optional(),
 });
 
-/** Is card checkout available, and in which currencies? */
+/** Is card checkout available? Prices are always published in USD. */
 export const getPaymentStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const {
-    paystackConfigured,
-    enabledChannels,
-    ALL_CHANNELS,
-    allowedCurrencies,
-    baseCurrency,
-    rateTable,
-  } = await import("./paystack.server");
+  const { paystackConfigured, baseCurrency } = await import("./paystack.server");
   const { callerCountry } = await import("./learning-guard.server");
-  const { currencyForCountry } = await import("./currency");
-  const configured = enabledChannels();
   const country = await callerCountry();
-  const allowed = allowedCurrencies();
-  const detected = currencyForCountry(country);
   return {
     provider: "paystack",
     ready: paystackConfigured(),
-    // Display only. When no override is set, Paystack decides at checkout.
-    channels: configured.length ? configured : [...ALL_CHANNELS],
     country,
-    currencies: allowed,
-    baseCurrency: baseCurrency(),
-    detectedCurrency: allowed.includes(detected) ? detected : baseCurrency(),
-    rates: rateTable(),
+    /** Display currency of every published price. */
+    displayCurrency: "USD",
+    /** Currency Paystack will actually settle the transaction in. */
+    settlementCurrency: baseCurrency(),
   };
 });
 
@@ -105,14 +67,7 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
     let baseCredits = 0;
     let price = 0;
     let period: string | undefined;
-
-    if (data.kind === "package") {
-      const pack = pricing.packages.find((p) => p.id === data.planId && p.enabled);
-      if (!pack) throw new Error("That credit pack is no longer available.");
-      planName = pack.name;
-      baseCredits = pack.credits + pack.bonus;
-      price = pack.price;
-    } else {
+    {
       const plan = pricing.subscriptions.find((p) => p.id === data.planId && p.enabled);
       if (!plan) throw new Error("That plan is no longer available.");
       planName = `${plan.name} — ${plan.period}`;
@@ -142,8 +97,10 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       .toUpperCase()}`;
     const receiptNo = receiptNumber();
 
-    const preferred = data.currency ?? (await detectCurrency());
-    const settlement = paystack.settlementAmount(price, pricing.currency, preferred);
+    // The published price is USD. Paystack is charged in the currency its
+    // account actually supports (PAYSTACK_CURRENCY, NGN by default) using the
+    // server-side rate table — never a client-supplied currency or amount.
+    const settlement = paystack.settlementAmount(price, pricing.currency, null);
 
     await credits.recordPurchase(
       {
@@ -172,7 +129,6 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       currency: settlement.currency,
       reference,
       callbackUrl: `${origin}/credits?reference=${reference}`,
-      ...(data.channel ? { channels: [data.channel] } : {}),
       metadata: {
         uid: user.uid,
         planId: data.planId,
