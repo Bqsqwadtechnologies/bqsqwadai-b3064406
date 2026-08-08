@@ -155,6 +155,7 @@ export function ChatWindow() {
   const [renameValue, setRenameValue] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -398,6 +399,7 @@ export function ChatWindow() {
             <DropdownMenuLabel>Chats</DropdownMenuLabel>
             <DropdownMenuItem onSelect={startNewChat}>New chat</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>Chat history</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setWorkspacesOpen(true)}>Workspaces</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link to="/profile">Profile</Link>
@@ -415,8 +417,26 @@ export function ChatWindow() {
         <Button variant="ghost" size="icon" aria-label="New chat" onClick={startNewChat}>
           <MessageSquarePlus className="size-5" />
         </Button>
-        <AppMenu />
+        <AppMenu
+          conversation={{
+            messages,
+            title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
+            modelLabel: "BQ Sqwad AI",
+            onClear: startNewChat,
+            onDelete: () => void removeChat(chatId),
+          }}
+        />
       </header>
+
+      {/* Workspaces drawer — keeps the module tiles out of the chat area */}
+      <Sheet open={workspacesOpen} onOpenChange={setWorkspacesOpen}>
+        <SheetContent side="left" className="flex w-[90vw] max-w-md flex-col gap-4 overflow-y-auto">
+          <SheetHeader className="p-0">
+            <SheetTitle>Workspaces</SheetTitle>
+          </SheetHeader>
+          <ModuleTiles />
+        </SheetContent>
+      </Sheet>
 
       {/* Chat history drawer */}
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
@@ -531,7 +551,7 @@ export function ChatWindow() {
       </Sheet>
 
       <Conversation className="min-h-0 flex-1">
-        <ConversationContent className="mx-auto w-full max-w-7xl">
+        <ConversationContent className="mx-auto w-full max-w-none px-1 sm:px-4">
           {messages.length === 0 ? (
             <ConversationEmptyState
               icon={<LogoMark size="md" className="animate-float" />}
@@ -690,7 +710,7 @@ export function ChatWindow() {
       {/* Dominant composer + the only two sections allowed beneath it */}
       <div className="border-t border-border/60 px-3 pb-3 pt-3">
         {files.length > 0 && (
-          <div className="mx-auto mb-2 flex w-full max-w-7xl flex-wrap gap-2">
+          <div className="mx-auto mb-2 flex w-full max-w-none flex-wrap gap-2">
             {files.map((file, index) => (
               <span
                 key={`${file.name}-${index}`}
@@ -711,7 +731,7 @@ export function ChatWindow() {
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-7xl items-end gap-1.5 sm:gap-2">
+        <div className="mx-auto flex w-full max-w-none items-end gap-1.5 sm:gap-2">
           {/* Left of the box: AI Live Camera */}
           <Button
             variant="ghost"
@@ -834,10 +854,6 @@ export function ChatWindow() {
             e.target.value = "";
           }}
         />
-
-        <div className="mt-3">
-          <ModuleTiles />
-        </div>
       </div>
     </div>
   );
