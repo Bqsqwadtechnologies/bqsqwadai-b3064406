@@ -481,43 +481,79 @@ export async function runVideoGenerate(input: {
   quality: QualityLevel;
   seconds: number;
   attachments?: StudioAttachment[];
+  /** Approved BQ video model id from the central registry. */
+  modelId?: string | null;
+  /** Client-generated key so a double-tap cannot start (or charge) twice. */
+  requestId?: string | null;
 }): Promise<{ jobId: string; credits: number }> {
   const uid = await requireUid(input.idToken);
-  const pricing = await getPricing();
-  const credits = timedCost(videoGenRate(pricing.quality, input.quality), input.seconds);
-  // Check the balance up front, but only charge once the render has actually begun.
+  await enforceRateLimit("studio-video", uid, 12, 60_000);
+
+  // One-shot guard: an identical submit within the TTL is rejected outright,
+  // so a double-tap can never start two renders or spend twice.
+  if (input.requestId) {
+    const { claimOnce } = await import("@/lib/guard.server");
+    const claimed = await claimOnce(`video-gen:${uid}`, input.requestId, 300_000);
+    if (!claimed) {
+      throw new Error("That video is already being generated. Please wait for it to finish.");
+    }
+  }
+
+  const { getActiveVideoModel, assertApprovedDuration } = await import(
+    "@/lib/video-catalog.server"
+  );
+  const { videoCreditCost } = await import("@/lib/video-models");
+  const model = await getActiveVideoModel(input.modelId ?? null);
+  const seconds = assertApprovedDuration(model, input.seconds);
+
+  // Server-side price: registry rate × duration. The client's numbers are never trusted.
+  const credits = videoCreditCost(model, seconds);
   const balance = await getBalance(uid);
   if (balance.total < credits) {
     throw new Error(`You need ${credits} credits for this video. Top up to continue.`);
   }
-  const reference = imageAttachments(input.attachments ?? [])[0];
-  const segments = await startVeoJob({
-    prompt: input.prompt,
-    resolution: veoResolution(input.quality),
-    seconds: input.seconds,
-    reference,
-    uid,
-    quality: input.quality,
-  });
+
   const jobId = newId();
+  const reference = imageAttachments(input.attachments ?? [])[0];
+
+  // Reserve first, then call the provider: a provider failure refunds in full,
+  // so a render can never happen without a matching charge (or vice versa).
+  await spendCredits({
+    uid,
+    feature: `video-gen-${input.quality}`,
+    credits,
+    reference: jobId,
+    note: `Video generation (${model.displayName}, ${seconds}s)`,
+  });
+
+  let segments;
   try {
-    await spendCredits({
+    segments = await startVideoJobForModel({
+      model,
+      prompt: input.prompt,
+      seconds,
+      reference,
       uid,
-      feature: `video-gen-${input.quality}`,
-      credits,
-      note: `Video generation (${QUALITY_LABEL[input.quality]}, ${input.seconds}s)`,
+      quality: input.quality,
     });
   } catch (error) {
-    console.error("[studio] video started but charging failed", error);
+    await refundCredits({
+      uid,
+      credits,
+      feature: `video-gen-${input.quality}`,
+      reference: jobId,
+      note: "Video generation could not start",
+    }).catch(() => {});
     throw error;
   }
+
   await saveVideoJob(uid, {
     id: jobId,
     operation: segments[0]!.operation,
     title: input.prompt.slice(0, 120),
     quality: input.quality,
     credits,
-    seconds: input.seconds,
+    seconds,
     kind: "generate",
     segments,
   });
