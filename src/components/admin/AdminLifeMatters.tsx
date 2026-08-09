@@ -712,6 +712,72 @@ export function AdminLifeMatters() {
               placeholder="The lesson, framework, case study or wisdom in full…"
               className="mt-3 min-h-40"
             />
+            {/* Structured wisdom: what the AI reasons over, not just prose. */}
+            <details className="mt-3 rounded-xl border border-border/60 bg-background/40 p-3">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                Structured wisdom (optional — improves the depth of Life Mathis answers)
+              </summary>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <Textarea
+                  value={draft.problem}
+                  onChange={(e) => setDraft({ ...draft, problem: e.target.value })}
+                  placeholder="Problem / situation this answers"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.principle}
+                  onChange={(e) => setDraft({ ...draft, principle: e.target.value })}
+                  placeholder="The principle, in one or two sentences"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.reasoning}
+                  onChange={(e) => setDraft({ ...draft, reasoning: e.target.value })}
+                  placeholder="Why this holds — the reasoning"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.options}
+                  onChange={(e) => setDraft({ ...draft, options: e.target.value })}
+                  placeholder="Realistic options — one per line"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.keyLessons}
+                  onChange={(e) => setDraft({ ...draft, keyLessons: e.target.value })}
+                  placeholder="Key lessons — one per line"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.commonMistakes}
+                  onChange={(e) => setDraft({ ...draft, commonMistakes: e.target.value })}
+                  placeholder="Common mistakes — one per line"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.consequences}
+                  onChange={(e) => setDraft({ ...draft, consequences: e.target.value })}
+                  placeholder="Likely consequences / outcomes"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.resolution}
+                  onChange={(e) => setDraft({ ...draft, resolution: e.target.value })}
+                  placeholder="How it was (or can be) resolved"
+                  className="min-h-20"
+                />
+                <Input
+                  value={draft.reflectionQuestion}
+                  onChange={(e) => setDraft({ ...draft, reflectionQuestion: e.target.value })}
+                  placeholder="Reflection question"
+                />
+                <Input
+                  value={draft.practicalAction}
+                  onChange={(e) => setDraft({ ...draft, practicalAction: e.target.value })}
+                  placeholder="One practical action"
+                />
+              </div>
+            </details>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Button onClick={save} disabled={saving}>
                 {saving ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
