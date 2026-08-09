@@ -32,6 +32,8 @@ const videoInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
   quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
   seconds: z.number().min(4).max(60).default(8),
+  modelId: z.string().trim().min(2).max(60).optional(),
+  requestId: z.string().trim().min(6).max(80).optional(),
   attachments,
 });
 
