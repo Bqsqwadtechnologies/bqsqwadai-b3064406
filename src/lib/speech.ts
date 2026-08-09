@@ -364,58 +364,108 @@ function attachPlaybackMeter(audio: HTMLAudioElement, onLevel: (level: number) =
   }
 }
 
-export async function speakText(
-  text: string,
-  opts: {
-    rate?: number;
-    lang?: string;
-    voiceId?: string | null;
-    /** Fires ~every 60ms with 0..1 playback amplitude — drives live visuals. */
-    onLevel?: (level: number) => void;
-  } = {},
-): Promise<void> {
+type SpeakOptions = {
+  rate?: number;
+  lang?: string;
+  voiceId?: string | null;
+  /** Fires ~every 60ms with 0..1 playback amplitude — drives live visuals. */
+  onLevel?: (level: number) => void;
+};
+
+/** Play one already-fetched clip to its end. Resolves false if it could not play. */
+function playClip(clip: Blob, opts: SpeakOptions, epoch: number): Promise<boolean> {
+  const url = URL.createObjectURL(clip);
+  const audio = new Audio(url);
+  audio.preload = "auto";
+  audio.playbackRate = opts.rate ?? 1;
+  currentAudio = audio;
+  const stopMeter = opts.onLevel ? attachPlaybackMeter(audio, opts.onLevel) : null;
+  return new Promise<boolean>((resolve) => {
+    let done = false;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      stopMeter?.();
+      URL.revokeObjectURL(url);
+      if (currentAudio === audio) currentAudio = null;
+      if (abandonCurrentSegment) abandonCurrentSegment = null;
+      resolve(ok);
+    };
+    abandonCurrentSegment = () => finish(false);
+    audio.onended = () => finish(true);
+    audio.onerror = () => finish(false);
+    void audio.play().catch(() => {
+      // Autoplay refusal or an interruption — treat as a failed segment so the
+      // caller can recover on-device instead of losing the remaining text.
+      if (epoch === speechEpoch) finish(false);
+      else finish(true);
+    });
+  });
+}
+
+/**
+ * Speak a full AI response with the selected voice and resolve when the LAST
+ * segment has finished. Long answers are queued segment by segment (with the
+ * next clip prefetched during playback) so nothing is cut off, skipped or
+ * repeated. Falls back to the on-device voice per segment.
+ */
+export async function speakText(text: string, opts: SpeakOptions = {}): Promise<void> {
   if (typeof window === "undefined" || !text.trim()) return;
+  // A new response always ends the previous session first — never two at once.
   cancelSpeech();
 
   const voiceId = opts.voiceId?.trim() || activeVoiceId;
   const epoch = speechEpoch;
-  if (aiVoiceAvailable) {
+  const queue = segmentSpeech(text.trim());
+  setState({
+    status: "loading",
+    sessionId: epoch,
+    segment: 0,
+    segments: queue.length,
+    text: text.trim(),
+    error: null,
+    voiceId,
+    rate: opts.rate ?? 1,
+  });
+
+  const fetchSegment = async (index: number): Promise<Blob | null> => {
+    const segment = queue[index];
+    if (!segment || !aiVoiceAvailable) return null;
     try {
       const controller = new AbortController();
       currentClipFetch = controller;
-      const clip = await fetchVoiceClip(text, voiceId, opts.lang, controller.signal);
+      const clip = await fetchVoiceClip(segment, voiceId, opts.lang, controller.signal);
       if (currentClipFetch === controller) currentClipFetch = null;
-      // The user interrupted while the clip was being fetched — drop it.
-      if (epoch !== speechEpoch) return;
-      if (clip && clip.size > 0) {
-        const url = URL.createObjectURL(clip);
-        const audio = new Audio(url);
-        audio.playbackRate = opts.rate ?? 1;
-        currentAudio = audio;
-        const stopMeter = opts.onLevel ? attachPlaybackMeter(audio, opts.onLevel) : null;
-        await new Promise<void>((resolve) => {
-          let done = false;
-          const finish = () => {
-            if (done) return;
-            done = true;
-            stopMeter?.();
-            URL.revokeObjectURL(url);
-            if (currentAudio === audio) currentAudio = null;
-            resolve();
-          };
-          audio.onended = finish;
-          audio.onerror = finish;
-          void audio.play().catch(finish);
-        });
-        return;
-      }
+      return clip && clip.size > 0 ? clip : null;
     } catch {
-      if (epoch !== speechEpoch) return; // aborted by an interruption
-      /* network failure — fall through to the device voice */
+      return null;
+    }
+  };
+
+  let pending: Promise<Blob | null> | null = fetchSegment(0);
+
+  for (let i = 0; i < queue.length; i += 1) {
+    if (epoch !== speechEpoch) return; // user stopped / a new response started
+    await waitWhilePaused(epoch);
+    if (epoch !== speechEpoch) return;
+
+    const clip = await (pending ?? fetchSegment(i));
+    if (epoch !== speechEpoch) return;
+    // Prefetch the next segment so playback stays seamless.
+    pending = i + 1 < queue.length ? fetchSegment(i + 1) : null;
+
+    setState({ status: "speaking", segment: i + 1 });
+    let ok = false;
+    if (clip) ok = await playClip(clip, opts, epoch);
+    if (epoch !== speechEpoch) return;
+    if (!ok) {
+      // Recover exactly where we are — the remaining text is never lost.
+      await speakOnDevice(queue[i]!, opts);
+      if (epoch !== speechEpoch) return;
     }
   }
-  if (epoch !== speechEpoch) return;
-  await speakOnDevice(text, opts);
+
+  if (epoch === speechEpoch) setState({ status: "completed", segment: queue.length });
 }
 
 /** True when AI voices have not been ruled out by the server this session. */
