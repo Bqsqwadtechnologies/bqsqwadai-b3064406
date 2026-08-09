@@ -7,7 +7,7 @@
  * name `Klingapi` also accepted) inside each call, never at module scope.
  */
 
-import { logError } from "@/lib/analytics.server";
+import { logError, logUsage } from "@/lib/analytics.server";
 import type { QualityLevel } from "@/lib/quality-pricing";
 
 const HOSTS = ["https://api-singapore.klingai.com", "https://api.klingai.com"];
@@ -200,6 +200,7 @@ export async function startKlingClip(input: {
     throw new Error(message);
   }
   console.info(`[kling] started ${taskId} on ${model} (${body.duration}s, ${body.mode})`);
+  void logUsage({ uid: input.uid ?? null, feature: "video-kling", model }).catch(() => {});
   return { operation: klingRef(kind, String(taskId)), model };
 }
 
