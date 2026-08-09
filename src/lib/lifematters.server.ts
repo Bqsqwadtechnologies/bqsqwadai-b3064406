@@ -713,7 +713,60 @@ export type RetrievedKnowledge = {
 const CONFIDENCE_WEIGHT: Record<ConfidenceLevel, number> = { high: 1.25, medium: 1, low: 0.7 };
 
 /**
- * Keyword + field-weighted ranking over the published library. Only the top
+ * Concept lexicon: maps the words people actually use to the concepts knowledge
+ * is tagged with, so "I wasted years of my life" reaches entries about regret,
+ * time, purpose and starting again even without matching words.
+ */
+const CONCEPTS: Record<string, string[]> = {
+  wasted: ["regret", "time", "purpose", "starting again", "failure", "self-forgiveness"],
+  regret: ["regret", "time", "self-forgiveness", "personal growth"],
+  years: ["time", "life transitions", "mortality", "purpose"],
+  lost: ["purpose", "identity", "direction", "meaning"],
+  empty: ["meaning", "purpose", "loneliness", "depression"],
+  betrayed: ["trust", "betrayal", "forgiveness", "friendship", "boundaries"],
+  cheated: ["trust", "betrayal", "love", "forgiveness"],
+  lonely: ["loneliness", "friendship", "belonging", "connection"],
+  afraid: ["fear", "courage", "risk", "uncertainty"],
+  scared: ["fear", "courage", "risk"],
+  quit: ["career", "decision making", "risk", "courage", "transitions"],
+  job: ["career", "work", "money", "purpose"],
+  money: ["finance", "money decisions", "security", "ambition"],
+  failed: ["failure", "resilience", "recovery", "self-forgiveness"],
+  failure: ["failure", "resilience", "recovery", "growth"],
+  exam: ["education", "failure", "purpose", "discipline"],
+  school: ["education", "discipline", "purpose"],
+  lazy: ["discipline", "habits", "motivation", "procrastination"],
+  procrastinate: ["discipline", "habits", "focus"],
+  angry: ["conflict", "communication", "forgiveness", "self-control"],
+  divorce: ["marriage", "love", "family", "conflict", "grief"],
+  marriage: ["marriage", "love", "commitment", "communication"],
+  parents: ["family", "respect", "boundaries", "communication"],
+  died: ["grief", "loss", "mortality", "hope"],
+  death: ["mortality", "grief", "meaning", "spirituality"],
+  god: ["spirituality", "faith", "meaning", "belief"],
+  purpose: ["purpose", "meaning", "calling", "identity"],
+  decision: ["decision making", "trade-offs", "risk", "values"],
+  trust: ["trust", "betrayal", "honesty", "relationships"],
+  friend: ["friendship", "trust", "loyalty", "boundaries"],
+  confidence: ["confidence", "self-worth", "courage", "identity"],
+  leader: ["leadership", "responsibility", "character", "influence"],
+  business: ["business", "risk", "strategy", "money"],
+  stuck: ["life transitions", "direction", "discipline", "purpose"],
+  hopeless: ["hope", "resilience", "meaning", "support"],
+  forgive: ["forgiveness", "justice", "healing", "trust"],
+};
+
+function expandConcepts(words: string[]): string[] {
+  const out = new Set<string>();
+  for (const word of words) {
+    for (const concept of CONCEPTS[word] ?? []) out.add(concept.toLowerCase());
+  }
+  return [...out].slice(0, 30);
+}
+
+/**
+ * Hybrid retrieval: semantic vector similarity (when the entry is embedded)
+ * combined with field-weighted keyword and concept matching. Only the top
  * matches are ever sent to the model, so the prompt stays small no matter how
  * large the library grows.
  */
@@ -722,6 +775,8 @@ export async function retrieveKnowledge(question: string, limit = 6): Promise<Re
   if (words.length === 0) return [];
   const items = await publishedIndex();
   if (items.length === 0) return [];
+  const concepts = expandConcepts(words);
+  const queryVec = items.some((item) => item.vec.length > 0) ? await embedForIndex(question) : null;
 
   const scored = items.map((item) => {
     const title = item.title.toLowerCase();
@@ -737,16 +792,34 @@ export async function retrieveKnowledge(question: string, limit = 6): Promise<Re
       const occurrences = body.split(word).length - 1;
       if (occurrences > 0) score += Math.min(6, occurrences);
     }
+    for (const concept of concepts) {
+      if (tags.includes(concept)) score += 3.5;
+      if (topics.includes(concept)) score += 2.5;
+      if (title.includes(concept)) score += 2.5;
+      else if (body.includes(concept)) score += 1;
+    }
+    if (queryVec && item.vec.length > 0) {
+      // Meaning-level similarity dominates when it is strong.
+      score += Math.max(0, cosine(queryVec, item.vec)) * 24;
+    }
     score *= CONFIDENCE_WEIGHT[item.confidence];
     score += item.priority / 100;
     return { item, score };
   });
 
-  return scored
+  const top = scored
     .filter((row) => row.score > 3)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(({ item, score }) => ({
+    .slice(0, limit);
+
+  // Real retrieval analytics: which entries actually ground answers.
+  void Promise.all(
+    top.map(({ item }) =>
+      adminSetDoc(`${COLLECTION}/${item.id}`, { uses: item.uses + 1 }).catch(() => undefined),
+    ),
+  );
+
+  return top.map(({ item, score }) => ({
       id: item.id,
       title: item.title,
       category: item.category,
@@ -758,6 +831,69 @@ export async function retrieveKnowledge(question: string, limit = 6): Promise<Re
       confidence: item.confidence,
       score: Math.round(score * 10) / 10,
     }));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Knowledge gap signals                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * When a real question finds weak coverage we record a privacy-conscious topic
+ * signal (topic words only, never the message, never the user) so the admin can
+ * see what knowledge Life Mathis needs next.
+ */
+export async function recordKnowledgeGap(
+  question: string,
+  coverage: "none" | "low" | "medium",
+): Promise<void> {
+  const words = tokens(question).slice(0, 6);
+  if (words.length === 0) return;
+  const topic = words.join(" ");
+  const key = topic.replace(/[^a-z0-9]+/g, "_").slice(0, 120) || "unknown";
+  try {
+    const existing = await adminGetDoc(`${GAPS}/${key}`);
+    await adminSetDoc(`${GAPS}/${key}`, {
+      topic,
+      coverage,
+      hits: (Number(existing?.hits) || 0) + 1,
+      lastSeen: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("lifematters recordKnowledgeGap failed", error);
+  }
+}
+
+export async function listKnowledgeGaps(limit = 40) {
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: GAPS }], limit: 200 });
+    return rows
+      .map((r) => ({
+        id: String(r.id ?? ""),
+        topic: String(r.topic ?? ""),
+        coverage: String(r.coverage ?? "low"),
+        hits: Number(r.hits) || 0,
+        lastSeen: String(r.lastSeen ?? ""),
+      }))
+      .sort((a, b) => b.hits - a.hits)
+      .slice(0, limit);
+  } catch (error) {
+    console.error("lifematters listKnowledgeGaps failed", error);
+    return [];
+  }
+}
+
+export async function clearKnowledgeGap(id: string): Promise<void> {
+  await adminDeleteDoc(`${GAPS}/${id}`);
+}
+
+/** Most-retrieved published entries — real counters, not estimates. */
+export async function mostRetrieved(limit = 10) {
+  const items = await publishedIndex();
+  return items
+    .filter((item) => item.uses > 0)
+    .sort((a, b) => b.uses - a.uses)
+    .slice(0, limit)
+    .map((item) => ({ id: item.id, title: item.title, category: item.category, uses: item.uses }));
 }
 
 /* -------------------------------------------------------------------------- */
