@@ -279,14 +279,146 @@ export function AdminLifeMatters() {
   const saveConfig = async () => {
     try {
       await adminSaveLifeMattersConfig({
-        data: { idToken: await token(), systemInstructions: instructions, enabled },
+        data: {
+          idToken: await token(),
+          systemInstructions: instructions,
+          enabled,
+          tone: behaviour.tone,
+          responseDepth: behaviour.responseDepth,
+          teachingStyle: behaviour.teachingStyle,
+          preferredFrameworks: behaviour.preferredFrameworks,
+          lifePhilosophy: behaviour.lifePhilosophy,
+          citationMode: behaviour.citationMode,
+          knowledgePriorities: behaviour.knowledgePriorities
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean)
+            .slice(0, 20),
+        },
       });
-      toast.success("Life Matters settings saved — live immediately.");
+      toast.success("Life Mathis behaviour saved — live immediately.");
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save settings.");
     }
   };
+
+  const addCategory = async () => {
+    const name = newCategory.trim();
+    if (name.length < 2) {
+      toast.error("Give the category a name.");
+      return;
+    }
+    const existing = data?.config.extraCategories ?? [];
+    if ([...(data?.categories ?? []), ...existing].includes(name)) {
+      toast.error("That category already exists.");
+      return;
+    }
+    try {
+      await adminSaveLifeMattersConfig({
+        data: { idToken: await token(), extraCategories: [...existing, name] },
+      });
+      setNewCategory("");
+      toast.success(`Category "${name}" added.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add that category.");
+    }
+  };
+
+  const removeCategory = async (name: string) => {
+    try {
+      await adminSaveLifeMattersConfig({
+        data: {
+          idToken: await token(),
+          extraCategories: (data?.config.extraCategories ?? []).filter((c) => c !== name),
+        },
+      });
+      toast.success(`Category "${name}" removed.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove that category.");
+    }
+  };
+
+  const restoreConfig = async (version: number) => {
+    try {
+      await adminRestoreLifeMattersConfig({ data: { idToken: await token(), version } });
+      toast.success(`Behaviour settings v${version} restored.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not restore those settings.");
+    }
+  };
+
+  const reindex = async () => {
+    setBusy(true);
+    try {
+      const result = await adminReindexLifeMatters({ data: { idToken: await token() } });
+      toast.success(
+        result.remaining > 0
+          ? `Indexed ${result.embedded} entries — ${result.remaining} still pending, run again.`
+          : `Index rebuilt — ${result.health.published} published entries live.`,
+      );
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not rebuild the index.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportLibrary = async () => {
+    setBusy(true);
+    try {
+      const result = await adminExportLifeMattersKnowledge({
+        data: { idToken: await token(), status: statusFilter },
+      });
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `life-mathis-knowledge-${statusFilter}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${result.count} entries.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Export failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearGap = async (id: string) => {
+    try {
+      await adminClearLifeMattersGap({ data: { idToken: await token(), id } });
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not clear that gap.");
+    }
+  };
+
+  const editItem = (item: Item) =>
+    setDraft({
+      id: item.id,
+      title: item.title,
+      category: item.category,
+      subcategory: item.subcategory ?? "",
+      type: item.type as KnowledgeType,
+      content: item.content,
+      summary: item.summary ?? "",
+      tags: (item.tags ?? []).join(", "),
+      source: item.source ?? "",
+      author: item.author ?? "",
+      sourceType: item.sourceType as SourceType,
+      licenseStatus: item.licenseStatus as LicenseStatus,
+      reference: item.reference ?? "",
+      status: item.status as KnowledgeStatus,
+      active: item.active,
+      priority: item.priority,
+      confidence: item.confidence as ConfidenceLevel,
+      relatedTopics: (item.relatedTopics ?? []).join(", "),
+    });
 
   const runImport = async () => {
     if (importText.trim().length < 20) {
