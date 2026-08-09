@@ -731,21 +731,10 @@ export function ChatWindow() {
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-none items-end gap-2 sm:gap-3">
-          {/* Left of the box: AI Live Camera */}
-          <Button
-            variant="silver"
-            size="icon"
-            className="size-12 shrink-0 rounded-full sm:size-14"
-            aria-label="Open the AI Live Camera"
-            title="AI Live Camera"
-            onClick={() => void navigate({ to: "/camera" })}
-          >
-            <Camera className="size-6" />
-          </Button>
-
+        {/* One wide container holds text, upload, voice, camera and send */}
+        <div className="mx-auto w-full max-w-none">
           <PromptInput
-            className="min-w-0 flex-1 rounded-[28px] border-neon/25 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
+            className="w-full min-w-0 rounded-[28px] border-neon/25 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
             onSubmit={(_, event) => {
               event.preventDefault();
               submit(input);
@@ -821,26 +810,54 @@ export function ChatWindow() {
                 >
                   <Languages className="size-4" />
                 </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Open the AI Live Camera"
+                  title="AI Live Camera"
+                  onClick={() => void navigate({ to: "/camera" })}
+                >
+                  <Camera className="size-4" />
+                </Button>
               </PromptInputTools>
-              <PromptInputSubmit
-                status={status}
-                onClick={isBusy ? () => void stop() : undefined}
-                disabled={!input.trim() && files.length === 0 && !isBusy}
-              />
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="silver"
+                  size="icon-sm"
+                  aria-label="Start a live voice conversation"
+                  title="AI Live Voice chat"
+                  onClick={() => void navigate({ to: "/voice" })}
+                >
+                  <Mic className="size-4" />
+                </Button>
+                <PromptInputSubmit
+                  status={status}
+                  onClick={isBusy ? () => void stop() : undefined}
+                  disabled={!input.trim() && files.length === 0 && !isBusy}
+                />
+              </div>
             </PromptInputFooter>
           </PromptInput>
+        </div>
 
-          {/* Right of the box: AI Live Voice chat */}
-          <Button
-            variant="hero"
-            size="icon"
-            className="size-12 shrink-0 rounded-full sm:size-14"
-            aria-label="Start a live voice conversation"
-            title="AI Live Voice chat"
-            onClick={() => void navigate({ to: "/voice" })}
+        {/* Stationary launcher — the only thing under the composer */}
+        <div className="mx-auto mt-2 w-full max-w-none">
+          <button
+            type="button"
+            onClick={() => setExploreOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            aria-expanded={exploreOpen}
           >
-            <Mic className="size-6" />
-          </Button>
+            <Sparkle className="size-3.5" />
+            {exploreOpen ? "Hide AI features" : "More / Explore AI"}
+          </button>
+          {exploreOpen && (
+            <div className="mt-2 max-h-[38vh] overflow-y-auto rounded-2xl border border-border/60 bg-card/40 p-3">
+              <ModuleTiles />
+            </div>
+          )}
         </div>
 
         <input
