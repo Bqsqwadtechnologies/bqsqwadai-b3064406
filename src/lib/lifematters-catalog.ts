@@ -191,7 +191,49 @@ export type KnowledgeItem = {
   approvedBy: string;
   dateAdded: string;
   dateUpdated: string;
+  /* ---- Structured wisdom / case-study fields (all optional) ------------- */
+  /** The life situation or problem this entry answers. */
+  problem: string;
+  /** The underlying principle in one or two sentences. */
+  principle: string;
+  /** Why the principle holds — the reasoning, not a slogan. */
+  reasoning: string;
+  /** Concrete lessons a reader should take away. */
+  keyLessons: string[];
+  /** Realistic options / paths available in this situation. */
+  options: string[];
+  /** Mistakes people commonly make here. */
+  commonMistakes: string[];
+  /** Likely consequences or outcomes (case studies). */
+  consequences: string;
+  /** How the situation was (or can be) resolved. */
+  resolution: string;
+  /** A question that makes the reader think. */
+  reflectionQuestion: string;
+  /** One practical action the reader can take. */
+  practicalAction: string;
+  /** Language of the entry (BCP-47-ish, free text). */
+  language: string;
+  /** ISO timestamp of the first time this entry was published. */
+  publishedAt: string;
 };
+
+/** The structured wisdom fields, used by the admin editor and the prompt. */
+export const STRUCTURED_TEXT_FIELDS = [
+  { key: "problem", label: "Problem / situation" },
+  { key: "principle", label: "Principle" },
+  { key: "reasoning", label: "Reasoning" },
+  { key: "consequences", label: "Likely consequences" },
+  { key: "resolution", label: "Resolution" },
+  { key: "reflectionQuestion", label: "Reflection question" },
+  { key: "practicalAction", label: "Practical action" },
+] as const;
+
+export const STRUCTURED_LIST_FIELDS = [
+  { key: "keyLessons", label: "Key lessons" },
+  { key: "options", label: "Options" },
+  { key: "commonMistakes", label: "Common mistakes" },
+] as const;
 
 /** The reasoning frames Life Mathis uses when a question is complex. */
 export const LIFE_FRAMEWORKS = [
