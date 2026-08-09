@@ -80,7 +80,7 @@ const EMPTY: Draft = {
   source: "",
   author: "",
   sourceType: "original",
-  licenseStatus: "cleared",
+  licenseStatus: "original_bq_sqwad",
   reference: "",
   status: "draft",
   active: true,
@@ -559,8 +559,8 @@ export function AdminLifeMatters() {
                         {versions.rows.map((row) => (
                           <li key={row.version} className="flex items-center justify-between gap-2">
                             <span className="text-xs text-muted-foreground">
-                              v{row.version} · {row.status} · {row.editedByEmail || row.editedBy} ·{" "}
-                              {new Date(row.editedAt).toLocaleString()}
+                              v{row.version} · {row.status} · {row.changedBy} ·{" "}
+                              {new Date(row.changedAt).toLocaleString()}
                             </span>
                             <Button
                               size="sm"
@@ -649,7 +649,7 @@ export function AdminLifeMatters() {
                   className="rounded-lg border border-border/60 bg-card/40 p-3 text-xs text-muted-foreground"
                 >
                   <span className="font-medium text-foreground">{row.rating.replace(/_/g, " ")}</span>{" "}
-                  · {row.email || row.uid} · {new Date(row.createdAt).toLocaleString()}
+                  · {row.email || "user"} · {new Date(row.createdAt).toLocaleString()}
                   {row.comment ? <span className="block">“{row.comment}”</span> : null}
                 </li>
               ))}
