@@ -1,5 +1,5 @@
 /**
- * Admin server functions for the Life Matters AI Knowledge Center.
+ * Admin server functions for the Life Mathis Knowledge Center.
  *
  * Every handler passes through `requirePermission("training.manage")`, the same
  * role-based gate used by the rest of the admin dashboard, and every mutation is
@@ -9,9 +9,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   CONFIDENCE_LEVELS,
+  CITATION_MODES,
   KNOWLEDGE_STATUSES,
   KNOWLEDGE_TYPES,
   LICENSE_STATUSES,
+  RESPONSE_DEPTHS,
   SOURCE_TYPES,
 } from "./lifematters-catalog";
 
@@ -53,17 +55,21 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
         idToken,
         status: z.enum([...KNOWLEDGE_STATUSES, "all"]).default("all"),
         category: z.string().trim().max(80).optional(),
+        type: z.enum(KNOWLEDGE_TYPES).optional(),
         search: z.string().trim().max(120).optional(),
+        sort: z.enum(["updated", "newest", "oldest", "priority", "used"]).default("updated"),
       })
       .parse(data),
   )
   .handler(async ({ data }) => {
     await gate(data.idToken);
     const engine = await import("./lifematters.server");
-    const [items, stats, config, categories, feedback] = await Promise.all([
+    const [rawItems, stats, config, categories, feedback, gaps, health, popular, configVersions] =
+      await Promise.all([
       engine.listKnowledge({
         status: data.status,
         ...(data.category ? { category: data.category } : {}),
+        ...(data.type ? { type: data.type } : {}),
         ...(data.search ? { search: data.search } : {}),
         limit: 200,
       }),
@@ -71,7 +77,17 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
       engine.getConfig(true),
       engine.allCategories(),
       engine.listFeedback(50),
+      engine.listKnowledgeGaps(40),
+      engine.indexHealth(),
+      engine.mostRetrieved(10),
+      engine.listConfigVersions(20),
     ]);
+    const items = [...rawItems].sort((a, b) => {
+      if (data.sort === "newest") return a.dateAdded < b.dateAdded ? 1 : -1;
+      if (data.sort === "oldest") return a.dateAdded > b.dateAdded ? 1 : -1;
+      if (data.sort === "priority") return b.priority - a.priority;
+      return a.dateUpdated < b.dateUpdated ? 1 : -1;
+    });
     type Subscriber = Awaited<
       ReturnType<typeof import("./solutions.server").listSubscriptions>
     >[number];
@@ -84,7 +100,18 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
     } catch {
       subscribers = [];
     }
-    return { items, stats, config, categories, feedback, subscribers };
+    return {
+      items,
+      stats,
+      config,
+      categories,
+      feedback,
+      subscribers,
+      gaps,
+      health,
+      popular,
+      configVersions,
+    };
   });
 
 /** Create or update one knowledge item (writes a new version every time). */
