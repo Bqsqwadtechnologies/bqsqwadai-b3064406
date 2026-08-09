@@ -273,7 +273,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "lifematters",
-    name: "Life Matters AI",
+    name: "Life Mathis",
     tagline:
       "Real-life decisions, relationships, purpose and difficult questions — thought through properly.",
     to: "/lifematters",
@@ -288,13 +288,13 @@ export const PRODUCTS: Product[] = [
         id: "deep",
         name: "Deep Life Analysis",
         blurb: "Consequences, values and long-term outcomes.",
-        minPlan: "Life Matters Plus",
+        minPlan: "Life Mathis Plus",
       },
       {
         id: "coaching",
         name: "Life coaching plans",
         blurb: "Goals, habits, study, career and finance plans.",
-        minPlan: "Life Matters Pro",
+        minPlan: "Life Mathis Pro",
       },
       {
         id: "library",

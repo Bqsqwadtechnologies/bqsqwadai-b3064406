@@ -1,5 +1,5 @@
 /**
- * Admin server functions for the Life Matters AI Knowledge Center.
+ * Admin server functions for the Life Mathis Knowledge Center.
  *
  * Every handler passes through `requirePermission("training.manage")`, the same
  * role-based gate used by the rest of the admin dashboard, and every mutation is
@@ -9,9 +9,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   CONFIDENCE_LEVELS,
+  CITATION_MODES,
   KNOWLEDGE_STATUSES,
   KNOWLEDGE_TYPES,
   LICENSE_STATUSES,
+  RESPONSE_DEPTHS,
   SOURCE_TYPES,
 } from "./lifematters-catalog";
 
@@ -53,17 +55,21 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
         idToken,
         status: z.enum([...KNOWLEDGE_STATUSES, "all"]).default("all"),
         category: z.string().trim().max(80).optional(),
+        type: z.enum(KNOWLEDGE_TYPES).optional(),
         search: z.string().trim().max(120).optional(),
+        sort: z.enum(["updated", "newest", "oldest", "priority", "used"]).default("updated"),
       })
       .parse(data),
   )
   .handler(async ({ data }) => {
     await gate(data.idToken);
     const engine = await import("./lifematters.server");
-    const [items, stats, config, categories, feedback] = await Promise.all([
+    const [rawItems, stats, config, categories, feedback, gaps, health, popular, configVersions] =
+      await Promise.all([
       engine.listKnowledge({
         status: data.status,
         ...(data.category ? { category: data.category } : {}),
+        ...(data.type ? { type: data.type } : {}),
         ...(data.search ? { search: data.search } : {}),
         limit: 200,
       }),
@@ -71,7 +77,17 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
       engine.getConfig(true),
       engine.allCategories(),
       engine.listFeedback(50),
+      engine.listKnowledgeGaps(40),
+      engine.indexHealth(),
+      engine.mostRetrieved(10),
+      engine.listConfigVersions(20),
     ]);
+    const items = [...rawItems].sort((a, b) => {
+      if (data.sort === "newest") return a.dateAdded < b.dateAdded ? 1 : -1;
+      if (data.sort === "oldest") return a.dateAdded > b.dateAdded ? 1 : -1;
+      if (data.sort === "priority") return b.priority - a.priority;
+      return a.dateUpdated < b.dateUpdated ? 1 : -1;
+    });
     type Subscriber = Awaited<
       ReturnType<typeof import("./solutions.server").listSubscriptions>
     >[number];
@@ -84,7 +100,18 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
     } catch {
       subscribers = [];
     }
-    return { items, stats, config, categories, feedback, subscribers };
+    return {
+      items,
+      stats,
+      config,
+      categories,
+      feedback,
+      subscribers,
+      gaps,
+      health,
+      popular,
+      configVersions,
+    };
   });
 
 /** Create or update one knowledge item (writes a new version every time). */
@@ -227,7 +254,7 @@ export const adminImportLifeMattersKnowledge = createServerFn({ method: "POST" }
     return result;
   });
 
-/** Life Matters system instructions, categories and master switch. */
+/** Life Mathis system instructions, categories, behaviour and master switch. */
 export const adminSaveLifeMattersConfig = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
@@ -236,18 +263,26 @@ export const adminSaveLifeMattersConfig = createServerFn({ method: "POST" })
         systemInstructions: z.string().trim().max(8_000).optional(),
         extraCategories: z.array(z.string().trim().max(60)).max(60).optional(),
         enabled: z.boolean().optional(),
+        tone: z.string().trim().max(600).optional(),
+        responseDepth: z.enum(RESPONSE_DEPTHS).optional(),
+        teachingStyle: z.string().trim().max(600).optional(),
+        preferredFrameworks: z.string().trim().max(600).optional(),
+        lifePhilosophy: z.string().trim().max(1_000).optional(),
+        citationMode: z.enum(CITATION_MODES).optional(),
+        knowledgePriorities: z.array(z.string().trim().max(60)).max(20).optional(),
       })
       .parse(data),
   )
   .handler(async ({ data }) => {
     const { identity, access } = await gate(data.idToken);
     const engine = await import("./lifematters.server");
-    const saved = await engine.saveConfig({
-      ...(data.systemInstructions !== undefined
-        ? { systemInstructions: data.systemInstructions }
-        : {}),
-      ...(data.extraCategories !== undefined ? { extraCategories: data.extraCategories } : {}),
-      ...(data.enabled !== undefined ? { enabled: data.enabled } : {}),
+    const { idToken: _token, ...patch } = data;
+    const next = Object.fromEntries(
+      Object.entries(patch).filter(([, value]) => value !== undefined),
+    );
+    const saved = await engine.saveConfig(next, {
+      uid: identity.uid,
+      email: identity.email,
     });
     await access.auditLog({
       actorUid: identity.uid,
@@ -255,7 +290,90 @@ export const adminSaveLifeMattersConfig = createServerFn({ method: "POST" })
       role: identity.role,
       action: "lifematters.config.save",
       target: "config/lifeMatters",
-      summary: `Life Matters settings updated (enabled=${saved.enabled})`,
+      summary: `Life Mathis settings updated to v${saved.version} (enabled=${saved.enabled})`,
     });
     return saved;
+  });
+
+/** Roll the behaviour settings back to an earlier version. */
+export const adminRestoreLifeMattersConfig = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken, version: z.number().int().min(1) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { identity, access } = await gate(data.idToken);
+    const engine = await import("./lifematters.server");
+    const saved = await engine.restoreConfigVersion(data.version, {
+      uid: identity.uid,
+      email: identity.email,
+    });
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "lifematters.config.restore",
+      target: `v${data.version}`,
+      summary: `Restored Life Mathis settings v${data.version} as v${saved.version}`,
+    });
+    return saved;
+  });
+
+/** Rebuild the retrieval index and embed anything published but not yet embedded. */
+export const adminReindexLifeMatters = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken }).parse(data))
+  .handler(async ({ data }) => {
+    const { identity, access } = await gate(data.idToken);
+    const engine = await import("./lifematters.server");
+    const result = await engine.reindexEmbeddings(40);
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "lifematters.index.rebuild",
+      target: "lifeMattersKnowledge",
+      summary: `Rebuilt index — embedded ${result.embedded}, ${result.remaining} still pending`,
+    });
+    return result;
+  });
+
+/** Export the library as JSON for backup or offline review. */
+export const adminExportLifeMattersKnowledge = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken, status: z.enum([...KNOWLEDGE_STATUSES, "all"]).default("all") })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { identity, access } = await gate(data.idToken);
+    const engine = await import("./lifematters.server");
+    const result = await engine.exportKnowledge(data.status);
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "lifematters.knowledge.export",
+      target: data.status,
+      summary: `Exported ${result.count} knowledge item(s)`,
+    });
+    return result;
+  });
+
+/** Dismiss a knowledge-gap signal once the admin has written the knowledge. */
+export const adminClearLifeMattersGap = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken, id: z.string().trim().min(1).max(160) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { identity, access } = await gate(data.idToken);
+    const engine = await import("./lifematters.server");
+    await engine.clearKnowledgeGap(data.id);
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "lifematters.gap.clear",
+      target: data.id,
+      summary: `Cleared knowledge gap ${data.id}`,
+    });
+    return { cleared: true as const };
   });

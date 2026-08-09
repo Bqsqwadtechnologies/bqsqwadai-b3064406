@@ -1,13 +1,14 @@
 /**
- * Life Matters AI — Knowledge Center (admin only).
+ * Life Mathis — Knowledge Center (admin only).
  *
- * Administrators curate the wisdom library that grounds every Life Matters
+ * Administrators curate the wisdom library that grounds every Life Mathis
  * answer: books, life lessons, case studies, frameworks and cultural wisdom,
  * each with a source, licence status, confidence level and editorial status.
- * Only PUBLISHED items are ever retrieved by the AI.
+ * Only PUBLISHED items are ever retrieved by the AI, and every control here
+ * performs a real database operation.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Compass, Loader2, ShieldAlert, Trash2 } from "lucide-react";
+import { Compass, Download, Loader2, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -15,9 +16,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
+  adminClearLifeMattersGap,
   adminDeleteLifeMattersKnowledge,
+  adminExportLifeMattersKnowledge,
   adminImportLifeMattersKnowledge,
   adminLifeMattersOverview,
+  adminReindexLifeMatters,
+  adminRestoreLifeMattersConfig,
   adminRestoreLifeMattersVersion,
   adminLifeMattersVersions,
   adminSaveLifeMattersConfig,
@@ -25,22 +30,28 @@ import {
   adminSetLifeMattersStatus,
 } from "@/lib/admin-lifematters.functions";
 import {
+  CITATION_MODES,
   CONFIDENCE_LEVELS,
   KNOWLEDGE_STATUSES,
   KNOWLEDGE_TYPES,
   KNOWLEDGE_TYPE_LABEL,
   LICENSE_STATUSES,
   LIFE_CATEGORIES,
+  RESPONSE_DEPTHS,
   SOURCE_TYPES,
+  type CitationMode,
   type ConfidenceLevel,
   type KnowledgeStatus,
   type KnowledgeType,
   type LicenseStatus,
+  type ResponseDepth,
   type SourceType,
 } from "@/lib/lifematters-catalog";
 
 type Data = Awaited<ReturnType<typeof adminLifeMattersOverview>>;
 type Versions = Awaited<ReturnType<typeof adminLifeMattersVersions>>;
+type Item = Data["items"][number];
+type Sort = "updated" | "newest" | "oldest" | "priority" | "used";
 
 async function token() {
   const current = getFirebaseAuth().currentUser;
@@ -97,30 +108,65 @@ export function AdminLifeMatters() {
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<KnowledgeStatus | "all">("all");
+  const [typeFilter, setTypeFilter] = useState<KnowledgeType | "">("");
+  const [sort, setSort] = useState<Sort>("updated");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [enabled, setEnabled] = useState(true);
+  const [behaviour, setBehaviour] = useState({
+    tone: "",
+    responseDepth: "balanced" as ResponseDepth,
+    teachingStyle: "",
+    preferredFrameworks: "",
+    lifePhilosophy: "",
+    citationMode: "when_used" as CitationMode,
+    knowledgePriorities: "",
+  });
+  const [newCategory, setNewCategory] = useState("");
+  const [preview, setPreview] = useState<Item | null>(null);
+  const [busy, setBusy] = useState(false);
   const [importText, setImportText] = useState("");
   const [importName, setImportName] = useState("");
   const [importFormat, setImportFormat] = useState<"txt" | "csv" | "json">("txt");
   const [versions, setVersions] = useState<{ id: string; rows: Versions } | null>(null);
 
-  const load = async (options?: { status?: KnowledgeStatus | "all"; search?: string }) => {
+  const load = async (options?: {
+    status?: KnowledgeStatus | "all";
+    search?: string;
+    type?: KnowledgeType | "";
+    sort?: Sort;
+    category?: string;
+  }) => {
     setLoading(true);
     try {
       const idToken = await token();
+      const type = options?.type ?? typeFilter;
+      const category = options?.category ?? categoryFilter;
       const result = await adminLifeMattersOverview({
         data: {
           idToken,
           status: options?.status ?? statusFilter,
+          sort: options?.sort ?? sort,
+          ...(type ? { type } : {}),
+          ...(category ? { category } : {}),
           ...((options?.search ?? search) ? { search: options?.search ?? search } : {}),
         },
       });
       setData(result);
       setInstructions(result.config.systemInstructions ?? "");
       setEnabled(result.config.enabled);
+      setBehaviour({
+        tone: result.config.tone ?? "",
+        responseDepth: (result.config.responseDepth ?? "balanced") as ResponseDepth,
+        teachingStyle: result.config.teachingStyle ?? "",
+        preferredFrameworks: result.config.preferredFrameworks ?? "",
+        lifePhilosophy: result.config.lifePhilosophy ?? "",
+        citationMode: (result.config.citationMode ?? "when_used") as CitationMode,
+        knowledgePriorities: (result.config.knowledgePriorities ?? []).join(", "),
+      });
       setDenied(null);
     } catch (error) {
       setDenied(error instanceof Error ? error.message : "Access denied");
@@ -233,14 +279,146 @@ export function AdminLifeMatters() {
   const saveConfig = async () => {
     try {
       await adminSaveLifeMattersConfig({
-        data: { idToken: await token(), systemInstructions: instructions, enabled },
+        data: {
+          idToken: await token(),
+          systemInstructions: instructions,
+          enabled,
+          tone: behaviour.tone,
+          responseDepth: behaviour.responseDepth,
+          teachingStyle: behaviour.teachingStyle,
+          preferredFrameworks: behaviour.preferredFrameworks,
+          lifePhilosophy: behaviour.lifePhilosophy,
+          citationMode: behaviour.citationMode,
+          knowledgePriorities: behaviour.knowledgePriorities
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean)
+            .slice(0, 20),
+        },
       });
-      toast.success("Life Matters settings saved — live immediately.");
+      toast.success("Life Mathis behaviour saved — live immediately.");
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save settings.");
     }
   };
+
+  const addCategory = async () => {
+    const name = newCategory.trim();
+    if (name.length < 2) {
+      toast.error("Give the category a name.");
+      return;
+    }
+    const existing = data?.config.extraCategories ?? [];
+    if ([...(data?.categories ?? []), ...existing].includes(name)) {
+      toast.error("That category already exists.");
+      return;
+    }
+    try {
+      await adminSaveLifeMattersConfig({
+        data: { idToken: await token(), extraCategories: [...existing, name] },
+      });
+      setNewCategory("");
+      toast.success(`Category "${name}" added.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add that category.");
+    }
+  };
+
+  const removeCategory = async (name: string) => {
+    try {
+      await adminSaveLifeMattersConfig({
+        data: {
+          idToken: await token(),
+          extraCategories: (data?.config.extraCategories ?? []).filter((c) => c !== name),
+        },
+      });
+      toast.success(`Category "${name}" removed.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove that category.");
+    }
+  };
+
+  const restoreConfig = async (version: number) => {
+    try {
+      await adminRestoreLifeMattersConfig({ data: { idToken: await token(), version } });
+      toast.success(`Behaviour settings v${version} restored.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not restore those settings.");
+    }
+  };
+
+  const reindex = async () => {
+    setBusy(true);
+    try {
+      const result = await adminReindexLifeMatters({ data: { idToken: await token() } });
+      toast.success(
+        result.remaining > 0
+          ? `Indexed ${result.embedded} entries — ${result.remaining} still pending, run again.`
+          : `Index rebuilt — ${result.health.published} published entries live.`,
+      );
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not rebuild the index.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportLibrary = async () => {
+    setBusy(true);
+    try {
+      const result = await adminExportLifeMattersKnowledge({
+        data: { idToken: await token(), status: statusFilter },
+      });
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `life-mathis-knowledge-${statusFilter}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${result.count} entries.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Export failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearGap = async (id: string) => {
+    try {
+      await adminClearLifeMattersGap({ data: { idToken: await token(), id } });
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not clear that gap.");
+    }
+  };
+
+  const editItem = (item: Item) =>
+    setDraft({
+      id: item.id,
+      title: item.title,
+      category: item.category,
+      subcategory: item.subcategory ?? "",
+      type: item.type as KnowledgeType,
+      content: item.content,
+      summary: item.summary ?? "",
+      tags: (item.tags ?? []).join(", "),
+      source: item.source ?? "",
+      author: item.author ?? "",
+      sourceType: item.sourceType as SourceType,
+      licenseStatus: item.licenseStatus as LicenseStatus,
+      reference: item.reference ?? "",
+      status: item.status as KnowledgeStatus,
+      active: item.active,
+      priority: item.priority,
+      confidence: item.confidence as ConfidenceLevel,
+      relatedTopics: (item.relatedTopics ?? []).join(", "),
+    });
 
   const runImport = async () => {
     if (importText.trim().length < 20) {
@@ -266,7 +444,7 @@ export function AdminLifeMatters() {
 
   if (denied) {
     return (
-      <Section title="Life Matters AI — Knowledge Center">
+      <Section title="Life Mathis — Knowledge Center">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <ShieldAlert className="size-4 text-amber-400" /> {denied}
         </p>
@@ -276,8 +454,8 @@ export function AdminLifeMatters() {
 
   return (
     <Section
-      title="Life Matters AI — Knowledge Center"
-      description="Curate the wisdom library that grounds every Life Matters answer. Only published entries are used by the AI."
+      title="Life Mathis — Knowledge Center"
+      description="Curate the wisdom library that grounds every Life Mathis answer. Only published, active entries are retrieved by the AI — drafts never influence a user answer."
     >
       {loading && !data ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -285,11 +463,13 @@ export function AdminLifeMatters() {
         </p>
       ) : (
         <div className="space-y-8">
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
-              { label: "Entries", value: data?.stats.total ?? 0 },
+              { label: "Knowledge items", value: data?.stats.total ?? 0 },
               { label: "Published", value: data?.stats.byStatus["published"] ?? 0 },
-              { label: "Awaiting review", value: data?.stats.byStatus["review"] ?? 0 },
+              { label: "Drafts", value: data?.stats.byStatus["draft"] ?? 0 },
+              { label: "Under review", value: data?.stats.byStatus["review"] ?? 0 },
+              { label: "Archived", value: data?.stats.byStatus["archived"] ?? 0 },
               { label: "Subscribers", value: data?.subscribers.length ?? 0 },
             ].map((card) => (
               <div key={card.label} className="rounded-xl border border-border/60 bg-card/60 p-4">
@@ -297,6 +477,58 @@ export function AdminLifeMatters() {
                 <p className="mt-1 text-2xl font-semibold">{card.value}</p>
               </div>
             ))}
+          </div>
+
+          {/* Real index health */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/40 p-4 text-xs">
+            <div className="space-y-1">
+              <p className="flex items-center gap-2 font-medium text-foreground">
+                Knowledge index:
+                <span
+                  className={
+                    data?.health.status === "healthy"
+                      ? "text-emerald-400"
+                      : data?.health.status === "indexing"
+                        ? "text-amber-400"
+                        : "text-muted-foreground"
+                  }
+                >
+                  ● {(data?.health.status ?? "unknown").toUpperCase()}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                {data?.health.published ?? 0} live · {data?.health.embedded ?? 0} semantically
+                indexed ·{" "}
+                {data?.health.semantic ? "meaning-based retrieval on" : "keyword retrieval only"}
+              </p>
+              <p className="text-muted-foreground">
+                Last indexed:{" "}
+                {data?.health.lastIndexedAt
+                  ? new Date(data.health.lastIndexedAt).toLocaleString()
+                  : "never"}
+                {data?.stats.lastUpdated
+                  ? ` · last knowledge edit ${new Date(data.stats.lastUpdated).toLocaleString()}`
+                  : ""}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void reindex()}>
+                {busy ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-2 size-4" />
+                )}
+                Rebuild index
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void exportLibrary()}
+              >
+                <Download className="mr-2 size-4" /> Export
+              </Button>
+            </div>
           </div>
 
           {/* Editor */}
@@ -473,6 +705,51 @@ export function AdminLifeMatters() {
                 placeholder="Search titles, tags, content…"
                 className="max-w-xs"
               />
+              <select
+                className={`${select} max-w-48`}
+                value={typeFilter}
+                onChange={(e) => {
+                  const next = e.target.value as KnowledgeType | "";
+                  setTypeFilter(next);
+                  void load({ type: next });
+                }}
+              >
+                <option value="">All knowledge types</option>
+                {KNOWLEDGE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {KNOWLEDGE_TYPE_LABEL[type]}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={`${select} max-w-48`}
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  void load({ category: e.target.value });
+                }}
+              >
+                <option value="">All categories</option>
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={`${select} max-w-40`}
+                value={sort}
+                onChange={(e) => {
+                  const next = e.target.value as Sort;
+                  setSort(next);
+                  void load({ sort: next });
+                }}
+              >
+                <option value="updated">Recently updated</option>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="priority">Highest priority</option>
+              </select>
               <Button variant="outline" size="sm" onClick={() => void load()}>
                 Search
               </Button>
@@ -494,6 +771,33 @@ export function AdminLifeMatters() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1">
+                      {(item.status === "draft" || item.status === "review") && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void setStatus(item.id, "approved")}
+                        >
+                          Approve
+                        </Button>
+                      )}
+                      {item.status === "review" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "draft")}
+                        >
+                          Reject
+                        </Button>
+                      )}
+                      {item.status === "draft" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "review")}
+                        >
+                          Send to review
+                        </Button>
+                      )}
                       {item.status !== "published" && (
                         <Button size="sm" onClick={() => void setStatus(item.id, "published")}>
                           Publish
@@ -503,41 +807,40 @@ export function AdminLifeMatters() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => void setStatus(item.id, "archived")}
+                          onClick={() => void setStatus(item.id, "approved")}
                         >
                           Unpublish
                         </Button>
                       )}
+                      {item.status !== "archived" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "archived")}
+                        >
+                          Archive
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "approved")}
+                        >
+                          Restore
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" onClick={() => setPreview(item)}>
+                        Preview
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() =>
-                          setDraft({
-                            id: item.id,
-                            title: item.title,
-                            category: item.category,
-                            subcategory: item.subcategory ?? "",
-                            type: item.type as KnowledgeType,
-                            content: item.content,
-                            summary: item.summary ?? "",
-                            tags: (item.tags ?? []).join(", "),
-                            source: item.source ?? "",
-                            author: item.author ?? "",
-                            sourceType: item.sourceType as SourceType,
-                            licenseStatus: item.licenseStatus as LicenseStatus,
-                            reference: item.reference ?? "",
-                            status: item.status as KnowledgeStatus,
-                            active: item.active,
-                            priority: item.priority,
-                            confidence: item.confidence as ConfidenceLevel,
-                            relatedTopics: (item.relatedTopics ?? []).join(", "),
-                          })
-                        }
+                        onClick={() => editItem(item)}
                       >
                         Edit
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => void openVersions(item.id)}>
-                        Versions
+                        Version history
                       </Button>
                       <Button
                         size="sm"
@@ -619,13 +922,94 @@ export function AdminLifeMatters() {
 
           {/* Settings */}
           <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
-            <h3 className="text-sm font-semibold">Life Matters behaviour</h3>
+            <h3 className="text-sm font-semibold">Life Mathis behaviour</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Controls how every answer is written. Saved settings apply immediately and are
+              versioned, so you can roll back.
+            </p>
             <Textarea
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Extra system instructions for Life Matters AI (tone, boundaries, house style)…"
+              placeholder="Extra system instructions for Life Mathis (boundaries, house style)…"
               className="mt-3 min-h-32"
             />
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Tone of voice
+                <Input
+                  value={behaviour.tone}
+                  onChange={(e) => setBehaviour((b) => ({ ...b, tone: e.target.value }))}
+                  placeholder="Warm, calm, direct, never preachy"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Answer depth
+                <select
+                  className={select}
+                  value={behaviour.responseDepth}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, responseDepth: e.target.value as ResponseDepth }))
+                  }
+                >
+                  {RESPONSE_DEPTHS.map((depth) => (
+                    <option key={depth} value={depth}>
+                      {depth}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Teaching style
+                <Input
+                  value={behaviour.teachingStyle}
+                  onChange={(e) => setBehaviour((b) => ({ ...b, teachingStyle: e.target.value }))}
+                  placeholder="Socratic questions, stories, step-by-step plans"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Preferred frameworks
+                <Input
+                  value={behaviour.preferredFrameworks}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, preferredFrameworks: e.target.value }))
+                  }
+                  placeholder="Options / risks / trade-offs, then next steps"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Source citation
+                <select
+                  className={select}
+                  value={behaviour.citationMode}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, citationMode: e.target.value as CitationMode }))
+                  }
+                >
+                  <option value="always">Always name the source</option>
+                  <option value="when_used">Only when library knowledge is used</option>
+                  <option value="never">Never cite</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Priority categories (comma separated)
+                <Input
+                  value={behaviour.knowledgePriorities}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, knowledgePriorities: e.target.value }))
+                  }
+                  placeholder="BQ Sqwad Original Wisdom, Super Wisdom"
+                />
+              </label>
+            </div>
+            <label className="mt-3 block space-y-1 text-xs text-muted-foreground">
+              Life philosophy the AI should reason from
+              <Textarea
+                value={behaviour.lifePhilosophy}
+                onChange={(e) => setBehaviour((b) => ({ ...b, lifePhilosophy: e.target.value }))}
+                placeholder="Truth with compassion. People own their choices. No shame, no flattery."
+                className="min-h-20"
+              />
+            </label>
             <div className="mt-3 flex flex-wrap items-center gap-4">
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 <input
@@ -633,9 +1017,118 @@ export function AdminLifeMatters() {
                   checked={enabled}
                   onChange={(e) => setEnabled(e.target.checked)}
                 />
-                Life Matters AI is available to users
+                Life Mathis is available to users
               </label>
-              <Button onClick={() => void saveConfig()}>Save settings</Button>
+              <Button onClick={() => void saveConfig()}>Save behaviour</Button>
+              <span className="text-xs text-muted-foreground">
+                Current version: v{data?.config.version ?? 1}
+              </span>
+            </div>
+            {(data?.configVersions ?? []).length > 0 && (
+              <ul className="mt-4 space-y-1 border-t border-border/60 pt-3">
+                {(data?.configVersions ?? []).slice(0, 8).map((row) => (
+                  <li key={row.version} className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      v{row.version} · {row.changedBy} · {new Date(row.changedAt).toLocaleString()}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void restoreConfig(row.version)}
+                    >
+                      Roll back
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Categories */}
+          <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+            <h3 className="text-sm font-semibold">Knowledge categories</h3>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {categories.map((category) => {
+                const custom = (data?.config.extraCategories ?? []).includes(category);
+                return (
+                  <span
+                    key={category}
+                    className="flex items-center gap-1 rounded-full border border-border/60 px-2.5 py-1 text-[11px] text-muted-foreground"
+                  >
+                    {category} · {data?.stats.byCategory[category] ?? 0}
+                    {custom && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${category}`}
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => void removeCategory(category)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Input
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                placeholder="Add a category (e.g. Marriage Repair)"
+                className="max-w-xs"
+              />
+              <Button variant="outline" onClick={() => void addCategory()}>
+                Add category
+              </Button>
+            </div>
+          </div>
+
+          {/* Knowledge gaps + most used */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+              <h3 className="text-sm font-semibold">Knowledge gaps to write</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Questions where the library had weak coverage. Write knowledge for these to make
+                Life Mathis stronger.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {(data?.gaps ?? []).map((gap) => (
+                  <li
+                    key={gap.id}
+                    className="flex items-start justify-between gap-2 rounded-lg border border-border/60 bg-card/40 p-3 text-xs"
+                  >
+                    <span className="text-muted-foreground">
+                      <span className="block text-foreground">{gap.topic}</span>
+                      asked {gap.hits}× · {gap.coverage} coverage · last{" "}
+                      {new Date(gap.lastSeen).toLocaleString()}
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={() => void clearGap(gap.id)}>
+                      Done
+                    </Button>
+                  </li>
+                ))}
+                {(data?.gaps ?? []).length === 0 && (
+                  <li className="text-xs text-muted-foreground">
+                    No gaps detected — coverage is holding up.
+                  </li>
+                )}
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+              <h3 className="text-sm font-semibold">Most used knowledge</h3>
+              <ul className="mt-3 space-y-2">
+                {(data?.popular ?? []).map((row) => (
+                  <li key={row.id} className="text-xs text-muted-foreground">
+                    <span className="text-foreground">{row.title}</span> · {row.category} · used{" "}
+                    {row.uses}×
+                  </li>
+                ))}
+                {(data?.popular ?? []).length === 0 && (
+                  <li className="text-xs text-muted-foreground">
+                    Nothing retrieved yet — usage appears as users ask questions.
+                  </li>
+                )}
+              </ul>
             </div>
           </div>
 
@@ -660,6 +1153,37 @@ export function AdminLifeMatters() {
               )}
             </ul>
           </div>
+
+          {preview && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4"
+              role="dialog"
+              aria-label={`Preview ${preview.title}`}
+            >
+              <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl border border-border/60 bg-card p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold">{preview.title}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {preview.category} · {KNOWLEDGE_TYPE_LABEL[preview.type as KnowledgeType]} ·{" "}
+                      {preview.status}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => setPreview(null)}>
+                    Close
+                  </Button>
+                </div>
+                {preview.summary && (
+                  <p className="mt-3 text-sm text-muted-foreground">{preview.summary}</p>
+                )}
+                <p className="mt-3 whitespace-pre-wrap text-sm">{preview.content}</p>
+                <p className="mt-4 text-xs text-muted-foreground">
+                  Source: {preview.source || "—"} · {preview.licenseStatus} · confidence{" "}
+                  {preview.confidence}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </Section>

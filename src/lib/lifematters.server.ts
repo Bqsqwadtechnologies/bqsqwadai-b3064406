@@ -1,11 +1,13 @@
 /**
- * Life Matters AI — server-only knowledge, retrieval and reasoning engine.
+ * Life Mathis — server-only knowledge, retrieval and reasoning engine.
  *
  * Storage lives in the existing Firebase project (no second database):
  *   lifeMattersKnowledge/{id}          one knowledge item
  *   lifeMattersVersions/{id}__v{n}     immutable version history
  *   lifeMattersFeedback/{id}           user feedback on an answer
+ *   lifeMattersGaps/{topicKey}         knowledge-gap signals from real questions
  *   config/lifeMatters                 admin system instructions + categories
+ *   config/lifeMattersIndex            retrieval index health + last build
  *
  * Only `published` + `active` items ever reach a production answer, and only a
  * small ranked slice of them is injected into any single prompt so the library
@@ -24,37 +26,62 @@ import {
   LICENSE_STATUSES,
   LIFE_CATEGORIES,
   SOURCE_TYPES,
+  CITATION_MODES,
+  RESPONSE_DEPTHS,
+  type CitationMode,
   type ConfidenceLevel,
   type KnowledgeItem,
   type KnowledgeStatus,
   type KnowledgeType,
   type LicenseStatus,
+  type ResponseDepth,
   type SourceType,
 } from "@/lib/lifematters-catalog";
 
 const COLLECTION = "lifeMattersKnowledge";
 const VERSIONS = "lifeMattersVersions";
 const FEEDBACK = "lifeMattersFeedback";
+const GAPS = "lifeMattersGaps";
 const CONFIG_DOC = "config/lifeMatters";
+const INDEX_DOC = "config/lifeMattersIndex";
+const CONFIG_VERSIONS = "lifeMattersConfigVersions";
 
 /* -------------------------------------------------------------------------- */
 /* Settings                                                                    */
 /* -------------------------------------------------------------------------- */
 
 export type LifeMattersConfig = {
-  /** Extra admin instructions appended to the Life Matters system prompt. */
+  /** Extra admin instructions appended to the Life Mathis system prompt. */
   systemInstructions: string;
   /** Admin-added categories on top of the built-in list. */
   extraCategories: string[];
   /** Master switch for the product. */
   enabled: boolean;
+  /** Voice of the product. */
+  tone: string;
+  responseDepth: ResponseDepth;
+  teachingStyle: string;
+  preferredFrameworks: string;
+  lifePhilosophy: string;
+  citationMode: CitationMode;
+  knowledgePriorities: string[];
+  version?: number;
   updatedAt?: string;
+  updatedBy?: string;
 };
 
 const DEFAULT_CONFIG: LifeMattersConfig = {
   systemInstructions: "",
   extraCategories: [],
   enabled: true,
+  tone: "",
+  responseDepth: "balanced",
+  teachingStyle: "",
+  preferredFrameworks: "",
+  lifePhilosophy: "",
+  citationMode: "when_used",
+  knowledgePriorities: [],
+  version: 1,
 };
 
 let configCache: { value: LifeMattersConfig; at: number } | null = null;
@@ -74,7 +101,10 @@ export async function getConfig(force = false): Promise<LifeMattersConfig> {
   return value;
 }
 
-export async function saveConfig(next: Partial<LifeMattersConfig>): Promise<LifeMattersConfig> {
+export async function saveConfig(
+  next: Partial<LifeMattersConfig>,
+  actor?: { uid: string; email: string | null },
+): Promise<LifeMattersConfig> {
   const current = await getConfig(true);
   const value: LifeMattersConfig = {
     ...current,
@@ -83,11 +113,64 @@ export async function saveConfig(next: Partial<LifeMattersConfig>): Promise<Life
       .map((c) => c.trim())
       .filter(Boolean)
       .slice(0, 60),
+    responseDepth: oneOf<ResponseDepth>(
+      next.responseDepth ?? current.responseDepth,
+      RESPONSE_DEPTHS,
+      "balanced",
+    ),
+    citationMode: oneOf<CitationMode>(
+      next.citationMode ?? current.citationMode,
+      CITATION_MODES,
+      "when_used",
+    ),
+    knowledgePriorities: (next.knowledgePriorities ?? current.knowledgePriorities ?? [])
+      .map((c) => c.trim())
+      .filter(Boolean)
+      .slice(0, 20),
+    version: (current.version ?? 0) + 1,
     updatedAt: new Date().toISOString(),
+    updatedBy: actor?.email || actor?.uid || current.updatedBy || "",
   };
   await adminSetDoc(CONFIG_DOC, { json: JSON.stringify(value), updatedAt: new Date() });
+  await adminSetDoc(`${CONFIG_VERSIONS}/v${value.version}`, {
+    version: value.version ?? 1,
+    json: JSON.stringify(value),
+    changedBy: value.updatedBy ?? "",
+    changedAt: value.updatedAt ?? new Date().toISOString(),
+  });
   configCache = { value, at: Date.now() };
   return value;
+}
+
+/** Behaviour-config history so every instruction change is auditable. */
+export async function listConfigVersions(limit = 25) {
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: CONFIG_VERSIONS }], limit: 100 });
+    return rows
+      .map((r) => ({
+        version: Number(r.version) || 1,
+        changedBy: String(r.changedBy ?? ""),
+        changedAt: String(r.changedAt ?? ""),
+      }))
+      .sort((a, b) => b.version - a.version)
+      .slice(0, limit);
+  } catch (error) {
+    console.error("lifematters listConfigVersions failed", error);
+    return [];
+  }
+}
+
+export async function restoreConfigVersion(
+  version: number,
+  actor: { uid: string; email: string | null },
+): Promise<LifeMattersConfig> {
+  const snapshot = await adminGetDoc(`${CONFIG_VERSIONS}/v${version}`);
+  if (!snapshot?.json || typeof snapshot.json !== "string") {
+    throw new Error("That settings version no longer exists.");
+  }
+  const parsed = JSON.parse(snapshot.json) as Partial<LifeMattersConfig>;
+  const { version: _ignored, updatedAt: _at, updatedBy: _by, ...rest } = parsed;
+  return saveConfig(rest, actor);
 }
 
 export async function allCategories(): Promise<string[]> {
@@ -210,7 +293,19 @@ export async function upsertKnowledge(
     .toLowerCase()
     .slice(0, 20_000);
 
-  await adminSetDoc(`${COLLECTION}/${id}`, { ...item, searchText });
+  // Semantic index: a compact embedding of the meaning of the entry. Failures are
+  // non-fatal — retrieval then falls back to weighted keyword + concept matching.
+  const vec = await embedForIndex(
+    `${item.title}\n${item.category} ${item.subcategory}\n${item.tags.join(" ")} ${item.relatedTopics.join(" ")}\n${item.summary}\n${item.content.slice(0, 6_000)}`,
+  );
+
+  const previousUses = Number((existing as Row | null)?.uses) || 0;
+  await adminSetDoc(`${COLLECTION}/${id}`, {
+    ...item,
+    searchText,
+    uses: previousUses,
+    ...(vec ? { vec, vecAt: now } : {}),
+  });
   await adminSetDoc(`${VERSIONS}/${id}__v${item.version}`, {
     itemId: id,
     version: item.version,
@@ -222,6 +317,7 @@ export async function upsertKnowledge(
     changedAt: now,
   });
   knowledgeCache = null;
+  await refreshIndex();
   return item;
 }
 
@@ -239,6 +335,7 @@ export async function setKnowledgeStatus(
 export async function deleteKnowledge(id: string): Promise<void> {
   await adminDeleteDoc(`${COLLECTION}/${id}`);
   knowledgeCache = null;
+  await refreshIndex();
 }
 
 export async function listKnowledge(options: {
@@ -436,7 +533,119 @@ function splitCsvLine(line: string): string[] {
 /* Retrieval                                                                   */
 /* -------------------------------------------------------------------------- */
 
-type IndexedItem = KnowledgeItem & { searchText: string };
+/* -------------------------------------------------------------------------- */
+/* Semantic embeddings + index health                                          */
+/* -------------------------------------------------------------------------- */
+
+const EMBED_DIMS = 256;
+
+/** Fold any embedding down to a fixed, cheap-to-store, normalised vector. */
+function fold(values: number[]): number[] {
+  const out = new Array<number>(EMBED_DIMS).fill(0);
+  values.forEach((value, i) => {
+    const slot = i % EMBED_DIMS;
+    out[slot] = (out[slot] ?? 0) + value;
+  });
+  const norm = Math.sqrt(out.reduce((sum, v) => sum + v * v, 0)) || 1;
+  return out.map((v) => Math.round((v / norm) * 10_000) / 10_000);
+}
+
+/** Embedding via the Lovable AI gateway. Returns null when unavailable. */
+async function embedForIndex(text: string): Promise<number[] | null> {
+  const key = process.env["LOVABLE_API_KEY"];
+  const input = text.trim().slice(0, 8_000);
+  if (!key || input.length < 10) return null;
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/embeddings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
+      body: JSON.stringify({ model: "google/gemini-embedding-2", input }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
+    const embedding = json.data?.[0]?.embedding;
+    return Array.isArray(embedding) && embedding.length > 0 ? fold(embedding) : null;
+  } catch (error) {
+    console.error("lifematters embedForIndex failed", error);
+    return null;
+  }
+}
+
+function cosine(a: number[], b: number[]): number {
+  let dot = 0;
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i += 1) dot += (a[i] ?? 0) * (b[i] ?? 0);
+  return dot; // both vectors are already normalised
+}
+
+export type IndexHealth = {
+  status: "healthy" | "indexing" | "empty" | "degraded";
+  published: number;
+  embedded: number;
+  semantic: boolean;
+  lastIndexedAt: string;
+};
+
+/**
+ * Rebuild the retrieval index from the database and record its real health.
+ * Called after every publish/edit/delete so newly published knowledge becomes
+ * retrievable without redeploying the application.
+ */
+export async function refreshIndex(): Promise<IndexHealth> {
+  await adminSetDoc(INDEX_DOC, { status: "indexing", startedAt: new Date().toISOString() });
+  knowledgeCache = null;
+  const items = await publishedIndex();
+  const embedded = items.filter((item) => item.vec.length > 0).length;
+  const health: IndexHealth = {
+    status: items.length === 0 ? "empty" : "healthy",
+    published: items.length,
+    embedded,
+    semantic: embedded > 0,
+    lastIndexedAt: new Date().toISOString(),
+  };
+  await adminSetDoc(INDEX_DOC, { ...health, startedAt: "" });
+  return health;
+}
+
+export async function indexHealth(): Promise<IndexHealth> {
+  try {
+    const doc = await adminGetDoc(INDEX_DOC);
+    if (doc && typeof doc.status === "string" && doc.status !== "indexing") {
+      return {
+        status: doc.status as IndexHealth["status"],
+        published: Number(doc.published) || 0,
+        embedded: Number(doc.embedded) || 0,
+        semantic: doc.semantic === true,
+        lastIndexedAt: String(doc.lastIndexedAt ?? ""),
+      };
+    }
+  } catch (error) {
+    console.error("lifematters indexHealth failed", error);
+  }
+  return refreshIndex();
+}
+
+/** Re-embed every published entry that has no semantic vector yet. */
+export async function reindexEmbeddings(
+  limit = 40,
+): Promise<{ embedded: number; remaining: number; health: IndexHealth }> {
+  const items = await publishedIndex();
+  const missing = items.filter((item) => item.vec.length === 0);
+  let embedded = 0;
+  for (const item of missing.slice(0, limit)) {
+    const vec = await embedForIndex(
+      `${item.title}\n${item.category}\n${item.tags.join(" ")}\n${item.summary}\n${item.content.slice(0, 6_000)}`,
+    );
+    if (!vec) continue;
+    await adminSetDoc(`${COLLECTION}/${item.id}`, { vec, vecAt: new Date().toISOString() });
+    embedded += 1;
+  }
+  knowledgeCache = null;
+  const health = await refreshIndex();
+  return { embedded, remaining: Math.max(0, missing.length - embedded), health };
+}
+
+type IndexedItem = KnowledgeItem & { searchText: string; vec: number[]; uses: number };
 
 let knowledgeCache: { items: IndexedItem[]; at: number } | null = null;
 const RETRIEVAL_TTL = 60_000;
@@ -462,7 +671,12 @@ async function publishedIndex(): Promise<IndexedItem[]> {
     return knowledgeCache?.items ?? [];
   }
   const items = rows
-    .map((row) => ({ ...toItem(row), searchText: str(row.searchText).toLowerCase() }))
+    .map((row) => ({
+      ...toItem(row),
+      searchText: str(row.searchText).toLowerCase(),
+      vec: Array.isArray(row.vec) ? (row.vec as unknown[]).map((v) => Number(v) || 0) : [],
+      uses: Number(row.uses) || 0,
+    }))
     .filter((item) => item.active);
   knowledgeCache = { items, at: Date.now() };
   return items;
@@ -499,7 +713,60 @@ export type RetrievedKnowledge = {
 const CONFIDENCE_WEIGHT: Record<ConfidenceLevel, number> = { high: 1.25, medium: 1, low: 0.7 };
 
 /**
- * Keyword + field-weighted ranking over the published library. Only the top
+ * Concept lexicon: maps the words people actually use to the concepts knowledge
+ * is tagged with, so "I wasted years of my life" reaches entries about regret,
+ * time, purpose and starting again even without matching words.
+ */
+const CONCEPTS: Record<string, string[]> = {
+  wasted: ["regret", "time", "purpose", "starting again", "failure", "self-forgiveness"],
+  regret: ["regret", "time", "self-forgiveness", "personal growth"],
+  years: ["time", "life transitions", "mortality", "purpose"],
+  lost: ["purpose", "identity", "direction", "meaning"],
+  empty: ["meaning", "purpose", "loneliness", "depression"],
+  betrayed: ["trust", "betrayal", "forgiveness", "friendship", "boundaries"],
+  cheated: ["trust", "betrayal", "love", "forgiveness"],
+  lonely: ["loneliness", "friendship", "belonging", "connection"],
+  afraid: ["fear", "courage", "risk", "uncertainty"],
+  scared: ["fear", "courage", "risk"],
+  quit: ["career", "decision making", "risk", "courage", "transitions"],
+  job: ["career", "work", "money", "purpose"],
+  money: ["finance", "money decisions", "security", "ambition"],
+  failed: ["failure", "resilience", "recovery", "self-forgiveness"],
+  failure: ["failure", "resilience", "recovery", "growth"],
+  exam: ["education", "failure", "purpose", "discipline"],
+  school: ["education", "discipline", "purpose"],
+  lazy: ["discipline", "habits", "motivation", "procrastination"],
+  procrastinate: ["discipline", "habits", "focus"],
+  angry: ["conflict", "communication", "forgiveness", "self-control"],
+  divorce: ["marriage", "love", "family", "conflict", "grief"],
+  marriage: ["marriage", "love", "commitment", "communication"],
+  parents: ["family", "respect", "boundaries", "communication"],
+  died: ["grief", "loss", "mortality", "hope"],
+  death: ["mortality", "grief", "meaning", "spirituality"],
+  god: ["spirituality", "faith", "meaning", "belief"],
+  purpose: ["purpose", "meaning", "calling", "identity"],
+  decision: ["decision making", "trade-offs", "risk", "values"],
+  trust: ["trust", "betrayal", "honesty", "relationships"],
+  friend: ["friendship", "trust", "loyalty", "boundaries"],
+  confidence: ["confidence", "self-worth", "courage", "identity"],
+  leader: ["leadership", "responsibility", "character", "influence"],
+  business: ["business", "risk", "strategy", "money"],
+  stuck: ["life transitions", "direction", "discipline", "purpose"],
+  hopeless: ["hope", "resilience", "meaning", "support"],
+  forgive: ["forgiveness", "justice", "healing", "trust"],
+};
+
+function expandConcepts(words: string[]): string[] {
+  const out = new Set<string>();
+  for (const word of words) {
+    for (const concept of CONCEPTS[word] ?? []) out.add(concept.toLowerCase());
+  }
+  return [...out].slice(0, 30);
+}
+
+/**
+ * Hybrid retrieval: semantic vector similarity (when the entry is embedded)
+ * combined with field-weighted keyword and concept matching. Only the top
  * matches are ever sent to the model, so the prompt stays small no matter how
  * large the library grows.
  */
@@ -508,6 +775,8 @@ export async function retrieveKnowledge(question: string, limit = 6): Promise<Re
   if (words.length === 0) return [];
   const items = await publishedIndex();
   if (items.length === 0) return [];
+  const concepts = expandConcepts(words);
+  const queryVec = items.some((item) => item.vec.length > 0) ? await embedForIndex(question) : null;
 
   const scored = items.map((item) => {
     const title = item.title.toLowerCase();
@@ -523,16 +792,34 @@ export async function retrieveKnowledge(question: string, limit = 6): Promise<Re
       const occurrences = body.split(word).length - 1;
       if (occurrences > 0) score += Math.min(6, occurrences);
     }
+    for (const concept of concepts) {
+      if (tags.includes(concept)) score += 3.5;
+      if (topics.includes(concept)) score += 2.5;
+      if (title.includes(concept)) score += 2.5;
+      else if (body.includes(concept)) score += 1;
+    }
+    if (queryVec && item.vec.length > 0) {
+      // Meaning-level similarity dominates when it is strong.
+      score += Math.max(0, cosine(queryVec, item.vec)) * 24;
+    }
     score *= CONFIDENCE_WEIGHT[item.confidence];
     score += item.priority / 100;
     return { item, score };
   });
 
-  return scored
+  const top = scored
     .filter((row) => row.score > 3)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(({ item, score }) => ({
+    .slice(0, limit);
+
+  // Real retrieval analytics: which entries actually ground answers.
+  void Promise.all(
+    top.map(({ item }) =>
+      adminSetDoc(`${COLLECTION}/${item.id}`, { uses: item.uses + 1 }).catch(() => undefined),
+    ),
+  );
+
+  return top.map(({ item, score }) => ({
       id: item.id,
       title: item.title,
       category: item.category,
@@ -547,11 +834,74 @@ export async function retrieveKnowledge(question: string, limit = 6): Promise<Re
 }
 
 /* -------------------------------------------------------------------------- */
+/* Knowledge gap signals                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * When a real question finds weak coverage we record a privacy-conscious topic
+ * signal (topic words only, never the message, never the user) so the admin can
+ * see what knowledge Life Mathis needs next.
+ */
+export async function recordKnowledgeGap(
+  question: string,
+  coverage: "none" | "low" | "medium",
+): Promise<void> {
+  const words = tokens(question).slice(0, 6);
+  if (words.length === 0) return;
+  const topic = words.join(" ");
+  const key = topic.replace(/[^a-z0-9]+/g, "_").slice(0, 120) || "unknown";
+  try {
+    const existing = await adminGetDoc(`${GAPS}/${key}`);
+    await adminSetDoc(`${GAPS}/${key}`, {
+      topic,
+      coverage,
+      hits: (Number(existing?.hits) || 0) + 1,
+      lastSeen: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("lifematters recordKnowledgeGap failed", error);
+  }
+}
+
+export async function listKnowledgeGaps(limit = 40) {
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: GAPS }], limit: 200 });
+    return rows
+      .map((r) => ({
+        id: String(r.id ?? ""),
+        topic: String(r.topic ?? ""),
+        coverage: String(r.coverage ?? "low"),
+        hits: Number(r.hits) || 0,
+        lastSeen: String(r.lastSeen ?? ""),
+      }))
+      .sort((a, b) => b.hits - a.hits)
+      .slice(0, limit);
+  } catch (error) {
+    console.error("lifematters listKnowledgeGaps failed", error);
+    return [];
+  }
+}
+
+export async function clearKnowledgeGap(id: string): Promise<void> {
+  await adminDeleteDoc(`${GAPS}/${id}`);
+}
+
+/** Most-retrieved published entries — real counters, not estimates. */
+export async function mostRetrieved(limit = 10) {
+  const items = await publishedIndex();
+  return items
+    .filter((item) => item.uses > 0)
+    .sort((a, b) => b.uses - a.uses)
+    .slice(0, limit)
+    .map((item) => ({ id: item.id, title: item.title, category: item.category, uses: item.uses }));
+}
+
+/* -------------------------------------------------------------------------- */
 /* Prompting                                                                   */
 /* -------------------------------------------------------------------------- */
 
 export const LIFE_MATTERS_PROMPT = [
-  "You are acting as BQ Sqwad Life Matters AI — a thoughtful guide for real life: decisions,",
+  "You are acting as BQ Sqwad Life Mathis — a thoughtful guide for real life: decisions,",
   "relationships, family, friendship, love, communication, conflict, career, education, money",
   "decisions, leadership, discipline, confidence, failure, success, purpose, ethics, philosophy and",
   "spiritual questions.",
@@ -588,7 +938,7 @@ const DEEP_PROMPT = [
 ].join(" ");
 
 /**
- * Full Life Matters system fragment for one question: admin instructions, the
+ * Full Life Mathis system fragment for one question: admin instructions, the
  * reasoning contract, and only the retrieved knowledge that is relevant.
  */
 export async function lifeMattersSystemPrompt(
@@ -597,9 +947,30 @@ export async function lifeMattersSystemPrompt(
 ): Promise<{ prompt: string; sources: RetrievedKnowledge[] }> {
   const [config, sources] = await Promise.all([getConfig(), retrieveKnowledge(question, 6)]);
   const parts = [LIFE_MATTERS_PROMPT];
-  if (options.deep) parts.push(DEEP_PROMPT);
+  if (options.deep || config.responseDepth === "deep") parts.push(DEEP_PROMPT);
+  if (config.responseDepth === "concise") {
+    parts.push(
+      "Answer style: keep answers tight and practical. Use short paragraphs, lead with the answer, and only expand when the person asks for more.",
+    );
+  }
+  const behaviour: string[] = [];
+  if (config.tone.trim()) behaviour.push(`Tone: ${config.tone.trim()}`);
+  if (config.teachingStyle.trim()) behaviour.push(`Teaching style: ${config.teachingStyle.trim()}`);
+  if (config.preferredFrameworks.trim())
+    behaviour.push(`Preferred frameworks: ${config.preferredFrameworks.trim()}`);
+  if (config.lifePhilosophy.trim())
+    behaviour.push(`Guiding life philosophy: ${config.lifePhilosophy.trim()}`);
+  if (config.knowledgePriorities.length)
+    behaviour.push(`Prioritise knowledge about: ${config.knowledgePriorities.join(", ")}`);
+  if (config.citationMode === "always")
+    behaviour.push("Always end by naming the BQ Sqwad knowledge entries you drew on.");
+  if (config.citationMode === "never")
+    behaviour.push("Do not list knowledge sources unless the person asks where the answer came from.");
+  if (behaviour.length) {
+    parts.push(`Administrator-configured behaviour (never overrides safety rules):\n${behaviour.map((b) => `- ${b}`).join("\n")}`);
+  }
   if (config.systemInstructions.trim()) {
-    parts.push(`Administrator instructions for Life Matters:\n${config.systemInstructions.trim()}`);
+    parts.push(`Administrator instructions for Life Mathis:\n${config.systemInstructions.trim()}`);
   }
   if (sources.length > 0) {
     const grounding = sources
@@ -610,9 +981,9 @@ export async function lifeMattersSystemPrompt(
       .join("\n\n");
     parts.push(
       [
-        "Retrieved BQ Sqwad Life Matters knowledge — use it as grounding where it genuinely fits the",
+        "Retrieved BQ Sqwad Life Mathis knowledge — use it as grounding where it genuinely fits the",
         "person's situation, reason over it rather than repeating it, and ignore anything irrelevant.",
-        "When you rely on it, close with a short 'Based on BQ Sqwad Life Matters knowledge' note listing",
+        "When you rely on it, close with a short 'Based on BQ Sqwad Life Mathis knowledge' note listing",
         "the titles you used.",
         "",
         grounding,
@@ -620,8 +991,13 @@ export async function lifeMattersSystemPrompt(
     );
   } else {
     parts.push(
-      "No stored Life Matters knowledge matched this question. Answer from careful reasoning and say so if the person asks what you are drawing on.",
+      "No stored Life Mathis knowledge matched this question. Answer from careful reasoning and say so if the person asks what you are drawing on.",
     );
+  }
+  // Coverage signal for the admin's knowledge-gap board (topic words only).
+  const coverage = sources.length === 0 ? "none" : sources.length <= 2 ? "low" : "medium";
+  if (coverage !== "medium" || (sources[0]?.score ?? 0) < 8) {
+    void recordKnowledgeGap(question, coverage);
   }
   return { prompt: `\n\n${parts.join("\n\n")}`, sources };
 }
@@ -675,9 +1051,19 @@ export async function knowledgeStats() {
   const items = await listKnowledge({ status: "all", limit: 500 });
   const byStatus: Record<string, number> = {};
   const byCategory: Record<string, number> = {};
+  const byType: Record<string, number> = {};
+  let lastUpdated = "";
   for (const item of items) {
     byStatus[item.status] = (byStatus[item.status] ?? 0) + 1;
     byCategory[item.category] = (byCategory[item.category] ?? 0) + 1;
+    byType[item.type] = (byType[item.type] ?? 0) + 1;
+    if (item.dateUpdated > lastUpdated) lastUpdated = item.dateUpdated;
   }
-  return { total: items.length, byStatus, byCategory };
+  return { total: items.length, byStatus, byCategory, byType, lastUpdated };
+}
+
+/** Full library export (JSON) for backup or review. */
+export async function exportKnowledge(status: KnowledgeStatus | "all" = "all") {
+  const items = await listKnowledge({ status, limit: 500 });
+  return { exportedAt: new Date().toISOString(), count: items.length, items };
 }

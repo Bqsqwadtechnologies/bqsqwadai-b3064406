@@ -160,7 +160,7 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
                 <Link to="/truthguard">TruthGuard AI</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/lifematters">Life Matters AI</Link>
+                <Link to="/lifematters">Life Mathis</Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>

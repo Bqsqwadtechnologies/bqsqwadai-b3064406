@@ -1,13 +1,18 @@
 /**
- * Life Matters AI — client-safe catalogue.
+ * Life Mathis — client-safe catalogue.
  *
  * Categories, knowledge types and workflow states are declared once here and
- * enforced server-side in `lifematters.server.ts`. Life Matters pricing lives
+ * enforced server-side in `lifematters.server.ts`. Life Mathis pricing lives
  * with the other specialist products in `solutions-catalog.ts`, so there is one
  * subscription engine and one credit/entitlement architecture.
  */
 
 export const LIFE_MATTERS_PRODUCT_ID = "lifematters" as const;
+
+/** Curated library shelves. Admins may add more at runtime (config). */
+export const SUPER_WISDOM_CATEGORY = "Super Wisdom" as const;
+export const SPIRITUAL_CATEGORY = "Spiritual & Mystical Wisdom" as const;
+export const BQ_ORIGINAL_CATEGORY = "BQ Sqwad Original Wisdom" as const;
 
 export const LIFE_CATEGORIES = [
   "Life",
@@ -31,7 +36,16 @@ export const LIFE_CATEGORIES = [
   "Spirituality",
   "Purpose",
   "Poetry & Reflection",
-  "BQ Sqwad Original Wisdom",
+  "Grief & Loss",
+  "Failure & Recovery",
+  "Success & Ambition",
+  "Courage & Fear",
+  "Trust & Betrayal",
+  "Identity & Self-knowledge",
+  "Life Transitions",
+  SUPER_WISDOM_CATEGORY,
+  SPIRITUAL_CATEGORY,
+  BQ_ORIGINAL_CATEGORY,
 ] as const;
 
 export type LifeCategory = (typeof LIFE_CATEGORIES)[number];
@@ -44,6 +58,8 @@ export const KNOWLEDGE_TYPES = [
   "decision_framework",
   "philosophy",
   "spiritual_teaching",
+  "traditional_wisdom",
+  "deep_wisdom",
   "relationship_advice",
   "career_advice",
   "business_lesson",
@@ -51,6 +67,18 @@ export const KNOWLEDGE_TYPES = [
   "leadership_lesson",
   "personal_development",
   "motivational_lesson",
+  "human_behavior",
+  "psychology",
+  "ethics",
+  "purpose_meaning",
+  "discipline",
+  "courage",
+  "resilience",
+  "love",
+  "family",
+  "friendship",
+  "failure",
+  "success",
   "story",
   "parable",
   "poem",
@@ -74,14 +102,28 @@ export const KNOWLEDGE_TYPE_LABEL: Record<KnowledgeType, string> = {
   case_study: "Case study",
   decision_framework: "Decision framework",
   philosophy: "Philosophy",
-  spiritual_teaching: "Spiritual teaching",
-  relationship_advice: "Relationship advice",
-  career_advice: "Career advice",
-  business_lesson: "Business lesson",
-  educational_lesson: "Educational lesson",
-  leadership_lesson: "Leadership lesson",
+  spiritual_teaching: "Spiritual wisdom",
+  traditional_wisdom: "Traditional wisdom",
+  deep_wisdom: "Deep wisdom",
+  relationship_advice: "Relationship wisdom",
+  career_advice: "Career wisdom",
+  business_lesson: "Business wisdom",
+  educational_lesson: "Education wisdom",
+  leadership_lesson: "Leadership wisdom",
   personal_development: "Personal development",
   motivational_lesson: "Motivational lesson",
+  human_behavior: "Human behaviour",
+  psychology: "Psychology",
+  ethics: "Ethics",
+  purpose_meaning: "Purpose & meaning",
+  discipline: "Discipline",
+  courage: "Courage",
+  resilience: "Resilience",
+  love: "Love",
+  family: "Family",
+  friendship: "Friendship",
+  failure: "Failure",
+  success: "Success",
   story: "Story",
   parable: "Parable",
   poem: "Poem",
@@ -151,7 +193,7 @@ export type KnowledgeItem = {
   dateUpdated: string;
 };
 
-/** The reasoning frames Life Matters uses when a question is complex. */
+/** The reasoning frames Life Mathis uses when a question is complex. */
 export const LIFE_FRAMEWORKS = [
   {
     id: "structured",
@@ -193,3 +235,10 @@ export const LIFE_MATTERS_SUGGESTIONS = [
   "Should I leave my job for something uncertain?",
   "How do I rebuild trust after a mistake?",
 ];
+
+/** Admin-configurable answer behaviour (stored in config, versioned). */
+export const RESPONSE_DEPTHS = ["concise", "balanced", "deep"] as const;
+export type ResponseDepth = (typeof RESPONSE_DEPTHS)[number];
+
+export const CITATION_MODES = ["always", "when_used", "never"] as const;
+export type CitationMode = (typeof CITATION_MODES)[number];

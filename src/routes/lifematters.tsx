@@ -22,17 +22,17 @@ import {
 export const Route = createFileRoute("/lifematters")({
   head: () => ({
     meta: [
-      { title: "Life Matters AI — Think clearly about real life | BQ Sqwad AI" },
+      { title: "Life Mathis — Think clearly about real life | BQ Sqwad AI" },
       {
         name: "description",
         content:
-          "Life Matters AI helps you think through real decisions: relationships, family, career, money, purpose and difficult questions — with structured guidance grounded in a curated wisdom library.",
+          "Life Mathis helps you think through real decisions: relationships, family, career, money, purpose and difficult questions — with structured guidance grounded in a curated wisdom library.",
       },
-      { property: "og:title", content: "Life Matters AI — Think clearly about real life" },
+      { property: "og:title", content: "Life Mathis — Think clearly about real life" },
       {
         property: "og:description",
         content:
-          "Bring a real situation. Get options, risks, trade-offs and a clear next step from BQ Sqwad AI's Life Matters engine.",
+          "Bring a real situation. Get options, risks, trade-offs and a clear next step from BQ Sqwad AI's Life Mathis engine.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://bqsqwadai.com/lifematters" },
@@ -172,7 +172,7 @@ function LifeMattersPage() {
     void load();
   }, [load, user]);
 
-  // Returning from Paystack: verify, then activate the Life Matters plan.
+  // Returning from Paystack: verify, then activate the Life Mathis plan.
   useEffect(() => {
     if (typeof window === "undefined" || !user) return;
     const reference = new URLSearchParams(window.location.search).get("reference");
@@ -183,7 +183,7 @@ function LifeMattersPage() {
         if (!idToken) return;
         const result = await confirmSolutionPayment({ data: { idToken, reference } });
         if (result.status === "completed") {
-          toast.success("Your Life Matters AI plan is active.");
+          toast.success("Your Life Mathis plan is active.");
           await load();
         } else {
           toast.error("That payment did not complete.");
@@ -223,13 +223,13 @@ function LifeMattersPage() {
 
   const entitlement = home?.entitlement ?? null;
   const allowance = useMemo(() => {
-    if (!entitlement) return "Sign in for your free Life Matters conversations.";
+    if (!entitlement) return "Sign in for your free Life Mathis conversations.";
     if (entitlement.checksPerMonth < 0) return `${entitlement.planName} · unlimited`;
     return `${entitlement.planName} · ${entitlement.remaining} left this month`;
   }, [entitlement]);
 
   const plansSection = (
-    <Section title="Life Matters AI plans" className="pt-0">
+    <Section title="Life Mathis plans" className="pt-0">
       <div className="mb-6 flex justify-center gap-2">
         {(["monthly", "yearly"] as SolutionPeriod[]).map((value) => (
           <Button
@@ -255,7 +255,7 @@ function LifeMattersPage() {
         ))}
       </div>
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        Life Matters AI is guidance for thinking clearly — not medical, legal or crisis care. In an
+        Life Mathis is guidance for thinking clearly — not medical, legal or crisis care. In an
         emergency, contact local emergency services. Questions?{" "}
         <a href="mailto:hello@bqsqwadai.com" className="text-primary hover:underline">
           hello@bqsqwadai.com
@@ -264,14 +264,14 @@ function LifeMattersPage() {
     </Section>
   );
 
-  // Signed in and the product is live: the full-screen Life Matters workspace.
+  // Signed in and the product is live: the full-screen Life Mathis workspace.
   if (user && home && home.enabled !== false && !showPlans) {
     return (
       <Layout>
-        <h1 className="sr-only">Life Matters AI</h1>
+        <h1 className="sr-only">Life Mathis</h1>
         <PersonaChat
           persona="lifematters"
-          title="Life Matters AI"
+          title="Life Mathis"
           subtitle={allowance}
           emptyTitle="What is really going on?"
           emptyDescription="Describe the situation in your own words. You will get the picture, your options, the risks and trade-offs, and a clear next step."
@@ -311,7 +311,7 @@ function LifeMattersPage() {
   return (
     <Layout>
       <PageHeader
-        eyebrow="Life Matters AI"
+        eyebrow="Life Mathis"
         title="Think clearly about real life"
         description={PRODUCT.description}
       />
@@ -332,7 +332,7 @@ function LifeMattersPage() {
           )}
           <div className="mt-4 flex flex-wrap justify-center gap-3">
             {user ? (
-              <Button onClick={() => setShowPlans(false)}>Open Life Matters AI</Button>
+              <Button onClick={() => setShowPlans(false)}>Open Life Mathis</Button>
             ) : (
               <>
                 <Button asChild>
