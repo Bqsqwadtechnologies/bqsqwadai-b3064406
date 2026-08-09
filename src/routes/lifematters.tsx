@@ -267,7 +267,7 @@ function LifeMattersPage() {
   // Signed in and the product is live: the full-screen Life Matters workspace.
   if (user && home && home.enabled !== false && !showPlans) {
     return (
-      <Layout hideFooter>
+      <Layout>
         <h1 className="sr-only">Life Matters AI</h1>
         <PersonaChat
           persona="lifematters"
