@@ -13,6 +13,7 @@ type ChatRequestBody = {
   timeZone?: unknown;
   localTime?: unknown;
   persona?: unknown;
+  deep?: unknown;
 };
 
 /**
