@@ -142,7 +142,7 @@ export const Route = createFileRoute("/api/chat")({
             ? `\n\n${PERSONA_PROMPTS[persona]}`
             : "";
 
-        // Life Matters AI: its own product, its own verified subscription, and a
+        // Life Mathis: its own product, its own verified subscription, and a
         // retrieval step that grounds the answer in the published admin
         // knowledge library (only the relevant slice is ever injected).
         let lifeMattersPrompt = "";
@@ -151,7 +151,7 @@ export const Route = createFileRoute("/api/chat")({
           const engine = await import("@/lib/lifematters.server");
           const config = await engine.getConfig();
           if (!config.enabled) {
-            return new Response("Life Matters AI is temporarily unavailable.", { status: 503 });
+            return new Response("Life Mathis is temporarily unavailable.", { status: 503 });
           }
           let isAdmin = false;
           try {
@@ -168,7 +168,7 @@ export const Route = createFileRoute("/api/chat")({
             return new Response(
               error instanceof Error
                 ? error.message
-                : "Your Life Matters allowance is used up for this month.",
+                : "Your Life Mathis allowance is used up for this month.",
               { status: 402 },
             );
           }

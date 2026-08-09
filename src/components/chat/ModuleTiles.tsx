@@ -61,7 +61,7 @@ export function ModuleTiles() {
     },
     {
       key: "lifematters" as const,
-      title: "Life Matters AI",
+      title: "Life Mathis",
       blurb:
         "Think through real decisions: relationships, career, money, purpose and hard questions.",
       icon: Compass,

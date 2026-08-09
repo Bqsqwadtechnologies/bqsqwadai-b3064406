@@ -938,7 +938,7 @@ const DEEP_PROMPT = [
 ].join(" ");
 
 /**
- * Full Life Matters system fragment for one question: admin instructions, the
+ * Full Life Mathis system fragment for one question: admin instructions, the
  * reasoning contract, and only the retrieved knowledge that is relevant.
  */
 export async function lifeMattersSystemPrompt(

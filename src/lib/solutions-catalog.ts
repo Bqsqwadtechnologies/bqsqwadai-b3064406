@@ -111,19 +111,19 @@ const LIFEMATTERS_PLANS: SolutionPlan[] = [
     monthly: 0,
     checksPerMonth: 10,
     features: [
-      "10 Life Matters conversations per month",
+      "10 Life Mathis conversations per month",
       "Structured guidance: situation, options, risks, next steps",
-      "Grounded in the published BQ Sqwad Life Matters knowledge",
+      "Grounded in the published BQ Sqwad Life Mathis knowledge",
     ],
   },
   {
     id: "plus",
-    name: "Life Matters Plus",
+    name: "Life Mathis Plus",
     tagline: "For everyday decisions",
     monthly: 6.99,
     checksPerMonth: 200,
     features: [
-      "200 Life Matters conversations per month",
+      "200 Life Mathis conversations per month",
       "Deep Life Analysis for complex situations",
       "Saved insights and full conversation history",
       "Multi-perspective answers (practical, emotional, ethical, long-term)",
@@ -132,12 +132,12 @@ const LIFEMATTERS_PLANS: SolutionPlan[] = [
   },
   {
     id: "pro",
-    name: "Life Matters Pro",
+    name: "Life Mathis Pro",
     tagline: "For serious personal work",
     monthly: 14.99,
     checksPerMonth: 1000,
     features: [
-      "1,000 Life Matters conversations per month",
+      "1,000 Life Mathis conversations per month",
       "Unlimited Deep Life Analysis",
       "Life coaching plans: goals, habits, study, career, finance",
       "Priority processing",
@@ -145,7 +145,7 @@ const LIFEMATTERS_PLANS: SolutionPlan[] = [
   },
   {
     id: "team",
-    name: "Life Matters Circle",
+    name: "Life Mathis Circle",
     tagline: "Families, mentors and groups",
     monthly: 29.99,
     checksPerMonth: -1,
@@ -172,10 +172,10 @@ export const SOLUTION_PRODUCTS: SolutionProduct[] = [
   },
   {
     id: "lifematters",
-    name: "Life Matters AI",
+    name: "Life Mathis",
     tagline: "Think clearly about real life.",
     description:
-      "Life Matters AI helps you think through real decisions and difficult situations — relationships, family, career, education, money, leadership, purpose and deeper questions — grounded in the BQ Sqwad Life Matters knowledge library.",
+      "Life Mathis helps you think through real decisions and difficult situations — relationships, family, career, education, money, leadership, purpose and deeper questions — grounded in the BQ Sqwad Life Mathis knowledge library.",
     icon: "🧭",
     path: "/lifematters",
     live: true,

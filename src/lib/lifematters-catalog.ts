@@ -193,7 +193,7 @@ export type KnowledgeItem = {
   dateUpdated: string;
 };
 
-/** The reasoning frames Life Matters uses when a question is complex. */
+/** The reasoning frames Life Mathis uses when a question is complex. */
 export const LIFE_FRAMEWORKS = [
   {
     id: "structured",

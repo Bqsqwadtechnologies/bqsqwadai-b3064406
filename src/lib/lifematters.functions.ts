@@ -1,8 +1,8 @@
 /**
- * Client-callable Life Matters AI server functions.
+ * Client-callable Life Mathis server functions.
  *
  * Entitlements come from the existing specialist-product subscription engine
- * (`solutions.server.ts`), so Life Matters has its own product identifier and
+ * (`solutions.server.ts`), so Life Mathis has its own product identifier and
  * its own verified subscription — never inherited from General AI, Business,
  * Learning, Loneliness AI or Frontier Lab.
  */
@@ -20,7 +20,7 @@ async function requireUser(token: string) {
   }
 }
 
-/** Plan, allowance, frameworks and knowledge-library size for the Life Matters home. */
+/** Plan, allowance, frameworks and knowledge-library size for the Life Mathis home. */
 export const getLifeMattersHome = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ idToken: idToken.optional() }).parse(data))
   .handler(async ({ data }) => {
@@ -39,7 +39,7 @@ export const getLifeMattersHome = createServerFn({ method: "POST" })
     return { signedIn: true as const, entitlement, library, enabled: config.enabled };
   });
 
-/** Feedback on one Life Matters answer. Stored for administrator review only. */
+/** Feedback on one Life Mathis answer. Stored for administrator review only. */
 export const sendLifeMattersFeedback = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
