@@ -150,3 +150,69 @@ export const adminFindUser = createServerFn({ method: "POST" })
       }));
     return { matches };
   });
+
+/* --------------------------- Video providers ------------------------------ */
+
+/**
+ * Provider console payload: config, live connection status, usage counts and
+ * recent generation errors. The API key itself is never returned.
+ */
+export const getVideoProviderAdmin = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const providers = await import("./video-provider.server");
+    const kling = await import("./kling.server");
+    const analytics = await import("./analytics.server");
+    const [config, status, usage, errors] = await Promise.all([
+      providers.getVideoProviderConfig(true),
+      kling.klingStatus(),
+      analytics.listUsageLogs(500),
+      analytics.listErrorLogs(120),
+    ]);
+    const videoUsage = usage.filter((u) => u.feature.startsWith("video-"));
+    const byModel: Record<string, number> = {};
+    for (const item of videoUsage) byModel[item.model] = (byModel[item.model] ?? 0) + 1;
+    return {
+      config,
+      kling: { configured: status.configured, ok: status.ok, message: status.message },
+      usage: {
+        total: videoUsage.length,
+        kling: videoUsage.filter((u) => u.feature === "video-kling").length,
+        byModel: Object.entries(byModel)
+          .map(([model, count]) => ({ model, count }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 10),
+      },
+      errors: errors
+        .filter((e) => /kling|veo|video/i.test(`${e.source} ${e.message}`))
+        .slice(0, 20),
+    };
+  });
+
+export const saveVideoProviderAdmin = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        preference: z.enum(["auto", "veo", "kling"]).optional(),
+        klingEnabled: z.boolean().optional(),
+        klingModel: z.string().trim().max(60).optional(),
+        fallback: z.boolean().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireAdmin(data.idToken);
+    const providers = await import("./video-provider.server");
+    const { logAudit } = await import("./audit.server");
+    const { idToken: _token, ...patch } = data;
+    const config = await providers.saveVideoProviderConfig(patch);
+    await logAudit({
+      actorUid: user.uid,
+      actorEmail: user.email,
+      action: "admin.video_provider_update",
+      target: "config/videoProvider",
+    });
+    return config;
+  });
