@@ -166,6 +166,19 @@ export const getStudioQualityPricing = createServerFn({ method: "GET" }).handler
   return runQualityPricing();
 });
 
+/**
+ * Active video models and their credit rates — the single source the Video
+ * Studio UI reads. Provider names and provider model ids are never exposed.
+ */
+export const getStudioVideoModels = createServerFn({ method: "GET" }).handler(async () => {
+  const { getVideoModels } = await import("@/lib/video-catalog.server");
+  const { activeVideoModels, toPublicVideoModel, CREDIT_USD_VALUE } = await import(
+    "@/lib/video-models"
+  );
+  const models = activeVideoModels(await getVideoModels()).map(toPublicVideoModel);
+  return { models, creditUsdValue: CREDIT_USD_VALUE };
+});
+
 export const generateStudioPdf = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => pdfInput.parse(data))
   .handler(async ({ data }) => {
