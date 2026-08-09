@@ -218,7 +218,43 @@ function toItem(row: Row): KnowledgeItem {
     approvedBy: str(row.approvedBy),
     dateAdded: str(row.dateAdded),
     dateUpdated: str(row.dateUpdated),
+    problem: str(row.problem),
+    principle: str(row.principle),
+    reasoning: str(row.reasoning),
+    keyLessons: list(row.keyLessons),
+    options: list(row.options),
+    commonMistakes: list(row.commonMistakes),
+    consequences: str(row.consequences),
+    resolution: str(row.resolution),
+    reflectionQuestion: str(row.reflectionQuestion),
+    practicalAction: str(row.practicalAction),
+    language: str(row.language, "en"),
+    publishedAt: str(row.publishedAt),
   };
+}
+
+/**
+ * The structured wisdom block of an entry, rendered as plain labelled text for
+ * both the retrieval index and the model grounding. Empty fields are skipped so
+ * simple entries stay simple.
+ */
+export function structuredBlock(item: KnowledgeItem): string {
+  const rows: Array<[string, string]> = [
+    ["Problem", item.problem],
+    ["Principle", item.principle],
+    ["Reasoning", item.reasoning],
+    ["Options", item.options.join("; ")],
+    ["Key lessons", item.keyLessons.join("; ")],
+    ["Common mistakes", item.commonMistakes.join("; ")],
+    ["Likely consequences", item.consequences],
+    ["Resolution", item.resolution],
+    ["Practical action", item.practicalAction],
+    ["Reflection", item.reflectionQuestion],
+  ];
+  return rows
+    .filter(([, value]) => value.trim().length > 0)
+    .map(([label, value]) => `${label}: ${value.trim()}`)
+    .join("\n");
 }
 
 /* -------------------------------------------------------------------------- */
