@@ -26,7 +26,10 @@ export const getLifeMattersHome = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const engine = await import("./lifematters.server");
     const [config, stats] = await Promise.all([engine.getConfig(), engine.knowledgeStats()]);
-    const library = { published: stats.byStatus["published"] ?? 0, categories: Object.keys(stats.byCategory).length };
+    const library = {
+      published: stats.byStatus["published"] ?? 0,
+      categories: Object.keys(stats.byCategory).length,
+    };
     if (!data.idToken) {
       return { signedIn: false as const, entitlement: null, library, enabled: config.enabled };
     }

@@ -115,7 +115,7 @@ export function AdminLifeMatters() {
         data: {
           idToken,
           status: options?.status ?? statusFilter,
-          ...(options?.search ?? search ? { search: options?.search ?? search } : {}),
+          ...((options?.search ?? search) ? { search: options?.search ?? search } : {}),
         },
       });
       setData(result);
@@ -648,7 +648,9 @@ export function AdminLifeMatters() {
                   key={row.id}
                   className="rounded-lg border border-border/60 bg-card/40 p-3 text-xs text-muted-foreground"
                 >
-                  <span className="font-medium text-foreground">{row.rating.replace(/_/g, " ")}</span>{" "}
+                  <span className="font-medium text-foreground">
+                    {row.rating.replace(/_/g, " ")}
+                  </span>{" "}
                   · {row.email || "user"} · {new Date(row.createdAt).toLocaleString()}
                   {row.comment ? <span className="block">“{row.comment}”</span> : null}
                 </li>

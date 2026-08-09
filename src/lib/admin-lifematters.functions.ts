@@ -89,9 +89,7 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
 
 /** Create or update one knowledge item (writes a new version every time). */
 export const adminSaveLifeMattersKnowledge = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) =>
-    z.object({ idToken, item: knowledgeInput }).parse(data),
-  )
+  .inputValidator((data: unknown) => z.object({ idToken, item: knowledgeInput }).parse(data))
   .handler(async ({ data }) => {
     const { identity, access } = await gate(data.idToken);
     const engine = await import("./lifematters.server");

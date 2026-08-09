@@ -25,7 +25,7 @@ export type SolutionPlan = {
 export type SolutionProduct = {
   id: string;
   name: string;
-  tagline: string
+  tagline: string;
   description: string;
   /** Emoji badge used in tiles and headers. */
   icon: string;

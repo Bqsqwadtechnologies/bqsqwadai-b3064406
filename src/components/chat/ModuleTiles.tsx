@@ -62,7 +62,8 @@ export function ModuleTiles() {
     {
       key: "lifematters" as const,
       title: "Life Matters AI",
-      blurb: "Think through real decisions: relationships, career, money, purpose and hard questions.",
+      blurb:
+        "Think through real decisions: relationships, career, money, purpose and hard questions.",
       icon: Compass,
       to: "/lifematters" as const,
       state: { unlocked: true, label: "Open" },

@@ -172,9 +172,7 @@ export const Route = createFileRoute("/api/chat")({
               { status: 402 },
             );
           }
-          const lastUser = [...(messages as UIMessage[])]
-            .reverse()
-            .find((m) => m.role === "user");
+          const lastUser = [...(messages as UIMessage[])].reverse().find((m) => m.role === "user");
           const question = (lastUser?.parts ?? [])
             .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
             .join(" ")
@@ -246,7 +244,7 @@ export const Route = createFileRoute("/api/chat")({
                   "other",
                 ])
                 .default("other"),
-              label: z.string().min(2).describe("Short label, e.g. \"Daughter's birthday\""),
+              label: z.string().min(2).describe('Short label, e.g. "Daughter\'s birthday"'),
               value: z.string().min(1).describe("The detail to remember, in a short phrase."),
             }),
             execute: async ({
