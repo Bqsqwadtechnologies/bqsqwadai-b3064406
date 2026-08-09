@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { getVideoProviderAdmin, saveVideoProviderAdmin } from "@/lib/admin-extra.functions";
+import {
+  getVideoProviderAdmin,
+  saveVideoModelAdmin,
+  saveVideoProviderAdmin,
+} from "@/lib/admin-extra.functions";
+import { creditsToUsd } from "@/lib/video-models";
 
 type Data = Awaited<ReturnType<typeof getVideoProviderAdmin>>;
 
@@ -64,6 +69,19 @@ export function AdminVideoProviders() {
     }
   };
 
+  const saveModel = async (patch: Record<string, unknown>) => {
+    setSaving(true);
+    try {
+      const models = await saveVideoModelAdmin({ data: { idToken: await token(), ...patch } });
+      setData((prev) => (prev ? { ...prev, models } : prev));
+      toast.success("Video model saved.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the model.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (denied) {
     return (
       <Section className="py-8">
@@ -94,6 +112,76 @@ export function AdminVideoProviders() {
                 Kling: {data.kling.configured ? (data.kling.ok ? "connected" : "error") : "not configured"}
               </span>
               <span className="text-muted-foreground">{data.kling.message}</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span
+                className={`rounded-full border px-3 py-1 ${
+                  data.kyma.ok
+                    ? "border-neon/50 bg-neon/10 text-neon"
+                    : "border-destructive/50 bg-destructive/10 text-destructive"
+                }`}
+              >
+                Video API: {data.kyma.configured ? (data.kyma.ok ? "connected" : "error") : "not configured"}
+              </span>
+              <span className="text-muted-foreground">{data.kyma.message}</span>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold">Video models &amp; pricing</h3>
+                <p className="text-xs text-muted-foreground">
+                  The only place video pricing is set. Users are charged
+                  credits&nbsp;per&nbsp;second × duration. Every change is recorded in the audit log.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {data.models.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 p-3"
+                  >
+                    <div className="min-w-40 flex-1">
+                      <p className="text-sm font-medium">{item.displayName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.resolution} · {item.durations.map((d) => `${d}s`).join(", ")} ·{" "}
+                        {item.audio ? "with audio" : "no audio"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor={`rate-${item.id}`} className="text-xs">
+                        Credits/sec
+                      </Label>
+                      <Input
+                        id={`rate-${item.id}`}
+                        type="number"
+                        min={0.1}
+                        step={0.1}
+                        className="w-24"
+                        defaultValue={item.creditPerSecond}
+                        disabled={saving}
+                        onBlur={(e) => {
+                          const value = Number(e.target.value);
+                          if (value > 0 && value !== item.creditPerSecond) {
+                            void saveModel({ id: item.id, creditPerSecond: value });
+                          }
+                        }}
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        ≈ ${creditsToUsd(item.creditPerSecond).toFixed(2)}/sec
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={item.active ? "default" : "outline"}
+                      disabled={saving}
+                      onClick={() => void saveModel({ id: item.id, active: !item.active })}
+                    >
+                      {item.active ? "Active" : "Inactive"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="space-y-2">
