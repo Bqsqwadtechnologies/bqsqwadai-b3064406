@@ -1,11 +1,13 @@
 /**
- * Life Matters AI — server-only knowledge, retrieval and reasoning engine.
+ * Life Mathis — server-only knowledge, retrieval and reasoning engine.
  *
  * Storage lives in the existing Firebase project (no second database):
  *   lifeMattersKnowledge/{id}          one knowledge item
  *   lifeMattersVersions/{id}__v{n}     immutable version history
  *   lifeMattersFeedback/{id}           user feedback on an answer
+ *   lifeMattersGaps/{topicKey}         knowledge-gap signals from real questions
  *   config/lifeMatters                 admin system instructions + categories
+ *   config/lifeMattersIndex            retrieval index health + last build
  *
  * Only `published` + `active` items ever reach a production answer, and only a
  * small ranked slice of them is injected into any single prompt so the library
@@ -24,37 +26,62 @@ import {
   LICENSE_STATUSES,
   LIFE_CATEGORIES,
   SOURCE_TYPES,
+  CITATION_MODES,
+  RESPONSE_DEPTHS,
+  type CitationMode,
   type ConfidenceLevel,
   type KnowledgeItem,
   type KnowledgeStatus,
   type KnowledgeType,
   type LicenseStatus,
+  type ResponseDepth,
   type SourceType,
 } from "@/lib/lifematters-catalog";
 
 const COLLECTION = "lifeMattersKnowledge";
 const VERSIONS = "lifeMattersVersions";
 const FEEDBACK = "lifeMattersFeedback";
+const GAPS = "lifeMattersGaps";
 const CONFIG_DOC = "config/lifeMatters";
+const INDEX_DOC = "config/lifeMattersIndex";
+const CONFIG_VERSIONS = "lifeMattersConfigVersions";
 
 /* -------------------------------------------------------------------------- */
 /* Settings                                                                    */
 /* -------------------------------------------------------------------------- */
 
 export type LifeMattersConfig = {
-  /** Extra admin instructions appended to the Life Matters system prompt. */
+  /** Extra admin instructions appended to the Life Mathis system prompt. */
   systemInstructions: string;
   /** Admin-added categories on top of the built-in list. */
   extraCategories: string[];
   /** Master switch for the product. */
   enabled: boolean;
+  /** Voice of the product. */
+  tone: string;
+  responseDepth: ResponseDepth;
+  teachingStyle: string;
+  preferredFrameworks: string;
+  lifePhilosophy: string;
+  citationMode: CitationMode;
+  knowledgePriorities: string[];
+  version?: number;
   updatedAt?: string;
+  updatedBy?: string;
 };
 
 const DEFAULT_CONFIG: LifeMattersConfig = {
   systemInstructions: "",
   extraCategories: [],
   enabled: true,
+  tone: "",
+  responseDepth: "balanced",
+  teachingStyle: "",
+  preferredFrameworks: "",
+  lifePhilosophy: "",
+  citationMode: "when_used",
+  knowledgePriorities: [],
+  version: 1,
 };
 
 let configCache: { value: LifeMattersConfig; at: number } | null = null;
@@ -74,7 +101,10 @@ export async function getConfig(force = false): Promise<LifeMattersConfig> {
   return value;
 }
 
-export async function saveConfig(next: Partial<LifeMattersConfig>): Promise<LifeMattersConfig> {
+export async function saveConfig(
+  next: Partial<LifeMattersConfig>,
+  actor?: { uid: string; email: string | null },
+): Promise<LifeMattersConfig> {
   const current = await getConfig(true);
   const value: LifeMattersConfig = {
     ...current,
@@ -83,11 +113,64 @@ export async function saveConfig(next: Partial<LifeMattersConfig>): Promise<Life
       .map((c) => c.trim())
       .filter(Boolean)
       .slice(0, 60),
+    responseDepth: oneOf<ResponseDepth>(
+      next.responseDepth ?? current.responseDepth,
+      RESPONSE_DEPTHS,
+      "balanced",
+    ),
+    citationMode: oneOf<CitationMode>(
+      next.citationMode ?? current.citationMode,
+      CITATION_MODES,
+      "when_used",
+    ),
+    knowledgePriorities: (next.knowledgePriorities ?? current.knowledgePriorities ?? [])
+      .map((c) => c.trim())
+      .filter(Boolean)
+      .slice(0, 20),
+    version: (current.version ?? 0) + 1,
     updatedAt: new Date().toISOString(),
+    updatedBy: actor?.email || actor?.uid || current.updatedBy || "",
   };
   await adminSetDoc(CONFIG_DOC, { json: JSON.stringify(value), updatedAt: new Date() });
+  await adminSetDoc(`${CONFIG_VERSIONS}/v${value.version}`, {
+    version: value.version ?? 1,
+    json: JSON.stringify(value),
+    changedBy: value.updatedBy ?? "",
+    changedAt: value.updatedAt ?? new Date().toISOString(),
+  });
   configCache = { value, at: Date.now() };
   return value;
+}
+
+/** Behaviour-config history so every instruction change is auditable. */
+export async function listConfigVersions(limit = 25) {
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: CONFIG_VERSIONS }], limit: 100 });
+    return rows
+      .map((r) => ({
+        version: Number(r.version) || 1,
+        changedBy: String(r.changedBy ?? ""),
+        changedAt: String(r.changedAt ?? ""),
+      }))
+      .sort((a, b) => b.version - a.version)
+      .slice(0, limit);
+  } catch (error) {
+    console.error("lifematters listConfigVersions failed", error);
+    return [];
+  }
+}
+
+export async function restoreConfigVersion(
+  version: number,
+  actor: { uid: string; email: string | null },
+): Promise<LifeMattersConfig> {
+  const snapshot = await adminGetDoc(`${CONFIG_VERSIONS}/v${version}`);
+  if (!snapshot?.json || typeof snapshot.json !== "string") {
+    throw new Error("That settings version no longer exists.");
+  }
+  const parsed = JSON.parse(snapshot.json) as Partial<LifeMattersConfig>;
+  const { version: _ignored, updatedAt: _at, updatedBy: _by, ...rest } = parsed;
+  return saveConfig(rest, actor);
 }
 
 export async function allCategories(): Promise<string[]> {
