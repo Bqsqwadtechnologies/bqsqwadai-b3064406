@@ -1,13 +1,14 @@
 /**
- * Life Matters AI — Knowledge Center (admin only).
+ * Life Mathis — Knowledge Center (admin only).
  *
- * Administrators curate the wisdom library that grounds every Life Matters
+ * Administrators curate the wisdom library that grounds every Life Mathis
  * answer: books, life lessons, case studies, frameworks and cultural wisdom,
  * each with a source, licence status, confidence level and editorial status.
- * Only PUBLISHED items are ever retrieved by the AI.
+ * Only PUBLISHED items are ever retrieved by the AI, and every control here
+ * performs a real database operation.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Compass, Loader2, ShieldAlert, Trash2 } from "lucide-react";
+import { Compass, Download, Loader2, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -15,9 +16,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
+  adminClearLifeMattersGap,
   adminDeleteLifeMattersKnowledge,
+  adminExportLifeMattersKnowledge,
   adminImportLifeMattersKnowledge,
   adminLifeMattersOverview,
+  adminReindexLifeMatters,
+  adminRestoreLifeMattersConfig,
   adminRestoreLifeMattersVersion,
   adminLifeMattersVersions,
   adminSaveLifeMattersConfig,
@@ -25,22 +30,28 @@ import {
   adminSetLifeMattersStatus,
 } from "@/lib/admin-lifematters.functions";
 import {
+  CITATION_MODES,
   CONFIDENCE_LEVELS,
   KNOWLEDGE_STATUSES,
   KNOWLEDGE_TYPES,
   KNOWLEDGE_TYPE_LABEL,
   LICENSE_STATUSES,
   LIFE_CATEGORIES,
+  RESPONSE_DEPTHS,
   SOURCE_TYPES,
+  type CitationMode,
   type ConfidenceLevel,
   type KnowledgeStatus,
   type KnowledgeType,
   type LicenseStatus,
+  type ResponseDepth,
   type SourceType,
 } from "@/lib/lifematters-catalog";
 
 type Data = Awaited<ReturnType<typeof adminLifeMattersOverview>>;
 type Versions = Awaited<ReturnType<typeof adminLifeMattersVersions>>;
+type Item = Data["items"][number];
+type Sort = "updated" | "newest" | "oldest" | "priority" | "used";
 
 async function token() {
   const current = getFirebaseAuth().currentUser;
