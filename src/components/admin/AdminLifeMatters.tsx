@@ -1248,7 +1248,87 @@ export function AdminLifeMatters() {
                   </li>
                 )}
               </ul>
+              <h3 className="mt-5 text-sm font-semibold">Rarely used knowledge</h3>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Published but almost never retrieved — retag, rewrite or archive these.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {(data?.unused ?? []).map((row) => (
+                  <li key={row.id} className="text-xs text-muted-foreground">
+                    <span className="text-foreground">{row.title}</span> · {row.category} ·{" "}
+                    {row.uses}×
+                  </li>
+                ))}
+                {(data?.unused ?? []).length === 0 && (
+                  <li className="text-xs text-muted-foreground">Nothing published yet.</li>
+                )}
+              </ul>
             </div>
+          </div>
+
+          {/* Admin test mode — run a real question through the live engine. */}
+          <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+            <h3 className="text-sm font-semibold">Test the knowledge engine</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ask a real-life question and see exactly which published entries would ground the
+              answer, and how strongly they match.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Input
+                value={testQuestion}
+                onChange={(e) => setTestQuestion(e.target.value)}
+                placeholder="e.g. I feel like I wasted years in the wrong career"
+                className="max-w-xl"
+              />
+              <Button
+                variant="outline"
+                disabled={testing || testQuestion.trim().length < 3}
+                onClick={async () => {
+                  setTesting(true);
+                  try {
+                    const result = await adminTestLifeMattersRetrieval({
+                      data: { idToken: await token(), question: testQuestion.trim() },
+                    });
+                    setTestResult(result);
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error ? error.message : "Could not run that test.",
+                    );
+                  } finally {
+                    setTesting(false);
+                  }
+                }}
+              >
+                {testing ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                Test retrieval
+              </Button>
+            </div>
+            {testResult && (
+              <div className="mt-3">
+                <p className="text-xs text-muted-foreground">
+                  Coverage: <span className="text-foreground">{testResult.coverage}</span> ·{" "}
+                  {testResult.sources.length} matched entr
+                  {testResult.sources.length === 1 ? "y" : "ies"}
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {testResult.sources.map((source) => (
+                    <li
+                      key={source.id}
+                      className="rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground"
+                    >
+                      <span className="text-foreground">{source.title}</span> · {source.category} ·
+                      score {source.score} · confidence {source.confidence}
+                      <p className="mt-1 line-clamp-3 whitespace-pre-wrap">{source.excerpt}</p>
+                    </li>
+                  ))}
+                  {testResult.sources.length === 0 && (
+                    <li className="text-xs text-muted-foreground">
+                      Nothing matched — this is a real knowledge gap worth writing for.
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* Feedback */}
