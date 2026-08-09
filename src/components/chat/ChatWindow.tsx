@@ -16,6 +16,7 @@ import {
   Pencil,
   Pin,
   Search,
+  Sparkle,
   Trash2,
   X,
 } from "lucide-react";
@@ -156,6 +157,7 @@ export function ChatWindow() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
