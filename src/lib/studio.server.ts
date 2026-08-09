@@ -423,6 +423,11 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
+  if (name.startsWith("kyma:")) {
+    const { pollKymaJob } = await import("@/lib/kyma.server");
+    const result = await pollKymaJob(name);
+    return result.status === "pending" ? { status: "pending" } : result;
+  }
   if (name.startsWith("kling:")) {
     const { pollKlingClip } = await import("@/lib/kling.server");
     const result = await pollKlingClip(name);
