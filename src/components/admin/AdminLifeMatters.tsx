@@ -1,0 +1,665 @@
+/**
+ * Life Matters AI — Knowledge Center (admin only).
+ *
+ * Administrators curate the wisdom library that grounds every Life Matters
+ * answer: books, life lessons, case studies, frameworks and cultural wisdom,
+ * each with a source, licence status, confidence level and editorial status.
+ * Only PUBLISHED items are ever retrieved by the AI.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { Compass, Loader2, ShieldAlert, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Section } from "@/components/sections/Section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { getFirebaseAuth } from "@/lib/firebase";
+import {
+  adminDeleteLifeMattersKnowledge,
+  adminImportLifeMattersKnowledge,
+  adminLifeMattersOverview,
+  adminRestoreLifeMattersVersion,
+  adminLifeMattersVersions,
+  adminSaveLifeMattersConfig,
+  adminSaveLifeMattersKnowledge,
+  adminSetLifeMattersStatus,
+} from "@/lib/admin-lifematters.functions";
+import {
+  CONFIDENCE_LEVELS,
+  KNOWLEDGE_STATUSES,
+  KNOWLEDGE_TYPES,
+  KNOWLEDGE_TYPE_LABEL,
+  LICENSE_STATUSES,
+  LIFE_CATEGORIES,
+  SOURCE_TYPES,
+  type ConfidenceLevel,
+  type KnowledgeStatus,
+  type KnowledgeType,
+  type LicenseStatus,
+  type SourceType,
+} from "@/lib/lifematters-catalog";
+
+type Data = Awaited<ReturnType<typeof adminLifeMattersOverview>>;
+type Versions = Awaited<ReturnType<typeof adminLifeMattersVersions>>;
+
+async function token() {
+  const current = getFirebaseAuth().currentUser;
+  if (!current) throw new Error("Please sign in again.");
+  return current.getIdToken();
+}
+
+type Draft = {
+  id?: string;
+  title: string;
+  category: string;
+  subcategory: string;
+  type: KnowledgeType;
+  content: string;
+  summary: string;
+  tags: string;
+  source: string;
+  author: string;
+  sourceType: SourceType;
+  licenseStatus: LicenseStatus;
+  reference: string;
+  status: KnowledgeStatus;
+  active: boolean;
+  priority: number;
+  confidence: ConfidenceLevel;
+  relatedTopics: string;
+};
+
+const EMPTY: Draft = {
+  title: "",
+  category: LIFE_CATEGORIES[0] ?? "Relationships",
+  subcategory: "",
+  type: "life_lesson",
+  content: "",
+  summary: "",
+  tags: "",
+  source: "",
+  author: "",
+  sourceType: "original",
+  licenseStatus: "cleared",
+  reference: "",
+  status: "draft",
+  active: true,
+  priority: 50,
+  confidence: "medium",
+  relatedTopics: "",
+};
+
+const select =
+  "h-9 w-full rounded-md border border-border/60 bg-background px-2 text-sm text-foreground";
+
+export function AdminLifeMatters() {
+  const [data, setData] = useState<Data | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<KnowledgeStatus | "all">("all");
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [saving, setSaving] = useState(false);
+  const [instructions, setInstructions] = useState("");
+  const [enabled, setEnabled] = useState(true);
+  const [importText, setImportText] = useState("");
+  const [importName, setImportName] = useState("");
+  const [importFormat, setImportFormat] = useState<"txt" | "csv" | "json">("txt");
+  const [versions, setVersions] = useState<{ id: string; rows: Versions } | null>(null);
+
+  const load = async (options?: { status?: KnowledgeStatus | "all"; search?: string }) => {
+    setLoading(true);
+    try {
+      const idToken = await token();
+      const result = await adminLifeMattersOverview({
+        data: {
+          idToken,
+          status: options?.status ?? statusFilter,
+          ...(options?.search ?? search ? { search: options?.search ?? search } : {}),
+        },
+      });
+      setData(result);
+      setInstructions(result.config.systemInstructions ?? "");
+      setEnabled(result.config.enabled);
+      setDenied(null);
+    } catch (error) {
+      setDenied(error instanceof Error ? error.message : "Access denied");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const categories = useMemo(
+    () => (data?.categories?.length ? data.categories : [...LIFE_CATEGORIES]),
+    [data?.categories],
+  );
+
+  const save = async () => {
+    if (draft.title.trim().length < 3 || draft.content.trim().length < 10) {
+      toast.error("Give the entry a title and some content first.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await adminSaveLifeMattersKnowledge({
+        data: {
+          idToken: await token(),
+          item: {
+            ...(draft.id ? { id: draft.id } : {}),
+            title: draft.title.trim(),
+            category: draft.category,
+            subcategory: draft.subcategory.trim(),
+            type: draft.type,
+            content: draft.content.trim(),
+            summary: draft.summary.trim(),
+            tags: draft.tags
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .slice(0, 30),
+            source: draft.source.trim(),
+            author: draft.author.trim(),
+            sourceType: draft.sourceType,
+            licenseStatus: draft.licenseStatus,
+            reference: draft.reference.trim(),
+            status: draft.status,
+            active: draft.active,
+            priority: Number(draft.priority) || 50,
+            confidence: draft.confidence,
+            relatedTopics: draft.relatedTopics
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .slice(0, 20),
+          },
+        },
+      });
+      toast.success(draft.id ? "Entry updated — a new version was saved." : "Entry created.");
+      setDraft(EMPTY);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save that entry.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setStatus = async (id: string, status: KnowledgeStatus) => {
+    try {
+      await adminSetLifeMattersStatus({ data: { idToken: await token(), id, status } });
+      toast.success(`Moved to ${status}.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update status.");
+    }
+  };
+
+  const remove = async (id: string) => {
+    if (!window.confirm("Delete this knowledge entry permanently?")) return;
+    try {
+      await adminDeleteLifeMattersKnowledge({ data: { idToken: await token(), id } });
+      toast.success("Entry deleted.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete that entry.");
+    }
+  };
+
+  const openVersions = async (id: string) => {
+    try {
+      const rows = await adminLifeMattersVersions({ data: { idToken: await token(), id } });
+      setVersions({ id, rows });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load versions.");
+    }
+  };
+
+  const restore = async (id: string, version: number) => {
+    try {
+      await adminRestoreLifeMattersVersion({ data: { idToken: await token(), id, version } });
+      toast.success(`Restored version ${version}.`);
+      setVersions(null);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not restore that version.");
+    }
+  };
+
+  const saveConfig = async () => {
+    try {
+      await adminSaveLifeMattersConfig({
+        data: { idToken: await token(), systemInstructions: instructions, enabled },
+      });
+      toast.success("Life Matters settings saved — live immediately.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save settings.");
+    }
+  };
+
+  const runImport = async () => {
+    if (importText.trim().length < 20) {
+      toast.error("Paste the content you want to import.");
+      return;
+    }
+    try {
+      const result = await adminImportLifeMattersKnowledge({
+        data: {
+          idToken: await token(),
+          fileName: importName.trim() || "pasted-import",
+          format: importFormat,
+          text: importText,
+        },
+      });
+      toast.success(`Imported ${result.created} entry(ies) as drafts for review.`);
+      setImportText("");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That import failed.");
+    }
+  };
+
+  if (denied) {
+    return (
+      <Section title="Life Matters AI — Knowledge Center">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <ShieldAlert className="size-4 text-amber-400" /> {denied}
+        </p>
+      </Section>
+    );
+  }
+
+  return (
+    <Section
+      title="Life Matters AI — Knowledge Center"
+      description="Curate the wisdom library that grounds every Life Matters answer. Only published entries are used by the AI."
+    >
+      {loading && !data ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Loading the knowledge library…
+        </p>
+      ) : (
+        <div className="space-y-8">
+          <div className="grid gap-3 sm:grid-cols-4">
+            {[
+              { label: "Entries", value: data?.stats.total ?? 0 },
+              { label: "Published", value: data?.stats.byStatus["published"] ?? 0 },
+              { label: "Awaiting review", value: data?.stats.byStatus["review"] ?? 0 },
+              { label: "Subscribers", value: data?.subscribers.length ?? 0 },
+            ].map((card) => (
+              <div key={card.label} className="rounded-xl border border-border/60 bg-card/60 p-4">
+                <p className="text-xs text-muted-foreground">{card.label}</p>
+                <p className="mt-1 text-2xl font-semibold">{card.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Editor */}
+          <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <Compass className="size-4 text-primary" />
+              {draft.id ? "Edit entry" : "Add knowledge"}
+            </h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Input
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                placeholder="Title (e.g. Deciding when both options are good)"
+              />
+              <Input
+                value={draft.source}
+                onChange={(e) => setDraft({ ...draft, source: e.target.value })}
+                placeholder="Source (book, teaching, study, interview…)"
+              />
+              <select
+                className={select}
+                value={draft.category}
+                onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+              >
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+              <Input
+                value={draft.subcategory}
+                onChange={(e) => setDraft({ ...draft, subcategory: e.target.value })}
+                placeholder="Subcategory (optional)"
+              />
+              <select
+                className={select}
+                value={draft.type}
+                onChange={(e) => setDraft({ ...draft, type: e.target.value as KnowledgeType })}
+              >
+                {KNOWLEDGE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {KNOWLEDGE_TYPE_LABEL[type]}
+                  </option>
+                ))}
+              </select>
+              <Input
+                value={draft.author}
+                onChange={(e) => setDraft({ ...draft, author: e.target.value })}
+                placeholder="Author / attribution (optional)"
+              />
+              <select
+                className={select}
+                value={draft.sourceType}
+                onChange={(e) => setDraft({ ...draft, sourceType: e.target.value as SourceType })}
+              >
+                {SOURCE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    Source type: {type.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={select}
+                value={draft.licenseStatus}
+                onChange={(e) =>
+                  setDraft({ ...draft, licenseStatus: e.target.value as LicenseStatus })
+                }
+              >
+                {LICENSE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    Licence: {status.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={select}
+                value={draft.confidence}
+                onChange={(e) =>
+                  setDraft({ ...draft, confidence: e.target.value as ConfidenceLevel })
+                }
+              >
+                {CONFIDENCE_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    Confidence: {level}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={select}
+                value={draft.status}
+                onChange={(e) => setDraft({ ...draft, status: e.target.value as KnowledgeStatus })}
+              >
+                {KNOWLEDGE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    Status: {status}
+                  </option>
+                ))}
+              </select>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={draft.priority}
+                onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) })}
+                placeholder="Priority (0-100)"
+              />
+              <Input
+                value={draft.tags}
+                onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
+                placeholder="Tags, comma separated"
+              />
+              <Input
+                value={draft.relatedTopics}
+                onChange={(e) => setDraft({ ...draft, relatedTopics: e.target.value })}
+                placeholder="Related topics, comma separated"
+              />
+            </div>
+            <Textarea
+              value={draft.summary}
+              onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
+              placeholder="One-line summary the AI can quote"
+              className="mt-3 min-h-16"
+            />
+            <Textarea
+              value={draft.content}
+              onChange={(e) => setDraft({ ...draft, content: e.target.value })}
+              placeholder="The lesson, framework, case study or wisdom in full…"
+              className="mt-3 min-h-40"
+            />
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button onClick={save} disabled={saving}>
+                {saving ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                {draft.id ? "Save new version" : "Create entry"}
+              </Button>
+              {draft.id && (
+                <Button variant="outline" onClick={() => setDraft(EMPTY)}>
+                  Cancel edit
+                </Button>
+              )}
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={draft.active}
+                  onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
+                />
+                Active (available to retrieval when published)
+              </label>
+            </div>
+          </div>
+
+          {/* Library */}
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className={`${select} max-w-40`}
+                value={statusFilter}
+                onChange={(e) => {
+                  const next = e.target.value as KnowledgeStatus | "all";
+                  setStatusFilter(next);
+                  void load({ status: next });
+                }}
+              >
+                <option value="all">All statuses</option>
+                {KNOWLEDGE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search titles, tags, content…"
+                className="max-w-xs"
+              />
+              <Button variant="outline" size="sm" onClick={() => void load()}>
+                Search
+              </Button>
+            </div>
+            <div className="mt-4 space-y-3">
+              {(data?.items ?? []).map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-xl border border-border/60 bg-card/50 p-4 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{item.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.category}
+                        {item.subcategory ? ` · ${item.subcategory}` : ""} ·{" "}
+                        {KNOWLEDGE_TYPE_LABEL[item.type as KnowledgeType] ?? item.type} · v
+                        {item.version} · {item.status} · {item.confidence} confidence
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {item.status !== "published" && (
+                        <Button size="sm" onClick={() => void setStatus(item.id, "published")}>
+                          Publish
+                        </Button>
+                      )}
+                      {item.status === "published" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void setStatus(item.id, "archived")}
+                        >
+                          Unpublish
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          setDraft({
+                            id: item.id,
+                            title: item.title,
+                            category: item.category,
+                            subcategory: item.subcategory ?? "",
+                            type: item.type as KnowledgeType,
+                            content: item.content,
+                            summary: item.summary ?? "",
+                            tags: (item.tags ?? []).join(", "),
+                            source: item.source ?? "",
+                            author: item.author ?? "",
+                            sourceType: item.sourceType as SourceType,
+                            licenseStatus: item.licenseStatus as LicenseStatus,
+                            reference: item.reference ?? "",
+                            status: item.status as KnowledgeStatus,
+                            active: item.active,
+                            priority: item.priority,
+                            confidence: item.confidence as ConfidenceLevel,
+                            relatedTopics: (item.relatedTopics ?? []).join(", "),
+                          })
+                        }
+                      >
+                        Edit
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => void openVersions(item.id)}>
+                        Versions
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void remove(item.id)}
+                        aria-label="Delete entry"
+                      >
+                        <Trash2 className="size-4 text-red-400" />
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">
+                    {item.summary || item.content}
+                  </p>
+                  {versions?.id === item.id && (
+                    <div className="mt-3 rounded-lg border border-border/50 bg-muted/20 p-3">
+                      <p className="text-xs font-semibold">Version history</p>
+                      <ul className="mt-2 space-y-1">
+                        {versions.rows.map((row) => (
+                          <li key={row.version} className="flex items-center justify-between gap-2">
+                            <span className="text-xs text-muted-foreground">
+                              v{row.version} · {row.status} · {row.editedByEmail || row.editedBy} ·{" "}
+                              {new Date(row.editedAt).toLocaleString()}
+                            </span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void restore(item.id, row.version)}
+                            >
+                              Restore
+                            </Button>
+                          </li>
+                        ))}
+                        {versions.rows.length === 0 && (
+                          <li className="text-xs text-muted-foreground">No earlier versions.</li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                </article>
+              ))}
+              {(data?.items ?? []).length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No entries yet. Add your first life lesson, framework or case study above.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Bulk import */}
+          <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+            <h3 className="text-sm font-semibold">Bulk import (lands as drafts)</h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <Input
+                value={importName}
+                onChange={(e) => setImportName(e.target.value)}
+                placeholder="File or collection name"
+              />
+              <select
+                className={select}
+                value={importFormat}
+                onChange={(e) => setImportFormat(e.target.value as "txt" | "csv" | "json")}
+              >
+                <option value="txt">Plain text (blank line between entries)</option>
+                <option value="csv">CSV (title, category, type, content)</option>
+                <option value="json">JSON array of entries</option>
+              </select>
+              <Button variant="outline" onClick={() => void runImport()}>
+                Import as drafts
+              </Button>
+            </div>
+            <Textarea
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              placeholder="Paste the content to import…"
+              className="mt-3 min-h-32"
+            />
+          </div>
+
+          {/* Settings */}
+          <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+            <h3 className="text-sm font-semibold">Life Matters behaviour</h3>
+            <Textarea
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              placeholder="Extra system instructions for Life Matters AI (tone, boundaries, house style)…"
+              className="mt-3 min-h-32"
+            />
+            <div className="mt-3 flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => setEnabled(e.target.checked)}
+                />
+                Life Matters AI is available to users
+              </label>
+              <Button onClick={() => void saveConfig()}>Save settings</Button>
+            </div>
+          </div>
+
+          {/* Feedback */}
+          <div>
+            <h3 className="text-sm font-semibold">Recent answer feedback</h3>
+            <ul className="mt-3 space-y-2">
+              {(data?.feedback ?? []).slice(0, 15).map((row) => (
+                <li
+                  key={row.id}
+                  className="rounded-lg border border-border/60 bg-card/40 p-3 text-xs text-muted-foreground"
+                >
+                  <span className="font-medium text-foreground">{row.rating.replace(/_/g, " ")}</span>{" "}
+                  · {row.email || row.uid} · {new Date(row.createdAt).toLocaleString()}
+                  {row.comment ? <span className="block">“{row.comment}”</span> : null}
+                </li>
+              ))}
+              {(data?.feedback ?? []).length === 0 && (
+                <li className="text-xs text-muted-foreground">No feedback yet.</li>
+              )}
+            </ul>
+          </div>
+        </div>
+      )}
+    </Section>
+  );
+}
