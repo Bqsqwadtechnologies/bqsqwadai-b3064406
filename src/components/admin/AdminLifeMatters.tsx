@@ -444,7 +444,7 @@ export function AdminLifeMatters() {
 
   if (denied) {
     return (
-      <Section title="Life Matters AI — Knowledge Center">
+      <Section title="Life Mathis — Knowledge Center">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <ShieldAlert className="size-4 text-amber-400" /> {denied}
         </p>
@@ -454,8 +454,8 @@ export function AdminLifeMatters() {
 
   return (
     <Section
-      title="Life Matters AI — Knowledge Center"
-      description="Curate the wisdom library that grounds every Life Matters answer. Only published entries are used by the AI."
+      title="Life Mathis — Knowledge Center"
+      description="Curate the wisdom library that grounds every Life Mathis answer. Only published, active entries are retrieved by the AI — drafts never influence a user answer."
     >
       {loading && !data ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -463,11 +463,13 @@ export function AdminLifeMatters() {
         </p>
       ) : (
         <div className="space-y-8">
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
-              { label: "Entries", value: data?.stats.total ?? 0 },
+              { label: "Knowledge items", value: data?.stats.total ?? 0 },
               { label: "Published", value: data?.stats.byStatus["published"] ?? 0 },
-              { label: "Awaiting review", value: data?.stats.byStatus["review"] ?? 0 },
+              { label: "Drafts", value: data?.stats.byStatus["draft"] ?? 0 },
+              { label: "Under review", value: data?.stats.byStatus["review"] ?? 0 },
+              { label: "Archived", value: data?.stats.byStatus["archived"] ?? 0 },
               { label: "Subscribers", value: data?.subscribers.length ?? 0 },
             ].map((card) => (
               <div key={card.label} className="rounded-xl border border-border/60 bg-card/60 p-4">
@@ -475,6 +477,58 @@ export function AdminLifeMatters() {
                 <p className="mt-1 text-2xl font-semibold">{card.value}</p>
               </div>
             ))}
+          </div>
+
+          {/* Real index health */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/40 p-4 text-xs">
+            <div className="space-y-1">
+              <p className="flex items-center gap-2 font-medium text-foreground">
+                Knowledge index:
+                <span
+                  className={
+                    data?.health.status === "healthy"
+                      ? "text-emerald-400"
+                      : data?.health.status === "indexing"
+                        ? "text-amber-400"
+                        : "text-muted-foreground"
+                  }
+                >
+                  ● {(data?.health.status ?? "unknown").toUpperCase()}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                {data?.health.published ?? 0} live · {data?.health.embedded ?? 0} semantically
+                indexed ·{" "}
+                {data?.health.semantic ? "meaning-based retrieval on" : "keyword retrieval only"}
+              </p>
+              <p className="text-muted-foreground">
+                Last indexed:{" "}
+                {data?.health.lastIndexedAt
+                  ? new Date(data.health.lastIndexedAt).toLocaleString()
+                  : "never"}
+                {data?.stats.lastUpdated
+                  ? ` · last knowledge edit ${new Date(data.stats.lastUpdated).toLocaleString()}`
+                  : ""}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void reindex()}>
+                {busy ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-2 size-4" />
+                )}
+                Rebuild index
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void exportLibrary()}
+              >
+                <Download className="mr-2 size-4" /> Export
+              </Button>
+            </div>
           </div>
 
           {/* Editor */}
