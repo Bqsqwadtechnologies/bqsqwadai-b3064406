@@ -217,17 +217,29 @@ export function PersonaChat({
               </div>
             </ConversationEmptyState>
           ) : (
-            messages.map((message) => (
-              <Message key={message.id} from={message.role}>
-                <MessageContent>
-                  {message.parts.map((part, i) =>
-                    part.type === "text" ? (
-                      <MessageResponse key={i}>{(part as { text: string }).text}</MessageResponse>
-                    ) : null,
-                  )}
-                </MessageContent>
-              </Message>
-            ))
+            messages.map((message, index) => {
+              const text = message.parts
+                .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+                .join("\n")
+                .trim();
+              const showFooter =
+                message.role === "assistant" &&
+                !!renderAssistantFooter &&
+                text.length > 0 &&
+                (index < messages.length - 1 || !isBusy);
+              return (
+                <Message key={message.id} from={message.role}>
+                  <MessageContent>
+                    {message.parts.map((part, i) =>
+                      part.type === "text" ? (
+                        <MessageResponse key={i}>{(part as { text: string }).text}</MessageResponse>
+                      ) : null,
+                    )}
+                    {showFooter ? <div className="mt-2">{renderAssistantFooter(text)}</div> : null}
+                  </MessageContent>
+                </Message>
+              );
+            })
           )}
           {status === "submitted" && (
             <Message from="assistant">
