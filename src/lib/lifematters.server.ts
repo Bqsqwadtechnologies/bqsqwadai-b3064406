@@ -322,17 +322,39 @@ export async function upsertKnowledge(
         : previous?.approvedBy || "",
     dateAdded: previous?.dateAdded || now,
     dateUpdated: now,
+    problem: (input.problem ?? previous?.problem ?? "").slice(0, 2_000),
+    principle: (input.principle ?? previous?.principle ?? "").slice(0, 2_000),
+    reasoning: (input.reasoning ?? previous?.reasoning ?? "").slice(0, 6_000),
+    keyLessons: (input.keyLessons ?? previous?.keyLessons ?? []).map((t) => t.trim()).filter(Boolean),
+    options: (input.options ?? previous?.options ?? []).map((t) => t.trim()).filter(Boolean),
+    commonMistakes: (input.commonMistakes ?? previous?.commonMistakes ?? [])
+      .map((t) => t.trim())
+      .filter(Boolean),
+    consequences: (input.consequences ?? previous?.consequences ?? "").slice(0, 4_000),
+    resolution: (input.resolution ?? previous?.resolution ?? "").slice(0, 4_000),
+    reflectionQuestion: (input.reflectionQuestion ?? previous?.reflectionQuestion ?? "").slice(
+      0,
+      600,
+    ),
+    practicalAction: (input.practicalAction ?? previous?.practicalAction ?? "").slice(0, 1_000),
+    language: (input.language ?? previous?.language ?? "en").slice(0, 20) || "en",
+    // First publication is recorded once and never rewritten by later edits.
+    publishedAt:
+      previous?.publishedAt ||
+      ((input.status ?? previous?.status) === "published" ? now : ""),
   };
 
+  const structured = structuredBlock(item);
+
   // Cheap retrieval index: lower-cased keyword blob stored beside the item.
-  const searchText = `${item.title} ${item.category} ${item.subcategory} ${item.summary} ${item.tags.join(" ")} ${item.relatedTopics.join(" ")} ${item.content}`
+  const searchText = `${item.title} ${item.category} ${item.subcategory} ${item.summary} ${item.tags.join(" ")} ${item.relatedTopics.join(" ")} ${structured} ${item.content}`
     .toLowerCase()
     .slice(0, 20_000);
 
   // Semantic index: a compact embedding of the meaning of the entry. Failures are
   // non-fatal — retrieval then falls back to weighted keyword + concept matching.
   const vec = await embedForIndex(
-    `${item.title}\n${item.category} ${item.subcategory}\n${item.tags.join(" ")} ${item.relatedTopics.join(" ")}\n${item.summary}\n${item.content.slice(0, 6_000)}`,
+    `${item.title}\n${item.category} ${item.subcategory}\n${item.tags.join(" ")} ${item.relatedTopics.join(" ")}\n${item.summary}\n${structured}\n${item.content.slice(0, 6_000)}`,
   );
 
   const previousUses = Number((existing as Row | null)?.uses) || 0;
