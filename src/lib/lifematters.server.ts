@@ -883,7 +883,12 @@ export async function retrieveKnowledge(question: string, limit = 6): Promise<Re
       category: item.category,
       type: item.type,
       summary: item.summary,
-      excerpt: (item.summary || item.content).slice(0, 1_200),
+      // Structured wisdom first: it is what the model reasons over. The prose
+      // content follows so nuance is not lost.
+      excerpt: [structuredBlock(item), item.summary, item.content]
+        .filter((part) => part.trim().length > 0)
+        .join("\n")
+        .slice(0, 1_600),
       source: item.source,
       author: item.author,
       confidence: item.confidence,
@@ -950,6 +955,19 @@ export async function mostRetrieved(limit = 10) {
   return items
     .filter((item) => item.uses > 0)
     .sort((a, b) => b.uses - a.uses)
+    .slice(0, limit)
+    .map((item) => ({ id: item.id, title: item.title, category: item.category, uses: item.uses }));
+}
+
+/**
+ * Published entries retrieval almost never reaches — the practical signal for
+ * pruning, retagging or rewriting library content.
+ */
+export async function leastRetrieved(limit = 10) {
+  const items = await publishedIndex();
+  return items
+    .slice()
+    .sort((a, b) => a.uses - b.uses || a.title.localeCompare(b.title))
     .slice(0, limit)
     .map((item) => ({ id: item.id, title: item.title, category: item.category, uses: item.uses }));
 }
