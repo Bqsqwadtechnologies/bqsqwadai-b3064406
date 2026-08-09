@@ -108,30 +108,65 @@ export function AdminLifeMatters() {
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<KnowledgeStatus | "all">("all");
+  const [typeFilter, setTypeFilter] = useState<KnowledgeType | "">("");
+  const [sort, setSort] = useState<Sort>("updated");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [enabled, setEnabled] = useState(true);
+  const [behaviour, setBehaviour] = useState({
+    tone: "",
+    responseDepth: "balanced" as ResponseDepth,
+    teachingStyle: "",
+    preferredFrameworks: "",
+    lifePhilosophy: "",
+    citationMode: "when_used" as CitationMode,
+    knowledgePriorities: "",
+  });
+  const [newCategory, setNewCategory] = useState("");
+  const [preview, setPreview] = useState<Item | null>(null);
+  const [busy, setBusy] = useState(false);
   const [importText, setImportText] = useState("");
   const [importName, setImportName] = useState("");
   const [importFormat, setImportFormat] = useState<"txt" | "csv" | "json">("txt");
   const [versions, setVersions] = useState<{ id: string; rows: Versions } | null>(null);
 
-  const load = async (options?: { status?: KnowledgeStatus | "all"; search?: string }) => {
+  const load = async (options?: {
+    status?: KnowledgeStatus | "all";
+    search?: string;
+    type?: KnowledgeType | "";
+    sort?: Sort;
+    category?: string;
+  }) => {
     setLoading(true);
     try {
       const idToken = await token();
+      const type = options?.type ?? typeFilter;
+      const category = options?.category ?? categoryFilter;
       const result = await adminLifeMattersOverview({
         data: {
           idToken,
           status: options?.status ?? statusFilter,
+          sort: options?.sort ?? sort,
+          ...(type ? { type } : {}),
+          ...(category ? { category } : {}),
           ...((options?.search ?? search) ? { search: options?.search ?? search } : {}),
         },
       });
       setData(result);
       setInstructions(result.config.systemInstructions ?? "");
       setEnabled(result.config.enabled);
+      setBehaviour({
+        tone: result.config.tone ?? "",
+        responseDepth: (result.config.responseDepth ?? "balanced") as ResponseDepth,
+        teachingStyle: result.config.teachingStyle ?? "",
+        preferredFrameworks: result.config.preferredFrameworks ?? "",
+        lifePhilosophy: result.config.lifePhilosophy ?? "",
+        citationMode: (result.config.citationMode ?? "when_used") as CitationMode,
+        knowledgePriorities: (result.config.knowledgePriorities ?? []).join(", "),
+      });
       setDenied(null);
     } catch (error) {
       setDenied(error instanceof Error ? error.message : "Access denied");
