@@ -496,6 +496,7 @@ export async function runVideoGenerate(input: {
     seconds: input.seconds,
     reference,
     uid,
+    quality: input.quality,
   });
   const jobId = newId();
   try {
@@ -550,6 +551,7 @@ export async function runVideoEditStart(input: {
     seconds: input.seconds,
     reference,
     uid,
+    quality: input.quality,
   });
   const jobId = newId();
   await spendCredits({

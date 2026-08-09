@@ -423,6 +423,11 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
+  if (name.startsWith("kling:")) {
+    const { pollKlingClip } = await import("@/lib/kling.server");
+    const result = await pollKlingClip(name);
+    return result.status === "pending" ? { status: "pending" } : result;
+  }
   return pollVeoClip(name);
 }
 
@@ -865,7 +870,12 @@ export async function startVeoOperation(
   return operation;
 }
 
-export type VideoSegment = { operation: string; model: string; seconds: number };
+export type VideoSegment = {
+  operation: string;
+  model: string;
+  seconds: number;
+  provider?: "veo" | "kling";
+};
 
 /**
  * Start a full-length video job. Longer requests (9s, 15s, 30s, 60s) are split
@@ -873,6 +883,49 @@ export type VideoSegment = { operation: string; model: string; seconds: number }
  * the first request goes out.
  */
 export async function startVeoJob(input: {
+  prompt: string;
+  resolution: "720p" | "1080p";
+  seconds: number;
+  reference?: StudioAttachment;
+  uid?: string | null;
+  quality?: QualityLevel;
+}): Promise<VideoSegment[]> {
+  const { providerOrder, getVideoProviderConfig } = await import("@/lib/video-provider.server");
+  const order = await providerOrder();
+  let lastError: unknown = null;
+  for (const provider of order) {
+    try {
+      if (provider === "kling") {
+        const config = await getVideoProviderConfig();
+        const kling = await import("@/lib/kling.server");
+        const plan = kling.planKlingSegments(input.prompt, input.seconds);
+        const segments: VideoSegment[] = [];
+        for (const [index, shot] of plan.entries()) {
+          const { operation, model } = await kling.startKlingClip({
+            prompt: shot.prompt,
+            seconds: shot.seconds,
+            quality: input.quality ?? (input.resolution === "1080p" ? "2k" : "hd"),
+            model: config.klingModel,
+            reference: index === 0 ? input.reference : undefined,
+            uid: input.uid,
+          });
+          segments.push({ operation, model, seconds: shot.seconds, provider: "kling" });
+        }
+        return segments;
+      }
+      return await startVeoSegments(input);
+    } catch (error) {
+      lastError = error;
+      console.error(`[studio] provider ${provider} could not start the video job`, error);
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Video generation is unavailable right now. Please try again shortly.");
+}
+
+/** Veo-specific kickoff (kept intact — the original behaviour). */
+async function startVeoSegments(input: {
   prompt: string;
   resolution: "720p" | "1080p";
   seconds: number;
@@ -892,7 +945,7 @@ export async function startVeoJob(input: {
       models,
       uid: input.uid,
     });
-    segments.push({ operation, model, seconds: shot.seconds });
+    segments.push({ operation, model, seconds: shot.seconds, provider: "veo" });
   }
   return segments;
 }
@@ -938,6 +991,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
           operation: String(s.operation),
           model: String(s.model ?? ""),
           seconds: Number(s.seconds) || 8,
+          provider: s.provider === "kling" ? ("kling" as const) : ("veo" as const),
         }));
     }
   } catch {
