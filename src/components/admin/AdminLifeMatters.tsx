@@ -1098,8 +1098,9 @@ export function AdminLifeMatters() {
                     className="flex items-start justify-between gap-2 rounded-lg border border-border/60 bg-card/40 p-3 text-xs"
                   >
                     <span className="text-muted-foreground">
-                      <span className="block text-foreground">{gap.question}</span>
-                      asked {gap.count}× · last {new Date(gap.lastSeenAt).toLocaleString()}
+                      <span className="block text-foreground">{gap.topic}</span>
+                      asked {gap.hits}× · {gap.coverage} coverage · last{" "}
+                      {new Date(gap.lastSeen).toLocaleString()}
                     </span>
                     <Button size="sm" variant="ghost" onClick={() => void clearGap(gap.id)}>
                       Done
@@ -1119,7 +1120,7 @@ export function AdminLifeMatters() {
                 {(data?.popular ?? []).map((row) => (
                   <li key={row.id} className="text-xs text-muted-foreground">
                     <span className="text-foreground">{row.title}</span> · {row.category} · used{" "}
-                    {row.usageCount}×
+                    {row.uses}×
                   </li>
                 ))}
                 {(data?.popular ?? []).length === 0 && (
