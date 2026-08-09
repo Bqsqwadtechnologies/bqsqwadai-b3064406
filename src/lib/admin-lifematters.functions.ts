@@ -72,7 +72,10 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
       engine.allCategories(),
       engine.listFeedback(50),
     ]);
-    let subscribers: Array<Record<string, unknown>> = [];
+    type Subscriber = Awaited<
+      ReturnType<typeof import("./solutions.server").listSubscriptions>
+    >[number];
+    let subscribers: Subscriber[] = [];
     try {
       const solutions = await import("./solutions.server");
       subscribers = (await solutions.listSubscriptions(300)).filter(
