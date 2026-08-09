@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
 import { cancelSpeech, speakText } from "@/lib/speech";
+import { SpeechControls } from "@/components/voice/SpeechControls";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 
@@ -170,7 +171,8 @@ export function PersonaChat({
     if (!voice || !speakReplies || isBusy || !lastAssistant) return;
     if (spokenRef.current === lastAssistant.id) return;
     spokenRef.current = lastAssistant.id;
-    void speakText(lastAssistant.text.slice(0, 1200));
+    // The engine queues long answers segment by segment — never truncate here.
+    void speakText(lastAssistant.text);
   }, [voice, speakReplies, isBusy, lastAssistant]);
 
   useEffect(() => () => cancelSpeech(), []);
@@ -201,6 +203,7 @@ export function PersonaChat({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {headerExtra}
+          {voice && <SpeechControls />}
           {voice && (
             <button
               type="button"
