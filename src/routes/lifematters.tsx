@@ -267,10 +267,11 @@ function LifeMattersPage() {
   // Signed in and the product is live: the full-screen Life Mathis workspace.
   if (user && home && home.enabled !== false && !showPlans) {
     return (
-      <Layout>
+      <Layout bare>
         <h1 className="sr-only">Life Mathis</h1>
         <PersonaChat
           persona="lifematters"
+          voice
           title="Life Mathis"
           subtitle={allowance}
           emptyTitle="What is really going on?"
