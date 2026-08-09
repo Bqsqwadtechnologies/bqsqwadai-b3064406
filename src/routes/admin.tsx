@@ -39,6 +39,11 @@ const AdminRoles = lazy(() =>
 const AdminLearning = lazy(() =>
   import("@/components/admin/AdminLearning").then((m) => ({ default: m.AdminLearning })),
 );
+const AdminVideoProviders = lazy(() =>
+  import("@/components/admin/AdminVideoProviders").then((m) => ({
+    default: m.AdminVideoProviders,
+  })),
+);
 const AdminAudit = lazy(() =>
   import("@/components/admin/AdminAudit").then((m) => ({ default: m.AdminAudit })),
 );
@@ -465,6 +470,7 @@ function AdminDashboard() {
         <AdminLearning />
         <AdminAudit />
         <AdminCredits />
+        <AdminVideoProviders />
         <AdminBusiness />
       </LazyPanel>
     </>
