@@ -335,6 +335,7 @@ export async function setKnowledgeStatus(
 export async function deleteKnowledge(id: string): Promise<void> {
   await adminDeleteDoc(`${COLLECTION}/${id}`);
   knowledgeCache = null;
+  await refreshIndex();
 }
 
 export async function listKnowledge(options: {
@@ -532,7 +533,119 @@ function splitCsvLine(line: string): string[] {
 /* Retrieval                                                                   */
 /* -------------------------------------------------------------------------- */
 
-type IndexedItem = KnowledgeItem & { searchText: string };
+/* -------------------------------------------------------------------------- */
+/* Semantic embeddings + index health                                          */
+/* -------------------------------------------------------------------------- */
+
+const EMBED_DIMS = 256;
+
+/** Fold any embedding down to a fixed, cheap-to-store, normalised vector. */
+function fold(values: number[]): number[] {
+  const out = new Array<number>(EMBED_DIMS).fill(0);
+  values.forEach((value, i) => {
+    const slot = i % EMBED_DIMS;
+    out[slot] = (out[slot] ?? 0) + value;
+  });
+  const norm = Math.sqrt(out.reduce((sum, v) => sum + v * v, 0)) || 1;
+  return out.map((v) => Math.round((v / norm) * 10_000) / 10_000);
+}
+
+/** Embedding via the Lovable AI gateway. Returns null when unavailable. */
+async function embedForIndex(text: string): Promise<number[] | null> {
+  const key = process.env["LOVABLE_API_KEY"];
+  const input = text.trim().slice(0, 8_000);
+  if (!key || input.length < 10) return null;
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/embeddings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
+      body: JSON.stringify({ model: "google/gemini-embedding-2", input }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
+    const embedding = json.data?.[0]?.embedding;
+    return Array.isArray(embedding) && embedding.length > 0 ? fold(embedding) : null;
+  } catch (error) {
+    console.error("lifematters embedForIndex failed", error);
+    return null;
+  }
+}
+
+function cosine(a: number[], b: number[]): number {
+  let dot = 0;
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i += 1) dot += (a[i] ?? 0) * (b[i] ?? 0);
+  return dot; // both vectors are already normalised
+}
+
+export type IndexHealth = {
+  status: "healthy" | "indexing" | "empty" | "degraded";
+  published: number;
+  embedded: number;
+  semantic: boolean;
+  lastIndexedAt: string;
+};
+
+/**
+ * Rebuild the retrieval index from the database and record its real health.
+ * Called after every publish/edit/delete so newly published knowledge becomes
+ * retrievable without redeploying the application.
+ */
+export async function refreshIndex(): Promise<IndexHealth> {
+  await adminSetDoc(INDEX_DOC, { status: "indexing", startedAt: new Date().toISOString() });
+  knowledgeCache = null;
+  const items = await publishedIndex();
+  const embedded = items.filter((item) => item.vec.length > 0).length;
+  const health: IndexHealth = {
+    status: items.length === 0 ? "empty" : "healthy",
+    published: items.length,
+    embedded,
+    semantic: embedded > 0,
+    lastIndexedAt: new Date().toISOString(),
+  };
+  await adminSetDoc(INDEX_DOC, { ...health, startedAt: "" });
+  return health;
+}
+
+export async function indexHealth(): Promise<IndexHealth> {
+  try {
+    const doc = await adminGetDoc(INDEX_DOC);
+    if (doc && typeof doc.status === "string" && doc.status !== "indexing") {
+      return {
+        status: doc.status as IndexHealth["status"],
+        published: Number(doc.published) || 0,
+        embedded: Number(doc.embedded) || 0,
+        semantic: doc.semantic === true,
+        lastIndexedAt: String(doc.lastIndexedAt ?? ""),
+      };
+    }
+  } catch (error) {
+    console.error("lifematters indexHealth failed", error);
+  }
+  return refreshIndex();
+}
+
+/** Re-embed every published entry that has no semantic vector yet. */
+export async function reindexEmbeddings(
+  limit = 40,
+): Promise<{ embedded: number; remaining: number; health: IndexHealth }> {
+  const items = await publishedIndex();
+  const missing = items.filter((item) => item.vec.length === 0);
+  let embedded = 0;
+  for (const item of missing.slice(0, limit)) {
+    const vec = await embedForIndex(
+      `${item.title}\n${item.category}\n${item.tags.join(" ")}\n${item.summary}\n${item.content.slice(0, 6_000)}`,
+    );
+    if (!vec) continue;
+    await adminSetDoc(`${COLLECTION}/${item.id}`, { vec, vecAt: new Date().toISOString() });
+    embedded += 1;
+  }
+  knowledgeCache = null;
+  const health = await refreshIndex();
+  return { embedded, remaining: Math.max(0, missing.length - embedded), health };
+}
+
+type IndexedItem = KnowledgeItem & { searchText: string; vec: number[]; uses: number };
 
 let knowledgeCache: { items: IndexedItem[]; at: number } | null = null;
 const RETRIEVAL_TTL = 60_000;
@@ -558,7 +671,12 @@ async function publishedIndex(): Promise<IndexedItem[]> {
     return knowledgeCache?.items ?? [];
   }
   const items = rows
-    .map((row) => ({ ...toItem(row), searchText: str(row.searchText).toLowerCase() }))
+    .map((row) => ({
+      ...toItem(row),
+      searchText: str(row.searchText).toLowerCase(),
+      vec: Array.isArray(row.vec) ? (row.vec as unknown[]).map((v) => Number(v) || 0) : [],
+      uses: Number(row.uses) || 0,
+    }))
     .filter((item) => item.active);
   knowledgeCache = { items, at: Date.now() };
   return items;
