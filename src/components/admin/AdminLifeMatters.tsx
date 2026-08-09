@@ -255,6 +255,16 @@ export function AdminLifeMatters() {
               .map((t) => t.trim())
               .filter(Boolean)
               .slice(0, 20),
+            problem: draft.problem.trim(),
+            principle: draft.principle.trim(),
+            reasoning: draft.reasoning.trim(),
+            keyLessons: toList(draft.keyLessons),
+            options: toList(draft.options),
+            commonMistakes: toList(draft.commonMistakes),
+            consequences: draft.consequences.trim(),
+            resolution: draft.resolution.trim(),
+            reflectionQuestion: draft.reflectionQuestion.trim(),
+            practicalAction: draft.practicalAction.trim(),
           },
         },
       });
