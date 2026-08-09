@@ -153,7 +153,11 @@ export const adminTestLifeMattersRetrieval = createServerFn({ method: "POST" })
     return {
       question: data.question,
       coverage:
-        sources.length === 0 ? ("none" as const) : sources.length <= 2 ? ("low" as const) : ("good" as const),
+        sources.length === 0
+          ? ("none" as const)
+          : sources.length <= 2
+            ? ("low" as const)
+            : ("good" as const),
       sources,
     };
   });

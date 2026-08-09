@@ -951,11 +951,7 @@ export function AdminLifeMatters() {
                       <Button size="sm" variant="ghost" onClick={() => setPreview(item)}>
                         Preview
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => editItem(item)}
-                      >
+                      <Button size="sm" variant="ghost" onClick={() => editItem(item)}>
                         Edit
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => void openVersions(item.id)}>
