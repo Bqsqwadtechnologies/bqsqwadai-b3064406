@@ -8,7 +8,13 @@
  * already lives.
  */
 
-export type ProductId = "general" | "business" | "learning" | "companion" | "frontier";
+export type ProductId =
+  | "general"
+  | "business"
+  | "learning"
+  | "companion"
+  | "frontier"
+  | "lifematters";
 
 export type ProductSection = {
   id: string;
@@ -23,7 +29,7 @@ export type Product = {
   name: string;
   tagline: string;
   /** Route that opens this product's workspace. */
-  to: "/chat" | "/business" | "/learning" | "/companion" | "/frontier";
+  to: "/chat" | "/business" | "/learning" | "/companion" | "/frontier" | "/lifematters";
   sections: ProductSection[];
 };
 
@@ -101,6 +107,18 @@ export const PRODUCTS: Product[] = [
       { id: "research", name: "Research", blurb: "Deep, sourced research briefs.", minPlan: "Professional+" },
       { id: "innovation", name: "Innovation", blurb: "Idea generation and feasibility.", minPlan: "Professional+" },
       { id: "problems", name: "Unmet problems", blurb: "Gaps worth solving in a market or field.", minPlan: "Business Premium / Ultimate" },
+    ],
+  },
+  {
+    id: "lifematters",
+    name: "Life Matters AI",
+    tagline: "Real-life decisions, relationships, purpose and difficult questions — thought through properly.",
+    to: "/lifematters",
+    sections: [
+      { id: "guidance", name: "Life guidance", blurb: "Situation, options, risks, trade-offs, next step.", minPlan: "Free" },
+      { id: "deep", name: "Deep Life Analysis", blurb: "Consequences, values and long-term outcomes.", minPlan: "Life Matters Plus" },
+      { id: "coaching", name: "Life coaching plans", blurb: "Goals, habits, study, career and finance plans.", minPlan: "Life Matters Pro" },
+      { id: "library", name: "Wisdom library", blurb: "Curated lessons, frameworks and case studies.", minPlan: "Free" },
     ],
   },
 ];
