@@ -45,6 +45,17 @@ const knowledgeInput = z.object({
   priority: z.number().min(0).max(100).default(50),
   confidence: z.enum(CONFIDENCE_LEVELS),
   relatedTopics: z.array(z.string().trim().max(60)).max(20).default([]),
+  // Structured wisdom fields — all optional, so simple entries stay simple.
+  problem: z.string().trim().max(2_000).optional(),
+  principle: z.string().trim().max(2_000).optional(),
+  reasoning: z.string().trim().max(6_000).optional(),
+  keyLessons: z.array(z.string().trim().max(400)).max(20).optional(),
+  options: z.array(z.string().trim().max(400)).max(20).optional(),
+  commonMistakes: z.array(z.string().trim().max(400)).max(20).optional(),
+  consequences: z.string().trim().max(4_000).optional(),
+  resolution: z.string().trim().max(4_000).optional(),
+  reflectionQuestion: z.string().trim().max(600).optional(),
+  practicalAction: z.string().trim().max(1_000).optional(),
 });
 
 /** Knowledge list, stats, categories, feedback and subscriber overview. */
@@ -64,8 +75,18 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await gate(data.idToken);
     const engine = await import("./lifematters.server");
-    const [rawItems, stats, config, categories, feedback, gaps, health, popular, configVersions] =
-      await Promise.all([
+    const [
+      rawItems,
+      stats,
+      config,
+      categories,
+      feedback,
+      gaps,
+      health,
+      popular,
+      unused,
+      configVersions,
+    ] = await Promise.all([
       engine.listKnowledge({
         status: data.status,
         ...(data.category ? { category: data.category } : {}),
@@ -80,6 +101,7 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
       engine.listKnowledgeGaps(40),
       engine.indexHealth(),
       engine.mostRetrieved(10),
+      engine.leastRetrieved(10),
       engine.listConfigVersions(20),
     ]);
     const items = [...rawItems].sort((a, b) => {
@@ -110,7 +132,29 @@ export const adminLifeMattersOverview = createServerFn({ method: "POST" })
       gaps,
       health,
       popular,
+      unused,
       configVersions,
+    };
+  });
+
+/**
+ * Admin test mode: run a real question through the live retrieval engine and see
+ * exactly what would ground the answer — matched entries, scores and the prompt
+ * grounding block. Read-only; it never records a knowledge gap as a user query.
+ */
+export const adminTestLifeMattersRetrieval = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken, question: z.string().trim().min(3).max(1_000) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    await gate(data.idToken);
+    const engine = await import("./lifematters.server");
+    const sources = await engine.retrieveKnowledge(data.question, 8);
+    return {
+      question: data.question,
+      coverage:
+        sources.length === 0 ? ("none" as const) : sources.length <= 2 ? ("low" as const) : ("good" as const),
+      sources,
     };
   });
 
