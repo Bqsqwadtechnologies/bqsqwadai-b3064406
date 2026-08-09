@@ -223,3 +223,42 @@ export const saveVideoProviderAdmin = createServerFn({ method: "POST" })
     });
     return config;
   });
+
+/**
+ * Update one entry of the central video-model registry (activation, credit
+ * rate, durations, provider model). This is the only place video pricing can
+ * change, and every change is written to the audit trail.
+ */
+export const saveVideoModelAdmin = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().trim().min(2).max(60),
+        displayName: z.string().trim().min(1).max(80).optional(),
+        provider: z.enum(["kyma", "veo", "kling"]).optional(),
+        providerModel: z.string().trim().min(1).max(80).optional(),
+        active: z.boolean().optional(),
+        creditPerSecond: z.number().positive().max(500).optional(),
+        durations: z.array(z.number().int().min(1).max(60)).min(1).max(12).optional(),
+        providerDurations: z.array(z.number().int().min(1).max(60)).min(1).max(12).optional(),
+        resolution: z.string().trim().min(2).max(24).optional(),
+        audio: z.boolean().optional(),
+        imageToVideo: z.boolean().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireAdmin(data.idToken);
+    const catalog = await import("./video-catalog.server");
+    const { logAudit } = await import("./audit.server");
+    const { idToken: _token, ...patch } = data;
+    const models = await catalog.saveVideoModel(patch);
+    await logAudit({
+      actorUid: user.uid,
+      actorEmail: user.email,
+      action: "admin.video_model_update",
+      target: `config/videoModels#${patch.id}`,
+    });
+    return models;
+  });
