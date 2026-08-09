@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Music,
   ImageIcon,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
