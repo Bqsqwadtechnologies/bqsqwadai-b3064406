@@ -991,6 +991,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
           operation: String(s.operation),
           model: String(s.model ?? ""),
           seconds: Number(s.seconds) || 8,
+          provider: s.provider === "kling" ? ("kling" as const) : ("veo" as const),
         }));
     }
   } catch {
