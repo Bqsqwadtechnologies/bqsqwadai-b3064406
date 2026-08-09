@@ -369,7 +369,7 @@ export function ChatWindow() {
 
   return (
     <div
-      className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden"
+      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
