@@ -522,8 +522,7 @@ export async function runVideoGenerate(input: {
     uid,
     feature: `video-gen-${input.quality}`,
     credits,
-    reference: jobId,
-    note: `Video generation (${model.displayName}, ${seconds}s)`,
+    note: `Video generation (${model.displayName}, ${seconds}s) — job ${jobId}`,
   });
 
   let segments;
