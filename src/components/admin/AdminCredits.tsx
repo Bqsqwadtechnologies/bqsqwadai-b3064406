@@ -255,13 +255,6 @@ export function AdminCredits() {
               onChange={(rates) => update({ quality: { ...pricing.quality, videoEdit: rates } })}
             />
             <QualityRateRow
-              icon={<Sparkles className="size-4 text-neon" />}
-              title="AI Video Generation (credits/sec)"
-              rates={pricing.quality.videoGen}
-              defaults={DEFAULT_QUALITY_PRICING.videoGen}
-              onChange={(rates) => update({ quality: { ...pricing.quality, videoGen: rates } })}
-            />
-            <QualityRateRow
               icon={<Music className="size-4 text-neon" />}
               title="AI Music (credits/sec)"
               rates={pricing.quality.music}

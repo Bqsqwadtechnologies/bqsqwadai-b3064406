@@ -2,6 +2,8 @@
  * Client-safe quality-based credit pricing.
  *
  * Higher output quality costs more credits because it needs more compute.
+ * NOTE: AI video GENERATION is priced separately by the central video-model
+ * registry in `video-models.ts` (credits per second per model) — never here.
  * These are DEFAULTS — the live values live in Firestore at `config/pricing`
  * under `quality` and can be edited by the administrator.
  */
@@ -31,8 +33,6 @@ export type QualityPricing = {
   camera: PerSecondRates;
   /** AI video editing, charged per second of processed video. */
   videoEdit: PerSecondRates;
-  /** AI video generation, charged per second of generated video. */
-  videoGen: PerSecondRates;
   /** AI music / audio generation, charged per second of audio. */
   music: PerSecondRates;
   /** AI image editing operations, charged per completed operation. */
@@ -42,7 +42,6 @@ export type QualityPricing = {
 export const DEFAULT_QUALITY_PRICING: QualityPricing = {
   camera: { standard: 0.4, hd: 0.6, "2k": 0.8, "4k": 1.0 },
   videoEdit: { standard: 0.5, hd: 0.7, "2k": 0.9, "4k": 1.1 },
-  videoGen: { standard: 0.7, hd: 0.9, "2k": 1.1, "4k": 1.3 },
   music: { standard: 0.5, hd: 0.7, "2k": 0.9, "4k": 1.1 },
   imageEdit: { standard: 10, hd: 18, "2k": 30, "4k": 50 },
 };
@@ -58,10 +57,6 @@ export function cameraRate(q: QualityPricing | undefined, quality: QualityLevel)
 
 export function videoEditRate(q: QualityPricing | undefined, quality: QualityLevel): number {
   return rate(q?.videoEdit, quality, DEFAULT_QUALITY_PRICING.videoEdit);
-}
-
-export function videoGenRate(q: QualityPricing | undefined, quality: QualityLevel): number {
-  return rate(q?.videoGen, quality, DEFAULT_QUALITY_PRICING.videoGen);
 }
 
 export function musicRate(q: QualityPricing | undefined, quality: QualityLevel): number {

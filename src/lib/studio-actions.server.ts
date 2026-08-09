@@ -404,7 +404,6 @@ import {
   imageEditCost,
   musicRate,
   videoEditRate,
-  videoGenRate,
   timedCost,
   QUALITY_LABEL,
   type QualityLevel,
