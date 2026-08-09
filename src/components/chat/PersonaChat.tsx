@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { toast } from "sonner";
+import { Mic, Volume2, VolumeX } from "lucide-react";
 import {
   Conversation,
   ConversationContent,
@@ -24,6 +25,10 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
+import { Button } from "@/components/ui/button";
+import { DictationBar } from "@/components/chat/DictationBar";
+import { useDictation } from "@/hooks/use-dictation";
+import { cancelSpeech, speakText } from "@/lib/speech";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 
@@ -46,6 +51,7 @@ export function PersonaChat({
   bodyExtras,
   headerExtra,
   renderAssistantFooter,
+  voice = false,
 }: {
   persona: "companion" | "frontier" | "lifematters";
   title: string;
@@ -63,12 +69,16 @@ export function PersonaChat({
   headerExtra?: React.ReactNode;
   /** Optional controls rendered under each completed assistant answer. */
   renderAssistantFooter?: (text: string) => React.ReactNode;
+  /** Enables voice note input and spoken replies for this workspace. */
+  voice?: boolean;
 }) {
   const { profile } = useAuth();
   const [input, setInput] = useState("");
   const [remember, setRemember] = useState(true);
   const [restored, setRestored] = useState(false);
+  const [speakReplies, setSpeakReplies] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const spokenRef = useRef<string>("");
 
   const extrasKey = JSON.stringify(bodyExtras ?? {});
   const transport = useMemo(
@@ -139,6 +149,32 @@ export function PersonaChat({
     [isBusy, sendMessage],
   );
 
+  // Voice note input: record, transcribe on the existing secure endpoint, send.
+  const dictation = useDictation({
+    onTranscribed: (text) => submit(text),
+    onError: (message) => toast.error(message),
+  });
+
+  // Spoken replies: read each completed answer aloud once, when enabled.
+  const lastAssistant = useMemo(() => {
+    const last = [...messages].reverse().find((m) => m.role === "assistant");
+    if (!last) return null;
+    const text = last.parts
+      .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+      .join("\n")
+      .trim();
+    return text ? { id: last.id, text } : null;
+  }, [messages]);
+
+  useEffect(() => {
+    if (!voice || !speakReplies || isBusy || !lastAssistant) return;
+    if (spokenRef.current === lastAssistant.id) return;
+    spokenRef.current = lastAssistant.id;
+    void speakText(lastAssistant.text.slice(0, 1200));
+  }, [voice, speakReplies, isBusy, lastAssistant]);
+
+  useEffect(() => () => cancelSpeech(), []);
+
   const clearAll = useCallback(() => {
     setMessages([]);
     if (typeof window !== "undefined") window.localStorage.removeItem(storageKey);
@@ -154,7 +190,7 @@ export function PersonaChat({
   };
 
   return (
-    <div className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <LogoMark size="sm" />
@@ -165,6 +201,25 @@ export function PersonaChat({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {headerExtra}
+          {voice && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !speakReplies;
+                setSpeakReplies(next);
+                if (!next) cancelSpeech();
+              }}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                speakReplies
+                  ? "border-neon/40 bg-neon/10 text-foreground"
+                  : "border-border/60 text-muted-foreground"
+              }`}
+              title="Read replies aloud"
+            >
+              {speakReplies ? <Volume2 className="size-3" /> : <VolumeX className="size-3" />}
+              Voice {speakReplies ? "on" : "off"}
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleRemember}
@@ -268,6 +323,32 @@ export function PersonaChat({
             className="max-h-40 min-h-[44px] text-base"
           />
           <PromptInputFooter className="justify-end py-1">
+            {voice && (
+              <div className="mr-auto flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={
+                    dictation.state === "recording" ? "Stop recording" : "Record a voice note"
+                  }
+                  title="Voice note"
+                  onClick={() => void dictation.start()}
+                  disabled={dictation.state === "transcribing"}
+                  className={dictation.state === "recording" ? "text-destructive" : ""}
+                >
+                  <Mic className="size-4" />
+                </Button>
+                <DictationBar
+                  state={dictation.state}
+                  level={dictation.level}
+                  seconds={dictation.seconds}
+                  language={dictation.language}
+                  onLanguageChange={dictation.setLanguage}
+                  onStop={dictation.stop}
+                />
+              </div>
+            )}
             <PromptInputSubmit
               status={status}
               onClick={isBusy ? () => void stop() : undefined}

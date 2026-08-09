@@ -26,7 +26,7 @@ export const Route = createFileRoute("/frontier")({
 
 function FrontierPage() {
   return (
-    <Layout>
+    <Layout bare>
       <RequireAuth>
         <h1 className="sr-only">BQ Frontier Lab</h1>
         <PersonaChat

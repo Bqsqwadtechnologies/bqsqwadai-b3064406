@@ -3,7 +3,17 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+  // `bare` powers the single full-screen AI chat surfaces: no marketing navbar
+  // and no footer, so there is exactly one header and one three-dot menu.
+  if (bare) {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden">
+        <AnnouncementBanner />
+        <main className="min-h-0 flex-1">{children}</main>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />

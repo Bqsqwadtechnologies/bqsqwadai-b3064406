@@ -26,7 +26,7 @@ export const Route = createFileRoute("/companion")({
 
 function CompanionPage() {
   return (
-    <Layout>
+    <Layout bare>
       <RequireAuth>
         <h1 className="sr-only">BQ Sqwad Loneliness AI companion</h1>
         <PersonaChat
@@ -43,6 +43,7 @@ function CompanionPage() {
           ]}
           placeholder="Say anything — I'm listening…"
           storageKey="bq-companion-chat"
+          voice
           toolbar={
             <span className="flex flex-wrap items-center gap-3">
               <Link to="/voice" className="text-neon underline-offset-2 hover:underline">

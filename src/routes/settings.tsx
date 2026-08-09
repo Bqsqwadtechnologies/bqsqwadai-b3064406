@@ -335,6 +335,41 @@ function SettingsContent() {
           </div>
 
           <div className="panel space-y-4 p-6">
+            <h2 className="text-sm font-semibold">About, products &amp; support</h2>
+            <p className="text-xs text-muted-foreground">
+              Everything that used to sit under the chat now lives here, so the chat screen stays
+              clean.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="silver" size="sm">
+                <Link to="/about">About BQ Sqwad AI</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/features">Features</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/products">All products</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/pricing">Pricing</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/credits">Credits</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
+                <Link to="/contact">Contact us</Link>
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Support:{" "}
+              <a href="mailto:hello@bqsqwadai.com" className="text-primary hover:underline">
+                hello@bqsqwadai.com
+              </a>{" "}
+              · © {new Date().getFullYear()} BQ Sqwad Technologies. All rights reserved.
+            </p>
+          </div>
+
+          <div className="panel space-y-4 p-6">
             <h2 className="text-sm font-semibold">Privacy, data &amp; account</h2>
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="silver" size="sm">

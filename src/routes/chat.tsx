@@ -23,7 +23,7 @@ export const Route = createFileRoute("/chat")({
 
 function ChatPage() {
   return (
-    <Layout>
+    <Layout bare>
       <RequireAuth>
         <h1 className="sr-only">Chat with BQ Sqwad AI</h1>
         <ChatWindow />
