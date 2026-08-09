@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const idToken = z.string().min(20);
-const productId = z.enum(["truthguard"]);
+const productId = z.enum(["truthguard", "lifematters"]);
 const planId = z.enum(["free", "plus", "pro", "team"]);
 const period = z.enum(["monthly", "yearly"]);
 

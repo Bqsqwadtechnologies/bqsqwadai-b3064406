@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Briefcase, GraduationCap, Lock, Wand2 } from "lucide-react";
+import { ArrowRight, Briefcase, Compass, GraduationCap, Lock, Wand2 } from "lucide-react";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getModuleAccess } from "@/lib/access.functions";
 import { useAuth } from "@/lib/auth-context";
@@ -58,6 +58,15 @@ export function ModuleTiles() {
       icon: GraduationCap,
       to: "/learning" as const,
       state: access?.education,
+    },
+    {
+      key: "lifematters" as const,
+      title: "Life Matters AI",
+      blurb:
+        "Think through real decisions: relationships, career, money, purpose and hard questions.",
+      icon: Compass,
+      to: "/lifematters" as const,
+      state: { unlocked: true, label: "Open" },
     },
   ];
 

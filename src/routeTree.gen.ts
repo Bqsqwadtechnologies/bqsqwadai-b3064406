@@ -23,6 +23,7 @@ import { Route as ProductsRouteImport } from './routes/products'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LifemattersRouteImport } from './routes/lifematters'
 import { Route as LearningRouteImport } from './routes/learning'
 import { Route as FrontierRouteImport } from './routes/frontier'
 import { Route as FeaturesRouteImport } from './routes/features'
@@ -116,6 +117,11 @@ const PricingRoute = PricingRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LifemattersRoute = LifemattersRouteImport.update({
+  id: '/lifematters',
+  path: '/lifematters',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LearningRoute = LearningRouteImport.update({
@@ -254,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
+  '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -294,6 +301,7 @@ export interface FileRoutesByTo {
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
+  '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -335,6 +343,7 @@ export interface FileRoutesById {
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
+  '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -377,6 +386,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/frontier'
     | '/learning'
+    | '/lifematters'
     | '/login'
     | '/pricing'
     | '/privacy'
@@ -417,6 +427,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/frontier'
     | '/learning'
+    | '/lifematters'
     | '/login'
     | '/pricing'
     | '/privacy'
@@ -457,6 +468,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/frontier'
     | '/learning'
+    | '/lifematters'
     | '/login'
     | '/pricing'
     | '/privacy'
@@ -498,6 +510,7 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   FrontierRoute: typeof FrontierRoute
   LearningRoute: typeof LearningRoute
+  LifemattersRoute: typeof LifemattersRoute
   LoginRoute: typeof LoginRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -623,6 +636,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lifematters': {
+      id: '/lifematters'
+      path: '/lifematters'
+      fullPath: '/lifematters'
+      preLoaderRoute: typeof LifemattersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/learning': {
@@ -810,6 +830,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   FrontierRoute: FrontierRoute,
   LearningRoute: LearningRoute,
+  LifemattersRoute: LifemattersRoute,
   LoginRoute: LoginRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
@@ -839,13 +860,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
