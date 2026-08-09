@@ -43,8 +43,11 @@ export function PersonaChat({
   placeholder,
   storageKey,
   toolbar,
+  bodyExtras,
+  headerExtra,
+  renderAssistantFooter,
 }: {
-  persona: "companion" | "frontier";
+  persona: "companion" | "frontier" | "lifematters";
   title: string;
   subtitle: string;
   emptyTitle: string;
@@ -54,6 +57,12 @@ export function PersonaChat({
   /** localStorage key used for this workspace's own remembered transcript. */
   storageKey: string;
   toolbar?: React.ReactNode;
+  /** Extra fields sent with every request (e.g. the Deep Life Analysis flag). */
+  bodyExtras?: Record<string, unknown>;
+  /** Controls rendered next to the three-dot menu in the single header. */
+  headerExtra?: React.ReactNode;
+  /** Optional controls rendered under each completed assistant answer. */
+  renderAssistantFooter?: (text: string) => React.ReactNode;
 }) {
   const { profile } = useAuth();
   const [input, setInput] = useState("");
@@ -61,19 +70,21 @@ export function PersonaChat({
   const [restored, setRestored] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const extrasKey = JSON.stringify(bodyExtras ?? {});
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
         body: async () => ({
           persona,
+          ...(JSON.parse(extrasKey) as Record<string, unknown>),
           userName: profile?.fullName ?? "",
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           localTime: new Date().toLocaleString(),
           idToken: await idToken().catch(() => ""),
         }),
       }),
-    [persona, profile?.fullName],
+    [persona, profile?.fullName, extrasKey],
   );
 
   const { messages, setMessages, sendMessage, status, stop } = useChat({
@@ -153,6 +164,7 @@ export function PersonaChat({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {headerExtra}
           <button
             type="button"
             onClick={toggleRemember}
