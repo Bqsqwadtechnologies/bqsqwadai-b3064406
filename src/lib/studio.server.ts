@@ -423,6 +423,11 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
+  if (name.startsWith("kling:")) {
+    const { pollKlingClip } = await import("@/lib/kling.server");
+    const result = await pollKlingClip(name);
+    return result.status === "pending" ? { status: "pending" } : result;
+  }
   return pollVeoClip(name);
 }
 
