@@ -293,7 +293,19 @@ export async function upsertKnowledge(
     .toLowerCase()
     .slice(0, 20_000);
 
-  await adminSetDoc(`${COLLECTION}/${id}`, { ...item, searchText });
+  // Semantic index: a compact embedding of the meaning of the entry. Failures are
+  // non-fatal — retrieval then falls back to weighted keyword + concept matching.
+  const vec = await embedForIndex(
+    `${item.title}\n${item.category} ${item.subcategory}\n${item.tags.join(" ")} ${item.relatedTopics.join(" ")}\n${item.summary}\n${item.content.slice(0, 6_000)}`,
+  );
+
+  const previousUses = Number((existing as Row | null)?.uses) || 0;
+  await adminSetDoc(`${COLLECTION}/${id}`, {
+    ...item,
+    searchText,
+    uses: previousUses,
+    ...(vec ? { vec, vecAt: now } : {}),
+  });
   await adminSetDoc(`${VERSIONS}/${id}__v${item.version}`, {
     itemId: id,
     version: item.version,
@@ -305,6 +317,7 @@ export async function upsertKnowledge(
     changedAt: now,
   });
   knowledgeCache = null;
+  await refreshIndex();
   return item;
 }
 
