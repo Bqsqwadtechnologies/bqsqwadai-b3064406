@@ -1,0 +1,683 @@
+/**
+ * Life Matters AI — server-only knowledge, retrieval and reasoning engine.
+ *
+ * Storage lives in the existing Firebase project (no second database):
+ *   lifeMattersKnowledge/{id}          one knowledge item
+ *   lifeMattersVersions/{id}__v{n}     immutable version history
+ *   lifeMattersFeedback/{id}           user feedback on an answer
+ *   config/lifeMatters                 admin system instructions + categories
+ *
+ * Only `published` + `active` items ever reach a production answer, and only a
+ * small ranked slice of them is injected into any single prompt so the library
+ * can grow without bound.
+ */
+import {
+  adminDeleteDoc,
+  adminGetDoc,
+  adminQuery,
+  adminSetDoc,
+} from "@/lib/firebase-admin.server";
+import {
+  CONFIDENCE_LEVELS,
+  KNOWLEDGE_STATUSES,
+  KNOWLEDGE_TYPES,
+  LICENSE_STATUSES,
+  LIFE_CATEGORIES,
+  SOURCE_TYPES,
+  type ConfidenceLevel,
+  type KnowledgeItem,
+  type KnowledgeStatus,
+  type KnowledgeType,
+  type LicenseStatus,
+  type SourceType,
+} from "@/lib/lifematters-catalog";
+
+const COLLECTION = "lifeMattersKnowledge";
+const VERSIONS = "lifeMattersVersions";
+const FEEDBACK = "lifeMattersFeedback";
+const CONFIG_DOC = "config/lifeMatters";
+
+/* -------------------------------------------------------------------------- */
+/* Settings                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type LifeMattersConfig = {
+  /** Extra admin instructions appended to the Life Matters system prompt. */
+  systemInstructions: string;
+  /** Admin-added categories on top of the built-in list. */
+  extraCategories: string[];
+  /** Master switch for the product. */
+  enabled: boolean;
+  updatedAt?: string;
+};
+
+const DEFAULT_CONFIG: LifeMattersConfig = {
+  systemInstructions: "",
+  extraCategories: [],
+  enabled: true,
+};
+
+let configCache: { value: LifeMattersConfig; at: number } | null = null;
+
+export async function getConfig(force = false): Promise<LifeMattersConfig> {
+  if (!force && configCache && Date.now() - configCache.at < 30_000) return configCache.value;
+  let value = DEFAULT_CONFIG;
+  try {
+    const doc = await adminGetDoc(CONFIG_DOC);
+    if (doc?.json && typeof doc.json === "string") {
+      value = { ...DEFAULT_CONFIG, ...(JSON.parse(doc.json) as Partial<LifeMattersConfig>) };
+    }
+  } catch (error) {
+    console.error("lifematters getConfig failed", error);
+  }
+  configCache = { value, at: Date.now() };
+  return value;
+}
+
+export async function saveConfig(next: Partial<LifeMattersConfig>): Promise<LifeMattersConfig> {
+  const current = await getConfig(true);
+  const value: LifeMattersConfig = {
+    ...current,
+    ...next,
+    extraCategories: (next.extraCategories ?? current.extraCategories)
+      .map((c) => c.trim())
+      .filter(Boolean)
+      .slice(0, 60),
+    updatedAt: new Date().toISOString(),
+  };
+  await adminSetDoc(CONFIG_DOC, { json: JSON.stringify(value), updatedAt: new Date() });
+  configCache = { value, at: Date.now() };
+  return value;
+}
+
+export async function allCategories(): Promise<string[]> {
+  const config = await getConfig();
+  return [...LIFE_CATEGORIES, ...config.extraCategories];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Normalisation                                                               */
+/* -------------------------------------------------------------------------- */
+
+type Row = Record<string, unknown>;
+
+const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
+const list = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean).slice(0, 40) : [];
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
+  const s = String(v ?? "");
+  return (allowed as readonly string[]).includes(s) ? (s as T) : fallback;
+}
+
+function toItem(row: Row): KnowledgeItem {
+  return {
+    id: str(row.id),
+    title: str(row.title, "Untitled"),
+    category: str(row.category, "Life"),
+    subcategory: str(row.subcategory),
+    type: oneOf<KnowledgeType>(row.type, KNOWLEDGE_TYPES, "admin_knowledge"),
+    content: str(row.content),
+    summary: str(row.summary),
+    tags: list(row.tags),
+    source: str(row.source),
+    author: str(row.author),
+    sourceType: oneOf<SourceType>(row.sourceType, SOURCE_TYPES, "original"),
+    licenseStatus: oneOf<LicenseStatus>(row.licenseStatus, LICENSE_STATUSES, "original_bq_sqwad"),
+    reference: str(row.reference),
+    status: oneOf<KnowledgeStatus>(row.status, KNOWLEDGE_STATUSES, "draft"),
+    active: row.active !== false,
+    priority: Number(row.priority) || 0,
+    confidence: oneOf<ConfidenceLevel>(row.confidence, CONFIDENCE_LEVELS, "medium"),
+    relatedTopics: list(row.relatedTopics),
+    version: Number(row.version) || 1,
+    createdBy: str(row.createdBy),
+    approvedBy: str(row.approvedBy),
+    dateAdded: str(row.dateAdded),
+    dateUpdated: str(row.dateUpdated),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin CRUD                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export type KnowledgeInput = Partial<Omit<KnowledgeItem, "id" | "version">> & { id?: string };
+
+function newId() {
+  return `lm_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Create or update one knowledge item, always writing a version snapshot. */
+export async function upsertKnowledge(
+  input: KnowledgeInput,
+  actor: { uid: string; email: string | null },
+): Promise<KnowledgeItem> {
+  const title = (input.title ?? "").trim();
+  const content = (input.content ?? "").trim();
+  if (title.length < 3) throw new Error("Give the knowledge item a title.");
+  if (content.length < 10) throw new Error("Knowledge content is too short to be useful.");
+
+  const id = input.id?.trim() || newId();
+  const existing = input.id ? await adminGetDoc(`${COLLECTION}/${id}`) : null;
+  const now = new Date().toISOString();
+  const previous = existing ? toItem({ ...existing, id }) : null;
+
+  const item: KnowledgeItem = {
+    id,
+    title: title.slice(0, 200),
+    category: (input.category ?? previous?.category ?? "Life").slice(0, 80),
+    subcategory: (input.subcategory ?? previous?.subcategory ?? "").slice(0, 80),
+    type: oneOf<KnowledgeType>(
+      input.type ?? previous?.type,
+      KNOWLEDGE_TYPES,
+      "admin_knowledge",
+    ),
+    content: content.slice(0, 60_000),
+    summary: (input.summary ?? previous?.summary ?? "").slice(0, 2_000),
+    tags: (input.tags ?? previous?.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean),
+    source: (input.source ?? previous?.source ?? "").slice(0, 300),
+    author: (input.author ?? previous?.author ?? "").slice(0, 200),
+    sourceType: oneOf<SourceType>(input.sourceType ?? previous?.sourceType, SOURCE_TYPES, "original"),
+    licenseStatus: oneOf<LicenseStatus>(
+      input.licenseStatus ?? previous?.licenseStatus,
+      LICENSE_STATUSES,
+      "original_bq_sqwad",
+    ),
+    reference: (input.reference ?? previous?.reference ?? "").slice(0, 500),
+    status: oneOf<KnowledgeStatus>(input.status ?? previous?.status, KNOWLEDGE_STATUSES, "draft"),
+    active: input.active ?? previous?.active ?? true,
+    priority: Math.max(0, Math.min(100, Number(input.priority ?? previous?.priority ?? 50))),
+    confidence: oneOf<ConfidenceLevel>(
+      input.confidence ?? previous?.confidence,
+      CONFIDENCE_LEVELS,
+      "medium",
+    ),
+    relatedTopics: (input.relatedTopics ?? previous?.relatedTopics ?? []).map((t) => t.trim()),
+    version: (previous?.version ?? 0) + 1,
+    createdBy: previous?.createdBy || actor.email || actor.uid,
+    approvedBy:
+      (input.status ?? previous?.status) === "published" ||
+      (input.status ?? previous?.status) === "approved"
+        ? actor.email || actor.uid
+        : previous?.approvedBy || "",
+    dateAdded: previous?.dateAdded || now,
+    dateUpdated: now,
+  };
+
+  // Cheap retrieval index: lower-cased keyword blob stored beside the item.
+  const searchText = `${item.title} ${item.category} ${item.subcategory} ${item.summary} ${item.tags.join(" ")} ${item.relatedTopics.join(" ")} ${item.content}`
+    .toLowerCase()
+    .slice(0, 20_000);
+
+  await adminSetDoc(`${COLLECTION}/${id}`, { ...item, searchText });
+  await adminSetDoc(`${VERSIONS}/${id}__v${item.version}`, {
+    itemId: id,
+    version: item.version,
+    title: item.title,
+    status: item.status,
+    content: item.content,
+    summary: item.summary,
+    changedBy: actor.email || actor.uid,
+    changedAt: now,
+  });
+  knowledgeCache = null;
+  return item;
+}
+
+export async function setKnowledgeStatus(
+  id: string,
+  status: KnowledgeStatus,
+  actor: { uid: string; email: string | null },
+): Promise<KnowledgeItem> {
+  const doc = await adminGetDoc(`${COLLECTION}/${id}`);
+  if (!doc) throw new Error("That knowledge item no longer exists.");
+  const current = toItem({ ...doc, id });
+  return upsertKnowledge({ ...current, status, active: status !== "archived" }, actor);
+}
+
+export async function deleteKnowledge(id: string): Promise<void> {
+  await adminDeleteDoc(`${COLLECTION}/${id}`);
+  knowledgeCache = null;
+}
+
+export async function listKnowledge(options: {
+  status?: KnowledgeStatus | "all";
+  category?: string;
+  type?: KnowledgeType;
+  search?: string;
+  limit?: number;
+}): Promise<KnowledgeItem[]> {
+  const limit = Math.min(500, Math.max(1, options.limit ?? 200));
+  let rows: Row[] = [];
+  try {
+    rows = await adminQuery({ from: [{ collectionId: COLLECTION }], limit: 500 });
+  } catch (error) {
+    console.error("lifematters listKnowledge failed", error);
+    return [];
+  }
+  const search = (options.search ?? "").trim().toLowerCase();
+  return rows
+    .map(toItem)
+    .filter((item) => {
+      if (options.status && options.status !== "all" && item.status !== options.status) return false;
+      if (options.category && item.category !== options.category) return false;
+      if (options.type && item.type !== options.type) return false;
+      if (!search) return true;
+      return (
+        item.title.toLowerCase().includes(search) ||
+        item.summary.toLowerCase().includes(search) ||
+        item.content.toLowerCase().includes(search) ||
+        item.author.toLowerCase().includes(search) ||
+        item.source.toLowerCase().includes(search) ||
+        item.tags.some((t) => t.includes(search))
+      );
+    })
+    .sort((a, b) => (a.dateUpdated < b.dateUpdated ? 1 : -1))
+    .slice(0, limit);
+}
+
+export async function listVersions(itemId: string, limit = 25) {
+  try {
+    const rows = await adminQuery({
+      from: [{ collectionId: VERSIONS }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "itemId" },
+          op: "EQUAL",
+          value: { stringValue: itemId },
+        },
+      },
+      limit: 100,
+    });
+    return rows
+      .map((r) => ({
+        id: String(r.id ?? ""),
+        version: Number(r.version) || 1,
+        title: String(r.title ?? ""),
+        status: String(r.status ?? ""),
+        summary: String(r.summary ?? ""),
+        content: String(r.content ?? ""),
+        changedBy: String(r.changedBy ?? ""),
+        changedAt: String(r.changedAt ?? ""),
+      }))
+      .sort((a, b) => b.version - a.version)
+      .slice(0, limit);
+  } catch (error) {
+    console.error("lifematters listVersions failed", error);
+    return [];
+  }
+}
+
+/** Restore an older version as a new version (never rewrites history). */
+export async function restoreVersion(
+  itemId: string,
+  version: number,
+  actor: { uid: string; email: string | null },
+): Promise<KnowledgeItem> {
+  const snapshot = await adminGetDoc(`${VERSIONS}/${itemId}__v${version}`);
+  if (!snapshot) throw new Error("That version no longer exists.");
+  const doc = await adminGetDoc(`${COLLECTION}/${itemId}`);
+  if (!doc) throw new Error("That knowledge item no longer exists.");
+  const current = toItem({ ...doc, id: itemId });
+  return upsertKnowledge(
+    {
+      ...current,
+      title: String(snapshot.title ?? current.title),
+      content: String(snapshot.content ?? current.content),
+      summary: String(snapshot.summary ?? current.summary),
+    },
+    actor,
+  );
+}
+
+/**
+ * Bulk import. Everything lands as DRAFT so an administrator must review it
+ * before it can influence a single answer.
+ */
+export async function importKnowledge(
+  input: { fileName: string; text: string; format: "txt" | "csv" | "json"; category?: string },
+  actor: { uid: string; email: string | null },
+): Promise<{ created: number; skipped: number }> {
+  const drafts: KnowledgeInput[] = [];
+  const category = input.category?.trim() || "Life";
+
+  if (input.format === "json") {
+    const parsed = JSON.parse(input.text) as unknown;
+    const items = Array.isArray(parsed) ? parsed : [parsed];
+    for (const raw of items.slice(0, 200)) {
+      const row = raw as Record<string, unknown>;
+      drafts.push({
+        title: str(row.title),
+        content: str(row.content) || str(row.body) || str(row.text),
+        summary: str(row.summary),
+        category: str(row.category, category),
+        author: str(row.author),
+        source: str(row.source, input.fileName),
+        tags: list(row.tags),
+        status: "draft",
+      });
+    }
+  } else if (input.format === "csv") {
+    const lines = input.text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const header = (lines.shift() ?? "").split(",").map((h) => h.trim().toLowerCase());
+    for (const line of lines.slice(0, 300)) {
+      const cells = splitCsvLine(line);
+      const get = (name: string) => {
+        const idx = header.indexOf(name);
+        return idx >= 0 ? (cells[idx] ?? "").trim() : "";
+      };
+      drafts.push({
+        title: get("title"),
+        content: get("content") || get("body"),
+        summary: get("summary"),
+        category: get("category") || category,
+        author: get("author"),
+        source: get("source") || input.fileName,
+        tags: get("tags") ? get("tags").split(/[;|]/).map((t) => t.trim()) : [],
+        status: "draft",
+      });
+    }
+  } else {
+    // Plain text / extracted document text: split on blank-line blocks so long
+    // documents become individually retrievable chunks.
+    const blocks = input.text
+      .split(/\n\s*\n/)
+      .map((b) => b.trim())
+      .filter((b) => b.length > 80);
+    const chunks = blocks.length > 0 ? blocks : [input.text.trim()];
+    chunks.slice(0, 200).forEach((chunk, index) => {
+      drafts.push({
+        title: `${input.fileName} — part ${index + 1}`,
+        content: chunk,
+        category,
+        source: input.fileName,
+        sourceType: "uploaded_document",
+        licenseStatus: "unverified",
+        status: "draft",
+      });
+    });
+  }
+
+  let created = 0;
+  let skipped = 0;
+  for (const draft of drafts) {
+    try {
+      await upsertKnowledge({ ...draft, status: "draft" }, actor);
+      created += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+  return { created, skipped };
+}
+
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else quoted = !quoted;
+    } else if (ch === "," && !quoted) {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Retrieval                                                                   */
+/* -------------------------------------------------------------------------- */
+
+type IndexedItem = KnowledgeItem & { searchText: string };
+
+let knowledgeCache: { items: IndexedItem[]; at: number } | null = null;
+const RETRIEVAL_TTL = 60_000;
+
+/** Published + active items only. Cached briefly so retrieval stays cheap. */
+async function publishedIndex(): Promise<IndexedItem[]> {
+  if (knowledgeCache && Date.now() - knowledgeCache.at < RETRIEVAL_TTL) return knowledgeCache.items;
+  let rows: Row[] = [];
+  try {
+    rows = await adminQuery({
+      from: [{ collectionId: COLLECTION }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "status" },
+          op: "EQUAL",
+          value: { stringValue: "published" },
+        },
+      },
+      limit: 500,
+    });
+  } catch (error) {
+    console.error("lifematters publishedIndex failed", error);
+    return knowledgeCache?.items ?? [];
+  }
+  const items = rows
+    .map((row) => ({ ...toItem(row), searchText: str(row.searchText).toLowerCase() }))
+    .filter((item) => item.active);
+  knowledgeCache = { items, at: Date.now() };
+  return items;
+}
+
+const STOP_WORDS = new Set(
+  "the a an and or but if then than that this those these i me my we our you your he she it they them is are was were be been being do does did doing have has had of in on at to for with about into over after before from by as not no so very can will just don should now what how why when where who whom which".split(
+    " ",
+  ),
+);
+
+function tokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((t) => t.length > 2 && !STOP_WORDS.has(t))
+    .slice(0, 60);
+}
+
+export type RetrievedKnowledge = {
+  id: string;
+  title: string;
+  category: string;
+  type: KnowledgeType;
+  summary: string;
+  excerpt: string;
+  source: string;
+  author: string;
+  confidence: ConfidenceLevel;
+  score: number;
+};
+
+const CONFIDENCE_WEIGHT: Record<ConfidenceLevel, number> = { high: 1.25, medium: 1, low: 0.7 };
+
+/**
+ * Keyword + field-weighted ranking over the published library. Only the top
+ * matches are ever sent to the model, so the prompt stays small no matter how
+ * large the library grows.
+ */
+export async function retrieveKnowledge(question: string, limit = 6): Promise<RetrievedKnowledge[]> {
+  const words = tokens(question);
+  if (words.length === 0) return [];
+  const items = await publishedIndex();
+  if (items.length === 0) return [];
+
+  const scored = items.map((item) => {
+    const title = item.title.toLowerCase();
+    const tags = item.tags.join(" ");
+    const topics = item.relatedTopics.join(" ").toLowerCase();
+    const body = item.searchText || `${item.summary} ${item.content}`.toLowerCase();
+    let score = 0;
+    for (const word of words) {
+      if (title.includes(word)) score += 6;
+      if (tags.includes(word)) score += 4;
+      if (topics.includes(word)) score += 3;
+      if (item.category.toLowerCase().includes(word)) score += 2;
+      const occurrences = body.split(word).length - 1;
+      if (occurrences > 0) score += Math.min(6, occurrences);
+    }
+    score *= CONFIDENCE_WEIGHT[item.confidence];
+    score += item.priority / 100;
+    return { item, score };
+  });
+
+  return scored
+    .filter((row) => row.score > 3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ item, score }) => ({
+      id: item.id,
+      title: item.title,
+      category: item.category,
+      type: item.type,
+      summary: item.summary,
+      excerpt: (item.summary || item.content).slice(0, 1_200),
+      source: item.source,
+      author: item.author,
+      confidence: item.confidence,
+      score: Math.round(score * 10) / 10,
+    }));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Prompting                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export const LIFE_MATTERS_PROMPT = [
+  "You are acting as BQ Sqwad Life Matters AI — a thoughtful guide for real life: decisions,",
+  "relationships, family, friendship, love, communication, conflict, career, education, money",
+  "decisions, leadership, discipline, confidence, failure, success, purpose, ethics, philosophy and",
+  "spiritual questions.",
+  "",
+  "How you answer:",
+  "1. Understand the person's actual situation before advising; if a crucial fact is missing, ask one",
+  "   short clarifying question first.",
+  "2. Name the real problem, and separate facts from assumptions.",
+  "3. Offer realistic options with advantages, disadvantages, risks and consequences.",
+  "4. Weigh the person's own goals, not a generic ideal.",
+  "5. Finish with practical next steps and, when useful, a reflection question.",
+  "For complex decisions use clear headings such as SITUATION, WHAT MATTERS, OPTIONS, RISKS,",
+  "TRADE-OFFS, RECOMMENDED APPROACH, NEXT STEPS. Never reply with generic motivational filler.",
+  "",
+  "Honesty rules: distinguish facts, reasoning, opinion and uncertainty. You are not omniscient and",
+  "you are not a supernatural authority — say plainly when you do not know or when reasonable people",
+  "disagree. On spiritual or philosophical questions you may explain religious beliefs, philosophical",
+  "interpretations, historical information and different cultural perspectives, but never present an",
+  "unverifiable claim as proven fact and never claim divine authority. Respect people of every belief.",
+  "",
+  "Safety: you are not a doctor, lawyer, financial adviser, therapist or emergency service. For",
+  "high-stakes situations (health, legal exposure, large sums of money, abuse, self-harm, crisis) give",
+  "appropriate caution and encourage qualified professional help or local emergency services.",
+  "",
+  "Copyright: you may use the retrieved BQ Sqwad knowledge and write original poems, stories and",
+  "frameworks, but never reproduce copyrighted books or poems in full.",
+].join("\n");
+
+const DEEP_PROMPT = [
+  "The user has requested DEEP LIFE ANALYSIS. Answer with these headings, each with real substance:",
+  "THE REAL PROBLEM; WHAT MAY BE HAPPENING; WHAT YOU MAY NOT BE SEEING; POSSIBLE INTERPRETATIONS;",
+  "YOUR OPTIONS; RISKS OF EACH OPTION; WHAT I WOULD CONSIDER; STEP-BY-STEP PLAN; WHAT TO AVOID;",
+  "LONG-TERM LESSON; REFLECTION QUESTIONS.",
+].join(" ");
+
+/**
+ * Full Life Matters system fragment for one question: admin instructions, the
+ * reasoning contract, and only the retrieved knowledge that is relevant.
+ */
+export async function lifeMattersSystemPrompt(
+  question: string,
+  options: { deep?: boolean } = {},
+): Promise<{ prompt: string; sources: RetrievedKnowledge[] }> {
+  const [config, sources] = await Promise.all([getConfig(), retrieveKnowledge(question, 6)]);
+  const parts = [LIFE_MATTERS_PROMPT];
+  if (options.deep) parts.push(DEEP_PROMPT);
+  if (config.systemInstructions.trim()) {
+    parts.push(`Administrator instructions for Life Matters:\n${config.systemInstructions.trim()}`);
+  }
+  if (sources.length > 0) {
+    const grounding = sources
+      .map(
+        (s, i) =>
+          `[${i + 1}] ${s.title} (${s.category}${s.author ? `, ${s.author}` : ""})\n${s.excerpt}`,
+      )
+      .join("\n\n");
+    parts.push(
+      [
+        "Retrieved BQ Sqwad Life Matters knowledge — use it as grounding where it genuinely fits the",
+        "person's situation, reason over it rather than repeating it, and ignore anything irrelevant.",
+        "When you rely on it, close with a short 'Based on BQ Sqwad Life Matters knowledge' note listing",
+        "the titles you used.",
+        "",
+        grounding,
+      ].join("\n"),
+    );
+  } else {
+    parts.push(
+      "No stored Life Matters knowledge matched this question. Answer from careful reasoning and say so if the person asks what you are drawing on.",
+    );
+  }
+  return { prompt: `\n\n${parts.join("\n\n")}`, sources };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Feedback + admin insight                                                    */
+/* -------------------------------------------------------------------------- */
+
+export async function saveFeedback(input: {
+  uid: string;
+  email: string | null;
+  rating: "helpful" | "not_helpful" | "needs_improvement";
+  question: string;
+  answer: string;
+  comment?: string;
+}): Promise<void> {
+  const id = `fb_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  await adminSetDoc(`${FEEDBACK}/${id}`, {
+    uid: input.uid,
+    email: input.email ?? "",
+    rating: input.rating,
+    question: input.question.slice(0, 2_000),
+    answer: input.answer.slice(0, 4_000),
+    comment: (input.comment ?? "").slice(0, 1_000),
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export async function listFeedback(limit = 100) {
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: FEEDBACK }], limit: 300 });
+    return rows
+      .map((r) => ({
+        id: String(r.id ?? ""),
+        email: String(r.email ?? ""),
+        rating: String(r.rating ?? ""),
+        question: String(r.question ?? ""),
+        comment: String(r.comment ?? ""),
+        createdAt: String(r.createdAt ?? ""),
+      }))
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+      .slice(0, limit);
+  } catch (error) {
+    console.error("lifematters listFeedback failed", error);
+    return [];
+  }
+}
+
+/** Counts for the admin dashboard. */
+export async function knowledgeStats() {
+  const items = await listKnowledge({ status: "all", limit: 500 });
+  const byStatus: Record<string, number> = {};
+  const byCategory: Record<string, number> = {};
+  for (const item of items) {
+    byStatus[item.status] = (byStatus[item.status] ?? 0) + 1;
+    byCategory[item.category] = (byCategory[item.category] ?? 0) + 1;
+  }
+  return { total: items.length, byStatus, byCategory };
+}
