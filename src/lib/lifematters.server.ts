@@ -901,7 +901,7 @@ export async function mostRetrieved(limit = 10) {
 /* -------------------------------------------------------------------------- */
 
 export const LIFE_MATTERS_PROMPT = [
-  "You are acting as BQ Sqwad Life Matters AI — a thoughtful guide for real life: decisions,",
+  "You are acting as BQ Sqwad Life Mathis — a thoughtful guide for real life: decisions,",
   "relationships, family, friendship, love, communication, conflict, career, education, money",
   "decisions, leadership, discipline, confidence, failure, success, purpose, ethics, philosophy and",
   "spiritual questions.",
@@ -947,9 +947,30 @@ export async function lifeMattersSystemPrompt(
 ): Promise<{ prompt: string; sources: RetrievedKnowledge[] }> {
   const [config, sources] = await Promise.all([getConfig(), retrieveKnowledge(question, 6)]);
   const parts = [LIFE_MATTERS_PROMPT];
-  if (options.deep) parts.push(DEEP_PROMPT);
+  if (options.deep || config.responseDepth === "deep") parts.push(DEEP_PROMPT);
+  if (config.responseDepth === "concise") {
+    parts.push(
+      "Answer style: keep answers tight and practical. Use short paragraphs, lead with the answer, and only expand when the person asks for more.",
+    );
+  }
+  const behaviour: string[] = [];
+  if (config.tone.trim()) behaviour.push(`Tone: ${config.tone.trim()}`);
+  if (config.teachingStyle.trim()) behaviour.push(`Teaching style: ${config.teachingStyle.trim()}`);
+  if (config.preferredFrameworks.trim())
+    behaviour.push(`Preferred frameworks: ${config.preferredFrameworks.trim()}`);
+  if (config.lifePhilosophy.trim())
+    behaviour.push(`Guiding life philosophy: ${config.lifePhilosophy.trim()}`);
+  if (config.knowledgePriorities.length)
+    behaviour.push(`Prioritise knowledge about: ${config.knowledgePriorities.join(", ")}`);
+  if (config.citationMode === "always")
+    behaviour.push("Always end by naming the BQ Sqwad knowledge entries you drew on.");
+  if (config.citationMode === "never")
+    behaviour.push("Do not list knowledge sources unless the person asks where the answer came from.");
+  if (behaviour.length) {
+    parts.push(`Administrator-configured behaviour (never overrides safety rules):\n${behaviour.map((b) => `- ${b}`).join("\n")}`);
+  }
   if (config.systemInstructions.trim()) {
-    parts.push(`Administrator instructions for Life Matters:\n${config.systemInstructions.trim()}`);
+    parts.push(`Administrator instructions for Life Mathis:\n${config.systemInstructions.trim()}`);
   }
   if (sources.length > 0) {
     const grounding = sources
@@ -960,9 +981,9 @@ export async function lifeMattersSystemPrompt(
       .join("\n\n");
     parts.push(
       [
-        "Retrieved BQ Sqwad Life Matters knowledge — use it as grounding where it genuinely fits the",
+        "Retrieved BQ Sqwad Life Mathis knowledge — use it as grounding where it genuinely fits the",
         "person's situation, reason over it rather than repeating it, and ignore anything irrelevant.",
-        "When you rely on it, close with a short 'Based on BQ Sqwad Life Matters knowledge' note listing",
+        "When you rely on it, close with a short 'Based on BQ Sqwad Life Mathis knowledge' note listing",
         "the titles you used.",
         "",
         grounding,
@@ -970,8 +991,13 @@ export async function lifeMattersSystemPrompt(
     );
   } else {
     parts.push(
-      "No stored Life Matters knowledge matched this question. Answer from careful reasoning and say so if the person asks what you are drawing on.",
+      "No stored Life Mathis knowledge matched this question. Answer from careful reasoning and say so if the person asks what you are drawing on.",
     );
+  }
+  // Coverage signal for the admin's knowledge-gap board (topic words only).
+  const coverage = sources.length === 0 ? "none" : sources.length <= 2 ? "low" : "medium";
+  if (coverage !== "medium" || (sources[0]?.score ?? 0) < 8) {
+    void recordKnowledgeGap(question, coverage);
   }
   return { prompt: `\n\n${parts.join("\n\n")}`, sources };
 }
@@ -1025,9 +1051,19 @@ export async function knowledgeStats() {
   const items = await listKnowledge({ status: "all", limit: 500 });
   const byStatus: Record<string, number> = {};
   const byCategory: Record<string, number> = {};
+  const byType: Record<string, number> = {};
+  let lastUpdated = "";
   for (const item of items) {
     byStatus[item.status] = (byStatus[item.status] ?? 0) + 1;
     byCategory[item.category] = (byCategory[item.category] ?? 0) + 1;
+    byType[item.type] = (byType[item.type] ?? 0) + 1;
+    if (item.dateUpdated > lastUpdated) lastUpdated = item.dateUpdated;
   }
-  return { total: items.length, byStatus, byCategory };
+  return { total: items.length, byStatus, byCategory, byType, lastUpdated };
+}
+
+/** Full library export (JSON) for backup or review. */
+export async function exportKnowledge(status: KnowledgeStatus | "all" = "all") {
+  const items = await listKnowledge({ status, limit: 500 });
+  return { exportedAt: new Date().toISOString(), count: items.length, items };
 }
