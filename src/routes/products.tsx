@@ -8,6 +8,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Briefcase,
+  Compass,
   FlaskConical,
   GraduationCap,
   Heart,
@@ -25,6 +26,7 @@ const ICONS: Record<ProductId, LucideIcon> = {
   learning: GraduationCap,
   companion: Heart,
   frontier: FlaskConical,
+  lifematters: Compass,
 };
 
 const ACCENT: Record<ProductId, string> = {
@@ -33,6 +35,7 @@ const ACCENT: Record<ProductId, string> = {
   learning: "text-yellow-400",
   companion: "text-pink-400",
   frontier: "text-violet-400",
+  lifematters: "text-emerald-400",
 };
 
 export const Route = createFileRoute("/products")({
