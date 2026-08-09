@@ -922,13 +922,94 @@ export function AdminLifeMatters() {
 
           {/* Settings */}
           <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
-            <h3 className="text-sm font-semibold">Life Matters behaviour</h3>
+            <h3 className="text-sm font-semibold">Life Mathis behaviour</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Controls how every answer is written. Saved settings apply immediately and are
+              versioned, so you can roll back.
+            </p>
             <Textarea
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Extra system instructions for Life Matters AI (tone, boundaries, house style)…"
+              placeholder="Extra system instructions for Life Mathis (boundaries, house style)…"
               className="mt-3 min-h-32"
             />
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Tone of voice
+                <Input
+                  value={behaviour.tone}
+                  onChange={(e) => setBehaviour((b) => ({ ...b, tone: e.target.value }))}
+                  placeholder="Warm, calm, direct, never preachy"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Answer depth
+                <select
+                  className={select}
+                  value={behaviour.responseDepth}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, responseDepth: e.target.value as ResponseDepth }))
+                  }
+                >
+                  {RESPONSE_DEPTHS.map((depth) => (
+                    <option key={depth} value={depth}>
+                      {depth}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Teaching style
+                <Input
+                  value={behaviour.teachingStyle}
+                  onChange={(e) => setBehaviour((b) => ({ ...b, teachingStyle: e.target.value }))}
+                  placeholder="Socratic questions, stories, step-by-step plans"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Preferred frameworks
+                <Input
+                  value={behaviour.preferredFrameworks}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, preferredFrameworks: e.target.value }))
+                  }
+                  placeholder="Options / risks / trade-offs, then next steps"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Source citation
+                <select
+                  className={select}
+                  value={behaviour.citationMode}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, citationMode: e.target.value as CitationMode }))
+                  }
+                >
+                  <option value="always">Always name the source</option>
+                  <option value="when_used">Only when library knowledge is used</option>
+                  <option value="never">Never cite</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Priority categories (comma separated)
+                <Input
+                  value={behaviour.knowledgePriorities}
+                  onChange={(e) =>
+                    setBehaviour((b) => ({ ...b, knowledgePriorities: e.target.value }))
+                  }
+                  placeholder="BQ Sqwad Original Wisdom, Super Wisdom"
+                />
+              </label>
+            </div>
+            <label className="mt-3 block space-y-1 text-xs text-muted-foreground">
+              Life philosophy the AI should reason from
+              <Textarea
+                value={behaviour.lifePhilosophy}
+                onChange={(e) => setBehaviour((b) => ({ ...b, lifePhilosophy: e.target.value }))}
+                placeholder="Truth with compassion. People own their choices. No shame, no flattery."
+                className="min-h-20"
+              />
+            </label>
             <div className="mt-3 flex flex-wrap items-center gap-4">
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 <input
@@ -936,9 +1017,117 @@ export function AdminLifeMatters() {
                   checked={enabled}
                   onChange={(e) => setEnabled(e.target.checked)}
                 />
-                Life Matters AI is available to users
+                Life Mathis is available to users
               </label>
-              <Button onClick={() => void saveConfig()}>Save settings</Button>
+              <Button onClick={() => void saveConfig()}>Save behaviour</Button>
+              <span className="text-xs text-muted-foreground">
+                Current version: v{data?.config.version ?? 1}
+              </span>
+            </div>
+            {(data?.configVersions ?? []).length > 0 && (
+              <ul className="mt-4 space-y-1 border-t border-border/60 pt-3">
+                {(data?.configVersions ?? []).slice(0, 8).map((row) => (
+                  <li key={row.version} className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      v{row.version} · {row.changedBy} · {new Date(row.changedAt).toLocaleString()}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void restoreConfig(row.version)}
+                    >
+                      Roll back
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Categories */}
+          <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+            <h3 className="text-sm font-semibold">Knowledge categories</h3>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {categories.map((category) => {
+                const custom = (data?.config.extraCategories ?? []).includes(category);
+                return (
+                  <span
+                    key={category}
+                    className="flex items-center gap-1 rounded-full border border-border/60 px-2.5 py-1 text-[11px] text-muted-foreground"
+                  >
+                    {category} · {data?.stats.byCategory[category] ?? 0}
+                    {custom && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${category}`}
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => void removeCategory(category)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Input
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                placeholder="Add a category (e.g. Marriage Repair)"
+                className="max-w-xs"
+              />
+              <Button variant="outline" onClick={() => void addCategory()}>
+                Add category
+              </Button>
+            </div>
+          </div>
+
+          {/* Knowledge gaps + most used */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+              <h3 className="text-sm font-semibold">Knowledge gaps to write</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Questions where the library had weak coverage. Write knowledge for these to make
+                Life Mathis stronger.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {(data?.gaps ?? []).map((gap) => (
+                  <li
+                    key={gap.id}
+                    className="flex items-start justify-between gap-2 rounded-lg border border-border/60 bg-card/40 p-3 text-xs"
+                  >
+                    <span className="text-muted-foreground">
+                      <span className="block text-foreground">{gap.question}</span>
+                      asked {gap.count}× · last {new Date(gap.lastSeenAt).toLocaleString()}
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={() => void clearGap(gap.id)}>
+                      Done
+                    </Button>
+                  </li>
+                ))}
+                {(data?.gaps ?? []).length === 0 && (
+                  <li className="text-xs text-muted-foreground">
+                    No gaps detected — coverage is holding up.
+                  </li>
+                )}
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+              <h3 className="text-sm font-semibold">Most used knowledge</h3>
+              <ul className="mt-3 space-y-2">
+                {(data?.popular ?? []).map((row) => (
+                  <li key={row.id} className="text-xs text-muted-foreground">
+                    <span className="text-foreground">{row.title}</span> · {row.category} · used{" "}
+                    {row.usageCount}×
+                  </li>
+                ))}
+                {(data?.popular ?? []).length === 0 && (
+                  <li className="text-xs text-muted-foreground">
+                    Nothing retrieved yet — usage appears as users ask questions.
+                  </li>
+                )}
+              </ul>
             </div>
           </div>
 
@@ -963,6 +1152,37 @@ export function AdminLifeMatters() {
               )}
             </ul>
           </div>
+
+          {preview && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4"
+              role="dialog"
+              aria-label={`Preview ${preview.title}`}
+            >
+              <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl border border-border/60 bg-card p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold">{preview.title}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {preview.category} · {KNOWLEDGE_TYPE_LABEL[preview.type as KnowledgeType]} ·{" "}
+                      {preview.status}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => setPreview(null)}>
+                    Close
+                  </Button>
+                </div>
+                {preview.summary && (
+                  <p className="mt-3 text-sm text-muted-foreground">{preview.summary}</p>
+                )}
+                <p className="mt-3 whitespace-pre-wrap text-sm">{preview.content}</p>
+                <p className="mt-4 text-xs text-muted-foreground">
+                  Source: {preview.source || "—"} · {preview.licenseStatus} · confidence{" "}
+                  {preview.confidence}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </Section>
