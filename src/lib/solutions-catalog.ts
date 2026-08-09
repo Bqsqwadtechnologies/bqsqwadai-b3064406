@@ -115,6 +115,17 @@ export const SOLUTION_PRODUCTS: SolutionProduct[] = [
     live: true,
     plans: TRUTHGUARD_PLANS,
   },
+  {
+    id: "lifematters",
+    name: "Life Matters AI",
+    tagline: "Think clearly about real life.",
+    description:
+      "Life Matters AI helps you think through real decisions and difficult situations — relationships, family, career, education, money, leadership, purpose and deeper questions — grounded in the BQ Sqwad Life Matters knowledge library.",
+    icon: "🧭",
+    path: "/lifematters",
+    live: true,
+    plans: LIFEMATTERS_PLANS,
+  },
 ];
 
 export function productById(id: string): SolutionProduct | undefined {
