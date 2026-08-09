@@ -18,11 +18,7 @@ import {
   videoEditRate,
   type QualityLevel,
 } from "@/lib/quality-pricing";
-import {
-  creditsToUsd,
-  videoCreditCost,
-  type PublicVideoModel,
-} from "@/lib/video-models";
+import { creditsToUsd, perSecondCredits, type PublicVideoModel } from "@/lib/video-models";
 import type { QualityPricing } from "@/lib/quality-pricing";
 import {
   AttachBar,
@@ -118,10 +114,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
   const cost =
     mode === "generate"
       ? model
-        ? videoCreditCost(
-            { ...model, provider: "kyma", providerModel: "", active: true, costType: "per_second", providerDurations: model.durations, entitlement: model.entitlement } as never,
-            Math.max(1, effectiveSeconds),
-          )
+        ? perSecondCredits(model.creditPerSecond, Math.max(1, effectiveSeconds))
         : 0
       : timedCost(rate, Math.max(1, effectiveSeconds));
 

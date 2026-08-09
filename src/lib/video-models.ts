@@ -192,9 +192,13 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
 export const MAX_VIDEO_SECONDS = 60;
 
 /** requiredCredits = durationInSeconds × creditPerSecond. */
+export function perSecondCredits(creditPerSecond: number, seconds: number): number {
+  return Math.max(1, Math.ceil(creditPerSecond * Math.max(1, Math.round(seconds))));
+}
+
+/** requiredCredits = durationInSeconds × creditPerSecond. */
 export function videoCreditCost(model: VideoModelConfig, seconds: number): number {
-  const duration = Math.max(1, Math.round(seconds));
-  return Math.max(1, Math.ceil(model.creditPerSecond * duration));
+  return perSecondCredits(model.creditPerSecond, seconds);
 }
 
 /** Equivalent USD value of a credit amount (display only, never charged). */
