@@ -28,6 +28,7 @@ import {
   adminSaveLifeMattersConfig,
   adminSaveLifeMattersKnowledge,
   adminSetLifeMattersStatus,
+  adminTestLifeMattersRetrieval,
 } from "@/lib/admin-lifematters.functions";
 import {
   CITATION_MODES,
@@ -50,6 +51,7 @@ import {
 
 type Data = Awaited<ReturnType<typeof adminLifeMattersOverview>>;
 type Versions = Awaited<ReturnType<typeof adminLifeMattersVersions>>;
+type TestResult = Awaited<ReturnType<typeof adminTestLifeMattersRetrieval>>;
 type Item = Data["items"][number];
 type Sort = "updated" | "newest" | "oldest" | "priority" | "used";
 
@@ -78,6 +80,16 @@ type Draft = {
   priority: number;
   confidence: ConfidenceLevel;
   relatedTopics: string;
+  problem: string;
+  principle: string;
+  reasoning: string;
+  keyLessons: string;
+  options: string;
+  commonMistakes: string;
+  consequences: string;
+  resolution: string;
+  reflectionQuestion: string;
+  practicalAction: string;
 };
 
 const EMPTY: Draft = {
@@ -98,7 +110,25 @@ const EMPTY: Draft = {
   priority: 50,
   confidence: "medium",
   relatedTopics: "",
+  problem: "",
+  principle: "",
+  reasoning: "",
+  keyLessons: "",
+  options: "",
+  commonMistakes: "",
+  consequences: "",
+  resolution: "",
+  reflectionQuestion: "",
+  practicalAction: "",
 };
+
+/** "a; b; c" (or newline separated) → ["a","b","c"] for the list fields. */
+const toList = (value: string) =>
+  value
+    .split(/[\n;]/)
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .slice(0, 20);
 
 const select =
   "h-9 w-full rounded-md border border-border/60 bg-background px-2 text-sm text-foreground";
@@ -132,6 +162,9 @@ export function AdminLifeMatters() {
   const [importName, setImportName] = useState("");
   const [importFormat, setImportFormat] = useState<"txt" | "csv" | "json">("txt");
   const [versions, setVersions] = useState<{ id: string; rows: Versions } | null>(null);
+  const [testQuestion, setTestQuestion] = useState("");
+  const [testResult, setTestResult] = useState<TestResult | null>(null);
+  const [testing, setTesting] = useState(false);
 
   const load = async (options?: {
     status?: KnowledgeStatus | "all";
