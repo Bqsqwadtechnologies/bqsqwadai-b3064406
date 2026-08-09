@@ -451,6 +451,16 @@ export function AdminLifeMatters() {
       priority: item.priority,
       confidence: item.confidence as ConfidenceLevel,
       relatedTopics: (item.relatedTopics ?? []).join(", "),
+      problem: item.problem ?? "",
+      principle: item.principle ?? "",
+      reasoning: item.reasoning ?? "",
+      keyLessons: (item.keyLessons ?? []).join("; "),
+      options: (item.options ?? []).join("; "),
+      commonMistakes: (item.commonMistakes ?? []).join("; "),
+      consequences: item.consequences ?? "",
+      resolution: item.resolution ?? "",
+      reflectionQuestion: item.reflectionQuestion ?? "",
+      practicalAction: item.practicalAction ?? "",
     });
 
   const runImport = async () => {
