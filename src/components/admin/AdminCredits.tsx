@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Music,
   ImageIcon,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
@@ -253,13 +252,6 @@ export function AdminCredits() {
               rates={pricing.quality.videoEdit}
               defaults={DEFAULT_QUALITY_PRICING.videoEdit}
               onChange={(rates) => update({ quality: { ...pricing.quality, videoEdit: rates } })}
-            />
-            <QualityRateRow
-              icon={<Sparkles className="size-4 text-neon" />}
-              title="AI Video Generation (credits/sec)"
-              rates={pricing.quality.videoGen}
-              defaults={DEFAULT_QUALITY_PRICING.videoGen}
-              onChange={(rates) => update({ quality: { ...pricing.quality, videoGen: rates } })}
             />
             <QualityRateRow
               icon={<Music className="size-4 text-neon" />}

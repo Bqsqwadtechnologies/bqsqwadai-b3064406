@@ -423,6 +423,11 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
+  if (name.startsWith("kyma:")) {
+    const { pollKymaJob } = await import("@/lib/kyma.server");
+    const result = await pollKymaJob(name);
+    return result.status === "pending" ? { status: "pending" } : result;
+  }
   if (name.startsWith("kling:")) {
     const { pollKlingClip } = await import("@/lib/kling.server");
     const result = await pollKlingClip(name);
@@ -874,8 +879,48 @@ export type VideoSegment = {
   operation: string;
   model: string;
   seconds: number;
-  provider?: "veo" | "kling";
+  provider?: "veo" | "kling" | "kyma";
 };
+
+/**
+ * Start a video job for an approved BQ video model (the registry in
+ * `video-models.ts` decides the engine). Kyma-backed models — including the
+ * default "Kling 2.5 Pro" — go straight to Kyma; anything else falls back to
+ * the existing Veo/Kling path, unchanged.
+ */
+export async function startVideoJobForModel(input: {
+  model: import("@/lib/video-models").VideoModelConfig;
+  prompt: string;
+  seconds: number;
+  reference?: StudioAttachment;
+  uid?: string | null;
+  quality?: QualityLevel;
+}): Promise<VideoSegment[]> {
+  if (input.model.provider === "kyma") {
+    const kyma = await import("@/lib/kyma.server");
+    const plan = kyma.planKymaSegments(input.model, input.prompt, input.seconds);
+    const segments: VideoSegment[] = [];
+    for (const [index, shot] of plan.entries()) {
+      const { operation, model } = await kyma.startKymaJob({
+        model: input.model,
+        prompt: shot.prompt,
+        seconds: shot.seconds,
+        reference: index === 0 ? input.reference : undefined,
+        uid: input.uid,
+      });
+      segments.push({ operation, model, seconds: shot.seconds, provider: "kyma" });
+    }
+    return segments;
+  }
+  return startVeoJob({
+    prompt: input.prompt,
+    resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
+    seconds: input.seconds,
+    reference: input.reference,
+    uid: input.uid,
+    quality: input.quality,
+  });
+}
 
 /**
  * Start a full-length video job. Longer requests (9s, 15s, 30s, 60s) are split

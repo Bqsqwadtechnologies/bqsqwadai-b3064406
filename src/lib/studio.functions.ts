@@ -32,6 +32,8 @@ const videoInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
   quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
   seconds: z.number().min(4).max(60).default(8),
+  modelId: z.string().trim().min(2).max(60).optional(),
+  requestId: z.string().trim().min(6).max(80).optional(),
   attachments,
 });
 
@@ -162,6 +164,19 @@ export const startStudioVideoEdit = createServerFn({ method: "POST" })
 export const getStudioQualityPricing = createServerFn({ method: "GET" }).handler(async () => {
   const { runQualityPricing } = await import("@/lib/studio-actions.server");
   return runQualityPricing();
+});
+
+/**
+ * Active video models and their credit rates — the single source the Video
+ * Studio UI reads. Provider names and provider model ids are never exposed.
+ */
+export const getStudioVideoModels = createServerFn({ method: "GET" }).handler(async () => {
+  const { getVideoModels } = await import("@/lib/video-catalog.server");
+  const { activeVideoModels, toPublicVideoModel, CREDIT_USD_VALUE } = await import(
+    "@/lib/video-models"
+  );
+  const models = activeVideoModels(await getVideoModels()).map(toPublicVideoModel);
+  return { models, creditUsdValue: CREDIT_USD_VALUE };
 });
 
 export const generateStudioPdf = createServerFn({ method: "POST" })

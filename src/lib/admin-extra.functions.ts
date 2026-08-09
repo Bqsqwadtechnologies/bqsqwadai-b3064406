@@ -163,10 +163,14 @@ export const getVideoProviderAdmin = createServerFn({ method: "POST" })
     await requireAdmin(data.idToken);
     const providers = await import("./video-provider.server");
     const kling = await import("./kling.server");
+    const kyma = await import("./kyma.server");
+    const catalog = await import("./video-catalog.server");
     const analytics = await import("./analytics.server");
-    const [config, status, usage, errors] = await Promise.all([
+    const [config, status, kymaState, models, usage, errors] = await Promise.all([
       providers.getVideoProviderConfig(true),
       kling.klingStatus(),
+      kyma.kymaStatus(),
+      catalog.getVideoModels(true),
       analytics.listUsageLogs(500),
       analytics.listErrorLogs(120),
     ]);
@@ -175,17 +179,20 @@ export const getVideoProviderAdmin = createServerFn({ method: "POST" })
     for (const item of videoUsage) byModel[item.model] = (byModel[item.model] ?? 0) + 1;
     return {
       config,
+      models,
       kling: { configured: status.configured, ok: status.ok, message: status.message },
+      kyma: { configured: kymaState.configured, ok: kymaState.ok, message: kymaState.message },
       usage: {
         total: videoUsage.length,
         kling: videoUsage.filter((u) => u.feature === "video-kling").length,
+        kyma: videoUsage.filter((u) => u.feature === "video-kyma").length,
         byModel: Object.entries(byModel)
           .map(([model, count]) => ({ model, count }))
           .sort((a, b) => b.count - a.count)
           .slice(0, 10),
       },
       errors: errors
-        .filter((e) => /kling|veo|video/i.test(`${e.source} ${e.message}`))
+        .filter((e) => /kling|veo|kyma|video/i.test(`${e.source} ${e.message}`))
         .slice(0, 20),
     };
   });
@@ -215,4 +222,43 @@ export const saveVideoProviderAdmin = createServerFn({ method: "POST" })
       target: "config/videoProvider",
     });
     return config;
+  });
+
+/**
+ * Update one entry of the central video-model registry (activation, credit
+ * rate, durations, provider model). This is the only place video pricing can
+ * change, and every change is written to the audit trail.
+ */
+export const saveVideoModelAdmin = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().trim().min(2).max(60),
+        displayName: z.string().trim().min(1).max(80).optional(),
+        provider: z.enum(["kyma", "veo", "kling"]).optional(),
+        providerModel: z.string().trim().min(1).max(80).optional(),
+        active: z.boolean().optional(),
+        creditPerSecond: z.number().positive().max(500).optional(),
+        durations: z.array(z.number().int().min(1).max(60)).min(1).max(12).optional(),
+        providerDurations: z.array(z.number().int().min(1).max(60)).min(1).max(12).optional(),
+        resolution: z.string().trim().min(2).max(24).optional(),
+        audio: z.boolean().optional(),
+        imageToVideo: z.boolean().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireAdmin(data.idToken);
+    const catalog = await import("./video-catalog.server");
+    const { logAudit } = await import("./audit.server");
+    const { idToken: _token, ...patch } = data;
+    const models = await catalog.saveVideoModel(patch);
+    await logAudit({
+      actorUid: user.uid,
+      actorEmail: user.email,
+      action: "admin.video_model_update",
+      target: `config/videoModels#${patch.id}`,
+    });
+    return models;
   });
