@@ -28,6 +28,7 @@ import {
   adminSaveLifeMattersConfig,
   adminSaveLifeMattersKnowledge,
   adminSetLifeMattersStatus,
+  adminTestLifeMattersRetrieval,
 } from "@/lib/admin-lifematters.functions";
 import {
   CITATION_MODES,
@@ -50,6 +51,7 @@ import {
 
 type Data = Awaited<ReturnType<typeof adminLifeMattersOverview>>;
 type Versions = Awaited<ReturnType<typeof adminLifeMattersVersions>>;
+type TestResult = Awaited<ReturnType<typeof adminTestLifeMattersRetrieval>>;
 type Item = Data["items"][number];
 type Sort = "updated" | "newest" | "oldest" | "priority" | "used";
 
@@ -78,6 +80,16 @@ type Draft = {
   priority: number;
   confidence: ConfidenceLevel;
   relatedTopics: string;
+  problem: string;
+  principle: string;
+  reasoning: string;
+  keyLessons: string;
+  options: string;
+  commonMistakes: string;
+  consequences: string;
+  resolution: string;
+  reflectionQuestion: string;
+  practicalAction: string;
 };
 
 const EMPTY: Draft = {
@@ -98,7 +110,25 @@ const EMPTY: Draft = {
   priority: 50,
   confidence: "medium",
   relatedTopics: "",
+  problem: "",
+  principle: "",
+  reasoning: "",
+  keyLessons: "",
+  options: "",
+  commonMistakes: "",
+  consequences: "",
+  resolution: "",
+  reflectionQuestion: "",
+  practicalAction: "",
 };
+
+/** "a; b; c" (or newline separated) → ["a","b","c"] for the list fields. */
+const toList = (value: string) =>
+  value
+    .split(/[\n;]/)
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .slice(0, 20);
 
 const select =
   "h-9 w-full rounded-md border border-border/60 bg-background px-2 text-sm text-foreground";
@@ -132,6 +162,9 @@ export function AdminLifeMatters() {
   const [importName, setImportName] = useState("");
   const [importFormat, setImportFormat] = useState<"txt" | "csv" | "json">("txt");
   const [versions, setVersions] = useState<{ id: string; rows: Versions } | null>(null);
+  const [testQuestion, setTestQuestion] = useState("");
+  const [testResult, setTestResult] = useState<TestResult | null>(null);
+  const [testing, setTesting] = useState(false);
 
   const load = async (options?: {
     status?: KnowledgeStatus | "all";
@@ -222,6 +255,16 @@ export function AdminLifeMatters() {
               .map((t) => t.trim())
               .filter(Boolean)
               .slice(0, 20),
+            problem: draft.problem.trim(),
+            principle: draft.principle.trim(),
+            reasoning: draft.reasoning.trim(),
+            keyLessons: toList(draft.keyLessons),
+            options: toList(draft.options),
+            commonMistakes: toList(draft.commonMistakes),
+            consequences: draft.consequences.trim(),
+            resolution: draft.resolution.trim(),
+            reflectionQuestion: draft.reflectionQuestion.trim(),
+            practicalAction: draft.practicalAction.trim(),
           },
         },
       });
@@ -418,6 +461,16 @@ export function AdminLifeMatters() {
       priority: item.priority,
       confidence: item.confidence as ConfidenceLevel,
       relatedTopics: (item.relatedTopics ?? []).join(", "),
+      problem: item.problem ?? "",
+      principle: item.principle ?? "",
+      reasoning: item.reasoning ?? "",
+      keyLessons: (item.keyLessons ?? []).join("; "),
+      options: (item.options ?? []).join("; "),
+      commonMistakes: (item.commonMistakes ?? []).join("; "),
+      consequences: item.consequences ?? "",
+      resolution: item.resolution ?? "",
+      reflectionQuestion: item.reflectionQuestion ?? "",
+      practicalAction: item.practicalAction ?? "",
     });
 
   const runImport = async () => {
@@ -659,6 +712,72 @@ export function AdminLifeMatters() {
               placeholder="The lesson, framework, case study or wisdom in full…"
               className="mt-3 min-h-40"
             />
+            {/* Structured wisdom: what the AI reasons over, not just prose. */}
+            <details className="mt-3 rounded-xl border border-border/60 bg-background/40 p-3">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                Structured wisdom (optional — improves the depth of Life Mathis answers)
+              </summary>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <Textarea
+                  value={draft.problem}
+                  onChange={(e) => setDraft({ ...draft, problem: e.target.value })}
+                  placeholder="Problem / situation this answers"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.principle}
+                  onChange={(e) => setDraft({ ...draft, principle: e.target.value })}
+                  placeholder="The principle, in one or two sentences"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.reasoning}
+                  onChange={(e) => setDraft({ ...draft, reasoning: e.target.value })}
+                  placeholder="Why this holds — the reasoning"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.options}
+                  onChange={(e) => setDraft({ ...draft, options: e.target.value })}
+                  placeholder="Realistic options — one per line"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.keyLessons}
+                  onChange={(e) => setDraft({ ...draft, keyLessons: e.target.value })}
+                  placeholder="Key lessons — one per line"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.commonMistakes}
+                  onChange={(e) => setDraft({ ...draft, commonMistakes: e.target.value })}
+                  placeholder="Common mistakes — one per line"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.consequences}
+                  onChange={(e) => setDraft({ ...draft, consequences: e.target.value })}
+                  placeholder="Likely consequences / outcomes"
+                  className="min-h-20"
+                />
+                <Textarea
+                  value={draft.resolution}
+                  onChange={(e) => setDraft({ ...draft, resolution: e.target.value })}
+                  placeholder="How it was (or can be) resolved"
+                  className="min-h-20"
+                />
+                <Input
+                  value={draft.reflectionQuestion}
+                  onChange={(e) => setDraft({ ...draft, reflectionQuestion: e.target.value })}
+                  placeholder="Reflection question"
+                />
+                <Input
+                  value={draft.practicalAction}
+                  onChange={(e) => setDraft({ ...draft, practicalAction: e.target.value })}
+                  placeholder="One practical action"
+                />
+              </div>
+            </details>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Button onClick={save} disabled={saving}>
                 {saving ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
@@ -832,11 +951,7 @@ export function AdminLifeMatters() {
                       <Button size="sm" variant="ghost" onClick={() => setPreview(item)}>
                         Preview
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => editItem(item)}
-                      >
+                      <Button size="sm" variant="ghost" onClick={() => editItem(item)}>
                         Edit
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => void openVersions(item.id)}>
@@ -1129,7 +1244,87 @@ export function AdminLifeMatters() {
                   </li>
                 )}
               </ul>
+              <h3 className="mt-5 text-sm font-semibold">Rarely used knowledge</h3>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Published but almost never retrieved — retag, rewrite or archive these.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {(data?.unused ?? []).map((row) => (
+                  <li key={row.id} className="text-xs text-muted-foreground">
+                    <span className="text-foreground">{row.title}</span> · {row.category} ·{" "}
+                    {row.uses}×
+                  </li>
+                ))}
+                {(data?.unused ?? []).length === 0 && (
+                  <li className="text-xs text-muted-foreground">Nothing published yet.</li>
+                )}
+              </ul>
             </div>
+          </div>
+
+          {/* Admin test mode — run a real question through the live engine. */}
+          <div className="rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-5">
+            <h3 className="text-sm font-semibold">Test the knowledge engine</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ask a real-life question and see exactly which published entries would ground the
+              answer, and how strongly they match.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Input
+                value={testQuestion}
+                onChange={(e) => setTestQuestion(e.target.value)}
+                placeholder="e.g. I feel like I wasted years in the wrong career"
+                className="max-w-xl"
+              />
+              <Button
+                variant="outline"
+                disabled={testing || testQuestion.trim().length < 3}
+                onClick={async () => {
+                  setTesting(true);
+                  try {
+                    const result = await adminTestLifeMattersRetrieval({
+                      data: { idToken: await token(), question: testQuestion.trim() },
+                    });
+                    setTestResult(result);
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error ? error.message : "Could not run that test.",
+                    );
+                  } finally {
+                    setTesting(false);
+                  }
+                }}
+              >
+                {testing ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                Test retrieval
+              </Button>
+            </div>
+            {testResult && (
+              <div className="mt-3">
+                <p className="text-xs text-muted-foreground">
+                  Coverage: <span className="text-foreground">{testResult.coverage}</span> ·{" "}
+                  {testResult.sources.length} matched entr
+                  {testResult.sources.length === 1 ? "y" : "ies"}
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {testResult.sources.map((source) => (
+                    <li
+                      key={source.id}
+                      className="rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground"
+                    >
+                      <span className="text-foreground">{source.title}</span> · {source.category} ·
+                      score {source.score} · confidence {source.confidence}
+                      <p className="mt-1 line-clamp-3 whitespace-pre-wrap">{source.excerpt}</p>
+                    </li>
+                  ))}
+                  {testResult.sources.length === 0 && (
+                    <li className="text-xs text-muted-foreground">
+                      Nothing matched — this is a real knowledge gap worth writing for.
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* Feedback */}
