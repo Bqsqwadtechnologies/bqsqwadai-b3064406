@@ -8,7 +8,20 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Briefcase, Compass, GraduationCap, Lock, Wand2 } from "lucide-react";
+import {
+  ArrowRight,
+  Briefcase,
+  Camera,
+  Compass,
+  FlaskConical,
+  GraduationCap,
+  Heart,
+  Languages,
+  Lock,
+  Mic,
+  ShieldCheck,
+  Wand2,
+} from "lucide-react";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getModuleAccess } from "@/lib/access.functions";
 import { useAuth } from "@/lib/auth-context";
@@ -66,6 +79,54 @@ export function ModuleTiles() {
         "Think through real decisions: relationships, career, money, purpose and hard questions.",
       icon: Compass,
       to: "/lifematters" as const,
+      state: { unlocked: true, label: "Open" },
+    },
+    {
+      key: "companion" as const,
+      title: "Loneliness AI",
+      blurb: "A warm companion to talk to by text or voice, any hour.",
+      icon: Heart,
+      to: "/companion" as const,
+      state: { unlocked: true, label: "Open" },
+    },
+    {
+      key: "frontier" as const,
+      title: "Frontier Lab",
+      blurb: "Sourced research briefs, innovation scans and unmet-problem discovery.",
+      icon: FlaskConical,
+      to: "/frontier" as const,
+      state: { unlocked: true, label: "Open" },
+    },
+    {
+      key: "truthguard" as const,
+      title: "TruthGuard AI",
+      blurb: "Check claims, headlines and messages against live evidence.",
+      icon: ShieldCheck,
+      to: "/truthguard" as const,
+      state: { unlocked: true, label: "Open" },
+    },
+    {
+      key: "voice" as const,
+      title: "AI Live Voice",
+      blurb: "Natural spoken conversation with interruptions and your chosen voice.",
+      icon: Mic,
+      to: "/voice" as const,
+      state: { unlocked: true, label: "Open" },
+    },
+    {
+      key: "camera" as const,
+      title: "AI Live Camera",
+      blurb: "Show the AI what you see and talk about it in real time.",
+      icon: Camera,
+      to: "/camera" as const,
+      state: { unlocked: true, label: "Open" },
+    },
+    {
+      key: "translator" as const,
+      title: "Voice translator",
+      blurb: "Speak or type in one language and hear it in another.",
+      icon: Languages,
+      to: "/translator" as const,
       state: { unlocked: true, label: "Open" },
     },
   ];
