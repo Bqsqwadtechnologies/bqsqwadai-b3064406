@@ -23,6 +23,7 @@ import {
   slugify,
   startVideoOperation,
   startVeoJob,
+  startVideoJobForModel,
   uploadGeneratedFile,
   writeCopy,
   imageAttachments,
