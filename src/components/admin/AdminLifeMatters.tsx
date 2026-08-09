@@ -705,6 +705,51 @@ export function AdminLifeMatters() {
                 placeholder="Search titles, tags, content…"
                 className="max-w-xs"
               />
+              <select
+                className={`${select} max-w-48`}
+                value={typeFilter}
+                onChange={(e) => {
+                  const next = e.target.value as KnowledgeType | "";
+                  setTypeFilter(next);
+                  void load({ type: next });
+                }}
+              >
+                <option value="">All knowledge types</option>
+                {KNOWLEDGE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {KNOWLEDGE_TYPE_LABEL[type]}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={`${select} max-w-48`}
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  void load({ category: e.target.value });
+                }}
+              >
+                <option value="">All categories</option>
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={`${select} max-w-40`}
+                value={sort}
+                onChange={(e) => {
+                  const next = e.target.value as Sort;
+                  setSort(next);
+                  void load({ sort: next });
+                }}
+              >
+                <option value="updated">Recently updated</option>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="priority">Highest priority</option>
+              </select>
               <Button variant="outline" size="sm" onClick={() => void load()}>
                 Search
               </Button>
@@ -726,6 +771,33 @@ export function AdminLifeMatters() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1">
+                      {(item.status === "draft" || item.status === "review") && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void setStatus(item.id, "approved")}
+                        >
+                          Approve
+                        </Button>
+                      )}
+                      {item.status === "review" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "draft")}
+                        >
+                          Reject
+                        </Button>
+                      )}
+                      {item.status === "draft" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "review")}
+                        >
+                          Send to review
+                        </Button>
+                      )}
                       {item.status !== "published" && (
                         <Button size="sm" onClick={() => void setStatus(item.id, "published")}>
                           Publish
@@ -735,41 +807,40 @@ export function AdminLifeMatters() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => void setStatus(item.id, "archived")}
+                          onClick={() => void setStatus(item.id, "approved")}
                         >
                           Unpublish
                         </Button>
                       )}
+                      {item.status !== "archived" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "archived")}
+                        >
+                          Archive
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void setStatus(item.id, "approved")}
+                        >
+                          Restore
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" onClick={() => setPreview(item)}>
+                        Preview
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() =>
-                          setDraft({
-                            id: item.id,
-                            title: item.title,
-                            category: item.category,
-                            subcategory: item.subcategory ?? "",
-                            type: item.type as KnowledgeType,
-                            content: item.content,
-                            summary: item.summary ?? "",
-                            tags: (item.tags ?? []).join(", "),
-                            source: item.source ?? "",
-                            author: item.author ?? "",
-                            sourceType: item.sourceType as SourceType,
-                            licenseStatus: item.licenseStatus as LicenseStatus,
-                            reference: item.reference ?? "",
-                            status: item.status as KnowledgeStatus,
-                            active: item.active,
-                            priority: item.priority,
-                            confidence: item.confidence as ConfidenceLevel,
-                            relatedTopics: (item.relatedTopics ?? []).join(", "),
-                          })
-                        }
+                        onClick={() => editItem(item)}
                       >
                         Edit
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => void openVersions(item.id)}>
-                        Versions
+                        Version history
                       </Button>
                       <Button
                         size="sm"
