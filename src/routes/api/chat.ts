@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { messages, aiAge, idToken, chatId, userName, timeZone, localTime, persona } =
+        const { messages, aiAge, idToken, chatId, userName, timeZone, localTime, persona, deep } =
           (await request.json()) as ChatRequestBody;
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
@@ -141,12 +141,55 @@ export const Route = createFileRoute("/api/chat")({
           typeof persona === "string" && PERSONA_PROMPTS[persona]
             ? `\n\n${PERSONA_PROMPTS[persona]}`
             : "";
+
+        // Life Matters AI: its own product, its own verified subscription, and a
+        // retrieval step that grounds the answer in the published admin
+        // knowledge library (only the relevant slice is ever injected).
+        let lifeMattersPrompt = "";
+        let lifeMattersConsumed = false;
+        if (persona === "lifematters") {
+          const engine = await import("@/lib/lifematters.server");
+          const config = await engine.getConfig();
+          if (!config.enabled) {
+            return new Response("Life Matters AI is temporarily unavailable.", { status: 503 });
+          }
+          let isAdmin = false;
+          try {
+            const { verifyIdToken } = await import("@/lib/firebase-admin.server");
+            isAdmin = (await verifyIdToken(idToken)).isAdmin;
+          } catch {
+            isAdmin = false;
+          }
+          const solutions = await import("@/lib/solutions.server");
+          try {
+            await solutions.consumeCheck(uid, "lifematters", isAdmin);
+            lifeMattersConsumed = !isAdmin;
+          } catch (error) {
+            return new Response(
+              error instanceof Error
+                ? error.message
+                : "Your Life Matters allowance is used up for this month.",
+              { status: 402 },
+            );
+          }
+          const lastUser = [...(messages as UIMessage[])]
+            .reverse()
+            .find((m) => m.role === "user");
+          const question = (lastUser?.parts ?? [])
+            .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+            .join(" ")
+            .slice(0, 4_000);
+          const built = await engine.lifeMattersSystemPrompt(question, { deep: deep === true });
+          lifeMattersPrompt = built.prompt;
+        }
+
         const { memoryPrompt } = await import("@/lib/memory.server");
         const remembered = await memoryPrompt(uid, memoryEnabled);
         const system =
           (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +
           training +
           personaPrompt +
+          lifeMattersPrompt +
           remembered;
 
         const searchTools = {
@@ -282,6 +325,10 @@ export const Route = createFileRoute("/api/chat")({
           });
         } catch (error) {
           const message = error instanceof Error ? error.message : "The AI could not respond.";
+          if (lifeMattersConsumed) {
+            const solutions = await import("@/lib/solutions.server");
+            await solutions.refundCheck(uid, "lifematters").catch(() => {});
+          }
           void import("@/lib/analytics.server").then(({ logError }) =>
             logError({ uid, source: "api/chat", message }),
           );
