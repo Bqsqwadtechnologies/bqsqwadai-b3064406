@@ -8,6 +8,7 @@ import { useCredits } from "@/lib/credits-context";
 import {
   checkStudioVideo,
   getStudioQualityPricing,
+  getStudioVideoModels,
   startStudioVideo,
   startStudioVideoEdit,
 } from "@/lib/studio.functions";
@@ -15,9 +16,13 @@ import {
   QUALITY_LABEL,
   timedCost,
   videoEditRate,
-  videoGenRate,
   type QualityLevel,
 } from "@/lib/quality-pricing";
+import {
+  creditsToUsd,
+  videoCreditCost,
+  type PublicVideoModel,
+} from "@/lib/video-models";
 import type { QualityPricing } from "@/lib/quality-pricing";
 import {
   AttachBar,
@@ -53,7 +58,6 @@ const EDIT_OPS: Array<{
 ];
 
 const QUALITIES: QualityLevel[] = ["standard", "hd", "2k", "4k"];
-const LENGTHS = [8, 9, 15, 30, 60];
 
 export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Generation) => void }) {
   const { total: creditTotal, refresh: refreshCredits, ensureCredits, openUpgrade } = useCredits();
@@ -63,7 +67,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   // Generate
   const [prompt, setPrompt] = useState("");
-  const [seconds, setSeconds] = useState(8);
+  const [models, setModels] = useState<PublicVideoModel[]>([]);
+  const [modelId, setModelId] = useState<string>("");
+  const [seconds, setSeconds] = useState(5);
   const [refImage, setRefImage] = useState<Attachment[]>([]);
 
   // Edit
@@ -84,6 +90,17 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     void getStudioQualityPricing()
       .then((p) => setPricing(p as QualityPricing))
       .catch(() => {});
+    void getStudioVideoModels()
+      .then((res) => {
+        const list = (res as { models: PublicVideoModel[] }).models ?? [];
+        setModels(list);
+        const first = list[0];
+        if (first) {
+          setModelId(first.id);
+          setSeconds(first.durations[0] ?? 5);
+        }
+      })
+      .catch(() => {});
     return () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
     };
@@ -91,10 +108,22 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const editOp = EDIT_OPS.find((o) => o.id === operation)!;
 
-  const rate =
-    mode === "generate" ? videoGenRate(pricing, quality) : videoEditRate(pricing, quality);
+  const model = models.find((m) => m.id === modelId) ?? models[0];
   const effectiveSeconds = mode === "generate" ? seconds : videoSeconds || 0;
-  const cost = timedCost(rate, Math.max(1, effectiveSeconds));
+  const rate =
+    mode === "generate"
+      ? (model?.creditPerSecond ?? 0)
+      : videoEditRate(pricing, quality);
+  // Video generation is priced by the central model registry: rate × duration.
+  const cost =
+    mode === "generate"
+      ? model
+        ? videoCreditCost(
+            { ...model, provider: "kyma", providerModel: "", active: true, costType: "per_second", providerDurations: model.durations, entitlement: model.entitlement } as never,
+            Math.max(1, effectiveSeconds),
+          )
+        : 0
+      : timedCost(rate, Math.max(1, effectiveSeconds));
 
   const handleVideoUpload = async (files: Attachment[]) => {
     if (files.length === 0) {
@@ -124,7 +153,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const canSubmit =
     mode === "generate"
-      ? prompt.trim().length >= 3
+      ? prompt.trim().length >= 3 && Boolean(model)
       : videoFile.length > 0 &&
         frameDataUrl &&
         (!editOp.needsDetail || detail.trim().length > 0) &&
@@ -197,6 +226,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             prompt,
             quality,
             seconds,
+            modelId: model?.id,
+            requestId: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
             attachments: refImage.map(({ name, mimeType, dataUrl }) => ({
               name,
               mimeType,
@@ -270,10 +301,43 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             disabled={busy}
             max={1}
           />
+          {models.length > 1 && (
+            <div className="space-y-2">
+              <Label>Video model</Label>
+              <div className="flex flex-wrap gap-2">
+                {models.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setModelId(item.id);
+                      if (!item.durations.includes(seconds)) setSeconds(item.durations[0] ?? 5);
+                    }}
+                    className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                      model?.id === item.id
+                        ? "border-neon/60 bg-neon/10"
+                        : "border-border/60 hover:border-neon/40"
+                    }`}
+                  >
+                    <span className="block font-medium">{item.displayName}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {item.resolution} · {item.creditPerSecond} credits/second
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {models.length === 1 && model && (
+            <p className="text-xs text-muted-foreground">
+              Model: <span className="text-foreground">{model.displayName}</span> · {model.resolution} ·{" "}
+              {model.creditPerSecond} credits per second
+            </p>
+          )}
           <div className="space-y-2">
             <Label>Length</Label>
             <div className="flex flex-wrap gap-2">
-              {LENGTHS.map((value) => (
+              {(model?.durations ?? [5, 10]).map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -394,9 +458,15 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         <p className="text-sm">
           Cost: <span className="font-semibold text-neon">{cost} credits</span>{" "}
           <span className="text-xs text-muted-foreground">
-            ({Math.max(1, effectiveSeconds)}s × {rate} credits/second)
+            ({Math.max(1, effectiveSeconds)}s × {rate} credits/second
+            {mode === "generate" ? ` · ≈ $${creditsToUsd(cost).toFixed(2)}` : ""})
           </span>
         </p>
+        {creditTotal !== null && (
+          <p className="text-xs text-muted-foreground">
+            Your balance: <span className="text-foreground">{creditTotal} credits</span>
+          </p>
+        )}
       </div>
 
       <p className="text-xs text-muted-foreground">
