@@ -14,7 +14,7 @@ import { Section } from "@/components/sections/Section";
 import { FeatureGrid } from "@/components/sections/FeatureGrid";
 import { PricingGrid } from "@/components/sections/PricingGrid";
 import { faqs, features, premiumFeatures, whyChoose } from "@/lib/site-data";
-import { breadcrumbScript, canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
+import { canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
 import heroBg from "@/assets/hero-bg.jpg";
 
 const TITLE = "BQ Sqwad AI – Advanced Personal AI Assistant for Chat, Voice & Creativity";
