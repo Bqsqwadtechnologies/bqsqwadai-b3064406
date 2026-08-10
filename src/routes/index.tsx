@@ -14,30 +14,40 @@ import { Section } from "@/components/sections/Section";
 import { FeatureGrid } from "@/components/sections/FeatureGrid";
 import { PricingGrid } from "@/components/sections/PricingGrid";
 import { faqs, features, premiumFeatures, whyChoose } from "@/lib/site-data";
+import { breadcrumbScript, canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
 import heroBg from "@/assets/hero-bg.jpg";
+
+const TITLE = "BQ Sqwad AI – Advanced Personal AI Assistant for Chat, Voice & Creativity";
+const DESCRIPTION =
+  "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, companion experiences and everyday tasks.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
-    meta: [
-      { title: "BQ Sqwad AI — Advanced AI Assistant & Creative AI Tools" },
-      {
-        name: "description",
-        content:
-          "BQ Sqwad AI is an AI platform for intelligent assistance: AI chat, voice conversations, an AI agent, AI video generation and creative tools that help you learn, create and get more done.",
-      },
-      { property: "og:title", content: "BQ Sqwad AI — Advanced AI Assistant & Creative AI Tools" },
-      {
-        property: "og:description",
-        content:
-          "AI chat, AI agent, AI video generation and creative tools in one intelligent assistant. Private by design, personalized by permission.",
-      },
-      { property: "og:url", content: "https://bqsqwadai.com/" },
-    ],
+    meta: publicPageMeta({
+      title: TITLE,
+      description: DESCRIPTION,
+      path: "/",
+      ogDescription:
+        "AI chat, AI voice, an AI companion, AI Studio creativity and everyday productivity in one personal AI assistant. Private by design, personalized by permission.",
+    }),
     links: [
-      { rel: "canonical", href: "https://bqsqwadai.com/" },
+      canonical("/"),
       { rel: "preload", as: "image", href: heroBg, fetchpriority: "high" },
     ],
     scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/#webpage`,
+          url: `${SITE_URL}/`,
+          name: TITLE,
+          description: DESCRIPTION,
+          isPartOf: { "@id": `${SITE_URL}/#website` },
+          about: { "@id": `${SITE_URL}/#organization` },
+        }),
+      },
       {
         type: "application/ld+json",
         children: JSON.stringify({
@@ -46,9 +56,10 @@ export const Route = createFileRoute("/")({
           name: "BQ Sqwad AI",
           url: "https://bqsqwadai.com/",
           applicationCategory: "BusinessApplication",
+          applicationSubCategory: "Personal AI assistant",
           operatingSystem: "Web",
           description:
-            "BQ Sqwad AI is an AI platform offering AI chat, voice conversations, an AI agent, AI video generation and creative tools.",
+            "BQ Sqwad AI is a personal AI assistant offering AI chat, voice conversations, an AI companion, an AI agent, AI video generation and creative tools.",
           publisher: { "@type": "Organization", name: "BQ Sqwad AI", url: "https://bqsqwadai.com" },
         }),
       },
