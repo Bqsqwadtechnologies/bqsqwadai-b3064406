@@ -37,7 +37,7 @@ export const CREDIT_USD_VALUE = 5.99 / 100;
 export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-standard",
-    displayName: "Kling 2.5 Pro",
+    displayName: "BQ Video Standard",
     provider: "kyma",
     providerModel: "kling-2.5-pro",
     active: true,
@@ -53,7 +53,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   // Future models — inactive until an administrator explicitly activates them.
   {
     id: "bq-video-kling-3-pro",
-    displayName: "Kling 3 Pro",
+    displayName: "BQ Video Pro",
     provider: "kyma",
     providerModel: "kling-3-pro",
     active: false,
@@ -68,7 +68,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-kling-3-pro-audio",
-    displayName: "Kling 3 Pro (audio)",
+    displayName: "BQ Video Pro (with audio)",
     provider: "kyma",
     providerModel: "kling-3-pro-audio",
     active: false,
@@ -83,7 +83,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-veo-3-fast",
-    displayName: "Veo 3 Fast",
+    displayName: "BQ Video Fast",
     provider: "kyma",
     providerModel: "veo-3-fast",
     active: false,
@@ -98,7 +98,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-veo-3",
-    displayName: "Veo 3",
+    displayName: "BQ Video Cinematic",
     provider: "kyma",
     providerModel: "veo-3",
     active: false,
@@ -113,7 +113,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-seedance-2-fast",
-    displayName: "Seedance 2 Fast",
+    displayName: "BQ Video Swift",
     provider: "kyma",
     providerModel: "seedance-2-fast",
     active: false,
@@ -128,7 +128,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-seedance-2-pro",
-    displayName: "Seedance 2 Pro",
+    displayName: "BQ Video Swift Pro",
     provider: "kyma",
     providerModel: "seedance-2-pro",
     active: false,
@@ -143,7 +143,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-hailuo-02-512p",
-    displayName: "Hailuo 02 512P",
+    displayName: "BQ Video Lite 512p",
     provider: "kyma",
     providerModel: "hailuo-02-512p",
     active: false,
@@ -158,7 +158,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-hailuo-02-768p",
-    displayName: "Hailuo 02 768P",
+    displayName: "BQ Video Lite 768p",
     provider: "kyma",
     providerModel: "hailuo-02-768p",
     active: false,
@@ -173,7 +173,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-hailuo-02-1080p",
-    displayName: "Hailuo 02 1080P",
+    displayName: "BQ Video Lite 1080p",
     provider: "kyma",
     providerModel: "hailuo-02-1080p",
     active: false,
