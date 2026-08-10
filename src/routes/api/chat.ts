@@ -416,6 +416,12 @@ export const Route = createFileRoute("/api/chat")({
                 ? error.message
                 : "The AI could not respond. Please try again.";
             const lower = raw.toLowerCase();
+            // A quota-capped direct key sends chat through the gateway next time.
+            if (lower.includes("429") || lower.includes("quota")) {
+              void import("@/lib/ai-gateway.server").then(({ noteGeminiQuotaExhausted }) =>
+                noteGeminiQuotaExhausted(),
+              );
+            }
             // Clear, immediate, provider-free wording for the user; the raw
             // provider text stays in the server log and error analytics.
             console.error("[chat-error]", raw);
