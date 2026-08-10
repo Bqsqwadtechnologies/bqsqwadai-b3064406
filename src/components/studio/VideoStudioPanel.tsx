@@ -56,6 +56,33 @@ const EDIT_OPS: Array<{
 
 const QUALITIES: QualityLevel[] = ["standard", "hd", "2k", "4k"];
 
+/** Active render jobs survive reloads and app switches. */
+const ACTIVE_JOB_KEY = "bq.studio.videoJob";
+
+function rememberJob(jobId: string) {
+  try {
+    window.localStorage.setItem(ACTIVE_JOB_KEY, jobId);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+function forgetJob() {
+  try {
+    window.localStorage.removeItem(ACTIVE_JOB_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+function rememberedJob(): string | null {
+  try {
+    return window.localStorage.getItem(ACTIVE_JOB_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Generation) => void }) {
   const { total: creditTotal, refresh: refreshCredits, ensureCredits, openUpgrade } = useCredits();
   const [pricing, setPricing] = useState<QualityPricing | undefined>(undefined);
@@ -155,6 +182,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const finish = useCallback(
     async (record: Generation) => {
+      forgetJob();
       onGenerated(record);
       setBusy(false);
       setStatus("");
@@ -165,6 +193,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
   );
 
   const fail = useCallback((error: unknown) => {
+    forgetJob();
     setBusy(false);
     setStatus("");
     toast.error(errorMessage(error));
@@ -202,6 +231,18 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     [fail, finish],
   );
 
+  // A render keeps running on our servers: pick an unfinished job back up.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    const jobId = rememberedJob();
+    if (!jobId) return;
+    resumed.current = true;
+    setBusy(true);
+    setStatus("Reconnecting to your video…");
+    void pollVideo(jobId, 1);
+  }, [pollVideo]);
+
   const openConfirm = () => {
     if (!canSubmit) return;
     if (!ensureCredits(cost)) return;
@@ -231,7 +272,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         })) as { jobId: string };
         await refreshCredits();
         setConfirmOpen(false);
-        setStatus("Generating — 10%");
+        rememberJob(jobId);
+        setStatus("Queued — your video is in the render queue…");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       } else {
         const { jobId } = (await startStudioVideoEdit({
@@ -249,7 +291,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         })) as { jobId: string };
         await refreshCredits();
         setConfirmOpen(false);
-        setStatus("Generating — 10%");
+        rememberJob(jobId);
+        setStatus("Queued — your edit is in the render queue…");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       }
     } catch (error) {
@@ -301,37 +344,10 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             disabled={busy}
             max={1}
           />
-          {models.length > 1 && (
-            <div className="space-y-2">
-              <Label>Video model</Label>
-              <div className="flex flex-wrap gap-2">
-                {models.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setModelId(item.id);
-                      if (!item.durations.includes(seconds)) setSeconds(item.durations[0] ?? 5);
-                    }}
-                    className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
-                      model?.id === item.id
-                        ? "border-neon/60 bg-neon/10"
-                        : "border-border/60 hover:border-neon/40"
-                    }`}
-                  >
-                    <span className="block font-medium">{item.displayName}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {item.resolution} · {item.creditPerSecond} credits/second
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {models.length === 1 && model && (
+          {model && (
             <p className="text-xs text-muted-foreground">
-              Model: <span className="text-foreground">{model.displayName}</span> · {model.resolution} ·{" "}
-              {model.creditPerSecond} credits per second
+              <span className="text-foreground">AI Video Generator</span> — powered by the BQ AI
+              Agent · {model.creditPerSecond} credits per second
             </p>
           )}
           <div className="space-y-2">
@@ -472,7 +488,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.
+        Video renders take about 1–3 minutes and run on our servers. You can leave the app — when
+        you come back, BQ Sqwad AI picks the job up again and saves it to your history.
       </p>
 
       <Button disabled={busy || reading || !canSubmit} onClick={openConfirm}>
