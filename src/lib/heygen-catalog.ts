@@ -107,9 +107,9 @@ export type HeygenVideoType = {
 export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
   {
     id: "avatar-iii",
-    label: "Avatar III presenter",
+    label: "Presenter video",
     blurb:
-      "HeyGen's photo-to-video engine. Your script, spoken by a studio avatar or digital twin with re-engineered lip-sync.",
+      "Your script, spoken by a studio presenter with natural lip-sync. Best for clear talking-head videos.",
     mode: "script",
     engine: "avatar_iii",
     qualities: ["standard", "1080p", "2k", "4k"],
@@ -126,9 +126,9 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
   },
   {
     id: "avatar-iv",
-    label: "Avatar IV presenter",
+    label: "Expressive presenter",
     blurb:
-      "The broadest avatar coverage with expressive motion — best when you want natural gestures from a single look.",
+      "The widest choice of presenters with expressive motion — best when you want natural gestures.",
     mode: "script",
     engine: "avatar_iv",
     qualities: ["standard", "1080p", "2k", "4k"],
@@ -145,9 +145,9 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
   },
   {
     id: "avatar-v",
-    label: "Avatar V cinematic presenter",
+    label: "Premium presenter",
     blurb:
-      "Highest-fidelity presenter rendering. Only available on avatar looks that HeyGen has cleared for Avatar V.",
+      "Highest-fidelity presenter rendering. Available on selected presenters only.",
     mode: "script",
     engine: "avatar_v",
     qualities: ["standard", "1080p", "2k", "4k"],
@@ -166,7 +166,7 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     id: "cinematic",
     label: "Cinematic scene",
     blurb:
-      "Prompt-driven cinematic shot guided by up to three avatar looks. No script — motion and speech come from your prompt.",
+      "Prompt-driven cinematic shot guided by up to three presenter looks. No script — motion and speech come from your prompt.",
     mode: "prompt",
     engine: null,
     qualities: ["standard", "1080p"],
@@ -179,13 +179,13 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     entitlement: null,
     providerUsdPerMinute: null,
     providerUsdPerMinute4k: null,
-    limitation: "Cinematic renders top out at 1080p and 15 seconds on this provider.",
+    limitation: "Cinematic videos top out at 1080p and 15 seconds.",
   },
   {
     id: "video-agent",
-    label: "Video Agent",
+    label: "BQ AI Agent video",
     blurb:
-      "Describe the video you want and the agent writes the script, picks the avatar, composes the scenes and renders it.",
+      "Describe the video you want and the BQ AI Agent writes the script, picks the presenter, composes the scenes and creates it.",
     mode: "agent",
     engine: null,
     qualities: ["standard"],
