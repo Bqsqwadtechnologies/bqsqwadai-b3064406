@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from "react";
+import type { UIMessage } from "ai";
+import { cancelSpeech, createSpeechStream } from "@/lib/speech";
+
+const STORAGE_KEY = "bq.readAloud";
+
+function textOf(message: UIMessage | undefined): string {
+  if (!message) return "";
+  return (message.parts ?? [])
+    .map((part) => (part.type === "text" ? ((part as { text?: string }).text ?? "") : ""))
+    .join("");
+}
+
+/**
+ * Streaming read-aloud: the voice starts speaking the moment the first words
+ * of the answer arrive and keeps speaking each new sentence as it streams in —
+ * it never waits for the full response.
+ */
+export function useReadAloud(messages: UIMessage[], streaming: boolean) {
+  const [enabled, setEnabled] = useState(false);
+  const streamRef = useRef<ReturnType<typeof createSpeechStream> | null>(null);
+  const spokenRef = useRef("");
+  const messageIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    try {
+      setEnabled(window.localStorage.getItem(STORAGE_KEY) === "1");
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  const toggle = () => {
+    setEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      if (!next) {
+        streamRef.current?.end();
+        streamRef.current = null;
+        cancelSpeech();
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!enabled) return;
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant") return;
+
+    // A new assistant message always starts a fresh spoken session.
+    if (messageIdRef.current !== last.id) {
+      streamRef.current?.end();
+      messageIdRef.current = last.id;
+      spokenRef.current = "";
+      streamRef.current = createSpeechStream();
+    }
+    const full = textOf(last);
+    if (full.length > spokenRef.current.length) {
+      streamRef.current?.push(full.slice(spokenRef.current.length));
+      spokenRef.current = full;
+    }
+    if (!streaming) {
+      streamRef.current?.end();
+      streamRef.current = null;
+    }
+  }, [messages, streaming, enabled]);
+
+  useEffect(() => () => cancelSpeech(), []);
+
+  return { readAloud: enabled, toggleReadAloud: toggle };
+}

@@ -128,6 +128,9 @@ export async function saveMemory(
     updatedAt: now,
   };
   await adminSetDoc(`aiMemories/${id}`, record as never);
+  void import("@/lib/chat-context.server").then(({ invalidateChatContext }) =>
+    invalidateChatContext(ownerUid),
+  );
   return mapRow(id, record as never);
 }
 
@@ -135,11 +138,17 @@ export async function deleteMemory(ownerUid: string, id: string): Promise<void> 
   const row = await adminGetDoc(`aiMemories/${id}`);
   if (!row || row.ownerUid !== ownerUid) return;
   await adminDeleteDoc(`aiMemories/${id}`);
+  void import("@/lib/chat-context.server").then(({ invalidateChatContext }) =>
+    invalidateChatContext(ownerUid),
+  );
 }
 
 export async function clearMemories(ownerUid: string): Promise<number> {
   const all = await listMemories(ownerUid);
   await Promise.all(all.map((entry) => adminDeleteDoc(`aiMemories/${entry.id}`)));
+  void import("@/lib/chat-context.server").then(({ invalidateChatContext }) =>
+    invalidateChatContext(ownerUid),
+  );
   return all.length;
 }
 

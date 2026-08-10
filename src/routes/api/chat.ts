@@ -38,12 +38,35 @@ const PERSONA_PROMPTS: Record<string, string> = {
   ].join(" "),
 };
 
+/**
+ * Prompt-size guard: the model only needs recent turns for context, and the
+ * full history still lives in Firestore and in the UI. Sending 100+ turns on
+ * every message inflates upload size and provider prefill time (the biggest
+ * avoidable chunk of time-to-first-token on mobile networks).
+ */
+const HISTORY_TURNS = 24;
+
+function trimHistory(messages: UIMessage[]): UIMessage[] {
+  if (messages.length <= HISTORY_TURNS) return messages;
+  const recent = messages.slice(-HISTORY_TURNS);
+  // Never start the window on an assistant tool-result orphan.
+  while (recent.length > 1 && recent[0]?.role !== "user") recent.shift();
+  return recent;
+}
+
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // ---- latency instrumentation (time-to-first-token) --------------
+        const t0 = Date.now();
+        const marks: Record<string, number> = {};
+        const mark = (name: string) => {
+          marks[name] = Date.now() - t0;
+        };
         const { messages, aiAge, idToken, chatId, userName, timeZone, localTime, persona, deep } =
           (await request.json()) as ChatRequestBody;
+        mark("bodyParsed");
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
@@ -75,26 +98,28 @@ export const Route = createFileRoute("/api/chat")({
         } catch {
           return new Response("Your session expired. Please sign in again.", { status: 401 });
         }
+        mark("authed");
 
-        // Abuse guard: a signed-in account gets 40 chat turns per minute.
-        const { rateLimit } = await import("@/lib/guard.server");
-        const limit = await rateLimit("chat", uid, 40, 60_000);
+        // Everything below is independent, so it runs in parallel instead of
+        // four sequential network round trips before the model is even called.
+        const [{ rateLimit }, { userChatContext }, { trainingPrompt }] = await Promise.all([
+          import("@/lib/guard.server"),
+          import("@/lib/chat-context.server"),
+          import("@/lib/training.server"),
+        ]);
+        const [limit, userCtx, training] = await Promise.all([
+          rateLimit("chat", uid, 40, 60_000),
+          userChatContext(uid),
+          trainingPrompt(),
+        ]);
+        mark("contextReady");
         if (!limit.allowed) {
           return new Response("You are sending messages too quickly. Please slow down.", {
             status: 429,
             headers: { "retry-after": String(limit.retryAfterSeconds) },
           });
         }
-
-        // Organized Memory: only read when the account has memory switched on.
-        let memoryEnabled = false;
-        try {
-          const { adminGetDoc } = await import("@/lib/firebase-admin.server");
-          const profile = await adminGetDoc(`users/${uid}`);
-          memoryEnabled = profile?.memoryEnabled === true;
-        } catch {
-          memoryEnabled = false;
-        }
+        const memoryEnabled = userCtx.memoryEnabled;
 
         const context: string[] = [];
         if (typeof aiAge === "string" && aiAge.length > 0) {
@@ -134,9 +159,8 @@ export const Route = createFileRoute("/api/chat")({
             "or markdown image syntax.",
           ].join(" "),
         );
-        // Admin-curated persona, rules and knowledge base (AI Training Center).
-        const { trainingPrompt } = await import("@/lib/training.server");
-        const training = await trainingPrompt();
+        // Admin-curated persona, rules and knowledge base (AI Training Center)
+        // were already fetched in parallel above.
         const personaPrompt =
           typeof persona === "string" && PERSONA_PROMPTS[persona]
             ? `\n\n${PERSONA_PROMPTS[persona]}`
@@ -181,8 +205,7 @@ export const Route = createFileRoute("/api/chat")({
           lifeMattersPrompt = built.prompt;
         }
 
-        const { memoryPrompt } = await import("@/lib/memory.server");
-        const remembered = await memoryPrompt(uid, memoryEnabled);
+        const remembered = userCtx.memory;
         const system =
           (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +
           training +
@@ -314,12 +337,34 @@ export const Route = createFileRoute("/api/chat")({
 
         let result: ReturnType<typeof streamText<typeof searchTools>>;
         try {
+          const modelMessages = await convertToModelMessages(trimHistory(messages as UIMessage[]));
+          mark("promptReady");
           result = streamText({
             model: resolved.model,
             system,
-            messages: await convertToModelMessages(messages as UIMessage[]),
+            messages: modelMessages,
             stopWhen: stepCountIs(6),
             tools: searchTools,
+            // Errors must surface immediately. The default 3-attempt retry chain
+            // added ~6s of silence before the user saw anything on a failure.
+            maxRetries: 1,
+            providerOptions: {
+              // Time-to-first-token: the model used to run a full internal
+              // "thinking" pass (~2.5-3s of silence) before the first token.
+              // Minimal thinking keeps answer quality for chat while the first
+              // words arrive in well under a second.
+              google: {
+                thinkingConfig: { thinkingLevel: deep === true ? "low" : "minimal" },
+              },
+            },
+            onChunk: ({ chunk }) => {
+              if (marks.firstToken === undefined && chunk.type === "text-delta") {
+                mark("firstToken");
+                console.log(
+                  `[chat-latency] parse=${marks.bodyParsed} signin=${marks.authed} context=${marks.contextReady} prompt=${marks.promptReady} ttft=${marks.firstToken} turns=${modelMessages.length}`,
+                );
+              }
+            },
           });
         } catch (error) {
           const message = error instanceof Error ? error.message : "The AI could not respond.";
@@ -335,7 +380,14 @@ export const Route = createFileRoute("/api/chat")({
 
         return result.toUIMessageStreamResponse({
           originalMessages: messages as UIMessage[],
+          headers: {
+            // Visible in devtools/admin: server work done before the AI call.
+            "x-bq-prep-ms": String(marks.promptReady ?? marks.contextReady ?? 0),
+          },
           onFinish: async ({ messages: finalMessages }) => {
+            console.log(
+              `[chat-latency] complete=${Date.now() - t0} ttft=${marks.firstToken ?? -1}`,
+            );
             try {
               const usage = await result.usage;
               const { logUsage } = await import("@/lib/analytics.server");
@@ -364,13 +416,17 @@ export const Route = createFileRoute("/api/chat")({
                 ? error.message
                 : "The AI could not respond. Please try again.";
             const lower = raw.toLowerCase();
-            const message = lower.includes("429")
-              ? "Gemini is rate limited or out of quota right now. Please try again in a moment."
-              : lower.includes("401") || lower.includes("403") || lower.includes("api key")
-                ? "The Gemini API key was rejected. Please check the key in your settings."
-                : raw;
+            // Clear, immediate, provider-free wording for the user; the raw
+            // provider text stays in the server log and error analytics.
+            console.error("[chat-error]", raw);
+            const message =
+              lower.includes("429") || lower.includes("quota") || lower.includes("rate limit")
+                ? "BQ Sqwad AI is handling a lot of requests right now — please send that again in a moment."
+                : lower.includes("401") || lower.includes("403") || lower.includes("api key")
+                  ? "BQ Sqwad AI could not reach its AI service. Please try again shortly."
+                  : "BQ Sqwad AI could not finish that answer. Please try again.";
             void import("@/lib/analytics.server").then(({ logError }) =>
-              logError({ uid, source: "api/chat:stream", message }),
+              logError({ uid, source: "api/chat:stream", message: raw }),
             );
             return message;
           },
