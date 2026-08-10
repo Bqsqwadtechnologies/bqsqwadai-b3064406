@@ -6,6 +6,7 @@ import { PersonaChat } from "@/components/chat/PersonaChat";
 export const Route = createFileRoute("/companion")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Loneliness AI Companion — BQ Sqwad AI" },
       {
         name: "description",

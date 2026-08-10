@@ -11,6 +11,7 @@ const LiveAssistant = lazy(() =>
 export const Route = createFileRoute("/camera")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Live Camera Assistant — BQ Sqwad AI" },
       {
         name: "description",

@@ -12,6 +12,7 @@ import { features } from "@/lib/site-data";
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Dashboard — BQ Sqwad AI" },
       {
         name: "description",

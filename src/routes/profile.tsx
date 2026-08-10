@@ -20,6 +20,7 @@ import { updateMyProfile } from "@/lib/account.functions";
 export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Profile — BQ Sqwad AI" },
       {
         name: "description",

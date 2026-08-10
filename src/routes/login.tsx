@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth-context";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Log in — BQ Sqwad AI" },
       {
         name: "description",
