@@ -18,6 +18,7 @@ type Destination = { to: string; label: string; title: string };
 
 const DESTINATIONS: Record<RequestRoute["kind"], Destination> = {
   companion: { to: "/companion", label: "Open your companion", title: "AI Companion" },
+  advice: { to: "/lifematters", label: "Open Advice", title: "Advice" },
   general: { to: "/chat", label: "Open main chat", title: "BQ Sqwad AI chat" },
   learning: { to: "/learning", label: "Open Learning", title: "Learning" },
   studio_image: { to: "/studio", label: "Open AI Studio", title: "AI Studio — image" },
