@@ -145,11 +145,34 @@ export function PersonaChat({
     (text: string) => {
       const value = text.trim();
       if (!value || isBusy) return;
+      // The companion shares the one Device Action Engine: an obvious device
+      // command runs on the phone instead of going to the model.
+      const localIntent = parseDeviceIntent(value);
+      if (localIntent) {
+        setInput("");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `u_${Date.now().toString(36)}`,
+            role: "user",
+            parts: [{ type: "text", text: value }],
+          } as UIMessage,
+          {
+            id: `a_${Date.now().toString(36)}`,
+            role: "assistant",
+            parts: [
+              { type: "data-deviceAction", data: { intent: localIntent } },
+            ] as unknown as UIMessage["parts"],
+          } as UIMessage,
+        ]);
+        textareaRef.current?.focus();
+        return;
+      }
       setInput("");
       void sendMessage({ text: value });
       textareaRef.current?.focus();
     },
-    [isBusy, sendMessage],
+    [isBusy, sendMessage, setMessages],
   );
 
   // Voice note input: record, transcribe on the existing secure endpoint, send.
