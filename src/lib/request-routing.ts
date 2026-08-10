@@ -19,6 +19,7 @@
 
 export type RouteKind =
   | "companion"
+  | "advice"
   | "general"
   | "learning"
   | "studio_image"
@@ -49,6 +50,18 @@ const LEARNING_PATTERNS = [
   /\b(help me (study|learn|revise))\b/i,
   /\b(learning (mode|section|platform))\b/i,
   /\bstudy (plan|schedule)\b/i,
+];
+
+/**
+ * Advice is its own product (Life Mathis) — deliberately NOT the same thing as
+ * Learning, and never mixed with it.
+ */
+const ADVICE_PATTERNS = [
+  /\bi need (some )?advice\b/i,
+  /\b(give|need|want) (me )?(your )?(wisdom|guidance|counsel)\b/i,
+  /\badvice mode\b/i,
+  /\blife (advice|matters|mathis)\b/i,
+  /\bwhat should i do about my (life|marriage|career|family)\b/i,
 ];
 
 const VIDEO_PATTERNS = [
@@ -111,6 +124,12 @@ export function routeRequest(input: string, currentSurface: "chat" | "companion"
     return {
       kind: "learning",
       reason: "Teaching and study work lives in the Learning section, which has its own plans.",
+    };
+  }
+  if (match(ADVICE_PATTERNS, text)) {
+    return {
+      kind: "advice",
+      reason: "Advice has its own space in BQ Sqwad AI, with its own verified access.",
     };
   }
   return null;
