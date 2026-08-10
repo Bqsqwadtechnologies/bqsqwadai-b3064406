@@ -81,9 +81,9 @@ export function RequestRouteCard({ route }: { route: RequestRoute }) {
             <Link to="/subscribe">See companion plans</Link>
           </Button>
         )}
-        {route.kind === "learning" && (
+        {(route.kind === "learning" || route.kind === "advice") && (
           <Button asChild size="sm" variant="outline">
-            <Link to="/subscribe">See Learning plans</Link>
+            <Link to="/subscribe">See plans</Link>
           </Button>
         )}
       </div>
