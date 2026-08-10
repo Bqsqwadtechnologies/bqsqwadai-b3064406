@@ -159,6 +159,19 @@ export const Route = createFileRoute("/api/chat")({
             "or markdown image syntax.",
           ].join(" "),
         );
+        context.push(
+          [
+            "You have a deviceAction tool for phone/device requests: torch/flashlight, screen",
+            "brightness, phone calls, text messages, contacts, current location, maps, nearby places,",
+            "directions, opening the camera or system settings. Translate natural language into ONE",
+            "structured intent and call deviceAction. Critical honesty rule: the tool only hands the",
+            "action to the user's device — it does NOT complete it. Never say an action is done, never",
+            "say 'flashlight turned off', 'brightness reduced' or 'calling now'. Reply with one short",
+            "sentence such as 'Here you go — the control is below, and it will tell you exactly what",
+            "happened on your phone.' The card under your message reports the real outcome, including",
+            "when the phone or browser does not allow the action.",
+          ].join(" "),
+        );
         // Admin-curated persona, rules and knowledge base (AI Training Center)
         // were already fetched in parallel above.
         const personaPrompt =
