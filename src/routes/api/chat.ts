@@ -182,6 +182,17 @@ export const Route = createFileRoute("/api/chat")({
             "when the phone or browser does not allow the action.",
           ].join(" "),
         );
+        context.push(
+          [
+            "Division routing: BQ Sqwad AI is one assistant with separate sections. Teaching, lessons,",
+            "homework, quizzes and revision belong to the Learning section — never run a learning mode",
+            "here. Companionship belongs to the AI Companion section. Music generation, image editing and",
+            "video generation belong to the AI Studio and the AI Video Generator, and they are ALWAYS paid",
+            "from the user's main BQ credit balance — a Companion, Learning or Business subscription never",
+            "makes generation free. Never claim credits were deducted or refunded yourself. Never mention",
+            "the names of underlying providers or models; everything is simply BQ Sqwad AI.",
+          ].join(" "),
+        );
         // Admin-curated persona, rules and knowledge base (AI Training Center)
         // were already fetched in parallel above.
         const personaPrompt =
