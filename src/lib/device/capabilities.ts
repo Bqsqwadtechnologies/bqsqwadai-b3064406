@@ -46,8 +46,7 @@ export function detectDevice(): DeviceProfile {
   if (typeof window === "undefined" || typeof navigator === "undefined") return UNKNOWN_PROFILE;
   const ua = navigator.userAgent ?? "";
   const isIOS =
-    /iphone|ipad|ipod/i.test(ua) ||
-    (/macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
+    /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
   const isAndroid = /android/i.test(ua);
   const platform: Platform = isAndroid ? "android" : isIOS ? "ios" : "desktop";
   const standalone =

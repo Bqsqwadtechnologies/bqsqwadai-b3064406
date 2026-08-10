@@ -211,8 +211,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
 
   /** Cancel speech and the in-flight reply so the user can talk immediately. */
   const interrupt = useCallback(() => {
-    const wasSpeaking =
-      stateRef.current === "ai_speaking" || stateRef.current === "processing";
+    const wasSpeaking = stateRef.current === "ai_speaking" || stateRef.current === "processing";
     turnSeqRef.current += 1;
     replyAbortRef.current?.abort();
     replyAbortRef.current = null;
@@ -232,13 +231,10 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
     setEngineState(mutedRef.current ? "paused" : spokeRef.current ? "user_speaking" : "listening");
   }, [setEngineState]);
 
-  const fail = useCallback(
-    (message: string) => {
-      setError(message);
-      optionsRef.current.onError?.(message);
-    },
-    [],
-  );
+  const fail = useCallback((message: string) => {
+    setError(message);
+    optionsRef.current.onError?.(message);
+  }, []);
 
   /** Transcribe the captured utterance, stream the reply, speak it. */
   const runTurn = useCallback(
@@ -506,7 +502,11 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         } else {
           bargeFramesRef.current = 0;
         }
-      } else if (current === "listening" || current === "user_speaking" || current === "interrupted") {
+      } else if (
+        current === "listening" ||
+        current === "user_speaking" ||
+        current === "interrupted"
+      ) {
         const now = Date.now();
         if (rms >= speechThreshold) {
           speechFramesRef.current += 1;
@@ -577,7 +577,8 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
     }
     const AudioCtx =
       typeof window !== "undefined"
-        ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+        ? (window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
         : undefined;
     if (!AudioCtx) {
       fail("This browser does not support live audio processing.");

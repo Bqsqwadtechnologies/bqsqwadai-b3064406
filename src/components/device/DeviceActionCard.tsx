@@ -32,7 +32,11 @@ import {
 const STATUS_STYLE: Record<string, { icon: typeof Info; className: string; label: string }> = {
   EXECUTED: { icon: CheckCircle2, className: "text-emerald-400", label: "Done" },
   OPENED_SYSTEM_INTERFACE: { icon: Info, className: "text-neon", label: "Opened on your phone" },
-  REQUIRES_PERMISSION: { icon: ShieldAlert, className: "text-amber-400", label: "Permission needed" },
+  REQUIRES_PERMISSION: {
+    icon: ShieldAlert,
+    className: "text-amber-400",
+    label: "Permission needed",
+  },
   NOT_SUPPORTED: { icon: Info, className: "text-muted-foreground", label: "Not possible here" },
   FAILED: { icon: XCircle, className: "text-destructive", label: "Didn't work" },
   CANCELLED: { icon: XCircle, className: "text-muted-foreground", label: "Cancelled" },

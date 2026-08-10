@@ -51,7 +51,11 @@ export function recordPermission(key: PermissionKey, state: PermissionState): vo
   write(ledger);
 }
 
-export function permissionLedger(): Array<{ key: PermissionKey; state: PermissionState; at: string }> {
+export function permissionLedger(): Array<{
+  key: PermissionKey;
+  state: PermissionState;
+  at: string;
+}> {
   const ledger = read();
   return (Object.keys(ledger) as PermissionKey[])
     .map((key) => ({ key, state: ledger[key]!.state, at: ledger[key]!.at }))

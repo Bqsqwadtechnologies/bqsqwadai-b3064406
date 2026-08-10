@@ -2,15 +2,20 @@ import { useEffect, useState } from "react";
 import { ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { capability, describeDevice, detectDevice, type CapabilityKey } from "@/lib/device/capabilities";
-import { readTrust, writeTrust, type TrustSettings } from "@/lib/device/trust";
-import { permissionLedger, type PermissionKey, type PermissionState } from "@/lib/device/permissions";
-import { pendingActions, reconcileOnStartup, type ActionRecord } from "@/lib/device/action-store";
 import {
-  clearActivity,
-  readActivity,
-  type DeviceActivityEntry,
-} from "@/lib/device/activity-log";
+  capability,
+  describeDevice,
+  detectDevice,
+  type CapabilityKey,
+} from "@/lib/device/capabilities";
+import { readTrust, writeTrust, type TrustSettings } from "@/lib/device/trust";
+import {
+  permissionLedger,
+  type PermissionKey,
+  type PermissionState,
+} from "@/lib/device/permissions";
+import { pendingActions, reconcileOnStartup, type ActionRecord } from "@/lib/device/action-store";
+import { clearActivity, readActivity, type DeviceActivityEntry } from "@/lib/device/activity-log";
 
 const MATRIX: Array<{ key: CapabilityKey; label: string }> = [
   { key: "flashlight", label: "Torch / flashlight" },

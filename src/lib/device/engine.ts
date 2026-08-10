@@ -21,12 +21,7 @@ import { callBridge, bridgeSupports, deviceBridge } from "./bridge";
 import { checkPermission, permissionHelp, recordPermission } from "./permissions";
 import { readTrust } from "./trust";
 import { KNOWN_APPS, parseDeviceIntent } from "./intents";
-import {
-  newActionId,
-  saveAction,
-  updateAction,
-  type ActionState,
-} from "./action-store";
+import { newActionId, saveAction, updateAction, type ActionState } from "./action-store";
 import { findNearby, findPlace, lookupAddress, planRoute } from "@/lib/places.functions";
 
 /* ------------------------------------------------------------------ torch */
@@ -55,7 +50,10 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
         recordPermission("camera", "denied");
         return { status: "REQUIRES_PERMISSION", message: permissionHelp("camera") };
       }
-      return { status: "FAILED", message: outcome.message ?? "Your phone refused the torch change." };
+      return {
+        status: "FAILED",
+        message: outcome.message ?? "Your phone refused the torch change.",
+      };
     }
   }
   try {
@@ -219,14 +217,16 @@ function openSystemUrl(url: string): boolean {
 }
 
 export async function pickContact(): Promise<{ name: string; number: string } | null> {
-  const manager = (navigator as unknown as {
-    contacts?: {
-      select: (
-        props: string[],
-        options?: { multiple?: boolean },
-      ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
-    };
-  }).contacts;
+  const manager = (
+    navigator as unknown as {
+      contacts?: {
+        select: (
+          props: string[],
+          options?: { multiple?: boolean },
+        ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
+      };
+    }
+  ).contacts;
   if (!manager) return null;
   const picked = await manager.select(["name", "tel"], { multiple: false });
   const entry = picked[0];
@@ -266,7 +266,9 @@ export async function executeIntent(
     result = {
       status: "FAILED",
       message:
-        error instanceof Error ? error.message : "The action could not be completed on this device.",
+        error instanceof Error
+          ? error.message
+          : "The action could not be completed on this device.",
     };
   }
   updateAction(id, {
@@ -524,7 +526,10 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
           };
         }
         if (outcome) {
-          return { status: "FAILED", message: outcome.message ?? "Your clock app refused the alarm." };
+          return {
+            status: "FAILED",
+            message: outcome.message ?? "Your clock app refused the alarm.",
+          };
         }
       }
       return {
@@ -607,10 +612,12 @@ const APP_LINKS: Record<string, { deep?: string; web: string }> = {
 };
 
 const SHARE_LINKS: Record<string, (text: string) => string> = {
-  facebook: (text) => `https://www.facebook.com/sharer/sharer.php?quote=${encodeURIComponent(text)}&u=https://bqsqwadai.com`,
+  facebook: (text) =>
+    `https://www.facebook.com/sharer/sharer.php?quote=${encodeURIComponent(text)}&u=https://bqsqwadai.com`,
   x: (text) => `https://x.com/intent/post?text=${encodeURIComponent(text)}`,
   whatsapp: (text) => `https://wa.me/?text=${encodeURIComponent(text)}`,
-  telegram: (text) => `https://t.me/share/url?url=https://bqsqwadai.com&text=${encodeURIComponent(text)}`,
+  telegram: (text) =>
+    `https://t.me/share/url?url=https://bqsqwadai.com&text=${encodeURIComponent(text)}`,
   linkedin: () => "https://www.linkedin.com/feed/",
   instagram: () => "https://www.instagram.com/",
 };
@@ -693,7 +700,10 @@ async function locationIntent(intent: DeviceIntent): Promise<DeviceActionResult>
   if (intent.type === "OPEN_MAP" && intent.place) {
     const { place, error } = await findPlace({ data: { query: intent.place } });
     if (!place) {
-      return { status: "FAILED", message: error ?? `I couldn't find "${intent.place}" on the map.` };
+      return {
+        status: "FAILED",
+        message: error ?? `I couldn't find "${intent.place}" on the map.`,
+      };
     }
     return {
       status: "EXECUTED",
@@ -746,7 +756,10 @@ async function locationIntent(intent: DeviceIntent): Promise<DeviceActionResult>
 
   // GET_DIRECTIONS
   if (!intent.place) {
-    return { status: "FAILED", message: "Tell me where you want to go and I'll work out the route." };
+    return {
+      status: "FAILED",
+      message: "Tell me where you want to go and I'll work out the route.",
+    };
   }
   const { place, error } = await findPlace({
     data: { query: intent.place, near: { lat: coords.lat, lon: coords.lon } },

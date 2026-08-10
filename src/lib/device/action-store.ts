@@ -97,7 +97,8 @@ export function reconcileOnStartup(): void {
         ? {
             ...record,
             state: "failed",
-            message: "The app closed before your phone confirmed this action, so I can't say it finished.",
+            message:
+              "The app closed before your phone confirmed this action, so I can't say it finished.",
           }
         : record,
     ),

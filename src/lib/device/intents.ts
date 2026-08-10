@@ -63,22 +63,101 @@ export type IntentSpec = {
 };
 
 export const INTENT_SPECS: Record<DeviceIntentType, IntentSpec> = {
-  FLASHLIGHT_ON: { label: "Turn on the torch", capability: "flashlight", requiresConfirmation: false, permission: "camera", trustable: true },
-  FLASHLIGHT_OFF: { label: "Turn off the torch", capability: "flashlight", requiresConfirmation: false, permission: "camera", trustable: true },
-  BRIGHTNESS_SET: { label: "Change screen brightness", capability: "brightness", requiresConfirmation: false, trustable: true },
-  CALL_NUMBER: { label: "Place a call", capability: "call", requiresConfirmation: true, permission: "phone" },
-  CALL_CONTACT: { label: "Call a contact", capability: "contacts", requiresConfirmation: true, permission: "contacts" },
-  OPEN_MESSAGES: { label: "Write a text message", capability: "messages", requiresConfirmation: true, permission: "sms" },
-  GET_CURRENT_LOCATION: { label: "Find your location", capability: "location", requiresConfirmation: true, permission: "location", trustable: true },
-  OPEN_MAP: { label: "Open a map", capability: "maps", requiresConfirmation: false, trustable: true },
-  SEARCH_NEARBY: { label: "Search near you", capability: "location", requiresConfirmation: true, permission: "location", trustable: true },
-  GET_DIRECTIONS: { label: "Get directions", capability: "location", requiresConfirmation: true, permission: "location", trustable: true },
-  OPEN_CAMERA: { label: "Open the camera", capability: "camera", requiresConfirmation: false, trustable: true },
-  OPEN_SETTINGS: { label: "Open phone settings", capability: "settings", requiresConfirmation: false },
-  OPEN_APP: { label: "Open an app", capability: "apps", requiresConfirmation: false, trustable: true },
+  FLASHLIGHT_ON: {
+    label: "Turn on the torch",
+    capability: "flashlight",
+    requiresConfirmation: false,
+    permission: "camera",
+    trustable: true,
+  },
+  FLASHLIGHT_OFF: {
+    label: "Turn off the torch",
+    capability: "flashlight",
+    requiresConfirmation: false,
+    permission: "camera",
+    trustable: true,
+  },
+  BRIGHTNESS_SET: {
+    label: "Change screen brightness",
+    capability: "brightness",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  CALL_NUMBER: {
+    label: "Place a call",
+    capability: "call",
+    requiresConfirmation: true,
+    permission: "phone",
+  },
+  CALL_CONTACT: {
+    label: "Call a contact",
+    capability: "contacts",
+    requiresConfirmation: true,
+    permission: "contacts",
+  },
+  OPEN_MESSAGES: {
+    label: "Write a text message",
+    capability: "messages",
+    requiresConfirmation: true,
+    permission: "sms",
+  },
+  GET_CURRENT_LOCATION: {
+    label: "Find your location",
+    capability: "location",
+    requiresConfirmation: true,
+    permission: "location",
+    trustable: true,
+  },
+  OPEN_MAP: {
+    label: "Open a map",
+    capability: "maps",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  SEARCH_NEARBY: {
+    label: "Search near you",
+    capability: "location",
+    requiresConfirmation: true,
+    permission: "location",
+    trustable: true,
+  },
+  GET_DIRECTIONS: {
+    label: "Get directions",
+    capability: "location",
+    requiresConfirmation: true,
+    permission: "location",
+    trustable: true,
+  },
+  OPEN_CAMERA: {
+    label: "Open the camera",
+    capability: "camera",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  OPEN_SETTINGS: {
+    label: "Open phone settings",
+    capability: "settings",
+    requiresConfirmation: false,
+  },
+  OPEN_APP: {
+    label: "Open an app",
+    capability: "apps",
+    requiresConfirmation: false,
+    trustable: true,
+  },
   SHARE_CONTENT: { label: "Share something", capability: "share", requiresConfirmation: true },
-  SET_ALARM: { label: "Set an alarm", capability: "alarm", requiresConfirmation: false, trustable: true },
-  SET_TIMER: { label: "Set a timer", capability: "alarm", requiresConfirmation: false, trustable: true },
+  SET_ALARM: {
+    label: "Set an alarm",
+    capability: "alarm",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  SET_TIMER: {
+    label: "Set a timer",
+    capability: "alarm",
+    requiresConfirmation: false,
+    trustable: true,
+  },
   WIFI_TOGGLE: { label: "Change Wi-Fi", capability: "wifi", requiresConfirmation: false },
   POWER_OFF: { label: "Power off the phone", capability: "power", requiresConfirmation: true },
 };
@@ -173,14 +252,16 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   if (/\b(flash ?light|torch)\b/.test(text)) {
     if (/\b(off|out|kill|stop|disable|switch off|turn off)\b/.test(text))
       return { type: "FLASHLIGHT_OFF" };
-    if (/\b(on|enable|start|switch on|turn on|light up)\b/.test(text)) return { type: "FLASHLIGHT_ON" };
+    if (/\b(on|enable|start|switch on|turn on|light up)\b/.test(text))
+      return { type: "FLASHLIGHT_ON" };
   }
 
   // --- brightness --------------------------------------------------------
   if (/bright(ness)?|dim(mer)?|screen light/.test(text)) {
     const pct = text.match(/(\d{1,3})\s*%/) ?? text.match(/to\s+(\d{1,3})\b/);
     if (pct?.[1]) return { type: "BRIGHTNESS_SET", level: Math.min(100, Number(pct[1])) };
-    if (/max(imum)?|full|highest|brightest/.test(text)) return { type: "BRIGHTNESS_SET", level: 100 };
+    if (/max(imum)?|full|highest|brightest/.test(text))
+      return { type: "BRIGHTNESS_SET", level: 100 };
     if (/min(imum)?|lowest|darkest/.test(text)) return { type: "BRIGHTNESS_SET", level: 10 };
     if (/reduce|lower|down|less|dim/.test(text)) return { type: "BRIGHTNESS_SET", level: 30 };
     if (/increase|raise|up|more|brighter/.test(text)) return { type: "BRIGHTNESS_SET", level: 80 };
@@ -196,7 +277,9 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   }
 
   // --- messages ----------------------------------------------------------
-  const sms = text.match(/^(?:text|message|sms)\s+([a-z0-9+\s]{2,40}?)\s+(?:that|saying|:)\s+(.+)$/);
+  const sms = text.match(
+    /^(?:text|message|sms)\s+([a-z0-9+\s]{2,40}?)\s+(?:that|saying|:)\s+(.+)$/,
+  );
   if (sms?.[1] && sms[2]) {
     const number = normalisePhone(sms[1]);
     return {
@@ -207,7 +290,9 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   }
 
   // --- location ----------------------------------------------------------
-  if (/^(where am i|where i am|show me (my|where i am)|what.s my location|my location)\b/.test(text))
+  if (
+    /^(where am i|where i am|show me (my|where i am)|what.s my location|my location)\b/.test(text)
+  )
     return { type: "GET_CURRENT_LOCATION" };
   if (/show me (my )?location|share my location|current location/.test(text))
     return { type: "GET_CURRENT_LOCATION" };
@@ -260,7 +345,11 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   if (timer?.[1] && timer[2]) {
     const amount = Number(timer[1]);
     const unit = timer[2];
-    const seconds = unit.startsWith("sec") ? amount : unit.startsWith("min") ? amount * 60 : amount * 3600;
+    const seconds = unit.startsWith("sec")
+      ? amount
+      : unit.startsWith("min")
+        ? amount * 60
+        : amount * 3600;
     if (seconds > 0 && seconds <= 86_400) return { type: "SET_TIMER", seconds };
   }
 
@@ -270,7 +359,9 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   }
 
   // --- power -------------------------------------------------------------
-  if (/\b(power off|shut ?down|switch off my phone|turn off my phone|restart my phone)\b/.test(text))
+  if (
+    /\b(power off|shut ?down|switch off my phone|turn off my phone|restart my phone)\b/.test(text)
+  )
     return { type: "POWER_OFF" };
 
   // --- settings ----------------------------------------------------------

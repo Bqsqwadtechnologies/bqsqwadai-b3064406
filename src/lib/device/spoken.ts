@@ -15,9 +15,7 @@ export type SpokenDeviceOutcome = {
   result: DeviceActionResult;
 };
 
-export async function handleSpokenDeviceCommand(
-  text: string,
-): Promise<SpokenDeviceOutcome | null> {
+export async function handleSpokenDeviceCommand(text: string): Promise<SpokenDeviceOutcome | null> {
   const intent = parseDeviceIntent(text);
   if (!intent) return null;
 

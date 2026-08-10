@@ -40,9 +40,7 @@ export type DeviceActionBridge = {
   setBrightness?: (level: number) => Promise<BridgeOutcome>;
   makeCall?: (number: string) => Promise<BridgeOutcome>;
   sendSms?: (number: string, message: string) => Promise<BridgeOutcome>;
-  findContact?: (
-    name: string,
-  ) => Promise<Array<{ name: string; number: string }>>;
+  findContact?: (name: string) => Promise<Array<{ name: string; number: string }>>;
   openApp?: (app: string, url?: string) => Promise<BridgeOutcome>;
   openMaps?: (query: string) => Promise<BridgeOutcome>;
   openSettings?: (area?: string) => Promise<BridgeOutcome>;
@@ -56,7 +54,10 @@ export type DeviceActionBridge = {
   notify?: (title: string, body: string) => Promise<BridgeOutcome>;
 };
 
-type BridgeHost = { BQNative?: DeviceActionBridge; Capacitor?: { Plugins?: { BQDeviceActions?: DeviceActionBridge } } };
+type BridgeHost = {
+  BQNative?: DeviceActionBridge;
+  Capacitor?: { Plugins?: { BQDeviceActions?: DeviceActionBridge } };
+};
 
 /** Returns the native bridge when one is really installed, otherwise null. */
 export function deviceBridge(): DeviceActionBridge | null {
