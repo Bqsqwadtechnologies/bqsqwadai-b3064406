@@ -1,0 +1,76 @@
+/**
+ * BQ Sqwad AI orchestration layer (client-safe).
+ *
+ * ONE place every AI surface asks: "what does this person actually want?"
+ * Main chat, the companion, Live Voice, the Voice Tutor and Live Camera all
+ * call `orchestrate()` so a torch command, a request for advice and a request
+ * for a song behave identically everywhere.
+ *
+ * Order matters and is deliberate:
+ *   1. device commands  — free, instant, never a model round trip
+ *   2. division routing — send the request to the product that owns it
+ *   3. the model        — everything else, with its tools
+ *
+ * Nothing here executes anything or spends anything: execution happens in the
+ * Device Action Engine, and every entitlement and credit is re-checked on the
+ * server before any paid work runs.
+ */
+import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
+import { routeRequest, type RequestRoute } from "@/lib/request-routing";
+
+export type Orchestration =
+  /** One or more device actions, to be executed in the given order. */
+  | { kind: "device"; intents: DeviceIntent[] }
+  /** Belongs to another BQ Sqwad AI division. */
+  | { kind: "route"; route: RequestRoute }
+  /** Normal AI: let the model answer, with its own tools. */
+  | { kind: "model" };
+
+/** Conjunctions people actually use when chaining two phone commands. */
+const SPLIT = /\s+(?:and then|then|after that|and also|and)\s+/i;
+
+/**
+ * Multi-step device commands ("turn on my torch and open Maps") are split into
+ * their individual actions. A chain is only accepted when EVERY part is a
+ * recognised device command — otherwise the whole sentence goes to the model, so
+ * we never silently drop half of what the user asked for.
+ */
+export function parseDeviceSequence(input: string): DeviceIntent[] {
+  const single = parseDeviceIntent(input);
+  if (single) return [single];
+
+  const parts = input
+    .split(SPLIT)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length < 2 || parts.length > 4) return [];
+
+  const intents: DeviceIntent[] = [];
+  for (const part of parts) {
+    const intent = parseDeviceIntent(part);
+    if (!intent) return [];
+    intents.push(intent);
+  }
+  return intents;
+}
+
+export function orchestrate(
+  input: string,
+  surface: "chat" | "companion",
+  options: { hasAttachments?: boolean } = {},
+): Orchestration {
+  const text = input.trim();
+  if (!text) return { kind: "model" };
+
+  // A message with files is a vision/file-analysis request: the model needs to
+  // see it, so never intercept it here.
+  if (options.hasAttachments) return { kind: "model" };
+
+  const intents = parseDeviceSequence(text);
+  if (intents.length > 0) return { kind: "device", intents };
+
+  const route = routeRequest(text, surface);
+  if (route) return { kind: "route", route };
+
+  return { kind: "model" };
+}
