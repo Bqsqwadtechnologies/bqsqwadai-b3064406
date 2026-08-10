@@ -8,7 +8,8 @@
  * guess from the model.
  */
 import { executeIntent } from "./engine";
-import { parseDeviceIntent, type DeviceActionResult } from "./intents";
+import { summariseIntent, type DeviceActionResult } from "./intents";
+import { parseDeviceSequence } from "@/lib/orchestrator";
 
 export type SpokenDeviceOutcome = {
   spoken: string;
@@ -16,22 +17,43 @@ export type SpokenDeviceOutcome = {
 };
 
 export async function handleSpokenDeviceCommand(text: string): Promise<SpokenDeviceOutcome | null> {
-  const intent = parseDeviceIntent(text);
-  if (!intent) return null;
+  const intents = parseDeviceSequence(text);
+  if (intents.length === 0) return null;
 
-  const result = await executeIntent(intent);
+  const spokenParts: string[] = [];
+  let last: DeviceActionResult | null = null;
 
-  // In-app destinations (like the live camera) are safe to open directly.
-  if (result.navigationUrl?.startsWith("/") && typeof window !== "undefined") {
-    window.location.assign(result.navigationUrl);
+  // Spoken chains run in order and stop at the first step that doesn't work, so
+  // the reply never claims something happened when it didn't.
+  for (let index = 0; index < intents.length; index += 1) {
+    const result = await executeIntent(intents[index]!);
+    last = result;
+
+    // In-app destinations (like the live camera) are safe to open directly.
+    if (result.navigationUrl?.startsWith("/") && typeof window !== "undefined") {
+      window.location.assign(result.navigationUrl);
+    }
+
+    let spoken = result.message;
+    if (result.places && result.places.length > 1) {
+      spoken += ` I also found ${result.places
+        .slice(1, 3)
+        .map((place) => `${place.name} at ${place.distanceKm} km`)
+        .join(", ")}.`;
+    }
+    spokenParts.push(spoken);
+
+    const worked = result.status === "EXECUTED" || result.status === "OPENED_SYSTEM_INTERFACE";
+    if (!worked) {
+      const remaining = intents.slice(index + 1);
+      if (remaining.length > 0) {
+        spokenParts.push(
+          `So I stopped there and didn't ${remaining.map((i) => summariseIntent(i).toLowerCase()).join(" or ")}.`,
+        );
+      }
+      break;
+    }
   }
 
-  let spoken = result.message;
-  if (result.places && result.places.length > 1) {
-    spoken += ` I also found ${result.places
-      .slice(1, 3)
-      .map((place) => `${place.name} at ${place.distanceKm} km`)
-      .join(", ")}.`;
-  }
-  return { spoken, result };
+  return { spoken: spokenParts.join(" "), result: last! };
 }
