@@ -1080,28 +1080,58 @@ export type CameraSession = {
   creditsSpent: number;
   startedAt: string;
   endedAt?: string;
+  /** Server clock of the last billed tick — bounds how much can be charged. */
+  lastTickAt?: string;
 };
 
 export async function startCameraSession(uid: string, quality: string): Promise<string> {
   const id = newId();
+  const now = new Date().toISOString();
   await adminSetDoc(`cameraSessions/${id}`, {
     uid,
     quality,
     seconds: 0,
     creditsSpent: 0,
-    startedAt: new Date().toISOString(),
+    startedAt: now,
+    lastTickAt: now,
   });
   return id;
 }
 
-export async function updateCameraSession(
+export async function getCameraSession(id: string): Promise<CameraSession | null> {
+  const doc = await adminGetDoc(`cameraSessions/${id}`);
+  if (!doc) return null;
+  return {
+    id,
+    uid: String(doc.uid ?? ""),
+    quality: String(doc.quality ?? "standard"),
+    seconds: Number(doc.seconds) || 0,
+    creditsSpent: Number(doc.creditsSpent) || 0,
+    startedAt: String(doc.startedAt ?? ""),
+    endedAt: doc.endedAt ? String(doc.endedAt) : undefined,
+    lastTickAt: doc.lastTickAt ? String(doc.lastTickAt) : undefined,
+  };
+}
+
+/** Accumulates billed seconds/credits — totals are never overwritten. */
+export async function addCameraSessionUsage(
   id: string,
   patch: { seconds: number; creditsSpent: number; ended?: boolean },
 ): Promise<void> {
+  const session = await getCameraSession(id);
   await adminSetDoc(`cameraSessions/${id}`, {
-    seconds: patch.seconds,
-    creditsSpent: patch.creditsSpent,
+    seconds: (session?.seconds ?? 0) + Math.max(0, patch.seconds),
+    creditsSpent: (session?.creditsSpent ?? 0) + Math.max(0, patch.creditsSpent),
+    lastTickAt: new Date().toISOString(),
     ...(patch.ended ? { endedAt: new Date().toISOString() } : {}),
+  });
+}
+
+/** Records an authorised quality change on a live session. */
+export async function setCameraSessionQuality(id: string, quality: string): Promise<void> {
+  await adminSetDoc(`cameraSessions/${id}`, {
+    quality,
+    qualityChangedAt: new Date().toISOString(),
   });
 }
 
