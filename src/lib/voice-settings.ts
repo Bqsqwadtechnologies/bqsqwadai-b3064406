@@ -15,7 +15,7 @@ export type ResponseSpeed = "slow" | "normal" | "fast";
 export type VoiceSettings = {
   /** Catalogue voice id — never rotated, never randomised. */
   voiceId: string;
-  /** BCP-47 tag used for recognition and spoken replies. */
+  /** BCP-47 tag used for recognition and spoken replies, or "auto" to detect. */
   language: string;
   style: ResponseStyle;
   speed: ResponseSpeed;
@@ -23,6 +23,10 @@ export type VoiceSettings = {
   captions: boolean;
   /** Keep the session running while navigating inside the app. */
   background: boolean;
+  /** Fast Response Mode — optimise live voice for time-to-first-word. */
+  fastMode: boolean;
+  /** Floating mini assistant enabled by the user (explicit opt-in). */
+  floating: boolean;
 };
 
 export const RESPONSE_STYLES: Array<{ id: ResponseStyle; label: string }> = [
@@ -41,9 +45,15 @@ export const RESPONSE_SPEEDS: Array<{ id: ResponseSpeed; label: string; rate: nu
 ];
 
 export const VOICE_LANGUAGES: Array<{ id: string; label: string }> = [
+  { id: "auto", label: "Auto-detect (recommended)" },
   { id: "en-US", label: "English (US)" },
   { id: "en-GB", label: "English (UK)" },
   { id: "en-NG", label: "English (Nigeria)" },
+  { id: "pcm-NG", label: "Nigerian Pidgin (where supported)" },
+  { id: "ig-NG", label: "Igbo (where supported)" },
+  { id: "yo-NG", label: "Yoruba (where supported)" },
+  { id: "ha-NG", label: "Hausa (where supported)" },
+  { id: "sw-KE", label: "Swahili" },
   { id: "es-ES", label: "Spanish" },
   { id: "pt-BR", label: "Portuguese (Brazil)" },
   { id: "fr-FR", label: "French" },
@@ -58,15 +68,33 @@ export const VOICE_LANGUAGES: Array<{ id: string; label: string }> = [
 
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   voiceId: DEFAULT_VOICE_ID,
-  language: "en-US",
+  language: "auto",
   style: "balanced",
   speed: "normal",
   captions: true,
   background: false,
+  fastMode: true,
+  floating: false,
 };
 
 export function speedRate(speed: ResponseSpeed): number {
   return RESPONSE_SPEEDS.find((s) => s.id === speed)?.rate ?? 1;
+}
+
+/**
+ * ISO-639-1 hint for the speech-recognition provider. Auto-detect and the
+ * languages the provider has no reliable code for return `undefined`, so the
+ * provider detects the language itself instead of being forced (and forcing is
+ * exactly what turns Pidgin or Igbo speech into translated English).
+ */
+const RECOGNITION_HINTS = new Set([
+  "en", "es", "pt", "fr", "de", "it", "ar", "hi", "zh", "ja", "ko", "sw",
+]);
+
+export function recognitionLanguage(language: string): string | undefined {
+  if (!language || language === "auto") return undefined;
+  const base = language.split("-")[0]?.toLowerCase();
+  return base && RECOGNITION_HINTS.has(base) ? base : undefined;
 }
 
 const KEYS = {
@@ -76,6 +104,8 @@ const KEYS = {
   speed: "bq.settings.voiceSpeed",
   captions: "bq.settings.voiceCaptions",
   background: "bq.settings.voiceBackground",
+  fastMode: "bq.settings.voiceFastMode",
+  floating: "bq.settings.voiceFloating",
 } as const;
 
 function isStyle(value: unknown): value is ResponseStyle {
@@ -103,6 +133,8 @@ export function readLocalVoiceSettings(): VoiceSettings {
     speed: isSpeed(speed) ? speed : DEFAULT_VOICE_SETTINGS.speed,
     captions: ls.getItem(KEYS.captions) !== "0",
     background: ls.getItem(KEYS.background) === "1",
+    fastMode: ls.getItem(KEYS.fastMode) !== "0",
+    floating: ls.getItem(KEYS.floating) === "1",
   };
 }
 
@@ -118,6 +150,8 @@ export function writeLocalVoiceSettings(patch: Partial<VoiceSettings>) {
   if (isSpeed(patch.speed)) ls.setItem(KEYS.speed, patch.speed);
   if (patch.captions !== undefined) ls.setItem(KEYS.captions, patch.captions ? "1" : "0");
   if (patch.background !== undefined) ls.setItem(KEYS.background, patch.background ? "1" : "0");
+  if (patch.fastMode !== undefined) ls.setItem(KEYS.fastMode, patch.fastMode ? "1" : "0");
+  if (patch.floating !== undefined) ls.setItem(KEYS.floating, patch.floating ? "1" : "0");
 }
 
 /**
@@ -140,6 +174,10 @@ export function resolveVoiceSettings(
       typeof profile?.voiceBackground === "boolean"
         ? (profile!.voiceBackground as boolean)
         : local.background,
+    fastMode:
+      typeof profile?.voiceFastMode === "boolean" ? (profile!.voiceFastMode as boolean) : local.fastMode,
+    floating:
+      typeof profile?.voiceFloating === "boolean" ? (profile!.voiceFloating as boolean) : local.floating,
   };
   // Keep the shared TTS module and this device in sync with the account.
   writeLocalVoiceSettings(merged);
