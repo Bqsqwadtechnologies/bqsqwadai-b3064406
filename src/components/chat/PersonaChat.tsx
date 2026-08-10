@@ -34,6 +34,8 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 import { DeviceActionCard } from "@/components/device/DeviceActionCard";
 import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
+import { RequestRouteCard } from "@/components/routing/RequestRouteCard";
+import { routeRequest, type RequestRoute } from "@/lib/request-routing";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -171,10 +173,33 @@ export function PersonaChat({
         return;
       }
       setInput("");
+      // The companion is not a Learning tutor and does not generate media for
+      // free: those requests are routed to the section that owns them, where the
+      // main credit wallet and the right subscription apply.
+      const routed = persona === "companion" ? routeRequest(value, "companion") : null;
+      if (routed) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `u_${Date.now().toString(36)}`,
+            role: "user",
+            parts: [{ type: "text", text: value }],
+          } as UIMessage,
+          {
+            id: `a_${Date.now().toString(36)}`,
+            role: "assistant",
+            parts: [
+              { type: "data-requestRoute", data: { route: routed } },
+            ] as unknown as UIMessage["parts"],
+          } as UIMessage,
+        ]);
+        textareaRef.current?.focus();
+        return;
+      }
       void sendMessage({ text: value });
       textareaRef.current?.focus();
     },
-    [isBusy, sendMessage, setMessages],
+    [isBusy, persona, sendMessage, setMessages],
   );
 
   // Voice note input: record, transcribe on the existing secure endpoint, send.
