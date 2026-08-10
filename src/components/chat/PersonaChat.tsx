@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
 import { Mic, Volume2, VolumeX } from "lucide-react";
 import {
@@ -32,6 +32,8 @@ import { cancelSpeech, createSpeechStream } from "@/lib/speech";
 import { SpeechControls } from "@/components/voice/SpeechControls";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
+import { DeviceActionCard } from "@/components/device/DeviceActionCard";
+import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
