@@ -27,6 +27,11 @@ import { LazyPanel } from "@/components/LazyPanel";
 
 // Admin panels (charts, large tables) are code-split so the rest of the app
 // never downloads them.
+const AdminHeygenVideo = lazy(() =>
+  import("@/components/admin/AdminHeygenVideo").then((m) => ({
+    default: m.AdminHeygenVideo,
+  })),
+);
 const AdminCreditControl = lazy(() =>
   import("@/components/admin/AdminCreditControl").then((m) => ({
     default: m.AdminCreditControl,
@@ -481,6 +486,7 @@ function AdminDashboard() {
         <AdminCreditControl />
         <AdminCredits />
         <AdminVideoProviders />
+        <AdminHeygenVideo />
         <AdminBusiness />
       </LazyPanel>
     </>
