@@ -762,14 +762,23 @@ export function ChatWindow() {
                 >
                   <Paperclip className="size-4" />
                 </Button>
-                {dictation.state === "idle" ? (
+                {dictation.state === "idle" || dictation.state === "recorded" ? (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    aria-label="Dictate your message"
-                    title="Speak to fill the message box"
-                    onClick={() => void dictation.start()}
+                    aria-label={
+                      dictation.state === "recorded" ? "Record again" : "Dictate your message"
+                    }
+                    title={
+                      dictation.state === "recorded"
+                        ? "Record again"
+                        : "Record a message, then convert it to text"
+                    }
+                    onClick={() => {
+                      dictation.discard();
+                      void dictation.start();
+                    }}
                   >
                     <Mic className="size-4" />
                   </Button>
