@@ -734,6 +734,43 @@ export function ChatWindow() {
                         </Shimmer>
                       );
                     }
+                    // Device actions: the model proposes, the device decides.
+                    if (part.type === "tool-deviceAction") {
+                      const toolPart = part as unknown as {
+                        state?: string;
+                        output?: { intent?: DeviceIntent };
+                      };
+                      if (toolPart.state === "output-available" && toolPart.output?.intent) {
+                        return (
+                          <DeviceActionCard key={i} intent={toolPart.output.intent} autoRun />
+                        );
+                      }
+                      return <Shimmer key={i}>Checking what your device allows...</Shimmer>;
+                    }
+                    if (part.type === "data-deviceAction") {
+                      const dataPart = part as unknown as { data?: { intent?: DeviceIntent } };
+                      if (dataPart.data?.intent) {
+                        return <DeviceActionCard key={i} intent={dataPart.data.intent} autoRun />;
+                      }
+                      return null;
+                    }
+                    if (part.type === "__never_websearch__") {
+                      const toolPart = part as unknown as {
+                        state?: string;
+                        input?: { query?: string };
+                        output?: WebSearchOutput;
+                      };
+                      if (toolPart.state === "output-available" && toolPart.output) {
+                        return <SearchSources key={i} output={toolPart.output} />;
+                      }
+                      return (
+                        <Shimmer key={i}>
+                          {`Searching the web${
+                            toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""
+                          }...`}
+                        </Shimmer>
+                      );
+                    }
                     return null;
                   })}
                 </MessageContent>
