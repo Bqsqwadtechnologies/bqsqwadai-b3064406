@@ -260,7 +260,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         })) as { jobId: string };
         await refreshCredits();
         setConfirmOpen(false);
-        setStatus("Generating — 10%");
+        rememberJob(jobId);
+        setStatus("Queued — your video is in the render queue…");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       } else {
         const { jobId } = (await startStudioVideoEdit({
@@ -278,7 +279,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         })) as { jobId: string };
         await refreshCredits();
         setConfirmOpen(false);
-        setStatus("Generating — 10%");
+        rememberJob(jobId);
+        setStatus("Queued — your edit is in the render queue…");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       }
     } catch (error) {
