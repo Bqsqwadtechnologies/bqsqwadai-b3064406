@@ -27,19 +27,37 @@ export const GEMINI_CHAT_MODEL = "gemini-3.6-flash";
 export const GATEWAY_CHAT_MODEL = "google/gemini-3.6-flash";
 
 /**
+ * The direct Gemini key is on a per-day free-tier request cap. Once it is hit,
+ * every further call wastes a full round trip on a 429 before the user sees
+ * anything, so we mark it exhausted and route chat through the gateway (no
+ * daily cap) for a cooldown window instead.
+ */
+const QUOTA_COOLDOWN_MS = 15 * 60_000;
+let geminiQuotaExhaustedAt = 0;
+
+export function noteGeminiQuotaExhausted(): void {
+  geminiQuotaExhaustedAt = Date.now();
+}
+
+function geminiQuotaAvailable(): boolean {
+  return Date.now() - geminiQuotaExhaustedAt > QUOTA_COOLDOWN_MS;
+}
+
+/**
  * Resolve the chat model: prefer the user's own Gemini key, fall back to the
- * Lovable AI Gateway so chat keeps working if the key is removed.
+ * Lovable AI Gateway so chat keeps working if the key is removed or its daily
+ * free-tier quota has just been exhausted.
  */
 export function resolveChatModel() {
+  const gatewayKey = process.env.LOVABLE_API_KEY;
   const geminiKey = getGeminiApiKey();
-  if (geminiKey) {
+  if (geminiKey && (geminiQuotaAvailable() || !gatewayKey)) {
     return {
       model: createGeminiProvider(geminiKey)(GEMINI_CHAT_MODEL),
       modelId: GEMINI_CHAT_MODEL,
       provider: "google-gemini" as const,
     };
   }
-  const gatewayKey = process.env.LOVABLE_API_KEY;
   if (gatewayKey) {
     return {
       model: createLovableAiGatewayProvider(gatewayKey)(GATEWAY_CHAT_MODEL),
