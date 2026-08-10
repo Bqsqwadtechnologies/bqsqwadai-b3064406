@@ -757,7 +757,9 @@ function mapLedger(r: Record<string, unknown>): LedgerEntry {
   return {
     id: String(r.id ?? ""),
     uid: String(r.uid ?? ""),
-    type: (String(r.type ?? "spend") as LedgerEntry["type"]) ?? "spend",
+    type: (LEDGER_TYPES as readonly string[]).includes(String(r.type))
+      ? (String(r.type) as LedgerType)
+      : "spend",
     feature: String(r.feature ?? ""),
     credits: Number(r.credits) || 0,
     balanceAfter: Number(r.balanceAfter) || 0,
@@ -765,6 +767,14 @@ function mapLedger(r: Record<string, unknown>): LedgerEntry {
     currency: r.currency ? String(r.currency) : undefined,
     reference: r.reference ? String(r.reference) : undefined,
     note: r.note ? String(r.note) : undefined,
+    reason: r.reason ? String(r.reason) : undefined,
+    adminUid: r.adminUid ? String(r.adminUid) : undefined,
+    adminEmail: r.adminEmail ? String(r.adminEmail) : undefined,
+    relatedTransactionId: r.relatedTransactionId ? String(r.relatedTransactionId) : undefined,
+    reversed: r.reversed === true,
+    reversedBy: r.reversedBy ? String(r.reversedBy) : undefined,
+    reversedAt: r.reversedAt ? String(r.reversedAt) : undefined,
+    metadata: r.metadata ? String(r.metadata) : undefined,
     createdAt: String(r.createdAt ?? ""),
   };
 }
