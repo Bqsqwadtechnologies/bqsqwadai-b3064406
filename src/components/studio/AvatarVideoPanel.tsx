@@ -94,11 +94,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
       : Math.min(type?.maxSeconds ?? 15, Math.max(4, seconds));
   const cost = rate > 0 ? heygenCreditCost(rate, estimatedSeconds) : 0;
 
-  const avatarPool = useMemo(() => {
-    if (!config) return [];
-    if (!type?.engine) return config.avatars;
-    return config.avatars;
-  }, [config, type]);
+  const avatarPool = config?.avatars ?? [];
 
   const canSubmit =
     Boolean(type) &&

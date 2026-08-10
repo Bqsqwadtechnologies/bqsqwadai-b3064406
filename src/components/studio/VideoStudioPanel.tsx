@@ -261,7 +261,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        {(["generate", "edit"] as Mode[]).map((m) => (
+        {(["generate", "avatar", "edit"] as Mode[]).map((m) => (
           <button
             key={m}
             type="button"
@@ -270,10 +270,16 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
               mode === m ? "border-neon/60 bg-neon/10" : "border-border/60 hover:border-neon/40"
             }`}
           >
-            {m === "generate" ? "Generate a new video" : "Edit an existing video"}
+            {m === "generate"
+              ? "Generate a new video"
+              : m === "avatar"
+                ? "Avatar & presenter video"
+                : "Edit an existing video"}
           </button>
         ))}
       </div>
+
+      {mode === "avatar" && <AvatarVideoPanel onGenerated={onGenerated} />}
 
       {mode === "generate" && (
         <>
@@ -431,6 +437,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         </>
       )}
 
+      {mode !== "avatar" && (
+      <>
       <div className="space-y-2">
         <Label>Quality</Label>
         <div className="flex flex-wrap gap-2">
@@ -477,6 +485,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           <Loader2 className="size-4 animate-spin text-neon" />
           {status}
         </div>
+      )}
+
+      </>
       )}
 
       <StudioConfirmDialog
