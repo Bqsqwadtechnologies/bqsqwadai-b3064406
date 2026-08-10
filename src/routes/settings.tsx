@@ -362,6 +362,10 @@ function SettingsContent() {
           </div>
 
           <div className="lg:col-span-2">
+            <DeviceActivityPanel />
+          </div>
+
+          <div className="lg:col-span-2">
             <SubscriptionsPanel />
           </div>
 
