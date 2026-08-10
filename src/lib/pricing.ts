@@ -5,6 +5,10 @@
  * `config/pricing` and can be edited by the administrator at any time.
  */
 import { DEFAULT_QUALITY_PRICING, type QualityPricing } from "@/lib/quality-pricing";
+import {
+  DEFAULT_CAMERA_QUALITY_POLICY,
+  type CameraQualityPolicy,
+} from "@/lib/camera-quality";
 
 export type FeaturePrice = {
   id: string;
@@ -365,6 +369,8 @@ export type PricingConfig = {
   referrals: ReferralSettings;
   /** Quality-tiered per-second / per-operation rates (Standard → 4K). */
   quality: QualityPricing;
+  /** Adaptive (Smart) Live Camera quality behaviour and its guard rails. */
+  cameraQuality: CameraQualityPolicy;
   updatedAt?: string;
 };
 
@@ -381,6 +387,7 @@ export const DEFAULT_PRICING: PricingConfig = {
   ads: DEFAULT_ADS,
   referrals: DEFAULT_REFERRALS,
   quality: DEFAULT_QUALITY_PRICING,
+  cameraQuality: DEFAULT_CAMERA_QUALITY_POLICY,
 };
 
 export function featureCost(config: PricingConfig, featureId: string): FeaturePrice | null {
