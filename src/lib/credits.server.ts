@@ -24,6 +24,7 @@ import {
   type PricingConfig,
   type SubscriptionPeriod,
 } from "@/lib/pricing";
+import { normalisePolicy, type CameraQualityPolicy } from "@/lib/camera-quality";
 
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -69,12 +70,21 @@ export async function getPricing(force = false): Promise<PricingConfig> {
       };
       // One-time credit packages are retired; never resurrect stored ones.
       value = { ...value, packages: [] };
+      // Smart Camera policy was added later — always normalise stored values so
+      // a partial or hand-edited document can never widen the guard rails.
+      value = { ...value, cameraQuality: normalisePolicy(parsed.cameraQuality) };
     }
   } catch (error) {
     console.error("getPricing failed, using defaults", error);
   }
+  value = { ...value, cameraQuality: normalisePolicy(value.cameraQuality) };
   pricingCache = { value, at: Date.now() };
   return value;
+}
+
+/** Live Smart Camera policy — the single server-side source of truth. */
+export async function getCameraQualityPolicy(): Promise<CameraQualityPolicy> {
+  return normalisePolicy((await getPricing()).cameraQuality);
 }
 
 export async function savePricing(next: PricingConfig): Promise<PricingConfig> {
