@@ -279,10 +279,10 @@ export function ChatWindow() {
     [files, isBusy, sendMessage],
   );
 
-  // Advanced dictation: records one complete utterance (VAD-driven auto-stop
-  // or manual stop), then uploads a single WAV for transcription. Result is
-  // inserted as editable text — it never auto-sends.
+  // Chat dictation is fully manual: record → stop → convert to text → edit →
+  // send. Nothing is transcribed on silence and nothing is ever auto-sent.
   const dictation = useDictation({
+    manual: true,
     onTranscribed: (text) => {
       setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
       textareaRef.current?.focus();
@@ -801,6 +801,8 @@ export function ChatWindow() {
                   language={dictation.language}
                   onLanguageChange={dictation.setLanguage}
                   onStop={dictation.stop}
+                  onTranscribe={dictation.transcribe}
+                  onDiscard={dictation.discard}
                 />
                 <Button
                   type="button"
