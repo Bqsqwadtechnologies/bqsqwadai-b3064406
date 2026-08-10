@@ -136,21 +136,34 @@ export const startLiveCameraSession = createServerFn({ method: "POST" })
     await enforceRateLimit("camera-session-start", user.uid, 20, 60_000);
     const credits = await import("./credits.server");
     const { cameraRate } = await import("./quality-pricing");
+    const { QUALITY_ORDER } = await import("./camera-quality");
     const pricing = await credits.getPricing();
     if (!pricing.camera.enabled) throw new Error("Live Camera is temporarily disabled.");
+    const policy = await credits.getCameraQualityPolicy();
+
+    // The requested tier is clamped to the administrator ceiling on the server:
+    // the browser may ask for 4K but can never grant itself 4K.
+    const requested = QUALITY_ORDER.indexOf(data.quality);
+    const quality =
+      QUALITY_ORDER[
+        Math.min(requested < 0 ? 0 : requested, QUALITY_ORDER.indexOf(policy.maxQuality))
+      ] ?? "standard";
 
     const balance = await credits.getBalance(user.uid);
-    const perSecond = cameraRate(pricing.quality, data.quality);
+    const perSecond = cameraRate(pricing.quality, quality);
     if (balance.total < Math.ceil(perSecond)) {
       throw new Error("You need credits to start Live Camera. Visit the Credit Store to top up.");
     }
 
-    const sessionId = await credits.startCameraSession(user.uid, data.quality);
+    const sessionId = await credits.startCameraSession(user.uid, quality);
     return {
       sessionId,
+      quality,
       perSecond,
       balance,
       maxSessionMinutes: pricing.camera.maxSessionMinutes,
+      policy,
+      rates: pricing.quality.camera,
     };
   });
 
@@ -158,14 +171,16 @@ const sessionTick = z.object({
   idToken: z.string().min(20),
   sessionId: z.string().trim().min(4).max(80),
   seconds: z.number().int().min(1).max(120),
-  quality: z.enum(["standard", "hd", "2k", "4k"]).default("standard"),
   end: z.boolean().default(false),
 });
 
 /**
  * Charges the elapsed seconds of an active Live Camera session.
- * Called on a short interval by the client; deduction is paused automatically
- * because a paused client simply stops ticking.
+ *
+ * The quality — and therefore the rate — is read from the session document,
+ * never from the request, and billable seconds are clamped to the wall-clock
+ * time that actually passed since the previous tick, so a tampered or replayed
+ * request can never inflate a charge.
  */
 export const tickLiveCameraSession = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => sessionTick.parse(data))
@@ -174,10 +189,22 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./guard.server");
     await enforceRateLimit("camera-session-tick", user.uid, 120, 60_000);
     const credits = await import("./credits.server");
-    const { cameraRate, timedCost } = await import("./quality-pricing");
+    const { cameraRate, timedCost, normaliseQuality } = await import("./quality-pricing");
     const pricing = await credits.getPricing();
-    const perSecond = cameraRate(pricing.quality, data.quality);
-    const cost = timedCost(perSecond, data.seconds);
+
+    const session = await credits.getCameraSession(data.sessionId);
+    if (!session) throw new Error("That camera session no longer exists.");
+    if (session.uid !== user.uid) throw new Error("That camera session belongs to another user.");
+
+    const quality = normaliseQuality(session.quality);
+    const perSecond = cameraRate(pricing.quality, quality);
+
+    const since = Date.parse(session.lastTickAt ?? session.startedAt);
+    const elapsed = Number.isFinite(since)
+      ? Math.max(1, Math.round((Date.now() - since) / 1000) + 2)
+      : data.seconds;
+    const seconds = Math.max(1, Math.min(data.seconds, elapsed));
+    const cost = timedCost(perSecond, seconds);
 
     const current = await credits.getBalance(user.uid);
     const charge = Math.min(cost, current.total);
@@ -187,12 +214,15 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
         uid: user.uid,
         feature: "live-camera",
         credits: charge,
-        note: `Live Camera ${data.seconds}s @ ${perSecond}/s (${data.quality})`,
+        type: "usage",
+        note: `Live Camera ${seconds}s @ ${perSecond}/s (${quality})`,
+        reason: "Live Camera per-second usage",
+        metadata: { sessionId: data.sessionId, quality, seconds },
       });
     }
 
-    await credits.updateCameraSession(data.sessionId, {
-      seconds: data.seconds,
+    await credits.addCameraSessionUsage(data.sessionId, {
+      seconds,
       creditsSpent: charge,
       ended: data.end,
     });
@@ -205,7 +235,81 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
       inputTokens: 0,
     });
 
-    return { balance, charged: charge, perSecond, exhausted: balance.total <= 0 };
+    return { balance, charged: charge, perSecond, quality, exhausted: balance.total <= 0 };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Smart Camera: adaptive quality, always with the user's permission            */
+/* -------------------------------------------------------------------------- */
+
+const qualityChange = z.object({
+  idToken: z.string().min(20),
+  sessionId: z.string().trim().min(4).max(80),
+  quality: z.enum(["standard", "hd", "2k", "4k"]),
+  /** Capture height the device actually delivered, for verification. */
+  achievedHeight: z.number().int().min(0).max(8000).default(0),
+});
+
+/**
+ * Applies an authorised Live Camera quality change. The user has already agreed
+ * in conversation; this call re-checks the administrator ceiling and that the
+ * account can still afford the higher rate, then makes the new rate
+ * authoritative for every further tick of that session.
+ */
+export const setLiveCameraQuality = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => qualityChange.parse(data))
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const { enforceRateLimit } = await import("./guard.server");
+    await enforceRateLimit("camera-quality", user.uid, 30, 60_000);
+    const credits = await import("./credits.server");
+    const { cameraRate } = await import("./quality-pricing");
+    const { QUALITY_ORDER, qualityFromHeight } = await import("./camera-quality");
+    const pricing = await credits.getPricing();
+    const policy = await credits.getCameraQualityPolicy();
+
+    const session = await credits.getCameraSession(data.sessionId);
+    if (!session) throw new Error("That camera session no longer exists.");
+    if (session.uid !== user.uid) throw new Error("That camera session belongs to another user.");
+
+    let index = Math.min(
+      QUALITY_ORDER.indexOf(data.quality),
+      QUALITY_ORDER.indexOf(policy.maxQuality),
+    );
+    if (data.achievedHeight > 0) {
+      index = Math.min(index, QUALITY_ORDER.indexOf(qualityFromHeight(data.achievedHeight)));
+    }
+    const quality = QUALITY_ORDER[Math.max(0, index)] ?? "standard";
+    const perSecond = cameraRate(pricing.quality, quality);
+
+    const balance = await credits.getBalance(user.uid);
+    if (balance.total < perSecond * 5) {
+      throw new Error(
+        `You need at least ${Math.ceil(perSecond * 5)} credits to run the camera at that quality.`,
+      );
+    }
+
+    await credits.setCameraSessionQuality(data.sessionId, quality);
+    return {
+      quality,
+      perSecond,
+      balance,
+      secondsAffordable: Math.floor(balance.total / Math.max(0.01, perSecond)),
+    };
+  });
+
+/** Live Smart Camera policy and per-quality rates for the camera screen. */
+export const getCameraQualitySettings = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireUser(data.idToken);
+    const credits = await import("./credits.server");
+    const pricing = await credits.getPricing();
+    return {
+      policy: await credits.getCameraQualityPolicy(),
+      rates: pricing.quality.camera,
+      maxSessionMinutes: pricing.camera.maxSessionMinutes,
+    };
   });
 
 /* -------------------------------------------------------------------------- */

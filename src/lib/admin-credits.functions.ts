@@ -38,11 +38,17 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
 
     const cameraSeconds = sessions.reduce((s, x) => s + x.seconds, 0);
     const cameraCredits = sessions.reduce((s, x) => s + x.creditsSpent, 0);
+    const [testMode, providerCosts] = await Promise.all([
+      credits.getAdminTestMode(),
+      credits.listProviderCosts(60),
+    ]);
 
     return {
       pricing,
       transactions: transactions.slice(0, 100),
       purchases: purchases.slice(0, 100),
+      testMode,
+      providerCosts,
       totals: {
         revenue,
         creditsSold,
@@ -83,28 +89,135 @@ const creditAction = z.object({
   uid: z.string().trim().min(1).max(128),
   action: z.enum(["grant", "remove"]),
   credits: z.number().int().min(1).max(1_000_000),
-  note: z.string().trim().max(200).optional(),
+  /** Mandatory: every administrator credit movement must be explained. */
+  reason: z.string().trim().min(4).max(300),
+  idempotencyKey: z.string().trim().min(6).max(120).optional(),
 });
 
 export const adminAdjustCredits = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => creditAction.parse(data))
   .handler(async ({ data }) => {
     const actor = await requireAdmin(data.idToken);
-    const credits = await import("./credits.server");
-    const balance =
-      data.action === "grant"
-        ? await credits.grantCredits({
-            uid: data.uid,
-            credits: data.credits,
-            feature: "admin-grant",
-            note: data.note ?? `Granted by ${actor.email ?? "admin"}`,
-          })
-        : await credits.removeCredits({
-            uid: data.uid,
-            credits: data.credits,
-            note: data.note ?? `Removed by ${actor.email ?? "admin"}`,
-          });
+    const { adminAdjust } = await import("./credit-ledger.server");
+    const { balance } = await adminAdjust({
+      actor: { uid: actor.uid, email: actor.email ?? null },
+      uid: data.uid,
+      credits: data.credits,
+      action: data.action,
+      reason: data.reason,
+      ...(data.idempotencyKey ? { idempotencyKey: data.idempotencyKey } : {}),
+    });
     return balance;
+  });
+
+/* -------------------------------------------------------------------------- */
+/* Secure credit management console                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Find accounts by email, BQ user id, name or uid. */
+export const adminFindUsers = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), query: z.string().trim().min(2).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const { findUsers } = await import("./credits.server");
+    return findUsers(data.query, 20);
+  });
+
+/** One account's balance plus its full credit history. */
+export const adminUserCredits = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), uid: z.string().trim().min(1).max(128) })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const credits = await import("./credits.server");
+    const [balance, transactions, users] = await Promise.all([
+      credits.getBalance(data.uid),
+      credits.listUserTransactions(data.uid, 200),
+      credits.findUsers(data.uid, 1),
+    ]);
+    return { balance, transactions, profile: users[0] ?? null };
+  });
+
+/** Reverse a previous credit movement (writes the opposite entry). */
+export const adminReverseTransaction = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        transactionId: z.string().trim().min(6).max(160),
+        reason: z.string().trim().min(4).max(300),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const actor = await requireAdmin(data.idToken);
+    const { adminReverse } = await import("./credit-ledger.server");
+    const { balance, reversalId } = await adminReverse({
+      actor: { uid: actor.uid, email: actor.email ?? null },
+      transactionId: data.transactionId,
+      reason: data.reason,
+    });
+    return { balance, reversalId };
+  });
+
+/** Read or switch Admin Test Mode (credit-free feature testing). */
+export const adminTestMode = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), enabled: z.boolean().optional() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const actor = await requireAdmin(data.idToken);
+    const credits = await import("./credits.server");
+    if (typeof data.enabled === "boolean") {
+      return credits.setAdminTestMode(data.enabled, {
+        uid: actor.uid,
+        email: actor.email ?? null,
+      });
+    }
+    return credits.getAdminTestMode();
+  });
+
+/** Smart Camera quality policy (ceiling, thresholds, permission behaviour). */
+export const adminSaveCameraQuality = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        policy: z.object({
+          smartEnabled: z.boolean(),
+          askBeforeUpgrade: z.boolean(),
+          defaultQuality: z.enum(["standard", "hd", "2k", "4k"]),
+          maxQuality: z.enum(["standard", "hd", "2k", "4k"]),
+          sharpnessFloor: z.number().min(0.005).max(0.5),
+          darkFloor: z.number().min(0.01).max(0.6),
+          brightCeiling: z.number().min(0.5).max(0.995),
+          minSecondsAffordable: z.number().int().min(5).max(600),
+          cooldownSeconds: z.number().int().min(5).max(600),
+        }),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const actor = await requireAdmin(data.idToken);
+    const credits = await import("./credits.server");
+    const { normalisePolicy } = await import("./camera-quality");
+    const pricing = await credits.getPricing(true);
+    const cameraQuality = normalisePolicy(data.policy);
+    await credits.savePricing({ ...pricing, cameraQuality });
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: actor.uid,
+      actorEmail: actor.email ?? null,
+      action: "admin.camera_quality_policy",
+      target: "config/pricing",
+      metadata: cameraQuality as unknown as Record<string, unknown>,
+    });
+    return cameraQuality;
   });
 
 const purchaseAction = z.object({

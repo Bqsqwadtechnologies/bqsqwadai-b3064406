@@ -24,6 +24,7 @@ import {
   type PricingConfig,
   type SubscriptionPeriod,
 } from "@/lib/pricing";
+import { normalisePolicy, type CameraQualityPolicy } from "@/lib/camera-quality";
 
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -69,12 +70,21 @@ export async function getPricing(force = false): Promise<PricingConfig> {
       };
       // One-time credit packages are retired; never resurrect stored ones.
       value = { ...value, packages: [] };
+      // Smart Camera policy was added later — always normalise stored values so
+      // a partial or hand-edited document can never widen the guard rails.
+      value = { ...value, cameraQuality: normalisePolicy(parsed.cameraQuality) };
     }
   } catch (error) {
     console.error("getPricing failed, using defaults", error);
   }
+  value = { ...value, cameraQuality: normalisePolicy(value.cameraQuality) };
   pricingCache = { value, at: Date.now() };
   return value;
+}
+
+/** Live Smart Camera policy — the single server-side source of truth. */
+export async function getCameraQualityPolicy(): Promise<CameraQualityPolicy> {
+  return normalisePolicy((await getPricing()).cameraQuality);
 }
 
 export async function savePricing(next: PricingConfig): Promise<PricingConfig> {
@@ -175,10 +185,33 @@ export async function ensureSignupBonus(uid: string): Promise<void> {
   }
 }
 
+/**
+ * Every reason credits can move. `spend`/`grant`/`remove` are the historical
+ * names kept so existing records still read correctly; the rest describe the
+ * business event precisely so the ledger can be audited without guesswork.
+ */
+export const LEDGER_TYPES = [
+  "spend",
+  "usage",
+  "grant",
+  "purchase",
+  "subscription",
+  "referral_reward",
+  "promotional_credit",
+  "refund",
+  "expire",
+  "remove",
+  "admin_grant",
+  "admin_adjustment",
+  "admin_reversal",
+] as const;
+
+export type LedgerType = (typeof LEDGER_TYPES)[number];
+
 export type LedgerEntry = {
   id: string;
   uid: string;
-  type: "spend" | "grant" | "purchase" | "refund" | "expire" | "remove";
+  type: LedgerType;
   feature: string;
   credits: number;
   balanceAfter: number;
@@ -186,18 +219,250 @@ export type LedgerEntry = {
   currency?: string;
   reference?: string;
   note?: string;
+  /** Mandatory human reason for every administrator-initiated movement. */
+  reason?: string;
+  /** Who performed an administrator action (never client supplied). */
+  adminUid?: string;
+  adminEmail?: string;
+  /** Links a reversal/correction back to the entry it acts on. */
+  relatedTransactionId?: string;
+  /** Set on the original entry once it has been reversed. */
+  reversed?: boolean;
+  reversedBy?: string;
+  reversedAt?: string;
+  metadata?: string;
   createdAt: string;
 };
 
-async function writeLedger(entry: Omit<LedgerEntry, "id" | "createdAt">): Promise<void> {
+type LedgerInput = Omit<LedgerEntry, "id" | "createdAt"> & {
+  /** Caller-supplied id, so a caller can reference the entry it just wrote. */
+  ledgerId?: string;
+};
+
+/**
+ * Append one credit-movement record. Ledger writes are append-only: ids are
+ * unique per movement and existing entries are never rewritten except to mark
+ * them reversed (which itself creates a second, opposite entry).
+ */
+async function writeLedger(entry: LedgerInput): Promise<string> {
+  const { ledgerId, ...rest } = entry;
+  const id = ledgerId ?? newId();
   try {
-    await adminSetDoc(`creditTransactions/${newId()}`, {
-      ...entry,
+    await adminSetDoc(`creditTransactions/${id}`, {
+      ...rest,
       createdAt: new Date().toISOString(),
     });
   } catch (error) {
     console.error("ledger write failed", error);
   }
+  return id;
+}
+
+export async function getTransaction(id: string): Promise<LedgerEntry | null> {
+  const doc = await adminGetDoc(`creditTransactions/${id}`);
+  if (!doc) return null;
+  return mapLedger({ ...doc, id });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin Test Mode and provider cost tracking                                  */
+/* -------------------------------------------------------------------------- */
+
+export type AdminTestMode = {
+  enabled: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+let testModeCache: { value: AdminTestMode; at: number } | null = null;
+
+/**
+ * Admin Test Mode lets the administrator exercise every paid feature without
+ * credits being deducted. It lives in Firestore (`config/adminTestMode`) so it
+ * is server-authoritative — a browser can neither read nor set it directly.
+ */
+export async function getAdminTestMode(): Promise<AdminTestMode> {
+  if (testModeCache && Date.now() - testModeCache.at < 5_000) return testModeCache.value;
+  let value: AdminTestMode = { enabled: false, updatedAt: null, updatedBy: null };
+  try {
+    const doc = await adminGetDoc("config/adminTestMode");
+    if (doc) {
+      value = {
+        enabled: doc.enabled === true,
+        updatedAt: doc.updatedAt ? String(doc.updatedAt) : null,
+        updatedBy: doc.updatedBy ? String(doc.updatedBy) : null,
+      };
+    }
+  } catch (error) {
+    console.error("getAdminTestMode failed", error);
+  }
+  testModeCache = { value, at: Date.now() };
+  return value;
+}
+
+export async function setAdminTestMode(
+  enabled: boolean,
+  actor: { uid: string; email?: string | null },
+): Promise<AdminTestMode> {
+  const value: AdminTestMode = {
+    enabled,
+    updatedAt: new Date().toISOString(),
+    updatedBy: actor.email ?? actor.uid,
+  };
+  await adminSetDoc("config/adminTestMode", value);
+  testModeCache = { value, at: Date.now() };
+  const { logAudit } = await import("@/lib/audit.server");
+  await logAudit({
+    actorUid: actor.uid,
+    actorEmail: actor.email ?? null,
+    action: enabled ? "admin.test_mode_on" : "admin.test_mode_off",
+    target: "config/adminTestMode",
+  });
+  return value;
+}
+
+export type ProviderCost = {
+  id: string;
+  uid: string;
+  feature: string;
+  creditsWaived: number;
+  testMode: boolean;
+  note?: string;
+  createdAt: string;
+};
+
+/**
+ * Records real AI/provider usage that was NOT charged in credits (admin
+ * bypass). Cost visibility must never depend on whether a credit moved.
+ */
+export async function recordProviderCost(input: {
+  uid: string;
+  feature: string;
+  creditsWaived: number;
+  testMode: boolean;
+  note?: string;
+}): Promise<void> {
+  try {
+    await adminSetDoc(`providerCosts/${newId()}`, {
+      uid: input.uid,
+      feature: input.feature,
+      creditsWaived: Math.max(0, Math.round(input.creditsWaived)),
+      testMode: input.testMode,
+      note: input.note ?? "",
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("recordProviderCost failed", error);
+  }
+}
+
+export async function listProviderCosts(limit = 200): Promise<ProviderCost[]> {
+  const rows = await adminQuery({ from: [{ collectionId: "providerCosts" }], limit });
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      uid: String(r.uid ?? ""),
+      feature: String(r.feature ?? ""),
+      creditsWaived: Number(r.creditsWaived) || 0,
+      testMode: r.testMode === true,
+      note: r.note ? String(r.note) : undefined,
+      createdAt: String(r.createdAt ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Administrator user lookup                                                   */
+/* -------------------------------------------------------------------------- */
+
+export type AdminUserSummary = {
+  uid: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  subscriptionPlan: string;
+  suspended: boolean;
+  credits: number;
+  subCredits: number;
+  createdAt: string;
+};
+
+function mapUserSummary(r: Record<string, unknown>, uid?: string): AdminUserSummary {
+  return {
+    uid: String(uid ?? r.id ?? r.uid ?? ""),
+    userId: String(r.userId ?? ""),
+    email: String(r.email ?? ""),
+    fullName: String(r.fullName ?? ""),
+    subscriptionPlan: String(r.subscriptionPlan ?? "free"),
+    suspended: r.suspended === true,
+    credits: Number(r.credits) || 0,
+    subCredits: Number(r.subCredits) || 0,
+    createdAt: String(r.createdAt ?? ""),
+  };
+}
+
+/**
+ * Finds accounts by email, BQ user id or uid. Exact matches are tried first
+ * (cheap, indexed); a bounded scan then supports partial name/email search.
+ */
+export async function findUsers(query: string, limit = 20): Promise<AdminUserSummary[]> {
+  const term = query.trim();
+  if (!term) return [];
+  const found = new Map<string, AdminUserSummary>();
+
+  const byId = await adminGetDoc(`users/${term}`).catch(() => null);
+  if (byId) found.set(term, mapUserSummary(byId, term));
+
+  for (const field of ["email", "userId"] as const) {
+    const value = field === "email" ? term.toLowerCase() : term.toUpperCase();
+    try {
+      const rows = await adminQuery({
+        from: [{ collectionId: "users" }],
+        where: {
+          fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: value } },
+        },
+        limit: 5,
+      });
+      for (const row of rows) {
+        const summary = mapUserSummary(row);
+        if (summary.uid) found.set(summary.uid, summary);
+      }
+    } catch {
+      /* field may not be indexed on legacy documents */
+    }
+  }
+
+  if (found.size < limit) {
+    const lower = term.toLowerCase();
+    try {
+      const rows = await adminQuery({ from: [{ collectionId: "users" }], limit: 400 });
+      for (const row of rows) {
+        const summary = mapUserSummary(row);
+        const haystack =
+          `${summary.email} ${summary.fullName} ${summary.userId} ${summary.uid}`.toLowerCase();
+        if (summary.uid && haystack.includes(lower)) found.set(summary.uid, summary);
+        if (found.size >= limit) break;
+      }
+    } catch (error) {
+      console.error("findUsers scan failed", error);
+    }
+  }
+
+  return [...found.values()].slice(0, limit);
+}
+
+/** Marks an original entry as reversed. Never changes its amount. */
+export async function markTransactionReversed(
+  id: string,
+  reversalId: string,
+  adminUid: string,
+): Promise<void> {
+  await adminSetDoc(`creditTransactions/${id}`, {
+    reversed: true,
+    reversedBy: reversalId,
+    reversedAt: new Date().toISOString(),
+    reversedByAdmin: adminUid,
+  });
 }
 
 /** Spend credits: subscription bucket first (it expires), then permanent. */
@@ -206,6 +471,10 @@ export async function spendCredits(input: {
   feature: string;
   credits: number;
   note?: string;
+  reason?: string;
+  /** Marks the movement as ordinary feature usage in the ledger. */
+  type?: Extract<LedgerType, "spend" | "usage">;
+  metadata?: Record<string, unknown>;
 }): Promise<CreditBalance> {
   const cost = Math.max(0, Math.round(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
@@ -214,15 +483,28 @@ export async function spendCredits(input: {
 
   const balance = readBalance(profile);
   if (cost === 0) return balance;
-  // Admin accounts are never charged — every feature stays testable.
+  // Admin accounts are never charged — every feature stays testable. When
+  // Admin Test Mode is on the skipped cost is still recorded as a provider cost
+  // so real API spend during testing remains visible in the admin dashboard.
   if (isAdminProfile(profile)) {
+    const testMode = await getAdminTestMode();
     await writeLedger({
       uid: input.uid,
-      type: "spend",
+      type: input.type ?? "spend",
       feature: input.feature,
       credits: 0,
       balanceAfter: balance.total,
-      note: input.note ? `${input.note} (admin, not charged)` : "admin, not charged",
+      note: input.note
+        ? `${input.note} (admin${testMode.enabled ? " test mode" : ""}, not charged)`
+        : `admin${testMode.enabled ? " test mode" : ""}, not charged`,
+      reason: input.reason ?? "Administrator bypass — feature testing",
+    });
+    await recordProviderCost({
+      uid: input.uid,
+      feature: input.feature,
+      creditsWaived: cost,
+      testMode: testMode.enabled,
+      note: input.note,
     });
     const { logAudit } = await import("@/lib/audit.server");
     await logAudit({
@@ -231,7 +513,7 @@ export async function spendCredits(input: {
       action: "credits.admin_bypass",
       target: input.feature,
       amount: cost,
-      metadata: { note: input.note },
+      metadata: { note: input.note, testMode: testMode.enabled },
     });
     return balance;
   }
@@ -259,11 +541,13 @@ export async function spendCredits(input: {
   };
   await writeLedger({
     uid: input.uid,
-    type: "spend",
+    type: input.type ?? "spend",
     feature: input.feature,
     credits: -cost,
     balanceAfter: after.total,
     note: input.note,
+    reason: input.reason,
+    ...(input.metadata ? { metadata: JSON.stringify(input.metadata).slice(0, 2000) } : {}),
   });
   return after;
 }
@@ -273,11 +557,17 @@ export async function grantCredits(input: {
   uid: string;
   credits: number;
   feature: string;
-  type?: LedgerEntry["type"];
+  type?: LedgerType;
   amount?: number;
   currency?: string;
   reference?: string;
   note?: string;
+  reason?: string;
+  adminUid?: string;
+  adminEmail?: string;
+  relatedTransactionId?: string;
+  /** Pre-chosen ledger id so the caller can reference the new entry. */
+  ledgerId?: string;
 }): Promise<CreditBalance> {
   const amount = Math.max(0, Math.round(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
@@ -296,15 +586,26 @@ export async function grantCredits(input: {
     currency: input.currency,
     reference: input.reference,
     note: input.note,
+    reason: input.reason,
+    adminUid: input.adminUid,
+    adminEmail: input.adminEmail,
+    relatedTransactionId: input.relatedTransactionId,
+    ledgerId: input.ledgerId,
   });
   const { logAudit } = await import("@/lib/audit.server");
   await logAudit({
-    actorUid: input.uid,
-    actorEmail: typeof profile.email === "string" ? profile.email : null,
+    actorUid: input.adminUid ?? input.uid,
+    actorEmail: input.adminEmail ?? (typeof profile.email === "string" ? profile.email : null),
     action: `credits.${input.type ?? "grant"}`,
     target: `users/${input.uid}`,
     amount,
-    metadata: { feature: input.feature, reference: input.reference, note: input.note },
+    metadata: {
+      feature: input.feature,
+      reference: input.reference,
+      note: input.note,
+      reason: input.reason,
+      relatedTransactionId: input.relatedTransactionId,
+    },
   });
   return after;
 }
@@ -338,6 +639,13 @@ export async function removeCredits(input: {
   uid: string;
   credits: number;
   note?: string;
+  reason?: string;
+  type?: Extract<LedgerType, "remove" | "admin_adjustment" | "admin_reversal">;
+  feature?: string;
+  adminUid?: string;
+  adminEmail?: string;
+  relatedTransactionId?: string;
+  ledgerId?: string;
 }): Promise<CreditBalance> {
   const amount = Math.max(0, Math.round(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
@@ -358,20 +666,25 @@ export async function removeCredits(input: {
   };
   await writeLedger({
     uid: input.uid,
-    type: "remove",
-    feature: "admin-adjustment",
+    type: input.type ?? "remove",
+    feature: input.feature ?? "admin-adjustment",
     credits: -(fromPerm + fromSub),
     balanceAfter: after.total,
     note: input.note,
+    reason: input.reason,
+    adminUid: input.adminUid,
+    adminEmail: input.adminEmail,
+    relatedTransactionId: input.relatedTransactionId,
+    ledgerId: input.ledgerId,
   });
   const { logAudit } = await import("@/lib/audit.server");
   await logAudit({
-    actorUid: input.uid,
-    actorEmail: typeof profile.email === "string" ? profile.email : null,
-    action: "credits.remove",
+    actorUid: input.adminUid ?? input.uid,
+    actorEmail: input.adminEmail ?? (typeof profile.email === "string" ? profile.email : null),
+    action: `credits.${input.type ?? "remove"}`,
     target: `users/${input.uid}`,
     amount: fromPerm + fromSub,
-    metadata: { note: input.note },
+    metadata: { note: input.note, reason: input.reason },
   });
   return after;
 }
@@ -444,7 +757,9 @@ function mapLedger(r: Record<string, unknown>): LedgerEntry {
   return {
     id: String(r.id ?? ""),
     uid: String(r.uid ?? ""),
-    type: (String(r.type ?? "spend") as LedgerEntry["type"]) ?? "spend",
+    type: (LEDGER_TYPES as readonly string[]).includes(String(r.type))
+      ? (String(r.type) as LedgerType)
+      : "spend",
     feature: String(r.feature ?? ""),
     credits: Number(r.credits) || 0,
     balanceAfter: Number(r.balanceAfter) || 0,
@@ -452,6 +767,14 @@ function mapLedger(r: Record<string, unknown>): LedgerEntry {
     currency: r.currency ? String(r.currency) : undefined,
     reference: r.reference ? String(r.reference) : undefined,
     note: r.note ? String(r.note) : undefined,
+    reason: r.reason ? String(r.reason) : undefined,
+    adminUid: r.adminUid ? String(r.adminUid) : undefined,
+    adminEmail: r.adminEmail ? String(r.adminEmail) : undefined,
+    relatedTransactionId: r.relatedTransactionId ? String(r.relatedTransactionId) : undefined,
+    reversed: r.reversed === true,
+    reversedBy: r.reversedBy ? String(r.reversedBy) : undefined,
+    reversedAt: r.reversedAt ? String(r.reversedAt) : undefined,
+    metadata: r.metadata ? String(r.metadata) : undefined,
     createdAt: String(r.createdAt ?? ""),
   };
 }
@@ -757,28 +1080,58 @@ export type CameraSession = {
   creditsSpent: number;
   startedAt: string;
   endedAt?: string;
+  /** Server clock of the last billed tick — bounds how much can be charged. */
+  lastTickAt?: string;
 };
 
 export async function startCameraSession(uid: string, quality: string): Promise<string> {
   const id = newId();
+  const now = new Date().toISOString();
   await adminSetDoc(`cameraSessions/${id}`, {
     uid,
     quality,
     seconds: 0,
     creditsSpent: 0,
-    startedAt: new Date().toISOString(),
+    startedAt: now,
+    lastTickAt: now,
   });
   return id;
 }
 
-export async function updateCameraSession(
+export async function getCameraSession(id: string): Promise<CameraSession | null> {
+  const doc = await adminGetDoc(`cameraSessions/${id}`);
+  if (!doc) return null;
+  return {
+    id,
+    uid: String(doc.uid ?? ""),
+    quality: String(doc.quality ?? "standard"),
+    seconds: Number(doc.seconds) || 0,
+    creditsSpent: Number(doc.creditsSpent) || 0,
+    startedAt: String(doc.startedAt ?? ""),
+    endedAt: doc.endedAt ? String(doc.endedAt) : undefined,
+    lastTickAt: doc.lastTickAt ? String(doc.lastTickAt) : undefined,
+  };
+}
+
+/** Accumulates billed seconds/credits — totals are never overwritten. */
+export async function addCameraSessionUsage(
   id: string,
   patch: { seconds: number; creditsSpent: number; ended?: boolean },
 ): Promise<void> {
+  const session = await getCameraSession(id);
   await adminSetDoc(`cameraSessions/${id}`, {
-    seconds: patch.seconds,
-    creditsSpent: patch.creditsSpent,
+    seconds: (session?.seconds ?? 0) + Math.max(0, patch.seconds),
+    creditsSpent: (session?.creditsSpent ?? 0) + Math.max(0, patch.creditsSpent),
+    lastTickAt: new Date().toISOString(),
     ...(patch.ended ? { endedAt: new Date().toISOString() } : {}),
+  });
+}
+
+/** Records an authorised quality change on a live session. */
+export async function setCameraSessionQuality(id: string, quality: string): Promise<void> {
+  await adminSetDoc(`cameraSessions/${id}`, {
+    quality,
+    qualityChangedAt: new Date().toISOString(),
   });
 }
 

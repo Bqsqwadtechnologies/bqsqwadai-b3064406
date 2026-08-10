@@ -48,6 +48,7 @@ export function AdminCredits() {
   const [saving, setSaving] = useState(false);
   const [grantUid, setGrantUid] = useState("");
   const [grantAmount, setGrantAmount] = useState("100");
+  const [grantReason, setGrantReason] = useState("");
 
   const load = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -95,11 +96,23 @@ export function AdminCredits() {
       toast.error("Enter a user ID and a credit amount.");
       return;
     }
+    if (grantReason.trim().length < 4) {
+      toast.error("Every credit adjustment needs a reason.");
+      return;
+    }
     try {
       const idToken = await current.getIdToken();
       await adminAdjustCredits({
-        data: { idToken, uid: grantUid.trim(), action, credits: Math.round(credits) },
+        data: {
+          idToken,
+          uid: grantUid.trim(),
+          action,
+          credits: Math.round(credits),
+          reason: grantReason.trim(),
+          idempotencyKey: `${grantUid.trim()}-${action}-${Math.round(credits)}-${Date.now()}`,
+        },
       });
+      setGrantReason("");
       toast.success(`${action === "grant" ? "Granted" : "Removed"} ${credits} credits.`);
       await load();
     } catch (error) {
@@ -162,6 +175,13 @@ export function AdminCredits() {
                 placeholder="Credits"
                 aria-label="Credit amount"
                 className="max-w-[120px]"
+              />
+              <Input
+                value={grantReason}
+                onChange={(e) => setGrantReason(e.target.value)}
+                placeholder="Reason (required)"
+                aria-label="Reason for the adjustment"
+                className="max-w-[260px]"
               />
               <Button size="sm" variant="hero" onClick={() => void adjust("grant")}>
                 Give

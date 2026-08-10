@@ -176,3 +176,98 @@ export const askVoiceAssistant = createServerFn({ method: "POST" })
       throw new Error("The voice assistant could not answer that. Please try again.");
     }
   });
+
+/* -------------------------------------------------------------------------- */
+/* Smart Camera: does the assistant need a higher capture quality?             */
+/* -------------------------------------------------------------------------- */
+
+const assessInput = z.object({
+  idToken: z.string().min(20),
+  sessionId: z.string().trim().min(4).max(80).optional(),
+  currentQuality: z.enum(["standard", "hd", "2k", "4k"]),
+  /** Objective measurements taken from the live video track in the browser. */
+  metrics: z.object({
+    sharpness: z.number().min(0).max(1),
+    brightness: z.number().min(0).max(1),
+    motion: z.number().min(0).max(1),
+    width: z.number().int().min(0).max(10_000),
+    height: z.number().int().min(0).max(10_000),
+    maxWidth: z.number().int().min(0).max(20_000),
+    maxHeight: z.number().int().min(0).max(20_000),
+  }),
+  question: z.string().trim().max(500).optional(),
+  answer: z.string().trim().max(2000).optional(),
+});
+
+/**
+ * Judges whether the current camera quality is good enough for what the user is
+ * actually asking, and — when it is not — returns the next tier up together with
+ * its real per-second price and the exact question to ask for permission.
+ *
+ * The decision, the ceiling and the price all live on the server. The browser
+ * only supplies measurements and only ever applies a change the user approved.
+ */
+export const assessCameraQuality = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => assessInput.parse(data))
+  .handler(async ({ data }) => {
+    const { requireUid } = await import("@/lib/chat.server");
+    const uid = await requireUid(data.idToken);
+    const { enforceRateLimit } = await import("@/lib/guard.server");
+    await enforceRateLimit("camera-assess", uid, 60, 60_000);
+
+    const credits = await import("@/lib/credits.server");
+    const { cameraRate } = await import("@/lib/quality-pricing");
+    const camera = await import("@/lib/camera-quality");
+    const pricing = await credits.getPricing();
+    const policy = await credits.getCameraQualityPolicy();
+
+    const none = {
+      recommend: false as const,
+      reasons: [] as string[],
+      target: null as null | "standard" | "hd" | "2k" | "4k",
+      perSecond: 0,
+      currentPerSecond: cameraRate(pricing.quality, data.currentQuality),
+      question: "",
+      message: "",
+    };
+    if (!policy.smartEnabled) return none;
+
+    const assessment = camera.assessFrame({
+      metrics: data.metrics,
+      policy,
+      ...(data.question ? { question: data.question } : {}),
+      ...(data.answer ? { answer: data.answer } : {}),
+    });
+    if (assessment.sufficient) return { ...none, reasons: assessment.reasons };
+
+    const ceiling = camera.deviceCeiling(data.metrics, policy);
+    const target = camera.nextQualityUp(data.currentQuality, ceiling);
+    if (!target) {
+      return {
+        ...none,
+        reasons: assessment.reasons,
+        message:
+          "This is already the highest quality this camera and your plan allow — try moving closer or improving the light.",
+      };
+    }
+
+    const perSecond = cameraRate(pricing.quality, target);
+    const balance = await credits.getBalance(uid);
+    if (balance.total < perSecond * policy.minSecondsAffordable) {
+      return {
+        ...none,
+        reasons: assessment.reasons,
+        message: `A clearer ${target.toUpperCase()} view would cost ${perSecond} credits per second and you have ${balance.total} left, so I will stay on the current quality.`,
+      };
+    }
+
+    return {
+      recommend: true as const,
+      reasons: assessment.reasons,
+      target,
+      perSecond,
+      currentPerSecond: cameraRate(pricing.quality, data.currentQuality),
+      question: camera.upgradeQuestion(target, perSecond, assessment.reasons),
+      message: "",
+    };
+  });

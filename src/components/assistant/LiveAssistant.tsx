@@ -24,7 +24,20 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { startLiveCameraSession, tickLiveCameraSession } from "@/lib/credits.functions";
+import {
+  startLiveCameraSession,
+  tickLiveCameraSession,
+  setLiveCameraQuality,
+} from "@/lib/credits.functions";
+import { assessCameraQuality } from "@/lib/vision.functions";
+import {
+  DEFAULT_CAMERA_QUALITY_POLICY,
+  QUALITY_CAPTURE,
+  qualityFromHeight,
+  readConsent,
+  type CameraQualityPolicy,
+  type FrameMetrics,
+} from "@/lib/camera-quality";
 import { cancelSpeech } from "@/lib/speech";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
@@ -48,8 +61,18 @@ type Status = "idle" | "listening" | "processing" | "speaking";
 
 const MODES: Array<{ id: Mode; label: string; icon: typeof Eye; prompt: string }> = [
   { id: "describe", label: "Describe", icon: Eye, prompt: "Describe what you can see right now." },
-  { id: "read", label: "Read text", icon: ScanText, prompt: "Read any text you can see, word for word." },
-  { id: "identify", label: "Identify", icon: Sparkles, prompt: "Identify the main object in view." },
+  {
+    id: "read",
+    label: "Read text",
+    icon: ScanText,
+    prompt: "Read any text you can see, word for word.",
+  },
+  {
+    id: "identify",
+    label: "Identify",
+    icon: Sparkles,
+    prompt: "Identify the main object in view.",
+  },
   {
     id: "navigate",
     label: "Guide me",
@@ -61,12 +84,7 @@ const MODES: Array<{ id: Mode; label: string; icon: typeof Eye; prompt: string }
 const TICK_SECONDS = 10;
 
 /** Real video capture constraints per selected quality tier. */
-const QUALITY_VIDEO: Record<QualityLevel, { width: number; height: number }> = {
-  standard: { width: 1280, height: 720 },
-  hd: { width: 1920, height: 1080 },
-  "2k": { width: 2560, height: 1440 },
-  "4k": { width: 3840, height: 2160 },
-};
+const QUALITY_VIDEO = QUALITY_CAPTURE;
 /** Captured frame max width sent to the AI, scaled with quality. */
 const FRAME_WIDTH: Record<QualityLevel, number> = {
   standard: 1024,
@@ -154,6 +172,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const videoTrackRef = useRef<MediaStreamTrack | null>(null);
   const aiPausedRef = useRef(false);
   const qualityRef = useRef<QualityLevel>("standard");
+  // Smart Camera: last measured frame metrics, pending permission request and
+  // the moment of the last suggestion (so the assistant never nags).
+  const metricsRef = useRef<FrameMetrics | null>(null);
+  const motionRef = useRef(0);
+  const pendingUpgradeRef = useRef<QualityLevel | null>(null);
+  const lastAskedAtRef = useRef(0);
+  const switchingRef = useRef(false);
   // TTS playback amplitude, used only to lip-sync the presenter avatar.
   const presenterLevelRef = useRef(0);
 
@@ -182,6 +207,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [presenterMode, setPresenterMode] = useState<PresenterMode>("camera");
   const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
   const [avatarConsent, setAvatarConsent] = useState(false);
+  const [smartMode, setSmartMode] = useState(true);
+  const [policy, setPolicy] = useState<CameraQualityPolicy>(DEFAULT_CAMERA_QUALITY_POLICY);
+  const [pendingUpgrade, setPendingUpgrade] = useState<QualityLevel | null>(null);
 
   const {
     total: accountCredits,
@@ -239,6 +267,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     },
     onSpeechLevel: (value) => {
       presenterLevelRef.current = value;
+    },
+    onTurn: (spoken, answer) => {
+      void handleTurnRef.current(spoken, answer);
     },
     onError: (message) => toast.error(message),
   });
@@ -301,41 +332,38 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
   /* ---------------- billing (camera sessions only) ---------------- */
 
-  const flushBilling = useCallback(
-    async (end = false) => {
-      const sessionId = sessionRef.current;
-      const seconds = unbilledRef.current;
-      if (!sessionId || billingRef.current || (seconds < 1 && !end)) return;
-      const current = getFirebaseAuth().currentUser;
-      if (!current) return;
-      billingRef.current = true;
-      unbilledRef.current = 0;
-      try {
-        const idToken = await current.getIdToken();
-        const result = await tickLiveCameraSession({
-          data: { idToken, sessionId, seconds: Math.max(1, seconds), end },
-        });
-        setCredits(result.balance.total);
-        setSpent((prev) => prev + result.charged);
-        if (result.exhausted) {
-          toast.error("Credits exhausted — Live Camera stopped. Top up to continue.");
-          sessionRef.current = null;
-          stopRef.current();
-        } else if (result.balance.total <= result.perSecond * 60) {
-          toast.warning(
-            `Low credits: ${result.balance.total} left (about ${Math.floor(result.balance.total / Math.max(1, result.perSecond))}s of camera time).`,
-          );
-        }
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Billing failed — session stopped.");
+  const flushBilling = useCallback(async (end = false) => {
+    const sessionId = sessionRef.current;
+    const seconds = unbilledRef.current;
+    if (!sessionId || billingRef.current || (seconds < 1 && !end)) return;
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    billingRef.current = true;
+    unbilledRef.current = 0;
+    try {
+      const idToken = await current.getIdToken();
+      const result = await tickLiveCameraSession({
+        data: { idToken, sessionId, seconds: Math.max(1, seconds), end },
+      });
+      setCredits(result.balance.total);
+      setSpent((prev) => prev + result.charged);
+      if (result.exhausted) {
+        toast.error("Credits exhausted — Live Camera stopped. Top up to continue.");
         sessionRef.current = null;
         stopRef.current();
-      } finally {
-        billingRef.current = false;
+      } else if (result.balance.total <= result.perSecond * 60) {
+        toast.warning(
+          `Low credits: ${result.balance.total} left (about ${Math.floor(result.balance.total / Math.max(1, result.perSecond))}s of camera time).`,
+        );
       }
-    },
-    [],
-  );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Billing failed — session stopped.");
+      sessionRef.current = null;
+      stopRef.current();
+    } finally {
+      billingRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     if (!withCamera || !active) return;
@@ -391,6 +419,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
       let sum = 0;
       for (let i = 0; i < next.length; i += 1) sum += Math.abs(next[i]! - prev[i]!);
       const diff = sum / next.length;
+      motionRef.current = diff;
       if (diff > SCENE_CHANGE_DIFF) {
         sceneMovingRef.current = true;
         return;
@@ -399,6 +428,255 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
     }, WATCH_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [withCamera, active, sampleSignature]);
+
+  /* ---------------- Smart Camera: measure, ask, switch ---------------- */
+
+  /**
+   * Measures how usable the live frame is: mean brightness, mean gradient
+   * (a clarity/blur proxy), current capture size and the highest capture size
+   * this camera reports. These are objective numbers — the server decides what
+   * they mean and what a higher quality would cost.
+   */
+  const measureFrame = useCallback((): FrameMetrics | null => {
+    const video = videoRef.current;
+    const canvas = sampleCanvasRef.current;
+    const track = videoTrackRef.current;
+    if (!video || !canvas || !video.videoWidth) return null;
+    const W = 160;
+    const H = 120;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true } as never);
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, W, H);
+    const { data } = ctx.getImageData(0, 0, W, H);
+    const luma = new Float32Array(W * H);
+    let sum = 0;
+    for (let i = 0; i < luma.length; i += 1) {
+      const p = i * 4;
+      const value = (data[p]! * 0.299 + data[p + 1]! * 0.587 + data[p + 2]! * 0.114) / 255;
+      luma[i] = value;
+      sum += value;
+    }
+    let gradient = 0;
+    let count = 0;
+    for (let y = 1; y < H - 1; y += 1) {
+      for (let x = 1; x < W - 1; x += 1) {
+        const i = y * W + x;
+        gradient += Math.abs(luma[i]! - luma[i + 1]!) + Math.abs(luma[i]! - luma[i + W]!);
+        count += 2;
+      }
+    }
+    const settings = track?.getSettings?.() ?? {};
+    const caps = (track?.getCapabilities?.() ?? {}) as MediaTrackCapabilities;
+    const width = Number(settings.width) || video.videoWidth;
+    const height = Number(settings.height) || video.videoHeight;
+    const metrics: FrameMetrics = {
+      sharpness: count ? gradient / count : 0,
+      brightness: sum / luma.length,
+      motion: motionRef.current,
+      width,
+      height,
+      maxWidth: Number(caps.width?.max) || width,
+      maxHeight: Number(caps.height?.max) || height,
+    };
+    metricsRef.current = metrics;
+    return metrics;
+  }, []);
+
+  /**
+   * Actually reconfigures the camera hardware for the approved quality.
+   * Tries the live track first (no interruption), then re-opens the camera and
+   * swaps the video track into the SAME stream so the microphone, the voice
+   * engine and the billing session all keep running untouched.
+   */
+  const applyQuality = useCallback(
+    async (target: QualityLevel): Promise<QualityLevel | null> => {
+      const stream = streamRef.current;
+      const track = videoTrackRef.current;
+      if (!stream || !track) return null;
+      const dims = QUALITY_VIDEO[target];
+      switchingRef.current = true;
+      try {
+        try {
+          await track.applyConstraints({
+            width: { ideal: dims.width },
+            height: { ideal: dims.height },
+          });
+        } catch {
+          /* fall through to re-opening the camera */
+        }
+        let achieved = Number(track.getSettings?.().height) || 0;
+        if (achieved < dims.height * 0.9) {
+          const fresh = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: facing,
+              width: { ideal: dims.width },
+              height: { ideal: dims.height },
+            },
+          });
+          const next = fresh.getVideoTracks()[0];
+          if (next) {
+            track.stop();
+            stream.removeTrack(track);
+            stream.addTrack(next);
+            videoTrackRef.current = next;
+            next.onended = () => {
+              toast.error("Camera track ended unexpectedly — session stopped.");
+              stopRef.current();
+            };
+            if (videoRef.current) {
+              videoRef.current.srcObject = stream;
+              await videoRef.current.play().catch(() => undefined);
+            }
+            try {
+              const caps = next.getCapabilities?.() as
+                | (MediaTrackCapabilities & {
+                    torch?: boolean;
+                    zoom?: { min: number; max: number; step: number };
+                  })
+                | undefined;
+              setTorchSupported(Boolean(caps?.torch));
+              setTorchOn(false);
+              if (caps?.zoom) {
+                setZoomCaps({
+                  min: caps.zoom.min,
+                  max: caps.zoom.max,
+                  step: caps.zoom.step || 0.1,
+                });
+                setZoom(1);
+              } else {
+                setZoomCaps(null);
+              }
+            } catch {
+              setTorchSupported(false);
+              setZoomCaps(null);
+            }
+            achieved = Number(next.getSettings?.().height) || achieved;
+          }
+        }
+
+        // The server has the final word on both the tier and the price.
+        const current = getFirebaseAuth().currentUser;
+        const sessionId = sessionRef.current;
+        if (!current || !sessionId) return null;
+        const idToken = await current.getIdToken();
+        const result = await setLiveCameraQuality({
+          data: { idToken, sessionId, quality: target, achievedHeight: Math.round(achieved) },
+        });
+        qualityRef.current = result.quality;
+        setQuality(result.quality);
+        setPerSecond(result.perSecond);
+        setCredits(result.balance.total);
+        return result.quality;
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "That quality could not be applied on this device.",
+        );
+        return null;
+      } finally {
+        switchingRef.current = false;
+      }
+    },
+    [facing],
+  );
+
+  /** Confirms an approved upgrade out loud and tells the user the new rate. */
+  const confirmUpgrade = useCallback(
+    async (target: QualityLevel) => {
+      const applied = await applyQuality(target);
+      if (!applied) {
+        setNotice("I could not switch quality on this device, so I am staying as we are.");
+        return;
+      }
+      if (applied !== target) {
+        setNotice(
+          `This camera tops out at ${QUALITY_LABEL[applied]}, so I switched to that instead.`,
+        );
+      } else {
+        setNotice(`Switched to ${QUALITY_LABEL[applied]}.`);
+      }
+      voice.sendText(
+        `You just switched the camera to ${QUALITY_LABEL[applied]}. In one short sentence, confirm the new quality is active and answer my last question again now that you can see more detail.`,
+      );
+    },
+    [applyQuality, voice],
+  );
+
+  /**
+   * After every spoken exchange: first honour a pending permission question,
+   * otherwise ask the server whether a higher quality would genuinely help.
+   */
+  const handleTurn = useCallback(
+    async (spoken: string, answer: string) => {
+      if (!withCamera || !activeRef.current) return;
+
+      const pending = pendingUpgradeRef.current;
+      if (pending) {
+        const consent = readConsent(spoken);
+        if (consent === "yes") {
+          pendingUpgradeRef.current = null;
+          setPendingUpgrade(null);
+          await confirmUpgrade(pending);
+          return;
+        }
+        if (consent === "no") {
+          pendingUpgradeRef.current = null;
+          setPendingUpgrade(null);
+          setNotice("Staying on the current quality — just say the word if you change your mind.");
+          return;
+        }
+        return; // unclear: leave the question open, do not switch anything
+      }
+
+      if (!smartMode || !policy.smartEnabled || switchingRef.current) return;
+      if (Date.now() - lastAskedAtRef.current < policy.cooldownSeconds * 1000) return;
+
+      const metrics = measureFrame();
+      if (!metrics) return;
+      try {
+        const current = getFirebaseAuth().currentUser;
+        const sessionId = sessionRef.current;
+        if (!current || !sessionId) return;
+        const idToken = await current.getIdToken();
+        const verdict = await assessCameraQuality({
+          data: {
+            idToken,
+            sessionId,
+            currentQuality: qualityRef.current,
+            metrics,
+            question: spoken.slice(0, 500),
+            answer: answer.slice(0, 2000),
+          },
+        });
+        if (!activeRef.current) return;
+        if (!verdict.recommend) {
+          if (verdict.message) setNotice(verdict.message);
+          return;
+        }
+        lastAskedAtRef.current = Date.now();
+        if (!policy.askBeforeUpgrade) {
+          await confirmUpgrade(verdict.target as QualityLevel);
+          return;
+        }
+        pendingUpgradeRef.current = verdict.target as QualityLevel;
+        setPendingUpgrade(verdict.target as QualityLevel);
+        setNotice(verdict.question);
+        // Asked in the conversation itself, so the user can simply say yes.
+        voice.sendText(
+          `Ask me exactly this, word for word, and nothing else: "${verdict.question}"`,
+        );
+      } catch {
+        /* quality coaching is best-effort and never interrupts the session */
+      }
+    },
+    [withCamera, smartMode, policy, measureFrame, confirmUpgrade, voice],
+  );
+
+  const handleTurnRef = useRef(handleTurn);
+  handleTurnRef.current = handleTurn;
 
   /* ---------------- session start / end ---------------- */
 
@@ -419,6 +697,12 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             const session = await startLiveCameraSession({ data: { idToken, quality } });
             sessionRef.current = session.sessionId;
             setPerSecond(session.perSecond);
+            setPolicy(session.policy);
+            setQuality(session.quality);
+            qualityRef.current = session.quality;
+            pendingUpgradeRef.current = null;
+            setPendingUpgrade(null);
+            lastAskedAtRef.current = 0;
             setCredits(session.balance.total);
             setMaxMinutes(session.maxSessionMinutes);
             setElapsed(0);
@@ -432,12 +716,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             return;
           }
         }
-        qualityRef.current = quality;
+        // The session's server-clamped quality wins over the local selector.
+        const activeQuality = qualityRef.current;
         // One stream carries mic + camera; the voice engine shares it, so the
         // microphone is opened exactly once per session.
         voice.stop();
         streamRef.current?.getTracks().forEach((track) => track.stop());
-        const dims = QUALITY_VIDEO[quality];
+        const dims = QUALITY_VIDEO[activeQuality];
         const stream = await navigator.mediaDevices.getUserMedia({
           video: withCamera
             ? { facingMode: mode, width: { ideal: dims.width }, height: { ideal: dims.height } }
@@ -773,6 +1058,38 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           )}
         </div>
 
+        {withCamera && pendingUpgrade && !flat && (
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 rounded-xl border border-neon/40 bg-neon/10 px-3 py-2 text-center text-xs">
+            <span>
+              Switch to {QUALITY_LABEL[pendingUpgrade]} for a clearer view? Say “yes” or use the
+              buttons.
+            </span>
+            <Button
+              size="sm"
+              variant="hero"
+              onClick={() => {
+                const target = pendingUpgrade;
+                pendingUpgradeRef.current = null;
+                setPendingUpgrade(null);
+                void confirmUpgrade(target);
+              }}
+            >
+              Yes, switch
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                pendingUpgradeRef.current = null;
+                setPendingUpgrade(null);
+                setNotice("Staying on the current quality.");
+              }}
+            >
+              No, keep it
+            </Button>
+          </div>
+        )}
+
         {notice && !flat && (
           <p className="mx-auto max-w-3xl rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-center text-xs text-amber-300">
             {notice}
@@ -832,8 +1149,17 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               Quality
               <select
                 value={quality}
-                onChange={(event) => setQuality(event.target.value as QualityLevel)}
-                disabled={active}
+                onChange={(event) => {
+                  const next = event.target.value as QualityLevel;
+                  if (active) {
+                    // Live change: the camera hardware is reconfigured and the
+                    // server re-prices the session before anything is billed.
+                    void confirmUpgrade(next);
+                    return;
+                  }
+                  setQuality(next);
+                  qualityRef.current = next;
+                }}
                 className="rounded-md border border-border/60 bg-background/70 px-2 py-1 text-xs text-foreground backdrop-blur-md"
               >
                 {QUALITY_LEVELS.map((q) => (
@@ -842,6 +1168,21 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={smartMode && policy.smartEnabled}
+                disabled={!policy.smartEnabled}
+                onChange={(event) => {
+                  setSmartMode(event.target.checked);
+                  if (!event.target.checked) {
+                    pendingUpgradeRef.current = null;
+                    setPendingUpgrade(null);
+                  }
+                }}
+              />
+              Smart Camera mode
             </label>
             {active && zoomCaps && (
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
