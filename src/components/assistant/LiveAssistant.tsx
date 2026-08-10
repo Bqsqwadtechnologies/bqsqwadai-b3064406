@@ -1136,8 +1136,17 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               Quality
               <select
                 value={quality}
-                onChange={(event) => setQuality(event.target.value as QualityLevel)}
-                disabled={active}
+                onChange={(event) => {
+                  const next = event.target.value as QualityLevel;
+                  if (active) {
+                    // Live change: the camera hardware is reconfigured and the
+                    // server re-prices the session before anything is billed.
+                    void confirmUpgrade(next);
+                    return;
+                  }
+                  setQuality(next);
+                  qualityRef.current = next;
+                }}
                 className="rounded-md border border-border/60 bg-background/70 px-2 py-1 text-xs text-foreground backdrop-blur-md"
               >
                 {QUALITY_LEVELS.map((q) => (
