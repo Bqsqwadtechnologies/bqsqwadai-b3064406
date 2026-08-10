@@ -185,10 +185,33 @@ export async function ensureSignupBonus(uid: string): Promise<void> {
   }
 }
 
+/**
+ * Every reason credits can move. `spend`/`grant`/`remove` are the historical
+ * names kept so existing records still read correctly; the rest describe the
+ * business event precisely so the ledger can be audited without guesswork.
+ */
+export const LEDGER_TYPES = [
+  "spend",
+  "usage",
+  "grant",
+  "purchase",
+  "subscription",
+  "referral_reward",
+  "promotional_credit",
+  "refund",
+  "expire",
+  "remove",
+  "admin_grant",
+  "admin_adjustment",
+  "admin_reversal",
+] as const;
+
+export type LedgerType = (typeof LEDGER_TYPES)[number];
+
 export type LedgerEntry = {
   id: string;
   uid: string;
-  type: "spend" | "grant" | "purchase" | "refund" | "expire" | "remove";
+  type: LedgerType;
   feature: string;
   credits: number;
   balanceAfter: number;
@@ -196,18 +219,63 @@ export type LedgerEntry = {
   currency?: string;
   reference?: string;
   note?: string;
+  /** Mandatory human reason for every administrator-initiated movement. */
+  reason?: string;
+  /** Who performed an administrator action (never client supplied). */
+  adminUid?: string;
+  adminEmail?: string;
+  /** Links a reversal/correction back to the entry it acts on. */
+  relatedTransactionId?: string;
+  /** Set on the original entry once it has been reversed. */
+  reversed?: boolean;
+  reversedBy?: string;
+  reversedAt?: string;
+  metadata?: string;
   createdAt: string;
 };
 
-async function writeLedger(entry: Omit<LedgerEntry, "id" | "createdAt">): Promise<void> {
+type LedgerInput = Omit<LedgerEntry, "id" | "createdAt"> & {
+  /** Caller-supplied id, so a caller can reference the entry it just wrote. */
+  ledgerId?: string;
+};
+
+/**
+ * Append one credit-movement record. Ledger writes are append-only: ids are
+ * unique per movement and existing entries are never rewritten except to mark
+ * them reversed (which itself creates a second, opposite entry).
+ */
+async function writeLedger(entry: LedgerInput): Promise<string> {
+  const { ledgerId, ...rest } = entry;
+  const id = ledgerId ?? newId();
   try {
-    await adminSetDoc(`creditTransactions/${newId()}`, {
-      ...entry,
+    await adminSetDoc(`creditTransactions/${id}`, {
+      ...rest,
       createdAt: new Date().toISOString(),
     });
   } catch (error) {
     console.error("ledger write failed", error);
   }
+  return id;
+}
+
+export async function getTransaction(id: string): Promise<LedgerEntry | null> {
+  const doc = await adminGetDoc(`creditTransactions/${id}`);
+  if (!doc) return null;
+  return mapLedger({ ...doc, id });
+}
+
+/** Marks an original entry as reversed. Never changes its amount. */
+export async function markTransactionReversed(
+  id: string,
+  reversalId: string,
+  adminUid: string,
+): Promise<void> {
+  await adminSetDoc(`creditTransactions/${id}`, {
+    reversed: true,
+    reversedBy: reversalId,
+    reversedAt: new Date().toISOString(),
+    reversedByAdmin: adminUid,
+  });
 }
 
 /** Spend credits: subscription bucket first (it expires), then permanent. */
