@@ -291,6 +291,38 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         setAnswer("");
         trace.meta({ questionChars: spoken.length });
 
+        // Device commands are executed by the shared Device Action Engine before
+        // any model call, and the spoken reply is the real device outcome.
+        const { handleSpokenDeviceCommand } = await import("@/lib/device/spoken");
+        const deviceOutcome = await handleSpokenDeviceCommand(spoken);
+        if (deviceOutcome) {
+          if (!alive()) return;
+          setAnswer(deviceOutcome.spoken);
+          if (optionsRef.current.voiceOut !== false) {
+            setEngineState("ai_speaking");
+            const stream = createSpeechStream({
+              voiceId: settings.voiceId,
+              lang: settings.language,
+              rate: speedRate(settings.speed),
+              ...(optionsRef.current.onSpeechLevel
+                ? { onLevel: optionsRef.current.onSpeechLevel }
+                : {}),
+            });
+            stream.push(deviceOutcome.spoken);
+            stream.end();
+            await stream.finished;
+          }
+          if (!alive()) return;
+          historyRef.current = [
+            ...historyRef.current,
+            { role: "user", text: spoken },
+            { role: "assistant", text: deviceOutcome.spoken },
+          ].slice(-16);
+          setHistory(historyRef.current);
+          optionsRef.current.onTurn?.(spoken, deviceOutcome.spoken);
+          return;
+        }
+
         // Vision is attached only when this turn actually needs the camera.
         let imageDataUrl: string | undefined;
         const frameProvider = optionsRef.current.getFrame;

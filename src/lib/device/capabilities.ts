@@ -79,7 +79,12 @@ export type CapabilityKey =
   | "location"
   | "maps"
   | "camera"
-  | "settings";
+  | "settings"
+  | "apps"
+  | "share"
+  | "alarm"
+  | "wifi"
+  | "power";
 
 export type Capability = {
   level: CapabilityLevel;
@@ -145,6 +150,40 @@ export function capability(key: CapabilityKey, device: DeviceProfile): Capabilit
       return {
         level: "unsupported",
         note: "Web apps cannot open Android or iOS system settings directly.",
+      };
+    case "apps":
+      // Deep links work on every platform; whether the app is installed is only
+      // known once the link is tried, so this is "limited" outside native.
+      return native
+        ? { level: "supported" }
+        : {
+            level: "limited",
+            note: "I can open an app through its link. If it isn't installed, the website opens instead.",
+          };
+    case "share":
+      if (native) return { level: "supported" };
+      return typeof navigator !== "undefined" && typeof navigator.share === "function"
+        ? { level: "supported" }
+        : {
+            level: "limited",
+            note: "This browser has no system share sheet, so I'll open the app with your text ready to paste.",
+          };
+    case "alarm":
+      if (native) return { level: "supported" };
+      return {
+        level: "limited",
+        note: "A web app can't create a real phone alarm. I can open your clock app, or run a timer while BQ Sqwad AI stays open.",
+      };
+    case "wifi":
+      if (native && device.platform === "android") return { level: "limited" };
+      return {
+        level: "unsupported",
+        note: "Android and iOS block apps from switching Wi-Fi on or off. Use quick settings for that.",
+      };
+    case "power":
+      return {
+        level: "unsupported",
+        note: "Your phone does not allow BQ Sqwad AI to power off the device. Hold the power button instead.",
       };
   }
 }
