@@ -16,6 +16,14 @@ import { APP_VERSION } from "@/components/AppMenu";
 import { VoicePicker } from "@/components/voice/VoicePicker";
 import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { MemoryPanel } from "@/components/settings/MemoryPanel";
+import { LatencyPanel } from "@/components/voice/LatencyPanel";
+import {
+  floatingCapability,
+  promptInstall,
+  setFloatingEnabled,
+  subscribeFloating,
+  watchInstallability,
+} from "@/lib/floating-mode";
 import { DEFAULT_VOICE_ID, voiceById } from "@/lib/voices";
 import { readLocalVoice, writeLocalVoice } from "@/lib/voice-preference";
 import {
@@ -109,6 +117,8 @@ function SettingsContent() {
       ...(patch.style !== undefined ? { voiceStyle: patch.style } : {}),
       ...(patch.speed !== undefined ? { voiceSpeed: patch.speed } : {}),
       ...(patch.captions !== undefined ? { voiceCaptions: patch.captions } : {}),
+      ...(patch.fastMode !== undefined ? { voiceFastMode: patch.fastMode } : {}),
+      ...(patch.floating !== undefined ? { voiceFloating: patch.floating } : {}),
     });
   };
 
@@ -120,6 +130,8 @@ function SettingsContent() {
     voiceStyle?: ResponseStyle;
     voiceSpeed?: ResponseSpeed;
     voiceCaptions?: boolean;
+    voiceFastMode?: boolean;
+    voiceFloating?: boolean;
   }) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
@@ -292,10 +304,28 @@ function SettingsContent() {
                 Show live captions of what the assistant says
               </label>
             )}
+            {voicePrefs && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Row
+                  label="Fast Response Mode"
+                  hint="The assistant answers the moment you stop speaking and starts talking on its first words instead of waiting for the full reply. Recommended."
+                  checked={voicePrefs.fastMode}
+                  onChange={(v) => changeVoicePrefs({ fastMode: v })}
+                />
+                <FloatingRow
+                  enabled={voicePrefs.floating}
+                  onChange={(v) => {
+                    setFloatingEnabled(v);
+                    changeVoicePrefs({ floating: v });
+                  }}
+                />
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">
               Speaking another language? Your chosen voice does its best in that language, and new
               accounts start with the closest native-sounding voice automatically.
             </p>
+            <LatencyPanel />
           </div>
 
           <div className="panel space-y-5 p-6">
@@ -431,6 +461,47 @@ function Row({
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+    </div>
+  );
+}
+
+/**
+ * Floating assistant opt-in. It states plainly what this platform can do, and
+ * offers installing the app where that unlocks the fuller experience.
+ */
+function FloatingRow({
+  enabled,
+  onChange,
+}: {
+  enabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const [capability, setCapability] = useState(() => floatingCapability());
+
+  useEffect(() => {
+    const stopWatching = watchInstallability();
+    const unsubscribe = subscribeFloating(() => setCapability(floatingCapability()));
+    setCapability(floatingCapability());
+    return () => {
+      stopWatching();
+      unsubscribe();
+    };
+  }, []);
+
+  return (
+    <div className="space-y-2">
+      <Row
+        label="Floating assistant"
+        hint="Shrink a live voice or camera session into a small movable orb so it keeps listening while you use the rest of the app."
+        checked={enabled}
+        onChange={onChange}
+      />
+      <p className="text-[11px] text-muted-foreground">{capability.explanation}</p>
+      {capability.installable && !capability.installed && (
+        <Button variant="silver" size="sm" onClick={() => void promptInstall()}>
+          Install BQ Sqwad AI
+        </Button>
+      )}
     </div>
   );
 }

@@ -1,0 +1,17 @@
+{
+  "name": "BQ Sqwad AI",
+  "short_name": "BQ Sqwad",
+  "description": "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04070d",
+  "theme_color": "#04070d",
+  "categories": ["productivity", "education", "utilities"],
+  "icons": [
+    { "src": "/favicon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

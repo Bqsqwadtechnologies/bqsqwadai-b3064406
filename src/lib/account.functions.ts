@@ -20,6 +20,9 @@ const profileInput = z.object({
   voiceSpeed: z.enum(["slow", "normal", "fast"]).optional(),
   voiceCaptions: z.boolean().optional(),
   voiceBackground: z.boolean().optional(),
+  /** Fast Response Mode and the opt-in floating assistant. */
+  voiceFastMode: z.boolean().optional(),
+  voiceFloating: z.boolean().optional(),
 });
 
 function slugUsername(email: string, uid: string) {
@@ -133,6 +136,8 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.voiceSpeed !== undefined) patch.voiceSpeed = data.voiceSpeed;
     if (data.voiceCaptions !== undefined) patch.voiceCaptions = data.voiceCaptions;
     if (data.voiceBackground !== undefined) patch.voiceBackground = data.voiceBackground;
+    if (data.voiceFastMode !== undefined) patch.voiceFastMode = data.voiceFastMode;
+    if (data.voiceFloating !== undefined) patch.voiceFloating = data.voiceFloating;
     await admin.adminSetDoc(`users/${user.uid}`, patch);
     return { ok: true };
   });
