@@ -26,7 +26,7 @@ const bodySchema = z.object({
 
 const STYLE_RULES: Record<string, string> = {
   concise: "Answer in one or two short sentences. No preamble.",
-  balanced: "Answer in two or three natural sentences.",
+  balanced: "Answer in two or three natural sentences. Lead with the answer, no preamble.",
   detailed: "Answer thoroughly but stay spoken-friendly, up to about 120 words.",
   friendly: "Answer warmly and personally, like a close friend on a call.",
   professional: "Answer precisely and professionally, calm and measured.",
@@ -56,32 +56,35 @@ export const Route = createFileRoute("/api/voice-turn")({
           return Response.json({ error: "Please sign in again to use voice." }, { status: 401 });
         }
 
-        // Abuse guard — one conversational turn is one request per caller.
-        const { rateLimit } = await import("@/lib/guard.server");
-        const limit = await rateLimit("voice-turn", uid, 60, 60_000);
+        // Every pre-flight check runs in parallel: they are independent, and
+        // running them in sequence added a fixed delay to every spoken turn.
+        const [{ rateLimit }, { adminGetDoc }] = await Promise.all([
+          import("@/lib/guard.server"),
+          import("@/lib/firebase-admin.server"),
+        ]);
+        const [limit, profile] = await Promise.all([
+          rateLimit("voice-turn", uid, 60, 60_000),
+          adminGetDoc(`users/${uid}`),
+        ]);
         if (!limit.allowed) {
           return Response.json(
             { error: "You are speaking faster than we can answer. Give it a second." },
             { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } },
           );
         }
-
-        const { adminGetDoc } = await import("@/lib/firebase-admin.server");
-        const profile = await adminGetDoc(`users/${uid}`);
         if (profile?.suspended === true) {
           return Response.json({ error: "Your account is suspended." }, { status: 403 });
         }
 
         if (parsed.imageDataUrl) {
           const { getBalance, getPricing } = await import("@/lib/credits.server");
-          const pricing = await getPricing();
+          const [pricing, balance] = await Promise.all([getPricing(), getBalance(uid)]);
           if (!pricing.camera.enabled) {
             return Response.json(
               { error: "Live Camera is temporarily disabled." },
               { status: 503 },
             );
           }
-          const balance = await getBalance(uid);
           if (balance.total < 1) {
             return Response.json(
               { error: "You are out of credits. Top up to keep using Live Camera." },
@@ -100,7 +103,12 @@ export const Route = createFileRoute("/api/voice-turn")({
           BQ_SYSTEM_PROMPT,
           `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
           STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced,
-          `Speak in the user's language (${parsed.language}) unless they clearly switch language.`,
+          `LANGUAGE: reply in exactly the same language, dialect and register the user just spoke in — including Nigerian English, Nigerian Pidgin, Igbo, Yoruba, Hausa, French, Spanish or a mix of them. Never translate the user's words into another language, never "correct" their dialect, and never switch to English because it is easier. Only translate when the user explicitly asks you to translate.${
+            parsed.language && parsed.language !== "auto"
+              ? ` Their preferred language setting is ${parsed.language}, but what they actually spoke always wins.`
+              : ""
+          }`,
+          `Keep spoken answers short unless the user asks for detail: a few natural sentences, answer first.`,
           parsed.imageDataUrl
             ? `You can also see the user's live camera. The CURRENT frame always wins over anything seen earlier: name what is in view with a confidence word, read visible text verbatim, and mention left/right/near/far only when it matters. If the question is not about the view, just answer it and do not describe the scene.`
             : `You have no camera in this turn — never claim to see anything.`,
