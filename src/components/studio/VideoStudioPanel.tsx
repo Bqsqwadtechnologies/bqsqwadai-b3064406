@@ -231,6 +231,18 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     [fail, finish],
   );
 
+  // A render keeps running on our servers: pick an unfinished job back up.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    const jobId = rememberedJob();
+    if (!jobId) return;
+    resumed.current = true;
+    setBusy(true);
+    setStatus("Reconnecting to your video…");
+    void pollVideo(jobId, 1);
+  }, [pollVideo]);
+
   const openConfirm = () => {
     if (!canSubmit) return;
     if (!ensureCredits(cost)) return;
