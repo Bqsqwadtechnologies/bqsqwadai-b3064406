@@ -464,3 +464,44 @@ function Row({
     </div>
   );
 }
+
+/**
+ * Floating assistant opt-in. It states plainly what this platform can do, and
+ * offers installing the app where that unlocks the fuller experience.
+ */
+function FloatingRow({
+  enabled,
+  onChange,
+}: {
+  enabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const [capability, setCapability] = useState(() => floatingCapability());
+
+  useEffect(() => {
+    const stopWatching = watchInstallability();
+    const unsubscribe = subscribeFloating(() => setCapability(floatingCapability()));
+    setCapability(floatingCapability());
+    return () => {
+      stopWatching();
+      unsubscribe();
+    };
+  }, []);
+
+  return (
+    <div className="space-y-2">
+      <Row
+        label="Floating assistant"
+        hint="Shrink a live voice or camera session into a small movable orb so it keeps listening while you use the rest of the app."
+        checked={enabled}
+        onChange={onChange}
+      />
+      <p className="text-[11px] text-muted-foreground">{capability.explanation}</p>
+      {capability.installable && !capability.installed && (
+        <Button variant="silver" size="sm" onClick={() => void promptInstall()}>
+          Install BQ Sqwad AI
+        </Button>
+      )}
+    </div>
+  );
+}
