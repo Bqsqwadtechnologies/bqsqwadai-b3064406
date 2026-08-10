@@ -41,6 +41,7 @@ import {
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Settings — BQ Sqwad AI" },
       {
         name: "description",

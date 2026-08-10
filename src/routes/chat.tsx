@@ -6,6 +6,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 export const Route = createFileRoute("/chat")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "BQ Sqwad AI Chat — Intelligent AI Assistant" },
       {
         name: "description",
@@ -18,7 +19,6 @@ export const Route = createFileRoute("/chat")({
       { property: "og:url", content: "https://bqsqwadai.com/chat" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://bqsqwadai.com/chat" }],
   }),
   component: ChatPage,
 });

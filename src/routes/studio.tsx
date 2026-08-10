@@ -12,6 +12,7 @@ const StudioWorkbench = lazy(() =>
 export const Route = createFileRoute("/studio")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "AI Studio — Images, Video, Music & Documents | BQ Sqwad AI" },
       {
         name: "description",

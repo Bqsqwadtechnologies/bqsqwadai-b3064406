@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+
 Disallow: /admin
 Disallow: /api/
 Disallow: /dashboard
@@ -7,5 +8,11 @@ Disallow: /settings
 Disallow: /profile
 Disallow: /credits
 Disallow: /subscribe
+Disallow: /studio
+Disallow: /camera
+Disallow: /voice
+Disallow: /translator
+Disallow: /login
+Disallow: /signup
 
 Sitemap: https://bqsqwadai.com/sitemap.xml

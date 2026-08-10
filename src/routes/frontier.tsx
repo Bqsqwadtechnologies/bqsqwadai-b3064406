@@ -6,6 +6,7 @@ import { PersonaChat } from "@/components/chat/PersonaChat";
 export const Route = createFileRoute("/frontier")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "BQ Frontier Lab — Research & Innovation" },
       {
         name: "description",

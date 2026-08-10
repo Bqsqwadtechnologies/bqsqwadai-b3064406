@@ -16,6 +16,7 @@ const VoiceTutor = lazy(() =>
 export const Route = createFileRoute("/voice")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Live Voice Assistant — BQ Sqwad AI" },
       {
         name: "description",

@@ -11,6 +11,7 @@ const AudioTranslator = lazy(() =>
 export const Route = createFileRoute("/translator")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Audio Translator — BQ Sqwad AI" },
       {
         name: "description",

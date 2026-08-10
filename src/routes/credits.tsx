@@ -50,6 +50,7 @@ import { QUALITY_LABEL, QUALITY_LEVELS, cameraRate } from "@/lib/quality-pricing
 export const Route = createFileRoute("/credits")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "AI Credit Store — BQ Sqwad AI" },
       {
         name: "description",

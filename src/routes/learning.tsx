@@ -49,7 +49,12 @@ export const Route = createFileRoute("/learning")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: "https://bqsqwadai.com/learning" },
+      { property: "og:site_name", content: "BQ Sqwad AI" },
+      { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
+      { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/learning" }],
   }),
   component: LearningPage,
 });

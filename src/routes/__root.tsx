@@ -107,16 +107,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
       },
-      {
-        property: "og:image",
-        content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/dcc30c5a-4843-48cb-980f-85a69452d55f/id-preview-cb8387e5--c140f924-d499-4378-ac83-c2d59e5ba975.lovable.app-1785863535538.png",
-      },
-      {
-        name: "twitter:image",
-        content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/dcc30c5a-4843-48cb-980f-85a69452d55f/id-preview-cb8387e5--c140f924-d499-4378-ac83-c2d59e5ba975.lovable.app-1785863535538.png",
-      },
       { name: "theme-color", content: "#000000" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -154,6 +144,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               "@id": "https://bqsqwadai.com/#organization",
               name: "BQ Sqwad AI",
               url: "https://bqsqwadai.com",
+              logo: "https://bqsqwadai.com/icon-512.png",
               description:
                 "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
             },

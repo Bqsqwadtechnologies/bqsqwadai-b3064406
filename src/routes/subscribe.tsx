@@ -30,6 +30,7 @@ import { PaymentNoticeDialog } from "@/components/premium/PaymentNoticeDialog";
 export const Route = createFileRoute("/subscribe")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Subscribe — Business or BQ Sqwad Learning" },
       {
         name: "description",
