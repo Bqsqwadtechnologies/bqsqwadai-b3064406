@@ -33,10 +33,11 @@ export const RESPONSE_STYLES: Array<{ id: ResponseStyle; label: string }> = [
   { id: "professional", label: "Professional" },
 ];
 
+// Natural but assistant-brisk reading speeds (see DEFAULT_TTS_RATE in speech.ts).
 export const RESPONSE_SPEEDS: Array<{ id: ResponseSpeed; label: string; rate: number }> = [
-  { id: "slow", label: "Slow", rate: 0.85 },
-  { id: "normal", label: "Normal", rate: 1 },
-  { id: "fast", label: "Fast", rate: 1.15 },
+  { id: "slow", label: "Slow", rate: 1 },
+  { id: "normal", label: "Normal", rate: 1.25 },
+  { id: "fast", label: "Fast", rate: 1.4 },
 ];
 
 export const VOICE_LANGUAGES: Array<{ id: string; label: string }> = [

@@ -128,6 +128,13 @@ let aiVoiceAvailable = true;
 let currentAudio: HTMLAudioElement | null = null;
 /** In-flight TTS fetch, aborted the instant the user interrupts. */
 let currentClipFetch: AbortController | null = null;
+/** Every in-flight streaming TTS fetch, aborted together on interrupt. */
+const inflightFetches = new Set<AbortController>();
+/**
+ * Reading speed for AI voice output. Slightly faster than conversational
+ * speech so the assistant feels responsive; tune here (1.2–1.4 is natural).
+ */
+export const DEFAULT_TTS_RATE = 1.25;
 /**
  * Bumped by every cancel so a clip that was already in flight can never start
  * playing after the user has interrupted (the single biggest source of the AI
@@ -144,6 +151,8 @@ export function cancelSpeech() {
     currentClipFetch.abort();
     currentClipFetch = null;
   }
+  inflightFetches.forEach((controller) => controller.abort());
+  inflightFetches.clear();
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.src = "";
@@ -471,6 +480,153 @@ export async function speakText(text: string, opts: SpeakOptions = {}): Promise<
 /** True when AI voices have not been ruled out by the server this session. */
 export function aiVoiceEnabled() {
   return aiVoiceAvailable;
+}
+
+/* --------------------------- streaming playback --------------------------- */
+
+/**
+ * A live speech stream: text is pushed in as the model generates it and the
+ * voice starts on the first safe chunk, with the next clips fetched while the
+ * current one plays. One clip at a time, in order, no gaps, no overlap.
+ */
+export type SpeechStream = {
+  push: (text: string) => void;
+  end: () => void;
+  /** Resolves once the last queued chunk has finished playing. */
+  finished: Promise<void>;
+};
+
+/** Start speaking as soon as this much text exists (fast first word). */
+const STREAM_MIN_CHARS = 20;
+/** Never wait longer than this for a sentence end before speaking. */
+const STREAM_MAX_CHARS = 180;
+/** How many chunks are fetched ahead of playback. */
+const STREAM_LOOKAHEAD = 3;
+
+export function createSpeechStream(opts: SpeakOptions = {}): SpeechStream {
+  // A new response always ends the previous session first — never two at once.
+  cancelSpeech();
+  const voiceId = opts.voiceId?.trim() || activeVoiceId;
+  const rate = opts.rate ?? DEFAULT_TTS_RATE;
+  const playOpts: SpeakOptions = { ...opts, rate };
+  const epoch = speechEpoch;
+
+  setState({
+    status: "loading",
+    sessionId: epoch,
+    segment: 0,
+    segments: 0,
+    text: "",
+    error: null,
+    voiceId,
+    rate,
+  });
+
+  let buffer = "";
+  let full = "";
+  let ended = false;
+  let spoken = 0;
+  const queue: Array<{ text: string; clip: Promise<Blob | null> }> = [];
+  let wake: (() => void) | null = null;
+  const notify = () => {
+    const fn = wake;
+    wake = null;
+    fn?.();
+  };
+
+  const fetchClip = (text: string): Promise<Blob | null> => {
+    if (!aiVoiceAvailable) return Promise.resolve(null);
+    const controller = new AbortController();
+    inflightFetches.add(controller);
+    return fetchVoiceClip(text, voiceId, opts.lang, controller.signal)
+      .then((clip) => (clip && clip.size > 0 ? clip : null))
+      .catch(() => null)
+      .finally(() => inflightFetches.delete(controller));
+  };
+
+  /** Pull the next speakable chunk: sentence first, else a safe word break. */
+  const takeChunk = (flush: boolean): string | null => {
+    buffer = buffer.replace(/^\s+/, "");
+    if (!buffer) return null;
+    const pattern = /[.!?…](\s|$)/g;
+    let match = pattern.exec(buffer);
+    while (match) {
+      const cut = match.index + match[0].length;
+      if (cut >= STREAM_MIN_CHARS) return buffer.slice(0, cut).trim();
+      match = pattern.exec(buffer);
+    }
+    if (buffer.length >= STREAM_MAX_CHARS) {
+      const cut = buffer.lastIndexOf(" ", STREAM_MAX_CHARS);
+      if (cut >= STREAM_MIN_CHARS) return buffer.slice(0, cut).trim();
+    }
+    if (flush) return buffer.trim();
+    return null;
+  };
+
+  const pump = () => {
+    while (queue.length < STREAM_LOOKAHEAD) {
+      const chunk = takeChunk(ended);
+      if (!chunk) break;
+      buffer = buffer.slice(chunk.length).replace(/^\s+/, "");
+      queue.push({ text: chunk, clip: fetchClip(chunk) });
+    }
+    if (queue.length) {
+      setState({ segments: spoken + queue.length });
+      notify();
+    }
+  };
+
+  const finished = (async () => {
+    while (true) {
+      if (epoch !== speechEpoch) return;
+      await waitWhilePaused(epoch);
+      if (epoch !== speechEpoch) return;
+      if (!queue.length) {
+        if (ended && !buffer.trim()) break;
+        pump();
+        if (!queue.length) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+            window.setTimeout(resolve, 60);
+          });
+          continue;
+        }
+      }
+      const item = queue.shift()!;
+      pump();
+      spoken += 1;
+      setState({ status: "speaking", segment: spoken });
+      const clip = await item.clip;
+      if (epoch !== speechEpoch) return;
+      let ok = false;
+      if (clip) ok = await playClip(clip, playOpts, epoch);
+      if (epoch !== speechEpoch) return;
+      if (!ok) {
+        // A failed chunk never kills the response — recover on-device.
+        await speakOnDevice(item.text, playOpts);
+        if (epoch !== speechEpoch) return;
+      }
+    }
+    if (epoch === speechEpoch) {
+      setState({ status: "completed", segment: spoken, segments: spoken });
+    }
+  })();
+
+  return {
+    push(text: string) {
+      if (!text || ended || epoch !== speechEpoch) return;
+      buffer += text;
+      full += text;
+      setState({ text: full.trim() });
+      pump();
+    },
+    end() {
+      ended = true;
+      pump();
+      notify();
+    },
+    finished,
+  };
 }
 
 /**
