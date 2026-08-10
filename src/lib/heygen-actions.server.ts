@@ -1,0 +1,400 @@
+/**
+ * BQ Sqwad AI — HeyGen video studio actions (server only).
+ *
+ * Money rules enforced here, never in the browser:
+ *  1. Authenticate, rate-limit and de-duplicate the request.
+ *  2. Price the render from the admin-managed rate table (client numbers ignored).
+ *  3. Reserve the estimated credits BEFORE calling HeyGen.
+ *  4. On completion, settle against the *actual* rendered duration:
+ *     refund the difference when it is shorter, charge the difference when longer.
+ *  5. On any failure, refund every reserved credit and record the failure.
+ */
+import { requireUid } from "@/lib/chat.server";
+import { enforceRateLimit } from "@/lib/guard.server";
+import { getBalance, newId, refundCredits, spendCredits } from "@/lib/credits.server";
+import {
+  recordGeneration,
+  slugify,
+  uploadGeneratedFile,
+  type GenerationRecord,
+} from "@/lib/studio.server";
+import {
+  DEFAULT_HEYGEN_RATES,
+  HEYGEN_ASPECT_LABEL,
+  HEYGEN_QUALITIES,
+  HEYGEN_QUALITY_LABEL,
+  HEYGEN_QUALITY_NOTE,
+  HEYGEN_RESOLUTION,
+  estimateScriptSeconds,
+  heygenCreditCost,
+  heygenProviderCostUsd,
+  resolveHeygenQuality,
+  type HeygenAspect,
+  type HeygenQuality,
+} from "@/lib/heygen-catalog";
+import {
+  downloadHeygenVideo,
+  findHeygenType,
+  getHeygenCatalog,
+  getHeygenSettings,
+  getHeygenStatus,
+  heygenConfigured,
+  markHeygenJobSettled,
+  readHeygenJob,
+  recordHeygenCost,
+  saveHeygenJob,
+  startHeygenRender,
+} from "@/lib/heygen.server";
+
+const FEATURE = "heygen-video";
+
+/* -------------------------------------------------------------------------- */
+/* Studio configuration for the browser                                       */
+/* -------------------------------------------------------------------------- */
+
+export async function runHeygenStudio(input: { idToken: string }) {
+  const uid = await requireUid(input.idToken);
+  const [settings, balance] = await Promise.all([getHeygenSettings(), getBalance(uid)]);
+  const configured = heygenConfigured() && settings.enabled;
+  const catalog = configured
+    ? await getHeygenCatalog().catch(() => ({ avatars: [], voices: [] }))
+    : { avatars: [], voices: [] };
+
+  return {
+    configured,
+    rates: settings.rates,
+    balance: balance.total,
+    qualities: HEYGEN_QUALITIES.map((tier) => ({
+      id: tier,
+      label: HEYGEN_QUALITY_LABEL[tier],
+      note: HEYGEN_QUALITY_NOTE[tier],
+      creditPerSecond: settings.rates[tier],
+      resolution: HEYGEN_RESOLUTION[tier],
+    })),
+    aspects: Object.entries(HEYGEN_ASPECT_LABEL).map(([id, label]) => ({ id, label })),
+    types: settings.types
+      .filter((t) => t.active)
+      .map((t) => ({
+        id: t.id,
+        label: t.label,
+        blurb: t.blurb,
+        mode: t.mode,
+        qualities: t.qualities,
+        aspects: t.aspects,
+        needsAvatar: t.needsAvatar,
+        needsVoice: t.needsVoice,
+        maxSeconds: t.maxSeconds,
+        maxInput: t.maxInput,
+        limitation: t.limitation,
+      })),
+    avatars: catalog.avatars,
+    voices: catalog.voices,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Start a render                                                             */
+/* -------------------------------------------------------------------------- */
+
+export async function runHeygenStart(input: {
+  idToken: string;
+  typeId: string;
+  quality: HeygenQuality;
+  aspect: HeygenAspect;
+  text: string;
+  avatarIds?: string[];
+  voiceId?: string | null;
+  /** Only used by prompt-driven cinematic renders. */
+  seconds?: number;
+  requestId?: string | null;
+}): Promise<{
+  jobId: string;
+  estimatedCredits: number;
+  estimatedSeconds: number;
+  quality: HeygenQuality;
+  notice: string | null;
+}> {
+  const uid = await requireUid(input.idToken);
+  await enforceRateLimit("heygen-video", uid, 10, 60_000);
+
+  const settings = await getHeygenSettings();
+  if (!settings.enabled || !heygenConfigured()) {
+    throw new Error("Avatar video generation is temporarily unavailable. Please try again later.");
+  }
+  const type = findHeygenType(settings, input.typeId);
+  if (!type || !type.active) {
+    throw new Error("That video type is not available. Please pick one of the listed options.");
+  }
+  if (type.entitlement) {
+    const { verifyIdToken } = await import("@/lib/firebase-admin.server");
+    const { requireEntitlement } = await import("@/lib/entitlements.server");
+    const user = await verifyIdToken(input.idToken);
+    await requireEntitlement(user, type.entitlement as never, "studio/heygen-video");
+  }
+
+  const text = input.text.trim();
+  if (text.length < 3) throw new Error("Please write what the video should say or show.");
+  if (text.length > type.maxInput) {
+    throw new Error(`Keep this under ${type.maxInput} characters for ${type.label}.`);
+  }
+  const avatarIds = (input.avatarIds ?? []).filter((id) => typeof id === "string" && id.length > 5);
+  if (type.needsAvatar && avatarIds.length === 0) {
+    throw new Error("Choose an avatar for this video.");
+  }
+
+  // Duplicate-submit guard: a double tap can never start two paid renders.
+  if (input.requestId) {
+    const { claimOnce } = await import("@/lib/guard.server");
+    const claimed = await claimOnce(`heygen-video:${uid}`, input.requestId, 300_000);
+    if (!claimed) {
+      throw new Error("That video is already being generated. Please wait for it to finish.");
+    }
+  }
+
+  // Effective quality: never promise a tier the provider cannot deliver, and
+  // never charge for one either — the delivered tier sets the rate.
+  const resolved = resolveHeygenQuality(type, input.quality);
+  const rate = settings.rates[resolved.quality] ?? DEFAULT_HEYGEN_RATES[resolved.quality];
+  const aspect: HeygenAspect = type.aspects.includes(input.aspect) ? input.aspect : type.aspects[0]!;
+
+  const estimatedSeconds =
+    type.mode === "script"
+      ? Math.min(type.maxSeconds, Math.max(3, estimateScriptSeconds(text)))
+      : Math.min(type.maxSeconds, Math.max(4, Math.round(Number(input.seconds ?? 10))));
+  const estimatedCredits = heygenCreditCost(rate, estimatedSeconds);
+
+  const balance = await getBalance(uid);
+  if (balance.total < estimatedCredits) {
+    throw new Error(
+      `You need about ${estimatedCredits} credits for this ${HEYGEN_QUALITY_LABEL[resolved.quality]} video and you have ${balance.total}. Top up to continue.`,
+    );
+  }
+
+  const jobId = newId();
+  const title = text.slice(0, 120);
+
+  // Reserve first: a provider failure refunds in full, so a render can never
+  // happen without a charge, nor a charge without a render.
+  const before = balance.total;
+  const after = await spendCredits({
+    uid,
+    feature: `${FEATURE}-${resolved.quality}`,
+    credits: estimatedCredits,
+    note: `${type.label} (${HEYGEN_QUALITY_LABEL[resolved.quality]}, ~${estimatedSeconds}s) — job ${jobId}`,
+    metadata: { jobId, typeId: type.id, aspect },
+  });
+  const charged = Math.max(0, before - after.total);
+
+  let ref: string;
+  try {
+    ref = await startHeygenRender({
+      type,
+      resolution: resolved.resolution,
+      aspect,
+      text,
+      avatarIds,
+      voiceId: input.voiceId?.trim() || null,
+      seconds: estimatedSeconds,
+      idempotencyKey: `${uid}-${jobId}`,
+      title,
+    });
+  } catch (error) {
+    if (charged > 0) {
+      await refundCredits({
+        uid,
+        credits: charged,
+        feature: `${FEATURE}-${resolved.quality}`,
+        reference: jobId,
+        note: "Avatar video could not start",
+      }).catch(() => {});
+    }
+    await recordHeygenCost({
+      id: jobId,
+      uid,
+      typeId: type.id,
+      quality: resolved.quality,
+      seconds: 0,
+      credits: 0,
+      providerUsd: null,
+      status: "failed",
+    });
+    throw error;
+  }
+
+  await saveHeygenJob(uid, {
+    id: jobId,
+    ref,
+    typeId: type.id,
+    typeLabel: type.label,
+    quality: resolved.quality,
+    aspect,
+    reserved: estimatedCredits,
+    charged,
+    rate,
+    estimatedSeconds,
+    title,
+    createdAt: new Date().toISOString(),
+    settled: false,
+  });
+
+  const notice = resolved.downgraded
+    ? `${HEYGEN_QUALITY_LABEL[input.quality]} is not available for ${type.label}; rendering in ${HEYGEN_QUALITY_LABEL[resolved.quality]} and billing at that rate.`
+    : type.limitation;
+
+  return {
+    jobId,
+    estimatedCredits,
+    estimatedSeconds,
+    quality: resolved.quality,
+    notice,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Poll a render                                                              */
+/* -------------------------------------------------------------------------- */
+
+export async function runHeygenCheck(input: {
+  idToken: string;
+  jobId: string;
+}): Promise<
+  | { status: "pending"; phase: string; progress: number }
+  | { status: "failed"; message: string }
+  | { status: "ready"; record: GenerationRecord; credits: number; seconds: number }
+> {
+  const uid = await requireUid(input.idToken);
+  const job = await readHeygenJob(uid, input.jobId);
+  if (!job) return { status: "failed", message: "That video job could not be found." };
+
+  let state;
+  try {
+    state = await getHeygenStatus(job.ref);
+  } catch (error) {
+    console.error(`[heygen] status check failed for ${job.id}`, error);
+    return {
+      status: "pending",
+      phase: "Rendering",
+      progress: 45,
+    };
+  }
+
+  if (state.status === "pending") {
+    return { status: "pending", phase: state.phase, progress: state.progress };
+  }
+
+  if (state.status === "failed") {
+    if (!job.settled) {
+      await markHeygenJobSettled(uid, job.id);
+      if (job.charged > 0) {
+        await refundCredits({
+          uid,
+          credits: job.charged,
+          feature: `${FEATURE}-${job.quality}`,
+          reference: job.id,
+          note: `Avatar video failed: ${state.message}`.slice(0, 180),
+        }).catch(() => {});
+      }
+      await recordHeygenCost({
+        id: job.id,
+        uid,
+        typeId: job.typeId,
+        quality: job.quality,
+        seconds: 0,
+        credits: 0,
+        providerUsd: null,
+        status: "failed",
+      });
+    }
+    console.error(`[heygen] job ${job.id} failed: ${state.message}`);
+    return { status: "failed", message: state.message };
+  }
+
+  // Ready — bill the real duration, then store the MP4 in the user's library.
+  const seconds = Math.max(1, Math.round(state.seconds));
+  const finalCredits = heygenCreditCost(job.rate, seconds);
+  let credits = job.charged;
+
+  if (!job.settled) {
+    await markHeygenJobSettled(uid, job.id);
+    const difference = finalCredits - job.reserved;
+    if (job.charged > 0 && difference < 0) {
+      await refundCredits({
+        uid,
+        credits: Math.abs(difference),
+        feature: `${FEATURE}-${job.quality}`,
+        reference: job.id,
+        note: `Avatar video ran ${seconds}s — unused reservation returned`,
+      }).catch(() => {});
+      credits = Math.max(0, job.charged - Math.abs(difference));
+    } else if (job.charged > 0 && difference > 0) {
+      const extra = await spendCredits({
+        uid,
+        feature: `${FEATURE}-${job.quality}`,
+        credits: difference,
+        note: `Avatar video ran ${seconds}s — settling the extra time`,
+        metadata: { jobId: job.id },
+      }).catch(() => null);
+      if (extra) credits = job.charged + difference;
+    }
+    const settings = await getHeygenSettings();
+    const type = findHeygenType(settings, job.typeId);
+    await recordHeygenCost({
+      id: job.id,
+      uid,
+      typeId: job.typeId,
+      quality: job.quality,
+      seconds,
+      credits: job.charged > 0 ? credits : 0,
+      providerUsd: type ? heygenProviderCostUsd(type, job.quality, seconds) : null,
+      status: "completed",
+    });
+  }
+
+  const bytes = await downloadHeygenVideo(state.url);
+  const fileName = `${slugify(job.title || "avatar-video")}-${job.quality}.mp4`;
+  const { url } = await uploadGeneratedFile({
+    uid,
+    fileName,
+    contentType: "video/mp4",
+    bytes,
+  });
+  const record = await recordGeneration(uid, {
+    kind: "video",
+    title: job.title || job.typeLabel,
+    prompt: job.title,
+    url,
+    fileName,
+    contentType: "video/mp4",
+    sizeBytes: bytes.length,
+    credits,
+    option: `${job.typeLabel} · ${HEYGEN_QUALITY_LABEL[job.quality]} · ${job.aspect} · ${seconds}s`,
+  });
+
+  return { status: "ready", record, credits, seconds };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin console                                                              */
+/* -------------------------------------------------------------------------- */
+
+export async function runHeygenAdminState() {
+  const { listHeygenCosts } = await import("@/lib/heygen.server");
+  const [settings, costs] = await Promise.all([getHeygenSettings(true), listHeygenCosts(150)]);
+  const completed = costs.filter((c) => c.status === "completed");
+  const creditsBilled = completed.reduce((sum, c) => sum + c.credits, 0);
+  const providerUsd = completed.reduce((sum, c) => sum + (c.providerUsd ?? 0), 0);
+  const secondsRendered = completed.reduce((sum, c) => sum + c.seconds, 0);
+  return {
+    configured: heygenConfigured(),
+    settings,
+    costs: costs.slice(0, 60),
+    totals: {
+      renders: completed.length,
+      failed: costs.length - completed.length,
+      creditsBilled,
+      secondsRendered,
+      providerUsd: Number(providerUsd.toFixed(2)),
+      unknownCostRenders: completed.filter((c) => c.providerUsd === null).length,
+    },
+  };
+}

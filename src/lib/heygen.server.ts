@@ -1,0 +1,522 @@
+/**
+ * BQ Sqwad AI — HeyGen video provider (server only).
+ *
+ * The HeyGen API key never leaves this module: it is read from the server
+ * environment inside each call, sent only as the `X-Api-Key` header, and never
+ * logged, returned or echoed back to the browser.
+ *
+ * Endpoints used (HeyGen v3):
+ *   POST /v3/videos              — avatar / cinematic renders
+ *   GET  /v3/videos/{id}         — status, duration, download URL
+ *   POST /v3/video-agents        — prompt-to-video agent sessions
+ *   GET  /v3/video-agents/{id}   — agent session status
+ *   GET  /v3/avatars/looks       — selectable avatar looks + engine support
+ *   GET  /v3/voices              — selectable voices
+ */
+import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import {
+  DEFAULT_HEYGEN_RATES,
+  DEFAULT_HEYGEN_TYPES,
+  HEYGEN_QUALITIES,
+  type HeygenAspect,
+  type HeygenQuality,
+  type HeygenRates,
+  type HeygenVideoType,
+  type HeygenVideoTypeId,
+} from "@/lib/heygen-catalog";
+
+const API = "https://api.heygen.com";
+
+/* -------------------------------------------------------------------------- */
+/* Credentials                                                                */
+/* -------------------------------------------------------------------------- */
+
+function apiKey(): string {
+  const key = process.env["HEYGEN_API_KEY"] ?? process.env["Heygenapi"] ?? "";
+  return key.trim();
+}
+
+export function heygenConfigured(): boolean {
+  return apiKey().length > 10;
+}
+
+function requireKey(): string {
+  const key = apiKey();
+  if (key.length <= 10) {
+    throw new Error("HeyGen video generation is not configured yet. Please contact support.");
+  }
+  return key;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Transport                                                                  */
+/* -------------------------------------------------------------------------- */
+
+type ApiError = { code?: string; message?: string; param?: string | null };
+
+function friendlyError(status: number, error: ApiError | null): string {
+  const detail = (error?.message ?? "").slice(0, 240);
+  if (status === 401 || status === 403) {
+    return "The video studio could not authenticate with the render provider. Support has been notified.";
+  }
+  if (status === 429) return "The video studio is busy right now. Please try again in a minute.";
+  if (status === 400) return detail || "That video request was rejected. Please adjust it and retry.";
+  if (status >= 500) return "The render provider is temporarily unavailable. Please try again shortly.";
+  return detail || `The render provider returned an unexpected error (${status}).`;
+}
+
+async function heygenFetch<T>(
+  path: string,
+  init: { method?: "GET" | "POST"; body?: unknown; idempotencyKey?: string } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "X-Api-Key": requireKey(),
+    accept: "application/json",
+  };
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  if (init.idempotencyKey) headers["Idempotency-Key"] = init.idempotencyKey;
+
+  const res = await fetch(`${API}${path}`, {
+    method: init.method ?? "GET",
+    headers,
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+  });
+
+  const text = await res.text().catch(() => "");
+  let parsed: unknown = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (!res.ok) {
+    const error = (parsed as { error?: ApiError } | null)?.error ?? null;
+    // Log the provider detail server-side only — never the key, never to the client.
+    console.error(`[heygen] ${init.method ?? "GET"} ${path} -> ${res.status} ${text.slice(0, 300)}`);
+    throw new Error(friendlyError(res.status, error));
+  }
+  return ((parsed as { data?: T } | null)?.data ?? (parsed as T)) as T;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin-editable settings (`config/heygenVideo`)                             */
+/* -------------------------------------------------------------------------- */
+
+export type HeygenSettings = {
+  rates: HeygenRates;
+  types: HeygenVideoType[];
+  /** Global kill switch for the whole HeyGen surface. */
+  enabled: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+const TTL = 5000;
+let cache: { value: HeygenSettings; at: number } | null = null;
+
+function sanitizeRates(patch: unknown): HeygenRates {
+  const rates = { ...DEFAULT_HEYGEN_RATES };
+  if (patch && typeof patch === "object") {
+    for (const tier of HEYGEN_QUALITIES) {
+      const value = Number((patch as Record<string, unknown>)[tier]);
+      if (Number.isFinite(value) && value > 0 && value <= 500) {
+        rates[tier] = Number(value.toFixed(2));
+      }
+    }
+  }
+  return rates;
+}
+
+function optionalUsd(value: unknown, fallback: number | null): number | null {
+  if (value === null) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 1000) return fallback;
+  return Number(n.toFixed(4));
+}
+
+function mergeType(base: HeygenVideoType, patch: Partial<HeygenVideoType>): HeygenVideoType {
+  const seconds = Number(patch.maxSeconds);
+  return {
+    ...base,
+    active: typeof patch.active === "boolean" ? patch.active : base.active,
+    maxSeconds:
+      Number.isFinite(seconds) && seconds >= 4 && seconds <= base.maxSeconds
+        ? Math.round(seconds)
+        : base.maxSeconds,
+    entitlement:
+      patch.entitlement === null
+        ? null
+        : typeof patch.entitlement === "string"
+          ? patch.entitlement.trim().slice(0, 60) || null
+          : base.entitlement,
+    providerUsdPerMinute: optionalUsd(patch.providerUsdPerMinute, base.providerUsdPerMinute),
+    providerUsdPerMinute4k: optionalUsd(patch.providerUsdPerMinute4k, base.providerUsdPerMinute4k),
+  };
+}
+
+export async function getHeygenSettings(force = false): Promise<HeygenSettings> {
+  if (!force && cache && Date.now() - cache.at < TTL) return cache.value;
+  let value: HeygenSettings = {
+    rates: { ...DEFAULT_HEYGEN_RATES },
+    types: DEFAULT_HEYGEN_TYPES,
+    enabled: true,
+    updatedAt: null,
+    updatedBy: null,
+  };
+  try {
+    const doc = await adminGetDoc("config/heygenVideo");
+    if (doc?.json && typeof doc.json === "string") {
+      const parsed = JSON.parse(doc.json) as {
+        rates?: unknown;
+        types?: Array<Partial<HeygenVideoType>>;
+        enabled?: boolean;
+      };
+      value = {
+        rates: sanitizeRates(parsed.rates),
+        types: DEFAULT_HEYGEN_TYPES.map((base) => {
+          const patch = Array.isArray(parsed.types)
+            ? parsed.types.find((t) => t?.id === base.id)
+            : undefined;
+          return patch ? mergeType(base, patch) : base;
+        }),
+        enabled: parsed.enabled !== false,
+        updatedAt: doc.updatedAt ? String(doc.updatedAt) : null,
+        updatedBy: doc.updatedBy ? String(doc.updatedBy) : null,
+      };
+    }
+  } catch (error) {
+    console.error("getHeygenSettings failed", error);
+  }
+  cache = { value, at: Date.now() };
+  return value;
+}
+
+export async function saveHeygenSettings(
+  patch: { rates?: Partial<HeygenRates>; types?: Array<Partial<HeygenVideoType>>; enabled?: boolean },
+  actor: { uid: string; email?: string | null },
+): Promise<HeygenSettings> {
+  const current = await getHeygenSettings(true);
+  const next: HeygenSettings = {
+    rates: patch.rates ? sanitizeRates({ ...current.rates, ...patch.rates }) : current.rates,
+    types: current.types.map((type) => {
+      const update = patch.types?.find((t) => t?.id === type.id);
+      return update ? mergeType(type, update) : type;
+    }),
+    enabled: typeof patch.enabled === "boolean" ? patch.enabled : current.enabled,
+    updatedAt: new Date().toISOString(),
+    updatedBy: actor.email ?? actor.uid,
+  };
+  await adminSetDoc("config/heygenVideo", {
+    json: JSON.stringify({ rates: next.rates, types: next.types, enabled: next.enabled }),
+    updatedAt: next.updatedAt,
+    updatedBy: next.updatedBy,
+  });
+  cache = { value: next, at: Date.now() };
+  const { logAudit } = await import("@/lib/audit.server");
+  await logAudit({
+    actorUid: actor.uid,
+    actorEmail: actor.email ?? null,
+    action: "admin.heygen_pricing_update",
+    target: "config/heygenVideo",
+    metadata: { rates: next.rates, enabled: next.enabled },
+  });
+  return next;
+}
+
+export function findHeygenType(settings: HeygenSettings, id: string): HeygenVideoType | undefined {
+  return settings.types.find((t) => t.id === id);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Catalogue (avatars + voices) — cached, public metadata only                */
+/* -------------------------------------------------------------------------- */
+
+export type HeygenAvatar = {
+  id: string;
+  name: string;
+  gender: string;
+  previewImage: string;
+  orientation: "landscape" | "portrait" | null;
+  engines: string[];
+};
+
+export type HeygenVoice = {
+  id: string;
+  name: string;
+  language: string;
+  gender: string;
+};
+
+let catalogCache: { avatars: HeygenAvatar[]; voices: HeygenVoice[]; at: number } | null = null;
+const CATALOG_TTL = 10 * 60_000;
+
+export async function getHeygenCatalog(): Promise<{ avatars: HeygenAvatar[]; voices: HeygenVoice[] }> {
+  if (catalogCache && Date.now() - catalogCache.at < CATALOG_TTL) {
+    return { avatars: catalogCache.avatars, voices: catalogCache.voices };
+  }
+  const [looks, voices] = await Promise.all([
+    heygenFetch<Array<Record<string, unknown>>>("/v3/avatars/looks?limit=60").catch(() => []),
+    heygenFetch<Array<Record<string, unknown>>>("/v3/voices?limit=60").catch(() => []),
+  ]);
+  const avatars: HeygenAvatar[] = (Array.isArray(looks) ? looks : [])
+    .filter((l) => String(l.status ?? "completed") === "completed" && typeof l.id === "string")
+    .map((l) => ({
+      id: String(l.id),
+      name: String(l.name ?? "Avatar"),
+      gender: String(l.gender ?? ""),
+      previewImage: String(l.preview_image_url ?? ""),
+      orientation:
+        l.preferred_orientation === "portrait"
+          ? ("portrait" as const)
+          : l.preferred_orientation === "landscape"
+            ? ("landscape" as const)
+            : null,
+      engines: Array.isArray(l.supported_api_engines) ? l.supported_api_engines.map(String) : [],
+    }));
+  const voiceList: HeygenVoice[] = (Array.isArray(voices) ? voices : [])
+    .filter((v) => typeof v.voice_id === "string")
+    .map((v) => ({
+      id: String(v.voice_id),
+      name: String(v.name ?? "Voice").trim(),
+      language: String(v.language ?? ""),
+      gender: String(v.gender ?? ""),
+    }));
+  catalogCache = { avatars, voices: voiceList, at: Date.now() };
+  return { avatars, voices: voiceList };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Render jobs                                                                */
+/* -------------------------------------------------------------------------- */
+
+/** Provider reference: `video:<id>` for renders, `agent:<session>` for agents. */
+export type HeygenRef = string;
+
+export async function startHeygenRender(input: {
+  type: HeygenVideoType;
+  resolution: "720p" | "1080p" | "4k";
+  aspect: HeygenAspect;
+  /** Spoken script (script mode) or scene/agent prompt. */
+  text: string;
+  avatarIds: string[];
+  voiceId: string | null;
+  seconds: number;
+  idempotencyKey: string;
+  title: string;
+}): Promise<HeygenRef> {
+  if (input.type.mode === "agent") {
+    const session = await heygenFetch<{ session_id: string }>("/v3/video-agents", {
+      method: "POST",
+      idempotencyKey: input.idempotencyKey,
+      body: {
+        prompt: input.text,
+        mode: "generate",
+        ...(input.avatarIds[0] ? { avatar_id: input.avatarIds[0] } : {}),
+        ...(input.voiceId ? { voice_id: input.voiceId } : {}),
+        orientation: input.aspect === "9:16" ? "portrait" : "landscape",
+      },
+    });
+    if (!session?.session_id) throw new Error("The video agent could not be started. Please retry.");
+    return `agent:${session.session_id}`;
+  }
+
+  const body: Record<string, unknown> =
+    input.type.mode === "prompt"
+      ? {
+          type: "cinematic_avatar",
+          prompt: input.text,
+          avatar_id: input.avatarIds.slice(0, 3),
+          aspect_ratio: input.aspect === "auto" ? "16:9" : input.aspect,
+          resolution: input.resolution === "4k" ? "1080p" : input.resolution,
+          duration: Math.min(15, Math.max(4, Math.round(input.seconds))),
+          title: input.title.slice(0, 100),
+        }
+      : {
+          type: "avatar",
+          avatar_id: input.avatarIds[0],
+          script: input.text,
+          ...(input.voiceId ? { voice_id: input.voiceId } : {}),
+          ...(input.type.engine ? { engine: { type: input.type.engine } } : {}),
+          resolution: input.resolution,
+          aspect_ratio: input.aspect,
+          title: input.title.slice(0, 100),
+        };
+
+  const created = await heygenFetch<{ video_id: string }>("/v3/videos", {
+    method: "POST",
+    idempotencyKey: input.idempotencyKey,
+    body,
+  });
+  if (!created?.video_id) throw new Error("The render could not be started. Please retry.");
+  return `video:${created.video_id}`;
+}
+
+export type HeygenStatus =
+  | { status: "pending"; phase: string; progress: number }
+  | { status: "failed"; message: string }
+  | { status: "ready"; url: string; seconds: number; thumbnail: string | null };
+
+export async function getHeygenStatus(ref: HeygenRef): Promise<HeygenStatus> {
+  if (ref.startsWith("agent:")) {
+    const session = await heygenFetch<{
+      status?: string;
+      progress?: number;
+      video_id?: string | null;
+      error?: { message?: string } | null;
+    }>(`/v3/video-agents/${encodeURIComponent(ref.slice(6))}`);
+    if (session.status === "failed") {
+      return { status: "failed", message: session.error?.message || "The video agent could not finish this render." };
+    }
+    if (session.video_id) {
+      const video = await videoStatus(session.video_id);
+      if (video.status !== "failed") return video;
+      return video;
+    }
+    return {
+      status: "pending",
+      phase: session.status === "thinking" ? "Planning the video" : "Generating",
+      progress: Math.min(75, Math.max(10, Math.round(Number(session.progress ?? 0)))),
+    };
+  }
+  return videoStatus(ref.slice(6));
+}
+
+async function videoStatus(videoId: string): Promise<HeygenStatus> {
+  const video = await heygenFetch<{
+    status?: string;
+    video_url?: string | null;
+    duration?: number | null;
+    thumbnail_url?: string | null;
+    failure_message?: string | null;
+  }>(`/v3/videos/${encodeURIComponent(videoId)}`);
+  if (video.status === "failed") {
+    return {
+      status: "failed",
+      message: video.failure_message || "The render provider could not finish this video.",
+    };
+  }
+  if (video.status === "completed" && video.video_url) {
+    return {
+      status: "ready",
+      url: String(video.video_url),
+      seconds: Math.max(1, Number(video.duration ?? 0)),
+      thumbnail: video.thumbnail_url ? String(video.thumbnail_url) : null,
+    };
+  }
+  return {
+    status: "pending",
+    phase: video.status === "processing" ? "Rendering" : "Queued",
+    progress: video.status === "processing" ? 65 : 25,
+  };
+}
+
+/** Download the finished MP4 (presigned provider URL, short-lived). */
+export async function downloadHeygenVideo(url: string): Promise<Uint8Array> {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:") throw new Error("The finished video link was rejected.");
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("The finished video could not be downloaded. Please try again.");
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/* -------------------------------------------------------------------------- */
+/* Job records                                                                */
+/* -------------------------------------------------------------------------- */
+
+export type HeygenJob = {
+  id: string;
+  ref: HeygenRef;
+  typeId: HeygenVideoTypeId;
+  typeLabel: string;
+  quality: HeygenQuality;
+  aspect: HeygenAspect;
+  /** Credits actually reserved up front (estimate). */
+  reserved: number;
+  /** Credits deducted from the balance (0 for administrators). */
+  charged: number;
+  /** Rate used to settle the final bill. */
+  rate: number;
+  estimatedSeconds: number;
+  title: string;
+  createdAt: string;
+  settled: boolean;
+};
+
+export async function saveHeygenJob(uid: string, job: HeygenJob): Promise<void> {
+  await adminSetDoc(`users/${uid}/heygenJobs/${job.id}`, job as unknown as Record<string, unknown>);
+}
+
+export async function readHeygenJob(uid: string, id: string): Promise<HeygenJob | null> {
+  const doc = await adminGetDoc(`users/${uid}/heygenJobs/${id}`);
+  if (!doc?.ref) return null;
+  return {
+    id,
+    ref: String(doc.ref),
+    typeId: String(doc.typeId ?? "avatar-iii") as HeygenVideoTypeId,
+    typeLabel: String(doc.typeLabel ?? "HeyGen video"),
+    quality: String(doc.quality ?? "standard") as HeygenQuality,
+    aspect: String(doc.aspect ?? "16:9") as HeygenAspect,
+    reserved: Number(doc.reserved ?? 0),
+    charged: Number(doc.charged ?? 0),
+    rate: Number(doc.rate ?? 0),
+    estimatedSeconds: Number(doc.estimatedSeconds ?? 0),
+    title: String(doc.title ?? ""),
+    createdAt: String(doc.createdAt ?? ""),
+    settled: doc.settled === true,
+  };
+}
+
+export async function markHeygenJobSettled(uid: string, id: string): Promise<void> {
+  await adminSetDoc(`users/${uid}/heygenJobs/${id}`, { settled: true });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Provider cost ledger (revenue vs. provider spend)                          */
+/* -------------------------------------------------------------------------- */
+
+export type HeygenCostRecord = {
+  id: string;
+  uid: string;
+  typeId: string;
+  quality: string;
+  seconds: number;
+  credits: number;
+  providerUsd: number | null;
+  status: "completed" | "failed";
+  createdAt: string;
+};
+
+export async function recordHeygenCost(record: Omit<HeygenCostRecord, "createdAt">): Promise<void> {
+  try {
+    await adminSetDoc(`heygenCosts/${record.id}`, {
+      ...record,
+      createdAt: new Date().toISOString(),
+    } as unknown as Record<string, unknown>);
+  } catch (error) {
+    console.error("recordHeygenCost failed", error);
+  }
+}
+
+export async function listHeygenCosts(limit = 100): Promise<HeygenCostRecord[]> {
+  const { adminQuery } = await import("@/lib/firebase-admin.server");
+  try {
+    const rows = await adminQuery({ from: [{ collectionId: "heygenCosts" }], limit });
+    return rows
+      .map((row) => ({
+        id: String(row.id ?? ""),
+        uid: String(row.uid ?? ""),
+        typeId: String(row.typeId ?? ""),
+        quality: String(row.quality ?? ""),
+        seconds: Number(row.seconds ?? 0),
+        credits: Number(row.credits ?? 0),
+        providerUsd: row.providerUsd === null || row.providerUsd === undefined ? null : Number(row.providerUsd),
+        status: row.status === "failed" ? ("failed" as const) : ("completed" as const),
+        createdAt: String(row.createdAt ?? ""),
+      }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch (error) {
+    console.error("listHeygenCosts failed", error);
+    return [];
+  }
+}
