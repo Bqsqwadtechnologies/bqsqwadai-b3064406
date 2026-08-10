@@ -19,7 +19,13 @@ export type DeviceIntentType =
   | "SEARCH_NEARBY"
   | "GET_DIRECTIONS"
   | "OPEN_CAMERA"
-  | "OPEN_SETTINGS";
+  | "OPEN_SETTINGS"
+  | "OPEN_APP"
+  | "SHARE_CONTENT"
+  | "SET_ALARM"
+  | "SET_TIMER"
+  | "WIFI_TOGGLE"
+  | "POWER_OFF";
 
 export type DeviceIntent = {
   type: DeviceIntentType;
@@ -35,6 +41,15 @@ export type DeviceIntent = {
   place?: string;
   /** Settings area hint for OPEN_SETTINGS. */
   area?: string;
+  /** App key for OPEN_APP / SHARE_CONTENT, e.g. facebook, instagram, whatsapp. */
+  app?: string;
+  /** Alarm time (24h) for SET_ALARM. */
+  hour?: number;
+  minute?: number;
+  /** Duration in seconds for SET_TIMER. */
+  seconds?: number;
+  /** On/off flag for WIFI_TOGGLE. */
+  on?: boolean;
 };
 
 export type IntentSpec = {
@@ -42,22 +57,109 @@ export type IntentSpec = {
   capability: CapabilityKey;
   /** Sensitive or irreversible enough to need an explicit tap. */
   requiresConfirmation: boolean;
-  permission?: "camera" | "location" | "contacts";
+  permission?: "camera" | "location" | "contacts" | "phone" | "sms";
+  /** Low-risk actions may run without a tap when Direct Actions is enabled. */
+  trustable?: boolean;
 };
 
 export const INTENT_SPECS: Record<DeviceIntentType, IntentSpec> = {
-  FLASHLIGHT_ON: { label: "Turn on the torch", capability: "flashlight", requiresConfirmation: false, permission: "camera" },
-  FLASHLIGHT_OFF: { label: "Turn off the torch", capability: "flashlight", requiresConfirmation: false, permission: "camera" },
-  BRIGHTNESS_SET: { label: "Change screen brightness", capability: "brightness", requiresConfirmation: false },
-  CALL_NUMBER: { label: "Place a call", capability: "call", requiresConfirmation: true },
-  CALL_CONTACT: { label: "Call a contact", capability: "contacts", requiresConfirmation: true, permission: "contacts" },
-  OPEN_MESSAGES: { label: "Write a text message", capability: "messages", requiresConfirmation: true },
-  GET_CURRENT_LOCATION: { label: "Find your location", capability: "location", requiresConfirmation: true, permission: "location" },
-  OPEN_MAP: { label: "Open a map", capability: "maps", requiresConfirmation: false },
-  SEARCH_NEARBY: { label: "Search near you", capability: "location", requiresConfirmation: true, permission: "location" },
-  GET_DIRECTIONS: { label: "Get directions", capability: "location", requiresConfirmation: true, permission: "location" },
-  OPEN_CAMERA: { label: "Open the camera", capability: "camera", requiresConfirmation: false },
-  OPEN_SETTINGS: { label: "Open phone settings", capability: "settings", requiresConfirmation: false },
+  FLASHLIGHT_ON: {
+    label: "Turn on the torch",
+    capability: "flashlight",
+    requiresConfirmation: false,
+    permission: "camera",
+    trustable: true,
+  },
+  FLASHLIGHT_OFF: {
+    label: "Turn off the torch",
+    capability: "flashlight",
+    requiresConfirmation: false,
+    permission: "camera",
+    trustable: true,
+  },
+  BRIGHTNESS_SET: {
+    label: "Change screen brightness",
+    capability: "brightness",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  CALL_NUMBER: {
+    label: "Place a call",
+    capability: "call",
+    requiresConfirmation: true,
+    permission: "phone",
+  },
+  CALL_CONTACT: {
+    label: "Call a contact",
+    capability: "contacts",
+    requiresConfirmation: true,
+    permission: "contacts",
+  },
+  OPEN_MESSAGES: {
+    label: "Write a text message",
+    capability: "messages",
+    requiresConfirmation: true,
+    permission: "sms",
+  },
+  GET_CURRENT_LOCATION: {
+    label: "Find your location",
+    capability: "location",
+    requiresConfirmation: true,
+    permission: "location",
+    trustable: true,
+  },
+  OPEN_MAP: {
+    label: "Open a map",
+    capability: "maps",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  SEARCH_NEARBY: {
+    label: "Search near you",
+    capability: "location",
+    requiresConfirmation: true,
+    permission: "location",
+    trustable: true,
+  },
+  GET_DIRECTIONS: {
+    label: "Get directions",
+    capability: "location",
+    requiresConfirmation: true,
+    permission: "location",
+    trustable: true,
+  },
+  OPEN_CAMERA: {
+    label: "Open the camera",
+    capability: "camera",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  OPEN_SETTINGS: {
+    label: "Open phone settings",
+    capability: "settings",
+    requiresConfirmation: false,
+  },
+  OPEN_APP: {
+    label: "Open an app",
+    capability: "apps",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  SHARE_CONTENT: { label: "Share something", capability: "share", requiresConfirmation: true },
+  SET_ALARM: {
+    label: "Set an alarm",
+    capability: "alarm",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  SET_TIMER: {
+    label: "Set a timer",
+    capability: "alarm",
+    requiresConfirmation: false,
+    trustable: true,
+  },
+  WIFI_TOGGLE: { label: "Change Wi-Fi", capability: "wifi", requiresConfirmation: false },
+  POWER_OFF: { label: "Power off the phone", capability: "power", requiresConfirmation: true },
 };
 
 export type DeviceActionStatus =
@@ -115,6 +217,28 @@ const NEARBY_CATEGORIES: Array<{ match: RegExp; place: string }> = [
   { match: /church|mosque/i, place: "place_of_worship" },
 ];
 
+/** Apps BQ Sqwad AI knows how to open through an official link. */
+export const KNOWN_APPS: Record<string, { label: string; match: RegExp }> = {
+  facebook: { label: "Facebook", match: /\bfacebook\b|\bfb\b/i },
+  instagram: { label: "Instagram", match: /\binstagram\b|\binsta\b|\big\b/i },
+  whatsapp: { label: "WhatsApp", match: /\bwhats\s?app\b/i },
+  youtube: { label: "YouTube", match: /\byou\s?tube\b/i },
+  x: { label: "X", match: /\btwitter\b|\bx app\b/i },
+  tiktok: { label: "TikTok", match: /\btik\s?tok\b/i },
+  telegram: { label: "Telegram", match: /\btelegram\b/i },
+  maps: { label: "Maps", match: /\b(google )?maps\b/i },
+  gmail: { label: "Gmail", match: /\bgmail\b/i },
+  spotify: { label: "Spotify", match: /\bspotify\b/i },
+  linkedin: { label: "LinkedIn", match: /\blinked\s?in\b/i },
+};
+
+function matchApp(text: string): string | null {
+  for (const [key, entry] of Object.entries(KNOWN_APPS)) {
+    if (entry.match.test(text)) return key;
+  }
+  return null;
+}
+
 /**
  * Local intent recognition. Simple device commands must not pay for a round
  * trip to the model, so the obvious phrasings are matched on-device and run
@@ -128,14 +252,16 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   if (/\b(flash ?light|torch)\b/.test(text)) {
     if (/\b(off|out|kill|stop|disable|switch off|turn off)\b/.test(text))
       return { type: "FLASHLIGHT_OFF" };
-    if (/\b(on|enable|start|switch on|turn on|light up)\b/.test(text)) return { type: "FLASHLIGHT_ON" };
+    if (/\b(on|enable|start|switch on|turn on|light up)\b/.test(text))
+      return { type: "FLASHLIGHT_ON" };
   }
 
   // --- brightness --------------------------------------------------------
   if (/bright(ness)?|dim(mer)?|screen light/.test(text)) {
     const pct = text.match(/(\d{1,3})\s*%/) ?? text.match(/to\s+(\d{1,3})\b/);
     if (pct?.[1]) return { type: "BRIGHTNESS_SET", level: Math.min(100, Number(pct[1])) };
-    if (/max(imum)?|full|highest|brightest/.test(text)) return { type: "BRIGHTNESS_SET", level: 100 };
+    if (/max(imum)?|full|highest|brightest/.test(text))
+      return { type: "BRIGHTNESS_SET", level: 100 };
     if (/min(imum)?|lowest|darkest/.test(text)) return { type: "BRIGHTNESS_SET", level: 10 };
     if (/reduce|lower|down|less|dim/.test(text)) return { type: "BRIGHTNESS_SET", level: 30 };
     if (/increase|raise|up|more|brighter/.test(text)) return { type: "BRIGHTNESS_SET", level: 80 };
@@ -151,7 +277,9 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   }
 
   // --- messages ----------------------------------------------------------
-  const sms = text.match(/^(?:text|message|sms)\s+([a-z0-9+\s]{2,40}?)\s+(?:that|saying|:)\s+(.+)$/);
+  const sms = text.match(
+    /^(?:text|message|sms)\s+([a-z0-9+\s]{2,40}?)\s+(?:that|saying|:)\s+(.+)$/,
+  );
   if (sms?.[1] && sms[2]) {
     const number = normalisePhone(sms[1]);
     return {
@@ -162,7 +290,9 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   }
 
   // --- location ----------------------------------------------------------
-  if (/^(where am i|where i am|show me (my|where i am)|what.s my location|my location)\b/.test(text))
+  if (
+    /^(where am i|where i am|show me (my|where i am)|what.s my location|my location)\b/.test(text)
+  )
     return { type: "GET_CURRENT_LOCATION" };
   if (/show me (my )?location|share my location|current location/.test(text))
     return { type: "GET_CURRENT_LOCATION" };
@@ -188,6 +318,52 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   // --- camera ------------------------------------------------------------
   if (/^(open|start|launch)\s+(my\s+)?camera\b/.test(text)) return { type: "OPEN_CAMERA" };
 
+  // --- open an app -------------------------------------------------------
+  const open = text.match(/^(?:open|launch|start|go to)\s+(?:my\s+|the\s+)?(.+?)(?:\s+app)?$/);
+  if (open?.[1]) {
+    const app = matchApp(open[1]);
+    if (app) return { type: "OPEN_APP", app };
+  }
+
+  // --- social share / post ----------------------------------------------
+  const post = text.match(/^(?:post|share)\s+(?:this|that|it)?\s*(?:on|to)\s+(.+)$/);
+  if (post?.[1]) {
+    const app = matchApp(post[1]);
+    if (app) return { type: "SHARE_CONTENT", app };
+  }
+
+  // --- alarms and timers -------------------------------------------------
+  const alarm = text.match(/\balarm\b.*?\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+  if (/\balarm\b/.test(text) && alarm?.[1]) {
+    let hour = Number(alarm[1]);
+    const minute = alarm[2] ? Number(alarm[2]) : 0;
+    if (alarm[3] === "pm" && hour < 12) hour += 12;
+    if (alarm[3] === "am" && hour === 12) hour = 0;
+    if (hour <= 23 && minute <= 59) return { type: "SET_ALARM", hour, minute };
+  }
+  const timer = text.match(/\btimer\b.*?\b(\d{1,3})\s*(second|sec|minute|min|hour|hr)/);
+  if (timer?.[1] && timer[2]) {
+    const amount = Number(timer[1]);
+    const unit = timer[2];
+    const seconds = unit.startsWith("sec")
+      ? amount
+      : unit.startsWith("min")
+        ? amount * 60
+        : amount * 3600;
+    if (seconds > 0 && seconds <= 86_400) return { type: "SET_TIMER", seconds };
+  }
+
+  // --- wi-fi -------------------------------------------------------------
+  if (/\bwi-?fi\b|\bwireless\b/.test(text) && /\b(on|off|enable|disable)\b/.test(text)) {
+    return { type: "WIFI_TOGGLE", on: /\b(on|enable)\b/.test(text) };
+  }
+
+  // --- power -------------------------------------------------------------
+  if (
+    /\b(power off|shut ?down|switch off my phone|turn off my phone|restart my phone)\b/.test(text)
+  )
+    return { type: "POWER_OFF" };
+
   // --- settings ----------------------------------------------------------
   if (/^open\s+(my\s+)?(phone\s+)?settings\b/.test(text)) return { type: "OPEN_SETTINGS" };
 
@@ -210,6 +386,16 @@ export function summariseIntent(intent: DeviceIntent): string {
       return `Directions to ${intent.place}`;
     case "OPEN_MAP":
       return `Map of ${intent.place}`;
+    case "OPEN_APP":
+      return `Open ${KNOWN_APPS[intent.app ?? ""]?.label ?? intent.app ?? "the app"}`;
+    case "SHARE_CONTENT":
+      return `Share to ${KNOWN_APPS[intent.app ?? ""]?.label ?? intent.app ?? "an app"}`;
+    case "SET_ALARM":
+      return `Set an alarm for ${String(intent.hour ?? 0).padStart(2, "0")}:${String(intent.minute ?? 0).padStart(2, "0")}`;
+    case "SET_TIMER":
+      return `Set a ${Math.round((intent.seconds ?? 0) / 60) || 1} minute timer`;
+    case "WIFI_TOGGLE":
+      return `Turn Wi-Fi ${intent.on ? "on" : "off"}`;
     default:
       return INTENT_SPECS[intent.type].label;
   }

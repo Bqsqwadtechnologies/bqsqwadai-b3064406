@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
-import { Smartphone, Trash2 } from "lucide-react";
+import { ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { capability, describeDevice, detectDevice, type CapabilityKey } from "@/lib/device/capabilities";
+import { Switch } from "@/components/ui/switch";
 import {
-  clearActivity,
-  readActivity,
-  type DeviceActivityEntry,
-} from "@/lib/device/activity-log";
+  capability,
+  describeDevice,
+  detectDevice,
+  type CapabilityKey,
+} from "@/lib/device/capabilities";
+import { readTrust, writeTrust, type TrustSettings } from "@/lib/device/trust";
+import {
+  permissionLedger,
+  type PermissionKey,
+  type PermissionState,
+} from "@/lib/device/permissions";
+import { pendingActions, reconcileOnStartup, type ActionRecord } from "@/lib/device/action-store";
+import { clearActivity, readActivity, type DeviceActivityEntry } from "@/lib/device/activity-log";
 
 const MATRIX: Array<{ key: CapabilityKey; label: string }> = [
   { key: "flashlight", label: "Torch / flashlight" },
@@ -26,17 +35,53 @@ const LEVEL_LABEL = {
   unsupported: "Not available",
 } as const;
 
+const PERMISSION_LABEL: Record<PermissionKey, string> = {
+  camera: "Camera",
+  location: "Location",
+  contacts: "Contacts",
+  microphone: "Microphone",
+  notifications: "Notifications",
+  phone: "Phone calls",
+  sms: "Messages",
+  settings: "System settings",
+};
+
+const PERMISSION_STATE_LABEL: Record<PermissionState, string> = {
+  granted: "Allowed",
+  denied: "Blocked",
+  prompt: "Will ask",
+  unsupported: "Not available",
+};
+
 export function DeviceActivityPanel() {
   const [entries, setEntries] = useState<DeviceActivityEntry[]>([]);
   const [device, setDevice] = useState<ReturnType<typeof detectDevice> | null>(null);
+  const [trust, setTrust] = useState<TrustSettings>({ directActions: false, directCalls: false });
+  const [permissions, setPermissions] = useState<
+    Array<{ key: PermissionKey; state: PermissionState }>
+  >([]);
+  const [pending, setPending] = useState<ActionRecord[]>([]);
 
   useEffect(() => {
     setDevice(detectDevice());
+    setTrust(readTrust());
+    reconcileOnStartup();
     const sync = () => setEntries(readActivity());
+    const syncMeta = () => {
+      setPermissions(permissionLedger().map(({ key, state }) => ({ key, state })));
+      setPending(pendingActions());
+    };
     sync();
+    syncMeta();
     window.addEventListener("bq:device-activity", sync);
-    return () => window.removeEventListener("bq:device-activity", sync);
+    window.addEventListener("bq:device-permissions", syncMeta);
+    return () => {
+      window.removeEventListener("bq:device-activity", sync);
+      window.removeEventListener("bq:device-permissions", syncMeta);
+    };
   }, []);
+
+  const toggleTrust = (patch: Partial<TrustSettings>) => setTrust(writeTrust(patch));
 
   return (
     <div className="panel space-y-5 p-6">
@@ -77,6 +122,94 @@ export function DeviceActivityPanel() {
             );
           })}
       </div>
+
+      <div className="space-y-3 rounded-lg border border-neon/25 bg-neon/5 p-3">
+        <h3 className="flex items-center gap-2 text-xs font-semibold">
+          <ShieldCheck className="size-3.5 text-neon" /> Trusted Assistant
+        </h3>
+        <label className="flex items-start justify-between gap-3 text-xs">
+          <span>
+            <span className="font-medium">Direct actions</span>
+            <span className="mt-0.5 block text-[11px] text-muted-foreground">
+              Run low-risk actions — torch, maps, location, opening an app — straight away, with no
+              extra confirmation tap. Your phone still asks for any permission it needs.
+            </span>
+          </span>
+          <Switch
+            checked={trust.directActions}
+            onCheckedChange={(value) => toggleTrust({ directActions: value })}
+          />
+        </label>
+        <label className="flex items-start justify-between gap-3 text-xs">
+          <span>
+            <span className="font-medium">Direct calls and messages</span>
+            <span className="mt-0.5 block text-[11px] text-muted-foreground">
+              Skip the confirmation for calls and texts too. These reach other people and can cost
+              money, so it stays off unless you turn it on.
+            </span>
+          </span>
+          <Switch
+            checked={trust.directCalls}
+            disabled={!trust.directActions}
+            onCheckedChange={(value) => toggleTrust({ directCalls: value })}
+          />
+        </label>
+      </div>
+
+      {permissions.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Permissions your phone has reported
+          </h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {permissions.map(({ key, state }) => (
+              <p
+                key={key}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-xs"
+              >
+                <span>{PERMISSION_LABEL[key]}</span>
+                <span
+                  className={
+                    state === "granted"
+                      ? "text-emerald-400"
+                      : state === "denied"
+                        ? "text-destructive"
+                        : "text-muted-foreground"
+                  }
+                >
+                  {PERMISSION_STATE_LABEL[state]}
+                </span>
+              </p>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Only your phone can change these. BQ Sqwad AI just remembers what it was told.
+          </p>
+        </div>
+      )}
+
+      {pending.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Waiting to finish
+          </h3>
+          <ul className="space-y-1">
+            {pending.map((action) => (
+              <li
+                key={action.id}
+                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-3 py-2 text-xs"
+              >
+                <span className="font-medium">{action.label}</span>
+                <span className="block text-[11px] text-muted-foreground">
+                  {action.awaiting
+                    ? `Waiting for ${PERMISSION_LABEL[action.awaiting as PermissionKey] ?? action.awaiting} access — ask me again and I'll pick it up.`
+                    : "Interrupted before it finished. Ask again to retry."}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">

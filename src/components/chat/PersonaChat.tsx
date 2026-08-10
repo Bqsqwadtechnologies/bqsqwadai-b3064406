@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
 import { Mic, Volume2, VolumeX } from "lucide-react";
 import {
@@ -32,6 +32,8 @@ import { cancelSpeech, createSpeechStream } from "@/lib/speech";
 import { SpeechControls } from "@/components/voice/SpeechControls";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
+import { DeviceActionCard } from "@/components/device/DeviceActionCard";
+import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -145,11 +147,34 @@ export function PersonaChat({
     (text: string) => {
       const value = text.trim();
       if (!value || isBusy) return;
+      // The companion shares the one Device Action Engine: an obvious device
+      // command runs on the phone instead of going to the model.
+      const localIntent = parseDeviceIntent(value);
+      if (localIntent) {
+        setInput("");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `u_${Date.now().toString(36)}`,
+            role: "user",
+            parts: [{ type: "text", text: value }],
+          } as UIMessage,
+          {
+            id: `a_${Date.now().toString(36)}`,
+            role: "assistant",
+            parts: [
+              { type: "data-deviceAction", data: { intent: localIntent } },
+            ] as unknown as UIMessage["parts"],
+          } as UIMessage,
+        ]);
+        textareaRef.current?.focus();
+        return;
+      }
       setInput("");
       void sendMessage({ text: value });
       textareaRef.current?.focus();
     },
-    [isBusy, sendMessage],
+    [isBusy, sendMessage, setMessages],
   );
 
   // Voice note input: record, transcribe on the existing secure endpoint, send.
@@ -305,6 +330,14 @@ export function PersonaChat({
                     {message.parts.map((part, i) =>
                       part.type === "text" ? (
                         <MessageResponse key={i}>{(part as { text: string }).text}</MessageResponse>
+                      ) : part.type === "data-deviceAction" ? (
+                        <DeviceActionCard
+                          key={i}
+                          intent={
+                            (part as unknown as { data: { intent: DeviceIntent } }).data.intent
+                          }
+                          autoRun
+                        />
                       ) : null,
                     )}
                     {showFooter ? <div className="mt-2">{renderAssistantFooter(text)}</div> : null}

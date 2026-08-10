@@ -31,7 +31,11 @@ export function readActivity(): DeviceActivityEntry[] {
 export function logActivity(entry: Omit<DeviceActivityEntry, "id" | "at">): void {
   if (typeof window === "undefined") return;
   const next: DeviceActivityEntry[] = [
-    { ...entry, id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, at: new Date().toISOString() },
+    {
+      ...entry,
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      at: new Date().toISOString(),
+    },
     ...readActivity(),
   ].slice(0, MAX);
   try {

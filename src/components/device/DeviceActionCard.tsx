@@ -20,7 +20,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { DeviceMap } from "@/components/device/DeviceMap";
 import { capability, describeDevice, detectDevice } from "@/lib/device/capabilities";
-import { executeIntent, mapsUrl } from "@/lib/device/engine";
+import { canRunWithoutConfirmation, executeIntent, mapsUrl } from "@/lib/device/engine";
+import { requestPermission } from "@/lib/device/permissions";
 import {
   INTENT_SPECS,
   summariseIntent,
@@ -31,7 +32,11 @@ import {
 const STATUS_STYLE: Record<string, { icon: typeof Info; className: string; label: string }> = {
   EXECUTED: { icon: CheckCircle2, className: "text-emerald-400", label: "Done" },
   OPENED_SYSTEM_INTERFACE: { icon: Info, className: "text-neon", label: "Opened on your phone" },
-  REQUIRES_PERMISSION: { icon: ShieldAlert, className: "text-amber-400", label: "Permission needed" },
+  REQUIRES_PERMISSION: {
+    icon: ShieldAlert,
+    className: "text-amber-400",
+    label: "Permission needed",
+  },
   NOT_SUPPORTED: { icon: Info, className: "text-muted-foreground", label: "Not possible here" },
   FAILED: { icon: XCircle, className: "text-destructive", label: "Didn't work" },
   CANCELLED: { icon: XCircle, className: "text-muted-foreground", label: "Cancelled" },
@@ -56,6 +61,7 @@ export function DeviceActionCard({
 }) {
   const [result, setResult] = useState<DeviceActionResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const startedRef = useRef(false);
   const spec = INTENT_SPECS[intent.type];
   const device = detectDevice();
@@ -79,11 +85,26 @@ export function DeviceActionCard({
 
   useEffect(() => {
     if (startedRef.current) return;
-    if (autoRun && !spec.requiresConfirmation) {
+    // Confirmation is skipped only when the intent is safe, or the user turned
+    // on Trusted Assistant mode for this class of action.
+    if (autoRun && canRunWithoutConfirmation(intent)) {
       startedRef.current = true;
       void execute();
     }
-  }, [autoRun, spec.requiresConfirmation, execute]);
+  }, [autoRun, intent, execute]);
+
+  /** Asks the OS for the missing permission, then retries the same action. */
+  const grantAndRetry = useCallback(async () => {
+    if (!spec.permission) return;
+    setRetrying(true);
+    try {
+      await requestPermission(spec.permission);
+      setResult(null);
+      await execute();
+    } finally {
+      setRetrying(false);
+    }
+  }, [execute, spec.permission]);
 
   const cancel = () => {
     setResult({ status: "CANCELLED", message: "Okay, I didn't do it." });
@@ -201,6 +222,12 @@ export function DeviceActionCard({
               }}
             >
               Try again
+            </Button>
+          )}
+
+          {result.status === "REQUIRES_PERMISSION" && spec.permission && (
+            <Button size="sm" disabled={retrying} onClick={() => void grantAndRetry()}>
+              {retrying ? "Waiting for permission…" : "Allow and try again"}
             </Button>
           )}
         </div>

@@ -163,7 +163,9 @@ export const Route = createFileRoute("/api/chat")({
           [
             "You have a deviceAction tool for phone/device requests: torch/flashlight, screen",
             "brightness, phone calls, text messages, contacts, current location, maps, nearby places,",
-            "directions, opening the camera or system settings. Translate natural language into ONE",
+            "directions, opening the camera or system settings, opening another app (Facebook,",
+            "Instagram, WhatsApp, X, YouTube, TikTok, Telegram, Gmail, Spotify, LinkedIn), preparing a",
+            "social post to share, alarms, timers, Wi-Fi and power off. Translate natural language into ONE",
             "structured intent and call deviceAction. Critical honesty rule: the tool only hands the",
             "action to the user's device — it does NOT complete it. Never say an action is done, never",
             "say 'flashlight turned off', 'brightness reduced' or 'calling now'. Reply with one short",
@@ -250,6 +252,12 @@ export const Route = createFileRoute("/api/chat")({
                 "GET_DIRECTIONS",
                 "OPEN_CAMERA",
                 "OPEN_SETTINGS",
+                "OPEN_APP",
+                "SHARE_CONTENT",
+                "SET_ALARM",
+                "SET_TIMER",
+                "WIFI_TOGGLE",
+                "POWER_OFF",
               ]),
               level: z.number().optional().describe("Brightness percentage 0-100."),
               number: z.string().optional().describe("Phone number for a call or text."),
@@ -261,6 +269,16 @@ export const Route = createFileRoute("/api/chat")({
                 .describe(
                   "Destination, address, or a nearby category such as hospital, pharmacy, atm, bank, fuel, restaurant, hotel, police, supermarket.",
                 ),
+              app: z
+                .string()
+                .optional()
+                .describe(
+                  "App key for OPEN_APP or SHARE_CONTENT: facebook, instagram, whatsapp, youtube, x, tiktok, telegram, maps, gmail, spotify, linkedin.",
+                ),
+              hour: z.number().optional().describe("Alarm hour, 0-23."),
+              minute: z.number().optional().describe("Alarm minute, 0-59."),
+              seconds: z.number().optional().describe("Timer length in seconds."),
+              on: z.boolean().optional().describe("Desired on/off state for a toggle."),
             }),
             execute: async (input: {
               intent: string;
@@ -269,6 +287,11 @@ export const Route = createFileRoute("/api/chat")({
               contact?: string;
               message?: string;
               place?: string;
+              app?: string;
+              hour?: number;
+              minute?: number;
+              seconds?: number;
+              on?: boolean;
             }) => ({
               handedToDevice: true,
               intent: {
@@ -280,6 +303,17 @@ export const Route = createFileRoute("/api/chat")({
                 ...(input.contact ? { contact: input.contact.slice(0, 60) } : {}),
                 ...(input.message ? { message: input.message.slice(0, 500) } : {}),
                 ...(input.place ? { place: input.place.slice(0, 120) } : {}),
+                ...(input.app ? { app: input.app.slice(0, 30).toLowerCase() } : {}),
+                ...(input.hour !== undefined
+                  ? { hour: Math.max(0, Math.min(23, Math.round(input.hour))) }
+                  : {}),
+                ...(input.minute !== undefined
+                  ? { minute: Math.max(0, Math.min(59, Math.round(input.minute))) }
+                  : {}),
+                ...(input.seconds !== undefined
+                  ? { seconds: Math.max(1, Math.min(86_400, Math.round(input.seconds))) }
+                  : {}),
+                ...(input.on !== undefined ? { on: input.on } : {}),
               },
               note: "The device decides what is possible and reports the real result to the user.",
             }),

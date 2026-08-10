@@ -17,6 +17,11 @@ import {
   type DeviceIntent,
 } from "./intents";
 import { logActivity } from "./activity-log";
+import { callBridge, bridgeSupports, deviceBridge } from "./bridge";
+import { checkPermission, permissionHelp, recordPermission } from "./permissions";
+import { readTrust } from "./trust";
+import { KNOWN_APPS, parseDeviceIntent } from "./intents";
+import { newActionId, saveAction, updateAction, type ActionState } from "./action-store";
 import { findNearby, findPlace, lookupAddress, planRoute } from "@/lib/places.functions";
 
 /* ------------------------------------------------------------------ torch */
@@ -33,6 +38,24 @@ export function isTorchOn(): boolean {
 }
 
 async function setTorch(on: boolean): Promise<DeviceActionResult> {
+  // A native shell owns the real camera/torch API; use it when it exists.
+  if (bridgeSupports(on ? "turnFlashlightOn" : "turnFlashlightOff")) {
+    const outcome = await callBridge((bridge) =>
+      on ? bridge.turnFlashlightOn!() : bridge.turnFlashlightOff!(),
+    );
+    if (outcome) {
+      torchOn = outcome.ok ? on : torchOn;
+      if (outcome.ok) return { status: "EXECUTED", message: `Torch is now ${on ? "on" : "off"}.` };
+      if (outcome.permissionRequired) {
+        recordPermission("camera", "denied");
+        return { status: "REQUIRES_PERMISSION", message: permissionHelp("camera") };
+      }
+      return {
+        status: "FAILED",
+        message: outcome.message ?? "Your phone refused the torch change.",
+      };
+    }
+  }
   try {
     if (!on) {
       if (!torchStream) {
@@ -78,6 +101,7 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
       advanced: [{ torch: true } as unknown as MediaTrackConstraintSet],
     });
     torchOn = true;
+    recordPermission("camera", "granted");
     return { status: "EXECUTED", message: "Torch is now on." };
   } catch (error) {
     torchStream?.getTracks().forEach((t) => t.stop());
@@ -85,6 +109,7 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
     torchOn = false;
     const name = (error as { name?: string } | null)?.name;
     if (name === "NotAllowedError" || name === "SecurityError") {
+      recordPermission("camera", "denied");
       return {
         status: "REQUIRES_PERMISSION",
         message:
@@ -125,17 +150,30 @@ function currentPosition(): Promise<Coords> {
 /** Single-shot location read. Nothing is tracked in the background. */
 async function getLocation(): Promise<{ coords: Coords } | DeviceActionResult> {
   if (lastFix && Date.now() - lastFix.at < 60_000) return { coords: lastFix.coords };
+  // Native builds have a more accurate fused-location provider.
+  const bridge = deviceBridge();
+  if (bridge?.getLocation) {
+    try {
+      const coords = await bridge.getLocation();
+      lastFix = { coords, at: Date.now() };
+      recordPermission("location", "granted");
+      return { coords };
+    } catch {
+      /* fall back to the web geolocation API below */
+    }
+  }
   try {
     const coords = await currentPosition();
     lastFix = { coords, at: Date.now() };
+    recordPermission("location", "granted");
     return { coords };
   } catch (error) {
     const code = (error as GeolocationPositionError | null)?.code;
     if (code === 1) {
+      recordPermission("location", "denied");
       return {
         status: "REQUIRES_PERMISSION",
-        message:
-          "Location permission is off, so I can't tell where you are. Turn location on for BQ Sqwad AI in your browser or phone settings, then ask me again — I won't keep asking.",
+        message: permissionHelp("location"),
       };
     }
     if (code === 3) {
@@ -179,14 +217,16 @@ function openSystemUrl(url: string): boolean {
 }
 
 export async function pickContact(): Promise<{ name: string; number: string } | null> {
-  const manager = (navigator as unknown as {
-    contacts?: {
-      select: (
-        props: string[],
-        options?: { multiple?: boolean },
-      ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
-    };
-  }).contacts;
+  const manager = (
+    navigator as unknown as {
+      contacts?: {
+        select: (
+          props: string[],
+          options?: { multiple?: boolean },
+        ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
+      };
+    }
+  ).contacts;
   if (!manager) return null;
   const picked = await manager.select(["name", "tel"], { multiple: false });
   const entry = picked[0];
@@ -197,13 +237,81 @@ export async function pickContact(): Promise<{ name: string; number: string } | 
 
 /* -------------------------------------------------------------- execution */
 
+const STATE_FOR_STATUS: Record<DeviceActionResult["status"], ActionState> = {
+  EXECUTED: "completed",
+  OPENED_SYSTEM_INTERFACE: "completed",
+  REQUIRES_PERMISSION: "pending_permission",
+  NOT_SUPPORTED: "unsupported",
+  FAILED: "failed",
+  CANCELLED: "cancelled",
+  AWAITING_CONFIRMATION: "authorized",
+};
+
+/**
+ * The one entry point every BQ Sqwad AI interface uses — chat, voice, live
+ * camera and the companion. It records the action, executes it, then reports
+ * only what the device actually did.
+ */
 export async function executeIntent(
   intent: DeviceIntent,
   device: DeviceProfile = detectDevice(),
 ): Promise<DeviceActionResult> {
-  const result = await run(intent, device);
-  logActivity({ intent: intent.type, label: summariseIntent(intent), status: result.status });
+  const id = newActionId();
+  const label = summariseIntent(intent);
+  saveAction({ id, at: new Date().toISOString(), state: "processing", label, intent });
+  let result: DeviceActionResult;
+  try {
+    result = await run(intent, device);
+  } catch (error) {
+    result = {
+      status: "FAILED",
+      message:
+        error instanceof Error
+          ? error.message
+          : "The action could not be completed on this device.",
+    };
+  }
+  updateAction(id, {
+    state: STATE_FOR_STATUS[result.status],
+    message: result.message,
+    ...(result.status === "REQUIRES_PERMISSION"
+      ? { awaiting: INTENT_SPECS[intent.type].permission ?? "device" }
+      : {}),
+  });
+  logActivity({ intent: intent.type, label, status: result.status });
   return result;
+}
+
+/**
+ * Shared natural-language entry point for the voice, live and companion
+ * surfaces: recognises a device command locally and executes it, or returns
+ * null so the request continues to the AI Agent as a normal question.
+ */
+export async function runDeviceCommand(
+  text: string,
+): Promise<{ intent: DeviceIntent; result: DeviceActionResult } | null> {
+  const intent = parseDeviceIntent(text);
+  if (!intent) return null;
+  const result = await executeIntent(intent);
+  return { intent, result };
+}
+
+/**
+ * Whether this intent may run straight away. Sensitive intents need a tap unless
+ * the user switched on Direct Actions (and, for calls/messages, direct calling).
+ */
+export function canRunWithoutConfirmation(intent: DeviceIntent): boolean {
+  const spec = INTENT_SPECS[intent.type];
+  if (!spec.requiresConfirmation) return true;
+  const trust = readTrust();
+  if (!trust.directActions) return false;
+  const reachesSomeoneElse =
+    intent.type === "CALL_NUMBER" ||
+    intent.type === "CALL_CONTACT" ||
+    intent.type === "OPEN_MESSAGES" ||
+    intent.type === "SHARE_CONTENT";
+  if (reachesSomeoneElse) return trust.directCalls;
+  return spec.trustable === true;
 }
 
 async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceActionResult> {
@@ -225,6 +333,22 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
       return setTorch(false);
 
     case "BRIGHTNESS_SET":
+      if (bridgeSupports("setBrightness")) {
+        const outcome = await callBridge((bridge) =>
+          bridge.setBrightness!(Math.max(0, Math.min(100, intent.level ?? 50))),
+        );
+        if (outcome?.ok) {
+          return { status: "EXECUTED", message: `Brightness set to ${intent.level ?? 50}%.` };
+        }
+        if (outcome) {
+          return {
+            status: outcome.permissionRequired ? "REQUIRES_PERMISSION" : "FAILED",
+            message: outcome.permissionRequired
+              ? permissionHelp("settings")
+              : (outcome.message ?? "Your phone refused the brightness change."),
+          };
+        }
+      }
       return {
         status: "NOT_SUPPORTED",
         message: `I can't change your screen brightness${
@@ -237,6 +361,16 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
       if (!number) {
         return { status: "FAILED", message: "That doesn't look like a valid phone number." };
       }
+      // Direct dialling only when a native layer exposes it AND the user turned
+      // Direct Actions on. Otherwise the OS dialler stays in charge.
+      if (bridgeSupports("makeCall") && readTrust().directCalls) {
+        const outcome = await callBridge((bridge) => bridge.makeCall!(number));
+        if (outcome?.ok) return { status: "EXECUTED", message: `Calling ${number}.` };
+        if (outcome?.permissionRequired) {
+          recordPermission("phone", "denied");
+          return { status: "REQUIRES_PERMISSION", message: permissionHelp("phone") };
+        }
+      }
       const opened = openSystemUrl(`tel:${number}`);
       return opened
         ? {
@@ -248,6 +382,48 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
 
     case "CALL_CONTACT": {
       try {
+        // Native contact lookup by name: only the matching entries are read,
+        // and nothing is ever uploaded off the device.
+        if (bridgeSupports("findContact") && intent.contact) {
+          const bridge = deviceBridge()!;
+          const matches = (await bridge.findContact!(intent.contact)).filter((m) =>
+            Boolean(normalisePhone(m.number)),
+          );
+          recordPermission("contacts", matches.length >= 0 ? "granted" : "denied");
+          if (matches.length === 0) {
+            return {
+              status: "FAILED",
+              message: `I couldn't find a saved contact called "${intent.contact}" with a phone number. Give me the number and I'll dial it.`,
+            };
+          }
+          if (matches.length > 1) {
+            return {
+              status: "FAILED",
+              message: `I found ${matches.length} contacts matching "${intent.contact}": ${matches
+                .slice(0, 4)
+                .map((m) => m.name)
+                .join(", ")}. Which one should I call?`,
+            };
+          }
+          const only = matches[0]!;
+          const number = normalisePhone(only.number)!;
+          if (bridgeSupports("makeCall") && readTrust().directCalls) {
+            const outcome = await callBridge((b) => b.makeCall!(number));
+            if (outcome?.ok) return { status: "EXECUTED", message: `Calling ${only.name}.` };
+            if (outcome?.permissionRequired) {
+              recordPermission("phone", "denied");
+              return { status: "REQUIRES_PERMISSION", message: permissionHelp("phone") };
+            }
+          }
+          const handed = openSystemUrl(`tel:${number}`);
+          return handed
+            ? {
+                status: "OPENED_SYSTEM_INTERFACE",
+                message: `I opened the dialler for ${only.name} (${number}). Press call to connect.`,
+              }
+            : { status: "FAILED", message: "Your phone dialler could not be opened." };
+        }
+
         const contact = await pickContact();
         if (!contact) {
           return { status: "CANCELLED", message: "No contact was chosen, so nothing was called." };
@@ -318,12 +494,205 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
       };
 
     case "OPEN_SETTINGS":
+      if (bridgeSupports("openSettings")) {
+        const outcome = await callBridge((bridge) => bridge.openSettings!(intent.area));
+        if (outcome?.ok) {
+          return { status: "OPENED_SYSTEM_INTERFACE", message: "I opened your phone settings." };
+        }
+      }
       return {
         status: "NOT_SUPPORTED",
         message:
           "Web apps can't open Android or iOS system settings. Swipe down for quick settings, or open the Settings app yourself.",
       };
+
+    case "OPEN_APP":
+      return openApp(intent.app ?? "");
+
+    case "SHARE_CONTENT":
+      return shareContent(intent);
+
+    case "SET_ALARM": {
+      if (bridgeSupports("setAlarm")) {
+        const outcome = await callBridge((bridge) =>
+          bridge.setAlarm!(intent.hour ?? 7, intent.minute ?? 0),
+        );
+        if (outcome?.ok) {
+          return {
+            status: "EXECUTED",
+            message: `Alarm set for ${String(intent.hour ?? 7).padStart(2, "0")}:${String(
+              intent.minute ?? 0,
+            ).padStart(2, "0")}.`,
+          };
+        }
+        if (outcome) {
+          return {
+            status: "FAILED",
+            message: outcome.message ?? "Your clock app refused the alarm.",
+          };
+        }
+      }
+      return {
+        status: "NOT_SUPPORTED",
+        message:
+          "A web app can't create a real phone alarm — only your Clock app can. Open Clock and I'll tell you the time to set: " +
+          `${String(intent.hour ?? 7).padStart(2, "0")}:${String(intent.minute ?? 0).padStart(2, "0")}.`,
+      };
+    }
+
+    case "SET_TIMER": {
+      const seconds = Math.max(1, Math.min(86_400, intent.seconds ?? 60));
+      if (bridgeSupports("setTimer")) {
+        const outcome = await callBridge((bridge) => bridge.setTimer!(seconds));
+        if (outcome?.ok) {
+          return { status: "EXECUTED", message: `Timer started for ${formatDuration(seconds)}.` };
+        }
+      }
+      return {
+        status: "NOT_SUPPORTED",
+        message: `I can't start a phone timer from the web app — your Clock app owns that. Set ${formatDuration(
+          seconds,
+        )} in Clock, or keep BQ Sqwad AI open and I'll remind you when you ask.`,
+      };
+    }
+
+    case "WIFI_TOGGLE": {
+      if (bridgeSupports("setWifi")) {
+        const outcome = await callBridge((bridge) => bridge.setWifi!(intent.on === true));
+        if (outcome?.ok) {
+          return { status: "EXECUTED", message: `Wi-Fi is now ${intent.on ? "on" : "off"}.` };
+        }
+        if (outcome?.permissionRequired) {
+          return { status: "REQUIRES_PERMISSION", message: permissionHelp("settings") };
+        }
+      }
+      return {
+        status: "NOT_SUPPORTED",
+        message:
+          "Android and iOS don't let apps switch Wi-Fi on or off. Swipe down and tap the Wi-Fi tile in quick settings.",
+      };
+    }
+
+    case "POWER_OFF": {
+      if (bridgeSupports("powerOff")) {
+        const outcome = await callBridge((bridge) => bridge.powerOff!());
+        if (outcome?.ok) return { status: "EXECUTED", message: "Powering off your phone." };
+        if (outcome?.permissionRequired) {
+          return { status: "REQUIRES_PERMISSION", message: permissionHelp("settings") };
+        }
+      }
+      return {
+        status: "NOT_SUPPORTED",
+        message:
+          "Your phone does not allow BQ Sqwad AI to power off the device from this environment. Hold the power button, or use the power menu in quick settings.",
+      };
+    }
   }
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds} seconds`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} minutes`;
+  return `${(seconds / 3600).toFixed(1).replace(/\.0$/, "")} hours`;
+}
+
+/** Official deep links / web links only — no security bypasses of any kind. */
+const APP_LINKS: Record<string, { deep?: string; web: string }> = {
+  facebook: { deep: "fb://", web: "https://www.facebook.com/" },
+  instagram: { deep: "instagram://app", web: "https://www.instagram.com/" },
+  whatsapp: { deep: "whatsapp://", web: "https://web.whatsapp.com/" },
+  youtube: { deep: "youtube://", web: "https://www.youtube.com/" },
+  x: { deep: "twitter://", web: "https://x.com/" },
+  tiktok: { deep: "snssdk1128://", web: "https://www.tiktok.com/" },
+  telegram: { deep: "tg://", web: "https://web.telegram.org/" },
+  maps: { web: "https://www.google.com/maps" },
+  gmail: { deep: "googlegmail://", web: "https://mail.google.com/" },
+  spotify: { deep: "spotify://", web: "https://open.spotify.com/" },
+  linkedin: { deep: "linkedin://", web: "https://www.linkedin.com/" },
+};
+
+const SHARE_LINKS: Record<string, (text: string) => string> = {
+  facebook: (text) =>
+    `https://www.facebook.com/sharer/sharer.php?quote=${encodeURIComponent(text)}&u=https://bqsqwadai.com`,
+  x: (text) => `https://x.com/intent/post?text=${encodeURIComponent(text)}`,
+  whatsapp: (text) => `https://wa.me/?text=${encodeURIComponent(text)}`,
+  telegram: (text) =>
+    `https://t.me/share/url?url=https://bqsqwadai.com&text=${encodeURIComponent(text)}`,
+  linkedin: () => "https://www.linkedin.com/feed/",
+  instagram: () => "https://www.instagram.com/",
+};
+
+async function openApp(key: string): Promise<DeviceActionResult> {
+  const app = APP_LINKS[key];
+  const label = KNOWN_APPS[key]?.label ?? key;
+  if (!app) {
+    return {
+      status: "NOT_SUPPORTED",
+      message: `I don't have a safe link for "${key}". Tell me the app name or website and I'll open that.`,
+    };
+  }
+  if (bridgeSupports("openApp")) {
+    const outcome = await callBridge((bridge) => bridge.openApp!(key, app.deep ?? app.web));
+    if (outcome?.ok) return { status: "EXECUTED", message: `${label} is open.` };
+    if (outcome && !outcome.ok) {
+      return {
+        status: "OPENED_SYSTEM_INTERFACE",
+        message: outcome.message ?? `${label} doesn't look installed, so I opened it on the web.`,
+        navigationUrl: app.web,
+      };
+    }
+  }
+  // In a browser we cannot detect installation, so we hand over the link and say
+  // exactly what will happen instead of claiming the app opened.
+  const opened = openSystemUrl(app.deep ?? app.web);
+  return opened
+    ? {
+        status: "OPENED_SYSTEM_INTERFACE",
+        message: `I handed ${label} to your phone. If the app is installed it opens; if not, use the web link below.`,
+        navigationUrl: app.web,
+      }
+    : { status: "FAILED", message: `${label} could not be opened from here.` };
+}
+
+async function shareContent(intent: DeviceIntent): Promise<DeviceActionResult> {
+  const text = (intent.message ?? "").trim();
+  const key = intent.app ?? "";
+  const label = KNOWN_APPS[key]?.label ?? "your apps";
+  if (!text) {
+    return {
+      status: "FAILED",
+      message: `Tell me what you'd like to post to ${label} and I'll prepare it.`,
+    };
+  }
+  // System share sheet first: it is the only sanctioned way to post into an app
+  // the user is already signed in to. We never automate a platform login.
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ text });
+      return {
+        status: "OPENED_SYSTEM_INTERFACE",
+        message: `I opened your share sheet with the post ready. Pick ${label} and tap post — only you can publish it.`,
+      };
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name === "AbortError") {
+        return { status: "CANCELLED", message: "Sharing was cancelled, so nothing was posted." };
+      }
+    }
+  }
+  const link = SHARE_LINKS[key];
+  if (!link) {
+    return {
+      status: "NOT_SUPPORTED",
+      message: `${label} doesn't allow posting from another app. Copy your text and post it in the app — I won't pretend to publish it.`,
+    };
+  }
+  const opened = openSystemUrl(link(text));
+  return opened
+    ? {
+        status: "OPENED_SYSTEM_INTERFACE",
+        message: `I opened ${label} with your post prepared. Tap post to publish it yourself.`,
+      }
+    : { status: "FAILED", message: `${label} could not be opened.` };
 }
 
 async function locationIntent(intent: DeviceIntent): Promise<DeviceActionResult> {
@@ -331,7 +700,10 @@ async function locationIntent(intent: DeviceIntent): Promise<DeviceActionResult>
   if (intent.type === "OPEN_MAP" && intent.place) {
     const { place, error } = await findPlace({ data: { query: intent.place } });
     if (!place) {
-      return { status: "FAILED", message: error ?? `I couldn't find "${intent.place}" on the map.` };
+      return {
+        status: "FAILED",
+        message: error ?? `I couldn't find "${intent.place}" on the map.`,
+      };
     }
     return {
       status: "EXECUTED",
@@ -384,7 +756,10 @@ async function locationIntent(intent: DeviceIntent): Promise<DeviceActionResult>
 
   // GET_DIRECTIONS
   if (!intent.place) {
-    return { status: "FAILED", message: "Tell me where you want to go and I'll work out the route." };
+    return {
+      status: "FAILED",
+      message: "Tell me where you want to go and I'll work out the route.",
+    };
   }
   const { place, error } = await findPlace({
     data: { query: intent.place, near: { lat: coords.lat, lon: coords.lon } },

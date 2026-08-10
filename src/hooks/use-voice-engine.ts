@@ -211,8 +211,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
 
   /** Cancel speech and the in-flight reply so the user can talk immediately. */
   const interrupt = useCallback(() => {
-    const wasSpeaking =
-      stateRef.current === "ai_speaking" || stateRef.current === "processing";
+    const wasSpeaking = stateRef.current === "ai_speaking" || stateRef.current === "processing";
     turnSeqRef.current += 1;
     replyAbortRef.current?.abort();
     replyAbortRef.current = null;
@@ -232,13 +231,10 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
     setEngineState(mutedRef.current ? "paused" : spokeRef.current ? "user_speaking" : "listening");
   }, [setEngineState]);
 
-  const fail = useCallback(
-    (message: string) => {
-      setError(message);
-      optionsRef.current.onError?.(message);
-    },
-    [],
-  );
+  const fail = useCallback((message: string) => {
+    setError(message);
+    optionsRef.current.onError?.(message);
+  }, []);
 
   /** Transcribe the captured utterance, stream the reply, speak it. */
   const runTurn = useCallback(
@@ -290,6 +286,39 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         setTranscript(spoken);
         setAnswer("");
         trace.meta({ questionChars: spoken.length });
+
+        // Device commands are executed by the shared Device Action Engine before
+        // any model call, and the spoken reply is the real device outcome.
+        const { handleSpokenDeviceCommand } = await import("@/lib/device/spoken");
+        const deviceOutcome = await handleSpokenDeviceCommand(spoken);
+        if (deviceOutcome) {
+          if (!alive()) return;
+          setAnswer(deviceOutcome.spoken);
+          if (optionsRef.current.voiceOut !== false) {
+            setEngineState("ai_speaking");
+            const stream = createSpeechStream({
+              voiceId: settings.voiceId,
+              lang: settings.language,
+              rate: speedRate(settings.speed),
+              ...(optionsRef.current.onSpeechLevel
+                ? { onLevel: optionsRef.current.onSpeechLevel }
+                : {}),
+            });
+            stream.push(deviceOutcome.spoken);
+            stream.end();
+            await stream.finished;
+          }
+          if (!alive()) return;
+          const deviceHistory: VoiceTurn[] = [
+            ...historyRef.current,
+            { role: "user", text: spoken },
+            { role: "assistant", text: deviceOutcome.spoken },
+          ];
+          historyRef.current = deviceHistory.slice(-16);
+          setHistory(historyRef.current);
+          optionsRef.current.onTurn?.(spoken, deviceOutcome.spoken);
+          return;
+        }
 
         // Vision is attached only when this turn actually needs the camera.
         let imageDataUrl: string | undefined;
@@ -473,7 +502,11 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         } else {
           bargeFramesRef.current = 0;
         }
-      } else if (current === "listening" || current === "user_speaking" || current === "interrupted") {
+      } else if (
+        current === "listening" ||
+        current === "user_speaking" ||
+        current === "interrupted"
+      ) {
         const now = Date.now();
         if (rms >= speechThreshold) {
           speechFramesRef.current += 1;
@@ -544,7 +577,8 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
     }
     const AudioCtx =
       typeof window !== "undefined"
-        ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+        ? (window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
         : undefined;
     if (!AudioCtx) {
       fail("This browser does not support live audio processing.");
