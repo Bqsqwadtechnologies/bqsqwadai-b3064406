@@ -330,6 +330,14 @@ export function PersonaChat({
                     {message.parts.map((part, i) =>
                       part.type === "text" ? (
                         <MessageResponse key={i}>{(part as { text: string }).text}</MessageResponse>
+                      ) : part.type === "data-deviceAction" ? (
+                        <DeviceActionCard
+                          key={i}
+                          intent={
+                            (part as unknown as { data: { intent: DeviceIntent } }).data.intent
+                          }
+                          autoRun
+                        />
                       ) : null,
                     )}
                     {showFooter ? <div className="mt-2">{renderAssistantFooter(text)}</div> : null}
