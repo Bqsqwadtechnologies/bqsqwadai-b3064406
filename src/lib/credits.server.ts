@@ -284,6 +284,10 @@ export async function spendCredits(input: {
   feature: string;
   credits: number;
   note?: string;
+  reason?: string;
+  /** Marks the movement as ordinary feature usage in the ledger. */
+  type?: Extract<LedgerType, "spend" | "usage">;
+  metadata?: Record<string, unknown>;
 }): Promise<CreditBalance> {
   const cost = Math.max(0, Math.round(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
@@ -292,15 +296,28 @@ export async function spendCredits(input: {
 
   const balance = readBalance(profile);
   if (cost === 0) return balance;
-  // Admin accounts are never charged — every feature stays testable.
+  // Admin accounts are never charged — every feature stays testable. When
+  // Admin Test Mode is on the skipped cost is still recorded as a provider cost
+  // so real API spend during testing remains visible in the admin dashboard.
   if (isAdminProfile(profile)) {
+    const testMode = await getAdminTestMode();
     await writeLedger({
       uid: input.uid,
-      type: "spend",
+      type: input.type ?? "spend",
       feature: input.feature,
       credits: 0,
       balanceAfter: balance.total,
-      note: input.note ? `${input.note} (admin, not charged)` : "admin, not charged",
+      note: input.note
+        ? `${input.note} (admin${testMode.enabled ? " test mode" : ""}, not charged)`
+        : `admin${testMode.enabled ? " test mode" : ""}, not charged`,
+      reason: input.reason ?? "Administrator bypass — feature testing",
+    });
+    await recordProviderCost({
+      uid: input.uid,
+      feature: input.feature,
+      creditsWaived: cost,
+      testMode: testMode.enabled,
+      note: input.note,
     });
     const { logAudit } = await import("@/lib/audit.server");
     await logAudit({
@@ -309,7 +326,7 @@ export async function spendCredits(input: {
       action: "credits.admin_bypass",
       target: input.feature,
       amount: cost,
-      metadata: { note: input.note },
+      metadata: { note: input.note, testMode: testMode.enabled },
     });
     return balance;
   }
@@ -337,11 +354,13 @@ export async function spendCredits(input: {
   };
   await writeLedger({
     uid: input.uid,
-    type: "spend",
+    type: input.type ?? "spend",
     feature: input.feature,
     credits: -cost,
     balanceAfter: after.total,
     note: input.note,
+    reason: input.reason,
+    ...(input.metadata ? { metadata: JSON.stringify(input.metadata).slice(0, 2000) } : {}),
   });
   return after;
 }
@@ -351,11 +370,17 @@ export async function grantCredits(input: {
   uid: string;
   credits: number;
   feature: string;
-  type?: LedgerEntry["type"];
+  type?: LedgerType;
   amount?: number;
   currency?: string;
   reference?: string;
   note?: string;
+  reason?: string;
+  adminUid?: string;
+  adminEmail?: string;
+  relatedTransactionId?: string;
+  /** Pre-chosen ledger id so the caller can reference the new entry. */
+  ledgerId?: string;
 }): Promise<CreditBalance> {
   const amount = Math.max(0, Math.round(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
@@ -374,15 +399,26 @@ export async function grantCredits(input: {
     currency: input.currency,
     reference: input.reference,
     note: input.note,
+    reason: input.reason,
+    adminUid: input.adminUid,
+    adminEmail: input.adminEmail,
+    relatedTransactionId: input.relatedTransactionId,
+    ledgerId: input.ledgerId,
   });
   const { logAudit } = await import("@/lib/audit.server");
   await logAudit({
-    actorUid: input.uid,
-    actorEmail: typeof profile.email === "string" ? profile.email : null,
+    actorUid: input.adminUid ?? input.uid,
+    actorEmail: input.adminEmail ?? (typeof profile.email === "string" ? profile.email : null),
     action: `credits.${input.type ?? "grant"}`,
     target: `users/${input.uid}`,
     amount,
-    metadata: { feature: input.feature, reference: input.reference, note: input.note },
+    metadata: {
+      feature: input.feature,
+      reference: input.reference,
+      note: input.note,
+      reason: input.reason,
+      relatedTransactionId: input.relatedTransactionId,
+    },
   });
   return after;
 }
@@ -416,6 +452,13 @@ export async function removeCredits(input: {
   uid: string;
   credits: number;
   note?: string;
+  reason?: string;
+  type?: Extract<LedgerType, "remove" | "admin_adjustment" | "admin_reversal">;
+  feature?: string;
+  adminUid?: string;
+  adminEmail?: string;
+  relatedTransactionId?: string;
+  ledgerId?: string;
 }): Promise<CreditBalance> {
   const amount = Math.max(0, Math.round(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
@@ -436,20 +479,25 @@ export async function removeCredits(input: {
   };
   await writeLedger({
     uid: input.uid,
-    type: "remove",
-    feature: "admin-adjustment",
+    type: input.type ?? "remove",
+    feature: input.feature ?? "admin-adjustment",
     credits: -(fromPerm + fromSub),
     balanceAfter: after.total,
     note: input.note,
+    reason: input.reason,
+    adminUid: input.adminUid,
+    adminEmail: input.adminEmail,
+    relatedTransactionId: input.relatedTransactionId,
+    ledgerId: input.ledgerId,
   });
   const { logAudit } = await import("@/lib/audit.server");
   await logAudit({
-    actorUid: input.uid,
-    actorEmail: typeof profile.email === "string" ? profile.email : null,
-    action: "credits.remove",
+    actorUid: input.adminUid ?? input.uid,
+    actorEmail: input.adminEmail ?? (typeof profile.email === "string" ? profile.email : null),
+    action: `credits.${input.type ?? "remove"}`,
     target: `users/${input.uid}`,
     amount: fromPerm + fromSub,
-    metadata: { note: input.note },
+    metadata: { note: input.note, reason: input.reason },
   });
   return after;
 }
