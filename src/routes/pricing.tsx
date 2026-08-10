@@ -14,15 +14,17 @@ import { faqs } from "@/lib/site-data";
 export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
-      { title: "Pricing — BQ Sqwad AI" },
+      { title: "BQ Sqwad AI Pricing — AI Plans & Credits" },
       {
         name: "description",
         content:
-          "Free, Premium and Business plans for BQ Sqwad AI. Simple monthly pricing, cancel anytime.",
+          "Compare BQ Sqwad AI plans and credits: start free, upgrade for advanced memory, live vision and AI video generation, or choose a business or education plan. Cancel anytime.",
       },
-      { property: "og:title", content: "Pricing — BQ Sqwad AI" },
+      { property: "og:title", content: "BQ Sqwad AI Pricing — AI Plans & Credits" },
       { property: "og:description", content: "Free, Premium and Business plans. Cancel anytime." },
+      { property: "og:url", content: "https://bqsqwadai.com/pricing" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/pricing" }],
   }),
   component: Pricing,
 });

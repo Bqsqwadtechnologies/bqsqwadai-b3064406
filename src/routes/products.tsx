@@ -41,21 +41,23 @@ const ACCENT: Record<ProductId, string> = {
 export const Route = createFileRoute("/products")({
   head: () => ({
     meta: [
-      { title: "Product Hub — BQ Sqwad AI" },
+      { title: "BQ Sqwad AI Products — AI Agent, Business & Learning AI" },
       {
         name: "description",
         content:
           "Explore every BQ Sqwad AI product: General AI, Business, Learning AI, Loneliness AI and Frontier Lab — each with its own workspace and plans.",
       },
-      { property: "og:title", content: "Product Hub — BQ Sqwad AI" },
+      { property: "og:title", content: "BQ Sqwad AI Products — AI Agent, Business & Learning AI" },
       {
         property: "og:description",
         content:
           "Five products, one account: General AI, Business, Learning AI, Loneliness AI and Frontier Lab.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://bqsqwadai.com/products" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/products" }],
   }),
   component: ProductHub,
 });

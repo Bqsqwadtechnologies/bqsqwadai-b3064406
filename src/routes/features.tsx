@@ -7,15 +7,17 @@ import { features, premiumFeatures } from "@/lib/site-data";
 export const Route = createFileRoute("/features")({
   head: () => ({
     meta: [
-      { title: "Features — BQ Sqwad AI" },
+      { title: "BQ Sqwad AI Features — AI Chat, Voice, Memory & Vision" },
       {
         name: "description",
         content:
-          "AI chat, voice conversations, memory, live camera, translation, coding help, reminders, cloud sync and more.",
+          "Every BQ Sqwad AI capability in one place: AI chat, voice conversations, permission-based memory, live camera vision, translation, coding help and creative generation.",
       },
-      { property: "og:title", content: "Features — BQ Sqwad AI" },
+      { property: "og:title", content: "BQ Sqwad AI Features — AI Chat, Voice, Memory & Vision" },
       { property: "og:description", content: "Every capability of your personal AI companion." },
+      { property: "og:url", content: "https://bqsqwadai.com/features" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/features" }],
   }),
   component: Features,
 });

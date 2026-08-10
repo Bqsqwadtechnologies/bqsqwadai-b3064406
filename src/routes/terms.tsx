@@ -6,10 +6,16 @@ export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
       { title: "Terms of Service — BQ Sqwad AI" },
-      { name: "description", content: "The terms that govern your use of BQ Sqwad AI." },
+      {
+        name: "description",
+        content:
+          "The terms that govern your use of BQ Sqwad AI, including accounts, AI output, credits and subscription renewals.",
+      },
       { property: "og:title", content: "Terms of Service — BQ Sqwad AI" },
       { property: "og:description", content: "The terms that govern use of BQ Sqwad AI." },
+      { property: "og:url", content: "https://bqsqwadai.com/terms" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/terms" }],
   }),
   component: Terms,
 });

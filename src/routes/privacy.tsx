@@ -6,10 +6,16 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy Policy — BQ Sqwad AI" },
-      { name: "description", content: "How BQ Sqwad AI collects, uses and protects your data." },
+      {
+        name: "description",
+        content:
+          "How BQ Sqwad AI collects, uses, stores and deletes your data, and how permission-based memory, camera and location features work.",
+      },
       { property: "og:title", content: "Privacy Policy — BQ Sqwad AI" },
       { property: "og:description", content: "How we handle your data and permissions." },
+      { property: "og:url", content: "https://bqsqwadai.com/privacy" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/privacy" }],
   }),
   component: Privacy,
 });

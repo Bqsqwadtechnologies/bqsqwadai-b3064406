@@ -9,18 +9,20 @@ import { Section } from "@/components/sections/Section";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About BQ Sqwad AI — A trusted AI companion" },
+      { title: "About BQ Sqwad AI — Advanced AI Technology" },
       {
         name: "description",
         content:
-          "BQ Sqwad AI is designed to become a trusted AI companion that remembers, assists and creates — always with your permission.",
+          "Learn how BQ Sqwad AI works: an AI platform built around permission-based memory, intelligent conversation and creative AI tools, made by BQ Sqwad Technologies.",
       },
-      { property: "og:title", content: "About BQ Sqwad AI" },
+      { property: "og:title", content: "About BQ Sqwad AI — Advanced AI Technology" },
       {
         property: "og:description",
         content: "A trusted AI companion, built on permission and privacy.",
       },
+      { property: "og:url", content: "https://bqsqwadai.com/about" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/about" }],
   }),
   component: About,
 });
