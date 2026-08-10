@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod";
-import { BQ_SYSTEM_PROMPT, resolveChatModel } from "@/lib/ai-gateway.server";
+import {
+  BQ_SYSTEM_PROMPT,
+  resolveChatModel,
+  resolveFallbackChatModel,
+} from "@/lib/ai-gateway.server";
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -53,6 +57,61 @@ const PERSONA_PROMPTS: Record<string, string> = {
  * avoidable chunk of time-to-first-token on mobile networks).
  */
 const HISTORY_TURNS = 24;
+
+/**
+ * Turn a provider failure into the honest user-facing message. The overload
+ * wording is reserved for a real rate-limit/capacity signal — an auth failure,
+ * timeout or bad request must never be reported as "too many requests".
+ */
+function classifyProviderError(raw: string): {
+  kind: "rate-limit" | "timeout" | "auth" | "bad-request" | "server" | "network" | "unknown";
+  message: string;
+  retryAfterSeconds?: number;
+} {
+  const lower = raw.toLowerCase();
+  const retryMatch = /retry in ([\d.]+)\s*s/.exec(lower);
+  const retryAfterSeconds = retryMatch ? Math.ceil(Number(retryMatch[1])) : undefined;
+
+  if (/\b429\b|rate limit|too many requests|quota|resource_exhausted/.test(lower)) {
+    const wait =
+      retryAfterSeconds && retryAfterSeconds > 0
+        ? ` Please try again in about ${retryAfterSeconds} second${retryAfterSeconds === 1 ? "" : "s"}.`
+        : " Please send that again in a moment.";
+    return {
+      kind: "rate-limit",
+      message: `BQ Sqwad AI's AI service is at capacity right now.${wait}`,
+      ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+    };
+  }
+  if (/\b408\b|\b504\b|timeout|timed out|deadline/.test(lower)) {
+    return {
+      kind: "timeout",
+      message: "The AI is taking longer than expected. Please try again.",
+    };
+  }
+  if (/\b401\b|\b403\b|api key|unauthenticated|permission denied|unauthorized/.test(lower)) {
+    return {
+      kind: "auth",
+      message: "BQ Sqwad AI could not reach its AI service. Please try again shortly.",
+    };
+  }
+  if (/\b400\b|bad request|invalid argument|invalid request/.test(lower)) {
+    return {
+      kind: "bad-request",
+      message: "That request could not be processed. Please rephrase and try again.",
+    };
+  }
+  if (/\b50[023]\b|internal error|unavailable|overloaded|service is currently/.test(lower)) {
+    return {
+      kind: "server",
+      message: "The AI service had a temporary problem. Please try again in a moment.",
+    };
+  }
+  if (/fetch failed|network|econnreset|socket|aborted/.test(lower)) {
+    return { kind: "network", message: "The connection dropped before the answer finished. Please try again." };
+  }
+  return { kind: "unknown", message: "BQ Sqwad AI could not finish that answer. Please try again." };
+}
 
 function trimHistory(messages: UIMessage[]): UIMessage[] {
   if (messages.length <= HISTORY_TURNS) return messages;
