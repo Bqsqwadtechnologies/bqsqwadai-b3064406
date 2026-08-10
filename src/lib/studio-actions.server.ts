@@ -515,6 +515,11 @@ export async function runVideoGenerate(input: {
   const jobId = newId();
   const reference = imageAttachments(input.attachments ?? [])[0];
 
+  // Long prompts: the full text is preserved on the job; the provider gets a
+  // compiled, provider-legal instruction instead of a silent truncation.
+  const { compileVideoPrompt } = await import("@/lib/video-prompt.server");
+  const compiled = await compileVideoPrompt(input.prompt, seconds);
+
   // Reserve first, then call the provider: a provider failure refunds in full,
   // so a render can never happen without a matching charge (or vice versa).
   await spendCredits({
@@ -528,7 +533,7 @@ export async function runVideoGenerate(input: {
   try {
     segments = await startVideoJobForModel({
       model,
-      prompt: input.prompt,
+      prompt: compiled.prompt,
       seconds,
       reference,
       uid,
@@ -554,8 +559,10 @@ export async function runVideoGenerate(input: {
     seconds,
     kind: "generate",
     segments,
+    promptFull: input.prompt,
+    promptProcessed: compiled.processed,
   });
-  return { jobId, credits };
+  return { jobId, credits, notice: compiled.notice };
 }
 
 /* -------------------------------------------------------------------------- */
