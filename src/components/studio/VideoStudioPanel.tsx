@@ -29,8 +29,9 @@ import {
   type Generation,
 } from "@/components/studio/studio-shared";
 import { StudioConfirmDialog } from "@/components/studio/StudioConfirmDialog";
+import { AvatarVideoPanel } from "@/components/studio/AvatarVideoPanel";
 
-type Mode = "generate" | "edit";
+type Mode = "generate" | "avatar" | "edit";
 type EditOperation =
   | "replace-background-text"
   | "replace-background-video"
