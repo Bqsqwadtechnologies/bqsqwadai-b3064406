@@ -9,10 +9,11 @@
  */
 import { generateText } from "ai";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
+import { MAX_VIDEO_PROMPT_CHARS } from "@/lib/video-models";
 
 /** Characters the generation providers reliably accept in one instruction. */
 export const PROVIDER_PROMPT_LIMIT = 1800;
-export const MAX_VIDEO_PROMPT_CHARS = 50_000;
+export { MAX_VIDEO_PROMPT_CHARS };
 
 export type CompiledVideoPrompt = {
   /** Instruction actually sent to the generation provider. */

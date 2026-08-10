@@ -18,7 +18,12 @@ import {
   videoEditRate,
   type QualityLevel,
 } from "@/lib/quality-pricing";
-import { creditsToUsd, perSecondCredits, type PublicVideoModel } from "@/lib/video-models";
+import {
+  creditsToUsd,
+  MAX_VIDEO_PROMPT_CHARS,
+  perSecondCredits,
+  type PublicVideoModel,
+} from "@/lib/video-models";
 import type { QualityPricing } from "@/lib/quality-pricing";
 import {
   AttachBar,
