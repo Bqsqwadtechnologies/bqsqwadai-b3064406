@@ -65,7 +65,8 @@ export function detectDevice(): DeviceProfile {
     hasCamera: typeof navigator.mediaDevices?.getUserMedia === "function",
     hasGeolocation: typeof navigator.geolocation?.getCurrentPosition === "function",
     hasContactPicker: "contacts" in navigator && "ContactsManager" in window,
-    canDial: platform !== "desktop" || true, // desktop can still hand off to a dialer app
+    // Even desktops can hand a number off to an installed calling app.
+    canDial: true,
   };
 }
 
