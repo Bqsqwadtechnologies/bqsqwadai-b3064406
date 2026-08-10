@@ -257,3 +257,6 @@ export function toPublicVideoModel(model: VideoModelConfig): PublicVideoModel {
     entitlement: model.entitlement,
   };
 }
+
+/** Maximum characters BQ accepts in a video prompt (client + server). */
+export const MAX_VIDEO_PROMPT_CHARS = 50_000;

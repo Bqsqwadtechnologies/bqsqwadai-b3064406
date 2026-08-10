@@ -54,6 +54,61 @@ const PERSONA_PROMPTS: Record<string, string> = {
  */
 const HISTORY_TURNS = 24;
 
+/**
+ * Turn a provider failure into the honest user-facing message. The overload
+ * wording is reserved for a real rate-limit/capacity signal — an auth failure,
+ * timeout or bad request must never be reported as "too many requests".
+ */
+function classifyProviderError(raw: string): {
+  kind: "rate-limit" | "timeout" | "auth" | "bad-request" | "server" | "network" | "unknown";
+  message: string;
+  retryAfterSeconds?: number;
+} {
+  const lower = raw.toLowerCase();
+  const retryMatch = /retry in ([\d.]+)\s*s/.exec(lower);
+  const retryAfterSeconds = retryMatch ? Math.ceil(Number(retryMatch[1])) : undefined;
+
+  if (/\b429\b|rate limit|too many requests|quota|resource_exhausted/.test(lower)) {
+    const wait =
+      retryAfterSeconds && retryAfterSeconds > 0
+        ? ` Please try again in about ${retryAfterSeconds} second${retryAfterSeconds === 1 ? "" : "s"}.`
+        : " Please send that again in a moment.";
+    return {
+      kind: "rate-limit",
+      message: `BQ Sqwad AI's AI service is at capacity right now.${wait}`,
+      ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+    };
+  }
+  if (/\b408\b|\b504\b|timeout|timed out|deadline/.test(lower)) {
+    return {
+      kind: "timeout",
+      message: "The AI is taking longer than expected. Please try again.",
+    };
+  }
+  if (/\b401\b|\b403\b|api key|unauthenticated|permission denied|unauthorized/.test(lower)) {
+    return {
+      kind: "auth",
+      message: "BQ Sqwad AI could not reach its AI service. Please try again shortly.",
+    };
+  }
+  if (/\b400\b|bad request|invalid argument|invalid request/.test(lower)) {
+    return {
+      kind: "bad-request",
+      message: "That request could not be processed. Please rephrase and try again.",
+    };
+  }
+  if (/\b50[023]\b|internal error|unavailable|overloaded|service is currently/.test(lower)) {
+    return {
+      kind: "server",
+      message: "The AI service had a temporary problem. Please try again in a moment.",
+    };
+  }
+  if (/fetch failed|network|econnreset|socket|aborted/.test(lower)) {
+    return { kind: "network", message: "The connection dropped before the answer finished. Please try again." };
+  }
+  return { kind: "unknown", message: "BQ Sqwad AI could not finish that answer. Please try again." };
+}
+
 function trimHistory(messages: UIMessage[]): UIMessage[] {
   if (messages.length <= HISTORY_TURNS) return messages;
   const recent = messages.slice(-HISTORY_TURNS);
@@ -490,15 +545,19 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
         } catch (error) {
-          const message = error instanceof Error ? error.message : "The AI could not respond.";
+          const raw = error instanceof Error ? error.message : "The AI could not respond.";
+          const { kind, message } = classifyProviderError(raw);
           if (lifeMattersConsumed) {
             const solutions = await import("@/lib/solutions.server");
             await solutions.refundCheck(uid, "lifematters").catch(() => {});
           }
+          console.error(`[chat-error] kind=${kind} provider=${resolved.provider} ${raw}`);
           void import("@/lib/analytics.server").then(({ logError }) =>
-            logError({ uid, source: "api/chat", message }),
+            logError({ uid, source: "api/chat", message: raw }),
           );
-          return new Response(message, { status: 502 });
+          return new Response(message, {
+            status: kind === "rate-limit" ? 429 : kind === "timeout" ? 408 : 502,
+          });
         }
 
         return result.toUIMessageStreamResponse({
@@ -538,24 +597,18 @@ export const Route = createFileRoute("/api/chat")({
               error instanceof Error
                 ? error.message
                 : "The AI could not respond. Please try again.";
-            const lower = raw.toLowerCase();
+            const { kind, message } = classifyProviderError(raw);
             // A quota-capped direct key sends chat through the gateway next time.
-            if (lower.includes("429") || lower.includes("quota")) {
+            if (kind === "rate-limit" && resolved.provider === "google-gemini") {
               void import("@/lib/ai-gateway.server").then(({ noteGeminiQuotaExhausted }) =>
                 noteGeminiQuotaExhausted(),
               );
             }
-            // Clear, immediate, provider-free wording for the user; the raw
+            // Clear, honest, provider-free wording for the user; the raw
             // provider text stays in the server log and error analytics.
-            console.error("[chat-error]", raw);
-            const message =
-              lower.includes("429") || lower.includes("quota") || lower.includes("rate limit")
-                ? "BQ Sqwad AI is handling a lot of requests right now — please send that again in a moment."
-                : lower.includes("401") || lower.includes("403") || lower.includes("api key")
-                  ? "BQ Sqwad AI could not reach its AI service. Please try again shortly."
-                  : "BQ Sqwad AI could not finish that answer. Please try again.";
+            console.error(`[chat-error] kind=${kind} provider=${resolved.provider} ${raw}`);
             void import("@/lib/analytics.server").then(({ logError }) =>
-              logError({ uid, source: "api/chat:stream", message: raw }),
+              logError({ uid, source: `api/chat:stream:${kind}`, message: raw }),
             );
             return message;
           },

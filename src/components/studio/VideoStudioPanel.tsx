@@ -18,7 +18,12 @@ import {
   videoEditRate,
   type QualityLevel,
 } from "@/lib/quality-pricing";
-import { creditsToUsd, perSecondCredits, type PublicVideoModel } from "@/lib/video-models";
+import {
+  creditsToUsd,
+  MAX_VIDEO_PROMPT_CHARS,
+  perSecondCredits,
+  type PublicVideoModel,
+} from "@/lib/video-models";
 import type { QualityPricing } from "@/lib/quality-pricing";
 import {
   AttachBar,
@@ -255,7 +260,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     try {
       if (mode === "generate") {
         setStatus("Uploading assets…");
-        const { jobId } = (await startStudioVideo({
+        const { jobId, notice } = (await startStudioVideo({
           data: {
             idToken: await idToken(),
             prompt,
@@ -269,11 +274,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
               dataUrl,
             })),
           },
-        })) as { jobId: string };
+        })) as { jobId: string; notice?: string | null };
         await refreshCredits();
         setConfirmOpen(false);
         rememberJob(jobId);
-        setStatus("Queued — your video is in the render queue…");
+        setStatus(notice ?? "Queued — your video is in the render queue…");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       } else {
         const { jobId } = (await startStudioVideoEdit({
@@ -331,10 +336,20 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             <Textarea
               id="video-prompt"
               rows={4}
+              maxLength={MAX_VIDEO_PROMPT_CHARS}
               placeholder="A drone shot flying over golden savannah at sunrise, birds scattering…"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
             />
+            <p className="text-right text-xs text-muted-foreground" aria-live="polite">
+              {prompt.length.toLocaleString()} / {MAX_VIDEO_PROMPT_CHARS.toLocaleString()} characters
+            </p>
+            {prompt.length > 1800 && (
+              <p className="text-xs text-muted-foreground">
+                Long brief detected — the BQ AI Agent will process your full prompt into compatible
+                scenes. Nothing is discarded.
+              </p>
+            )}
           </div>
           <AttachBar
             accept="image/*"

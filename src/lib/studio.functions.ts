@@ -29,7 +29,9 @@ const imageInput = auth.extend({
 });
 
 const videoInput = auth.extend({
-  prompt: z.string().trim().min(3).max(1200),
+  // BQ supports long cinematic briefs; the provider-side instruction is
+  // compiled server-side (see video-prompt.server.ts).
+  prompt: z.string().trim().min(3).max(50_000),
   quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
   seconds: z.number().min(4).max(60).default(8),
   modelId: z.string().trim().min(2).max(60).optional(),
