@@ -49,7 +49,7 @@ async function authHeader(): Promise<string> {
   const key = rawKey();
   if (!key) {
     throw new Error(
-      "Kling video generation is not configured yet. An administrator needs to add the Kling API key.",
+      "Video generation is temporarily unavailable. Please try again later or contact support.",
     );
   }
   const [access, secret] = key.includes(":")
@@ -85,11 +85,11 @@ function friendly(status: number, detail: string): string {
     return "That prompt was blocked by the video safety filter. Try rephrasing it.";
   if (status === 400) return "The video request was rejected. Try a simpler prompt or a shorter length.";
   if (status === 401 || status === 403)
-    return "The Kling video service rejected this account's credentials. An administrator needs to check the Kling API key.";
-  if (status === 404) return "The selected Kling model is no longer available.";
+    return "Video generation is temporarily unavailable. Please try again later or contact support.";
+  if (status === 404) return "That video option is no longer available. Please pick another.";
   if (status === 429) return "The video service is at capacity right now. Please try again in a few minutes.";
   if (status === 402 || /balance|quota|insufficient/.test(lower))
-    return "The Kling account is out of provider credits. An administrator needs to top up Kling billing.";
+    return "Video generation is temporarily unavailable. Please try again later or contact support.";
   if (status >= 500) return "The video service had a temporary problem. Please try again in a moment.";
   return "The video job could not be started. Please try again.";
 }

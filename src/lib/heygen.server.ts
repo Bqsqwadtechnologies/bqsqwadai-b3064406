@@ -43,7 +43,7 @@ export function heygenConfigured(): boolean {
 function requireKey(): string {
   const key = apiKey();
   if (key.length <= 10) {
-    throw new Error("HeyGen video generation is not configured yet. Please contact support.");
+    throw new Error("Video generation is temporarily unavailable. Please try again later or contact support.");
   }
   return key;
 }
