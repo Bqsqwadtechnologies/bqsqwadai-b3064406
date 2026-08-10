@@ -1366,6 +1366,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
       <canvas ref={canvasRef} className="hidden" />
       <canvas ref={sampleCanvasRef} className="hidden" />
-    </div>
+      </div>
+    </>
   );
 }
