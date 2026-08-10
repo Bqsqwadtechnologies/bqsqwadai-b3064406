@@ -1013,6 +1013,10 @@ export type VideoJob = {
   kind: "generate" | "edit";
   /** One entry per rendered shot. Single-shot jobs have exactly one. */
   segments?: VideoSegment[];
+  /** Complete original user prompt (never truncated). */
+  promptFull?: string;
+  /** True when the AI Agent compiled a provider-legal brief from a long prompt. */
+  promptProcessed?: boolean;
 };
 
 export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
