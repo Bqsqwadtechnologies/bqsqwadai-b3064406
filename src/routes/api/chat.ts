@@ -521,8 +521,9 @@ export const Route = createFileRoute("/api/chat")({
         try {
           const modelMessages = await convertToModelMessages(trimHistory(messages as UIMessage[]));
           mark("promptReady");
-          result = streamText({
-            model: resolved.model,
+          const start = (model: typeof resolved.model) =>
+            streamText({
+            model,
             system,
             messages: modelMessages,
             stopWhen: stepCountIs(6),
@@ -548,16 +549,21 @@ export const Route = createFileRoute("/api/chat")({
               }
             },
           });
+          result = start(resolved.model);
         } catch (error) {
-          const message = error instanceof Error ? error.message : "The AI could not respond.";
+          const raw = error instanceof Error ? error.message : "The AI could not respond.";
+          const { kind, message } = classifyProviderError(raw);
           if (lifeMattersConsumed) {
             const solutions = await import("@/lib/solutions.server");
             await solutions.refundCheck(uid, "lifematters").catch(() => {});
           }
+          console.error(`[chat-error] kind=${kind} provider=${resolved.provider} ${raw}`);
           void import("@/lib/analytics.server").then(({ logError }) =>
-            logError({ uid, source: "api/chat", message }),
+            logError({ uid, source: "api/chat", message: raw }),
           );
-          return new Response(message, { status: 502 });
+          return new Response(message, {
+            status: kind === "rate-limit" ? 429 : kind === "timeout" ? 408 : 502,
+          });
         }
 
         return result.toUIMessageStreamResponse({
@@ -597,24 +603,18 @@ export const Route = createFileRoute("/api/chat")({
               error instanceof Error
                 ? error.message
                 : "The AI could not respond. Please try again.";
-            const lower = raw.toLowerCase();
+            const { kind, message } = classifyProviderError(raw);
             // A quota-capped direct key sends chat through the gateway next time.
-            if (lower.includes("429") || lower.includes("quota")) {
+            if (kind === "rate-limit" && resolved.provider === "google-gemini") {
               void import("@/lib/ai-gateway.server").then(({ noteGeminiQuotaExhausted }) =>
                 noteGeminiQuotaExhausted(),
               );
             }
-            // Clear, immediate, provider-free wording for the user; the raw
+            // Clear, honest, provider-free wording for the user; the raw
             // provider text stays in the server log and error analytics.
-            console.error("[chat-error]", raw);
-            const message =
-              lower.includes("429") || lower.includes("quota") || lower.includes("rate limit")
-                ? "BQ Sqwad AI is handling a lot of requests right now — please send that again in a moment."
-                : lower.includes("401") || lower.includes("403") || lower.includes("api key")
-                  ? "BQ Sqwad AI could not reach its AI service. Please try again shortly."
-                  : "BQ Sqwad AI could not finish that answer. Please try again.";
+            console.error(`[chat-error] kind=${kind} provider=${resolved.provider} ${raw}`);
             void import("@/lib/analytics.server").then(({ logError }) =>
-              logError({ uid, source: "api/chat:stream", message: raw }),
+              logError({ uid, source: `api/chat:stream:${kind}`, message: raw }),
             );
             return message;
           },
