@@ -32,7 +32,12 @@ export const Route = createFileRoute("/business")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: "https://bqsqwadai.com/business" },
+      { property: "og:site_name", content: "BQ Sqwad AI" },
+      { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
+      { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/business" }],
   }),
   component: BusinessPage,
 });
