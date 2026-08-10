@@ -491,8 +491,15 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
             if (silenceSinceRef.current === null) silenceSinceRef.current = now;
             else {
               const spokenMs = now - speechStartedAtRef.current;
+              const fast = fastModeRef.current;
               const needed =
-                spokenMs < SHORT_UTTERANCE_MS ? SHORT_END_SILENCE_MS : END_SILENCE_MS;
+                spokenMs < SHORT_UTTERANCE_MS
+                  ? fast
+                    ? FAST_SHORT_END_SILENCE_MS
+                    : SHORT_END_SILENCE_MS
+                  : fast
+                    ? FAST_END_SILENCE_MS
+                    : END_SILENCE_MS;
               if (now - silenceSinceRef.current >= needed) submitUtterance();
             }
           }

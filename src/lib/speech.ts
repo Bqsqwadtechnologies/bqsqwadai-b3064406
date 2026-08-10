@@ -494,10 +494,19 @@ export type SpeechStream = {
   end: () => void;
   /** Resolves once the last queued chunk has finished playing. */
   finished: Promise<void>;
+  /** performance.now() of the moment the first audio actually started, or null. */
+  readonly firstAudioAt: number | null;
 };
 
 /** Start speaking as soon as this much text exists (fast first word). */
 const STREAM_MIN_CHARS = 20;
+/**
+ * The FIRST chunk is what the user waits for, so it is allowed to be short and
+ * to break at a clause boundary (comma, colon, dash) — everything after it
+ * uses full sentences so the voice never sounds chopped up.
+ */
+const FIRST_CHUNK_MIN_CHARS = 10;
+const FIRST_CHUNK_MAX_CHARS = 90;
 /** Never wait longer than this for a sentence end before speaking. */
 const STREAM_MAX_CHARS = 180;
 /** How many chunks are fetched ahead of playback. */
@@ -526,6 +535,8 @@ export function createSpeechStream(opts: SpeakOptions = {}): SpeechStream {
   let full = "";
   let ended = false;
   let spoken = 0;
+  let firstAudioAt: number | null = null;
+  const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const queue: Array<{ text: string; clip: Promise<Blob | null> }> = [];
   let wake: (() => void) | null = null;
   const notify = () => {
@@ -548,12 +559,29 @@ export function createSpeechStream(opts: SpeakOptions = {}): SpeechStream {
   const takeChunk = (flush: boolean): string | null => {
     buffer = buffer.replace(/^\s+/, "");
     if (!buffer) return null;
+    const first = spoken === 0 && queue.length === 0;
+    const minChars = first ? FIRST_CHUNK_MIN_CHARS : STREAM_MIN_CHARS;
     const pattern = /[.!?…](\s|$)/g;
     let match = pattern.exec(buffer);
     while (match) {
       const cut = match.index + match[0].length;
-      if (cut >= STREAM_MIN_CHARS) return buffer.slice(0, cut).trim();
+      if (cut >= minChars) return buffer.slice(0, cut).trim();
       match = pattern.exec(buffer);
+    }
+    if (first) {
+      // Clause boundary: lets the voice start on "Okay, ..." instead of waiting
+      // for the whole first sentence to finish generating.
+      const clause = /[,;:—–](\s)/g;
+      let clauseMatch = clause.exec(buffer);
+      while (clauseMatch) {
+        const cut = clauseMatch.index + 1;
+        if (cut >= FIRST_CHUNK_MIN_CHARS) return buffer.slice(0, cut).trim();
+        clauseMatch = clause.exec(buffer);
+      }
+      if (buffer.length >= FIRST_CHUNK_MAX_CHARS) {
+        const cut = buffer.lastIndexOf(" ", FIRST_CHUNK_MAX_CHARS);
+        if (cut >= FIRST_CHUNK_MIN_CHARS) return buffer.slice(0, cut).trim();
+      }
     }
     if (buffer.length >= STREAM_MAX_CHARS) {
       const cut = buffer.lastIndexOf(" ", STREAM_MAX_CHARS);
@@ -599,10 +627,14 @@ export function createSpeechStream(opts: SpeakOptions = {}): SpeechStream {
       const clip = await item.clip;
       if (epoch !== speechEpoch) return;
       let ok = false;
-      if (clip) ok = await playClip(clip, playOpts, epoch);
+      if (clip) {
+        if (firstAudioAt === null) firstAudioAt = now();
+        ok = await playClip(clip, playOpts, epoch);
+      }
       if (epoch !== speechEpoch) return;
       if (!ok) {
         // A failed chunk never kills the response — recover on-device.
+        if (firstAudioAt === null) firstAudioAt = now();
         await speakOnDevice(item.text, playOpts);
         if (epoch !== speechEpoch) return;
       }
@@ -626,6 +658,9 @@ export function createSpeechStream(opts: SpeakOptions = {}): SpeechStream {
       notify();
     },
     finished,
+    get firstAudioAt() {
+      return firstAudioAt;
+    },
   };
 }
 
