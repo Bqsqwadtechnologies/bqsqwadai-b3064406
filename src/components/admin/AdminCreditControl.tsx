@@ -142,7 +142,9 @@ export function AdminCreditControl({
     }
     setBusy(true);
     try {
-      await adminReverseTransaction({ data: { idToken: await token(), transactionId, reason: why } });
+      await adminReverseTransaction({
+        data: { idToken: await token(), transactionId, reason: why },
+      });
       toast.success("Transaction reversed.");
       if (detail?.profile) await open(detail.profile.uid);
     } catch (error) {
@@ -367,7 +369,8 @@ export function AdminCreditControl({
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Camera className="size-4 text-neon" />
             The assistant measures clarity, light and movement, then asks the user for permission
-            before moving up a quality tier. Per-second prices live in Quality pricing → Live Camera.
+            before moving up a quality tier. Per-second prices live in Quality pricing → Live
+            Camera.
           </p>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -434,7 +437,12 @@ export function AdminCreditControl({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="hero" disabled={savingPolicy} onClick={() => void savePolicy()}>
+            <Button
+              size="sm"
+              variant="hero"
+              disabled={savingPolicy}
+              onClick={() => void savePolicy()}
+            >
               {savingPolicy ? (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               ) : (

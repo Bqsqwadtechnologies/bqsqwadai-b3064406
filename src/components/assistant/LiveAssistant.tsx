@@ -61,8 +61,18 @@ type Status = "idle" | "listening" | "processing" | "speaking";
 
 const MODES: Array<{ id: Mode; label: string; icon: typeof Eye; prompt: string }> = [
   { id: "describe", label: "Describe", icon: Eye, prompt: "Describe what you can see right now." },
-  { id: "read", label: "Read text", icon: ScanText, prompt: "Read any text you can see, word for word." },
-  { id: "identify", label: "Identify", icon: Sparkles, prompt: "Identify the main object in view." },
+  {
+    id: "read",
+    label: "Read text",
+    icon: ScanText,
+    prompt: "Read any text you can see, word for word.",
+  },
+  {
+    id: "identify",
+    label: "Identify",
+    icon: Sparkles,
+    prompt: "Identify the main object in view.",
+  },
   {
     id: "navigate",
     label: "Guide me",
@@ -322,41 +332,38 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
   /* ---------------- billing (camera sessions only) ---------------- */
 
-  const flushBilling = useCallback(
-    async (end = false) => {
-      const sessionId = sessionRef.current;
-      const seconds = unbilledRef.current;
-      if (!sessionId || billingRef.current || (seconds < 1 && !end)) return;
-      const current = getFirebaseAuth().currentUser;
-      if (!current) return;
-      billingRef.current = true;
-      unbilledRef.current = 0;
-      try {
-        const idToken = await current.getIdToken();
-        const result = await tickLiveCameraSession({
-          data: { idToken, sessionId, seconds: Math.max(1, seconds), end },
-        });
-        setCredits(result.balance.total);
-        setSpent((prev) => prev + result.charged);
-        if (result.exhausted) {
-          toast.error("Credits exhausted — Live Camera stopped. Top up to continue.");
-          sessionRef.current = null;
-          stopRef.current();
-        } else if (result.balance.total <= result.perSecond * 60) {
-          toast.warning(
-            `Low credits: ${result.balance.total} left (about ${Math.floor(result.balance.total / Math.max(1, result.perSecond))}s of camera time).`,
-          );
-        }
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Billing failed — session stopped.");
+  const flushBilling = useCallback(async (end = false) => {
+    const sessionId = sessionRef.current;
+    const seconds = unbilledRef.current;
+    if (!sessionId || billingRef.current || (seconds < 1 && !end)) return;
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    billingRef.current = true;
+    unbilledRef.current = 0;
+    try {
+      const idToken = await current.getIdToken();
+      const result = await tickLiveCameraSession({
+        data: { idToken, sessionId, seconds: Math.max(1, seconds), end },
+      });
+      setCredits(result.balance.total);
+      setSpent((prev) => prev + result.charged);
+      if (result.exhausted) {
+        toast.error("Credits exhausted — Live Camera stopped. Top up to continue.");
         sessionRef.current = null;
         stopRef.current();
-      } finally {
-        billingRef.current = false;
+      } else if (result.balance.total <= result.perSecond * 60) {
+        toast.warning(
+          `Low credits: ${result.balance.total} left (about ${Math.floor(result.balance.total / Math.max(1, result.perSecond))}s of camera time).`,
+        );
       }
-    },
-    [],
-  );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Billing failed — session stopped.");
+      sessionRef.current = null;
+      stopRef.current();
+    } finally {
+      billingRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     if (!withCamera || !active) return;
@@ -532,7 +539,11 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
               setTorchSupported(Boolean(caps?.torch));
               setTorchOn(false);
               if (caps?.zoom) {
-                setZoomCaps({ min: caps.zoom.min, max: caps.zoom.max, step: caps.zoom.step || 0.1 });
+                setZoomCaps({
+                  min: caps.zoom.min,
+                  max: caps.zoom.max,
+                  step: caps.zoom.step || 0.1,
+                });
                 setZoom(1);
               } else {
                 setZoomCaps(null);
@@ -560,7 +571,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         return result.quality;
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : "That quality could not be applied on this device.",
+          error instanceof Error
+            ? error.message
+            : "That quality could not be applied on this device.",
         );
         return null;
       } finally {
