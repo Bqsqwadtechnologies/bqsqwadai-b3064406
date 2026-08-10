@@ -255,7 +255,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     try {
       if (mode === "generate") {
         setStatus("Uploading assets…");
-        const { jobId } = (await startStudioVideo({
+        const { jobId, notice } = (await startStudioVideo({
           data: {
             idToken: await idToken(),
             prompt,
@@ -269,11 +269,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
               dataUrl,
             })),
           },
-        })) as { jobId: string };
+        })) as { jobId: string; notice?: string | null };
         await refreshCredits();
         setConfirmOpen(false);
         rememberJob(jobId);
-        setStatus("Queued — your video is in the render queue…");
+        setStatus(notice ?? "Queued — your video is in the render queue…");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
       } else {
         const { jobId } = (await startStudioVideoEdit({
