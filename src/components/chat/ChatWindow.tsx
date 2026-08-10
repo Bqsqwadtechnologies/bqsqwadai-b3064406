@@ -279,10 +279,10 @@ export function ChatWindow() {
     [files, isBusy, sendMessage],
   );
 
-  // Advanced dictation: records one complete utterance (VAD-driven auto-stop
-  // or manual stop), then uploads a single WAV for transcription. Result is
-  // inserted as editable text — it never auto-sends.
+  // Chat dictation is fully manual: record → stop → convert to text → edit →
+  // send. Nothing is transcribed on silence and nothing is ever auto-sent.
   const dictation = useDictation({
+    manual: true,
     onTranscribed: (text) => {
       setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
       textareaRef.current?.focus();
@@ -762,14 +762,23 @@ export function ChatWindow() {
                 >
                   <Paperclip className="size-4" />
                 </Button>
-                {dictation.state === "idle" ? (
+                {dictation.state === "idle" || dictation.state === "recorded" ? (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    aria-label="Dictate your message"
-                    title="Speak to fill the message box"
-                    onClick={() => void dictation.start()}
+                    aria-label={
+                      dictation.state === "recorded" ? "Record again" : "Dictate your message"
+                    }
+                    title={
+                      dictation.state === "recorded"
+                        ? "Record again"
+                        : "Record a message, then convert it to text"
+                    }
+                    onClick={() => {
+                      dictation.discard();
+                      void dictation.start();
+                    }}
                   >
                     <Mic className="size-4" />
                   </Button>
@@ -801,6 +810,8 @@ export function ChatWindow() {
                   language={dictation.language}
                   onLanguageChange={dictation.setLanguage}
                   onStop={dictation.stop}
+                  onTranscribe={dictation.transcribe}
+                  onDiscard={dictation.discard}
                 />
                 <Button
                   type="button"

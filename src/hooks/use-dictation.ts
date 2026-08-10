@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * are ever sent while the user is still talking.
  */
 
-export type DictationState = "idle" | "recording" | "transcribing" | "error";
+export type DictationState = "idle" | "recording" | "recorded" | "transcribing" | "error";
 
 const TARGET_SAMPLE_RATE = 16000;
 const SILENCE_MS = 1800; // auto-stop after this much continuous silence following speech
@@ -80,9 +80,15 @@ export function encodeWav(samples: Int16Array, sampleRate: number): Blob {
 export interface UseDictationOptions {
   onTranscribed: (text: string) => void;
   onError?: (message: string) => void;
+  /**
+   * Manual workflow (main chat): recording only ends when the user taps stop,
+   * and the clip is transcribed only when they ask for it — never automatically
+   * on silence, and never auto-sent.
+   */
+  manual?: boolean;
 }
 
-export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
+export function useDictation({ onTranscribed, onError, manual = false }: UseDictationOptions) {
   const [state, setState] = useState<DictationState>("idle");
   const [level, setLevel] = useState(0);
   const [seconds, setSeconds] = useState(0);
@@ -101,6 +107,8 @@ export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
   const rafRef = useRef<number | null>(null);
   const secondsTimerRef = useRef<number | null>(null);
   const stoppingRef = useRef(false);
+  /** Manual mode: the finished clip, waiting for the user to transcribe it. */
+  const pendingWavRef = useRef<Blob | null>(null);
 
   const cleanupAudio = useCallback(() => {
     if (rafRef.current !== null) {
@@ -125,6 +133,34 @@ export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
     streamRef.current = null;
   }, []);
 
+  const transcribeWav = useCallback(
+    async (wav: Blob) => {
+      setState("transcribing");
+      try {
+        const formData = new FormData();
+        formData.append("file", wav, "recording.wav");
+        if (language !== "auto") formData.append("language", language);
+        const res = await fetch("/api/transcribe", { method: "POST", body: formData });
+        const data = await res.json().catch(() => ({ error: "Transcription failed." }));
+        if (!res.ok) {
+          throw new Error(data?.error || "Transcription failed. Please try again.");
+        }
+        const text = typeof data?.text === "string" ? data.text.trim() : "";
+        if (!text) {
+          onError?.("Could not hear any speech. Please try again.");
+        } else {
+          onTranscribed(text);
+        }
+        setState("idle");
+      } catch (error) {
+        setState("error");
+        onError?.(error instanceof Error ? error.message : "Transcription failed.");
+        window.setTimeout(() => setState("idle"), 1500);
+      }
+    },
+    [language, onError, onTranscribed],
+  );
+
   const finish = useCallback(
     async (cancelled: boolean) => {
       if (stoppingRef.current) return;
@@ -135,6 +171,7 @@ export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
       chunksRef.current = [];
 
       if (cancelled) {
+        pendingWavRef.current = null;
         setState("idle");
         stoppingRef.current = false;
         return;
@@ -158,33 +195,36 @@ export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
         return;
       }
 
-      setState("transcribing");
+      if (manual) {
+        // Hold the clip: the user decides when to convert it to text.
+        pendingWavRef.current = wav;
+        setState("recorded");
+        stoppingRef.current = false;
+        return;
+      }
+
       try {
-        const formData = new FormData();
-        formData.append("file", wav, "recording.wav");
-        if (language !== "auto") formData.append("language", language);
-        const res = await fetch("/api/transcribe", { method: "POST", body: formData });
-        const data = await res.json().catch(() => ({ error: "Transcription failed." }));
-        if (!res.ok) {
-          throw new Error(data?.error || "Transcription failed. Please try again.");
-        }
-        const text = typeof data?.text === "string" ? data.text.trim() : "";
-        if (!text) {
-          onError?.("Could not hear any speech. Please try again.");
-        } else {
-          onTranscribed(text);
-        }
-        setState("idle");
-      } catch (error) {
-        setState("error");
-        onError?.(error instanceof Error ? error.message : "Transcription failed.");
-        window.setTimeout(() => setState("idle"), 1500);
+        await transcribeWav(wav);
       } finally {
         stoppingRef.current = false;
       }
     },
-    [cleanupAudio, language, onError, onTranscribed],
+    [cleanupAudio, manual, onError, transcribeWav],
   );
+
+  /** Manual mode: turn the held recording into editable text. */
+  const transcribe = useCallback(() => {
+    const wav = pendingWavRef.current;
+    if (!wav) return;
+    pendingWavRef.current = null;
+    void transcribeWav(wav);
+  }, [transcribeWav]);
+
+  /** Manual mode: throw the held recording away. */
+  const discard = useCallback(() => {
+    pendingWavRef.current = null;
+    setState("idle");
+  }, []);
 
   const stop = useCallback(() => {
     if (state !== "recording") return;
@@ -192,9 +232,13 @@ export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
   }, [finish, state]);
 
   const cancel = useCallback(() => {
+    if (state === "recorded") {
+      discard();
+      return;
+    }
     if (state !== "recording") return;
     void finish(true);
-  }, [finish, state]);
+  }, [discard, finish, state]);
 
   const start = useCallback(async () => {
     if (state === "recording") {
@@ -274,7 +318,9 @@ export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
         if (rms >= SPEECH_RMS_THRESHOLD) {
           spokeRef.current = true;
           silenceStartRef.current = null;
-        } else if (spokeRef.current) {
+        } else if (spokeRef.current && !manual) {
+          // Auto-stop on silence is only for hands-free surfaces; the main chat
+          // records until the user taps stop.
           if (silenceStartRef.current === null) silenceStartRef.current = now;
           else if (now - silenceStartRef.current >= SILENCE_MS) {
             void finish(false);
@@ -299,9 +345,9 @@ export function useDictation({ onTranscribed, onError }: UseDictationOptions) {
         onError?.("Could not start the microphone. Please try again.");
       }
     }
-  }, [cleanupAudio, finish, onError, state, stop]);
+  }, [cleanupAudio, finish, manual, onError, state, stop]);
 
   useEffect(() => () => cleanupAudio(), [cleanupAudio]);
 
-  return { state, level, seconds, language, setLanguage, start, stop, cancel };
+  return { state, level, seconds, language, setLanguage, start, stop, cancel, transcribe, discard };
 }

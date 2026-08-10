@@ -1,4 +1,4 @@
-import { Loader2, Square } from "lucide-react";
+import { Check, Loader2, Square, Trash2 } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -33,6 +33,8 @@ export function DictationBar({
   language,
   onLanguageChange,
   onStop,
+  onTranscribe,
+  onDiscard,
 }: {
   state: DictationState;
   level: number;
@@ -40,6 +42,10 @@ export function DictationBar({
   language: string;
   onLanguageChange: (value: string) => void;
   onStop: () => void;
+  /** Manual mode only: convert the finished recording into editable text. */
+  onTranscribe?: () => void;
+  /** Manual mode only: throw the finished recording away. */
+  onDiscard?: () => void;
 }) {
   if (state === "idle") {
     return (
@@ -66,6 +72,33 @@ export function DictationBar({
       <span className="inline-flex items-center gap-1.5 rounded-full bg-neon/10 px-2.5 py-1 text-[11px] text-neon">
         <Loader2 className="size-3 animate-spin" />
         Transcribing…
+      </span>
+    );
+  }
+
+  if (state === "recorded") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-neon/10 px-1.5 py-1 text-[11px] text-neon">
+        <span className="px-1 tabular-nums">Recorded {formatTime(seconds)}</span>
+        <button
+          type="button"
+          onClick={onTranscribe}
+          aria-label="Convert recording to text"
+          title="Convert to text"
+          className="inline-flex items-center gap-1 rounded-full bg-neon/15 px-2 py-0.5 font-medium"
+        >
+          <Check className="size-3" />
+          Convert to text
+        </button>
+        <button
+          type="button"
+          onClick={onDiscard}
+          aria-label="Discard recording"
+          title="Discard recording"
+          className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
+        >
+          <Trash2 className="size-3" />
+        </button>
       </span>
     );
   }

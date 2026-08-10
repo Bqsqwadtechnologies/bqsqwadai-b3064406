@@ -16,7 +16,7 @@
  * ScriptProcessor, rAF loop, fetches and speech playback.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cancelSpeech, speakText, MIC_CONSTRAINTS } from "@/lib/speech";
+import { cancelSpeech, createSpeechStream, MIC_CONSTRAINTS } from "@/lib/speech";
 import { downsampleBuffer, encodeWav, floatTo16BitPCM } from "@/hooks/use-dictation";
 import { speedRate, type VoiceSettings } from "@/lib/voice-settings";
 
@@ -76,30 +76,6 @@ function permissionMessage(error: unknown): string {
         ? error.message
         : "Could not start the microphone. Please try again.";
   }
-}
-
-/** Split a streamed buffer into complete sentences plus the unfinished tail. */
-function takeSentences(buffer: string): { sentences: string[]; rest: string } {
-  const sentences: string[] = [];
-  let rest = buffer;
-  const pattern = /^[\s\S]*?[.!?…]+(\s|$)/;
-  let match = pattern.exec(rest);
-  while (match) {
-    const chunk = match[0].trim();
-    if (chunk.length < 3) break;
-    sentences.push(chunk);
-    rest = rest.slice(match[0].length);
-    match = pattern.exec(rest);
-  }
-  // Don't let a very long clause wait for a full stop before it is spoken.
-  if (!sentences.length && rest.length > 180) {
-    const cut = rest.lastIndexOf(" ", 180);
-    if (cut > 60) {
-      sentences.push(rest.slice(0, cut).trim());
-      rest = rest.slice(cut + 1);
-    }
-  }
-  return { sentences, rest };
 }
 
 export type VoiceEngineOptions = {
@@ -322,58 +298,47 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         }
         if (!res.body) throw new Error("The assistant sent an empty response. Please try again.");
 
-        // Stream the reply: text appears progressively and each finished
-        // sentence is spoken while the rest is still being generated.
+        // Stream the reply: text appears progressively and the shared speech
+        // engine starts talking on the first safe chunk while the rest is still
+        // being generated — the next clips are fetched during playback so the
+        // voice never stutters between sentences.
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-        let buffer = "";
         let full = "";
-        const speakQueue: string[] = [];
-        let speaking = false;
-
-        const drain = async () => {
-          if (speaking) return;
-          speaking = true;
-          while (speakQueue.length && alive() && optionsRef.current.voiceOut !== false) {
-            const line = speakQueue.shift()!;
-            setEngineState("ai_speaking");
-            await speakText(line, {
+        const voiceOut = optionsRef.current.voiceOut !== false;
+        const stream = voiceOut
+          ? createSpeechStream({
               voiceId: settings.voiceId,
               lang: settings.language,
               rate: speedRate(settings.speed),
-              onLevel: optionsRef.current.onSpeechLevel,
-            });
-          }
-          speaking = false;
-        };
+              ...(optionsRef.current.onSpeechLevel
+                ? { onLevel: optionsRef.current.onSpeechLevel }
+                : {}),
+            })
+          : null;
 
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
           if (!alive()) {
             void reader.cancel().catch(() => undefined);
+            stream?.end();
             return;
           }
-          buffer += value;
           full += value;
           setAnswer(full);
-          const { sentences, rest } = takeSentences(buffer);
-          buffer = rest;
-          if (sentences.length) {
-            speakQueue.push(...sentences);
-            void drain();
+          if (stream) {
+            if (full.trim()) setEngineState("ai_speaking");
+            stream.push(value);
           }
         }
 
-        if (!alive()) return;
-        const tail = buffer.trim();
-        if (tail) {
-          speakQueue.push(tail);
-          void drain();
+        if (!alive()) {
+          stream?.end();
+          return;
         }
+        stream?.end();
         // Wait for the queue to finish speaking before listening again.
-        while (alive() && (speaking || speakQueue.length)) {
-          await new Promise((resolve) => window.setTimeout(resolve, 80));
-        }
+        if (stream) await stream.finished;
         if (!alive()) return;
 
         const reply = full.trim();
