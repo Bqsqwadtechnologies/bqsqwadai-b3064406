@@ -163,7 +163,9 @@ export const Route = createFileRoute("/api/chat")({
           [
             "You have a deviceAction tool for phone/device requests: torch/flashlight, screen",
             "brightness, phone calls, text messages, contacts, current location, maps, nearby places,",
-            "directions, opening the camera or system settings. Translate natural language into ONE",
+            "directions, opening the camera or system settings, opening another app (Facebook,",
+            "Instagram, WhatsApp, X, YouTube, TikTok, Telegram, Gmail, Spotify, LinkedIn), preparing a",
+            "social post to share, alarms, timers, Wi-Fi and power off. Translate natural language into ONE",
             "structured intent and call deviceAction. Critical honesty rule: the tool only hands the",
             "action to the user's device — it does NOT complete it. Never say an action is done, never",
             "say 'flashlight turned off', 'brightness reduced' or 'calling now'. Reply with one short",
