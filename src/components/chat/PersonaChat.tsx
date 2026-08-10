@@ -363,6 +363,11 @@ export function PersonaChat({
                           }
                           autoRun
                         />
+                      ) : part.type === "data-requestRoute" ? (
+                        <RequestRouteCard
+                          key={i}
+                          route={(part as unknown as { data: { route: RequestRoute } }).data.route}
+                        />
                       ) : null,
                     )}
                     {showFooter ? <div className="mt-2">{renderAssistantFooter(text)}</div> : null}
