@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod";
-import {
-  BQ_SYSTEM_PROMPT,
-  resolveChatModel,
-  resolveFallbackChatModel,
-} from "@/lib/ai-gateway.server";
+import { BQ_SYSTEM_PROMPT, resolveChatModel } from "@/lib/ai-gateway.server";
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -521,9 +517,8 @@ export const Route = createFileRoute("/api/chat")({
         try {
           const modelMessages = await convertToModelMessages(trimHistory(messages as UIMessage[]));
           mark("promptReady");
-          const start = (model: typeof resolved.model) =>
-            streamText({
-            model,
+          result = streamText({
+            model: resolved.model,
             system,
             messages: modelMessages,
             stopWhen: stepCountIs(6),
@@ -549,7 +544,6 @@ export const Route = createFileRoute("/api/chat")({
               }
             },
           });
-          result = start(resolved.model);
         } catch (error) {
           const raw = error instanceof Error ? error.message : "The AI could not respond.";
           const { kind, message } = classifyProviderError(raw);
