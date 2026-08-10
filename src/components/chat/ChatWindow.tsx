@@ -18,6 +18,8 @@ import {
   Search,
   Sparkle,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -53,6 +55,7 @@ import { LogoMark } from "@/components/Logo";
 import { ModuleTiles } from "@/components/chat/ModuleTiles";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
+import { useReadAloud } from "@/hooks/use-read-aloud";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -212,6 +215,8 @@ export function ChatWindow() {
   });
 
   const isBusy = status === "submitted" || status === "streaming";
+  // Voice reads the answer out loud while it streams in (opt-in, remembered).
+  const { readAloud, toggleReadAloud } = useReadAloud(messages, status === "streaming");
 
   // Watchdog: if the model never starts answering, stop waiting instead of
   // spinning forever.
@@ -228,7 +233,9 @@ export function ChatWindow() {
     if (!isBusy) textareaRef.current?.focus();
   }, [chatId, isBusy]);
 
-  // Safety net: persist locally-known messages if the server-side save is unavailable.
+  // Safety net: persist locally-known messages if the server-side save is
+  // unavailable. Runs only after streaming has finished so it never competes
+  // with the response, and it does not re-list history (onFinish already does).
   useEffect(() => {
     if (isBusy || messages.length === 0) return;
     const snapshot = JSON.stringify(messages);
@@ -238,12 +245,11 @@ export function ChatWindow() {
       try {
         const token = await idToken();
         await saveMyChat({ data: { idToken: token, chatId, messagesJson: snapshot } });
-        await refreshChats();
       } catch {
         /* ignore */
       }
     })();
-  }, [messages, isBusy, chatId, refreshChats]);
+  }, [messages, isBusy, chatId]);
 
   const submit = useCallback(
     (text: string) => {
@@ -418,6 +424,16 @@ export function ChatWindow() {
         </div>
         <Button variant="ghost" size="icon" aria-label="New chat" onClick={startNewChat}>
           <MessageSquarePlus className="size-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={readAloud ? "Turn voice reading off" : "Read answers out loud"}
+          aria-pressed={readAloud}
+          onClick={toggleReadAloud}
+          className={readAloud ? "text-neon" : undefined}
+        >
+          {readAloud ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
         </Button>
         <AppMenu
           conversation={{

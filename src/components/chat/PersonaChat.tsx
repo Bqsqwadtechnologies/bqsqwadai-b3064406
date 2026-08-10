@@ -28,7 +28,7 @@ import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
-import { cancelSpeech, speakText } from "@/lib/speech";
+import { cancelSpeech, createSpeechStream } from "@/lib/speech";
 import { SpeechControls } from "@/components/voice/SpeechControls";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
@@ -80,6 +80,8 @@ export function PersonaChat({
   const [speakReplies, setSpeakReplies] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const spokenRef = useRef<string>("");
+  const spokenTextRef = useRef<string>("");
+  const speechStreamRef = useRef<ReturnType<typeof createSpeechStream> | null>(null);
 
   const extrasKey = JSON.stringify(bodyExtras ?? {});
   const transport = useMemo(
@@ -156,7 +158,8 @@ export function PersonaChat({
     onError: (message) => toast.error(message),
   });
 
-  // Spoken replies: read each completed answer aloud once, when enabled.
+  // Spoken replies: the voice starts on the first words and keeps speaking as
+  // the answer streams in — it never waits for the response to finish.
   const lastAssistant = useMemo(() => {
     const last = [...messages].reverse().find((m) => m.role === "assistant");
     if (!last) return null;
@@ -168,12 +171,23 @@ export function PersonaChat({
   }, [messages]);
 
   useEffect(() => {
-    if (!voice || !speakReplies || isBusy || !lastAssistant) return;
-    if (spokenRef.current === lastAssistant.id) return;
-    spokenRef.current = lastAssistant.id;
-    // The engine queues long answers segment by segment — never truncate here.
-    void speakText(lastAssistant.text);
-  }, [voice, speakReplies, isBusy, lastAssistant]);
+    if (!voice || !speakReplies || !lastAssistant) return;
+    if (spokenRef.current !== lastAssistant.id) {
+      spokenRef.current = lastAssistant.id;
+      spokenTextRef.current = "";
+      speechStreamRef.current = createSpeechStream();
+    }
+    const stream = speechStreamRef.current;
+    if (!stream) return;
+    if (lastAssistant.text.length > spokenTextRef.current.length) {
+      stream.push(lastAssistant.text.slice(spokenTextRef.current.length));
+      spokenTextRef.current = lastAssistant.text;
+    }
+    if (status !== "streaming") {
+      stream.end();
+      speechStreamRef.current = null;
+    }
+  }, [voice, speakReplies, status, lastAssistant]);
 
   useEffect(() => () => cancelSpeech(), []);
 
