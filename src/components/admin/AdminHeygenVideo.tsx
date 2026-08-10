@@ -64,7 +64,7 @@ export function AdminHeygenVideo() {
     void load();
   }, [load]);
 
-  const save = async (patch: Parameters<typeof heygenAdminSave>[0]["data"] extends never ? never : {
+  type SavePatch = {
     rates?: Partial<Record<HeygenQuality, number>>;
     types?: Array<{
       id: string;
@@ -74,7 +74,9 @@ export function AdminHeygenVideo() {
       providerUsdPerMinute4k?: number | null;
     }>;
     enabled?: boolean;
-  }) => {
+  };
+
+  const save = async (patch: SavePatch) => {
     setSaving(true);
     try {
       const settings = await heygenAdminSave({ data: { idToken: await token(), ...patch } });
