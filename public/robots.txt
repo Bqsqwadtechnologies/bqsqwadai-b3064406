@@ -2,5 +2,10 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /profile
+Disallow: /credits
+Disallow: /subscribe
 
 Sitemap: https://bqsqwadai.com/sitemap.xml
