@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth-context";
 import { CreditsProvider } from "../lib/credits-context";
 import { Toaster } from "../components/ui/sonner";
+import { InstallAppPrompt } from "../components/InstallAppPrompt";
 
 function NotFoundComponent() {
   return (
@@ -199,6 +200,7 @@ function RootComponent() {
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
           <Toaster />
+          <InstallAppPrompt />
         </CreditsProvider>
       </AuthProvider>
     </QueryClientProvider>
