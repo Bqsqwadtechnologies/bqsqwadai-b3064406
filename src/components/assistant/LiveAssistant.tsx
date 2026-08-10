@@ -703,12 +703,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             return;
           }
         }
-        qualityRef.current = quality;
+        // The session's server-clamped quality wins over the local selector.
+        const activeQuality = qualityRef.current;
         // One stream carries mic + camera; the voice engine shares it, so the
         // microphone is opened exactly once per session.
         voice.stop();
         streamRef.current?.getTracks().forEach((track) => track.stop());
-        const dims = QUALITY_VIDEO[quality];
+        const dims = QUALITY_VIDEO[activeQuality];
         const stream = await navigator.mediaDevices.getUserMedia({
           video: withCamera
             ? { facingMode: mode, width: { ideal: dims.width }, height: { ideal: dims.height } }
@@ -1044,6 +1045,38 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           )}
         </div>
 
+        {withCamera && pendingUpgrade && !flat && (
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 rounded-xl border border-neon/40 bg-neon/10 px-3 py-2 text-center text-xs">
+            <span>
+              Switch to {QUALITY_LABEL[pendingUpgrade]} for a clearer view? Say “yes” or use the
+              buttons.
+            </span>
+            <Button
+              size="sm"
+              variant="hero"
+              onClick={() => {
+                const target = pendingUpgrade;
+                pendingUpgradeRef.current = null;
+                setPendingUpgrade(null);
+                void confirmUpgrade(target);
+              }}
+            >
+              Yes, switch
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                pendingUpgradeRef.current = null;
+                setPendingUpgrade(null);
+                setNotice("Staying on the current quality.");
+              }}
+            >
+              No, keep it
+            </Button>
+          </div>
+        )}
+
         {notice && !flat && (
           <p className="mx-auto max-w-3xl rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-center text-xs text-amber-300">
             {notice}
@@ -1113,6 +1146,21 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={smartMode && policy.smartEnabled}
+                disabled={!policy.smartEnabled}
+                onChange={(event) => {
+                  setSmartMode(event.target.checked);
+                  if (!event.target.checked) {
+                    pendingUpgradeRef.current = null;
+                    setPendingUpgrade(null);
+                  }
+                }}
+              />
+              Smart Camera mode
             </label>
             {active && zoomCaps && (
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
