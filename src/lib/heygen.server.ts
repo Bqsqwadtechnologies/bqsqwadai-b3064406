@@ -57,12 +57,12 @@ type ApiError = { code?: string; message?: string; param?: string | null };
 function friendlyError(status: number, error: ApiError | null): string {
   const detail = (error?.message ?? "").slice(0, 240);
   if (status === 401 || status === 403) {
-    return "The video studio could not authenticate with the render provider. Support has been notified.";
+    return "The video studio could not connect to the video service. Support has been notified.";
   }
   if (status === 429) return "The video studio is busy right now. Please try again in a minute.";
   if (status === 400) return detail || "That video request was rejected. Please adjust it and retry.";
-  if (status >= 500) return "The render provider is temporarily unavailable. Please try again shortly.";
-  return detail || `The render provider returned an unexpected error (${status}).`;
+  if (status >= 500) return "The video service is temporarily unavailable. Please try again shortly.";
+  return detail || `The video service returned an unexpected error (${status}).`;
 }
 
 async function heygenFetch<T>(
@@ -393,7 +393,7 @@ async function videoStatus(videoId: string): Promise<HeygenStatus> {
   if (video.status === "failed") {
     return {
       status: "failed",
-      message: video.failure_message || "The render provider could not finish this video.",
+      message: video.failure_message || "The video could not be finished. Please try again.",
     };
   }
   if (video.status === "completed" && video.video_url) {
@@ -454,7 +454,7 @@ export async function readHeygenJob(uid: string, id: string): Promise<HeygenJob 
     id,
     ref: String(doc.ref),
     typeId: String(doc.typeId ?? "avatar-iii") as HeygenVideoTypeId,
-    typeLabel: String(doc.typeLabel ?? "HeyGen video"),
+    typeLabel: String(doc.typeLabel ?? "AI video"),
     quality: String(doc.quality ?? "standard") as HeygenQuality,
     aspect: String(doc.aspect ?? "16:9") as HeygenAspect,
     reserved: Number(doc.reserved ?? 0),
