@@ -16,6 +16,7 @@ import { APP_VERSION } from "@/components/AppMenu";
 import { VoicePicker } from "@/components/voice/VoicePicker";
 import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { MemoryPanel } from "@/components/settings/MemoryPanel";
+import { DeviceActivityPanel } from "@/components/settings/DeviceActivityPanel";
 import { LatencyPanel } from "@/components/voice/LatencyPanel";
 import {
   floatingCapability,
@@ -358,6 +359,10 @@ function SettingsContent() {
 
           <div className="lg:col-span-2">
             <MemoryPanel enabled={memory} />
+          </div>
+
+          <div className="lg:col-span-2">
+            <DeviceActivityPanel />
           </div>
 
           <div className="lg:col-span-2">

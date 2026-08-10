@@ -56,6 +56,8 @@ import { ModuleTiles } from "@/components/chat/ModuleTiles";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
 import { useReadAloud } from "@/hooks/use-read-aloud";
+import { DeviceActionCard } from "@/components/device/DeviceActionCard";
+import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -206,7 +208,7 @@ export function ChatWindow() {
     [aiAge, chatId, profile?.fullName],
   );
 
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, stop } = useChat({
     id: chatId,
     messages: initialMessages,
     transport,
@@ -255,6 +257,30 @@ export function ChatWindow() {
     (text: string) => {
       const value = text.trim();
       if ((!value && files.length === 0) || isBusy) return;
+      // Fast path: obvious device commands ("turn off my torch") are recognised
+      // on-device and handed straight to the Device Action Engine, so they never
+      // pay for a model round trip.
+      const localIntent = files.length === 0 && value ? parseDeviceIntent(value) : null;
+      if (localIntent) {
+        setInput("");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `u_${Date.now().toString(36)}`,
+            role: "user",
+            parts: [{ type: "text", text: value }],
+          } as UIMessage,
+          {
+            id: `a_${Date.now().toString(36)}`,
+            role: "assistant",
+            parts: [
+              { type: "data-deviceAction", data: { intent: localIntent } },
+            ] as unknown as UIMessage["parts"],
+          } as UIMessage,
+        ]);
+        textareaRef.current?.focus();
+        return;
+      }
       setInput("");
       const attached = files;
       setFiles([]);
@@ -282,7 +308,7 @@ export function ChatWindow() {
       }
       textareaRef.current?.focus();
     },
-    [files, isBusy, sendMessage],
+    [files, isBusy, sendMessage, setMessages],
   );
 
   // Chat dictation is fully manual: record → stop → convert to text → edit →
@@ -707,6 +733,26 @@ export function ChatWindow() {
                           }...`}
                         </Shimmer>
                       );
+                    }
+                    // Device actions: the model proposes, the device decides.
+                    if (part.type === "tool-deviceAction") {
+                      const toolPart = part as unknown as {
+                        state?: string;
+                        output?: { intent?: DeviceIntent };
+                      };
+                      if (toolPart.state === "output-available" && toolPart.output?.intent) {
+                        return (
+                          <DeviceActionCard key={i} intent={toolPart.output.intent} autoRun />
+                        );
+                      }
+                      return <Shimmer key={i}>Checking what your device allows...</Shimmer>;
+                    }
+                    if (part.type === "data-deviceAction") {
+                      const dataPart = part as unknown as { data?: { intent?: DeviceIntent } };
+                      if (dataPart.data?.intent) {
+                        return <DeviceActionCard key={i} intent={dataPart.data.intent} autoRun />;
+                      }
+                      return null;
                     }
                     return null;
                   })}
