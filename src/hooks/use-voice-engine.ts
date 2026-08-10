@@ -313,11 +313,12 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
             await stream.finished;
           }
           if (!alive()) return;
-          historyRef.current = [
+          const deviceHistory: VoiceTurn[] = [
             ...historyRef.current,
             { role: "user", text: spoken },
             { role: "assistant", text: deviceOutcome.spoken },
-          ].slice(-16);
+          ];
+          historyRef.current = deviceHistory.slice(-16);
           setHistory(historyRef.current);
           optionsRef.current.onTurn?.(spoken, deviceOutcome.spoken);
           return;
