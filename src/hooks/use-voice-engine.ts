@@ -16,7 +16,7 @@
  * ScriptProcessor, rAF loop, fetches and speech playback.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cancelSpeech, speakText, MIC_CONSTRAINTS } from "@/lib/speech";
+import { cancelSpeech, createSpeechStream, MIC_CONSTRAINTS } from "@/lib/speech";
 import { downsampleBuffer, encodeWav, floatTo16BitPCM } from "@/hooks/use-dictation";
 import { speedRate, type VoiceSettings } from "@/lib/voice-settings";
 
@@ -76,30 +76,6 @@ function permissionMessage(error: unknown): string {
         ? error.message
         : "Could not start the microphone. Please try again.";
   }
-}
-
-/** Split a streamed buffer into complete sentences plus the unfinished tail. */
-function takeSentences(buffer: string): { sentences: string[]; rest: string } {
-  const sentences: string[] = [];
-  let rest = buffer;
-  const pattern = /^[\s\S]*?[.!?…]+(\s|$)/;
-  let match = pattern.exec(rest);
-  while (match) {
-    const chunk = match[0].trim();
-    if (chunk.length < 3) break;
-    sentences.push(chunk);
-    rest = rest.slice(match[0].length);
-    match = pattern.exec(rest);
-  }
-  // Don't let a very long clause wait for a full stop before it is spoken.
-  if (!sentences.length && rest.length > 180) {
-    const cut = rest.lastIndexOf(" ", 180);
-    if (cut > 60) {
-      sentences.push(rest.slice(0, cut).trim());
-      rest = rest.slice(cut + 1);
-    }
-  }
-  return { sentences, rest };
 }
 
 export type VoiceEngineOptions = {
