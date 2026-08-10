@@ -10,6 +10,7 @@ import {
   MapPin,
   Mic,
   MicOff,
+  Minimize2,
   Pause,
   Play,
   RefreshCw,
@@ -41,6 +42,14 @@ import {
 import { cancelSpeech } from "@/lib/speech";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
+import { FloatingOrb, type OrbState } from "@/components/assistant/FloatingOrb";
+import {
+  floatingAsked,
+  floatingCapability,
+  floatingEnabled,
+  markFloatingAsked,
+  setFloatingEnabled,
+} from "@/lib/floating-mode";
 import { useCredits } from "@/lib/credits-context";
 import {
   QUALITY_LABEL,
@@ -210,6 +219,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [smartMode, setSmartMode] = useState(true);
   const [policy, setPolicy] = useState<CameraQualityPolicy>(DEFAULT_CAMERA_QUALITY_POLICY);
   const [pendingUpgrade, setPendingUpgrade] = useState<QualityLevel | null>(null);
+  // Small floating assistant: opt-in, and only ever entered by the user.
+  const [minimized, setMinimized] = useState(false);
+  const [askFloating, setAskFloating] = useState(false);
 
   const {
     total: accountCredits,
@@ -874,7 +886,68 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const flat = active && !showChrome;
 
   return (
-    <div className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-black">
+    <>
+      {minimized && (
+        <FloatingOrb
+          state={orbState}
+          micOn={micOn}
+          getLevel={() => (status === "speaking" ? presenterLevelRef.current : level)}
+          onExpand={() => setMinimized(false)}
+          onToggleMic={() => voice.toggleMute()}
+          onClose={() => {
+            setMinimized(false);
+            stopEverything();
+          }}
+        />
+      )}
+
+      {askFloating && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-background/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm space-y-3 rounded-2xl border border-border/60 bg-background p-5 text-sm">
+            <h2 className="text-base font-semibold">Enable the floating assistant?</h2>
+            <p className="text-muted-foreground">
+              BQ Sqwad AI shrinks into a small movable orb so you can keep the conversation going
+              while you use the rest of the app. Your microphone stays on only while the session is
+              live, and you can close the orb at any time.
+            </p>
+            <p className="text-xs text-muted-foreground">{floatingCapability().explanation}</p>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  markFloatingAsked();
+                  setAskFloating(false);
+                }}
+              >
+                Not now
+              </Button>
+              <Button
+                variant="hero"
+                size="sm"
+                onClick={() => {
+                  markFloatingAsked();
+                  setFloatingEnabled(true);
+                  setVoiceSettings((prev) => ({ ...prev, floating: true }));
+                  setAskFloating(false);
+                  setMinimized(true);
+                }}
+              >
+                Enable floating
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* The session stays mounted while minimized so the camera feed, the mic
+          and playback are never interrupted by shrinking the assistant. */}
+      <div
+        className={`relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-black ${
+          minimized ? "pointer-events-none fixed inset-0 -z-10 opacity-0" : ""
+        }`}
+        aria-hidden={minimized}
+      >
       {withCamera ? (
         <>
           <video
@@ -939,6 +1012,19 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
             className="ml-auto grid size-8 place-items-center rounded-full border border-border/60 bg-background/70 text-muted-foreground backdrop-blur-md"
           >
             {flat ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+          </button>
+        )}
+        {active && (
+          <button
+            type="button"
+            onClick={() => {
+              if (floatingEnabled()) setMinimized(true);
+              else setAskFloating(true);
+            }}
+            aria-label="Minimize into floating assistant"
+            className={`grid size-8 place-items-center rounded-full border border-border/60 bg-background/70 text-muted-foreground backdrop-blur-md ${floatingAsked() ? "" : "ring-1 ring-neon/40"}`}
+          >
+            <Minimize2 className="size-4" />
           </button>
         )}
         {active && micOn && !flat && (
