@@ -191,6 +191,22 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
 /** Hard safety ceiling regardless of admin configuration. */
 export const MAX_VIDEO_SECONDS = 60;
 
+/**
+ * Provider/model names must never reach the browser — not from this registry,
+ * not from an admin override, not from a provider error message.
+ */
+const PROVIDER_WORDS =
+  /\b(kling|cling|clip\s*\d(\.\d)?(\s*pro)?|kwai|kuaishou|heygen|hey\s?gen|veo|seedance|hailuo|minimax|kyma|runway|pika|luma|sora|google|openai|gemini)\b[^,·|]*/gi;
+
+export function scrubProviderNames(value: string, fallback = "BQ Video"): string {
+  const cleaned = value
+    .replace(PROVIDER_WORDS, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s·|,–-]+|[\s·|,–-]+$/g, "")
+    .trim();
+  return cleaned.length > 1 ? cleaned : fallback;
+}
+
 /** requiredCredits = durationInSeconds × creditPerSecond. */
 export function perSecondCredits(creditPerSecond: number, seconds: number): number {
   return Math.max(1, Math.ceil(creditPerSecond * Math.max(1, Math.round(seconds))));
@@ -232,7 +248,7 @@ export type PublicVideoModel = {
 export function toPublicVideoModel(model: VideoModelConfig): PublicVideoModel {
   return {
     id: model.id,
-    displayName: model.displayName,
+    displayName: scrubProviderNames(model.displayName),
     creditPerSecond: model.creditPerSecond,
     durations: [...model.durations].sort((a, b) => a - b),
     resolution: model.resolution,
