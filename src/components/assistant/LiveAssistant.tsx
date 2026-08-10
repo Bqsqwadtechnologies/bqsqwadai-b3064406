@@ -24,7 +24,20 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { startLiveCameraSession, tickLiveCameraSession } from "@/lib/credits.functions";
+import {
+  startLiveCameraSession,
+  tickLiveCameraSession,
+  setLiveCameraQuality,
+} from "@/lib/credits.functions";
+import { assessCameraQuality } from "@/lib/vision.functions";
+import {
+  DEFAULT_CAMERA_QUALITY_POLICY,
+  QUALITY_CAPTURE,
+  qualityFromHeight,
+  readConsent,
+  type CameraQualityPolicy,
+  type FrameMetrics,
+} from "@/lib/camera-quality";
 import { cancelSpeech } from "@/lib/speech";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
@@ -61,12 +74,7 @@ const MODES: Array<{ id: Mode; label: string; icon: typeof Eye; prompt: string }
 const TICK_SECONDS = 10;
 
 /** Real video capture constraints per selected quality tier. */
-const QUALITY_VIDEO: Record<QualityLevel, { width: number; height: number }> = {
-  standard: { width: 1280, height: 720 },
-  hd: { width: 1920, height: 1080 },
-  "2k": { width: 2560, height: 1440 },
-  "4k": { width: 3840, height: 2160 },
-};
+const QUALITY_VIDEO = QUALITY_CAPTURE;
 /** Captured frame max width sent to the AI, scaled with quality. */
 const FRAME_WIDTH: Record<QualityLevel, number> = {
   standard: 1024,
@@ -154,6 +162,13 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const videoTrackRef = useRef<MediaStreamTrack | null>(null);
   const aiPausedRef = useRef(false);
   const qualityRef = useRef<QualityLevel>("standard");
+  // Smart Camera: last measured frame metrics, pending permission request and
+  // the moment of the last suggestion (so the assistant never nags).
+  const metricsRef = useRef<FrameMetrics | null>(null);
+  const motionRef = useRef(0);
+  const pendingUpgradeRef = useRef<QualityLevel | null>(null);
+  const lastAskedAtRef = useRef(0);
+  const switchingRef = useRef(false);
   // TTS playback amplitude, used only to lip-sync the presenter avatar.
   const presenterLevelRef = useRef(0);
 
@@ -182,6 +197,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   const [presenterMode, setPresenterMode] = useState<PresenterMode>("camera");
   const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
   const [avatarConsent, setAvatarConsent] = useState(false);
+  const [smartMode, setSmartMode] = useState(true);
+  const [policy, setPolicy] = useState<CameraQualityPolicy>(DEFAULT_CAMERA_QUALITY_POLICY);
+  const [pendingUpgrade, setPendingUpgrade] = useState<QualityLevel | null>(null);
 
   const {
     total: accountCredits,
