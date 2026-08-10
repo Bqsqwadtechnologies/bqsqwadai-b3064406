@@ -16,6 +16,14 @@ import { APP_VERSION } from "@/components/AppMenu";
 import { VoicePicker } from "@/components/voice/VoicePicker";
 import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { MemoryPanel } from "@/components/settings/MemoryPanel";
+import { LatencyPanel } from "@/components/voice/LatencyPanel";
+import {
+  floatingCapability,
+  promptInstall,
+  setFloatingEnabled,
+  subscribeFloating,
+  watchInstallability,
+} from "@/lib/floating-mode";
 import { DEFAULT_VOICE_ID, voiceById } from "@/lib/voices";
 import { readLocalVoice, writeLocalVoice } from "@/lib/voice-preference";
 import {
@@ -109,6 +117,8 @@ function SettingsContent() {
       ...(patch.style !== undefined ? { voiceStyle: patch.style } : {}),
       ...(patch.speed !== undefined ? { voiceSpeed: patch.speed } : {}),
       ...(patch.captions !== undefined ? { voiceCaptions: patch.captions } : {}),
+      ...(patch.fastMode !== undefined ? { voiceFastMode: patch.fastMode } : {}),
+      ...(patch.floating !== undefined ? { voiceFloating: patch.floating } : {}),
     });
   };
 
@@ -120,6 +130,8 @@ function SettingsContent() {
     voiceStyle?: ResponseStyle;
     voiceSpeed?: ResponseSpeed;
     voiceCaptions?: boolean;
+    voiceFastMode?: boolean;
+    voiceFloating?: boolean;
   }) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
@@ -292,10 +304,28 @@ function SettingsContent() {
                 Show live captions of what the assistant says
               </label>
             )}
+            {voicePrefs && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Row
+                  label="Fast Response Mode"
+                  hint="The assistant answers the moment you stop speaking and starts talking on its first words instead of waiting for the full reply. Recommended."
+                  checked={voicePrefs.fastMode}
+                  onChange={(v) => changeVoicePrefs({ fastMode: v })}
+                />
+                <FloatingRow
+                  enabled={voicePrefs.floating}
+                  onChange={(v) => {
+                    setFloatingEnabled(v);
+                    changeVoicePrefs({ floating: v });
+                  }}
+                />
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">
               Speaking another language? Your chosen voice does its best in that language, and new
               accounts start with the closest native-sounding voice automatically.
             </p>
+            <LatencyPanel />
           </div>
 
           <div className="panel space-y-5 p-6">
