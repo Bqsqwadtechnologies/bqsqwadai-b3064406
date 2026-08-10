@@ -33,9 +33,11 @@ import { SpeechControls } from "@/components/voice/SpeechControls";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 import { DeviceActionCard } from "@/components/device/DeviceActionCard";
-import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
+import { DeviceActionSequence } from "@/components/device/DeviceActionSequence";
+import { type DeviceIntent } from "@/lib/device/intents";
 import { RequestRouteCard } from "@/components/routing/RequestRouteCard";
-import { routeRequest, type RequestRoute } from "@/lib/request-routing";
+import { type RequestRoute } from "@/lib/request-routing";
+import { orchestrate } from "@/lib/orchestrator";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -149,11 +151,19 @@ export function PersonaChat({
     (text: string) => {
       const value = text.trim();
       if (!value || isBusy) return;
-      // The companion shares the one Device Action Engine: an obvious device
-      // command runs on the phone instead of going to the model.
-      const localIntent = parseDeviceIntent(value);
-      if (localIntent) {
+      // The companion shares the ONE orchestration layer: phone commands run on
+      // the device, and Learning / Studio / Advice requests go to the product
+      // that owns them (with their own access and the main credit wallet).
+      const plan =
+        persona === "companion"
+          ? orchestrate(value, "companion")
+          : ({ kind: "model" } as const);
+      if (plan.kind !== "model") {
         setInput("");
+        const part =
+          plan.kind === "device"
+            ? { type: "data-deviceAction", data: { intents: plan.intents } }
+            : { type: "data-requestRoute", data: { route: plan.route } };
         setMessages((prev) => [
           ...prev,
           {
@@ -164,38 +174,13 @@ export function PersonaChat({
           {
             id: `a_${Date.now().toString(36)}`,
             role: "assistant",
-            parts: [
-              { type: "data-deviceAction", data: { intent: localIntent } },
-            ] as unknown as UIMessage["parts"],
+            parts: [part] as unknown as UIMessage["parts"],
           } as UIMessage,
         ]);
         textareaRef.current?.focus();
         return;
       }
       setInput("");
-      // The companion is not a Learning tutor and does not generate media for
-      // free: those requests are routed to the section that owns them, where the
-      // main credit wallet and the right subscription apply.
-      const routed = persona === "companion" ? routeRequest(value, "companion") : null;
-      if (routed) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `u_${Date.now().toString(36)}`,
-            role: "user",
-            parts: [{ type: "text", text: value }],
-          } as UIMessage,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: "assistant",
-            parts: [
-              { type: "data-requestRoute", data: { route: routed } },
-            ] as unknown as UIMessage["parts"],
-          } as UIMessage,
-        ]);
-        textareaRef.current?.focus();
-        return;
-      }
       void sendMessage({ text: value });
       textareaRef.current?.focus();
     },
@@ -356,13 +341,17 @@ export function PersonaChat({
                       part.type === "text" ? (
                         <MessageResponse key={i}>{(part as { text: string }).text}</MessageResponse>
                       ) : part.type === "data-deviceAction" ? (
-                        <DeviceActionCard
-                          key={i}
-                          intent={
-                            (part as unknown as { data: { intent: DeviceIntent } }).data.intent
-                          }
-                          autoRun
-                        />
+                        (() => {
+                          const data = (
+                            part as unknown as {
+                              data: { intent?: DeviceIntent; intents?: DeviceIntent[] };
+                            }
+                          ).data;
+                          const intents = data.intents ?? (data.intent ? [data.intent] : []);
+                          return intents.length > 0 ? (
+                            <DeviceActionSequence key={i} intents={intents} />
+                          ) : null;
+                        })()
                       ) : part.type === "data-requestRoute" ? (
                         <RequestRouteCard
                           key={i}
