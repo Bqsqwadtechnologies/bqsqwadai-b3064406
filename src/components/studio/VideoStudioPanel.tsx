@@ -331,10 +331,20 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             <Textarea
               id="video-prompt"
               rows={4}
+              maxLength={MAX_VIDEO_PROMPT_CHARS}
               placeholder="A drone shot flying over golden savannah at sunrise, birds scattering…"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
             />
+            <p className="text-right text-xs text-muted-foreground" aria-live="polite">
+              {prompt.length.toLocaleString()} / {MAX_VIDEO_PROMPT_CHARS.toLocaleString()} characters
+            </p>
+            {prompt.length > 1800 && (
+              <p className="text-xs text-muted-foreground">
+                Long brief detected — the BQ AI Agent will process your full prompt into compatible
+                scenes. Nothing is discarded.
+              </p>
+            )}
           </div>
           <AttachBar
             accept="image/*"
