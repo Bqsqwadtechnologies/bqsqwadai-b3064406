@@ -885,6 +885,19 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   // "Flat" mode: session live with every overlay hidden except the credit meter.
   const flat = active && !showChrome;
 
+  // The orb shows exactly one honest state at a glance.
+  const orbState: OrbState = !active
+    ? "idle"
+    : voice.state === "error"
+      ? "error"
+      : status === "processing"
+        ? "thinking"
+        : status === "speaking"
+          ? "speaking"
+          : micOn
+            ? "listening"
+            : "idle";
+
   return (
     <>
       {minimized && (
