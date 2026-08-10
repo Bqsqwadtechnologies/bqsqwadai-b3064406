@@ -754,23 +754,6 @@ export function ChatWindow() {
                       }
                       return null;
                     }
-                    if (part.type === "__never_websearch__") {
-                      const toolPart = part as unknown as {
-                        state?: string;
-                        input?: { query?: string };
-                        output?: WebSearchOutput;
-                      };
-                      if (toolPart.state === "output-available" && toolPart.output) {
-                        return <SearchSources key={i} output={toolPart.output} />;
-                      }
-                      return (
-                        <Shimmer key={i}>
-                          {`Searching the web${
-                            toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""
-                          }...`}
-                        </Shimmer>
-                      );
-                    }
                     return null;
                   })}
                 </MessageContent>
