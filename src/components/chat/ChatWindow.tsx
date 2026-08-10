@@ -58,6 +58,8 @@ import { useDictation } from "@/hooks/use-dictation";
 import { useReadAloud } from "@/hooks/use-read-aloud";
 import { DeviceActionCard } from "@/components/device/DeviceActionCard";
 import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
+import { RequestRouteCard } from "@/components/routing/RequestRouteCard";
+import { routeRequest, type RequestRoute } from "@/lib/request-routing";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -284,6 +286,30 @@ export function ChatWindow() {
       setInput("");
       const attached = files;
       setFiles([]);
+      // Second: send the request to the division that owns it (companion,
+      // Learning, AI Studio, video) instead of answering it in the wrong place.
+      if (attached.length === 0) {
+        const routed = routeRequest(value, "chat");
+        if (routed) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `u_${Date.now().toString(36)}`,
+              role: "user",
+              parts: [{ type: "text", text: value }],
+            } as UIMessage,
+            {
+              id: `a_${Date.now().toString(36)}`,
+              role: "assistant",
+              parts: [
+                { type: "data-requestRoute", data: { route: routed } },
+              ] as unknown as UIMessage["parts"],
+            } as UIMessage,
+          ]);
+          textareaRef.current?.focus();
+          return;
+        }
+      }
       if (attached.length === 0) {
         void sendMessage({ text: value });
       } else {
@@ -751,6 +777,13 @@ export function ChatWindow() {
                       const dataPart = part as unknown as { data?: { intent?: DeviceIntent } };
                       if (dataPart.data?.intent) {
                         return <DeviceActionCard key={i} intent={dataPart.data.intent} autoRun />;
+                      }
+                      return null;
+                    }
+                    if (part.type === "data-requestRoute") {
+                      const dataPart = part as unknown as { data?: { route?: RequestRoute } };
+                      if (dataPart.data?.route) {
+                        return <RequestRouteCard key={i} route={dataPart.data.route} />;
                       }
                       return null;
                     }
