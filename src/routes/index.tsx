@@ -132,11 +132,11 @@ function Home() {
           <h1 className="animate-rise mt-8 text-4xl font-bold sm:text-6xl md:text-7xl">
             BQ <span className="text-gradient">Sqwad AI</span>
             <span className="mt-3 block text-2xl font-semibold sm:text-3xl md:text-4xl">
-              Your Intelligent AI Assistant
+              The AI Assistant That Grows With You
             </span>
           </h1>
           <p className="animate-rise mt-4 text-lg text-silver sm:text-2xl">
-            The AI that grows with you — chat, voice, memory, creativity and AI video.
+            A personal AI assistant for chat, voice, memory, creativity and everyday tasks.
           </p>
           <p className="animate-rise mx-auto mt-6 max-w-2xl text-sm text-muted-foreground sm:text-base">
             BQ Sqwad AI is an intelligent AI platform that helps people learn, create, communicate,
@@ -149,20 +149,89 @@ function Home() {
               <Link to="/chat">Start Chatting</Link>
             </Button>
             <Button asChild variant="neon" size="xl" className="w-full sm:w-auto">
-              <Link to="/about">Discover how BQ Sqwad AI works</Link>
+              <Link to="/about">Learn About BQ Sqwad AI</Link>
             </Button>
             <SignupCta variant="silver" size="xl" className="w-full sm:w-auto" />
           </div>
         </div>
       </section>
 
-      <Section id="about" eyebrow="About" title="A trusted AI companion">
+      <Section id="what-is" eyebrow="Overview" title="What is BQ Sqwad AI?">
+        <div className="mx-auto max-w-3xl space-y-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
+          <p>
+            BQ Sqwad AI is a personal AI assistant platform for everyday life and work. It brings AI
+            chat, voice conversations, an AI companion, creative generation and practical device help
+            together under one account, so you can ask a question, talk it through out loud, create
+            something, or get a task done without switching tools.
+          </p>
+          <p>
+            It is built for students, professionals, creators, business owners and anyone who wants a
+            capable AI assistant that keeps context. Personalization only happens with your
+            permission — memory is something you turn on, review and clear.
+          </p>
+        </div>
+        <div className="mx-auto mt-8 grid max-w-4xl gap-4 sm:grid-cols-2">
+          {[
+            {
+              h: "AI chat",
+              p: "Ask questions, write, plan, translate, study and code with an AI chat assistant that keeps the thread of a conversation.",
+            },
+            {
+              h: "AI voice assistant",
+              p: "Speak naturally and hear replies read aloud, with dictation you can edit before sending.",
+            },
+            {
+              h: "AI companion",
+              p: "A separate companion space for warmer, ongoing conversation, with its own plan.",
+            },
+            {
+              h: "AI Studio creativity",
+              p: "Generate and edit images, music and video from the AI Studio using your credit balance.",
+            },
+            {
+              h: "Memory and productivity",
+              p: "With permission, BQ Sqwad AI remembers useful details so plans, notes and follow-ups carry over.",
+            },
+            {
+              h: "Device assistance",
+              p: "On supported devices the assistant can help with actions like the torch, calls, messages, maps and opening apps — always with confirmation.",
+            },
+          ].map((c) => (
+            <div key={c.h} className="panel p-6 text-left">
+              <h3 className="text-base font-semibold">{c.h}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{c.p}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          <Link to="/features" className="text-neon hover:underline">
+            View BQ Sqwad AI features
+          </Link>{" "}
+          ·{" "}
+          <Link to="/products" className="text-neon hover:underline">
+            Explore the BQ Sqwad AI product hub
+          </Link>{" "}
+          ·{" "}
+          <Link to="/pricing" className="text-neon hover:underline">
+            Compare BQ Sqwad AI plans
+          </Link>
+        </p>
+      </Section>
+
+      <Section id="about" eyebrow="Privacy" title="Privacy and personalization">
         <div className="panel mx-auto max-w-3xl p-8 text-center sm:p-12">
           <Sparkles className="mx-auto mb-5 size-6 text-neon" />
           <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
             BQ Sqwad AI is designed to become a trusted AI companion. With user permission, it can
             remember useful information, assist with everyday tasks, answer questions, support
             creativity, and provide intelligent conversations.
+          </p>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Read the{" "}
+            <Link to="/privacy" className="text-neon hover:underline">
+              BQ Sqwad AI privacy policy
+            </Link>{" "}
+            for how data and permissions are handled.
           </p>
         </div>
       </Section>
