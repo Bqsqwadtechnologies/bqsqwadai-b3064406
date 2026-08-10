@@ -57,9 +57,11 @@ import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
 import { useReadAloud } from "@/hooks/use-read-aloud";
 import { DeviceActionCard } from "@/components/device/DeviceActionCard";
-import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
+import { DeviceActionSequence } from "@/components/device/DeviceActionSequence";
+import { type DeviceIntent } from "@/lib/device/intents";
 import { RequestRouteCard } from "@/components/routing/RequestRouteCard";
-import { routeRequest, type RequestRoute } from "@/lib/request-routing";
+import { type RequestRoute } from "@/lib/request-routing";
+import { orchestrate } from "@/lib/orchestrator";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -259,12 +261,15 @@ export function ChatWindow() {
     (text: string) => {
       const value = text.trim();
       if ((!value && files.length === 0) || isBusy) return;
-      // Fast path: obvious device commands ("turn off my torch") are recognised
-      // on-device and handed straight to the Device Action Engine, so they never
-      // pay for a model round trip.
-      const localIntent = files.length === 0 && value ? parseDeviceIntent(value) : null;
-      if (localIntent) {
+      // One orchestration decision for every surface: device action, another
+      // division, or the model.
+      const plan = orchestrate(value, "chat", { hasAttachments: files.length > 0 });
+      if (plan.kind !== "model") {
         setInput("");
+        const part =
+          plan.kind === "device"
+            ? { type: "data-deviceAction", data: { intents: plan.intents } }
+            : { type: "data-requestRoute", data: { route: plan.route } };
         setMessages((prev) => [
           ...prev,
           {
@@ -275,9 +280,7 @@ export function ChatWindow() {
           {
             id: `a_${Date.now().toString(36)}`,
             role: "assistant",
-            parts: [
-              { type: "data-deviceAction", data: { intent: localIntent } },
-            ] as unknown as UIMessage["parts"],
+            parts: [part] as unknown as UIMessage["parts"],
           } as UIMessage,
         ]);
         textareaRef.current?.focus();
@@ -286,30 +289,6 @@ export function ChatWindow() {
       setInput("");
       const attached = files;
       setFiles([]);
-      // Second: send the request to the division that owns it (companion,
-      // Learning, AI Studio, video) instead of answering it in the wrong place.
-      if (attached.length === 0) {
-        const routed = routeRequest(value, "chat");
-        if (routed) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `u_${Date.now().toString(36)}`,
-              role: "user",
-              parts: [{ type: "text", text: value }],
-            } as UIMessage,
-            {
-              id: `a_${Date.now().toString(36)}`,
-              role: "assistant",
-              parts: [
-                { type: "data-requestRoute", data: { route: routed } },
-              ] as unknown as UIMessage["parts"],
-            } as UIMessage,
-          ]);
-          textareaRef.current?.focus();
-          return;
-        }
-      }
       if (attached.length === 0) {
         void sendMessage({ text: value });
       } else {
@@ -774,7 +753,13 @@ export function ChatWindow() {
                       return <Shimmer key={i}>Checking what your device allows...</Shimmer>;
                     }
                     if (part.type === "data-deviceAction") {
-                      const dataPart = part as unknown as { data?: { intent?: DeviceIntent } };
+                      const dataPart = part as unknown as {
+                        data?: { intent?: DeviceIntent; intents?: DeviceIntent[] };
+                      };
+                      const intents = dataPart.data?.intents ?? [];
+                      if (intents.length > 0) {
+                        return <DeviceActionSequence key={i} intents={intents} />;
+                      }
                       if (dataPart.data?.intent) {
                         return <DeviceActionCard key={i} intent={dataPart.data.intent} autoRun />;
                       }
