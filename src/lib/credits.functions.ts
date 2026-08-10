@@ -73,13 +73,13 @@ export const quoteFeature = createServerFn({ method: "POST" })
     if (data.featureId === "video") {
       // Video generation is priced ONLY by the central video-model registry.
       const { getActiveVideoModel } = await import("./video-catalog.server");
-      const { videoCreditCost } = await import("./video-models");
+      const { videoCreditCost, scrubProviderNames } = await import("./video-models");
       const model = await getActiveVideoModel(null);
       const seconds = Math.min(data.videoSeconds ?? model.durations[0] ?? 5, MAX_VIDEO_SECONDS);
       const cost = videoCreditCost(model, seconds) * data.quantity;
       return {
         featureId: "video",
-        label: `AI Video Generation (${model.displayName}, ${seconds}s)`,
+        label: `AI Video Generation (${scrubProviderNames(model.displayName)}, ${seconds}s)`,
         cost,
         enabled: true,
         balance,

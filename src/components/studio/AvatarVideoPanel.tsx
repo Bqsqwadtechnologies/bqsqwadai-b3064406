@@ -83,7 +83,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
     return (type.qualities[type.qualities.length - 1] ?? "standard") as HeygenQuality;
   }, [type, quality]);
 
-  // 2K has no native HeyGen resolution, so it renders (and bills) at 1080p.
+  // 2K has no native render resolution, so it renders (and bills) at 1080p.
   const billedQuality: HeygenQuality =
     effectiveQuality === "2k" ? ("1080p" as HeygenQuality) : effectiveQuality;
   const rate = rates?.[billedQuality] ?? 0;
