@@ -18,7 +18,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cancelSpeech, createSpeechStream, MIC_CONSTRAINTS } from "@/lib/speech";
 import { downsampleBuffer, encodeWav, floatTo16BitPCM } from "@/hooks/use-dictation";
-import { speedRate, type VoiceSettings } from "@/lib/voice-settings";
+import { recognitionLanguage, speedRate, type VoiceSettings } from "@/lib/voice-settings";
+import { startTurnTrace } from "@/lib/voice-latency";
 
 export type VoiceEngineState =
   | "idle"
@@ -41,6 +42,13 @@ const END_SILENCE_MS = 1150;
 /** A very short utterance gets extra grace so "hello…" is not cut in half. */
 const SHORT_UTTERANCE_MS = 1200;
 const SHORT_END_SILENCE_MS = 1600;
+/**
+ * Fast Response Mode endpointing: a natural in-sentence pause is ~300ms, so
+ * 480ms of silence is enough to know the turn ended while still allowing a
+ * breath. This is the single biggest source of perceived latency.
+ */
+const FAST_END_SILENCE_MS = 480;
+const FAST_SHORT_END_SILENCE_MS = 720;
 const MAX_UTTERANCE_MS = 45_000;
 /** Speech must clear the adaptive noise floor by this margin. */
 const SPEECH_MARGIN = 2.6;
@@ -96,6 +104,8 @@ export type VoiceEngineOptions = {
   voiceOut?: boolean;
   /** Live playback amplitude while the AI speaks (used for avatar lip-sync). */
   onSpeechLevel?: (level: number) => void;
+  /** Fast Response Mode — shorter endpointing and earlier speech. Default on. */
+  fastMode?: boolean;
 };
 
 export function useVoiceEngine(options: VoiceEngineOptions) {
@@ -148,6 +158,8 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
   const turnSeqRef = useRef(0);
   const replyAbortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
+  const fastModeRef = useRef(options.fastMode ?? settings.fastMode ?? true);
+  fastModeRef.current = options.fastMode ?? settings.fastMode ?? true;
 
   const setEngineState = useCallback((next: VoiceEngineState) => {
     stateRef.current = next;
@@ -240,28 +252,44 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
 
       const alive = () => idRef.current === owner && turnSeqRef.current === seq;
 
+      const trace = startTurnTrace({
+        fastMode: fastModeRef.current,
+        language: settings.language,
+      });
+
       try {
         let spoken = payload.text?.trim() ?? "";
+
+        // The auth token, the camera frame and the transcription are all
+        // independent — starting them together removes a full round trip of
+        // dead time from every turn.
+        const tokenPromise = optionsRef.current.getIdToken();
+        const earlyFrame = optionsRef.current.getFrame?.() ?? null;
 
         if (!spoken && payload.audio) {
           const form = new FormData();
           form.append("file", payload.audio, "turn.wav");
-          const lang = settings.language.split("-")[0];
+          // Never force a language the provider may not support: forcing is
+          // what silently translates Pidgin/Igbo/Yoruba speech into English.
+          const lang = recognitionLanguage(settings.language);
           if (lang) form.append("language", lang);
           const res = await fetch("/api/transcribe", { method: "POST", body: form });
           const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
           if (!res.ok) throw new Error(data.error || "We could not hear that. Please try again.");
           spoken = (data.text ?? "").trim();
+          trace.mark("transcript");
         }
 
         if (!alive()) return;
         if (!spoken) {
           busyRef.current = false;
+          void tokenPromise.catch(() => undefined);
           if (idRef.current) setEngineState(mutedRef.current ? "paused" : "listening");
           return;
         }
         setTranscript(spoken);
         setAnswer("");
+        trace.meta({ questionChars: spoken.length });
 
         // Vision is attached only when this turn actually needs the camera.
         let imageDataUrl: string | undefined;
@@ -270,10 +298,11 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           const wanted = optionsRef.current.needsVision
             ? optionsRef.current.needsVision(spoken)
             : true;
-          if (wanted) imageDataUrl = frameProvider() ?? undefined;
+          if (wanted) imageDataUrl = frameProvider() ?? earlyFrame ?? undefined;
         }
+        trace.meta({ vision: Boolean(imageDataUrl) });
 
-        const idToken = await optionsRef.current.getIdToken();
+        const idToken = await tokenPromise;
         if (!alive()) return;
 
         const controller = new AbortController();
@@ -291,6 +320,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           }),
           signal: controller.signal,
         });
+        trace.mark("request_sent");
 
         if (!res.ok) {
           const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -325,10 +355,12 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
             return;
           }
           full += value;
+          trace.mark("first_token");
           setAnswer(full);
           if (stream) {
             if (full.trim()) setEngineState("ai_speaking");
             stream.push(value);
+            if (stream.firstAudioAt !== null) trace.mark("first_audio");
           }
         }
 
@@ -337,11 +369,15 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           return;
         }
         stream?.end();
+        trace.mark("reply_complete");
         // Wait for the queue to finish speaking before listening again.
         if (stream) await stream.finished;
         if (!alive()) return;
+        if (stream?.firstAudioAt !== null) trace.mark("first_audio");
+        trace.mark("speech_complete");
 
         const reply = full.trim();
+        trace.meta({ replyChars: reply.length });
         const nextHistory: VoiceTurn[] = [
           ...historyRef.current,
           { role: "user", text: spoken },
@@ -353,12 +389,16 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return; // interrupted
         if (!alive()) return;
+        trace.meta({
+          error: err instanceof Error ? err.message : "Voice turn failed.",
+        });
         fail(
           err instanceof Error
             ? err.message
             : "Voice is having trouble connecting. Check your network and try again.",
         );
       } finally {
+        trace.finish();
         replyAbortRef.current = null;
         if (turnSeqRef.current === seq) {
           busyRef.current = false;
