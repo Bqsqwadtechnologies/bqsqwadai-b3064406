@@ -227,6 +227,63 @@ export const Route = createFileRoute("/api/chat")({
           remembered;
 
         const searchTools = {
+          /**
+           * Device actions never run on the server — the server has no torch, no
+           * dialler and no GPS. The tool validates the intent and hands it to the
+           * Device Action Engine in the browser, which executes it and reports
+           * the real outcome to the user.
+           */
+          deviceAction: tool({
+            description:
+              "Hand a phone/device request to the user's device: flashlight/torch, screen brightness, phone call, text message, current location, map, nearby places, directions, camera or system settings. Does not complete the action itself.",
+            inputSchema: z.object({
+              intent: z.enum([
+                "FLASHLIGHT_ON",
+                "FLASHLIGHT_OFF",
+                "BRIGHTNESS_SET",
+                "CALL_NUMBER",
+                "CALL_CONTACT",
+                "OPEN_MESSAGES",
+                "GET_CURRENT_LOCATION",
+                "OPEN_MAP",
+                "SEARCH_NEARBY",
+                "GET_DIRECTIONS",
+                "OPEN_CAMERA",
+                "OPEN_SETTINGS",
+              ]),
+              level: z.number().optional().describe("Brightness percentage 0-100."),
+              number: z.string().optional().describe("Phone number for a call or text."),
+              contact: z.string().optional().describe("Contact name, e.g. Mum."),
+              message: z.string().optional().describe("Body of the text message."),
+              place: z
+                .string()
+                .optional()
+                .describe(
+                  "Destination, address, or a nearby category such as hospital, pharmacy, atm, bank, fuel, restaurant, hotel, police, supermarket.",
+                ),
+            }),
+            execute: async (input: {
+              intent: string;
+              level?: number;
+              number?: string;
+              contact?: string;
+              message?: string;
+              place?: string;
+            }) => ({
+              handedToDevice: true,
+              intent: {
+                type: input.intent,
+                ...(input.level !== undefined
+                  ? { level: Math.max(0, Math.min(100, Math.round(input.level))) }
+                  : {}),
+                ...(input.number ? { number: input.number.slice(0, 24) } : {}),
+                ...(input.contact ? { contact: input.contact.slice(0, 60) } : {}),
+                ...(input.message ? { message: input.message.slice(0, 500) } : {}),
+                ...(input.place ? { place: input.place.slice(0, 120) } : {}),
+              },
+              note: "The device decides what is possible and reports the real result to the user.",
+            }),
+          }),
           generateImage: tool({
             description:
               "Generate an image from a descriptive prompt and show it in the conversation. Use for any image/picture/artwork/logo request.",
