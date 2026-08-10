@@ -264,6 +264,193 @@ export async function getTransaction(id: string): Promise<LedgerEntry | null> {
   return mapLedger({ ...doc, id });
 }
 
+/* -------------------------------------------------------------------------- */
+/* Admin Test Mode and provider cost tracking                                  */
+/* -------------------------------------------------------------------------- */
+
+export type AdminTestMode = {
+  enabled: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+let testModeCache: { value: AdminTestMode; at: number } | null = null;
+
+/**
+ * Admin Test Mode lets the administrator exercise every paid feature without
+ * credits being deducted. It lives in Firestore (`config/adminTestMode`) so it
+ * is server-authoritative — a browser can neither read nor set it directly.
+ */
+export async function getAdminTestMode(): Promise<AdminTestMode> {
+  if (testModeCache && Date.now() - testModeCache.at < 5_000) return testModeCache.value;
+  let value: AdminTestMode = { enabled: false, updatedAt: null, updatedBy: null };
+  try {
+    const doc = await adminGetDoc("config/adminTestMode");
+    if (doc) {
+      value = {
+        enabled: doc.enabled === true,
+        updatedAt: doc.updatedAt ? String(doc.updatedAt) : null,
+        updatedBy: doc.updatedBy ? String(doc.updatedBy) : null,
+      };
+    }
+  } catch (error) {
+    console.error("getAdminTestMode failed", error);
+  }
+  testModeCache = { value, at: Date.now() };
+  return value;
+}
+
+export async function setAdminTestMode(
+  enabled: boolean,
+  actor: { uid: string; email?: string | null },
+): Promise<AdminTestMode> {
+  const value: AdminTestMode = {
+    enabled,
+    updatedAt: new Date().toISOString(),
+    updatedBy: actor.email ?? actor.uid,
+  };
+  await adminSetDoc("config/adminTestMode", value);
+  testModeCache = { value, at: Date.now() };
+  const { logAudit } = await import("@/lib/audit.server");
+  await logAudit({
+    actorUid: actor.uid,
+    actorEmail: actor.email ?? null,
+    action: enabled ? "admin.test_mode_on" : "admin.test_mode_off",
+    target: "config/adminTestMode",
+  });
+  return value;
+}
+
+export type ProviderCost = {
+  id: string;
+  uid: string;
+  feature: string;
+  creditsWaived: number;
+  testMode: boolean;
+  note?: string;
+  createdAt: string;
+};
+
+/**
+ * Records real AI/provider usage that was NOT charged in credits (admin
+ * bypass). Cost visibility must never depend on whether a credit moved.
+ */
+export async function recordProviderCost(input: {
+  uid: string;
+  feature: string;
+  creditsWaived: number;
+  testMode: boolean;
+  note?: string;
+}): Promise<void> {
+  try {
+    await adminSetDoc(`providerCosts/${newId()}`, {
+      uid: input.uid,
+      feature: input.feature,
+      creditsWaived: Math.max(0, Math.round(input.creditsWaived)),
+      testMode: input.testMode,
+      note: input.note ?? "",
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("recordProviderCost failed", error);
+  }
+}
+
+export async function listProviderCosts(limit = 200): Promise<ProviderCost[]> {
+  const rows = await adminQuery({ from: [{ collectionId: "providerCosts" }], limit });
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      uid: String(r.uid ?? ""),
+      feature: String(r.feature ?? ""),
+      creditsWaived: Number(r.creditsWaived) || 0,
+      testMode: r.testMode === true,
+      note: r.note ? String(r.note) : undefined,
+      createdAt: String(r.createdAt ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Administrator user lookup                                                   */
+/* -------------------------------------------------------------------------- */
+
+export type AdminUserSummary = {
+  uid: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  subscriptionPlan: string;
+  suspended: boolean;
+  credits: number;
+  subCredits: number;
+  createdAt: string;
+};
+
+function mapUserSummary(r: Record<string, unknown>, uid?: string): AdminUserSummary {
+  return {
+    uid: String(uid ?? r.id ?? r.uid ?? ""),
+    userId: String(r.userId ?? ""),
+    email: String(r.email ?? ""),
+    fullName: String(r.fullName ?? ""),
+    subscriptionPlan: String(r.subscriptionPlan ?? "free"),
+    suspended: r.suspended === true,
+    credits: Number(r.credits) || 0,
+    subCredits: Number(r.subCredits) || 0,
+    createdAt: String(r.createdAt ?? ""),
+  };
+}
+
+/**
+ * Finds accounts by email, BQ user id or uid. Exact matches are tried first
+ * (cheap, indexed); a bounded scan then supports partial name/email search.
+ */
+export async function findUsers(query: string, limit = 20): Promise<AdminUserSummary[]> {
+  const term = query.trim();
+  if (!term) return [];
+  const found = new Map<string, AdminUserSummary>();
+
+  const byId = await adminGetDoc(`users/${term}`).catch(() => null);
+  if (byId) found.set(term, mapUserSummary(byId, term));
+
+  for (const field of ["email", "userId"] as const) {
+    const value = field === "email" ? term.toLowerCase() : term.toUpperCase();
+    try {
+      const rows = await adminQuery({
+        from: [{ collectionId: "users" }],
+        where: {
+          fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: value } },
+        },
+        limit: 5,
+      });
+      for (const row of rows) {
+        const summary = mapUserSummary(row);
+        if (summary.uid) found.set(summary.uid, summary);
+      }
+    } catch {
+      /* field may not be indexed on legacy documents */
+    }
+  }
+
+  if (found.size < limit) {
+    const lower = term.toLowerCase();
+    try {
+      const rows = await adminQuery({ from: [{ collectionId: "users" }], limit: 400 });
+      for (const row of rows) {
+        const summary = mapUserSummary(row);
+        const haystack =
+          `${summary.email} ${summary.fullName} ${summary.userId} ${summary.uid}`.toLowerCase();
+        if (summary.uid && haystack.includes(lower)) found.set(summary.uid, summary);
+        if (found.size >= limit) break;
+      }
+    } catch (error) {
+      console.error("findUsers scan failed", error);
+    }
+  }
+
+  return [...found.values()].slice(0, limit);
+}
+
 /** Marks an original entry as reversed. Never changes its amount. */
 export async function markTransactionReversed(
   id: string,
