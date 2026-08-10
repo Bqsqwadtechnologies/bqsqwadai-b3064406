@@ -13,15 +13,17 @@ import { EnterpriseQuoteForm } from "@/components/business/EnterpriseQuoteForm";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact — BQ Sqwad AI" },
+      { title: "Contact BQ Sqwad AI" },
       {
         name: "description",
         content:
-          "Get in touch with the BQ Sqwad AI team for support, partnerships or business plans.",
+          "Contact the BQ Sqwad AI team for product support, billing questions, partnerships or business and enterprise plans.",
       },
-      { property: "og:title", content: "Contact — BQ Sqwad AI" },
+      { property: "og:title", content: "Contact BQ Sqwad AI" },
       { property: "og:description", content: "Reach the BQ Sqwad AI team." },
+      { property: "og:url", content: "https://bqsqwadai.com/contact" },
     ],
+    links: [{ rel: "canonical", href: "https://bqsqwadai.com/contact" }],
   }),
   component: Contact,
 });
