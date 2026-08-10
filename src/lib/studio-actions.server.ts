@@ -484,7 +484,7 @@ export async function runVideoGenerate(input: {
   modelId?: string | null;
   /** Client-generated key so a double-tap cannot start (or charge) twice. */
   requestId?: string | null;
-}): Promise<{ jobId: string; credits: number }> {
+}): Promise<{ jobId: string; credits: number; notice: string | null }> {
   const uid = await requireUid(input.idToken);
   await enforceRateLimit("studio-video", uid, 12, 60_000);
 
