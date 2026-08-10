@@ -474,7 +474,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Video renders take about 1–3 minutes. Keep this page open — it finishes automatically.
+        Video renders take about 1–3 minutes and run on our servers. You can leave the app — when
+        you come back, BQ Sqwad AI picks the job up again and saves it to your history.
       </p>
 
       <Button disabled={busy || reading || !canSubmit} onClick={openConfirm}>
