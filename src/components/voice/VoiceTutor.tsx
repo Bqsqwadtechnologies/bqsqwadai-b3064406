@@ -162,6 +162,26 @@ export function VoiceTutor() {
       }
       setHeard(text);
 
+      // Same Device Action Engine as chat, live voice and the companion.
+      const { handleSpokenDeviceCommand } = await import("@/lib/device/spoken");
+      const deviceOutcome = await handleSpokenDeviceCommand(text);
+      if (deviceOutcome) {
+        setAnswer(deviceOutcome.spoken);
+        if (voiceOn && activeRef.current) {
+          speakingRef.current = true;
+          setStatusBoth("speaking");
+          await speakText(deviceOutcome.spoken, {
+            voiceId,
+            onLevel: (v) => {
+              levelRef.current = v;
+            },
+          });
+          speakingRef.current = false;
+          levelRef.current = 0;
+        }
+        return;
+      }
+
       const current = getFirebaseAuth().currentUser;
       if (!current) throw new Error("You are signed out.");
       const idToken = await current.getIdToken();
