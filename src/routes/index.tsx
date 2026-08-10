@@ -19,21 +19,39 @@ import heroBg from "@/assets/hero-bg.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "BQ Sqwad AI — The AI that grows with you" },
+      { title: "BQ Sqwad AI — Advanced AI Assistant & Creative AI Tools" },
       {
         name: "description",
         content:
-          "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
+          "BQ Sqwad AI is an AI platform for intelligent assistance: AI chat, voice conversations, an AI agent, AI video generation and creative tools that help you learn, create and get more done.",
       },
-      { property: "og:title", content: "BQ Sqwad AI — The AI that grows with you" },
+      { property: "og:title", content: "BQ Sqwad AI — Advanced AI Assistant & Creative AI Tools" },
       {
         property: "og:description",
         content:
-          "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.",
+          "AI chat, AI agent, AI video generation and creative tools in one intelligent assistant. Private by design, personalized by permission.",
       },
+      { property: "og:url", content: "https://bqsqwadai.com/" },
     ],
-    links: [{ rel: "preload", as: "image", href: heroBg, fetchpriority: "high" }],
+    links: [
+      { rel: "canonical", href: "https://bqsqwadai.com/" },
+      { rel: "preload", as: "image", href: heroBg, fetchpriority: "high" },
+    ],
     scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "BQ Sqwad AI",
+          url: "https://bqsqwadai.com/",
+          applicationCategory: "BusinessApplication",
+          operatingSystem: "Web",
+          description:
+            "BQ Sqwad AI is an AI platform offering AI chat, voice conversations, an AI agent, AI video generation and creative tools.",
+          publisher: { "@type": "Organization", name: "BQ Sqwad AI", url: "https://bqsqwadai.com" },
+        }),
+      },
       {
         type: "application/ld+json",
         children: JSON.stringify({
@@ -103,16 +121,17 @@ function Home() {
           <h1 className="animate-rise mt-8 text-4xl font-bold sm:text-6xl md:text-7xl">
             BQ <span className="text-gradient">Sqwad AI</span>
             <span className="mt-3 block text-2xl font-semibold sm:text-3xl md:text-4xl">
-              The AI that grows with you
+              Your Intelligent AI Assistant
             </span>
           </h1>
           <p className="animate-rise mt-4 text-lg text-silver sm:text-2xl">
-            Your personal AI for chat, voice, memory and creativity.
+            The AI that grows with you — chat, voice, memory, creativity and AI video.
           </p>
           <p className="animate-rise mx-auto mt-6 max-w-2xl text-sm text-muted-foreground sm:text-base">
-            BQ Sqwad AI is an intelligent personal AI assistant that helps people learn, create,
-            communicate, organize their lives, and become more productive. It provides personalized
-            assistance while respecting user privacy and permissions.
+            BQ Sqwad AI is an intelligent AI platform that helps people learn, create, communicate,
+            organize their lives and become more productive. It brings AI chat, an AI agent that can
+            take useful actions, AI video generation and creative AI tools together in one place —
+            with personalization that only happens when you allow it.
           </p>
           <div className="animate-rise mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild variant="hero" size="xl" className="w-full sm:w-auto">
@@ -135,6 +154,54 @@ function Home() {
             creativity, and provide intelligent conversations.
           </p>
         </div>
+      </Section>
+
+      <Section
+        id="explore"
+        eyebrow="Explore"
+        title="What you can do with BQ Sqwad AI"
+        description="Advanced AI assistance, an AI agent, creative AI tools and smart productivity — all under one account."
+      >
+        <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-2">
+          {[
+            {
+              to: "/chat" as const,
+              h: "Advanced AI Assistance",
+              p: "Ask questions, study, write, code and plan with an AI assistant that keeps context across conversations.",
+              cta: "Open AI Chat",
+            },
+            {
+              to: "/ai-video-generator" as const,
+              h: "AI Video Generator",
+              p: "Turn a script or an idea into a short video with presenter, aspect-ratio and quality options.",
+              cta: "See the AI Video Generator",
+            },
+            {
+              to: "/products" as const,
+              h: "AI Agent & products",
+              p: "An AI agent that can use tools, search the web and act on supported device features across five products.",
+              cta: "Browse the BQ Sqwad AI product hub",
+            },
+            {
+              to: "/pricing" as const,
+              h: "Smart Productivity",
+              p: "Start free, then add credits or a plan when voice, vision and creative generation become part of your day.",
+              cta: "View BQ Sqwad AI pricing",
+            },
+          ].map((c) => (
+            <div key={c.h} className="panel p-6 text-left">
+              <h3 className="text-lg font-semibold">{c.h}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{c.p}</p>
+              <Link to={c.to} className="mt-4 inline-block text-sm text-neon hover:underline">
+                {c.cta}
+              </Link>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          New here? <Link to="/about" className="text-neon hover:underline">Learn how BQ Sqwad AI works</Link>{" "}
+          or <Link to="/contact" className="text-neon hover:underline">contact the BQ Sqwad AI team</Link>.
+        </p>
       </Section>
 
       <Section
