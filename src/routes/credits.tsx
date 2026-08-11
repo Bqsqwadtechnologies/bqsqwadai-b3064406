@@ -42,6 +42,7 @@ import {
   VIDEO_TIERS,
   videoCost,
   formatPrice,
+  formatCredits,
   type SubscriptionPeriod,
   type VideoTier,
 } from "@/lib/pricing";
