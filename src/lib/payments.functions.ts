@@ -137,7 +137,7 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       period = plan.period;
     }
 
-    // Promotions: percentage discount and/or bonus credits.
+    // Promotions: percentage discount only. Bonus credits do not exist.
     let promoCode: string | undefined;
     if (data.promoCode) {
       const promo = pricing.promotions.find(
@@ -149,7 +149,6 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
       }
       promoCode = promo.code.toUpperCase();
       price = Math.max(0.5, Number((price * (1 - promo.discountPercent / 100)).toFixed(2)));
-      baseCredits += promo.bonusCredits;
     }
 
     const reference = `BQ${Date.now().toString(36).toUpperCase()}${Math.random()

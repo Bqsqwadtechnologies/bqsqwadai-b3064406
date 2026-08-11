@@ -364,11 +364,9 @@ export const createPurchaseIntent = createServerFn({ method: "POST" })
 
     const discount = promo ? Math.min(100, Math.max(0, promo.discountPercent)) : 0;
     const amount = Number((plan.price * (1 - discount / 100)).toFixed(2));
-    const baseCredits =
-      data.kind === "package"
-        ? plan.credits + ("bonus" in plan ? Number(plan.bonus) || 0 : 0)
-        : plan.credits;
-    const totalCredits = baseCredits + (promo?.bonusCredits ?? 0);
+    // The plan's stated allowance is exactly what the account receives — no
+    // bonus credits are ever added on top of a purchase.
+    const totalCredits = plan.credits;
 
     const receiptNo = `BQ-${Date.now().toString(36).toUpperCase()}`;
     const purchaseId = await credits.recordPurchase({

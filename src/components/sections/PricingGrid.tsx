@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import {
   DEFAULT_SUBSCRIPTIONS,
   PERIOD_LABEL,
+  PERIOD_RENEWAL,
   PERIOD_SHORT,
   SUBSCRIPTION_PERIODS,
   formatPrice,
@@ -42,7 +43,7 @@ export function PricingGrid() {
             No plans on this billing period. Try another option above.
           </p>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {plans.map((plan) => (
               <article
                 key={plan.id}
@@ -65,14 +66,9 @@ export function PricingGrid() {
                   <span className="font-display text-3xl font-bold">{price(plan.price)}</span>
                   <span className="text-sm text-muted-foreground">{PERIOD_SHORT[plan.period]}</span>
                 </div>
-                {plan.savingsLabel && (
-                  <span className="mt-2 w-fit rounded-full border border-neon/40 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neon uppercase">
-                    {plan.savingsLabel}
-                  </span>
-                )}
                 <p className="mt-3 flex-1 text-xs text-muted-foreground">
-                  Renews {PERIOD_LABEL[plan.period].toLowerCase()}. Credits are topped up every
-                  renewal and expire at the end of the period.
+                  {plan.description ? `${plan.description} ` : ""}
+                  {PERIOD_RENEWAL[plan.period]}
                 </p>
                 <Button
                   asChild

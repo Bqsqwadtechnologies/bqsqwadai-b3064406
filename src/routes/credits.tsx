@@ -37,6 +37,7 @@ import {
 } from "@/components/premium/PaymentNoticeDialog";
 import {
   PERIOD_LABEL,
+  PERIOD_RENEWAL,
   PERIOD_SHORT,
   VIDEO_LENGTHS,
   VIDEO_TIERS,
@@ -61,7 +62,8 @@ export const Route = createFileRoute("/credits")({
       { property: "og:title", content: "AI Credit Store — BQ Sqwad AI" },
       {
         property: "og:description",
-        content: "Credit packages, subscriptions, usage history and receipts for BQ Sqwad AI.",
+        content:
+          "Daily, weekly, monthly and yearly BQ Sqwad AI subscriptions, usage history and receipts.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -352,11 +354,6 @@ function CreditStore() {
                   </span>
                 )}
                 <h3 className="text-sm font-semibold">{s.name}</h3>
-                {s.savingsLabel && (
-                  <span className="w-fit rounded-full border border-neon/40 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neon uppercase">
-                    {s.savingsLabel}
-                  </span>
-                )}
                 <p className="text-2xl font-bold text-gradient">
                   {s.credits.toLocaleString()}
                   <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
@@ -367,10 +364,10 @@ function CreditStore() {
                     {PERIOD_SHORT[s.period]}
                   </span>
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Renews {PERIOD_LABEL[s.period].toLowerCase()}. Credits expire at the end of each
-                  period.
-                </p>
+                {s.description ? (
+                  <p className="text-xs text-muted-foreground">{s.description}</p>
+                ) : null}
+                <p className="text-xs text-muted-foreground">{PERIOD_RENEWAL[s.period]}</p>
                 <Button
                   variant="hero"
                   size="sm"
