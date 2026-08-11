@@ -1438,13 +1438,32 @@ export async function releaseChatReservation(reservationId: string): Promise<Cre
   }
 
   if (reservation.estimatedCost > 0) {
-    return refundCredits({
+    const refunded = await refundCredits({
       uid: reservation.uid,
       credits: reservation.estimatedCost,
       feature: "chat-reserve",
       reference: reservation.requestId,
       note: "Released reserved credits — chat request did not complete.",
     });
+    await recordProviderUsage({
+      uid: reservation.uid,
+      reservationId,
+      requestId: reservation.requestId,
+      feature: "chat",
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      model: reservation.modelId || "unknown",
+      provider: "unknown",
+      estimatedApiCostUsd: 0,
+      creditsCharged: 0,
+      creditsBefore: reservation.balanceBefore,
+      creditsAfter: refunded?.total ?? reservation.balanceBefore,
+      freeRequest: reservation.freeEligible,
+      adminBypass: reservation.admin,
+      status: "failed",
+    });
+    return refunded;
   }
   return getBalance(reservation.uid);
 }
