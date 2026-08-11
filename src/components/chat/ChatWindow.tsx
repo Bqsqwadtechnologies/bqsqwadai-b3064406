@@ -155,7 +155,7 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow() {
   const { profile } = useAuth();
-  const { total, dailyChat, refresh: refreshCredits, ensureFreeChat } = useCredits();
+  const { refresh: refreshCredits, ensureFreeChat, openUpgrade } = useCredits();
   const navigate = useNavigate();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState(() => newChatId());
@@ -218,7 +218,19 @@ export function ChatWindow() {
     id: chatId,
     messages: initialMessages,
     transport,
-    onError: (error) => toast.error(error.message || "Something went wrong. Please try again."),
+    onError: (error) => {
+      const message = error.message || "";
+      // Only a confirmed billing/allowance response opens the upgrade prompt.
+      // Provider, quota and network failures keep their own retry message.
+      if (/\b(credit|credits|usage limit|allowance)\b/i.test(message)) {
+        openUpgrade(message);
+        return;
+      }
+      toast.error(
+        message ||
+          "BQ Sqwad AI could not complete that request. Please try again in a moment.",
+      );
+    },
     onFinish: () => {
       void refreshCredits();
       void refreshChats();
@@ -953,36 +965,8 @@ export function ChatWindow() {
                 />
         </div>
 
-        {/* Free / paid credit indicator */}
-        <div className="mx-auto mt-1.5 flex w-full max-w-none items-center justify-between px-1">
-          <span className="text-xs text-muted-foreground">
-            {dailyChat && dailyChat.limit > 0 && dailyChat.used < dailyChat.limit ? (
-              <>
-                <span className="text-neon font-medium">{dailyChat.limit - dailyChat.used}</span>{" "}
-                free requests left today
-              </>
-            ) : (
-              <>
-                Free requests used today{" "}
-                <span className="text-neon font-medium">
-                  {dailyChat?.used ?? 0}/{dailyChat?.limit ?? 15}
-                </span>
-                . Messages cost credits.
-              </>
-            )}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            AI Credits:{" "}
-            <span className="text-silver font-medium">
-              {total === null
-                ? "—"
-                : total.toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-            </span>
-          </span>
-        </div>
+        {/* Credits and free-usage tracking stay silent here by design —
+            the balance lives in Settings / Credits, never in the chatbox. */}
             </PromptInputFooter>
           </PromptInput>
         </div>
