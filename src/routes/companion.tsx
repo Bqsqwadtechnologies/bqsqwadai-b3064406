@@ -42,8 +42,7 @@ function CompanionPage() {
 
   return (
     <Layout bare>
-      <PublicGate fallback={null}>
-        <h1 className="sr-only">BQ Sqwad Loneliness AI companion</h1>
+      <h1 className="sr-only">BQ Sqwad Loneliness AI companion</h1>
         <PersonaChat
           persona="companion"
           title="Your AI companion"
