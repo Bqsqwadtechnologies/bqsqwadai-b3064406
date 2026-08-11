@@ -38,7 +38,7 @@ import {
   type NativeCapabilityReport,
   type NativeCapabilityState,
 } from "@/lib/device/native";
-import { runIntent } from "@/lib/device/engine";
+import { executeIntent } from "@/lib/device/engine";
 
 export const Route = createFileRoute("/device")({
   head: () => ({
@@ -244,7 +244,7 @@ function DevicePage() {
   }, [refresh]);
 
   const openSettings = (area?: string) => {
-    void runIntent({ type: "OPEN_SETTINGS", ...(area ? { area } : {}) });
+    void executeIntent({ type: "OPEN_SETTINGS", ...(area ? { area } : {}) });
   };
 
   return (
