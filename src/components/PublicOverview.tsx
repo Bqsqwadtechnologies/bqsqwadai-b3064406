@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { Layout, PageHeader } from "@/components/Layout";
+import { PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { SignupCta } from "@/components/SignupCta";
 
@@ -26,7 +26,7 @@ export function PublicOverview({
   primary?: { to: string; label: string };
 }) {
   return (
-    <Layout>
+    <>
       <PageHeader eyebrow={eyebrow} title={title} description={description} />
       <Section className="pt-0">
         <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-2">
@@ -60,6 +60,6 @@ export function PublicOverview({
           to use this feature.
         </p>
       </Section>
-    </Layout>
+    </>
   );
 }
