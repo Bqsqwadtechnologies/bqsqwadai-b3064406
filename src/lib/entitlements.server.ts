@@ -154,7 +154,7 @@ export async function checkMainAiPro(user: {
     Boolean(resolved.business) ||
     (resolved.learning !== null && resolved.learning !== "explorer") ||
     (resolved.companion !== null && resolved.companion !== "free");
-  if (paid) return { granted: false, isAdmin: false, ...MAIN_AI_PRO_DENIAL, granted: true } as MainAiProAccess;
+  if (paid) return { granted: true, isAdmin: false };
   return { granted: false, isAdmin: false, ...MAIN_AI_PRO_DENIAL };
 }
 
