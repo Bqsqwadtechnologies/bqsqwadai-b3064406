@@ -669,6 +669,17 @@ export const Route = createFileRoute("/api/chat")({
           void import("@/lib/analytics.server").then(({ logError }) =>
             logError({ uid, source: "api/chat", message: raw }),
           );
+          // Every provider in the chain refused: this is a critical AI incident,
+          // so the administrator is alerted once until it is resolved.
+          void import("@/lib/monitoring.server").then(({ recordIncident }) =>
+            recordIncident({
+              source: "ai",
+              severity: "critical",
+              message: `Every chat provider failed (${kind}): ${raw}`,
+              context: { tier: routingTier },
+              uid,
+            }),
+          );
           return new Response(message, {
             status: kind === "rate-limit" ? 429 : kind === "timeout" ? 408 : 502,
           });
