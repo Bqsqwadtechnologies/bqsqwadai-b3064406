@@ -600,7 +600,7 @@ export async function grantCredits(input: {
   /** Pre-chosen ledger id so the caller can reference the new entry. */
   ledgerId?: string;
 }): Promise<CreditBalance> {
-  const amount = Math.max(0, Math.round(input.credits));
+  const amount = Math.max(0, roundCredits(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   const balance = readBalance(profile);
@@ -653,7 +653,7 @@ export async function refundCredits(input: {
   reference?: string;
   note?: string;
 }): Promise<CreditBalance | null> {
-  const amount = Math.max(0, Math.round(input.credits));
+  const amount = Math.max(0, roundCredits(input.credits));
   if (amount === 0) return null;
   return grantCredits({
     uid: input.uid,
@@ -678,7 +678,7 @@ export async function removeCredits(input: {
   relatedTransactionId?: string;
   ledgerId?: string;
 }): Promise<CreditBalance> {
-  const amount = Math.max(0, Math.round(input.credits));
+  const amount = Math.max(0, roundCredits(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   const balance = readBalance(profile);
