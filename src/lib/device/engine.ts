@@ -359,6 +359,7 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
 
     case "CALL_NUMBER": {
       const number = intent.number ? normalisePhone(intent.number) : null;
+*** MARKER ***
       if (!number) {
         return { status: "FAILED", message: "That doesn't look like a valid phone number." };
       }
