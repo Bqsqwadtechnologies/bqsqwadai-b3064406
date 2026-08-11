@@ -41,6 +41,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
   const [seconds, setSeconds] = useState(10);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [phase, setPhase] = useState<"ready" | "processing" | "completed" | "failed">("ready");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -96,17 +97,29 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const avatarPool = config?.avatars ?? [];
 
-  const canSubmit =
-    Boolean(type) &&
-    text.trim().length >= 3 &&
-    (!type?.needsAvatar || avatarId.length > 4) &&
-    !busy;
+  /** Exactly why the render cannot start yet — shown to the user, never hidden. */
+  const blocker = useMemo(() => {
+    if (!type) return "The avatar studio is still loading.";
+    if (text.trim().length < 3) {
+      return type.mode === "script"
+        ? "Write the script your presenter should say."
+        : "Describe the video you want.";
+    }
+    if (type.needsAvatar && avatarId.trim().length <= 4) return "Choose a presenter to continue.";
+    if (cost > 0 && creditTotal !== null && creditTotal < cost) {
+      return `You need about ${cost} credits for this video and have ${creditTotal}.`;
+    }
+    return null;
+  }, [type, text, avatarId, cost, creditTotal]);
+
+  const canSubmit = !busy && blocker === null;
 
   const finish = useCallback(
     async (record: Generation) => {
       onGenerated(record);
       setBusy(false);
       setStatus("");
+      setPhase("completed");
       await refreshCredits();
       toast.success("Your avatar video is ready.");
     },
@@ -116,6 +129,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
   const fail = useCallback((error: unknown) => {
     setBusy(false);
     setStatus("");
+    setPhase("failed");
     toast.error(errorMessage(error));
   }, []);
 
@@ -148,6 +162,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
   const submit = async () => {
     if (!type) return;
     setBusy(true);
+    setPhase("processing");
     setStatus("Preparing your render…");
     try {
       const res = await heygenStart({
