@@ -6,7 +6,6 @@
  * lives in Firestore at `config/videoProvider`.
  */
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
-import { klingConfigured } from "@/lib/kling.server";
 
 export type VideoProvider = "veo" | "kling";
 export type ProviderPreference = "auto" | VideoProvider;
