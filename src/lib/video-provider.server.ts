@@ -32,7 +32,7 @@ export const DEFAULT_VIDEO_PROVIDER_CONFIG: VideoProviderConfig = {
   klingEnabled: false,
   klingModel: "kling-v2-1",
   fallback: true,
-  presenterForced: true,
+  presenterForced: false,
 };
 
 let cache: { value: VideoProviderConfig; at: number } | null = null;
