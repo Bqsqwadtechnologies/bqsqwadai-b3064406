@@ -36,6 +36,8 @@ const videoInput = auth.extend({
   seconds: z.number().min(4).max(60).default(8),
   modelId: z.string().trim().min(2).max(60).optional(),
   requestId: z.string().trim().min(6).max(80).optional(),
+  /** Presenter-avatar rendering (default true — scriptless prompts included). */
+  presenter: z.boolean().optional(),
   attachments,
 });
 

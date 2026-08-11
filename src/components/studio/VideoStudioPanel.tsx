@@ -100,6 +100,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
   const [modelId, setModelId] = useState<string>("");
   const [seconds, setSeconds] = useState(5);
   const [refImage, setRefImage] = useState<Attachment[]>([]);
+  // Presenter-first: a BQ presenter delivers every video, even when the prompt
+  // has no script, and an attached photo becomes the presenter itself.
+  const [presenter, setPresenter] = useState(true);
 
   // Edit
   const [operation, setOperation] = useState<EditOperation>("enhance-scene");
@@ -267,6 +270,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             quality,
             seconds,
             modelId: model?.id,
+            presenter,
             requestId: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
             attachments: refImage.map(({ name, mimeType, dataUrl }) => ({
               name,
@@ -353,12 +357,29 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           </div>
           <AttachBar
             accept="image/*"
-            hint="Optionally attach a starting photo to animate."
+            hint="Optionally attach a photo — it becomes the presenter who delivers your video."
             files={refImage}
             onChange={setRefImage}
             disabled={busy}
             max={1}
           />
+          <button
+            type="button"
+            onClick={() => setPresenter((v) => !v)}
+            aria-pressed={presenter}
+            className={`w-full rounded-lg border p-3 text-left text-sm transition ${
+              presenter ? "border-neon/60 bg-neon/10" : "border-border/60 hover:border-neon/40"
+            }`}
+          >
+            <span className="block font-medium">
+              Presenter video {presenter ? "· on" : "· off"}
+            </span>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              A BQ presenter delivers your video and speaks it aloud — no script needed, we write
+              one from your prompt. Attach a photo and that photo becomes the presenter. Turn off
+              for a silent scene-only render.
+            </span>
+          </button>
           {model && (
             <p className="text-xs text-muted-foreground">
               <span className="text-foreground">AI Video Generator</span> — powered by the BQ AI

@@ -443,6 +443,136 @@ export async function downloadHeygenVideo(url: string): Promise<Uint8Array> {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Presenter-first generation (works with no script, and from a photo)        */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Upload a user photo and turn it into a speaking presenter. The returned id is
+ * accepted by `POST /v3/videos` wherever an avatar id is expected, so a plain
+ * photo becomes a full presenter render with no extra setup.
+ */
+export async function uploadPresenterPhoto(
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<string> {
+  const type = /^image\/(jpeg|jpg|png)$/i.test(contentType) ? contentType : "image/jpeg";
+  const res = await fetch("https://upload.heygen.com/v1/talking_photo", {
+    method: "POST",
+    headers: { "X-Api-Key": requireKey(), "content-type": type },
+    body: bytes as unknown as BodyInit,
+  });
+  const text = await res.text().catch(() => "");
+  if (!res.ok) {
+    console.error(`[heygen] photo upload -> ${res.status} ${text.slice(0, 200)}`);
+    throw new Error("That photo could not be prepared for video. Try a clear head-and-shoulders photo.");
+  }
+  let id = "";
+  try {
+    id = String(
+      (JSON.parse(text) as { data?: { talking_photo_id?: string } }).data?.talking_photo_id ?? "",
+    );
+  } catch {
+    id = "";
+  }
+  if (!id) throw new Error("That photo could not be prepared for video. Please try another photo.");
+  return id;
+}
+
+/** A presenter look that can actually be rendered by the script engines. */
+async function defaultPresenterId(): Promise<string> {
+  const { avatars } = await getHeygenCatalog();
+  const look =
+    avatars.find((a) => a.engines.includes("avatar_iii")) ?? avatars[0] ?? null;
+  if (!look) throw new Error("No presenter is available right now. Please try again shortly.");
+  return look.id;
+}
+
+/** Roughly the number of spoken words that fit the requested duration. */
+function wordBudget(seconds: number): number {
+  return Math.max(12, Math.min(700, Math.round(Math.max(4, seconds) * 2.4)));
+}
+
+/**
+ * Turn any prompt into a spoken script. A prompt that is already a script is
+ * used as-is; a scene brief ("a drone shot over the savannah") is written into
+ * something a presenter can say about it, so a scriptless request still renders.
+ */
+async function scriptFromPrompt(prompt: string, seconds: number): Promise<string> {
+  const words = wordBudget(seconds);
+  const trimmed = prompt.trim();
+  try {
+    const { runAssistant } = await import("@/lib/assistant.server");
+    const { text } = await runAssistant({
+      feature: "video-presenter-script",
+      analytics: false,
+      system:
+        "You write short spoken scripts for a video presenter. Output ONLY the words to be spoken — no scene directions, no headings, no stage notes, no markdown, no quotes.",
+      prompt: `Write a natural spoken script of at most ${words} words for this video request:\n\n${trimmed.slice(0, 8000)}`,
+    });
+    const clean = text.replace(/[*_#`>]/g, "").trim();
+    if (clean.length > 10) return clean.split(/\s+/).slice(0, words).join(" ");
+  } catch (error) {
+    console.error("[heygen] script synthesis failed, using the prompt directly", error);
+  }
+  return trimmed.split(/\s+/).slice(0, words).join(" ");
+}
+
+/**
+ * Start a presenter render from a prompt (and optionally a photo). This is the
+ * path used when every video must be produced by a presenter avatar, including
+ * requests that carry no script at all.
+ */
+export async function startPresenterVideo(input: {
+  prompt: string;
+  seconds: number;
+  resolution: "720p" | "1080p" | "4k";
+  aspect: HeygenAspect;
+  photo?: { bytes: Uint8Array; contentType: string } | undefined;
+  voiceId?: string | null;
+  title?: string;
+  idempotencyKey?: string;
+}): Promise<HeygenRef> {
+  const script = await scriptFromPrompt(input.prompt, input.seconds);
+  const avatarId = input.photo
+    ? await uploadPresenterPhoto(input.photo.bytes, input.photo.contentType)
+    : await defaultPresenterId();
+  const title = (input.title ?? input.prompt).slice(0, 100);
+  try {
+    const created = await heygenFetch<{ video_id: string }>("/v3/videos", {
+      method: "POST",
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      body: {
+        type: "avatar",
+        avatar_id: avatarId,
+        script,
+        voice_id: await resolveVoiceId(input.photo ? undefined : avatarId, input.voiceId ?? null),
+        engine: { type: "avatar_iii" },
+        resolution: input.resolution,
+        aspect_ratio: input.aspect,
+        title,
+      },
+    });
+    if (!created?.video_id) throw new Error("The render could not be started. Please retry.");
+    return `video:${created.video_id}`;
+  } catch (error) {
+    // A photo render is the user's explicit choice — never silently swap it for
+    // a stock presenter. A stock render may still fall back to the agent.
+    if (input.photo) throw error;
+    console.error("[heygen] presenter render failed, using the video agent", error);
+    const session = await heygenFetch<{ session_id: string }>("/v3/video-agents", {
+      method: "POST",
+      body: {
+        prompt: input.prompt.slice(0, 8000),
+        mode: "generate",
+        orientation: input.aspect === "9:16" ? "portrait" : "landscape",
+      },
+    });
+    if (!session?.session_id) throw error;
+    return `agent:${session.session_id}`;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Job records                                                                */
 /* -------------------------------------------------------------------------- */
 

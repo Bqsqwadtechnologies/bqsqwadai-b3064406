@@ -424,6 +424,13 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
+  if (name.startsWith("heygen:")) {
+    const { getHeygenStatus, downloadHeygenVideo } = await import("@/lib/heygen.server");
+    const status = await getHeygenStatus(name.slice(7));
+    if (status.status === "pending") return { status: "pending" };
+    if (status.status === "failed") return { status: "failed", message: status.message };
+    return { status: "ready", bytes: await downloadHeygenVideo(status.url) };
+  }
   if (name.startsWith("kyma:")) {
     const { pollKymaJob } = await import("@/lib/kyma.server");
     const result = await pollKymaJob(name);
@@ -877,8 +884,48 @@ export type VideoSegment = {
   operation: string;
   model: string;
   seconds: number;
-  provider?: "veo" | "kling" | "kyma";
+  provider?: "veo" | "kling" | "kyma" | "heygen";
 };
+
+/**
+ * Presenter-first rendering: every prompt — with or without a script, with or
+ * without a photo — is produced by a presenter avatar. A photo is turned into a
+ * speaking presenter; otherwise a studio presenter delivers the script the
+ * assistant writes from the prompt.
+ */
+export async function startPresenterSegments(input: {
+  prompt: string;
+  seconds: number;
+  resolution: "720p" | "1080p" | "4k";
+  aspect?: "16:9" | "9:16" | "1:1";
+  reference?: StudioAttachment | undefined;
+  requestId?: string | null;
+}): Promise<VideoSegment[]> {
+  const { startPresenterVideo } = await import("@/lib/heygen.server");
+  const photo =
+    input.reference && input.reference.mimeType.startsWith("image/")
+      ? {
+          bytes: decodeDataUrl(input.reference.dataUrl),
+          contentType: input.reference.mimeType,
+        }
+      : undefined;
+  const ref = await startPresenterVideo({
+    prompt: input.prompt,
+    seconds: input.seconds,
+    resolution: input.resolution,
+    aspect: input.aspect ?? "16:9",
+    ...(photo ? { photo } : {}),
+    ...(input.requestId ? { idempotencyKey: input.requestId } : {}),
+  });
+  return [
+    {
+      operation: `heygen:${ref}`,
+      model: "bq-presenter",
+      seconds: input.seconds,
+      provider: "heygen",
+    },
+  ];
+}
 
 /**
  * Start a video job for an approved BQ video model (the registry in
@@ -893,7 +940,29 @@ export async function startVideoJobForModel(input: {
   reference?: StudioAttachment;
   uid?: string | null;
   quality?: QualityLevel;
+  /** Force (or explicitly skip) the presenter engine for this render. */
+  presenter?: boolean | null;
+  requestId?: string | null;
 }): Promise<VideoSegment[]> {
+  // Presenter-first: unless a caller opts out, every video is produced by a
+  // presenter avatar, so scriptless prompts and photo animations both work.
+  const { presenterForced } = await import("@/lib/video-provider.server").then((m) =>
+    m.getVideoProviderConfig(),
+  );
+  if (input.presenter === true || (input.presenter !== false && presenterForced)) {
+    try {
+      return await startPresenterSegments({
+        prompt: input.prompt,
+        seconds: input.seconds,
+        resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
+        reference: input.reference,
+        ...(input.requestId ? { requestId: input.requestId } : {}),
+      });
+    } catch (error) {
+      if (input.presenter === true) throw error;
+      console.error("[studio] presenter engine unavailable — using the scene engine", error);
+    }
+  }
   if (input.model.provider === "kyma") {
     const kyma = await import("@/lib/kyma.server");
     // A model can be configured against an engine whose credentials are not
