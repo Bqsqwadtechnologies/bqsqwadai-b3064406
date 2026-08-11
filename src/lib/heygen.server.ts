@@ -529,6 +529,53 @@ export async function downloadHeygenVideo(url: string): Promise<Uint8Array> {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Completion callbacks                                                       */
+/* -------------------------------------------------------------------------- */
+
+function callbackBase(): string {
+  const base = (process.env["PUBLIC_SITE_URL"] ?? "https://bqsqwadai.com").trim();
+  return base.replace(/\/+$/, "");
+}
+
+async function callbackSignature(uid: string, jobId: string): Promise<string | null> {
+  const secret = (process.env["HEYGEN_CALLBACK_SECRET"] ?? "").trim();
+  if (secret.length < 16) return null;
+  const { createHmac } = await import("crypto");
+  return createHmac("sha256", secret).update(`${uid}:${jobId}`).digest("hex");
+}
+
+/**
+ * Public URL the provider calls when a render finishes. It carries only the job
+ * coordinates plus an HMAC, so a caller who has not seen our secret can never
+ * settle somebody else's job.
+ */
+export async function heygenCallbackUrl(uid: string, jobId: string): Promise<string | null> {
+  const sig = await callbackSignature(uid, jobId);
+  if (!sig) return null;
+  const url = new URL(`${callbackBase()}/api/public/heygen-webhook`);
+  url.searchParams.set("uid", uid);
+  url.searchParams.set("job", jobId);
+  url.searchParams.set("sig", sig);
+  return url.toString();
+}
+
+/** Timing-safe check of a callback signature. */
+export async function verifyHeygenCallback(
+  uid: string,
+  jobId: string,
+  sig: string,
+): Promise<boolean> {
+  const expected = await callbackSignature(uid, jobId);
+  if (!expected || expected.length !== sig.length) return false;
+  const { timingSafeEqual } = await import("crypto");
+  try {
+    return timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
+  } catch {
+    return false;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Presenter-first generation (works with no script, and from a photo)        */
 /* -------------------------------------------------------------------------- */
 
