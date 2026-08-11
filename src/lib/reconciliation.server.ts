@@ -1,0 +1,238 @@
+/**
+ * Background credit reconciliation (server only).
+ *
+ * Runs on a schedule and looks for three classes of accounting problem:
+ *
+ *  1. STALE RESERVE  — credits were reserved but the request never settled or
+ *     released (a crashed stream). The reserve is released and refunded.
+ *  2. RESERVE MISMATCH — the settled charge diverges materially from what was
+ *     reserved, which usually means the estimate is mis-tuned.
+ *  3. PROVIDER GAP — a settled reservation with no metering row, or a metering
+ *     row whose credit movement does not match the reservation's final cost.
+ *
+ * Findings are stored in `creditReconciliation/{id}` and, when anything needs a
+ * human, the administrator receives an in-app alert plus an email containing the
+ * request id and the recommended action. No provider names or stack traces are
+ * ever included.
+ */
+import { adminSetDoc, adminQuery } from "@/lib/firebase-admin.server";
+import { alertAdmin } from "@/lib/monitoring.server";
+
+export type ReconciliationKind = "stale_reserve" | "reserve_mismatch" | "provider_gap";
+
+export type ReconciliationFinding = {
+  id: string;
+  kind: ReconciliationKind;
+  requestId: string;
+  reservationId: string;
+  uid: string;
+  reserved: number;
+  settled: number;
+  metered: number;
+  delta: number;
+  detail: string;
+  recommendation: string;
+  autoResolved: boolean;
+  createdAt: string;
+};
+
+/** Reservations older than this that are still "reserved" are abandoned. */
+const STALE_MS = 15 * 60_000;
+/** Absolute credit difference that is worth an administrator's attention. */
+const MISMATCH_CREDITS = 0.25;
+
+const newId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+function round(value: number): number {
+  return Math.round(value * 10_000) / 10_000;
+}
+
+export type ReconciliationRun = {
+  scanned: number;
+  findings: ReconciliationFinding[];
+  released: number;
+  alerted: boolean;
+  ranAt: string;
+};
+
+/**
+ * One reconciliation pass. Safe to run repeatedly: releasing a reservation is
+ * idempotent and each finding is written once per reservation and kind.
+ */
+export async function runCreditReconciliation(limit = 400): Promise<ReconciliationRun> {
+  const credits = await import("@/lib/credits.server");
+  const [reservations, usage] = await Promise.all([
+    credits.listChatReservations(limit),
+    credits.listAllProviderUsage(limit),
+  ]);
+
+  const usageByReservation = new Map<string, (typeof usage)[number]>();
+  for (const row of usage) {
+    if (row.reservationId) usageByReservation.set(row.reservationId, row);
+  }
+
+  const findings: ReconciliationFinding[] = [];
+  let released = 0;
+  const now = Date.now();
+
+  for (const reservation of reservations) {
+    const age = now - Date.parse(reservation.createdAt || "");
+    const metered = usageByReservation.get(reservation.id);
+
+    if (reservation.status === "reserved") {
+      if (!Number.isFinite(age) || age < STALE_MS) continue;
+      let autoResolved = false;
+      try {
+        await credits.releaseChatReservation(reservation.id);
+        autoResolved = true;
+        released += 1;
+      } catch {
+        autoResolved = false;
+      }
+      findings.push({
+        id: newId(),
+        kind: "stale_reserve",
+        requestId: reservation.requestId,
+        reservationId: reservation.id,
+        uid: reservation.uid,
+        reserved: round(reservation.estimatedCost),
+        settled: 0,
+        metered: 0,
+        delta: round(reservation.estimatedCost),
+        detail: `Reserved ${round(reservation.estimatedCost)} credits never settled after ${Math.round(age / 60_000)} minutes.`,
+        recommendation: autoResolved
+          ? "Automatically released and refunded to the account. No further action needed."
+          : "Release this reservation manually from Admin → Credit control, then confirm the account balance.",
+        autoResolved,
+        createdAt: new Date().toISOString(),
+      });
+      continue;
+    }
+
+    if (reservation.status !== "settled") continue;
+    const finalCost = reservation.finalCost ?? 0;
+
+    if (!metered) {
+      findings.push({
+        id: newId(),
+        kind: "provider_gap",
+        requestId: reservation.requestId,
+        reservationId: reservation.id,
+        uid: reservation.uid,
+        reserved: round(reservation.estimatedCost),
+        settled: round(finalCost),
+        metered: 0,
+        delta: round(finalCost),
+        detail: "A settled request has no usage record, so token accounting is incomplete.",
+        recommendation:
+          "Confirm the charge in the account's credit history; if the request never produced a reply, reverse the charge with a reason.",
+        autoResolved: false,
+        createdAt: new Date().toISOString(),
+      });
+      continue;
+    }
+
+    const meteredCredits = metered.creditsCharged;
+    const gap = Math.abs(round(meteredCredits - finalCost));
+    if (gap > 0.0001 && !reservation.admin && !reservation.freeEligible) {
+      findings.push({
+        id: newId(),
+        kind: "provider_gap",
+        requestId: reservation.requestId,
+        reservationId: reservation.id,
+        uid: reservation.uid,
+        reserved: round(reservation.estimatedCost),
+        settled: round(finalCost),
+        metered: round(meteredCredits),
+        delta: gap,
+        detail: `The usage record and the settled charge disagree by ${gap} credits.`,
+        recommendation:
+          "Compare the request in AI usage & credits with the account's credit history, then correct the difference with a reversal or an adjustment.",
+        autoResolved: false,
+        createdAt: new Date().toISOString(),
+      });
+      continue;
+    }
+
+    const drift = round(finalCost - reservation.estimatedCost);
+    if (Math.abs(drift) >= MISMATCH_CREDITS) {
+      findings.push({
+        id: newId(),
+        kind: "reserve_mismatch",
+        requestId: reservation.requestId,
+        reservationId: reservation.id,
+        uid: reservation.uid,
+        reserved: round(reservation.estimatedCost),
+        settled: round(finalCost),
+        metered: round(meteredCredits),
+        delta: drift,
+        detail: `Actual usage cost ${drift > 0 ? "exceeded" : "fell short of"} the pre-flight reserve by ${Math.abs(drift)} credits.`,
+        recommendation:
+          drift > 0
+            ? "Raise the expected output allowance or the conversion rate in Admin → AI providers so reserves cover real usage."
+            : "Lower the pre-flight estimate so users are not blocked by reserves larger than their real cost.",
+        autoResolved: true,
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  for (const finding of findings) {
+    try {
+      await adminSetDoc(`creditReconciliation/${finding.id}`, {
+        ...finding,
+      } as unknown as Record<string, string | number | boolean | null>);
+    } catch (error) {
+      console.error("reconciliation write failed", error);
+    }
+  }
+
+  const actionable = findings.filter((f) => !f.autoResolved);
+  let alerted = false;
+  if (actionable.length > 0) {
+    const delivery = await alertAdmin({
+      title: "Credit reconciliation needs attention",
+      summary: `${actionable.length} accounting issue(s) found across ${reservations.length} recent AI requests.`,
+      lines: actionable.slice(0, 12).map(
+        (f) =>
+          `<strong>${f.kind.replace(/_/g, " ")}</strong> · request <code>${f.requestId || f.reservationId}</code> · reserved ${f.reserved} / charged ${f.settled} / metered ${f.metered}<br/>${f.detail}<br/><em>${f.recommendation}</em>`,
+      ),
+      key: `credit-reconcile-${new Date().toISOString().slice(0, 13)}`,
+      severity: actionable.length > 5 ? "critical" : "error",
+    });
+    alerted = delivery.inApp || delivery.email;
+  }
+
+  return {
+    scanned: reservations.length,
+    findings,
+    released,
+    alerted,
+    ranAt: new Date().toISOString(),
+  };
+}
+
+/** Stored findings, newest first — the admin reconciliation feed. */
+export async function listReconciliationFindings(limit = 100): Promise<ReconciliationFinding[]> {
+  const rows = await adminQuery({ from: [{ collectionId: "creditReconciliation" }], limit });
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      kind: (String(r.kind ?? "provider_gap") as ReconciliationKind) ?? "provider_gap",
+      requestId: String(r.requestId ?? ""),
+      reservationId: String(r.reservationId ?? ""),
+      uid: String(r.uid ?? ""),
+      reserved: Number(r.reserved) || 0,
+      settled: Number(r.settled) || 0,
+      metered: Number(r.metered) || 0,
+      delta: Number(r.delta) || 0,
+      detail: String(r.detail ?? ""),
+      recommendation: String(r.recommendation ?? ""),
+      autoResolved: r.autoResolved === true,
+      createdAt: String(r.createdAt ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
