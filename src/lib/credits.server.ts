@@ -1338,6 +1338,14 @@ export async function releaseChatReservation(reservationId: string): Promise<Cre
     releasedAt: new Date().toISOString(),
   });
 
+  if (reservation.freeEligible && reservation.freeConsumed > 0) {
+    const freeUsage = await getDailyChatUsage(reservation.uid);
+    await adminSetDoc(`dailyUsage/${reservation.uid}_${freeUsage.date}`, {
+      dailyFreeChatRequests: Math.max(0, freeUsage.used - 1),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
   if (reservation.estimatedCost > 0) {
     return refundCredits({
       uid: reservation.uid,
