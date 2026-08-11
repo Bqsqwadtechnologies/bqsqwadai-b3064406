@@ -294,7 +294,12 @@ function mvhd(durationMs: number, nextTrackId: number): Uint8Array {
   return box("mvhd", body);
 }
 
-function sampleTables(samples: Sample[], isVideo: boolean, use64: boolean): Uint8Array {
+function sampleTables(
+  stsd: Uint8Array,
+  samples: Sample[],
+  isVideo: boolean,
+  use64: boolean,
+): Uint8Array {
   // stts: run-length encode durations
   const runs: Array<[number, number]> = [];
   for (const s of samples) {
@@ -316,7 +321,7 @@ function sampleTables(samples: Sample[], isVideo: boolean, use64: boolean): Uint
     ? box("co64", nums([0, offsets.length]), nums64(offsets))
     : box("stco", nums([0, offsets.length]), nums(offsets));
 
-  const parts: Uint8Array[] = [stts];
+  const parts: Uint8Array[] = [stsd, stts];
   if (samples.some((s) => s.cts !== 0)) {
     const ctsRuns: Array<[number, number]> = [];
     for (const s of samples) {
@@ -472,7 +477,7 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
       const minf = box(
         "minf",
         ...t.source.minfChildren,
-        sampleTables(samples, t.source.kind === "vide", use64),
+        sampleTables(t.source.stsd, samples, t.source.kind === "vide", use64),
       );
       const mdia = box(
         "mdia",
