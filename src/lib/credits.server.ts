@@ -130,6 +130,16 @@ type UserDoc = Record<string, unknown>;
 /** Unlimited allowance so the administrator can test every paid feature. */
 export const ADMIN_CREDITS = 999_999_999;
 
+/**
+ * Credits are fractional. Everything that moves credits rounds to 4 decimal
+ * places so a request can honestly cost 0.004 credits instead of being forced
+ * up to a whole one.
+ */
+export function roundCredits(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 10_000) / 10_000;
+}
+
 /** Universal, one-time welcome grant — spendable across every feature. */
 export const SIGNUP_BONUS_CREDITS = 20;
 
@@ -495,7 +505,9 @@ export async function spendCredits(input: {
   type?: Extract<LedgerType, "spend" | "usage">;
   metadata?: Record<string, unknown>;
 }): Promise<CreditBalance> {
-  const cost = Math.max(0, Math.round(input.credits));
+  // Fractional charges are supported: usage-metered AI requests can cost
+  // 0.004 credits just as easily as 2.35.
+  const cost = Math.max(0, roundCredits(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   if (profile.suspended === true) throw new Error("Your account is suspended.");
@@ -588,7 +600,7 @@ export async function grantCredits(input: {
   /** Pre-chosen ledger id so the caller can reference the new entry. */
   ledgerId?: string;
 }): Promise<CreditBalance> {
-  const amount = Math.max(0, Math.round(input.credits));
+  const amount = Math.max(0, roundCredits(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   const balance = readBalance(profile);
@@ -641,7 +653,7 @@ export async function refundCredits(input: {
   reference?: string;
   note?: string;
 }): Promise<CreditBalance | null> {
-  const amount = Math.max(0, Math.round(input.credits));
+  const amount = Math.max(0, roundCredits(input.credits));
   if (amount === 0) return null;
   return grantCredits({
     uid: input.uid,
@@ -666,7 +678,7 @@ export async function removeCredits(input: {
   relatedTransactionId?: string;
   ledgerId?: string;
 }): Promise<CreditBalance> {
-  const amount = Math.max(0, Math.round(input.credits));
+  const amount = Math.max(0, roundCredits(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   const balance = readBalance(profile);
@@ -1386,25 +1398,39 @@ export async function settleChatReservation(
     return getBalance(reservation.uid);
   }
 
-  const finalCost = Math.max(0, Math.round(actualCost));
+  // Real usage wins: when the provider reported tokens, the charge is computed
+  // from them using the admin-configured metering rates. The estimate is only a
+  // fallback for providers that report nothing.
+  const { creditsForUsage, getAiModelConfig } = await import("@/lib/ai-models.server");
+  const hasUsage = (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0;
+  let finalCost = Math.max(0, roundCredits(actualCost));
+  if (hasUsage) {
+    const config = await getAiModelConfig();
+    finalCost = roundCredits(
+      creditsForUsage(
+        { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+        config.metering,
+      ),
+    );
+  }
   let balance: CreditBalance = await getBalance(reservation.uid);
 
   if (reservation.estimatedCost > 0 || !reservation.freeEligible) {
-    const diff = finalCost - reservation.estimatedCost;
+      const diff = roundCredits(finalCost - reservation.estimatedCost);
     if (diff > 0) {
       balance = await spendCredits({
         uid: reservation.uid,
         feature: "chat",
         credits: diff,
         type: "usage",
-        note: `Additional ${diff} credits for chat request`,
+          note: `Additional ${diff} credits for chat request (actual usage)`,
         reason: "Chat request actual cost adjustment",
         metadata: { reservationId, requestId: usage.requestId ?? reservation.requestId },
       });
     } else if (diff < 0 && reservation.estimatedCost > 0) {
       const refund = await refundCredits({
         uid: reservation.uid,
-        credits: Math.abs(diff),
+          credits: roundCredits(Math.abs(diff)),
         feature: "chat-reserve",
         reference: reservation.requestId,
         note: "Refunded over-reserved credits for chat request.",
@@ -1430,6 +1456,7 @@ export async function settleChatReservation(
     provider: usage.provider ?? "unknown",
     estimatedApiCostUsd: usage.estimatedApiCostUsd ?? 0,
     creditsCharged: reservation.freeEligible ? 0 : finalCost,
+    ...(hasUsage ? {} : {}),
   });
 
   return balance;
@@ -1460,10 +1487,11 @@ export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" 
       feature: input.feature,
       inputTokens: Math.max(0, Math.round(input.inputTokens)),
       outputTokens: Math.max(0, Math.round(input.outputTokens)),
+      totalTokens: Math.max(0, Math.round(input.inputTokens + input.outputTokens)),
       model: input.model,
       provider: input.provider,
       estimatedApiCostUsd: input.estimatedApiCostUsd,
-      creditsCharged: Math.max(0, Math.round(input.creditsCharged)),
+      creditsCharged: Math.max(0, roundCredits(input.creditsCharged)),
       createdAt: new Date().toISOString(),
     });
   } catch (error) {

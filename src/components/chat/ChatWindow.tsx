@@ -971,7 +971,17 @@ export function ChatWindow() {
               </>
             )}
           </span>
-          <span className="text-xs text-muted-foreground">Balance: {total ?? "—"} credits</span>
+          <span className="text-xs text-muted-foreground">
+            AI Credits:{" "}
+            <span className="text-silver font-medium">
+              {total === null
+                ? "—"
+                : total.toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+            </span>
+          </span>
         </div>
             </PromptInputFooter>
           </PromptInput>

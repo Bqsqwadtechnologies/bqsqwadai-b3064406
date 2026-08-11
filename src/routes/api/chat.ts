@@ -156,7 +156,13 @@ export const Route = createFileRoute("/api/chat")({
         // Provider router: an ordered chain of healthy providers. A provider in
         // a cooldown (quota exhausted / auth error / repeated failures) is
         // skipped and re-enters rotation automatically when it expires.
-        const providerChain = resolveChatProviders();
+        // Warm the admin-managed model configuration, then build the chain. A
+        // deep/research request is allowed to use the stronger configured model;
+        // ordinary conversations stay on the cost-efficient default.
+        const { primeChatModels } = await import("@/lib/ai-gateway.server");
+        await primeChatModels();
+        const complexRequest = deep === true;
+        const providerChain = resolveChatProviders({ complex: complexRequest });
         if (providerChain.length === 0) {
           return new Response("AI services are temporarily unavailable. Please try again shortly.", {
             status: 503,

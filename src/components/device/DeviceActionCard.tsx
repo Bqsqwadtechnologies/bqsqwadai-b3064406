@@ -172,6 +172,36 @@ export function DeviceActionCard({
             </p>
           )}
 
+          {result.contactChoices && result.contactChoices.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {result.contactChoices.map((choice) => (
+                <Button
+                  key={`${choice.name}-${choice.number}`}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setResult(null);
+                    void (async () => {
+                      setRunning(true);
+                      try {
+                        const outcome = await executeIntent(
+                          { type: "CALL_NUMBER", number: choice.number },
+                          device,
+                        );
+                        setResult(outcome);
+                        onResult?.(outcome);
+                      } finally {
+                        setRunning(false);
+                      }
+                    })();
+                  }}
+                >
+                  <Phone className="mr-1 size-3" /> {choice.name}
+                </Button>
+              ))}
+            </div>
+          )}
+
           {result.places && result.places.length > 0 && (
             <ol className="space-y-2">
               {result.places.map((place) => (

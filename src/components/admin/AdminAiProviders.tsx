@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Loader2, RefreshCw } from "lucide-react";
+import { Activity, Loader2, RefreshCw, Save } from "lucide-react";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { getAiProviderHealth } from "@/lib/admin-extra.functions";
+import {
+  getAiModelSettings,
+  getAiProviderHealth,
+  listOpenAiModels,
+  saveAiModelSettings,
+} from "@/lib/admin-extra.functions";
 
 type Data = Awaited<ReturnType<typeof getAiProviderHealth>>;
+type ModelSettings = Awaited<ReturnType<typeof getAiModelSettings>>;
 
 const LABELS: Record<string, string> = {
   "lovable-gateway": "Primary AI network",
@@ -111,6 +119,167 @@ export function AdminAiProviders() {
           </div>
         ))}
       </div>
+      <AiModelSettings />
     </Section>
+  );
+}
+
+/**
+ * Model + credit-metering control. Admin-only: model ids and metering rates are
+ * never exposed to normal users, and API keys are never read or shown here.
+ */
+function AiModelSettings() {
+  const [config, setConfig] = useState<ModelSettings | null>(null);
+  const [available, setAvailable] = useState<string[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      const idToken = await current.getIdToken();
+      const [settings, models] = await Promise.all([
+        getAiModelSettings({ data: { idToken } }),
+        listOpenAiModels({ data: { idToken } }),
+      ]);
+      setConfig(settings);
+      setAvailable(models.available);
+      setStatus(models.error ?? null);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not load model settings.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const save = async () => {
+    if (!config) return;
+    setBusy(true);
+    try {
+      const current = getFirebaseAuth().currentUser;
+      if (!current) throw new Error("Please sign in again.");
+      const saved = await saveAiModelSettings({
+        data: {
+          idToken: await current.getIdToken(),
+          geminiChatModel: config.geminiChatModel,
+          gatewayChatModel: config.gatewayChatModel,
+          openaiDefaultModel: config.openaiDefaultModel,
+          openaiStrongModel: config.openaiStrongModel,
+          metering: config.metering,
+        },
+      });
+      setConfig(saved);
+      setStatus("Saved.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!config) {
+    return (
+      <p className="mt-8 text-sm text-muted-foreground">
+        {busy ? "Loading model configuration…" : (status ?? "Model configuration unavailable.")}
+      </p>
+    );
+  }
+
+  const field = (
+    label: string,
+    key: "geminiChatModel" | "gatewayChatModel" | "openaiDefaultModel" | "openaiStrongModel",
+    hint: string,
+  ) => (
+    <div className="space-y-1">
+      <Label htmlFor={key}>{label}</Label>
+      <Input
+        id={key}
+        value={config[key]}
+        onChange={(event) => setConfig({ ...config, [key]: event.target.value })}
+      />
+      <p className="text-xs text-muted-foreground">{hint}</p>
+    </div>
+  );
+
+  const meterField = (label: string, key: keyof ModelSettings["metering"], step: string) => (
+    <div className="space-y-1">
+      <Label htmlFor={String(key)}>{label}</Label>
+      <Input
+        id={String(key)}
+        type="number"
+        step={step}
+        value={config.metering[key]}
+        onChange={(event) =>
+          setConfig({
+            ...config,
+            metering: { ...config.metering, [key]: Number(event.target.value) || 0 },
+          })
+        }
+      />
+    </div>
+  );
+
+  return (
+    <div className="mt-8 space-y-6 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+      <div>
+        <h3 className="font-medium">Model routing</h3>
+        <p className="text-xs text-muted-foreground">
+          Gemini stays the primary chat provider; OpenAI is the fallback. Normal chat uses the
+          cost-efficient default model, and deep/complex requests may use the stronger model.
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {field("Primary Gemini model", "geminiChatModel", "Direct Gemini API model id.")}
+        {field("Gateway model", "gatewayChatModel", "Model id used through the AI network.")}
+        {field(
+          "OpenAI default (cheapest suitable)",
+          "openaiDefaultModel",
+          "Used for normal conversations when OpenAI takes traffic.",
+        )}
+        {field(
+          "OpenAI stronger model",
+          "openaiStrongModel",
+          "Only used when a request genuinely needs more reasoning.",
+        )}
+      </div>
+      <div>
+        <h3 className="font-medium">Credit metering</h3>
+        <p className="text-xs text-muted-foreground">
+          Credits are charged from the provider&apos;s real token usage. Fractional charges are
+          allowed, so a short reply can cost 0.004 credits.
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {meterField("Credits / input token", "creditsPerInputToken", "0.00001")}
+        {meterField("Credits / output token", "creditsPerOutputToken", "0.00001")}
+        {meterField("Minimum credits", "minimumCredits", "0.001")}
+        {meterField("Fallback (no usage reported)", "fallbackCredits", "0.001")}
+        {meterField("Decimal precision", "precision", "1")}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" onClick={() => void save()} disabled={busy}>
+          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          Save configuration
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => void load()} disabled={busy}>
+          Reload
+        </Button>
+        {status ? <span className="text-xs text-muted-foreground">{status}</span> : null}
+      </div>
+      {available.length > 0 ? (
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer">
+            Verified model ids available to this API project ({available.length})
+          </summary>
+          <p className="mt-2 break-words">{available.join(", ")}</p>
+        </details>
+      ) : null}
+    </div>
   );
 }

@@ -126,6 +126,67 @@ export async function canUse(
   return resolved.features.includes(feature);
 }
 
+/* ---------------------------- Main AI Pro gate ---------------------------- */
+
+/**
+ * MAIN_AI_PRO — the central entitlement premium AI experiences depend on.
+ * Administrators always hold it (every advanced capability stays free for
+ * testing), and any active paid general/companion/business/learning plan grants
+ * it. Existing product rules are untouched: this only answers the question
+ * "may this premium experience be activated?".
+ */
+export type MainAiProAccess = {
+  granted: boolean;
+  isAdmin: boolean;
+  message?: string;
+  upgradePath?: string;
+  actionLabel?: string;
+};
+
+export async function checkMainAiPro(user: {
+  uid: string;
+  email: string | null;
+  isAdmin?: boolean;
+}): Promise<MainAiProAccess> {
+  const resolved = await resolveEntitlements(user);
+  if (resolved.isAdmin) return { granted: true, isAdmin: true };
+  const paid =
+    Boolean(resolved.business) ||
+    (resolved.learning !== null && resolved.learning !== "explorer") ||
+    (resolved.companion !== null && resolved.companion !== "free");
+  if (paid) return { granted: true, isAdmin: false };
+  return { granted: false, isAdmin: false, ...MAIN_AI_PRO_DENIAL };
+}
+
+const MAIN_AI_PRO_DENIAL = {
+  message: "Main AI Pro is required before this premium AI experience can be activated.",
+  upgradePath: "/subscribe",
+  actionLabel: "Subscribe to Main AI Pro",
+};
+
+/**
+ * Companion / Voice AI / Live AI share one gate: Main AI Pro first, then the
+ * product's own entitlement. Nothing paid is ever silently activated.
+ */
+export async function checkPremiumExperience(
+  user: { uid: string; email: string | null; isAdmin?: boolean },
+  feature: FeatureId,
+  productLabel: string,
+): Promise<MainAiProAccess> {
+  const pro = await checkMainAiPro(user);
+  if (!pro.granted) return pro;
+  if (pro.isAdmin) return { granted: true, isAdmin: true };
+  const allowed = await canUse(user, feature);
+  if (allowed) return { granted: true, isAdmin: false };
+  return {
+    granted: false,
+    isAdmin: false,
+    message: `${productLabel} requires a ${productLabel} subscription.`,
+    upgradePath: "/subscribe",
+    actionLabel: `Subscribe to ${productLabel}`,
+  };
+}
+
 /**
  * Hard gate. Throws `EntitlementError` (with the plan name the UI shows in the
  * upgrade prompt) and writes an audit entry when access is refused.
