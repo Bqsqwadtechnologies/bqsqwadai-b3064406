@@ -591,21 +591,35 @@ export async function runVideoEditStart(input: {
   }
   const instruction = videoEditInstruction(input.operation, input.detail);
   const reference = input.backgroundFrame ?? input.frame;
-  const segments = await startVeoJob({
-    prompt: instruction,
-    resolution: veoResolution(input.quality),
-    seconds: input.seconds,
-    reference,
-    uid,
-    quality: input.quality,
-  });
   const jobId = newId();
+  // Reserve before calling the engine, and refund in full if it cannot start,
+  // so an edit can never render unbilled or bill without rendering.
   await spendCredits({
     uid,
     feature: `video-edit-${input.quality}`,
     credits,
     note: `Video edit: ${input.operation}`,
   });
+  let segments;
+  try {
+    segments = await startVeoJob({
+      prompt: instruction,
+      resolution: veoResolution(input.quality),
+      seconds: input.seconds,
+      reference,
+      uid,
+      quality: input.quality,
+    });
+  } catch (error) {
+    await refundCredits({
+      uid,
+      credits,
+      feature: `video-edit-${input.quality}`,
+      reference: jobId,
+      note: "Video edit could not start",
+    }).catch(() => {});
+    throw error;
+  }
   await saveVideoJob(uid, {
     id: jobId,
     operation: segments[0]!.operation,
