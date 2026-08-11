@@ -68,7 +68,6 @@ export const DEFAULT_METERING: CreditMetering = {
     luna: 1,
     terra: 3,
     sol: 8,
-    "gpt-5.6": 1,
     gemini: 0.8,
   },
   minimumBalance: 0,
