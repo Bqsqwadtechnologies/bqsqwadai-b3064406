@@ -196,6 +196,15 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // Install the native Android bridge when running inside the Capacitor shell.
+  // In a browser or installed PWA this is a no-op and every surface keeps using
+  // its web fallbacks.
+  useEffect(() => {
+    void import("@/lib/device/native").then(({ installNativeBridge }) => {
+      installNativeBridge();
+    });
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
