@@ -34,7 +34,6 @@ import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CameraRouteImport } from './routes/camera'
 import { Route as BusinessRouteImport } from './routes/business'
-import { Route as AiVideoGeneratorRouteImport } from './routes/ai-video-generator'
 import { Route as AiAssistantRouteImport } from './routes/ai-assistant'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
@@ -176,11 +175,6 @@ const BusinessRoute = BusinessRouteImport.update({
   path: '/business',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AiVideoGeneratorRoute = AiVideoGeneratorRouteImport.update({
-  id: '/ai-video-generator',
-  path: '/ai-video-generator',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AiAssistantRoute = AiAssistantRouteImport.update({
   id: '/ai-assistant',
   path: '/ai-assistant',
@@ -263,7 +257,6 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
-  '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
@@ -306,7 +299,6 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
-  '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
@@ -350,7 +342,6 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
-  '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
@@ -395,7 +386,6 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/ai-assistant'
-    | '/ai-video-generator'
     | '/business'
     | '/camera'
     | '/chat'
@@ -438,7 +428,6 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/ai-assistant'
-    | '/ai-video-generator'
     | '/business'
     | '/camera'
     | '/chat'
@@ -481,7 +470,6 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/ai-assistant'
-    | '/ai-video-generator'
     | '/business'
     | '/camera'
     | '/chat'
@@ -525,7 +513,6 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   AiAssistantRoute: typeof AiAssistantRoute
-  AiVideoGeneratorRoute: typeof AiVideoGeneratorRoute
   BusinessRoute: typeof BusinessRoute
   CameraRoute: typeof CameraRoute
   ChatRoute: typeof ChatRoute
@@ -741,13 +728,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BusinessRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ai-video-generator': {
-      id: '/ai-video-generator'
-      path: '/ai-video-generator'
-      fullPath: '/ai-video-generator'
-      preLoaderRoute: typeof AiVideoGeneratorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/ai-assistant': {
       id: '/ai-assistant'
       path: '/ai-assistant'
@@ -861,7 +841,6 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   AiAssistantRoute: AiAssistantRoute,
-  AiVideoGeneratorRoute: AiVideoGeneratorRoute,
   BusinessRoute: BusinessRoute,
   CameraRoute: CameraRoute,
   ChatRoute: ChatRoute,
