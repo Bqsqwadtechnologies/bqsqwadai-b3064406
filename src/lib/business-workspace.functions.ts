@@ -636,12 +636,12 @@ export const analyseDocument = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { user, access, workspace, ip } = await ctx(data.idToken, "/business/documents");
     await workspace.requireFeature(user, access, "documents", "/business/documents", ip);
-    const { generateText } = await import("ai");
-    const { resolveChatModel } = await import("./ai-gateway.server");
-    const resolved = resolveChatModel();
-    if (!resolved) throw new Error("AI is not configured.");
-    const { text } = await generateText({
-      model: resolved.model,
+    const { runAssistant } = await import("./assistant.server");
+    const { text } = await runAssistant({
+      feature: "business-document-analysis",
+      uid: user.uid,
+      hasFile: true,
+      routingText: data.question ?? data.name,
       system:
         "You are a business document analyst. Produce: 1) a 3-line executive summary, 2) key figures and dates, 3) obligations or risks, 4) recommended next actions. Be specific and cite exact wording where relevant.",
       prompt: `Document: ${data.name}\n${data.question ? `Question: ${data.question}\n` : ""}\n---\n${data.text.slice(0, 120_000)}`,

@@ -86,7 +86,12 @@ function toSubjectNode(row: Record<string, unknown>): SubjectNode | null {
   const name = String(row.name ?? "").trim();
   if (!id || !name) return null;
   const list = (value: unknown): string[] =>
-    Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean).slice(0, 24) : [];
+    Array.isArray(value)
+      ? value
+          .map((v) => String(v))
+          .filter(Boolean)
+          .slice(0, 24)
+      : [];
   const tier = Number(row.importance_tier ?? 3);
   const levels = list(row.education_level).filter((l): l is EducationLevel =>
     (EDUCATION_LEVELS as readonly string[]).includes(l),
@@ -101,7 +106,7 @@ function toSubjectNode(row: Record<string, unknown>): SubjectNode | null {
     categoryName: String(row.categoryName ?? row.category ?? "Practical"),
     field: String(row.field ?? "General"),
     fieldId: String(row.fieldId ?? slugify(String(row.field ?? "general"))),
-    importance_tier: ((tier >= 1 && tier <= 5 ? tier : 3) as ImportanceTier),
+    importance_tier: (tier >= 1 && tier <= 5 ? tier : 3) as ImportanceTier,
     difficulty: ((DIFFICULTIES as readonly string[]).includes(difficulty)
       ? difficulty
       : "beginner") as Difficulty,
@@ -203,9 +208,7 @@ export async function exploreSubjects(query: ExploreQuery): Promise<ExploreResul
   });
   if (query.career) {
     const needle = query.career.toLowerCase();
-    matched = matched.filter((s) =>
-      s.career_paths.some((c) => c.toLowerCase().includes(needle)),
-    );
+    matched = matched.filter((s) => s.career_paths.some((c) => c.toLowerCase().includes(needle)));
   }
 
   const domainCounts = new Map<string, { name: string; count: number }>();
@@ -391,10 +394,7 @@ export async function generateLearningPath(input: {
   if (!subject) throw new Error("That subject isn't in the catalogue.");
 
   const foundations = (await prerequisiteChain(input.subjectId, 2)).map((s) => s.name);
-  const { generateText } = await import("ai");
-  const { resolveChatModel } = await import("@/lib/ai-gateway.server");
-  const resolved = resolveChatModel();
-  if (!resolved) throw new Error("The AI tutor is not available right now.");
+  const { runAssistant } = await import("@/lib/assistant.server");
 
   const prompt = [
     "You are a curriculum planner for BQ Sqwad Learning.",
@@ -413,7 +413,11 @@ export async function generateLearningPath(input: {
     .filter(Boolean)
     .join("\n");
 
-  const { text } = await generateText({ model: resolved.model, prompt });
+  const { text } = await runAssistant({
+    feature: `learning-path:${input.subjectId}`,
+    system: `You are the BQ Sqwad Learning planner for the subject "${subject.name}".`,
+    prompt,
+  });
   let parsed;
   try {
     parsed = parsePathJson(text);
@@ -542,9 +546,7 @@ export async function adminSubjectOverview() {
   return {
     seed,
     customCount: custom.length,
-    custom: custom
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .slice(0, 300),
+    custom: custom.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300),
     byDomain: [...byDomain.entries()].map(([id, count]) => ({ id, count })),
   };
 }
