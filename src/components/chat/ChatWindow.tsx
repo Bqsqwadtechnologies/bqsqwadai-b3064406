@@ -64,6 +64,7 @@ import { type RequestRoute } from "@/lib/request-routing";
 import { orchestrate } from "@/lib/orchestrator";
 import { formatAiAge, getAiBirthday } from "@/lib/ai-birthday";
 import { useAuth } from "@/lib/auth-context";
+import { useCredits } from "@/lib/credits-context";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   deleteMyChat,
@@ -154,6 +155,7 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow() {
   const { profile } = useAuth();
+  const { total, dailyChat, refresh: refreshCredits, ensureFreeChat } = useCredits();
   const navigate = useNavigate();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState(() => newChatId());
@@ -212,12 +214,15 @@ export function ChatWindow() {
     [aiAge, chatId, profile?.fullName],
   );
 
-  const { messages, sendMessage, setMessages, status, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, stop, error } = useChat({
     id: chatId,
     messages: initialMessages,
     transport,
     onError: (error) => toast.error(error.message || "Something went wrong. Please try again."),
-    onFinish: () => void refreshChats(),
+    onFinish: () => {
+      void refreshCredits();
+      void refreshChats();
+    },
   });
 
   const isBusy = status === "submitted" || status === "streaming";
@@ -261,6 +266,8 @@ export function ChatWindow() {
     (text: string) => {
       const value = text.trim();
       if ((!value && files.length === 0) || isBusy) return;
+      // Free chat guard: prompt upgrade before spending a paid credit.
+      if (!ensureFreeChat()) return;
       // One orchestration decision for every surface: device action, another
       // division, or the model.
       // Recent turns give the classifier context ("Who is Daddy?" → "Call him").
@@ -327,7 +334,7 @@ export function ChatWindow() {
       }
       textareaRef.current?.focus();
     },
-    [files, isBusy, messages, sendMessage, setMessages],
+    [files, isBusy, messages, sendMessage, setMessages, ensureFreeChat],
   );
 
   // Chat dictation is fully manual: record → stop → convert to text → edit →
@@ -944,7 +951,28 @@ export function ChatWindow() {
                   onClick={isBusy ? () => void stop() : undefined}
                   disabled={!input.trim() && files.length === 0 && !isBusy}
                 />
-              </div>
+        </div>
+
+        {/* Free / paid credit indicator */}
+        <div className="mx-auto mt-1.5 flex w-full max-w-none items-center justify-between px-1">
+          <span className="text-xs text-muted-foreground">
+            {dailyChat && dailyChat.limit > 0 && dailyChat.used < dailyChat.limit ? (
+              <>
+                <span className="text-neon font-medium">{dailyChat.limit - dailyChat.used}</span>{" "}
+                free requests left today
+              </>
+            ) : (
+              <>
+                Free requests used today{" "}
+                <span className="text-neon font-medium">
+                  {dailyChat?.used ?? 0}/{dailyChat?.limit ?? 15}
+                </span>
+                . Messages cost credits.
+              </>
+            )}
+          </span>
+          <span className="text-xs text-muted-foreground">Balance: {total ?? "—"} credits</span>
+        </div>
             </PromptInputFooter>
           </PromptInput>
         </div>
