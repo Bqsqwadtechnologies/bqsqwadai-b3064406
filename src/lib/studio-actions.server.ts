@@ -545,12 +545,20 @@ export async function runVideoGenerate(input: {
   }
 
   const jobId = newId();
-  const reference = imageAttachments(input.attachments ?? [])[0];
+  // Every attached image is a scene reference, in the order the user arranged them.
+  const scenes = imageAttachments(input.attachments ?? []);
+  const reference = scenes[0];
 
   // Long prompts: the full text is preserved on the job; the provider gets a
   // compiled, provider-legal instruction instead of a silent truncation.
   const { compileVideoPrompt } = await import("@/lib/video-prompt.server");
   const compiled = await compileVideoPrompt(input.prompt, seconds);
+
+  // Speech, dialogue, music and prompt-fidelity directives: what the user asked
+  // for is stated explicitly to the engine instead of being dropped.
+  const { buildVideoInstruction, wantsAudio } = await import("@/lib/video-audio.server");
+  const built = buildVideoInstruction(compiled.prompt);
+  const audioRequested = wantsAudio(built.intent);
 
   // Reserve first, then call the provider: a provider failure refunds in full,
   // so a render can never happen without a matching charge (or vice versa).
@@ -565,9 +573,10 @@ export async function runVideoGenerate(input: {
   try {
     segments = await startVideoJobForModel({
       model,
-      prompt: compiled.prompt,
+      prompt: built.instruction,
       seconds,
       reference,
+      references: scenes,
       uid,
       quality: input.quality,
       ...(input.presenter === undefined || input.presenter === null
@@ -597,6 +606,7 @@ export async function runVideoGenerate(input: {
     segments,
     promptFull: input.prompt,
     promptProcessed: compiled.processed,
+    wantsAudio: audioRequested,
   });
   return { jobId, credits, notice: compiled.notice };
 }
