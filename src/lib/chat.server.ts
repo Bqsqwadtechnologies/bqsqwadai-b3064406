@@ -5,6 +5,8 @@ import {
   adminSetDoc,
   verifyIdToken,
 } from "@/lib/firebase-admin.server";
+import { ensureSignupBonus } from "@/lib/credits.server";
+
 
 export type ChatSummary = {
   id: string;
