@@ -30,6 +30,7 @@ import {
 } from "@/lib/learning.functions";
 
 type Home = Awaited<ReturnType<typeof getLearningHome>>;
+type Quote = Awaited<ReturnType<typeof quoteLearningUpgrade>>;
 type PremiumTier = NonNullable<Home>["premiumTiers"][number];
 type Capability = NonNullable<Home>["capabilities"][number];
 type Period = "monthly" | "termly" | "yearly";
@@ -68,7 +69,7 @@ function TierCard({
 }) {
   const navigate = useNavigate();
   const [quoting, setQuoting] = useState(false);
-  const [quote, setQuote] = useState<{ amountDue: number; description: string } | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
 
@@ -100,7 +101,7 @@ function TierCard({
 
   const confirmPurchase = async () => {
     const current = getFirebaseAuth().currentUser;
-    if (!current) return;
+    if (!current || !quote) return;
     setPurchasing(true);
     try {
       const idToken = await current.getIdToken();
@@ -111,6 +112,7 @@ function TierCard({
           targetPlanId: currentPlanId as "explorer" | "scholar" | "academy" | "school",
           targetPremiumTierId: tier.id,
           period,
+          quoteId: quote.quoteId,
           idempotencyKey,
         },
       });
@@ -120,7 +122,11 @@ function TierCard({
         void navigate({ to: "/subscribe" });
         return;
       }
-      toast.success(`Upgraded to ${tier.name}.`);
+      if (result.scheduled) {
+        toast.success(`${tier.name} will start at your next billing period — nothing charged now.`);
+      } else {
+        toast.success(`Upgraded to ${tier.name}.`);
+      }
       setConfirmOpen(false);
       setQuote(null);
       await onUpgraded();
@@ -180,15 +186,57 @@ function TierCard({
       <Dialog open={confirmOpen} onOpenChange={(open) => !purchasing && setConfirmOpen(open)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm upgrade to {tier.name}</DialogTitle>
+            <DialogTitle>Review your change to {tier.name}</DialogTitle>
             <DialogDescription>{quote?.description}</DialogDescription>
           </DialogHeader>
-          <p className="font-display text-3xl font-bold">
-            {quote ? `$${quote.amountDue.toFixed(2)} USD` : "—"}
-          </p>
+          {quote && (
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Current plan</dt>
+                <dd className="text-right font-medium">
+                  {quote.currentPlanName} ({quote.currentTierName})
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">New plan</dt>
+                <dd className="text-right font-medium">
+                  {quote.targetPlanName} ({quote.targetTierName})
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">New plan price ({period})</dt>
+                <dd className="text-right font-medium">${quote.targetPlanPrice.toFixed(2)}</dd>
+              </div>
+              {quote.prorated && (
+                <>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">
+                      New plan for your remaining {quote.remainingDays} day(s)
+                    </dt>
+                    <dd className="text-right font-medium">
+                      ${quote.targetProratedPrice.toFixed(2)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Current entitlement credit</dt>
+                    <dd className="text-right font-medium text-neon">
+                      −${quote.creditApplied.toFixed(2)}
+                    </dd>
+                  </div>
+                </>
+              )}
+            </dl>
+          )}
+          <div className="border-t border-border/60 pt-3">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Amount to pay now</p>
+            <p className="font-display text-3xl font-bold">
+              {quote ? `$${quote.amountDue.toFixed(2)} USD` : "—"}
+            </p>
+          </div>
           <p className="text-xs text-muted-foreground">
-            This is the exact amount you will be charged now, computed by our servers. Your plan's
-            server-side entitlement checks apply immediately once this upgrade is confirmed.
+            {quote?.isDowngrade
+              ? "Downgrades are never charged. Your current plan stays active until the end of this billing period."
+              : "This exact amount is calculated and locked by our servers, then converted to your supported payment currency. If it changes before payment, the transaction is stopped."}
           </p>
           <DialogFooter>
             <Button
@@ -206,7 +254,7 @@ function TierCard({
               disabled={purchasing}
             >
               {purchasing && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Confirm &amp; pay
+              {quote && quote.amountDue <= 0 ? "Confirm change" : "Continue to payment"}
             </Button>
           </DialogFooter>
         </DialogContent>
