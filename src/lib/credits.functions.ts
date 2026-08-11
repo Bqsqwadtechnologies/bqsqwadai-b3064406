@@ -410,3 +410,79 @@ export const listMyPurchases = createServerFn({ method: "POST" })
     const { listPurchases } = await import("./credits.server");
     return listPurchases(user.uid, 50);
   });
+
+/* -------------------------------------------------------------------------- */
+/* User-visible receipts                                                       */
+/* -------------------------------------------------------------------------- */
+
+/** BQ engine names. Provider identities are never exposed to users. */
+function engineLabel(model: string): string {
+  const id = (model ?? "").toLowerCase();
+  if (id.includes("sol")) return "BQ Sol (maximum)";
+  if (id.includes("terra")) return "BQ Terra (advanced)";
+  if (id.includes("luna")) return "BQ Luna (standard)";
+  if (!id || id === "unknown") return "BQ Engine";
+  return "BQ Engine";
+}
+
+const FEATURE_LABELS: Record<string, string> = {
+  chat: "AI chat",
+  camera: "Live camera",
+  video: "Video generation",
+  image: "Image generation",
+  music: "Music generation",
+  translate: "Translation",
+  learning: "Learning",
+  studio: "AI Studio",
+};
+
+/**
+ * The user's own usage receipts: credits charged per generation with the token
+ * counts and BQ engine behind each charge. No provider names, no stack traces,
+ * no internal error text.
+ */
+export const getMyReceipts = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ idToken: z.string().min(20), limit: z.number().int().min(1).max(200).optional() })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const credits = await import("./credits.server");
+    const [rows, balance] = await Promise.all([
+      credits.listProviderUsage(user.uid, data.limit ?? 100),
+      credits.getBalance(user.uid),
+    ]);
+    const receipts = rows.map((row) => ({
+      id: row.id,
+      receiptNo: `BQ-${(row.requestId || row.id).replace(/[^A-Za-z0-9]/g, "").slice(0, 10).toUpperCase()}`,
+      createdAt: row.createdAt,
+      feature: FEATURE_LABELS[row.feature] ?? "AI request",
+      engine: engineLabel(row.model),
+      inputTokens: row.inputTokens,
+      outputTokens: row.outputTokens,
+      cachedInputTokens: row.cachedInputTokens,
+      totalTokens: row.inputTokens + row.outputTokens,
+      creditsCharged: row.creditsCharged,
+      balanceAfter: row.creditsAfter,
+      kind: row.adminBypass
+        ? ("included" as const)
+        : row.freeRequest
+          ? ("free" as const)
+          : row.status === "failed"
+            ? ("refunded" as const)
+            : ("charged" as const),
+    }));
+    return {
+      balance,
+      receipts,
+      totals: {
+        requests: receipts.length,
+        credits: receipts.reduce((sum, r) => sum + r.creditsCharged, 0),
+        inputTokens: receipts.reduce((sum, r) => sum + r.inputTokens, 0),
+        outputTokens: receipts.reduce((sum, r) => sum + r.outputTokens, 0),
+        freeRequests: receipts.filter((r) => r.kind === "free").length,
+      },
+    };
+  });
