@@ -154,6 +154,9 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
                 <Link to="/credits">Credits &amp; billing</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
+                <Link to="/receipts">Usage receipts</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
                 <Link to="/subscribe">Subscriptions &amp; plans</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>

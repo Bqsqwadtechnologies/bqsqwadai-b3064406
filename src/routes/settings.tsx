@@ -393,6 +393,9 @@ function SettingsContent() {
                 <Link to="/credits">Credits</Link>
               </Button>
               <Button asChild variant="silver" size="sm">
+                <Link to="/receipts">Usage receipts</Link>
+              </Button>
+              <Button asChild variant="silver" size="sm">
                 <Link to="/contact">Contact us</Link>
               </Button>
             </div>
