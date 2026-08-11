@@ -191,6 +191,11 @@ export type DeviceActionResult = {
   route?: { distanceKm: number; durationMin: number };
   places?: NearbyPlace[];
   navigationUrl?: string;
+  /**
+   * Several saved contacts matched the requested name — the surface asks which
+   * one instead of guessing and calling the wrong person.
+   */
+  contactChoices?: Array<{ name: string; number: string }>;
 };
 
 /** Nigerian + international phone number normalisation. */
