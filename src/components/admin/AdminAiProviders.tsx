@@ -48,7 +48,7 @@ export function AdminAiProviders() {
   return (
     <Section
       title="AI provider health"
-      subtitle="Live routing state for the AI provider chain: status, latency, success rate and cooldowns."
+      description="Live routing state for the AI provider chain: status, latency, success rate and cooldowns."
     >
       <div className="mb-4 flex items-center gap-3">
         <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
