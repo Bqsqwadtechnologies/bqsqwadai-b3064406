@@ -14,7 +14,19 @@ const exploreInput = z.object({
   tier: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional(),
   difficulty: z.enum(["beginner", "intermediate", "advanced", "expert"]).optional(),
   educationLevel: z
-    .enum(["primary", "secondary", "undergraduate", "postgraduate", "professional", "lifelong"])
+    .enum([
+      "early",
+      "primary",
+      "secondary",
+      "high_school",
+      "college",
+      "university",
+      "vocational",
+      "professional",
+      "graduate",
+      "postgraduate",
+      "research",
+    ])
     .optional(),
   access: z.enum(["free", "standard", "premium", "pro", "ultimate"]).optional(),
   career: z.string().trim().max(80).optional(),
