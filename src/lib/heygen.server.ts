@@ -441,6 +441,8 @@ export type HeygenJob = {
   title: string;
   createdAt: string;
   settled: boolean;
+  /** Finished library record, stored so a re-poll never re-uploads or re-bills. */
+  resultJson?: string | null;
 };
 
 export async function saveHeygenJob(uid: string, job: HeygenJob): Promise<void> {
@@ -467,8 +469,15 @@ export async function readHeygenJob(uid: string, id: string): Promise<HeygenJob 
   };
 }
 
-export async function markHeygenJobSettled(uid: string, id: string): Promise<void> {
-  await adminSetDoc(`users/${uid}/heygenJobs/${id}`, { settled: true });
+export async function markHeygenJobSettled(
+  uid: string,
+  id: string,
+  result?: unknown,
+): Promise<void> {
+  await adminSetDoc(`users/${uid}/heygenJobs/${id}`, {
+    settled: true,
+    ...(result === undefined ? {} : { resultJson: JSON.stringify(result) }),
+  });
 }
 
 /* -------------------------------------------------------------------------- */
