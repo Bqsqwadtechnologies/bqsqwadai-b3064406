@@ -424,6 +424,13 @@ export type VideoOperationResult =
   | { status: "failed"; message: string };
 
 export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
+  if (name.startsWith("heygen:")) {
+    const { getHeygenStatus, downloadHeygenVideo } = await import("@/lib/heygen.server");
+    const status = await getHeygenStatus(name.slice(7));
+    if (status.status === "pending") return { status: "pending" };
+    if (status.status === "failed") return { status: "failed", message: status.message };
+    return { status: "ready", bytes: await downloadHeygenVideo(status.url) };
+  }
   if (name.startsWith("kyma:")) {
     const { pollKymaJob } = await import("@/lib/kyma.server");
     const result = await pollKymaJob(name);
