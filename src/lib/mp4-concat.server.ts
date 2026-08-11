@@ -399,7 +399,15 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
   for (const file of parsedFiles.slice(1)) {
     for (const t of template) {
       const match = file.tracks.find((x) => x.kind === t.kind);
-      if (!match || !sameBytes(match.stsd, t.stsd) || match.timescale !== t.timescale) return (console.warn("[join-null] 4"), null);
+      if (!match) return (console.warn("[join-null] no-match", t.kind), null);
+      if (match.timescale !== t.timescale)
+        return (console.warn("[join-null] ts", t.kind, match.timescale, t.timescale), null);
+      if (!sameBytes(match.stsd, t.stsd))
+        return (
+          console.warn("[join-null] stsd", t.kind, match.stsd.length, t.stsd.length,
+            Array.from(match.stsd.slice(0,40)).join(","), Array.from(t.stsd.slice(0,40)).join(",")),
+          null
+        );
     }
   }
 
