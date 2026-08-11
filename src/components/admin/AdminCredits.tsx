@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   adminAdjustCredits,
+  adminAiUsageLog,
   adminManagePurchase,
   getCreditAdminState,
   savePricingConfig,
