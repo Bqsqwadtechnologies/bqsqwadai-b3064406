@@ -50,6 +50,7 @@ import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
+import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
@@ -260,6 +261,12 @@ const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
   path: '/api/public/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCreditReconcileRoute =
+  ApiPublicCreditReconcileRouteImport.update({
+    id: '/api/public/credit-reconcile',
+    path: '/api/public/credit-reconcile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
   id: '/api/public/business-chat',
   path: '/api/public/business-chat',
@@ -317,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -363,6 +371,7 @@ export interface FileRoutesByTo {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -410,6 +419,7 @@ export interface FileRoutesById {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -458,6 +468,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/credit-reconcile'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -504,6 +515,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/credit-reconcile'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -550,6 +562,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/credit-reconcile'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -597,6 +610,7 @@ export interface RootRouteChildren {
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
+  ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
@@ -892,6 +906,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/credit-reconcile': {
+      id: '/api/public/credit-reconcile'
+      path: '/api/public/credit-reconcile'
+      fullPath: '/api/public/credit-reconcile'
+      preLoaderRoute: typeof ApiPublicCreditReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/business-chat': {
       id: '/api/public/business-chat'
       path: '/api/public/business-chat'
@@ -957,6 +978,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
+  ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,
@@ -965,13 +987,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

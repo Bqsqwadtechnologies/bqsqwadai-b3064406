@@ -309,3 +309,87 @@ export const adminManagePurchase = createServerFn({ method: "POST" })
     await credits.setPurchaseStatus(data.purchaseId, "refunded");
     return { ok: true };
   });
+
+/* -------------------------------------------------------------------------- */
+/* Credit simulator + background reconciliation                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * "What would this cost?" — paste a predicted token set and see the BQ Credits
+ * it would consume under the current (or a proposed) conversion rate and model
+ * multiplier, before saving any settings.
+ */
+export const adminSimulateCredits = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        inputTokens: z.number().int().min(0).max(2_000_000),
+        outputTokens: z.number().int().min(0).max(2_000_000),
+        cachedInputTokens: z.number().int().min(0).max(2_000_000).default(0),
+        tier: z.enum(["normal", "complex", "extreme"]).default("normal"),
+        /** Optional proposed overrides — nothing is saved by this call. */
+        conversionRate: z.number().min(0.0001).max(1_000).optional(),
+        multiplier: z.number().min(0).max(1_000).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const models = await import("./ai-models.server");
+    const config = await models.getAiModelConfig(true);
+    const modelId = models.openAiModelForTier(data.tier, config);
+    const liveMultiplier = models.modelMultiplier(modelId, config.metering);
+    const metering = {
+      ...config.metering,
+      ...(data.conversionRate === undefined ? {} : { conversionRate: data.conversionRate }),
+      ...(data.multiplier === undefined
+        ? {}
+        : { modelMultipliers: { ...config.metering.modelMultipliers, [data.tier]: data.multiplier } }),
+    };
+    const usage = {
+      inputTokens: data.inputTokens,
+      outputTokens: data.outputTokens,
+      cachedInputTokens: data.cachedInputTokens,
+    };
+    const simulatedMultiplier = data.multiplier ?? liveMultiplier;
+    const credits = models.creditsForUsage(usage, metering, modelId);
+    const current = models.creditsForUsage(usage, config.metering, modelId);
+    return {
+      tier: data.tier,
+      modelId,
+      credits,
+      currentCredits: current,
+      difference: models.round(credits - current, config.metering.precision),
+      conversionRate: metering.conversionRate,
+      multiplier: simulatedMultiplier,
+      liveMultiplier,
+      providerCostUsd: models.providerCostUsd(usage, metering, modelId),
+      preflightEstimate: models.estimateCreditsForRequest({
+        inputTokens: data.inputTokens,
+        expectedOutputTokens: data.outputTokens || undefined,
+        modelId,
+        metering,
+      }),
+      minimumCredits: metering.minimumCredits,
+    };
+  });
+
+/** Read the reconciliation feed, optionally running a fresh pass first. */
+export const adminReconciliation = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), run: z.boolean().optional() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const reconcile = await import("./reconciliation.server");
+    const run = data.run === true ? await reconcile.runCreditReconciliation(400) : null;
+    const findings = await reconcile.listReconciliationFindings(120);
+    return {
+      findings,
+      lastRun: run
+        ? { scanned: run.scanned, released: run.released, alerted: run.alerted, ranAt: run.ranAt }
+        : null,
+      open: findings.filter((f) => !f.autoResolved).length,
+    };
+  });
