@@ -6,6 +6,8 @@ import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
 import { LazyPanel } from "@/components/LazyPanel";
+import { PublicOverview } from "@/components/PublicOverview";
+import { canonical, publicPageMeta } from "@/lib/seo";
 
 const BusinessConsole = lazy(() =>
   import("@/components/business/BusinessConsole").then((m) => ({ default: m.BusinessConsole })),
@@ -17,30 +19,14 @@ import { DEFAULT_BUSINESS_PRICING } from "@/lib/business-catalog";
 
 export const Route = createFileRoute("/business")({
   head: () => ({
-    meta: [
-      // Gated app surface: anonymous visitors are redirected to /login, so this
-      // route must not be indexed (it was also removed from the sitemap).
-      { name: "robots", content: "noindex, follow" },
-      { title: "Business Plan — BQ Sqwad AI for Companies & Teams" },
-      {
-        name: "description",
-        content:
-          "Deploy real AI assistants for your company: train them on your knowledge, embed a website chat widget, connect WhatsApp, Messenger, Instagram and Telegram, and track live conversations.",
-      },
-      { property: "og:title", content: "BQ Sqwad AI Business Plan" },
-      {
-        property: "og:description",
-        content:
-          "Premium AI subscription for businesses — working AI assistants, omnichannel deployment, leads, bookings and enterprise security.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:url", content: "https://bqsqwadai.com/business" },
-      { property: "og:site_name", content: "BQ Sqwad AI" },
-      { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
-      { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
-    ],
-    links: [{ rel: "canonical", href: "https://bqsqwadai.com/business" }],
+    // Public overview for anonymous visitors; the console itself stays private.
+    meta: publicPageMeta({
+      title: "AI for Business — Assistants, Widgets & Channels | BQ Sqwad AI",
+      description:
+        "Deploy real AI assistants for your company: train them on your knowledge, embed a website chat widget, connect WhatsApp, Messenger, Instagram and Telegram, and track live conversations.",
+      path: "/business",
+    }),
+    links: [canonical("/business")],
   }),
   component: BusinessPage,
 });
@@ -105,12 +91,30 @@ function BusinessPage() {
     if (authLoading || loading) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("reference") || params.get("trxref")) return;
-    if (!user) {
-      void navigate({ to: "/login", replace: true });
-      return;
-    }
+    // Signed-out visitors stay on the public overview below (indexable).
+    if (!user) return;
     if (!active) void navigate({ to: "/subscribe", replace: true });
   }, [active, authLoading, loading, navigate, user]);
+
+  if (!authLoading && !user) {
+    return (
+      <Layout>
+        <PublicOverview
+        eyebrow="AI for Business"
+        title="AI built for how your business actually runs"
+        description="A working AI assistant platform for companies, startups, banks, schools, hospitals, restaurants, hotels, agencies, churches, e-commerce and support teams."
+        items={[
+          { h: "Trained on your knowledge", p: "Upload documents and FAQs, or crawl your site, so the assistant answers with your own information." },
+          { h: "Deploy anywhere", p: "Embed a website chat widget and connect WhatsApp, Messenger, Instagram and Telegram from one console." },
+          { h: "Leads and conversations", p: "Capture leads and bookings, and follow live conversations in a shared inbox." },
+          { h: "Enterprise controls", p: "Encrypted knowledge storage, role-based access, audit logs and admin approvals." },
+        ]}
+        note="Business plans are subscription-based. Create an account to start a trial, or contact the team for an enterprise quote."
+        primary={{ to: "/contact", label: "Contact sales" }}
+        />
+      </Layout>
+    );
+  }
 
   return (
     <Layout>

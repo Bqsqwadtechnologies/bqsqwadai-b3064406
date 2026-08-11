@@ -1,35 +1,48 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
-import { RequireAuth } from "@/components/RequireAuth";
+import { PublicOverview } from "@/components/PublicOverview";
 import { PersonaChat } from "@/components/chat/PersonaChat";
+import { useAuth } from "@/lib/auth-context";
+import { canonical, publicPageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/companion")({
   head: () => ({
-    meta: [
-      { name: "robots", content: "noindex, nofollow" },
-      { title: "Loneliness AI Companion — BQ Sqwad AI" },
-      {
-        name: "description",
-        content:
-          "A warm, always-available AI companion from BQ Sqwad AI: caring text and voice conversation, an avatar you choose, and memory you fully control.",
-      },
-      { property: "og:title", content: "Loneliness AI Companion — BQ Sqwad AI" },
-      {
-        property: "og:description",
-        content: "Someone to talk to, any hour — with safety boundaries and memory you control.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
+    meta: publicPageMeta({
+      title: "AI Companion — Someone to Talk To Any Hour | BQ Sqwad AI",
+      description:
+        "A warm, always-available AI companion: caring text and voice conversation, an avatar you choose, and memory you fully control.",
+      path: "/companion",
+    }),
+    links: [canonical("/companion")],
   }),
   component: CompanionPage,
 });
 
 function CompanionPage() {
+  const { user, loading } = useAuth();
+
+  if (!loading && !user) {
+    return (
+      <Layout>
+        <PublicOverview
+          eyebrow="AI Companion"
+          title="An AI companion that is always there"
+          description="Caring, judgement-free conversation in text or voice — with safety boundaries and memory you control."
+          items={[
+            { h: "Text and voice conversation", p: "Type or talk out loud, and hear replies read back naturally." },
+            { h: "Memory you control", p: "The companion only remembers what you allow, and you can review or clear it any time." },
+            { h: "Choose how it feels", p: "Pick an avatar and voice so the conversation feels like yours." },
+            { h: "Safety first", p: "Clear boundaries, with a reminder to contact emergency services in a crisis — it is not a substitute for professional help." },
+          ]}
+          note="Create a free account to start a conversation. Companion plans are listed on the pricing page."
+        />
+      </Layout>
+    );
+  }
+
   return (
     <Layout bare>
-      <RequireAuth>
-        <h1 className="sr-only">BQ Sqwad Loneliness AI companion</h1>
+      <h1 className="sr-only">BQ Sqwad Loneliness AI companion</h1>
         <PersonaChat
           persona="companion"
           title="Your AI companion"
@@ -60,7 +73,6 @@ function CompanionPage() {
             </span>
           }
         />
-      </RequireAuth>
     </Layout>
   );
 }
