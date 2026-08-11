@@ -73,6 +73,13 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           await rewardFirstPayment(purchase.uid).catch(() => undefined);
         } catch (error) {
           console.error("paystack webhook failed", error);
+          const { recordIncident } = await import("@/lib/monitoring.server");
+          await recordIncident({
+            source: "payments",
+            severity: "critical",
+            message: error instanceof Error ? error.message : "Paystack webhook failed",
+            context: { reference },
+          }).catch(() => undefined);
           return new Response("retry", { status: 500 });
         }
 
