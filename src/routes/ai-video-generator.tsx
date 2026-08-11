@@ -154,6 +154,17 @@ function AiVideoGenerator() {
         </div>
       </Section>
 
+      <Section title="Frequently asked questions" className="pt-0">
+        <Accordion type="single" collapsible className="mx-auto max-w-3xl">
+          {faqs.map((f) => (
+            <AccordionItem key={f.q} value={f.q} className="border-border/60">
+              <AccordionTrigger className="text-left text-sm sm:text-base">{f.q}</AccordionTrigger>
+              <AccordionContent className="text-sm text-muted-foreground">{f.a}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </Section>
+
       <Section title="Start creating" className="pt-0">
         <div className="panel mx-auto max-w-3xl p-8 text-center sm:p-12">
           <p className="text-sm text-muted-foreground sm:text-base">
@@ -174,6 +185,11 @@ function AiVideoGenerator() {
               Chat with BQ Sqwad AI
             </Link>
             .
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            <Link to="/ai-assistant" className="text-neon hover:underline">
+              Learn how the AI assistant works
+            </Link>
           </p>
         </div>
       </Section>
