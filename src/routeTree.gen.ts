@@ -40,6 +40,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
+import { Route as LearnSubjectRouteImport } from './routes/learn.$subject'
 import { Route as ApiVoiceTurnRouteImport } from './routes/api/voice-turn'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
@@ -207,6 +208,11 @@ const LearnIndexRoute = LearnIndexRouteImport.update({
   path: '/learn/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LearnSubjectRoute = LearnSubjectRouteImport.update({
+  id: '/learn/$subject',
+  path: '/learn/$subject',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVoiceTurnRoute = ApiVoiceTurnRouteImport.update({
   id: '/api/voice-turn',
   path: '/api/voice-turn',
@@ -299,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
+  '/learn/$subject': typeof LearnSubjectRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
@@ -343,6 +350,7 @@ export interface FileRoutesByTo {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
+  '/learn/$subject': typeof LearnSubjectRoute
   '/learn': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
@@ -388,6 +396,7 @@ export interface FileRoutesById {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
+  '/learn/$subject': typeof LearnSubjectRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
@@ -434,6 +443,7 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
+    | '/learn/$subject'
     | '/learn/'
     | '/api/file/$'
     | '/api/public/billing-renew'
@@ -478,6 +488,7 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
+    | '/learn/$subject'
     | '/learn'
     | '/api/file/$'
     | '/api/public/billing-renew'
@@ -522,6 +533,7 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
+    | '/learn/$subject'
     | '/learn/'
     | '/api/file/$'
     | '/api/public/billing-renew'
@@ -567,6 +579,7 @@ export interface RootRouteChildren {
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
   ApiVoiceTurnRoute: typeof ApiVoiceTurnRoute
+  LearnSubjectRoute: typeof LearnSubjectRoute
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
@@ -796,6 +809,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/learn/$subject': {
+      id: '/learn/$subject'
+      path: '/learn/$subject'
+      fullPath: '/learn/$subject'
+      preLoaderRoute: typeof LearnSubjectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/voice-turn': {
       id: '/api/voice-turn'
       path: '/api/voice-turn'
@@ -911,6 +931,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
   ApiVoiceTurnRoute: ApiVoiceTurnRoute,
+  LearnSubjectRoute: LearnSubjectRoute,
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
