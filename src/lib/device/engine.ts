@@ -241,6 +241,7 @@ const STATE_FOR_STATUS: Record<DeviceActionResult["status"], ActionState> = {
   EXECUTED: "completed",
   OPENED_SYSTEM_INTERFACE: "completed",
   REQUIRES_PERMISSION: "pending_permission",
+  REQUIRES_CONFIRMATION: "awaiting_confirmation",
   NOT_SUPPORTED: "unsupported",
   FAILED: "failed",
   CANCELLED: "cancelled",
