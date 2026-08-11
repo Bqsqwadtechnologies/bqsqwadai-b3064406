@@ -128,8 +128,5 @@ export const translateText = createServerFn({ method: "POST" })
       text: (parsed[lang.code] ?? "").trim() || (names.length === 1 ? raw : ""),
     }));
 
-    const { logUsage } = await import("@/lib/analytics.server");
-    await logUsage({ uid, feature: "audio-translator", model: resolved.modelId });
-
     return { translations };
   });

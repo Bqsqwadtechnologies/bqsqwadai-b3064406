@@ -51,21 +51,11 @@ export async function compileVideoPrompt(
     "Your video prompt is longer than the generation engine accepts directly. " +
     "BQ Sqwad AI processed the full prompt into a compatible shot brief — your original prompt is saved with the job.";
 
-  const resolved = resolveChatModel();
-  if (!resolved) {
-    console.info(`[video-prompt] compiled without AI (length=${original.length})`);
-    return {
-      prompt: fallbackCompile(original, seconds),
-      processed: true,
-      notice,
-      originalLength: original.length,
-    };
-  }
-
   try {
-    const { text } = await generateText({
-      model: resolved.model,
-      maxRetries: 1,
+    const { runAssistant } = await import("@/lib/assistant.server");
+    const { text } = await runAssistant({
+      feature: "video-prompt-compile",
+      routingText: original.slice(0, 2_000),
       system: [
         "You are a video pre-production agent. You receive a long video brief and must compile it",
         "into ONE dense visual generation instruction for a text-to-video model.",
