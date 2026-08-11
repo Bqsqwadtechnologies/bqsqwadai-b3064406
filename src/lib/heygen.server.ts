@@ -466,6 +466,7 @@ export async function readHeygenJob(uid: string, id: string): Promise<HeygenJob 
     title: String(doc.title ?? ""),
     createdAt: String(doc.createdAt ?? ""),
     settled: doc.settled === true,
+    resultJson: typeof doc.resultJson === "string" ? doc.resultJson : null,
   };
 }
 
