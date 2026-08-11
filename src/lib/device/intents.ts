@@ -552,6 +552,10 @@ export function summariseIntent(intent: DeviceIntent): string {
   switch (intent.type) {
     case "BRIGHTNESS_SET":
       return `Set brightness to ${intent.level ?? 50}%`;
+    case "VOLUME_SET":
+      return intent.level === 0 ? "Mute the volume" : `Set volume to ${intent.level ?? 50}%`;
+    case "EMERGENCY_CALL":
+      return `Open the dialler for emergency services${intent.number ? ` (${intent.number})` : ""}`;
     case "CALL_NUMBER":
       return `Call ${intent.number}`;
     case "CALL_CONTACT":
