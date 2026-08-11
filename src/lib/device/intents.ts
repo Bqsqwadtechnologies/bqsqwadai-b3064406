@@ -426,6 +426,27 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
     if (/increase|raise|up|more|brighter/.test(text)) return { type: "BRIGHTNESS_SET", level: 80 };
   }
 
+  // --- volume ------------------------------------------------------------
+  if (/\bvolume\b|\bsound\b|\bmute\b|\blouder\b|\bquieter\b/.test(text)) {
+    const pct = text.match(/(\d{1,3})\s*%/) ?? text.match(/to\s+(\d{1,3})\b/);
+    if (pct?.[1]) return { type: "VOLUME_SET", level: Math.min(100, Number(pct[1])) };
+    if (/\bmute\b|silence|\bsound off\b/.test(text)) return { type: "VOLUME_SET", level: 0 };
+    if (/max(imum)?|full|loudest/.test(text)) return { type: "VOLUME_SET", level: 100 };
+    if (/louder|increase|raise|up|more/.test(text)) return { type: "VOLUME_SET", level: 80 };
+    if (/quieter|lower|reduce|down|less/.test(text)) return { type: "VOLUME_SET", level: 25 };
+  }
+
+  // --- emergency ---------------------------------------------------------
+  const emergency = text.match(
+    /\b(emergency|ambulance|police|fire service|fire brigade)\b/.test(text) &&
+    /\b(call|dial|ring|phone|need|get me|help)\b/.test(text)
+      ? /(\b112\b|\b911\b|\b999\b|\b199\b)/.exec(text) ?? [""]
+      : null,
+  );
+  if (emergency) {
+    return { type: "EMERGENCY_CALL", number: emergency[0] || undefined };
+  }
+
   // --- calls -------------------------------------------------------------
   // Never keyword-matched: a phone call is only executed when the COMPLETE
   // sentence clearly asks for one (see classifyCallRequest).
