@@ -420,16 +420,21 @@ export type ReferralSettings = {
   signupCredits: number;
   /** Credits given to the referrer once the invitee verifies their email. */
   verifyCredits: number;
-  /** Bonus credits when the invitee completes their first paid transaction. */
+  /** Credits when the invitee completes their first paid transaction. */
   firstPaymentCredits: number;
   maxRewardedReferralsPerUser: number;
 };
 
+/**
+ * Referral credit rewards are off: BQ Sqwad AI never grants bonus credits.
+ * Referral tracking still works; the reward amounts stay at zero unless an
+ * administrator deliberately changes policy.
+ */
 export const DEFAULT_REFERRALS: ReferralSettings = {
-  enabled: true,
-  signupCredits: 20,
-  verifyCredits: 20,
-  firstPaymentCredits: 20,
+  enabled: false,
+  signupCredits: 0,
+  verifyCredits: 0,
+  firstPaymentCredits: 0,
   maxRewardedReferralsPerUser: 100,
 };
 

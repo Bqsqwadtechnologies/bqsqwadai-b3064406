@@ -156,8 +156,12 @@ export function roundCredits(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
-/** Universal, one-time welcome grant — spendable across every feature. */
-export const SIGNUP_BONUS_CREDITS = 20;
+/**
+ * Retired. BQ Sqwad AI grants no welcome, promotional or bonus credits: the
+ * free tier is the server-controlled daily free AI request allowance, and every
+ * credit belongs to an active subscription plan.
+ */
+export const SIGNUP_BONUS_CREDITS = 0;
 
 function isAdminProfile(profile: UserDoc | null): boolean {
   if (!profile) return false;
@@ -196,38 +200,14 @@ export async function getBalance(uid: string): Promise<CreditBalance> {
 }
 
 /**
- * Grants every account 20 universal credits, spendable on any feature
- * (chat, studio, voice, camera, translator), exactly once.
+ * No-op, kept so existing call sites stay valid.
  *
- * Idempotency is enforced server-side with `claimOnce` (a long-lived
- * Firestore claim keyed by uid) so retries, duplicate tab loads or a client
- * replaying this call can never farm the bonus more than once. The claim is
- * only taken after the user's profile document exists so a call that races
- * `syncUserProfile` simply retries next time instead of losing the grant.
+ * Bonus / welcome credits do not exist in BQ Sqwad AI. Accounts without a
+ * subscription use the server-controlled daily free AI request allowance, and
+ * accounts already holding historical grants keep them untouched.
  */
-export async function ensureSignupBonus(uid: string): Promise<void> {
-  const profile = await adminGetDoc(`users/${uid}`);
-  if (!profile) return; // profile not created yet — retry on next call
-  if (isAdminProfile(profile)) return; // admins already have unlimited credits
-  if (profile.signupBonusGranted === true) return; // fast path, avoids the claim round-trip
-
-  const { claimOnce } = await import("@/lib/guard.server");
-  // 10-year TTL: this is a permanent, one-time grant, not a rolling window.
-  const claimed = await claimOnce("signup-credits", uid, 10 * 365 * 24 * 3600 * 1000);
-  if (!claimed) return;
-
-  try {
-    await grantCredits({
-      uid,
-      credits: SIGNUP_BONUS_CREDITS,
-      feature: "signup-bonus",
-      type: "grant",
-      note: "Welcome bonus — 20 universal credits",
-    });
-    await adminSetDoc(`users/${uid}`, { signupBonusGranted: true, updatedAt: new Date() });
-  } catch (error) {
-    console.error("ensureSignupBonus failed", error);
-  }
+export async function ensureSignupBonus(_uid: string): Promise<void> {
+  return;
 }
 
 /**
