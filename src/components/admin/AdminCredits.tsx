@@ -635,6 +635,7 @@ export function AdminCredits() {
           )}
         </div>
       </Section>
+      <AiUsageMetering />
     </>
   );
 
@@ -719,5 +720,114 @@ function Stat({ label, value }: { label: string; value: string }) {
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-xl font-bold">{value}</p>
     </div>
+  );
+}
+
+/**
+ * AI usage & metering — the audit view behind every credit charge: which user,
+ * which model, how many tokens, what the provider cost, and the exact credit
+ * balance before and after the request.
+ */
+function AiUsageMetering() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof adminAiUsageLog>> | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setBusy(true);
+    try {
+      const idToken = await current.getIdToken();
+      setData(await adminAiUsageLog({ data: { idToken, limit: 200 } }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load AI usage.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <Section
+      eyebrow="Metering"
+      title="AI usage & credits"
+      description="Every metered AI request with real token counts, provider cost and credit movement."
+    >
+      <div className="mb-4 flex items-center gap-3">
+        <Button size="sm" variant="outline" onClick={() => void load()} disabled={busy}>
+          {busy ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <RefreshCw className="mr-2 h-4 w-4" />
+          )}
+          Refresh
+        </Button>
+      </div>
+      {data ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <Stat label="Requests" value={data.totals.requests.toLocaleString()} />
+            <Stat label="Free requests" value={data.totals.freeRequests.toLocaleString()} />
+            <Stat label="Credits charged" value={data.totals.credits.toFixed(2)} />
+            <Stat label="Input tokens" value={data.totals.inputTokens.toLocaleString()} />
+            <Stat label="Output tokens" value={data.totals.outputTokens.toLocaleString()} />
+            <Stat label="Provider cost" value={`$${data.totals.apiCostUsd.toFixed(4)}`} />
+          </div>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left text-xs">
+              <thead className="text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">When</th>
+                  <th className="px-2 py-2">User</th>
+                  <th className="px-2 py-2">Model</th>
+                  <th className="px-2 py-2">In / Out / Cached</th>
+                  <th className="px-2 py-2">Provider $</th>
+                  <th className="px-2 py-2">Credits</th>
+                  <th className="px-2 py-2">Before → After</th>
+                  <th className="px-2 py-2">Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((row) => (
+                  <tr key={row.id} className="border-t border-border/50">
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      {new Date(row.createdAt).toLocaleString()}
+                    </td>
+                    <td className="px-2 py-2 font-mono">{row.uid.slice(0, 10)}…</td>
+                    <td className="px-2 py-2">{row.model}</td>
+                    <td className="px-2 py-2">
+                      {row.inputTokens} / {row.outputTokens} / {row.cachedInputTokens}
+                    </td>
+                    <td className="px-2 py-2">${row.estimatedApiCostUsd.toFixed(5)}</td>
+                    <td className="px-2 py-2 font-semibold text-neon">
+                      {row.creditsCharged.toFixed(4)}
+                    </td>
+                    <td className="px-2 py-2">
+                      {row.creditsBefore.toFixed(2)} → {row.creditsAfter.toFixed(2)}
+                    </td>
+                    <td className="px-2 py-2">
+                      {row.adminBypass
+                        ? "Admin (free)"
+                        : row.freeRequest
+                          ? "Free daily"
+                          : row.status === "failed"
+                            ? "Failed (refunded)"
+                            : "Paid"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {busy ? "Loading usage…" : "No metered AI requests yet."}
+        </p>
+      )}
+    </Section>
   );
 }
