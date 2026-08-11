@@ -439,3 +439,14 @@ export function videoCost(config: PricingConfig, tier: VideoTier, seconds: numbe
 export function formatPrice(amount: number, currency = "USD"): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
 }
+
+/**
+ * User-facing credit balance. Credits are metered from real AI usage, so they
+ * are fractional — but users only ever see a simple number like "87.4", never
+ * token math.
+ */
+export function formatCredits(credits: number): string {
+  const safe = Math.max(0, Number.isFinite(credits) ? credits : 0);
+  if (safe >= 1000) return safe.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return safe.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
