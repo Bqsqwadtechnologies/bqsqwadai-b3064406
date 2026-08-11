@@ -362,12 +362,18 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           </div>
           <AttachBar
             accept="image/*"
-            hint="Optional — attach an image to guide the look of the first shot."
+            hint="Optional — attach up to 10 images. Each one becomes a scene, in the order you add them."
             files={refImage}
             onChange={setRefImage}
             disabled={busy}
-            max={1}
+            max={10}
           />
+          {refImage.length > 1 && (
+            <p className="text-xs text-muted-foreground">
+              {refImage.length} scenes attached — your video moves through them in order:{" "}
+              {refImage.map((file, i) => `${i + 1}. ${file.name}`).join(" · ")}
+            </p>
+          )}
           {model && (
             <p className="text-xs text-muted-foreground">
               <span className="text-foreground">AI Video Generator</span> — powered by the BQ AI
