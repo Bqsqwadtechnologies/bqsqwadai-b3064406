@@ -1398,25 +1398,39 @@ export async function settleChatReservation(
     return getBalance(reservation.uid);
   }
 
-  const finalCost = Math.max(0, Math.round(actualCost));
+  // Real usage wins: when the provider reported tokens, the charge is computed
+  // from them using the admin-configured metering rates. The estimate is only a
+  // fallback for providers that report nothing.
+  const { creditsForUsage, getAiModelConfig } = await import("@/lib/ai-models.server");
+  const hasUsage = (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0;
+  let finalCost = Math.max(0, roundCredits(actualCost));
+  if (hasUsage) {
+    const config = await getAiModelConfig();
+    finalCost = roundCredits(
+      creditsForUsage(
+        { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+        config.metering,
+      ),
+    );
+  }
   let balance: CreditBalance = await getBalance(reservation.uid);
 
   if (reservation.estimatedCost > 0 || !reservation.freeEligible) {
-    const diff = finalCost - reservation.estimatedCost;
+      const diff = roundCredits(finalCost - reservation.estimatedCost);
     if (diff > 0) {
       balance = await spendCredits({
         uid: reservation.uid,
         feature: "chat",
         credits: diff,
         type: "usage",
-        note: `Additional ${diff} credits for chat request`,
+          note: `Additional ${diff} credits for chat request (actual usage)`,
         reason: "Chat request actual cost adjustment",
         metadata: { reservationId, requestId: usage.requestId ?? reservation.requestId },
       });
     } else if (diff < 0 && reservation.estimatedCost > 0) {
       const refund = await refundCredits({
         uid: reservation.uid,
-        credits: Math.abs(diff),
+          credits: roundCredits(Math.abs(diff)),
         feature: "chat-reserve",
         reference: reservation.requestId,
         note: "Refunded over-reserved credits for chat request.",
@@ -1442,6 +1456,7 @@ export async function settleChatReservation(
     provider: usage.provider ?? "unknown",
     estimatedApiCostUsd: usage.estimatedApiCostUsd ?? 0,
     creditsCharged: reservation.freeEligible ? 0 : finalCost,
+    ...(hasUsage ? {} : {}),
   });
 
   return balance;
@@ -1472,10 +1487,11 @@ export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" 
       feature: input.feature,
       inputTokens: Math.max(0, Math.round(input.inputTokens)),
       outputTokens: Math.max(0, Math.round(input.outputTokens)),
+      totalTokens: Math.max(0, Math.round(input.inputTokens + input.outputTokens)),
       model: input.model,
       provider: input.provider,
       estimatedApiCostUsd: input.estimatedApiCostUsd,
-      creditsCharged: Math.max(0, Math.round(input.creditsCharged)),
+      creditsCharged: Math.max(0, roundCredits(input.creditsCharged)),
       createdAt: new Date().toISOString(),
     });
   } catch (error) {
