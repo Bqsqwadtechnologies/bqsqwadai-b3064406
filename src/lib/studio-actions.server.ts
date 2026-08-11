@@ -631,22 +631,57 @@ export async function runVideoJobCheck(input: {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
+
+  // Already finished: replay the stored outcome. A re-poll (tab reopened, a
+  // second device, a retry after a dropped connection) must never re-upload the
+  // video, duplicate the history entry, or move credits a second time.
+  if (job.settled && job.resultJson) {
+    try {
+      const record = JSON.parse(job.resultJson) as GenerationRecord;
+      return { status: "ready", record, parts: job.segments?.length ?? 1 };
+    } catch {
+      /* fall through and poll the provider again */
+    }
+  }
+
   const segments = job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }];
   const results = await Promise.all(segments.map((s) => pollVideoOperation(s.operation)));
   const failure = results.find((r) => r.status === "failed");
   if (failure && failure.status === "failed") {
-    await refundCredits({
-      uid,
-      credits: job.credits,
-      feature: `video-${job.kind}-${job.quality}`,
-      reference: job.id,
-      note: `Video ${job.kind} failed: ${failure.message}`,
-    });
+    if (!job.settled) {
+      await settleVideoJob(uid, job.id);
+      await refundCredits({
+        uid,
+        credits: job.credits,
+        feature: `video-${job.kind}-${job.quality}`,
+        reference: job.id,
+        note: `Video ${job.kind} failed: ${failure.message}`.slice(0, 180),
+      }).catch(() => {});
+    }
     console.error(`[studio] video job ${job.id} failed: ${failure.message}`);
     return { status: "failed", message: failure.message };
   }
   const done = results.filter((r) => r.status === "ready").length;
   if (done < segments.length) {
+    // Timeout: a provider that never finishes must not leave the user waiting
+    // forever, and must not keep their credits either.
+    const startedAt = job.createdAt ? Date.parse(job.createdAt) : Number.NaN;
+    if (Number.isFinite(startedAt) && Date.now() - startedAt > VIDEO_JOB_TIMEOUT_MS) {
+      if (!job.settled) {
+        await settleVideoJob(uid, job.id);
+        await refundCredits({
+          uid,
+          credits: job.credits,
+          feature: `video-${job.kind}-${job.quality}`,
+          reference: job.id,
+          note: "Video generation timed out",
+        }).catch(() => {});
+      }
+      return {
+        status: "failed",
+        message: "Video generation timed out. Your credits have been returned — please try again.",
+      };
+    }
     return {
       status: "pending",
       phase: done === 0 ? "Generating" : "Rendering",
@@ -682,6 +717,7 @@ export async function runVideoJobCheck(input: {
     if (index === 0) main = record;
   }
   if (!main) return { status: "failed", message: "The finished video could not be saved." };
+  await settleVideoJob(uid, job.id, main);
   return { status: "ready", record: main, parts: segments.length };
 }
 
