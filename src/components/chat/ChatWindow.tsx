@@ -218,7 +218,19 @@ export function ChatWindow() {
     id: chatId,
     messages: initialMessages,
     transport,
-    onError: (error) => toast.error(error.message || "Something went wrong. Please try again."),
+    onError: (error) => {
+      const message = error.message || "";
+      // Only a confirmed billing/allowance response opens the upgrade prompt.
+      // Provider, quota and network failures keep their own retry message.
+      if (/\b(credit|credits|usage limit|allowance)\b/i.test(message)) {
+        openUpgrade(message);
+        return;
+      }
+      toast.error(
+        message ||
+          "BQ Sqwad AI could not complete that request. Please try again in a moment.",
+      );
+    },
     onFinish: () => {
       void refreshCredits();
       void refreshChats();
