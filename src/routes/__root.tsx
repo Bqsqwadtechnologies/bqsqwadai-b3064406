@@ -81,7 +81,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "BQ Sqwad AI — The AI that grows with you" },
+      {
+        title:
+          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+      },
       {
         name: "description",
         content:
@@ -92,7 +95,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "google-site-verification",
         content: "Sjr0KJyVMIxvUyEjLTdfCxNJgjgep03x3XXxRSUcTXM",
       },
-      { property: "og:title", content: "BQ Sqwad AI — The AI that grows with you" },
+      {
+        property: "og:title",
+        content:
+          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+      },
       {
         property: "og:description",
         content:
@@ -101,7 +108,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "BQ Sqwad AI" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "BQ Sqwad AI — The AI that grows with you" },
+      {
+        name: "twitter:title",
+        content:
+          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+      },
       {
         name: "twitter:description",
         content:
