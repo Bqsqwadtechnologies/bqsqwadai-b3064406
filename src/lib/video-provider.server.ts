@@ -51,7 +51,7 @@ export async function getVideoProviderConfig(force = false): Promise<VideoProvid
         klingEnabled: false,
         klingModel: String(doc.klingModel ?? DEFAULT_VIDEO_PROVIDER_CONFIG.klingModel),
         fallback: doc.fallback !== false,
-        presenterForced: doc.presenterForced !== false,
+        presenterForced: doc.presenterForced === true,
       };
     }
   } catch {
