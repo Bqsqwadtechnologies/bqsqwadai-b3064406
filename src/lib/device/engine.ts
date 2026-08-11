@@ -360,7 +360,6 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
     case "CALL_NUMBER": {
       const number = intent.number ? normalisePhone(intent.number) : null;
       if (!number) {
-      if (!number) {
         return { status: "FAILED", message: "That doesn't look like a valid phone number." };
       }
       // Direct dialling only when a native layer exposes it AND the user turned
