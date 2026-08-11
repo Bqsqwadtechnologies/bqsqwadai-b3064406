@@ -595,20 +595,40 @@ export async function runVideoGenerate(input: {
     throw error;
   }
 
+  // Charge for what is actually rendered: the engine only accepts fixed clip
+  // lengths, so a plan can come out shorter than requested. Anything not
+  // rendered is refunded immediately, and we never charge above the reservation.
+  const plannedSeconds = segments.reduce((total, segment) => total + segment.seconds, 0);
+  let charged = credits;
+  if (plannedSeconds > 0 && plannedSeconds < seconds) {
+    const adjusted = Math.min(credits, videoCreditCost(model, plannedSeconds));
+    const difference = Math.round((credits - adjusted) * 100) / 100;
+    if (difference > 0) {
+      await refundCredits({
+        uid,
+        credits: difference,
+        feature: `video-gen-${input.quality}`,
+        reference: jobId,
+        note: `Duration adjustment: rendered ${plannedSeconds}s of ${seconds}s`,
+      }).catch(() => {});
+      charged = adjusted;
+    }
+  }
+
   await saveVideoJob(uid, {
     id: jobId,
     operation: segments[0]!.operation,
     title: input.prompt.slice(0, 120),
     quality: input.quality,
-    credits,
-    seconds,
+    credits: charged,
+    seconds: plannedSeconds || seconds,
     kind: "generate",
     segments,
     promptFull: input.prompt,
     promptProcessed: compiled.processed,
     wantsAudio: audioRequested,
   });
-  return { jobId, credits, notice: compiled.notice };
+  return { jobId, credits: charged, notice: compiled.notice };
 }
 
 /* -------------------------------------------------------------------------- */
