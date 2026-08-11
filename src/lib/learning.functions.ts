@@ -327,10 +327,11 @@ export const quoteLearningUpgrade = createServerFn({ method: "POST" })
 
 /**
  * Purchases a premium add-on tier / plan upgrade. Charges the caller's saved
- * card for the server-computed prorated amount via Paystack. If there is no
- * saved card, returns `{ requiresCheckout: true }` so the UI can send the
- * user through the existing checkout flow instead of double-handling cards
- * here. Idempotent: retried with the same `idempotencyKey` never charges twice.
+ * card for the exact amount locked into the server-issued quote. The client
+ * cannot influence the price: it may only reference a `quoteId` this server
+ * produced. The amount is recomputed at charge time and any drift beyond one
+ * cent aborts the transaction as a pricing mismatch. Downgrades are never
+ * charged — they are scheduled for the next billing period.
  */
 export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
@@ -340,6 +341,7 @@ export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
         targetPlanId: z.enum(["explorer", "scholar", "academy", "school"]),
         targetPremiumTierId: z.enum(["standard", "plus", "premium", "elite"]),
         period: z.enum(["monthly", "termly", "yearly"]).default("monthly"),
+        quoteId: z.string().trim().min(6).max(128),
         idempotencyKey: z.string().trim().min(8).max(128),
       })
       .parse(data),
@@ -349,13 +351,75 @@ export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
     const user = await guard.requireUser(data.idToken);
     const learning = await import("./learning.server");
     const country = await guard.callerCountry();
+    const locked = await learning.loadUpgradeQuote(user.uid, data.quoteId);
+    if (!locked) {
+      throw new Error("This upgrade price has expired. Please review the new price and try again.");
+    }
+    const before = await learning.getLearningSubscription(user.uid);
     const quote = await learning.quoteLearningChange({
       uid: user.uid,
       targetPlanId: data.targetPlanId,
       targetPremiumTierId: data.targetPremiumTierId,
       period: data.period,
       country,
+      persist: false,
     });
+
+    // The checkout amount must equal the quoted amount, to the cent.
+    if (
+      locked.targetPlanId !== data.targetPlanId ||
+      locked.targetPremiumTierId !== data.targetPremiumTierId ||
+      locked.period !== data.period ||
+      Math.abs(locked.amountDue - quote.amountDue) > 0.01
+    ) {
+      await learning.recordUpgradeAudit({
+        uid: user.uid,
+        quoteId: data.quoteId,
+        fromPlanId: before.planId,
+        fromTierId: String(before.premiumTier),
+        fromPeriod: before.period,
+        toPlanId: data.targetPlanId,
+        toTierId: data.targetPremiumTierId,
+        toPeriod: data.period,
+        amountUsd: quote.amountDue,
+        chargedAmount: 0,
+        chargedCurrency: "USD",
+        creditApplied: quote.creditApplied,
+        remainingDays: quote.remainingDays,
+        outcome: "mismatch_blocked",
+        note: `quoted ${locked.amountDue} vs recomputed ${quote.amountDue}`,
+      });
+      throw new Error(
+        "Pricing mismatch detected — the payment was stopped. Please refresh and review the upgrade price.",
+      );
+    }
+
+    // Downgrades are never charged; they start at the next billing period.
+    if (quote.isDowngrade || quote.effectiveAt === "next_period") {
+      await learning.scheduleLearningChange({
+        uid: user.uid,
+        planId: data.targetPlanId,
+        premiumTierId: data.targetPremiumTierId,
+        period: data.period,
+      });
+      await learning.recordUpgradeAudit({
+        uid: user.uid,
+        quoteId: data.quoteId,
+        fromPlanId: before.planId,
+        fromTierId: String(before.premiumTier),
+        fromPeriod: before.period,
+        toPlanId: data.targetPlanId,
+        toTierId: data.targetPremiumTierId,
+        toPeriod: data.period,
+        amountUsd: 0,
+        chargedAmount: 0,
+        chargedCurrency: "USD",
+        creditApplied: quote.creditApplied,
+        remainingDays: quote.remainingDays,
+        outcome: "scheduled",
+      });
+      return { charged: false, scheduled: true as const, requiresCheckout: false as const, quote, subscription: null };
+    }
 
     if (quote.amountDue <= 0) {
       const sub = await learning.applyLearningChange({
@@ -364,13 +428,57 @@ export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
         premiumTierId: data.targetPremiumTierId,
         period: data.period,
       });
-      return { charged: false, requiresCheckout: false as const, quote, subscription: sub };
+      await learning.recordUpgradeAudit({
+        uid: user.uid,
+        quoteId: data.quoteId,
+        fromPlanId: before.planId,
+        fromTierId: String(before.premiumTier),
+        fromPeriod: before.period,
+        toPlanId: data.targetPlanId,
+        toTierId: data.targetPremiumTierId,
+        toPeriod: data.period,
+        amountUsd: 0,
+        chargedAmount: 0,
+        chargedCurrency: "USD",
+        creditApplied: quote.creditApplied,
+        remainingDays: quote.remainingDays,
+        outcome: "no_charge",
+      });
+      return {
+        charged: false,
+        scheduled: false as const,
+        requiresCheckout: false as const,
+        quote,
+        subscription: sub,
+      };
     }
 
     const billing = await import("./billing.server");
     const pm = await billing.getPaymentMethod(user.uid);
     if (!pm?.authorizationCode) {
-      return { charged: false, requiresCheckout: true as const, quote, subscription: null };
+      await learning.recordUpgradeAudit({
+        uid: user.uid,
+        quoteId: data.quoteId,
+        fromPlanId: before.planId,
+        fromTierId: String(before.premiumTier),
+        fromPeriod: before.period,
+        toPlanId: data.targetPlanId,
+        toTierId: data.targetPremiumTierId,
+        toPeriod: data.period,
+        amountUsd: quote.amountDue,
+        chargedAmount: 0,
+        chargedCurrency: "USD",
+        creditApplied: quote.creditApplied,
+        remainingDays: quote.remainingDays,
+        outcome: "checkout_required",
+      });
+      return {
+        charged: false,
+        scheduled: false as const,
+        requiresCheckout: true as const,
+        quote,
+        subscription: null,
+      };
     }
 
     const idGuard = await import("./guard.server");
@@ -382,15 +490,29 @@ export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
       // Already processed (or in flight) for this exact attempt — never
       // double-charge. Report the current state instead.
       const entitlement = await learning.getEntitlement(user.uid, user.isAdmin);
-      return { charged: true, requiresCheckout: false as const, quote, entitlement };
+      return {
+        charged: true,
+        scheduled: false as const,
+        requiresCheckout: false as const,
+        quote,
+        entitlement,
+      };
     }
 
     const paystack = await import("./paystack.server");
+    const { currencyForCountry } = await import("./currency");
+    // Convert the EXACT calculated upgrade amount (never the full plan price)
+    // using the same central conversion used for credit purchases.
+    const settlement = paystack.settlementAmount(
+      quote.amountDue,
+      "USD",
+      currencyForCountry(country),
+    );
     const reference = `learning-upg-${user.uid}-${data.idempotencyKey}`;
     const result = await paystack.chargeAuthorization({
       email: pm.email || user.email || "",
-      amount: quote.amountDue,
-      currency: "USD",
+      amount: settlement.amount,
+      currency: settlement.currency,
       authorizationCode: pm.authorizationCode,
       reference,
       metadata: {
@@ -398,6 +520,8 @@ export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
         module: "education",
         planId: data.targetPlanId,
         premiumTier: data.targetPremiumTierId,
+        quoteId: data.quoteId,
+        upgradeAmountUsd: quote.amountDue,
       },
     });
     if (result.status !== "success") {
@@ -417,13 +541,36 @@ export const purchaseLearningUpgrade = createServerFn({ method: "POST" })
       module: "education",
       planName: `${data.targetPlanId} (${data.targetPremiumTierId})`,
       cycle: data.period,
-      amount: quote.amountDue,
-      currency: "USD",
+      amount: settlement.amount,
+      currency: settlement.currency,
       reference,
       kind: "subscription",
       status: "paid",
     });
-    return { charged: true, requiresCheckout: false as const, quote, subscription: sub };
+    await learning.recordUpgradeAudit({
+      uid: user.uid,
+      quoteId: data.quoteId,
+      fromPlanId: before.planId,
+      fromTierId: String(before.premiumTier),
+      fromPeriod: before.period,
+      toPlanId: data.targetPlanId,
+      toTierId: data.targetPremiumTierId,
+      toPeriod: data.period,
+      amountUsd: quote.amountDue,
+      chargedAmount: settlement.amount,
+      chargedCurrency: settlement.currency,
+      creditApplied: quote.creditApplied,
+      remainingDays: quote.remainingDays,
+      outcome: "charged",
+      reference,
+    });
+    return {
+      charged: true,
+      scheduled: false as const,
+      requiresCheckout: false as const,
+      quote,
+      subscription: sub,
+    };
   });
 
 /** Current admin identity summary, used to render the admin tabs. */
