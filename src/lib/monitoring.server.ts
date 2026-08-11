@@ -25,6 +25,7 @@ export type IncidentSource =
   | "auth"
   | "payments"
   | "notifications"
+  | "video"
   | "device";
 
 export type Severity = "critical" | "error" | "warning";
