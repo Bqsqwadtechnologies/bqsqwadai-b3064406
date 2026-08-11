@@ -270,7 +270,31 @@ export const Route = createFileRoute("/api/chat")({
           inputTokens: estimatedInputTokens,
           modelId: MODEL_ID,
         });
-        const requestId = crypto.randomUUID();
+        // Duplicate-charge protection: every AI request carries an idempotency
+        // key. A client key is used when supplied, otherwise a stable key is
+        // derived from this exact turn, so a retry of the same message reuses
+        // the same request id — and the same reservation — instead of
+        // deducting credits twice. The key is stored with the request id.
+        const turnKey =
+          typeof idempotencyKey === "string" && idempotencyKey.trim().length >= 8
+            ? idempotencyKey.trim().slice(0, 120)
+            : (() => {
+                const seed = `${chatId ?? "default"}|${lastUser?.id ?? ""}|${lastUserText.slice(0, 400)}|${(messages as UIMessage[]).length}`;
+                let hash = 0x811c9dc5;
+                for (let i = 0; i < seed.length; i += 1) {
+                  hash ^= seed.charCodeAt(i);
+                  hash = Math.imul(hash, 0x01000193) >>> 0;
+                }
+                return `turn_${hash.toString(36)}`;
+              })();
+        const { claimAiRequest, linkAiRequestReservation } = await import("@/lib/credits.server");
+        const claim = await claimAiRequest({
+          key: turnKey,
+          uid,
+          feature: "chat",
+          requestId: crypto.randomUUID(),
+        });
+        const requestId = claim.requestId;
         let reservationId: string | null = null;
         let freeEligible = false;
         let chatCost = estimate.credits;
@@ -284,6 +308,14 @@ export const Route = createFileRoute("/api/chat")({
           reservationId = res.reservationId;
           freeEligible = res.freeEligible;
           chatCost = res.cost;
+          if (!claim.reservationId) {
+            void linkAiRequestReservation({
+              key: turnKey,
+              uid,
+              feature: "chat",
+              reservationId: res.reservationId,
+            });
+          }
         } catch (creditError) {
           const message =
             creditError instanceof Error ? creditError.message : "Usage check failed.";
