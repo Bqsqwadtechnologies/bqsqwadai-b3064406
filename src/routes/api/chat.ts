@@ -637,6 +637,10 @@ export const Route = createFileRoute("/api/chat")({
           try {
             result = startAttempt(candidate);
             started = true;
+            // Record the provider/model that actually served the request, so
+            // usage, credits and health are attributed to it after a fallback.
+            resolved = candidate;
+            MODEL_ID = candidate.modelId;
             break;
           } catch (error) {
             lastRaw = error instanceof Error ? error.message : lastRaw;
