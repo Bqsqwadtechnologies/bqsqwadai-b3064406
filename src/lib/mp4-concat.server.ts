@@ -339,6 +339,43 @@ function sampleTables(samples: Sample[], isVideo: boolean, use64: boolean): Uint
   return box("stbl", ...parts);
 }
 
+
+/**
+ * Two clips can be joined when their sample entries describe the same codec and
+ * geometry. Per-clip bitrate hints inside `esds` legitimately differ, so the
+ * comparison looks at the codec identity, not the whole table.
+ */
+function compatibleSampleEntry(a: Uint8Array, b: Uint8Array, kind: string): boolean {
+  const fourcc = (x: Uint8Array) => typeAt(x, 20);
+  if (fourcc(a) !== fourcc(b)) return false;
+  const entry = (x: Uint8Array) => x.subarray(16);
+  const va = new DataView(entry(a).buffer, entry(a).byteOffset, entry(a).byteLength);
+  const vb = new DataView(entry(b).buffer, entry(b).byteOffset, entry(b).byteLength);
+  if (kind === "vide") {
+    if (va.getUint16(32) !== vb.getUint16(32) || va.getUint16(34) !== vb.getUint16(34)) return false;
+    const configA = findNested(a, "avcC") ?? findNested(a, "hvcC");
+    const configB = findNested(b, "avcC") ?? findNested(b, "hvcC");
+    if (configA && configB) return sameBytes(configA, configB);
+    return true;
+  }
+  if (kind === "soun") {
+    // channel count and sample rate must match for a gapless join
+    return va.getUint16(24) === vb.getUint16(24) && va.getUint32(32) === vb.getUint32(32);
+  }
+  return true;
+}
+
+/** Depth-first search for a box type inside an already-sliced box. */
+function findNested(bytes: Uint8Array, type: string): Uint8Array | null {
+  for (let o = 0; o + 8 <= bytes.length; o += 1) {
+    if (typeAt(bytes, o + 4) === type) {
+      const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(o);
+      if (size >= 8 && o + size <= bytes.length) return bytes.subarray(o, o + size);
+    }
+  }
+  return null;
+}
+
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
@@ -375,7 +412,7 @@ export function probeMp4(bytes: Uint8Array): { seconds: number; hasAudio: boolea
  */
 export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
   const usable = clips.filter((c) => c.length > 0);
-  if (usable.length === 0) return (console.warn("[join-null] 1"), null);
+  if (usable.length === 0) return null;
   if (usable.length === 1) {
     const probe = probeMp4(usable[0]!);
     return probe
@@ -387,27 +424,20 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
   let ftyp: Uint8Array | null = null;
   for (const clip of usable) {
     const parsed = parseFile(clip);
-    if (!parsed) return (console.warn("[join-null] 2"), null);
+    if (!parsed) return null;
     if (!ftyp) ftyp = parsed.ftyp;
     parsedFiles.push({ bytes: clip, tracks: parsed.tracks });
   }
   const first = parsedFiles[0]!;
   const template = first.tracks.filter((t) => t.kind === "vide" || t.kind === "soun");
-  if (template.length === 0) return (console.warn("[join-null] 3"), null);
+  if (template.length === 0) return null;
 
   // Every clip must expose the same kinds with the same codec configuration.
   for (const file of parsedFiles.slice(1)) {
     for (const t of template) {
       const match = file.tracks.find((x) => x.kind === t.kind);
-      if (!match) return (console.warn("[join-null] no-match", t.kind), null);
-      if (match.timescale !== t.timescale)
-        return (console.warn("[join-null] ts", t.kind, match.timescale, t.timescale), null);
-      if (!sameBytes(match.stsd, t.stsd))
-        return (
-          console.warn("[join-null] stsd", t.kind, match.stsd.length, t.stsd.length,
-            Array.from(match.stsd.slice(0,40)).join(","), Array.from(t.stsd.slice(0,40)).join(",")),
-          null
-        );
+      if (!match || match.timescale !== t.timescale) return null;
+      if (!compatibleSampleEntry(match.stsd, t.stsd, t.kind)) return null;
     }
   }
 
@@ -421,7 +451,7 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
       if (!source) continue;
       for (const sample of source.samples) {
         const data = file.bytes.subarray(sample.offset, sample.offset + sample.size);
-        if (data.length !== sample.size) return (console.warn("[join-null] 5"), null);
+        if (data.length !== sample.size) return null;
         chunks.push(data);
         target.samples.push({ ...sample, offset: mediaLength });
         target.totalDuration += sample.duration;
@@ -470,7 +500,7 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
   const mdatHeader = mediaLength + 8 > 0xffff_ffff ? 16 : 8;
   const mdatStart = ftypBox.length + probeMoov.length + mdatHeader;
   const moov = build(mdatStart);
-  if (moov.length !== probeMoov.length) return (console.warn("[join-null] 6"), null);
+  if (moov.length !== probeMoov.length) return null;
 
   const total = ftypBox.length + moov.length + mdatHeader + mediaLength;
   const bytes = new Uint8Array(total);
