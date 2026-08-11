@@ -1,11 +1,31 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import {
+  providerAvailable,
+  recordFailure,
+  recordSuccess,
+  classifyFailure,
+  healthSnapshot,
+  type ProviderId,
+} from "@/lib/ai-health.server";
 
+/**
+ * Lovable AI Gateway provider.
+ *
+ * The gateway authenticates on the `Lovable-API-Key` HEADER. The previous
+ * version passed the key as `apiKey`, which the SDK sends as
+ * `Authorization: Bearer …` — the gateway rejected that with a Bad Request, so
+ * the fallback path was broken exactly when it was needed. Fixed here.
+ */
 export function createLovableAiGatewayProvider(apiKey: string) {
   return createOpenAICompatible({
-    name: "lovable-ai-gateway",
+    name: "lovable",
     baseURL: "https://ai.gateway.lovable.dev/v1",
     apiKey,
+    headers: {
+      "Lovable-API-Key": apiKey,
+      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+    },
   });
 }
 
@@ -22,9 +42,16 @@ export function createGeminiProvider(apiKey: string) {
   return createGoogleGenerativeAI({ apiKey });
 }
 
+/** OpenAI fallback — key lives only in server environment secrets. */
+export function getOpenAiApiKey(): string | undefined {
+  const key = process.env.OPENAI_API_KEY ?? process.env.Openaiapikey;
+  return key && key.trim().length > 0 ? key.trim() : undefined;
+}
+
 /** Model ids as understood by each provider. */
 export const GEMINI_CHAT_MODEL = "gemini-3.6-flash";
 export const GATEWAY_CHAT_MODEL = "google/gemini-3.6-flash";
+export const OPENAI_CHAT_MODEL = process.env.OPENAI_CHAT_MODEL?.trim() || "gpt-4o-mini";
 
 /**
  * The direct Gemini key is on a free-tier request cap (20 requests per model
@@ -37,6 +64,7 @@ let geminiQuotaExhaustedAt = 0;
 
 export function noteGeminiQuotaExhausted(): void {
   geminiQuotaExhaustedAt = Date.now();
+  recordFailure("google-gemini", "rate-limit");
 }
 
 function geminiQuotaAvailable(): boolean {
@@ -63,29 +91,84 @@ function directGeminiModel() {
   };
 }
 
-export type ResolvedChatModel = NonNullable<ReturnType<typeof gatewayModel>> | NonNullable<
-  ReturnType<typeof directGeminiModel>
->;
-
-/**
- * Resolve the chat model. The pooled gateway route has no per-day request cap,
- * so it is the primary path: the direct free-tier key was hitting its 20
- * request/day quota and turning normal chats into "handling a lot of requests"
- * errors. The direct key is kept as a fallback so chat still works if the
- * gateway key is missing or the gateway itself is failing.
- */
-export function resolveChatModel(): ResolvedChatModel | null {
-  return gatewayModel() ?? directGeminiModel();
+function openAiModel() {
+  const key = getOpenAiApiKey();
+  if (!key) return null;
+  const provider = createOpenAICompatible({
+    name: "openai",
+    baseURL: "https://api.openai.com/v1",
+    apiKey: key,
+  });
+  return {
+    model: provider(OPENAI_CHAT_MODEL),
+    modelId: OPENAI_CHAT_MODEL,
+    provider: "openai" as const,
+  };
 }
 
-/** The other configured provider, used to retry once when the primary fails. */
+export type ResolvedChatModel =
+  | NonNullable<ReturnType<typeof gatewayModel>>
+  | NonNullable<ReturnType<typeof directGeminiModel>>
+  | NonNullable<ReturnType<typeof openAiModel>>;
+
+const BUILDERS: Array<{ id: ProviderId; build: () => ResolvedChatModel | null }> = [
+  { id: "lovable-gateway", build: gatewayModel },
+  { id: "google-gemini", build: () => (geminiQuotaAvailable() ? directGeminiModel() : null) },
+  { id: "openai", build: openAiModel },
+];
+
+/**
+ * The provider router: an ordered chain of every configured provider that is
+ * currently allowed to take traffic. Providers in a cooldown (quota exhausted,
+ * unauthenticated, repeatedly failing) are skipped until the cooldown expires,
+ * at which point they re-enter rotation on their own.
+ */
+export function resolveChatProviders(): ResolvedChatModel[] {
+  const chain: ResolvedChatModel[] = [];
+  for (const entry of BUILDERS) {
+    if (!providerAvailable(entry.id)) continue;
+    const model = entry.build();
+    if (model) chain.push(model);
+  }
+  if (chain.length > 0) return chain;
+  // Everything is cooling down: try anything configured rather than fail hard.
+  for (const entry of BUILDERS) {
+    const model = entry.build();
+    if (model) chain.push(model);
+  }
+  return chain;
+}
+
+/** First healthy provider (kept for the many single-shot callers). */
+export function resolveChatModel(): ResolvedChatModel | null {
+  return resolveChatProviders()[0] ?? null;
+}
+
+/** The next provider after the given one, used to retry once when it fails. */
 export function resolveFallbackChatModel(
   primary: ResolvedChatModel["provider"],
 ): ResolvedChatModel | null {
-  if (primary === "lovable-gateway") {
-    return geminiQuotaAvailable() ? directGeminiModel() : null;
-  }
-  return gatewayModel();
+  const chain = resolveChatProviders();
+  const index = chain.findIndex((entry) => entry.provider === primary);
+  return chain[index + 1] ?? chain.find((entry) => entry.provider !== primary) ?? null;
+}
+
+export function noteProviderSuccess(provider: ProviderId, latencyMs: number): void {
+  recordSuccess(provider, latencyMs);
+}
+
+export function noteProviderFailure(provider: ProviderId, raw: string) {
+  const classified = classifyFailure(raw);
+  recordFailure(provider, classified.kind);
+  return classified;
+}
+
+export function chatProviderDiagnostics() {
+  return healthSnapshot({
+    "lovable-gateway": Boolean(process.env.LOVABLE_API_KEY),
+    "google-gemini": Boolean(getGeminiApiKey()),
+    openai: Boolean(getOpenAiApiKey()),
+  });
 }
 
 export const BQ_SYSTEM_PROMPT = `You are BQ Sqwad AI — a premium, friendly personal AI assistant made by BQ Sqwad Technologies.

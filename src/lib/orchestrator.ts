@@ -15,7 +15,7 @@
  * Device Action Engine, and every entitlement and credit is re-checked on the
  * server before any paid work runs.
  */
-import { parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
+import { classifyCallRequest, parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
 import { routeRequest, type RequestRoute } from "@/lib/request-routing";
 
 export type Orchestration =
@@ -23,6 +23,8 @@ export type Orchestration =
   | { kind: "device"; intents: DeviceIntent[] }
   /** Belongs to another BQ Sqwad AI division. */
   | { kind: "route"; route: RequestRoute }
+  /** Sensitive action, unclear wording: ask before doing anything. */
+  | { kind: "clarify"; question: string }
   /** Normal AI: let the model answer, with its own tools. */
   | { kind: "model" };
 
@@ -57,7 +59,7 @@ export function parseDeviceSequence(input: string): DeviceIntent[] {
 export function orchestrate(
   input: string,
   surface: "chat" | "companion",
-  options: { hasAttachments?: boolean } = {},
+  options: { hasAttachments?: boolean; recentText?: string } = {},
 ): Orchestration {
   const text = input.trim();
   if (!text) return { kind: "model" };
@@ -68,6 +70,12 @@ export function orchestrate(
 
   const intents = parseDeviceSequence(text);
   if (intents.length > 0) return { kind: "device", intents };
+
+  // A call is only ever placed from a clear, complete request. Anything
+  // borderline asks the user first instead of hijacking the conversation.
+  const call = classifyCallRequest(text, { recentText: options.recentText });
+  if (call.kind === "call") return { kind: "device", intents: [call.intent] };
+  if (call.kind === "clarify") return { kind: "clarify", question: call.question };
 
   const route = routeRequest(text, surface);
   if (route) return { kind: "route", route };

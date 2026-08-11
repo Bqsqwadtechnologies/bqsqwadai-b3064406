@@ -263,13 +263,27 @@ export function ChatWindow() {
       if ((!value && files.length === 0) || isBusy) return;
       // One orchestration decision for every surface: device action, another
       // division, or the model.
-      const plan = orchestrate(value, "chat", { hasAttachments: files.length > 0 });
+      // Recent turns give the classifier context ("Who is Daddy?" → "Call him").
+      const recentText = messages
+        .slice(-4)
+        .flatMap((m) =>
+          (m.parts ?? []).map((part) =>
+            part.type === "text" ? (part as { text: string }).text : "",
+          ),
+        )
+        .join(" ");
+      const plan = orchestrate(value, "chat", {
+        hasAttachments: files.length > 0,
+        recentText,
+      });
       if (plan.kind !== "model") {
         setInput("");
         const part =
           plan.kind === "device"
             ? { type: "data-deviceAction", data: { intents: plan.intents } }
-            : { type: "data-requestRoute", data: { route: plan.route } };
+            : plan.kind === "clarify"
+              ? { type: "text", text: plan.question }
+              : { type: "data-requestRoute", data: { route: plan.route } };
         setMessages((prev) => [
           ...prev,
           {
@@ -313,7 +327,7 @@ export function ChatWindow() {
       }
       textareaRef.current?.focus();
     },
-    [files, isBusy, sendMessage, setMessages],
+    [files, isBusy, messages, sendMessage, setMessages],
   );
 
   // Chat dictation is fully manual: record → stop → convert to text → edit →

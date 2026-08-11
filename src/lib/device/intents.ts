@@ -239,6 +239,143 @@ function matchApp(text: string): string | null {
   return null;
 }
 
+
+/* ----------------------- call intent classification ----------------------- */
+
+export type CallClassification =
+  | { kind: "call"; intent: DeviceIntent; confidence: number }
+  | { kind: "clarify"; question: string; confidence: number }
+  | { kind: "chat" };
+
+/** Words that follow "call/ring/dial/phone" in ordinary English idioms. */
+const CALL_IDIOM_TARGETS =
+  /^(it|that|this|those|these|them all|me|us|off|out|back|round|around|by|in|on|up|time|shots?|the shots|a day|it a day|the bell|the alarm|the police on|attention|names?|the cops on|the tune|the play|the game|later|now|again|the ball|the shot)\b/;
+
+/** The sentence is a question or discussion about the WORD, not a command. */
+const CALL_DISCUSSION =
+  /\?|\b(what|why|how|when|whether|does|do you|mean|meaning|define|should i|can i|could i|would you say|explain)\b/;
+
+/** Trailing clauses that turn a command into ordinary conversation. */
+const CALL_TRAILING_CLAUSE =
+  /\b(later|tomorrow|tonight|when|if|after|before|because|so that|next week|in an hour|some ?time)\b/;
+
+const CALL_RELATIONSHIPS =
+  /^(mom|mum|mummy|mommy|mama|dad|daddy|papa|father|mother|brother|sister|bro|sis|wife|husband|son|daughter|uncle|aunt|auntie|grandma|grandpa|boss|doctor|driver|landlord|pastor|teacher|my [a-z]+)$/;
+
+const CALL_PRONOUNS = /^(him|her|them|he|she|they)$/;
+
+/**
+ * Classify a possible call request from the COMPLETE message.
+ *
+ * - high confidence  -> execute the call
+ * - medium           -> ask the user what they meant, never dial
+ * - otherwise        -> normal conversation
+ */
+export function classifyCallRequest(
+  input: string,
+  context: { recentText?: string } = {},
+): CallClassification {
+  const original = input.trim();
+  const text = original.toLowerCase();
+  if (!text || text.length > 200) return { kind: "chat" };
+
+  const match = text.match(
+    /^(?:hey |ok |okay )?(?:bq[\s,]+)?(?:please\s+)?(?:can you\s+|could you\s+|would you\s+|i want you to\s+|i need you to\s+)?(call|dial|ring|phone)\s+(.+)$/,
+  );
+  if (!match?.[2]) return { kind: "chat" };
+
+  const verb = match[1]!;
+  const target = match[2]
+    .replace(/\bfor me\b|\bplease\b|\bnow\b|\bright now\b/g, "")
+    .replace(/[.!,]+$/, "")
+    .trim();
+  if (!target) return { kind: "chat" };
+
+  // "Call it a day", "What does call mean?", "Call me later"…
+  if (CALL_DISCUSSION.test(text)) return { kind: "chat" };
+  if (CALL_IDIOM_TARGETS.test(target)) return { kind: "chat" };
+  if (CALL_TRAILING_CLAUSE.test(target)) return { kind: "chat" };
+
+  // A real number is unambiguous, for every verb.
+  const number = normalisePhone(target);
+  if (number && /\d{4,}/.test(target.replace(/[^\d]/g, ""))) {
+    return { kind: "call", intent: { type: "CALL_NUMBER", number }, confidence: 0.98 };
+  }
+  if (/\d/.test(target) && !number) return { kind: "chat" };
+
+  if (target.length < 2 || target.length > 40) return { kind: "chat" };
+  if (/\s/.test(target) && target.split(/\s+/).length > 3) return { kind: "chat" };
+
+  const stripped = target.replace(/^(my|our)\s+/, "");
+
+  // Context: "Who is Daddy?" / "That's your saved contact named Daddy." then
+  // "Call him." resolves the pronoun to that contact.
+  if (CALL_PRONOUNS.test(target)) {
+    const recent = context.recentText?.toLowerCase() ?? "";
+    const contactMatch = recent.match(/contact(?: named| called)?\s+([a-z][a-z' -]{1,30})/);
+    if (contactMatch?.[1]) {
+      return {
+        kind: "call",
+        intent: { type: "CALL_CONTACT", contact: contactMatch[1].trim() },
+        confidence: 0.85,
+      };
+    }
+    return {
+      kind: "clarify",
+      question:
+        "Do you want me to place a phone call? If so, tell me who — for example \u201ccall Daddy\u201d — and I will dial them.",
+      confidence: 0.5,
+    };
+  }
+
+  const explicitContact = /^(?:contact|my contact)\s+(.+)$/.exec(target);
+  if (explicitContact?.[1]) {
+    return {
+      kind: "call",
+      intent: { type: "CALL_CONTACT", contact: explicitContact[1].trim() },
+      confidence: 0.95,
+    };
+  }
+
+  if (CALL_RELATIONSHIPS.test(stripped)) {
+    return {
+      kind: "call",
+      intent: { type: "CALL_CONTACT", contact: stripped },
+      confidence: 0.92,
+    };
+  }
+
+  // A capitalised name in the ORIGINAL text is a strong signal ("Ring John").
+  const originalMatch = original.match(
+    /(?:call|dial|ring|phone)\s+(.+)$/i,
+  );
+  const originalTarget = (originalMatch?.[1] ?? target)
+    .replace(/\b(for me|please|now)\b/gi, "")
+    .replace(/[.!,]+$/, "")
+    .trim();
+  const looksLikeName =
+    /^[A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+)?$/.test(originalTarget) &&
+    !/\s(the|a|an|it|me)\s/.test(` ${target} `);
+  if (looksLikeName) {
+    return {
+      kind: "call",
+      intent: { type: "CALL_CONTACT", contact: target },
+      confidence: 0.9,
+    };
+  }
+
+  // Single plain word after an explicit dialling verb: still likely a contact.
+  if (/^[a-z][a-z'\-]{1,20}$/.test(target)) {
+    return {
+      kind: "clarify",
+      question: `Do you want me to phone a contact called \u201c${target}\u201d, or were you using \u201c${verb}\u201d in another way?`,
+      confidence: 0.55,
+    };
+  }
+
+  return { kind: "chat" };
+}
+
 /**
  * Local intent recognition. Simple device commands must not pay for a round
  * trip to the model, so the obvious phrasings are matched on-device and run
@@ -268,13 +405,10 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   }
 
   // --- calls -------------------------------------------------------------
-  const call = text.match(/^(?:please\s+)?(?:can you\s+)?(?:call|dial|ring|phone)\s+(.+)$/);
-  if (call?.[1]) {
-    const target = call[1].replace(/\bfor me\b|\bplease\b/g, "").trim();
-    const number = normalisePhone(target);
-    if (number && /\d/.test(target)) return { type: "CALL_NUMBER", number };
-    if (target.length >= 2 && target.length <= 40) return { type: "CALL_CONTACT", contact: target };
-  }
+  // Never keyword-matched: a phone call is only executed when the COMPLETE
+  // sentence clearly asks for one (see classifyCallRequest).
+  const callIntent = classifyCallRequest(input);
+  if (callIntent.kind === "call") return callIntent.intent;
 
   // --- messages ----------------------------------------------------------
   const sms = text.match(
