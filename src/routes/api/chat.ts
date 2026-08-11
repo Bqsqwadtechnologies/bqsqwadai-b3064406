@@ -256,11 +256,18 @@ export const Route = createFileRoute("/api/chat")({
           freeEligible = res.freeEligible;
           chatCost = res.cost;
         } catch (creditError) {
-          const message = creditError instanceof Error ? creditError.message : "Could not reserve credits.";
-          if (String(message).toLowerCase().includes("enough") || String(message).includes("balance")) {
+          const message =
+            creditError instanceof Error ? creditError.message : "Usage check failed.";
+          const lower = String(message).toLowerCase();
+          // 402 only when the usage system confirms exhausted access — anything
+          // else is an infrastructure fault and must not read as "out of credits".
+          if (lower.includes("enough") || lower.includes("balance") || lower.includes("limit")) {
             return new Response(message, { status: 402 });
           }
-          return new Response(message, { status: 500 });
+          return new Response(
+            "BQ Sqwad AI could not start that request. Please try again in a moment.",
+            { status: 500 },
+          );
         }
 
         const context: string[] = [];
