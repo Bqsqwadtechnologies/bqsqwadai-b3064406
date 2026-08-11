@@ -159,25 +159,31 @@ export const Route = createFileRoute("/api/chat")({
         // Warm the admin-managed model configuration, then build the chain. A
         // deep/research request is allowed to use the stronger configured model;
         // ordinary conversations stay on the cost-efficient default.
-        const { primeChatModels } = await import("@/lib/ai-gateway.server");
-        const [{ classifyRoutingTier }] = await Promise.all([
-          import("@/lib/ai-models.server"),
-          primeChatModels(),
-        ]);
+        const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS } = await import(
+          "@/lib/assistant.server"
+        );
         const routingProbe = [...(messages as UIMessage[])].reverse().find((m) => m.role === "user");
         const routingText = (routingProbe?.parts ?? [])
           .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
           .join(" ")
           .trim();
-        // NORMAL -> cheapest model, COMPLEX -> stronger model, EXTREME -> maximum
-        // model. Classification is server-side only and never exposed to users.
-        const routingTier = classifyRoutingTier({
+        // Cost protection: a single turn cannot push an unbounded context.
+        if (routingText.length > MAX_ASSISTANT_INPUT_CHARS) {
+          return new Response(
+            "That message is too long for one request. Please split it into smaller parts.",
+            { status: 413 },
+          );
+        }
+        // Central assistant router: NORMAL -> cheapest model, COMPLEX -> stronger
+        // model, EXTREME -> maximum model. Server-side only, never exposed.
+        const selection = await selectAssistant({
           text: routingText,
           deep: deep === true,
           hasFile: routingProbe?.parts.some((p) => p.type === "file") ?? false,
         });
+        const routingTier = selection.tier;
         const complexRequest = routingTier !== "normal";
-        const providerChain = resolveChatProviders({ tier: routingTier });
+        const providerChain = selection.chain;
         if (providerChain.length === 0) {
           return new Response("AI services are temporarily unavailable. Please try again shortly.", {
             status: 503,

@@ -88,11 +88,17 @@ export const Route = createFileRoute("/api/voice-turn")({
         }
 
         const { streamText } = await import("ai");
-        // Live Voice uses the SAME provider router as chat: no separate,
-        // separately-breakable provider setup for voice.
-        const { resolveChatProviders, BQ_SYSTEM_PROMPT, noteProviderFailure, noteProviderSuccess } =
+        // Live Voice uses the SAME central assistant router as every other
+        // surface: one model-selection path, no separate voice provider setup.
+        const { BQ_SYSTEM_PROMPT, noteProviderFailure, noteProviderSuccess } =
           await import("@/lib/ai-gateway.server");
-        const providers = resolveChatProviders();
+        const { selectAssistant } = await import("@/lib/assistant.server");
+        const providers = (
+          await selectAssistant({
+            text: parsed.question,
+            hasFile: Boolean(parsed.imageDataUrl),
+          })
+        ).chain;
         if (providers.length === 0) {
           return Response.json(
             { error: "AI services are temporarily unavailable. Please try again shortly." },
