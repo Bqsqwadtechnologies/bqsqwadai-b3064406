@@ -143,6 +143,32 @@ export async function runVideoCheck(input: {
   if (!job) return { status: "failed", message: "That video job could not be found." };
   const result = await pollVideoOperation(job.operation);
   if (result.status !== "ready") return result;
+  // A "ready" operation can still hand back an unplayable file; verify before
+  // storing it or keeping the user's credits.
+  const { verifyMp4 } = await import("@/lib/video-verify.server");
+  const check = verifyMp4(result.bytes);
+  if (!check.ok) {
+    const { refundCredits } = await import("@/lib/credits.server");
+    await refundCredits({
+      uid,
+      credits: job.credits,
+      feature: `video-${job.quality}`,
+      reference: job.id,
+      note: `Video unplayable: ${check.reason}`.slice(0, 180),
+    }).catch(() => {});
+    const { recordIncident } = await import("@/lib/monitoring.server");
+    await recordIncident({
+      source: "video",
+      severity: "warning",
+      message: `Video generation finished but ${check.reason}`,
+      context: { jobId: job.id, quality: job.quality },
+      uid,
+    }).catch(() => undefined);
+    return {
+      status: "failed",
+      message: `The render finished but ${check.reason}. Your credits have been returned — please try again.`,
+    };
+  }
   const fileName = `${slugify(job.title)}-${job.quality}.mp4`;
   const { url } = await uploadGeneratedFile({
     uid,

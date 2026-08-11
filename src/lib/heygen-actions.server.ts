@@ -358,6 +358,49 @@ export async function runHeygenCheck(input: {
   const finalCredits = heygenCreditCost(job.rate, seconds);
   let credits = job.charged;
 
+  // Download and verify the file BEFORE settling credits: an unplayable file is
+  // a failed job, so the user keeps every credit.
+  const bytes = await downloadHeygenVideo(state.url);
+  const { verifyMp4 } = await import("@/lib/video-verify.server");
+  const check = verifyMp4(bytes);
+  if (!check.ok) {
+    if (!job.settled) {
+      await markHeygenJobSettled(uid, job.id);
+      if (job.charged > 0) {
+        await refundCredits({
+          uid,
+          credits: job.charged,
+          feature: `${FEATURE}-${job.quality}`,
+          reference: job.id,
+          note: `Avatar video unplayable: ${check.reason}`.slice(0, 180),
+        }).catch(() => {});
+      }
+      await recordHeygenCost({
+        id: job.id,
+        uid,
+        typeId: job.typeId,
+        quality: job.quality,
+        seconds: 0,
+        credits: 0,
+        providerUsd: null,
+        status: "failed",
+      });
+    }
+    console.error(`[heygen] job ${job.id} unplayable: ${check.reason}`);
+    const { recordIncident } = await import("@/lib/monitoring.server");
+    await recordIncident({
+      source: "video",
+      severity: "warning",
+      message: `Avatar video finished but ${check.reason}`,
+      context: { jobId: job.id, quality: job.quality },
+      uid,
+    }).catch(() => undefined);
+    return {
+      status: "failed",
+      message: `The render finished but ${check.reason}. Your credits have been returned — please try again.`,
+    };
+  }
+
   if (!job.settled) {
     await markHeygenJobSettled(uid, job.id);
     const difference = finalCredits - job.reserved;
@@ -394,7 +437,6 @@ export async function runHeygenCheck(input: {
     });
   }
 
-  const bytes = await downloadHeygenVideo(state.url);
   const fileName = `${slugify(job.title || "avatar-video")}-${job.quality}.mp4`;
   const { url } = await uploadGeneratedFile({
     uid,

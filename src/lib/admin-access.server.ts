@@ -233,6 +233,13 @@ export async function resolveAdmin(
         ip,
         severity: "alert",
       });
+      const { recordSecurityEvent } = await import("@/lib/monitoring.server");
+      await recordSecurityEvent({
+        kind: "admin.denied",
+        subject: email || user.uid,
+        detail: "A non-admin account attempted an admin action.",
+        ip,
+      }).catch(() => undefined);
       throw new AdminAccessError("Administrator access required.", "forbidden");
     }
     if (!user.emailVerified) {
@@ -505,6 +512,13 @@ export async function recordLoginFailure(ip: string | null, reason: string): Pro
       lastAt: new Date().toISOString(),
     });
     if (failures === ADMIN_LOGIN_MAX_FAILURES) {
+      const { recordSecurityEvent } = await import("@/lib/monitoring.server");
+      await recordSecurityEvent({
+        kind: "auth.bruteforce",
+        subject: ip ?? "unknown IP",
+        detail: `${failures} failed admin access attempts (${reason}).`,
+        ip,
+      }).catch(() => undefined);
       await adminSetDoc(`adminAlerts/${Date.now()}_${key}`, {
         actorEmail: "unknown",
         action: "admin.login.blocked",

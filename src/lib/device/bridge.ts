@@ -38,6 +38,8 @@ export type DeviceActionBridge = {
   turnFlashlightOff?: () => Promise<BridgeOutcome>;
   /** 0-100. */
   setBrightness?: (level: number) => Promise<BridgeOutcome>;
+  /** 0-100 media volume. */
+  setVolume?: (level: number) => Promise<BridgeOutcome>;
   makeCall?: (number: string) => Promise<BridgeOutcome>;
   sendSms?: (number: string, message: string) => Promise<BridgeOutcome>;
   findContact?: (name: string) => Promise<Array<{ name: string; number: string }>>;

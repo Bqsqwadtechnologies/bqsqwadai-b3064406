@@ -138,6 +138,7 @@ export function installNativeBridge(): DeviceActionBridge | null {
       if (system.ok) return system;
       return invoke("setBrightness", { level });
     },
+    setVolume: (level) => invoke("setVolume", { level }),
     makeCall: (number) => invoke("makeCall", { number }),
     sendSms: (number, message) => invoke("sendSms", { number, message }),
     findContact: async (name) => {

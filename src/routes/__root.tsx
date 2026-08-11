@@ -205,6 +205,33 @@ function RootComponent() {
     });
   }, []);
 
+  // Real browser crashes reach the administrator instead of dying silently in
+  // the user's console. Throttling and de-duplication happen server-side.
+  useEffect(() => {
+    let last = "";
+    const send = (message: string) => {
+      const trimmed = message.trim().slice(0, 600);
+      if (trimmed.length < 3 || trimmed === last) return;
+      last = trimmed;
+      void import("@/lib/monitoring.functions").then(({ reportClientError }) =>
+        reportClientError({
+          data: { message: trimmed, route: window.location.pathname, kind: "frontend" },
+        }).catch(() => undefined),
+      );
+    };
+    const onError = (event: ErrorEvent) => send(event.error?.stack ?? event.message);
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      send(reason instanceof Error ? (reason.stack ?? reason.message) : String(reason));
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

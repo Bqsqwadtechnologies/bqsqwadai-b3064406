@@ -362,6 +362,58 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
       if (!number) {
         return { status: "FAILED", message: "That doesn't look like a valid phone number." };
       }
+      return dialNumber(number);
+    }
+
+    case "VOLUME_SET": {
+      const level = Math.max(0, Math.min(100, intent.level ?? 50));
+      if (bridgeSupports("setVolume")) {
+        const outcome = await callBridge((bridge) => bridge.setVolume!(level));
+        if (outcome?.ok) {
+          return {
+            status: "EXECUTED",
+            message: level === 0 ? "Volume is muted." : `Media volume set to ${level}%.`,
+          };
+        }
+        if (outcome) {
+          return {
+            status: outcome.permissionRequired ? "REQUIRES_PERMISSION" : "FAILED",
+            message:
+              outcome.message ?? "Your phone refused the volume change — Do Not Disturb may be on.",
+          };
+        }
+      }
+      return {
+        status: "NOT_SUPPORTED",
+        message:
+          "I can't change your phone's volume from the web app — use the volume buttons. I can still change how loudly I speak in Settings → Voice.",
+      };
+    }
+
+    case "EMERGENCY_CALL": {
+      // An emergency number is NEVER dialled automatically: it is placed in the
+      // dialler and the user presses call, exactly as Android and iOS require.
+      const number = intent.number ?? "112";
+      const opened = openSystemUrl(`tel:${number}`);
+      return opened
+        ? {
+            status: "OPENED_SYSTEM_INTERFACE",
+            message: `I've put ${number} in your dialler — press call to reach emergency services. If you can't dial, ask someone nearby to help right now.`,
+          }
+        : {
+            status: "FAILED",
+            message: `I could not open your dialler. Dial ${number} from your phone app now.`,
+          };
+    }
+
+    default:
+      return run2(intent, device);
+  }
+}
+
+/** Shared dialling path for a validated number. */
+async function dialNumber(number: string): Promise<DeviceActionResult> {
+  {
       // Direct dialling only when a native layer exposes it AND the user turned
       // Direct Actions on. Otherwise the OS dialler stays in charge.
       if (bridgeSupports("makeCall") && readTrust().directCalls) {
@@ -379,8 +431,11 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
             message: `I opened your phone dialler with ${number}. Press the call button to connect — apps aren't allowed to dial for you.`,
           }
         : { status: "FAILED", message: "Your phone dialler could not be opened." };
-    }
+  }
+}
 
+async function run2(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceActionResult> {
+  switch (intent.type) {
     case "CALL_CONTACT": {
       try {
         // Native contact lookup by name: only the matching entries are read,
@@ -589,6 +644,12 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
           "Your phone does not allow BQ Sqwad AI to power off the device from this environment. Hold the power button, or use the power menu in quick settings.",
       };
     }
+
+    default:
+      return {
+        status: "NOT_SUPPORTED",
+        message: "I don't have a safe way to do that on this device.",
+      };
   }
 }
 

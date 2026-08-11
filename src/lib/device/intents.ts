@@ -11,7 +11,9 @@ export type DeviceIntentType =
   | "FLASHLIGHT_ON"
   | "FLASHLIGHT_OFF"
   | "BRIGHTNESS_SET"
+  | "VOLUME_SET"
   | "CALL_NUMBER"
+  | "EMERGENCY_CALL"
   | "CALL_CONTACT"
   | "OPEN_MESSAGES"
   | "GET_CURRENT_LOCATION"
@@ -83,8 +85,22 @@ export const INTENT_SPECS: Record<DeviceIntentType, IntentSpec> = {
     requiresConfirmation: false,
     trustable: true,
   },
+  VOLUME_SET: {
+    label: "Change the volume",
+    capability: "volume",
+    requiresConfirmation: false,
+    trustable: true,
+  },
   CALL_NUMBER: {
     label: "Place a call",
+    capability: "call",
+    requiresConfirmation: true,
+    permission: "phone",
+  },
+  EMERGENCY_CALL: {
+    // Never auto-run: an emergency number always goes through the dialler with
+    // the user pressing call.
+    label: "Call emergency services",
     capability: "call",
     requiresConfirmation: true,
     permission: "phone",
@@ -410,6 +426,28 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
     if (/increase|raise|up|more|brighter/.test(text)) return { type: "BRIGHTNESS_SET", level: 80 };
   }
 
+  // --- volume ------------------------------------------------------------
+  if (/\bvolume\b|\bsound\b|\bmute\b|\blouder\b|\bquieter\b/.test(text)) {
+    const pct = text.match(/(\d{1,3})\s*%/) ?? text.match(/to\s+(\d{1,3})\b/);
+    if (pct?.[1]) return { type: "VOLUME_SET", level: Math.min(100, Number(pct[1])) };
+    if (/\bmute\b|silence|\bsound off\b/.test(text)) return { type: "VOLUME_SET", level: 0 };
+    if (/max(imum)?|full|loudest/.test(text)) return { type: "VOLUME_SET", level: 100 };
+    if (/louder|increase|raise|up|more/.test(text)) return { type: "VOLUME_SET", level: 80 };
+    if (/quieter|lower|reduce|down|less/.test(text)) return { type: "VOLUME_SET", level: 25 };
+  }
+
+  // --- emergency ---------------------------------------------------------
+  const mentionsEmergency =
+    /\b(emergency|ambulance|fire service|fire brigade|emergency services)\b/.test(text) ||
+    /\b(112|911|999|199)\b/.test(text);
+  const asksToDial = /\b(call|dial|ring|phone|get me|i need|help me)\b/.test(text);
+  if (mentionsEmergency && asksToDial && !CALL_DISCUSSION.test(text)) {
+    const explicit = /\b(112|911|999|199)\b/.exec(text);
+    return explicit
+      ? { type: "EMERGENCY_CALL", number: explicit[1]! }
+      : { type: "EMERGENCY_CALL" };
+  }
+
   // --- calls -------------------------------------------------------------
   // Never keyword-matched: a phone call is only executed when the COMPLETE
   // sentence clearly asks for one (see classifyCallRequest).
@@ -514,6 +552,10 @@ export function summariseIntent(intent: DeviceIntent): string {
   switch (intent.type) {
     case "BRIGHTNESS_SET":
       return `Set brightness to ${intent.level ?? 50}%`;
+    case "VOLUME_SET":
+      return intent.level === 0 ? "Mute the volume" : `Set volume to ${intent.level ?? 50}%`;
+    case "EMERGENCY_CALL":
+      return `Open the dialler for emergency services${intent.number ? ` (${intent.number})` : ""}`;
     case "CALL_NUMBER":
       return `Call ${intent.number}`;
     case "CALL_CONTACT":
