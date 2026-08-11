@@ -326,7 +326,11 @@ function SubjectPage() {
       {(siblings.length > 0 || related.length > 0) && (
         <Section title="Continue in this field">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {[...siblings, ...related].slice(0, 9).map((s) => (
+            {/* siblings and related can overlap — dedupe so React keys stay unique */}
+            {[...new Map([...siblings, ...related].map((s) => [s.subject_id, s])).values()]
+              .filter((s) => s.subject_id !== subject.subject_id)
+              .slice(0, 9)
+              .map((s) => (
               <Link
                 key={s.subject_id}
                 to="/learn/$subject"
