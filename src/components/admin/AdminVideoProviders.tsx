@@ -23,8 +23,7 @@ async function token() {
 
 const PREFERENCES = [
   { id: "auto" as const, label: "Auto (recommended)" },
-  { id: "kling" as const, label: "Kling first" },
-  { id: "veo" as const, label: "Veo first" },
+  { id: "veo" as const, label: "BQ video engine" },
 ];
 
 export function AdminVideoProviders() {
@@ -101,19 +100,6 @@ export function AdminVideoProviders() {
 
         {data && (
           <>
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span
-                className={`rounded-full border px-3 py-1 ${
-                  data.kling.ok
-                    ? "border-neon/50 bg-neon/10 text-neon"
-                    : "border-destructive/50 bg-destructive/10 text-destructive"
-                }`}
-              >
-                Kling: {data.kling.configured ? (data.kling.ok ? "connected" : "error") : "not configured"}
-              </span>
-              <span className="text-muted-foreground">{data.kling.message}</span>
-            </div>
-
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <span
                 className={`rounded-full border px-3 py-1 ${
@@ -208,14 +194,6 @@ export function AdminVideoProviders() {
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
-                variant={data.config.klingEnabled ? "default" : "outline"}
-                disabled={saving}
-                onClick={() => void save({ klingEnabled: !data.config.klingEnabled })}
-              >
-                Kling {data.config.klingEnabled ? "enabled" : "disabled"}
-              </Button>
-              <Button
-                size="sm"
                 variant={data.config.fallback ? "default" : "outline"}
                 disabled={saving}
                 onClick={() => void save({ fallback: !data.config.fallback })}
@@ -224,29 +202,10 @@ export function AdminVideoProviders() {
               </Button>
             </div>
 
-            <div className="space-y-2 sm:max-w-sm">
-              <Label htmlFor="kling-model">Kling model</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="kling-model"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder="kling-v2-1"
-                />
-                <Button size="sm" disabled={saving} onClick={() => void save({ klingModel: model })}>
-                  Save
-                </Button>
-              </div>
-            </div>
-
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-border/60 p-3">
                 <p className="text-xs text-muted-foreground">Video jobs (recent)</p>
                 <p className="text-xl font-semibold">{data.usage.total}</p>
-              </div>
-              <div className="rounded-lg border border-border/60 p-3">
-                <p className="text-xs text-muted-foreground">Rendered by Kling</p>
-                <p className="text-xl font-semibold">{data.usage.kling}</p>
               </div>
               <div className="rounded-lg border border-border/60 p-3">
                 <p className="text-xs text-muted-foreground">Top models</p>
