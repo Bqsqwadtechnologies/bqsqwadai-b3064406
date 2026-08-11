@@ -57,6 +57,9 @@ const AdminVideoProviders = lazy(() =>
     default: m.AdminVideoProviders,
   })),
 );
+const AdminAiProviders = lazy(() =>
+  import("@/components/admin/AdminAiProviders").then((m) => ({ default: m.AdminAiProviders })),
+);
 const AdminAudit = lazy(() =>
   import("@/components/admin/AdminAudit").then((m) => ({ default: m.AdminAudit })),
 );
@@ -482,6 +485,7 @@ function AdminDashboard() {
         <AdminRoles />
         <AdminLearning />
         <AdminLifeMatters />
+        <AdminAiProviders />
         <AdminAudit />
         <AdminCreditControl />
         <AdminCredits />
