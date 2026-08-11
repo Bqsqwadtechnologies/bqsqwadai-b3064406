@@ -86,7 +86,12 @@ function toSubjectNode(row: Record<string, unknown>): SubjectNode | null {
   const name = String(row.name ?? "").trim();
   if (!id || !name) return null;
   const list = (value: unknown): string[] =>
-    Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean).slice(0, 24) : [];
+    Array.isArray(value)
+      ? value
+          .map((v) => String(v))
+          .filter(Boolean)
+          .slice(0, 24)
+      : [];
   const tier = Number(row.importance_tier ?? 3);
   const levels = list(row.education_level).filter((l): l is EducationLevel =>
     (EDUCATION_LEVELS as readonly string[]).includes(l),
@@ -101,7 +106,7 @@ function toSubjectNode(row: Record<string, unknown>): SubjectNode | null {
     categoryName: String(row.categoryName ?? row.category ?? "Practical"),
     field: String(row.field ?? "General"),
     fieldId: String(row.fieldId ?? slugify(String(row.field ?? "general"))),
-    importance_tier: ((tier >= 1 && tier <= 5 ? tier : 3) as ImportanceTier),
+    importance_tier: (tier >= 1 && tier <= 5 ? tier : 3) as ImportanceTier,
     difficulty: ((DIFFICULTIES as readonly string[]).includes(difficulty)
       ? difficulty
       : "beginner") as Difficulty,
@@ -203,9 +208,7 @@ export async function exploreSubjects(query: ExploreQuery): Promise<ExploreResul
   });
   if (query.career) {
     const needle = query.career.toLowerCase();
-    matched = matched.filter((s) =>
-      s.career_paths.some((c) => c.toLowerCase().includes(needle)),
-    );
+    matched = matched.filter((s) => s.career_paths.some((c) => c.toLowerCase().includes(needle)));
   }
 
   const domainCounts = new Map<string, { name: string; count: number }>();
@@ -543,9 +546,7 @@ export async function adminSubjectOverview() {
   return {
     seed,
     customCount: custom.length,
-    custom: custom
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .slice(0, 300),
+    custom: custom.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300),
     byDomain: [...byDomain.entries()].map(([id, count]) => ({ id, count })),
   };
 }

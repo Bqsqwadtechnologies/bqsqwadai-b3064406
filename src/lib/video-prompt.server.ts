@@ -30,12 +30,9 @@ function fallbackCompile(prompt: string, seconds: number): string {
   // scene and the payoff) and say plainly that the middle was condensed.
   const head = prompt.slice(0, Math.floor(PROVIDER_PROMPT_LIMIT * 0.65)).trim();
   const tail = prompt.slice(-Math.floor(PROVIDER_PROMPT_LIMIT * 0.25)).trim();
-  return [
-    head,
-    "…",
-    tail,
-    `\n\nRender this as one continuous ${seconds}-second sequence.`,
-  ].join("\n");
+  return [head, "…", tail, `\n\nRender this as one continuous ${seconds}-second sequence.`].join(
+    "\n",
+  );
 }
 
 export async function compileVideoPrompt(

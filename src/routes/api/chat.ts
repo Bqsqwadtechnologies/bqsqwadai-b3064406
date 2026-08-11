@@ -117,9 +117,15 @@ function classifyProviderError(raw: string): {
     };
   }
   if (/fetch failed|network|econnreset|socket|aborted/.test(lower)) {
-    return { kind: "network", message: "The connection dropped before the answer finished. Please try again." };
+    return {
+      kind: "network",
+      message: "The connection dropped before the answer finished. Please try again.",
+    };
   }
-  return { kind: "unknown", message: "BQ Sqwad AI could not finish that answer. Please try again." };
+  return {
+    kind: "unknown",
+    message: "BQ Sqwad AI could not finish that answer. Please try again.",
+  };
 }
 
 function trimHistory(messages: UIMessage[]): UIMessage[] {
@@ -159,10 +165,11 @@ export const Route = createFileRoute("/api/chat")({
         // Warm the admin-managed model configuration, then build the chain. A
         // deep/research request is allowed to use the stronger configured model;
         // ordinary conversations stay on the cost-efficient default.
-        const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS } = await import(
-          "@/lib/assistant.server"
-        );
-        const routingProbe = [...(messages as UIMessage[])].reverse().find((m) => m.role === "user");
+        const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS } =
+          await import("@/lib/assistant.server");
+        const routingProbe = [...(messages as UIMessage[])]
+          .reverse()
+          .find((m) => m.role === "user");
         const routingText = (routingProbe?.parts ?? [])
           .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
           .join(" ")
@@ -185,9 +192,12 @@ export const Route = createFileRoute("/api/chat")({
         const complexRequest = routingTier !== "normal";
         const providerChain = selection.chain;
         if (providerChain.length === 0) {
-          return new Response("AI services are temporarily unavailable. Please try again shortly.", {
-            status: 503,
-          });
+          return new Response(
+            "AI services are temporarily unavailable. Please try again shortly.",
+            {
+              status: 503,
+            },
+          );
         }
         let resolved = providerChain[0]!;
         let MODEL_ID = resolved.modelId;
@@ -620,15 +630,18 @@ export const Route = createFileRoute("/api/chat")({
             // Errors must surface immediately. The default 3-attempt retry chain
             // added ~6s of silence before the user saw anything on a failure.
             maxRetries: 1,
-            providerOptions: candidate.provider === "google-gemini" ? {
-              // Time-to-first-token: the model used to run a full internal
-              // "thinking" pass (~2.5-3s of silence) before the first token.
-              // Minimal thinking keeps answer quality for chat while the first
-              // words arrive in well under a second.
-              google: {
-                thinkingConfig: { thinkingLevel: deep === true ? "low" : "minimal" },
-              },
-            } : {},
+            providerOptions:
+              candidate.provider === "google-gemini"
+                ? {
+                    // Time-to-first-token: the model used to run a full internal
+                    // "thinking" pass (~2.5-3s of silence) before the first token.
+                    // Minimal thinking keeps answer quality for chat while the first
+                    // words arrive in well under a second.
+                    google: {
+                      thinkingConfig: { thinkingLevel: deep === true ? "low" : "minimal" },
+                    },
+                  }
+                : {},
             onChunk: ({ chunk }) => {
               if (marks.firstToken === undefined && chunk.type === "text-delta") {
                 mark("firstToken");

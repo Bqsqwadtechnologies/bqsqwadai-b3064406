@@ -408,7 +408,10 @@ export async function retrieveContext(
   const hits: ContextHit[] = [];
   for (const entry of vault) {
     if (entry.archived) continue;
-    const score = scoreText(query, `${entry.title} ${entry.description} ${entry.tags.join(" ")} ${entry.content}`);
+    const score = scoreText(
+      query,
+      `${entry.title} ${entry.description} ${entry.tags.join(" ")} ${entry.content}`,
+    );
     if (score > 0) {
       hits.push({
         kind: "knowledge",
@@ -559,7 +562,15 @@ export async function savePlan(
     updatedAt: now(),
   };
   await adminSetDoc(`bizPlans/${id}`, record as never);
-  return { id, ownerUid, workspaceId: input.workspaceId, title: record.title, sections, createdAt: record.createdAt, updatedAt: record.updatedAt };
+  return {
+    id,
+    ownerUid,
+    workspaceId: input.workspaceId,
+    title: record.title,
+    sections,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
 }
 
 export async function deletePlan(ownerUid: string, id: string): Promise<void> {
@@ -678,7 +689,10 @@ export async function runIntelligence(ownerUid: string, ws: BizWorkspace): Promi
     .slice(0, 40)
     .map((v) => `[${v.category}] ${v.title}: ${v.content.slice(0, 800)}`)
     .join("\n\n");
-  const faqText = faqs.slice(0, 40).map((f) => `Q: ${f.question}\nA: ${f.answer}`).join("\n");
+  const faqText = faqs
+    .slice(0, 40)
+    .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
+    .join("\n");
 
   const scoring = await complete(
     `You are a business analyst. Return ONLY compact JSON, no prose, no markdown fences. ${GROUNDING_RULE}`,
@@ -687,7 +701,10 @@ export async function runIntelligence(ownerUid: string, ws: BizWorkspace): Promi
   let overall = 0;
   let areas: HealthArea[] = [];
   try {
-    const cleaned = scoring.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+    const cleaned = scoring
+      .replace(/^```(?:json)?/i, "")
+      .replace(/```$/, "")
+      .trim();
     const parsed = JSON.parse(cleaned) as { overall?: number; areas?: HealthArea[] };
     overall = Math.max(0, Math.min(100, Math.round(Number(parsed.overall ?? 0))));
     areas = (parsed.areas ?? []).map((a) => ({
@@ -748,49 +765,57 @@ export const AGENTS: Array<{ id: AgentRole; name: string; blurb: string; system:
     id: "marketing",
     name: "Marketing Agent",
     blurb: "Campaigns, content calendars, ad concepts and channel plans.",
-    system: "You are the Marketing Agent: build campaigns, calendars, ad concepts, social posts and measurement plans.",
+    system:
+      "You are the Marketing Agent: build campaigns, calendars, ad concepts, social posts and measurement plans.",
   },
   {
     id: "sales",
     name: "Sales Agent",
     blurb: "Lead qualification, follow-ups and objection handling.",
-    system: "You are the Sales Agent: qualify leads, write follow-ups, handle objections and prepare sales responses.",
+    system:
+      "You are the Sales Agent: qualify leads, write follow-ups, handle objections and prepare sales responses.",
   },
   {
     id: "support",
     name: "Customer Support Agent",
     blurb: "Answers customers from the Knowledge Vault and FAQs only.",
-    system: "You are the Customer Support Agent. Answer strictly from the supplied knowledge and FAQs. If the answer is not there, say so and suggest the owner add it.",
+    system:
+      "You are the Customer Support Agent. Answer strictly from the supplied knowledge and FAQs. If the answer is not there, say so and suggest the owner add it.",
   },
   {
     id: "research",
     name: "Research Agent",
     blurb: "Markets, competitors, trends and opportunities.",
-    system: "You are the Research Agent: analyse markets, competitors, trends and opportunities. Separate facts from hypotheses.",
+    system:
+      "You are the Research Agent: analyse markets, competitors, trends and opportunities. Separate facts from hypotheses.",
   },
   {
     id: "operations",
     name: "Operations Agent",
     blurb: "Procedures, checklists and workflows.",
-    system: "You are the Operations Agent: produce procedures, checklists, SOPs and workflow designs.",
+    system:
+      "You are the Operations Agent: produce procedures, checklists, SOPs and workflow designs.",
   },
   {
     id: "strategy",
     name: "Strategy Agent",
     blurb: "Goal analysis and recommended strategic moves.",
-    system: "You are the Strategy Agent: analyse goals and recommend prioritised strategic actions with reasoning.",
+    system:
+      "You are the Strategy Agent: analyse goals and recommend prioritised strategic actions with reasoning.",
   },
   {
     id: "finance",
     name: "Finance Planning Agent",
     blurb: "Planning models and scenarios from your own numbers.",
-    system: "You are the Finance Planning Agent: build planning models and scenarios ONLY from numbers the user supplied. Label every assumption. Never present output as financial advice.",
+    system:
+      "You are the Finance Planning Agent: build planning models and scenarios ONLY from numbers the user supplied. Label every assumption. Never present output as financial advice.",
   },
   {
     id: "executive",
     name: "Executive Agent",
     blurb: "Combines the other agents into a management brief.",
-    system: "You are the Executive Agent: synthesise marketing, sales, support, research, operations, strategy and finance perspectives into one prioritised management brief.",
+    system:
+      "You are the Executive Agent: synthesise marketing, sales, support, research, operations, strategy and finance perspectives into one prioritised management brief.",
   },
 ];
 
@@ -803,7 +828,9 @@ export async function runAgent(
   const agent = AGENTS.find((a) => a.id === role);
   if (!agent) throw new Error("Unknown agent.");
   const hits = await retrieveContext(ownerUid, ws.id, task, 10);
-  const knowledge = hits.map((h) => `[${h.kind}:${h.category}] ${h.title}: ${h.snippet}`).join("\n\n");
+  const knowledge = hits
+    .map((h) => `[${h.kind}:${h.category}] ${h.title}: ${h.snippet}`)
+    .join("\n\n");
   const body = await complete(
     `${agent.system}\nYou work for the business described below inside BQ Sqwad AI. Write actionable markdown. ${GROUNDING_RULE}`,
     `Business profile:\n${workspaceProfile(ws)}\n\nRelevant knowledge:\n${knowledge || "(nothing matched in the Knowledge Vault)"}\n\nTask: ${task}`,
@@ -836,7 +863,9 @@ export async function answerBusinessQuestion(
   question: string,
 ): Promise<{ answer: string; sources: ContextHit[] }> {
   const hits = await retrieveContext(ownerUid, ws.id, question, 8);
-  const knowledge = hits.map((h) => `[${h.kind}:${h.category}] ${h.title}: ${h.snippet}`).join("\n\n");
+  const knowledge = hits
+    .map((h) => `[${h.kind}:${h.category}] ${h.title}: ${h.snippet}`)
+    .join("\n\n");
   const answer = await complete(
     `You are the Business AI for "${ws.name}" inside BQ Sqwad AI. ${GROUNDING_RULE}`,
     `Business profile:\n${workspaceProfile(ws)}\n\nKnowledge:\n${knowledge || "(nothing saved yet)"}\n\nQuestion: ${question}`,

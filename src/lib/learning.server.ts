@@ -1030,9 +1030,7 @@ async function readPricingDoc(): Promise<PricingConfigDoc> {
 }
 
 /** Base plans merged with admin overrides. Read at request time. */
-export async function getDynamicPlans(): Promise<
-  Array<ReturnType<typeof learningPlanById>>
-> {
+export async function getDynamicPlans(): Promise<Array<ReturnType<typeof learningPlanById>>> {
   const cfg = await readPricingDoc();
   return LEARNING_PLANS.map((plan) => {
     const patch = cfg.planOverrides?.[plan.id] as Partial<typeof plan> | undefined;
@@ -1080,7 +1078,10 @@ export async function getCapabilityConfig(): Promise<
   const cfg = await readPricingDoc();
   const out = {} as Record<CapabilityId, { enabled: boolean; minTier: PremiumTierId }>;
   (Object.keys(DEFAULT_CAPABILITY_MIN_TIER) as CapabilityId[]).forEach((id) => {
-    out[id] = cfg.capabilityConfig?.[id] ?? { enabled: true, minTier: DEFAULT_CAPABILITY_MIN_TIER[id] };
+    out[id] = cfg.capabilityConfig?.[id] ?? {
+      enabled: true,
+      minTier: DEFAULT_CAPABILITY_MIN_TIER[id],
+    };
   });
   return out;
 }

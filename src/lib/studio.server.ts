@@ -450,10 +450,7 @@ function sanitizeMusicPrompt(prompt: string): string {
   return String(prompt)
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/```+/g, " ")
-    .replace(
-      /\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above|earlier)\s+\w+/gi,
-      " ",
-    )
+    .replace(/\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above|earlier)\s+\w+/gi, " ")
     .replace(/\b(system|developer|assistant)\s*(prompt|message|instruction)s?\b/gi, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -1044,18 +1041,16 @@ export type VideoJob = {
 export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
   await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, {
     ...job,
-    segments: JSON.stringify(job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }]),
+    segments: JSON.stringify(
+      job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }],
+    ),
     createdAt: job.createdAt ?? new Date().toISOString(),
     settled: job.settled === true,
   });
 }
 
 /** Mark a job finished so credits can never be settled or refunded twice. */
-export async function settleVideoJob(
-  uid: string,
-  id: string,
-  result?: unknown,
-): Promise<void> {
+export async function settleVideoJob(uid: string, id: string, result?: unknown): Promise<void> {
   await adminSetDoc(`users/${uid}/videoJobs/${id}`, {
     settled: true,
     ...(result === undefined ? {} : { resultJson: JSON.stringify(result) }),

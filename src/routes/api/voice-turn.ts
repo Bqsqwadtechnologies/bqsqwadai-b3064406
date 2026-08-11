@@ -18,7 +18,9 @@ const bodySchema = z.object({
     .optional(),
   /** Current camera frame — only sent when the turn actually needs vision. */
   imageDataUrl: z.string().startsWith("data:image/").max(8_000_000).optional(),
-  style: z.enum(["concise", "balanced", "detailed", "friendly", "professional"]).default("balanced"),
+  style: z
+    .enum(["concise", "balanced", "detailed", "friendly", "professional"])
+    .default("balanced"),
   language: z.string().trim().max(20).default("en-US"),
 });
 
@@ -40,7 +42,6 @@ export const Route = createFileRoute("/api/voice-turn")({
         } catch {
           return Response.json({ error: "Invalid voice request." }, { status: 400 });
         }
-
 
         let uid: string;
         try {

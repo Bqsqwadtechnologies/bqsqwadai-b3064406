@@ -191,7 +191,11 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
   }
 
   void import("@/lib/analytics.server").then(({ logError }) =>
-    logError({ uid: options.uid ?? null, source: `assistant:${options.feature}`, message: lastError }),
+    logError({
+      uid: options.uid ?? null,
+      source: `assistant:${options.feature}`,
+      message: lastError,
+    }),
   );
   throw new Error("BQ Sqwad AI could not complete that request. Please try again shortly.");
 }

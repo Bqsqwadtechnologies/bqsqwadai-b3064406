@@ -147,15 +147,25 @@ export async function factCheck(input: {
   return {
     claim,
     verdict,
-    confidence: results.length === 0 ? Math.min(35, clampConfidence(json.confidence)) : clampConfidence(json.confidence),
+    confidence:
+      results.length === 0
+        ? Math.min(35, clampConfidence(json.confidence))
+        : clampConfidence(json.confidence),
     headline:
-      String(json.headline ?? "").trim().slice(0, 200) ||
+      String(json.headline ?? "")
+        .trim()
+        .slice(0, 200) ||
       (results.length ? "Verdict based on the sources below." : "Not enough live evidence found."),
     explanation:
-      String(json.explanation ?? "").trim().slice(0, 1600) ||
+      String(json.explanation ?? "")
+        .trim()
+        .slice(0, 1600) ||
       "TruthGuard AI could not build a reliable explanation for this claim. Try rephrasing it with more detail.",
     signals: Array.isArray(json.signals)
-      ? json.signals.map((s) => String(s).slice(0, 140)).filter(Boolean).slice(0, 4)
+      ? json.signals
+          .map((s) => String(s).slice(0, 140))
+          .filter(Boolean)
+          .slice(0, 4)
       : [],
     sources: used.map((r) => ({
       title: r.title.slice(0, 200),
@@ -190,7 +200,7 @@ export async function saveCheck(
 }
 
 function decode(row: Record<string, unknown>): TruthCheck {
-  const parseArray = <T,>(value: unknown, fallback: T[]): T[] => {
+  const parseArray = <T>(value: unknown, fallback: T[]): T[] => {
     if (Array.isArray(value)) return value as T[];
     try {
       const parsed = JSON.parse(String(value ?? "[]"));
