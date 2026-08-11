@@ -174,9 +174,6 @@ export async function replyAsAssistant(input: {
     });
   }
 
-  const resolved = resolveChatModel();
-  if (!resolved) throw new Error("AI is not configured.");
-
   const industry = industryModule(assistant.industry);
   const compliance = complianceMode(assistant.complianceMode);
   const persona =
@@ -220,8 +217,10 @@ export async function replyAsAssistant(input: {
     : input.message.slice(0, 4000);
 
   const started = Date.now();
-  const { text } = await generateText({
-    model: resolved.model,
+  const { runAssistant } = await import("@/lib/assistant.server");
+  const { text } = await runAssistant({
+    feature: "business-assistant",
+    routingText: input.message,
     system,
     messages: [
       ...history.slice(-16).map((m) => ({ role: m.role, content: m.text }) as const),
