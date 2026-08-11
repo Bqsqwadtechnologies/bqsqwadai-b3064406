@@ -9,11 +9,10 @@ import {
 } from "@/lib/ai-gateway.server";
 import {
   estimateInputTokens,
-  getChatTierCost,
+  estimateChatCost,
   reserveChatCredits,
   releaseChatReservation,
   settleChatReservation,
-  getPricing,
 } from "@/lib/credits.server";
 
 type ChatRequestBody = {
