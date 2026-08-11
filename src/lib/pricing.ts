@@ -156,25 +156,19 @@ export type CreditPackage = {
   id: string;
   name: string;
   credits: number;
-  bonus: number;
   price: number;
   enabled: boolean;
-  /**
-   * How long the purchased credits stay usable.
-   * Omitted or 0 = never expires (default for one-time packs).
-   * 1 = 24 hours, 7 = a week, 30 = a month, 365 = a year, 730 = two years.
-   */
+  /** Legacy field kept so historical purchase records still render. */
   validityDays?: number;
 };
 
-/** Validity windows the administrator can choose for a credit package. */
+/** Validity windows kept for historical purchase records. */
 export const VALIDITY_OPTIONS: Array<{ days: number; label: string }> = [
   { days: 0, label: "Never expires" },
   { days: 1, label: "24 hours" },
   { days: 7, label: "7 days" },
   { days: 30, label: "30 days" },
   { days: 365, label: "365 days" },
-  { days: 730, label: "730 days" },
 ];
 
 export function validityLabel(days?: number): string {
@@ -182,39 +176,28 @@ export function validityLabel(days?: number): string {
 }
 
 /**
- * RETIRED: one-time credit packages are no longer sold.
- *
- * Credits now arrive through the welcome grant, referral rewards and
- * subscription allocations only. The list stays empty (rather than deleted) so
- * historical purchase records that reference a package still render, and so any
- * stored admin configuration keeps a valid shape.
+ * BQ Sqwad AI does not sell one-time credits, credit packs or bonus credits.
+ * Every credit belongs to an active subscription plan and follows that plan's
+ * billing cycle. This list stays empty so historical records still render.
  */
 export const DEFAULT_PACKAGES: CreditPackage[] = [];
 
-export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly" | "twoyear";
+export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly";
 
-export const SUBSCRIPTION_PERIODS: SubscriptionPeriod[] = [
-  "daily",
-  "weekly",
-  "monthly",
-  "yearly",
-  "twoyear",
-];
+export const SUBSCRIPTION_PERIODS: SubscriptionPeriod[] = ["daily", "weekly", "monthly", "yearly"];
 
 export const PERIOD_DAYS: Record<SubscriptionPeriod, number> = {
   daily: 1,
   weekly: 7,
   monthly: 30,
   yearly: 365,
-  twoyear: 730,
 };
 
 export const PERIOD_LABEL: Record<SubscriptionPeriod, string> = {
-  daily: "Daily (24 hours)",
-  weekly: "Weekly (7 days)",
-  monthly: "Monthly (30 days)",
-  yearly: "Yearly (365 days)",
-  twoyear: "Two years (730 days)",
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+  yearly: "Yearly",
 };
 
 export const PERIOD_SHORT: Record<SubscriptionPeriod, string> = {
@@ -222,97 +205,197 @@ export const PERIOD_SHORT: Record<SubscriptionPeriod, string> = {
   weekly: "/week",
   monthly: "/month",
   yearly: "/year",
-  twoyear: "/2 years",
+};
+
+/** Plain-language renewal sentence shown on every plan card. */
+export const PERIOD_RENEWAL: Record<SubscriptionPeriod, string> = {
+  daily: "Billed every 24 hours. The credit allowance is refreshed on each renewal.",
+  weekly: "Billed every 7 days. The credit allowance is refreshed on each renewal.",
+  monthly: "Billed every 30 days. The credit allowance is refreshed on each renewal.",
+  yearly: "Billed once a year. The full annual credit allowance is available across the year.",
 };
 
 export type SubscriptionPlan = {
   id: string;
-  /** Marketing name, e.g. "Professional Plan". */
+  /** Marketing name, e.g. "Monthly Pro". */
   name: string;
-  /** Tier key shared by every period of the same plan. */
+  /** Tier key unique to this plan. */
   tier: string;
   credits: number;
   period: SubscriptionPeriod;
   price: number;
   enabled: boolean;
   featured?: boolean;
-  /** Optional badge, e.g. "17% OFF" on yearly plans. */
-  savingsLabel?: string;
+  /** Short admin-editable description shown on the plan card. */
+  description?: string;
 };
 
 /**
- * Premium subscription matrix: 7 tiers × daily/weekly/monthly/yearly,
- * plus a two-year option on the Enterprise and Ultimate tiers.
- * Credits are topped up every renewal and expire at the end of the period
- * (daily 24h, weekly 7d, monthly 30d, yearly 365d, two-year 730d).
+ * Subscription catalogue — DAILY, WEEKLY, MONTHLY and YEARLY only.
+ *
+ * A plan's stated allowance is exactly what the account receives: no bonus
+ * credits, no inflated counts, no fake discounts. Yearly plans carry a real
+ * annual allowance (12x the matching monthly allowance) at a genuine annual
+ * price.
  */
-const SUBSCRIPTION_MATRIX: Array<{
+type PlanSeed = {
   tier: string;
   name: string;
   credits: number;
+  price: number;
   featured?: boolean;
-  prices: Partial<Record<SubscriptionPeriod, number>>;
-}> = [
+  description?: string;
+};
+
+const DAILY_PLANS: PlanSeed[] = [
   {
-    tier: "starter",
-    name: "Starter Plan",
+    tier: "day-100",
+    name: "Day 100",
     credits: 100,
-    prices: { daily: 4.99, weekly: 7.99, monthly: 12.99, yearly: 69.99 },
+    price: 7.99,
+    description: "A full day of assistant, voice and creative work.",
   },
   {
-    tier: "basic",
-    name: "Basic Plan",
-    credits: 250,
-    prices: { daily: 7.99, weekly: 11.99, monthly: 17.99, yearly: 119.99 },
-  },
-  {
-    tier: "standard",
-    name: "Standard Plan",
-    credits: 500,
+    tier: "day-200",
+    name: "Day 200",
+    credits: 200,
+    price: 14.99,
     featured: true,
-    prices: { daily: 12.99, weekly: 18.99, monthly: 27.99, yearly: 199.99 },
-  },
-  {
-    tier: "professional",
-    name: "Professional Plan",
-    credits: 1000,
-    prices: { daily: 19.99, weekly: 29.99, monthly: 44.99, yearly: 349.99 },
-  },
-  {
-    tier: "business",
-    name: "Business Plan",
-    credits: 2500,
-    prices: { daily: 39.99, weekly: 59.99, monthly: 89.99, yearly: 699.99 },
-  },
-  {
-    tier: "enterprise",
-    name: "Enterprise Plan",
-    credits: 5000,
-    prices: { daily: 79.99, weekly: 119.99, monthly: 179.99, yearly: 1499.99, twoyear: 2499.99 },
-  },
-  {
-    tier: "ultimate",
-    name: "Ultimate Plan",
-    credits: 10000,
-    prices: { daily: 149.99, weekly: 219.99, monthly: 329.99, yearly: 2499.99, twoyear: 4999.99 },
+    description: "Double the daily allowance for heavier days.",
   },
 ];
 
-export const DEFAULT_SUBSCRIPTIONS: SubscriptionPlan[] = SUBSCRIPTION_MATRIX.flatMap((plan) =>
-  SUBSCRIPTION_PERIODS.filter((period) => typeof plan.prices[period] === "number").map(
-    (period) => ({
-      id: `sub-${plan.tier}-${period}`,
-      name: plan.name,
-      tier: plan.tier,
-      credits: plan.credits,
-      period,
-      price: plan.prices[period] as number,
-      enabled: true,
-      featured: plan.featured === true,
-      ...(period === "yearly" ? { savingsLabel: "17% OFF" } : {}),
-    }),
-  ),
-);
+const WEEKLY_PLANS: PlanSeed[] = [
+  {
+    tier: "week-100",
+    name: "Week Starter",
+    credits: 100,
+    price: 9.99,
+    description: "Light, everyday weekly use.",
+  },
+  {
+    tier: "week-300",
+    name: "Week Plus",
+    credits: 300,
+    price: 26.99,
+    featured: true,
+    description: "Regular chat, learning and voice through the week.",
+  },
+  {
+    tier: "week-700",
+    name: "Week Pro",
+    credits: 700,
+    price: 57.99,
+    description: "Creative generation and longer sessions.",
+  },
+  {
+    tier: "week-1500",
+    name: "Week Studio",
+    credits: 1500,
+    price: 119.99,
+    description: "Heavy studio, video and avatar work.",
+  },
+];
+
+const MONTHLY_PLANS: PlanSeed[] = [
+  {
+    tier: "month-100",
+    name: "Monthly Starter",
+    credits: 100,
+    price: 11.99,
+    description: "Everyday assistant essentials.",
+  },
+  {
+    tier: "month-300",
+    name: "Monthly Plus",
+    credits: 300,
+    price: 32.99,
+    featured: true,
+    description: "Daily assistant, learning and voice.",
+  },
+  {
+    tier: "month-700",
+    name: "Monthly Pro",
+    credits: 700,
+    price: 71.99,
+    description: "Deeper reasoning plus creative generation.",
+  },
+  {
+    tier: "month-1500",
+    name: "Monthly Studio",
+    credits: 1500,
+    price: 149.99,
+    description: "Sustained studio, video and avatar production.",
+  },
+  {
+    tier: "month-3000",
+    name: "Monthly Scale",
+    credits: 3000,
+    price: 289.99,
+    description: "High-volume power users and teams.",
+  },
+];
+
+/** Yearly = 12x the monthly allowance, billed once, at a real annual price. */
+const YEARLY_PLANS: PlanSeed[] = [
+  {
+    tier: "year-1200",
+    name: "Yearly Starter",
+    credits: 1200,
+    price: 119.99,
+    description: "1,200 credits for the year, the equal of 100 credits a month.",
+  },
+  {
+    tier: "year-3600",
+    name: "Yearly Plus",
+    credits: 3600,
+    price: 329.99,
+    featured: true,
+    description: "3,600 credits for the year, the equal of 300 credits a month.",
+  },
+  {
+    tier: "year-8400",
+    name: "Yearly Pro",
+    credits: 8400,
+    price: 719.99,
+    description: "8,400 credits for the year, the equal of 700 credits a month.",
+  },
+  {
+    tier: "year-18000",
+    name: "Yearly Studio",
+    credits: 18000,
+    price: 1499.99,
+    description: "18,000 credits for the year, the equal of 1,500 credits a month.",
+  },
+  {
+    tier: "year-36000",
+    name: "Yearly Scale",
+    credits: 36000,
+    price: 2899.99,
+    description: "36,000 credits for the year, the equal of 3,000 credits a month.",
+  },
+];
+
+function seedPlans(period: SubscriptionPeriod, seeds: PlanSeed[]): SubscriptionPlan[] {
+  return seeds.map((seed) => ({
+    id: `sub-${seed.tier}-${period}`,
+    name: seed.name,
+    tier: seed.tier,
+    credits: seed.credits,
+    period,
+    price: seed.price,
+    enabled: true,
+    featured: seed.featured === true,
+    ...(seed.description ? { description: seed.description } : {}),
+  }));
+}
+
+export const DEFAULT_SUBSCRIPTIONS: SubscriptionPlan[] = [
+  ...seedPlans("daily", DAILY_PLANS),
+  ...seedPlans("weekly", WEEKLY_PLANS),
+  ...seedPlans("monthly", MONTHLY_PLANS),
+  ...seedPlans("yearly", YEARLY_PLANS),
+];
 
 /** Advertising is shown to free accounts only. */
 export type AdSettings = {
@@ -355,8 +438,6 @@ export type Promotion = {
   code: string;
   /** Percentage discount applied to a purchase, 0-100. */
   discountPercent: number;
-  /** Extra credits granted on top of the purchase. */
-  bonusCredits: number;
   enabled: boolean;
   expiresAt?: string;
 };
