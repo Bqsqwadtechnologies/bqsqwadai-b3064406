@@ -18,6 +18,16 @@ const startInput = auth.extend({
   avatarIds: z.array(z.string().trim().min(4).max(80)).max(3).default([]),
   voiceId: z.string().trim().max(80).nullish(),
   seconds: z.number().min(4).max(300).optional(),
+  scenes: z
+    .array(
+      z.object({
+        script: z.string().trim().min(2).max(4000),
+        avatarId: z.string().trim().max(80).nullish(),
+        voiceId: z.string().trim().max(80).nullish(),
+      }),
+    )
+    .max(8)
+    .optional(),
   requestId: z.string().trim().min(6).max(80).optional(),
 });
 

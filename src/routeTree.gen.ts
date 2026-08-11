@@ -51,6 +51,7 @@ import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
+import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
 import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
@@ -267,6 +268,11 @@ const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
   path: '/api/public/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHeygenWebhookRoute = ApiPublicHeygenWebhookRouteImport.update({
+  id: '/api/public/heygen-webhook',
+  path: '/api/public/heygen-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCreditReconcileRoute =
   ApiPublicCreditReconcileRouteImport.update({
     id: '/api/public/credit-reconcile',
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
+  '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -380,6 +387,7 @@ export interface FileRoutesByTo {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
+  '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -429,6 +437,7 @@ export interface FileRoutesById {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
+  '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -479,6 +488,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
+    | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -527,6 +537,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
+    | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -575,6 +586,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
+    | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -624,6 +636,7 @@ export interface RootRouteChildren {
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
+  ApiPublicHeygenWebhookRoute: typeof ApiPublicHeygenWebhookRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
@@ -926,6 +939,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/heygen-webhook': {
+      id: '/api/public/heygen-webhook'
+      path: '/api/public/heygen-webhook'
+      fullPath: '/api/public/heygen-webhook'
+      preLoaderRoute: typeof ApiPublicHeygenWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/credit-reconcile': {
       id: '/api/public/credit-reconcile'
       path: '/api/public/credit-reconcile'
@@ -1000,6 +1020,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
+  ApiPublicHeygenWebhookRoute: ApiPublicHeygenWebhookRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,
@@ -1008,13 +1029,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
