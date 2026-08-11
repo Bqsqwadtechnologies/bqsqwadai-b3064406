@@ -36,6 +36,24 @@ type CreditsState = {
 
 const CreditsContext = createContext<CreditsState | null>(null);
 
+/**
+ * Upgrade prompts are never advertised up front (§1-§3): they appear only when
+ * the backend balance proves the user has genuinely run out of access, and a
+ * dismissal ("Maybe later") is respected for a cooldown window.
+ */
+const DISMISS_KEY = "bq_upgrade_prompt_dismissed_at";
+const DISMISS_COOLDOWN_MS = 30 * 60 * 1000;
+
+function dismissedRecently(): boolean {
+  try {
+    const raw = window.sessionStorage.getItem(DISMISS_KEY);
+    if (!raw) return false;
+    return Date.now() - Number(raw) < DISMISS_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function CreditsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [total, setTotal] = useState<number | null>(null);
@@ -86,17 +104,24 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [user, refresh]);
 
-  // Automatically prompt the moment the balance reaches zero.
-  useEffect(() => {
-    if (user && total === 0) {
-      setReason("You have run out of credits.");
-      setOpen(true);
-    }
-  }, [user, total]);
+  // No automatic prompt on sign-in, dashboard, or chat open. The dialog is only
+  // opened by an explicit, blocked user action.
 
   const openUpgrade = useCallback((why?: string) => {
+    if (dismissedRecently()) return;
     setReason(why);
     setOpen(true);
+  }, []);
+
+  const handleOpenChange = useCallback((next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      try {
+        window.sessionStorage.setItem(DISMISS_KEY, String(Date.now()));
+      } catch {
+        /* ignore */
+      }
+    }
   }, []);
 
   const ensureCredits = useCallback(
@@ -104,9 +129,9 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       if (total === null) return true;
       if (total >= needed) return true;
       setReason(
-        needed > 1
-          ? `This action needs ${needed} credits — you have ${total}.`
-          : "You have run out of credits.",
+        total > 0
+          ? "This request requires more AI Credits than you currently have."
+          : "You've reached your free AI usage limit for today.",
       );
       setOpen(true);
       return false;
@@ -115,14 +140,16 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
   );
 
   const ensureFreeChat = useCallback(() => {
+    // Unknown state → never block; the server is the source of truth.
     if (dailyChat === null) return true;
+    if (dailyChat.limit <= 0) return true;
     if (dailyChat.used < dailyChat.limit) return true;
-    setReason(
-      `You have used your ${dailyChat.limit} free AI chat requests today. Buy credits to keep chatting.`,
-    );
+    // Free allowance is spent — paid credits (or a plan grant) keep chat open.
+    if (total === null || total > 0) return true;
+    setReason("You've reached your free AI usage limit for today.");
     setOpen(true);
     return false;
-  }, [dailyChat]);
+  }, [dailyChat, total]);
 
   const value = useMemo<CreditsState>(
     () => ({ total, dailyChat, loading, refresh, openUpgrade, ensureCredits, ensureFreeChat }),
@@ -132,7 +159,12 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
   return (
     <CreditsContext.Provider value={value}>
       {children}
-      <OutOfCreditsDialog open={open} onOpenChange={setOpen} reason={reason} balance={total ?? 0} />
+      <OutOfCreditsDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        reason={reason}
+        balance={total ?? 0}
+      />
     </CreditsContext.Provider>
   );
 }
