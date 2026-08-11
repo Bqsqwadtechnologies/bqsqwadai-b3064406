@@ -253,15 +253,8 @@ const DAILY_PLANS: PlanSeed[] = [
     name: "Day 100",
     credits: 100,
     price: 7.99,
-    description: "A full day of assistant, voice and creative work.",
-  },
-  {
-    tier: "day-200",
-    name: "Day 200",
-    credits: 200,
-    price: 14.99,
     featured: true,
-    description: "Double the daily allowance for heavier days.",
+    description: "A full day of assistant, voice and creative work.",
   },
 ];
 
@@ -327,27 +320,6 @@ const MONTHLY_PLANS: PlanSeed[] = [
     price: 79.99,
     description: "Sustained studio, video and avatar production.",
   },
-  {
-    tier: "month-2500",
-    name: "Monthly 2,500",
-    credits: 2500,
-    price: 169.99,
-    description: "High-volume power users and small teams.",
-  },
-  {
-    tier: "month-5000",
-    name: "Monthly 5,000",
-    credits: 5000,
-    price: 299.99,
-    description: "Studio-scale production every month.",
-  },
-  {
-    tier: "month-10000",
-    name: "Monthly 10,000",
-    credits: 10000,
-    price: 549.99,
-    description: "Maximum monthly allowance for teams and agencies.",
-  },
 ];
 
 /** Yearly plans are recurring annual subscriptions and start at 500 credits. */
@@ -366,27 +338,6 @@ const YEARLY_PLANS: PlanSeed[] = [
     price: 119.99,
     featured: true,
     description: "1,000 credits on a yearly subscription.",
-  },
-  {
-    tier: "year-2500",
-    name: "Yearly 2,500",
-    credits: 2500,
-    price: 299.99,
-    description: "2,500 credits on a yearly subscription.",
-  },
-  {
-    tier: "year-5000",
-    name: "Yearly 5,000",
-    credits: 5000,
-    price: 599.99,
-    description: "5,000 credits on a yearly subscription.",
-  },
-  {
-    tier: "year-10000",
-    name: "Yearly 10,000",
-    credits: 10000,
-    price: 1199.99,
-    description: "10,000 credits on a yearly subscription.",
   },
 ];
 
