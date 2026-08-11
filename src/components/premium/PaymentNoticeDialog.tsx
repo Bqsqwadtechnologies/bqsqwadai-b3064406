@@ -6,7 +6,7 @@
  * (`getPaymentPreview`), so the notice never promises a method or a currency
  * behaviour that the configured route does not actually support.
  */
-import { CreditCard, Loader2 } from "lucide-react";
+import { CreditCard, Loader2, ShieldCheck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -140,10 +140,17 @@ export function PaymentNoticeDialog({
               <li>The amount above does not change on the next screen.</li>
             </ul>
 
-            <p className="text-xs text-muted-foreground">
-              Payment is completed on our provider&apos;s secure page and is verified on our servers
-              before anything unlocks.
-            </p>
+            <div className="flex gap-2 rounded-2xl border border-neon/30 bg-neon/5 p-3">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-neon" />
+              <p className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">
+                  This transaction is protected by BQ Sqwad Technologies and Paystack.
+                </span>{" "}
+                Payment is completed on Paystack&apos;s secure, PCI-DSS certified page — we never see
+                or store your card details — and every payment is verified on our own servers before
+                anything unlocks.
+              </p>
+            </div>
           </div>
         ) : null}
 
