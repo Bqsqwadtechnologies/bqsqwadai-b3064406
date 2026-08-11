@@ -98,7 +98,8 @@ function BusinessPage() {
 
   if (!authLoading && !user) {
     return (
-      <PublicOverview
+      <Layout>
+        <PublicOverview
         eyebrow="AI for Business"
         title="AI built for how your business actually runs"
         description="A working AI assistant platform for companies, startups, banks, schools, hospitals, restaurants, hotels, agencies, churches, e-commerce and support teams."
@@ -110,7 +111,8 @@ function BusinessPage() {
         ]}
         note="Business plans are subscription-based. Create an account to start a trial, or contact the team for an enterprise quote."
         primary={{ to: "/contact", label: "Contact sales" }}
-      />
+        />
+      </Layout>
     );
   }
 
