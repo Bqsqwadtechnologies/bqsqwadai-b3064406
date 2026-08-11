@@ -1068,7 +1068,7 @@ async function startVeoSegments(input: {
     sceneCount: Math.max(1, scenes.length),
   });
   const segments: VideoSegment[] = [];
-  for (const [index, shot] of plan.entries()) {
+  for (const shot of plan) {
     const scene = scenes[shot.sceneIndex] ?? scenes[0];
     const { operation, model } = await startVeoClip({
       prompt: shot.prompt,
@@ -1108,6 +1108,8 @@ export type VideoJob = {
   promptProcessed?: boolean;
   /** ISO timestamp the job was created (used for timeout detection). */
   createdAt?: string;
+  /** True when the user's prompt asked for speech, music or sound effects. */
+  wantsAudio?: boolean;
   /** True once credits have been finally settled or refunded for this job. */
   settled?: boolean;
   /** Finished library record, stored so a re-poll never re-uploads or re-bills. */
@@ -1161,6 +1163,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
     credits: Number(doc.credits ?? 0),
     seconds: Number(doc.seconds ?? 5),
     kind: doc.kind === "edit" ? "edit" : "generate",
+    wantsAudio: doc.wantsAudio === true,
     segments:
       segments.length > 0
         ? segments
