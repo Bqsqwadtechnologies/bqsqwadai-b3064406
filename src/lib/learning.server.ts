@@ -1237,17 +1237,52 @@ export async function getPremiumTierId(uid: string): Promise<PremiumTierId> {
 }
 
 /**
- * Server-computed prorated cost of switching plan and/or premium tier.
- * Never double-charges: any time already paid for the current period is
- * credited back against the new rate for the remaining days.
+ * Authoritative, server-computed cost of switching plan and/or premium tier.
+ *
+ * There is no hardcoded or default upgrade amount anywhere: the payable figure
+ * is always derived from the current active plan + premium tier + billing
+ * period, the value of the entitlement the learner has already paid for and
+ * still holds, and the destination plan priced for the same region. When the
+ * destination is cheaper (a downgrade) nothing is charged and the change is
+ * scheduled for the next billing period instead.
  */
+export type LearningUpgradeQuote = {
+  quoteId: string;
+  /** Exact payable amount, in the platform's primary USD pricing. */
+  amountDue: number;
+  currency: "USD";
+  prorated: boolean;
+  isDowngrade: boolean;
+  effectiveAt: "now" | "next_period";
+  currentPlanName: string;
+  currentTierName: string;
+  currentPeriod: LearningPeriod;
+  /** Full list price of the current plan + tier for its billing period. */
+  currentPlanPrice: number;
+  targetPlanName: string;
+  targetTierName: string;
+  /** Full list price of the destination plan + tier for the chosen period. */
+  targetPlanPrice: number;
+  /** Unused value of the current entitlement, credited against the upgrade. */
+  creditApplied: number;
+  /** Destination price for the remaining days of the current period. */
+  targetProratedPrice: number;
+  remainingDays: number;
+  description: string;
+  expiresAt: string;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 export async function quoteLearningChange(input: {
   uid: string;
   targetPlanId: LearningPlanId;
   targetPremiumTierId: PremiumTierId;
   period: LearningPeriod;
   country: string | null;
-}): Promise<{ amountDue: number; prorated: boolean; description: string }> {
+  /** Persist the quote so checkout can only ever charge this exact figure. */
+  persist?: boolean;
+}): Promise<LearningUpgradeQuote> {
   const [plans, tiers, current] = await Promise.all([
     getDynamicPlans(),
     getDynamicPremiumTiers(),
@@ -1256,41 +1291,163 @@ export async function quoteLearningChange(input: {
   const region = await getDynamicRegionMultiplier(input.country);
   const targetPlan = plans.find((p) => p.id === input.targetPlanId) ?? plans[0]!;
   const targetTier = tiers.find((t) => t.id === input.targetPremiumTierId) ?? tiers[0]!;
-  const targetTotal =
-    (targetPlan.price[input.period] + targetTier.priceAddOn[input.period]) * region;
+  const currentPlan = plans.find((p) => p.id === current.planId) ?? plans[0]!;
+  const currentTier = tiers.find((t) => t.id === current.premiumTier) ?? tiers[0]!;
+  const targetTotal = round2(
+    (targetPlan.price[input.period] + targetTier.priceAddOn[input.period]) * region,
+  );
+  const currentTotal = round2(
+    (currentPlan.price[current.period] + currentTier.priceAddOn[current.period]) * region,
+  );
 
   const now = Date.now();
   const isSwitchingActive =
-    current.status === "active" && current.expiresAt && Date.parse(current.expiresAt) > now;
+    current.status === "active" && !!current.expiresAt && Date.parse(current.expiresAt) > now;
+
+  const base = {
+    currency: "USD" as const,
+    currentPlanName: currentPlan.name,
+    currentTierName: currentTier.name,
+    currentPeriod: current.period,
+    currentPlanPrice: isSwitchingActive ? currentTotal : 0,
+    targetPlanName: targetPlan.name,
+    targetTierName: targetTier.name,
+    targetPlanPrice: targetTotal,
+  };
+
+  let quote: Omit<LearningUpgradeQuote, "quoteId" | "expiresAt">;
 
   if (!isSwitchingActive) {
-    return {
-      amountDue: Math.round(targetTotal * 100) / 100,
+    quote = {
+      ...base,
+      amountDue: targetTotal,
       prorated: false,
+      isDowngrade: false,
+      effectiveAt: "now",
+      creditApplied: 0,
+      targetProratedPrice: targetTotal,
+      remainingDays: 0,
       description: `Full price for ${targetPlan.name} (${targetTier.name}), ${input.period}.`,
+    };
+  } else {
+    const cycleDays = LEARNING_PERIOD_DAYS[current.period];
+    const remainingDays = Math.max(
+      0,
+      Math.min(cycleDays, Math.ceil((Date.parse(current.expiresAt) - now) / 86_400_000)),
+    );
+    const currentDailyRate = currentTotal / Math.max(1, cycleDays);
+    const targetDailyRate = targetTotal / Math.max(1, LEARNING_PERIOD_DAYS[input.period]);
+    const creditApplied = round2(currentDailyRate * remainingDays);
+    const targetProratedPrice = round2(targetDailyRate * remainingDays);
+    const difference = round2(Math.max(0, targetProratedPrice - creditApplied));
+    const isDowngrade = targetDailyRate < currentDailyRate;
+    quote = {
+      ...base,
+      amountDue: isDowngrade ? 0 : difference,
+      prorated: true,
+      isDowngrade,
+      effectiveAt: isDowngrade ? "next_period" : "now",
+      creditApplied,
+      targetProratedPrice,
+      remainingDays,
+      description: isDowngrade
+        ? `No charge. Your ${currentPlan.name} plan stays active for its remaining ${remainingDays} day(s); ${targetPlan.name} starts at your next billing period.`
+        : difference > 0
+          ? `Upgrade difference for the remaining ${remainingDays} day(s) of your current period: ${targetProratedPrice.toFixed(2)} destination value less ${creditApplied.toFixed(2)} already paid.`
+          : "No extra charge — your current entitlement already covers this change.",
     };
   }
 
-  const currentPlan = plans.find((p) => p.id === current.planId) ?? plans[0]!;
-  const currentTier = tiers.find((t) => t.id === current.premiumTier) ?? tiers[0]!;
-  const cycleDays = LEARNING_PERIOD_DAYS[current.period];
-  const remainingDays = Math.max(
-    0,
-    Math.min(cycleDays, Math.ceil((Date.parse(current.expiresAt) - now) / 86_400_000)),
-  );
-  const currentDailyRate =
-    ((currentPlan.price[current.period] + currentTier.priceAddOn[current.period]) * region) /
-    Math.max(1, cycleDays);
-  const targetDailyRate = targetTotal / Math.max(1, LEARNING_PERIOD_DAYS[input.period]);
-  const amountDue = Math.max(0, (targetDailyRate - currentDailyRate) * remainingDays);
+  const quoteId = newId();
+  const expiresAt = new Date(now + 15 * 60_000).toISOString();
+  const full: LearningUpgradeQuote = { ...quote, quoteId, expiresAt };
+  if (input.persist !== false) {
+    await adminSetDoc(`learningUpgradeQuotes/${quoteId}`, {
+      uid: input.uid,
+      targetPlanId: input.targetPlanId,
+      targetPremiumTierId: input.targetPremiumTierId,
+      period: input.period,
+      country: input.country ?? "",
+      amountDue: full.amountDue,
+      currency: "USD",
+      effectiveAt: full.effectiveAt,
+      isDowngrade: full.isDowngrade,
+      createdAt: new Date(now).toISOString(),
+      expiresAt,
+    } as never);
+  }
+  return full;
+}
+
+/** Reloads a persisted quote so checkout charges the locked amount, or nothing. */
+export async function loadUpgradeQuote(
+  uid: string,
+  quoteId: string,
+): Promise<{
+  amountDue: number;
+  targetPlanId: LearningPlanId;
+  targetPremiumTierId: PremiumTierId;
+  period: LearningPeriod;
+  country: string | null;
+  effectiveAt: "now" | "next_period";
+  isDowngrade: boolean;
+} | null> {
+  const doc = await adminGetDoc(`learningUpgradeQuotes/${quoteId}`);
+  if (!doc || String(doc.uid) !== uid) return null;
+  if (Date.parse(String(doc.expiresAt ?? "")) < Date.now()) return null;
   return {
-    amountDue: Math.round(amountDue * 100) / 100,
-    prorated: true,
-    description:
-      amountDue > 0
-        ? `Prorated upgrade for the remaining ${remainingDays} day(s) of your current period.`
-        : "No extra charge — this change takes effect and any difference is already covered.",
+    amountDue: Number(doc.amountDue) || 0,
+    targetPlanId: String(doc.targetPlanId) as LearningPlanId,
+    targetPremiumTierId: String(doc.targetPremiumTierId) as PremiumTierId,
+    period: String(doc.period) as LearningPeriod,
+    country: String(doc.country ?? "") || null,
+    effectiveAt: String(doc.effectiveAt ?? "now") === "next_period" ? "next_period" : "now",
+    isDowngrade: doc.isDowngrade === true,
   };
+}
+
+/** Immutable audit record for every plan/tier change, charged or not. */
+export async function recordUpgradeAudit(entry: {
+  uid: string;
+  quoteId: string;
+  fromPlanId: string;
+  fromTierId: string;
+  fromPeriod: string;
+  toPlanId: string;
+  toTierId: string;
+  toPeriod: string;
+  amountUsd: number;
+  chargedAmount: number;
+  chargedCurrency: string;
+  creditApplied: number;
+  remainingDays: number;
+  outcome: "charged" | "no_charge" | "scheduled" | "checkout_required" | "mismatch_blocked";
+  reference?: string;
+  note?: string;
+}): Promise<void> {
+  const id = newId();
+  await adminSetDoc(`learningUpgradeAudit/${id}`, {
+    ...entry,
+    id,
+    at: new Date().toISOString(),
+  } as never);
+}
+
+/** Records a downgrade to take effect at the next billing period (no charge). */
+export async function scheduleLearningChange(input: {
+  uid: string;
+  planId: LearningPlanId;
+  premiumTierId: PremiumTierId;
+  period: LearningPeriod;
+}): Promise<void> {
+  await adminSetDoc(`learningSubs/${input.uid}`, {
+    pendingChange: {
+      planId: input.planId,
+      premiumTier: input.premiumTierId,
+      period: input.period,
+      scheduledAt: new Date().toISOString(),
+    },
+  } as never);
 }
 
 /** Applies a plan/premium-tier change immediately after payment (or when free). */
