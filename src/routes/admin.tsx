@@ -68,6 +68,9 @@ const AdminAiProviders = lazy(() =>
 const AdminAudit = lazy(() =>
   import("@/components/admin/AdminAudit").then((m) => ({ default: m.AdminAudit })),
 );
+const AdminMonitoring = lazy(() =>
+  import("@/components/admin/AdminMonitoring").then((m) => ({ default: m.AdminMonitoring })),
+);
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   adminCreateAnnouncement,
@@ -488,6 +491,7 @@ function AdminDashboard() {
       </Section>
       <LazyPanel>
         <AdminRoles />
+        <AdminMonitoring />
         <AdminLearning />
         <AdminLearningStudio />
         <AdminLifeMatters />
