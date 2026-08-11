@@ -622,7 +622,7 @@ async function defaultPresenterId(): Promise<string> {
 
 /** Roughly the number of spoken words that fit the requested duration. */
 function wordBudget(seconds: number): number {
-  return Math.max(12, Math.min(700, Math.round(Math.max(4, seconds) * 2.4)));
+  return Math.max(12, Math.min(900, Math.round(Math.max(4, seconds) * 2.8)));
 }
 
 /**
