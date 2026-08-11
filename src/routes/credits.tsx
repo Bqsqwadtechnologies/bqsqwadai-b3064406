@@ -263,16 +263,16 @@ function CreditStore() {
         />
       </div>
 
-      {balance.total > 0 && purchases.length === 0 && (
+      {balance.total === 0 && purchases.length === 0 && (
         <div className="panel flex items-start gap-3 border-neon/40 p-4 text-sm">
           <Gift className="mt-0.5 size-4 shrink-0 text-neon" />
           <p className="text-muted-foreground">
             <span className="font-semibold text-foreground">
-              You have {formatCredits(balance.total)} free credits.
+              Every account gets free AI requests every day.
             </span>{" "}
-            They were added automatically when you joined — spend them anywhere in BQ Sqwad AI. Earn
-            20 more each time a friend joins with your referral link, and subscribe only when you
-            want a bigger monthly allowance.
+            Use them anywhere in BQ Sqwad AI at no cost. Choose a Daily, Weekly, Monthly or Yearly
+            plan whenever you want a credit allowance for heavier work such as video, voice and live
+            camera.
           </p>
         </div>
       )}

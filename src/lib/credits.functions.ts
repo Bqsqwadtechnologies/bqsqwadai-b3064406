@@ -25,7 +25,7 @@ export const getCreditState = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
-    // Idempotent — grants the universal 20-credit welcome bonus exactly once.
+    // No-op: BQ Sqwad AI grants no welcome or bonus credits.
     await credits.ensureSignupBonus(user.uid);
     const [pricing, balance, daily, transactions, purchases] = await Promise.all([
       credits.getPricing(),
@@ -42,7 +42,7 @@ export const getMyBalance = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
-    // Idempotent — grants the universal 20-credit welcome bonus exactly once.
+    // No-op: BQ Sqwad AI grants no welcome or bonus credits.
     await credits.ensureSignupBonus(user.uid);
     return credits.getBalance(user.uid);
   });
