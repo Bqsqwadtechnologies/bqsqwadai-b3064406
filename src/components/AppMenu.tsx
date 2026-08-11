@@ -131,7 +131,7 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
             <Link to="/companion">Loneliness AI</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to="/frontier">Frontier Lab</Link>
+            <Link to="/frontier">Frontier Lab (Experimental)</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link to="/studio">AI Studio</Link>

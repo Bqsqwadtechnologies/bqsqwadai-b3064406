@@ -247,7 +247,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "frontier",
-    name: "Frontier Lab",
+    name: "Frontier Lab (Experimental)",
     tagline: "Research, innovation and unmet-problem exploration — depth scales with your plan.",
     to: "/frontier",
     sections: [

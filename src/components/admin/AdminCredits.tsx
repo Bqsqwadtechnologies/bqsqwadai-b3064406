@@ -29,7 +29,6 @@ import {
 import {
   VIDEO_LENGTHS,
   VIDEO_TIERS,
-  VALIDITY_OPTIONS,
   formatPrice,
   type PricingConfig,
   type Promotion,
@@ -413,14 +412,15 @@ export function AdminCredits() {
       </Section>
 
       {/* Packages, subscriptions, promotions */}
-      <Section title="Packages, subscriptions and promotions" className="pt-0">
+      <Section title="Subscription plans and promotions" className="pt-0">
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="panel p-4">
-            <h3 className="mb-3 text-sm font-semibold">One-time packages (archived)</h3>
+            <h3 className="mb-3 text-sm font-semibold">Single source of truth</h3>
             <p className="text-xs text-muted-foreground">
-              One-time credit packs are no longer sold. Credits now reach accounts through the
-              welcome grant, referral rewards and subscription top-ups only, so there is nothing to
-              price here. Past purchases stay in the customer&apos;s history and are unaffected.
+              BQ Sqwad AI sells subscriptions only — Daily, Weekly, Monthly and Yearly. There are no
+              one-time credits and no bonus credits: a plan grants exactly the allowance shown. The
+              values saved here drive the pricing page, checkout, entitlements and the credit
+              engine. Past purchases stay in the customer&apos;s history and are unaffected.
             </p>
           </div>
 
@@ -428,10 +428,19 @@ export function AdminCredits() {
             <h3 className="mb-3 text-sm font-semibold">Subscription plans</h3>
             <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
               {pricing.subscriptions.map((s, index) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-2">
-                  <span className="w-36 truncate text-xs text-muted-foreground">
-                    {s.credits} · {s.period}
-                  </span>
+                <div key={s.id} className="space-y-2 rounded-lg border border-border/50 p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-24 truncate text-xs text-muted-foreground">{s.period}</span>
+                  <Input
+                    value={s.name}
+                    aria-label={`${s.id} name`}
+                    className="h-8 w-40"
+                    onChange={(e) => {
+                      const subscriptions = [...pricing.subscriptions];
+                      subscriptions[index] = { ...s, name: e.target.value };
+                      update({ subscriptions });
+                    }}
+                  />
                   <Input
                     value={String(s.price)}
                     aria-label={`${s.id} price`}
@@ -468,6 +477,18 @@ export function AdminCredits() {
                     }}
                   />
                 </div>
+                <Input
+                  value={s.description ?? ""}
+                  aria-label={`${s.id} description`}
+                  placeholder="Plan description shown on the card"
+                  className="h-8"
+                  onChange={(e) => {
+                    const subscriptions = [...pricing.subscriptions];
+                    subscriptions[index] = { ...s, description: e.target.value };
+                    update({ subscriptions });
+                  }}
+                />
+                </div>
               ))}
             </div>
           </div>
@@ -493,14 +514,6 @@ export function AdminCredits() {
                       updatePromo(index, {
                         discountPercent: Math.min(100, Math.max(0, Number(e.target.value) || 0)),
                       })
-                    }
-                  />
-                  <Input
-                    value={String(promo.bonusCredits)}
-                    aria-label="Bonus credits"
-                    className="h-8 w-28"
-                    onChange={(e) =>
-                      updatePromo(index, { bonusCredits: Math.max(0, Number(e.target.value) || 0) })
                     }
                   />
                   <Switch
@@ -532,7 +545,6 @@ export function AdminCredits() {
                       id: `promo-${Date.now().toString(36)}`,
                       code: "BQ10",
                       discountPercent: 10,
-                      bonusCredits: 0,
                       enabled: true,
                     },
                   ],
@@ -542,7 +554,7 @@ export function AdminCredits() {
               Add promotion
             </Button>
             <p className="mt-2 text-xs text-muted-foreground">
-              Fields are code · discount % · bonus credits.
+              Fields are code · discount %. Promotions can discount a price; they never grant credits.
             </p>
           </div>
         </div>

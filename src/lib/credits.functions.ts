@@ -25,7 +25,7 @@ export const getCreditState = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
-    // Idempotent — grants the universal 20-credit welcome bonus exactly once.
+    // No-op: BQ Sqwad AI grants no welcome or bonus credits.
     await credits.ensureSignupBonus(user.uid);
     const [pricing, balance, daily, transactions, purchases] = await Promise.all([
       credits.getPricing(),
@@ -42,7 +42,7 @@ export const getMyBalance = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
-    // Idempotent — grants the universal 20-credit welcome bonus exactly once.
+    // No-op: BQ Sqwad AI grants no welcome or bonus credits.
     await credits.ensureSignupBonus(user.uid);
     return credits.getBalance(user.uid);
   });
@@ -364,11 +364,9 @@ export const createPurchaseIntent = createServerFn({ method: "POST" })
 
     const discount = promo ? Math.min(100, Math.max(0, promo.discountPercent)) : 0;
     const amount = Number((plan.price * (1 - discount / 100)).toFixed(2));
-    const baseCredits =
-      data.kind === "package"
-        ? plan.credits + ("bonus" in plan ? Number(plan.bonus) || 0 : 0)
-        : plan.credits;
-    const totalCredits = baseCredits + (promo?.bonusCredits ?? 0);
+    // The plan's stated allowance is exactly what the account receives — no
+    // bonus credits are ever added on top of a purchase.
+    const totalCredits = plan.credits;
 
     const receiptNo = `BQ-${Date.now().toString(36).toUpperCase()}`;
     const purchaseId = await credits.recordPurchase({
