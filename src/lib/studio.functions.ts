@@ -22,6 +22,21 @@ const attachments = z
   .max(4)
   .default([]);
 
+/** Video accepts up to 10 scene images, one per scene of the sequence. */
+const sceneAttachments = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(180),
+      mimeType: z.string().trim().min(3).max(120),
+      dataUrl: z
+        .string()
+        .max(14_000_000)
+        .refine((v) => v.startsWith("data:"), "Unsupported file"),
+    }),
+  )
+  .max(10)
+  .default([]);
+
 const imageInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
   quality: z.enum(["standard", "hd", "4k"]).default("standard"),
@@ -38,7 +53,7 @@ const videoInput = auth.extend({
   requestId: z.string().trim().min(6).max(80).optional(),
   /** Presenter-avatar rendering (default true — scriptless prompts included). */
   presenter: z.boolean().optional(),
-  attachments,
+  attachments: sceneAttachments,
 });
 
 const musicInput = auth.extend({
@@ -176,9 +191,8 @@ export const getStudioQualityPricing = createServerFn({ method: "GET" }).handler
  */
 export const getStudioVideoModels = createServerFn({ method: "GET" }).handler(async () => {
   const { getVideoModels } = await import("@/lib/video-catalog.server");
-  const { activeVideoModels, toPublicVideoModel, CREDIT_USD_VALUE } = await import(
-    "@/lib/video-models"
-  );
+  const { activeVideoModels, toPublicVideoModel, CREDIT_USD_VALUE } =
+    await import("@/lib/video-models");
   const models = activeVideoModels(await getVideoModels()).map(toPublicVideoModel);
   return { models, creditUsdValue: CREDIT_USD_VALUE };
 });

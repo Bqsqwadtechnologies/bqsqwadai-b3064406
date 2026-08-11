@@ -938,6 +938,8 @@ export async function startVideoJobForModel(input: {
   prompt: string;
   seconds: number;
   reference?: StudioAttachment;
+  /** Every image the user attached, in the order they should appear as scenes. */
+  references?: StudioAttachment[];
   uid?: string | null;
   quality?: QualityLevel;
   /** Force (or explicitly skip) the presenter engine for this render. */
@@ -969,6 +971,7 @@ export async function startVideoJobForModel(input: {
         resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
         seconds: input.seconds,
         reference: input.reference,
+        references: input.references,
         uid: input.uid,
         quality: input.quality,
       });
@@ -992,6 +995,7 @@ export async function startVideoJobForModel(input: {
     resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
     seconds: input.seconds,
     reference: input.reference,
+    references: input.references,
     uid: input.uid,
     quality: input.quality,
   });
@@ -1007,6 +1011,7 @@ export async function startVeoJob(input: {
   resolution: "720p" | "1080p";
   seconds: number;
   reference?: StudioAttachment;
+  references?: StudioAttachment[];
   uid?: string | null;
   quality?: QualityLevel;
 }): Promise<VideoSegment[]> {
@@ -1050,18 +1055,27 @@ async function startVeoSegments(input: {
   resolution: "720p" | "1080p";
   seconds: number;
   reference?: StudioAttachment;
+  references?: StudioAttachment[];
   uid?: string | null;
 }): Promise<VideoSegment[]> {
   const { models } = await veoPreflight();
-  const plan: VeoSegmentSpec[] = planSegments(input.prompt, input.seconds);
+  // Each attached image becomes its own scene; shots are spread across them so
+  // image 1 drives scene 1, image 2 scene 2 and so on.
+  const scenes = (input.references ?? (input.reference ? [input.reference] : [])).filter((a) =>
+    a.mimeType.startsWith("image/"),
+  );
+  const plan: VeoSegmentSpec[] = planSegments(input.prompt, input.seconds, {
+    sceneCount: Math.max(1, scenes.length),
+  });
   const segments: VideoSegment[] = [];
-  for (const [index, shot] of plan.entries()) {
+  for (const shot of plan) {
+    const scene = scenes[shot.sceneIndex] ?? scenes[0];
     const { operation, model } = await startVeoClip({
       prompt: shot.prompt,
       resolution: input.resolution,
       seconds: shot.seconds,
-      // Only the opening shot is anchored to the reference photo.
-      reference: index === 0 ? input.reference : undefined,
+      // Anchor each shot to the image that owns its scene (if any).
+      reference: scene,
       models,
       uid: input.uid,
     });
@@ -1094,6 +1108,8 @@ export type VideoJob = {
   promptProcessed?: boolean;
   /** ISO timestamp the job was created (used for timeout detection). */
   createdAt?: string;
+  /** True when the user's prompt asked for speech, music or sound effects. */
+  wantsAudio?: boolean;
   /** True once credits have been finally settled or refunded for this job. */
   settled?: boolean;
   /** Finished library record, stored so a re-poll never re-uploads or re-bills. */
@@ -1147,6 +1163,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
     credits: Number(doc.credits ?? 0),
     seconds: Number(doc.seconds ?? 5),
     kind: doc.kind === "edit" ? "edit" : "generate",
+    wantsAudio: doc.wantsAudio === true,
     segments:
       segments.length > 0
         ? segments

@@ -12,7 +12,7 @@ import { logError } from "@/lib/analytics.server";
 const API = "https://generativelanguage.googleapis.com";
 const MODEL_TTL = 10 * 60 * 1000;
 
-export type VeoSegmentSpec = { prompt: string; seconds: number };
+export type VeoSegmentSpec = { prompt: string; seconds: number; sceneIndex: number };
 
 let modelCache: { models: string[]; at: number } | null = null;
 /** Models that failed with a permanent error this isolate — skipped next time. */
@@ -108,22 +108,70 @@ export function snapSegmentSeconds(seconds: number): number {
 }
 
 /**
- * Split a requested total length (e.g. 9s, 15s, 30s, 60s) into clip segments
- * the model can actually render, each with a continuation prompt.
+ * Choose the combination of allowed clip lengths whose total is closest to the
+ * requested duration (fewest shots wins ties). A 10s request becomes 6+4, a 15s
+ * request 8+6 (14s) or 8+4+4 (16s) — never a silent single 4s clip.
  */
-export function planSegments(prompt: string, totalSeconds: number): VeoSegmentSpec[] {
-  const total = Math.max(4, Math.round(totalSeconds));
-  const count = Math.max(1, Math.ceil(total / 8));
-  const per = snapSegmentSeconds(total / count);
-  if (count === 1) return [{ prompt, seconds: per }];
-  return Array.from({ length: count }, (_, i) => ({
-    seconds: per,
-    prompt:
-      `${prompt}\n\nThis is shot ${i + 1} of ${count} in one continuous ${total}-second sequence. ` +
-      (i === 0
+export function planSegmentLengths(totalSeconds: number): number[] {
+  const target = Math.max(4, Math.min(120, Math.round(totalSeconds)));
+  let best: number[] = [snapSegmentSeconds(target)];
+  let bestScore = Number.POSITIVE_INFINITY;
+  const max = Math.ceil(target / 4) + 1;
+  for (let eights = 0; eights <= max; eights += 1) {
+    for (let sixes = 0; sixes <= max; sixes += 1) {
+      for (let fours = 0; fours <= max; fours += 1) {
+        const count = eights + sixes + fours;
+        if (count === 0 || count > 12) continue;
+        const sum = eights * 8 + sixes * 6 + fours * 4;
+        if (sum > target + 4) continue;
+        const score = Math.abs(sum - target) * 100 + count;
+        if (score < bestScore) {
+          bestScore = score;
+          best = [
+            ...Array.from({ length: eights }, () => 8),
+            ...Array.from({ length: sixes }, () => 6),
+            ...Array.from({ length: fours }, () => 4),
+          ];
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Split a requested total length (e.g. 9s, 15s, 30s, 60s) into clip segments
+ * the model can actually render, each with a continuation prompt. `sceneCount`
+ * (the number of reference images the user attached) spreads the shots across
+ * the uploaded scenes so image 1 drives scene 1, image 2 scene 2 and so on.
+ */
+export function planSegments(
+  prompt: string,
+  totalSeconds: number,
+  options?: { sceneCount?: number; sceneNotes?: string[] },
+): VeoSegmentSpec[] {
+  const lengths = planSegmentLengths(totalSeconds);
+  const total = lengths.reduce((n, s) => n + s, 0);
+  const scenes = Math.max(1, Math.min(options?.sceneCount ?? 1, lengths.length));
+  const notes = options?.sceneNotes ?? [];
+  return lengths.map((seconds, i) => {
+    const sceneIndex =
+      scenes > 1 ? Math.min(scenes - 1, Math.floor((i * scenes) / lengths.length)) : 0;
+    const sceneNote =
+      scenes > 1
+        ? `\n\nThis shot renders reference scene ${sceneIndex + 1} of ${scenes}: keep the subject, styling and setting of that reference image.${notes[sceneIndex] ? ` ${notes[sceneIndex]}` : ""}`
+        : "";
+    if (lengths.length === 1) return { prompt: `${prompt}${sceneNote}`, seconds, sceneIndex };
+    const continuation =
+      i === 0
         ? "Open the sequence and establish the scene."
-        : `Continue seamlessly from shot ${i}: same subject, wardrobe, lighting, colour grade and location, with fresh camera movement so the sequence keeps progressing.`),
-  }));
+        : `Continue seamlessly from shot ${i}: the same character(s), faces, wardrobe, props, location, lighting and colour grade, with fresh camera movement so the sequence keeps progressing. Do not change the main character or the environment.`;
+    return {
+      seconds,
+      sceneIndex,
+      prompt: `${prompt}\n\nThis is shot ${i + 1} of ${lengths.length} in one continuous ${total}-second sequence. ${continuation}${sceneNote}`,
+    };
+  });
 }
 
 function friendlyStartError(status: number, detail: string): string {

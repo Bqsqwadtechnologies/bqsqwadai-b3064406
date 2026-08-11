@@ -530,9 +530,8 @@ export async function runVideoGenerate(input: {
     }
   }
 
-  const { getActiveVideoModel, assertApprovedDuration } = await import(
-    "@/lib/video-catalog.server"
-  );
+  const { getActiveVideoModel, assertApprovedDuration } =
+    await import("@/lib/video-catalog.server");
   const { videoCreditCost } = await import("@/lib/video-models");
   const model = await getActiveVideoModel(input.modelId ?? null);
   const seconds = assertApprovedDuration(model, input.seconds);
@@ -545,12 +544,20 @@ export async function runVideoGenerate(input: {
   }
 
   const jobId = newId();
-  const reference = imageAttachments(input.attachments ?? [])[0];
+  // Every attached image is a scene reference, in the order the user arranged them.
+  const scenes = imageAttachments(input.attachments ?? []);
+  const reference = scenes[0];
 
   // Long prompts: the full text is preserved on the job; the provider gets a
   // compiled, provider-legal instruction instead of a silent truncation.
   const { compileVideoPrompt } = await import("@/lib/video-prompt.server");
   const compiled = await compileVideoPrompt(input.prompt, seconds);
+
+  // Speech, dialogue, music and prompt-fidelity directives: what the user asked
+  // for is stated explicitly to the engine instead of being dropped.
+  const { buildVideoInstruction, wantsAudio } = await import("@/lib/video-audio.server");
+  const built = buildVideoInstruction(compiled.prompt);
+  const audioRequested = wantsAudio(built.intent);
 
   // Reserve first, then call the provider: a provider failure refunds in full,
   // so a render can never happen without a matching charge (or vice versa).
@@ -565,9 +572,10 @@ export async function runVideoGenerate(input: {
   try {
     segments = await startVideoJobForModel({
       model,
-      prompt: compiled.prompt,
+      prompt: built.instruction,
       seconds,
       reference,
+      references: scenes,
       uid,
       quality: input.quality,
       ...(input.presenter === undefined || input.presenter === null
@@ -586,19 +594,40 @@ export async function runVideoGenerate(input: {
     throw error;
   }
 
+  // Charge for what is actually rendered: the engine only accepts fixed clip
+  // lengths, so a plan can come out shorter than requested. Anything not
+  // rendered is refunded immediately, and we never charge above the reservation.
+  const plannedSeconds = segments.reduce((total, segment) => total + segment.seconds, 0);
+  let charged = credits;
+  if (plannedSeconds > 0 && plannedSeconds < seconds) {
+    const adjusted = Math.min(credits, videoCreditCost(model, plannedSeconds));
+    const difference = Math.round((credits - adjusted) * 100) / 100;
+    if (difference > 0) {
+      await refundCredits({
+        uid,
+        credits: difference,
+        feature: `video-gen-${input.quality}`,
+        reference: jobId,
+        note: `Duration adjustment: rendered ${plannedSeconds}s of ${seconds}s`,
+      }).catch(() => {});
+      charged = adjusted;
+    }
+  }
+
   await saveVideoJob(uid, {
     id: jobId,
     operation: segments[0]!.operation,
     title: input.prompt.slice(0, 120),
     quality: input.quality,
-    credits,
-    seconds,
+    credits: charged,
+    seconds: plannedSeconds || seconds,
     kind: "generate",
     segments,
     promptFull: input.prompt,
     promptProcessed: compiled.processed,
+    wantsAudio: audioRequested,
   });
-  return { jobId, credits, notice: compiled.notice };
+  return { jobId, credits: charged, notice: compiled.notice };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -655,11 +684,10 @@ export async function runVideoEditStart(input: {
   await saveVideoJob(uid, {
     id: jobId,
     operation: segments[0]!.operation,
-    title:
-      `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
-        0,
-        120,
-      ),
+    title: `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
+      0,
+      120,
+    ),
     quality: input.quality,
     credits,
     seconds: input.seconds,
@@ -670,13 +698,17 @@ export async function runVideoEditStart(input: {
 }
 
 /** Shared poll handler for both generated and edited videos. */
-export async function runVideoJobCheck(input: {
-  idToken: string;
-  jobId: string;
-}): Promise<
+export async function runVideoJobCheck(input: { idToken: string; jobId: string }): Promise<
   | { status: "pending"; phase: string; progress: number }
   | { status: "failed"; message: string }
-  | { status: "ready"; record: GenerationRecord; parts: number }
+  | {
+      status: "ready";
+      record: GenerationRecord;
+      parts: number;
+      seconds?: number;
+      hasAudio?: boolean;
+      notice?: string | null;
+    }
 > {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
@@ -734,41 +766,58 @@ export async function runVideoJobCheck(input: {
     }
     return {
       status: "pending",
-      phase: done === 0 ? "Generating" : "Rendering",
+      phase:
+        done === 0 ? "Generating scenes" : `Generating scenes (${done}/${segments.length} done)`,
       progress: Math.round((done / segments.length) * 80) + 10,
     };
   }
 
-  // Every shot is rendered — save them all to the user's library, newest last.
-  let main: GenerationRecord | null = null;
-  for (const [index, result] of results.entries()) {
-    if (result.status !== "ready") continue;
-    const suffix = segments.length > 1 ? `-part-${index + 1}` : "";
-    const fileName = `${slugify(job.title || "video")}-${job.quality}${suffix}.mp4`;
-    const { url } = await uploadGeneratedFile({
-      uid,
-      fileName,
-      contentType: "video/mp4",
-      bytes: result.bytes,
-    });
-    const record = await recordGeneration(uid, {
-      kind: "video",
-      title:
-        (job.title || "AI video") +
-        (segments.length > 1 ? ` — part ${index + 1}/${segments.length}` : ""),
-      prompt: job.title,
-      url,
-      fileName,
-      contentType: "video/mp4",
-      sizeBytes: result.bytes.length,
-      credits: index === 0 ? job.credits : 0,
-      option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${segments[index]?.seconds ?? job.seconds}s`,
-    });
-    if (index === 0) main = record;
-  }
-  if (!main) return { status: "failed", message: "The finished video could not be saved." };
-  await settleVideoJob(uid, job.id, main);
-  return { status: "ready", record: main, parts: segments.length };
+  // Every shot is rendered — join them into ONE final video so the user
+  // previews and downloads the complete requested length, not a single shot.
+  const clips = results.flatMap((r) => (r.status === "ready" ? [r.bytes] : []));
+  const { joinMp4 } = await import("@/lib/mp4-concat.server");
+  const joined = joinMp4(clips);
+  const finalBytes = joined?.bytes ?? clips[0];
+  if (!finalBytes) return { status: "failed", message: "The finished video could not be saved." };
+  const plannedSeconds = segments.reduce((n, s) => n + s.seconds, 0);
+  const actualSeconds = joined?.seconds ?? plannedSeconds;
+  const hasAudio = joined?.hasAudio ?? false;
+
+  const fileName = `${slugify(job.title || "video")}-${job.quality}-${Math.round(actualSeconds)}s.mp4`;
+  const { url } = await uploadGeneratedFile({
+    uid,
+    fileName,
+    contentType: "video/mp4",
+    bytes: finalBytes,
+  });
+  const record = await recordGeneration(uid, {
+    kind: "video",
+    title: job.title || "AI video",
+    prompt: job.title,
+    url,
+    fileName,
+    contentType: "video/mp4",
+    sizeBytes: finalBytes.length,
+    credits: job.credits,
+    option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${actualSeconds}s${
+      hasAudio ? " · with audio" : " · silent"
+    }${segments.length > 1 ? ` · ${segments.length} shots joined` : ""}`,
+  });
+  await settleVideoJob(uid, job.id, record);
+  const notice =
+    job.wantsAudio && !hasAudio
+      ? "This render came back without an audio track, so the video is silent — try again or add the spoken line in quotes."
+      : !joined && clips.length > 1
+        ? "The shots could not be joined automatically, so this is the opening shot of your sequence."
+        : null;
+  return {
+    status: "ready",
+    record,
+    parts: segments.length,
+    seconds: actualSeconds,
+    hasAudio,
+    notice,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
