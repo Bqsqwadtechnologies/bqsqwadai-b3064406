@@ -20,6 +20,7 @@ import {
   DEFAULT_PRICING,
   DEFAULT_CAMERA,
   PERIOD_DAYS,
+  SUBSCRIPTION_PERIODS,
   type ChatRequestTierConfig,
   type DailyLimits,
   type PricingConfig,
