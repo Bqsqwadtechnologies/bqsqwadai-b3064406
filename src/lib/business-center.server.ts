@@ -459,11 +459,8 @@ export function workspaceProfile(ws: BizWorkspace): string {
 /* -------------------------------------------------------------------------- */
 
 async function complete(system: string, prompt: string): Promise<string> {
-  const resolved = resolveChatModel();
-  if (!resolved) {
-    throw new Error("AI is not configured for this environment yet. Add an AI key to continue.");
-  }
-  const { text } = await generateText({ model: resolved.model, system, prompt });
+  const { runAssistant } = await import("@/lib/assistant.server");
+  const { text } = await runAssistant({ feature: "business-center", system, prompt });
   return text.trim();
 }
 

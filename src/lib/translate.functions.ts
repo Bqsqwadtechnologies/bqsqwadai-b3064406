@@ -82,16 +82,12 @@ export const translateText = createServerFn({ method: "POST" })
     const { requireUid } = await import("@/lib/chat.server");
     const uid = await requireUid(data.idToken);
 
-    const { resolveChatModel } = await import("@/lib/ai-gateway.server");
-    const resolved = resolveChatModel();
-    if (!resolved) throw new Error("Translation is not configured on the server.");
-
     const names = data.targets
       .map((code) => TRANSLATE_LANGUAGES.find((l) => l.code === code))
       .filter((l): l is (typeof TRANSLATE_LANGUAGES)[number] => Boolean(l));
     if (names.length === 0) throw new Error("Choose at least one language.");
 
-    const { generateText } = await import("ai");
+    const { runAssistant } = await import("@/lib/assistant.server");
     const prompt = [
       "Translate the text below. Return ONLY a JSON object whose keys are the language codes",
       `and whose values are the translations. Language codes: ${names
@@ -105,7 +101,7 @@ export const translateText = createServerFn({ method: "POST" })
 
     let raw = "";
     try {
-      const response = await generateText({ model: resolved.model, prompt });
+      const response = await runAssistant({ feature: "translate", uid, prompt });
       raw = response.text.trim();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Translation failed.";
