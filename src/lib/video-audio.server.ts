@@ -32,10 +32,14 @@ function extractDialogue(prompt: string): string[] {
     const inner = raw.replace(/^["“”'‘’]|["“”'‘’]$/g, "").trim();
     if (inner.length >= 3) lines.push(inner);
   }
-  const spoken = prompt.match(/(?:says?|saying|narrat(?:es|ion)?|voice[- ]?over)\s*:\s*([^\n]{3,300})/gi) ?? [];
-  for (const raw of spoken) {
-    const inner = raw.split(":").slice(1).join(":").trim().replace(/^["“”'‘’]|["“”'‘’]$/g, "");
-    if (inner.length >= 3 && !lines.includes(inner)) lines.push(inner);
+  if (lines.length === 0) {
+    // No quoted speech: fall back to "says: …" style instructions.
+    const spoken =
+      prompt.match(/(?:says?|saying|narrat(?:es|ion)?|voice[- ]?over)\s*:\s*([^\n]{3,300})/gi) ?? [];
+    for (const raw of spoken) {
+      const inner = raw.split(":").slice(1).join(":").trim().replace(/^["“”'‘’]|["“”'‘’]$/g, "");
+      if (inner.length >= 3 && !lines.includes(inner)) lines.push(inner);
+    }
   }
   return lines.slice(0, 6);
 }
