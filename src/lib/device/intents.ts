@@ -11,7 +11,9 @@ export type DeviceIntentType =
   | "FLASHLIGHT_ON"
   | "FLASHLIGHT_OFF"
   | "BRIGHTNESS_SET"
+  | "VOLUME_SET"
   | "CALL_NUMBER"
+  | "EMERGENCY_CALL"
   | "CALL_CONTACT"
   | "OPEN_MESSAGES"
   | "GET_CURRENT_LOCATION"
@@ -83,8 +85,22 @@ export const INTENT_SPECS: Record<DeviceIntentType, IntentSpec> = {
     requiresConfirmation: false,
     trustable: true,
   },
+  VOLUME_SET: {
+    label: "Change the volume",
+    capability: "volume",
+    requiresConfirmation: false,
+    trustable: true,
+  },
   CALL_NUMBER: {
     label: "Place a call",
+    capability: "call",
+    requiresConfirmation: true,
+    permission: "phone",
+  },
+  EMERGENCY_CALL: {
+    // Never auto-run: an emergency number always goes through the dialler with
+    // the user pressing call.
+    label: "Call emergency services",
     capability: "call",
     requiresConfirmation: true,
     permission: "phone",
