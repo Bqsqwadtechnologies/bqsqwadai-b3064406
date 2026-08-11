@@ -1227,6 +1227,8 @@ export type ChatReservation = {
   requestId: string;
   /** Whether this reservation was eligible to use the daily free allowance. */
   freeEligible: boolean;
+  /** How many free requests were consumed (0 if paid). */
+  freeConsumed: number;
 };
 
 export async function getChatReservation(id: string): Promise<ChatReservation | null> {
@@ -1242,6 +1244,7 @@ export async function getChatReservation(id: string): Promise<ChatReservation | 
     status: (String(doc.status ?? "reserved") as ChatReservation["status"]) ?? "reserved",
     requestId: String(doc.requestId ?? ""),
     freeEligible: doc.freeEligible === true,
+    freeConsumed: Number(doc.freeConsumed) || 0,
   };
 }
 
