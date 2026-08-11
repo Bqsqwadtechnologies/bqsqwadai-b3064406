@@ -1194,6 +1194,38 @@ export type ChatTierResult = {
   estimatedInputTokens: number;
 };
 
+/**
+ * Pre-flight usage estimate for one AI request. Credits are never a flat fee
+ * per message: this converts the estimated token footprint (and the model that
+ * will serve it) into credits using the admin-configured metering rates.
+ */
+export async function estimateChatCost(input: {
+  inputTokens: number;
+  modelId?: string;
+  expectedOutputTokens?: number;
+}): Promise<{ credits: number; maxRequestTokens: number; minimumBalance: number }> {
+  const { getAiModelConfig, estimateCreditsForRequest } = await import("@/lib/ai-models.server");
+  const config = await getAiModelConfig();
+  return {
+    credits: roundCredits(
+      estimateCreditsForRequest({
+        inputTokens: input.inputTokens,
+        metering: config.metering,
+        ...(input.modelId ? { modelId: input.modelId } : {}),
+        ...(input.expectedOutputTokens === undefined
+          ? {}
+          : { expectedOutputTokens: input.expectedOutputTokens }),
+      }),
+    ),
+    maxRequestTokens: config.metering.maxRequestTokens,
+    minimumBalance: config.metering.minimumBalance,
+  };
+}
+
+/** Exact wording used whenever a request cannot be afforded. */
+export const INSUFFICIENT_CREDITS_MESSAGE =
+  "This request is larger than your available credit balance. Please purchase more credits to continue.";
+
 /** Rough token estimator: ~4 chars per token, plus a small overhead for history. */
 export function estimateInputTokens(text: string, historyTurns = 0): number {
   const chars = text.length;
@@ -1241,6 +1273,11 @@ export type ChatReservation = {
   freeEligible: boolean;
   /** How many free requests were consumed (0 if paid). */
   freeConsumed: number;
+  /** Administrator requests are never charged. */
+  admin: boolean;
+  /** Balance before the reservation was taken (for the usage dashboard). */
+  balanceBefore: number;
+  modelId: string;
 };
 
 export async function getChatReservation(id: string): Promise<ChatReservation | null> {
@@ -1257,6 +1294,9 @@ export async function getChatReservation(id: string): Promise<ChatReservation | 
     requestId: String(doc.requestId ?? ""),
     freeEligible: doc.freeEligible === true,
     freeConsumed: Number(doc.freeConsumed) || 0,
+    admin: doc.admin === true,
+    balanceBefore: Number(doc.balanceBefore) || 0,
+    modelId: String(doc.modelId ?? ""),
   };
 }
 
@@ -1270,7 +1310,15 @@ export async function reserveChatCredits(input: {
   uid: string;
   estimatedCost: number;
   requestId: string;
-}): Promise<{ reservationId: string; freeEligible: boolean; cost: number; balance: CreditBalance }> {
+  modelId?: string;
+}): Promise<{
+  reservationId: string;
+  freeEligible: boolean;
+  cost: number;
+  balance: CreditBalance;
+  admin: boolean;
+  freeRemaining: number;
+}> {
   const pricing = await getPricing();
   const freeLimit = Math.max(0, Number(pricing.dailyLimits.dailyFreeChatRequests) || 0);
   const freeUsage = await getDailyChatUsage(input.uid);
@@ -1284,12 +1332,30 @@ export async function reserveChatCredits(input: {
       freeEligible: existing.freeEligible,
       cost: existing.estimatedCost,
       balance: await getBalance(input.uid),
+      admin: existing.admin,
+      freeRemaining: Math.max(0, freeLimit - freeUsage.used),
     };
   }
 
-  const freeEligible = freeUsage.used < freeLimit;
-  const cost = freeEligible ? 0 : input.estimatedCost;
+  // Server-verified administrator: unlimited and never charged. A browser can
+  // never claim this — it is read from the Firestore profile, not the request.
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  const admin = isAdminProfile(profile);
+  const freeEligible = !admin && freeUsage.used < freeLimit;
+  const estimated = Math.max(0, roundCredits(input.estimatedCost));
+  const cost = admin || freeEligible ? 0 : estimated;
   let freeConsumed = 0;
+
+  // Profit protection: refuse before any provider work when the estimated usage
+  // cannot be covered. Balances can never go negative as a result.
+  if (cost > 0) {
+    const { getAiModelConfig } = await import("@/lib/ai-models.server");
+    const minimumBalance = (await getAiModelConfig()).metering.minimumBalance;
+    const balance = readBalance(profile);
+    if (balance.total < cost || balance.total - cost < minimumBalance) {
+      throw new Error(INSUFFICIENT_CREDITS_MESSAGE);
+    }
+  }
 
   await adminSetDoc(`chatReservations/${reservationId}`, {
     uid: input.uid,
@@ -1299,6 +1365,9 @@ export async function reserveChatCredits(input: {
     status: "reserved",
     freeEligible,
     freeConsumed: 0,
+    admin,
+    modelId: input.modelId ?? "",
+    balanceBefore: readBalance(profile).total,
     createdAt: new Date().toISOString(),
   });
 
@@ -1320,7 +1389,14 @@ export async function reserveChatCredits(input: {
     });
   }
 
-  return { reservationId, freeEligible, cost, balance: await getBalance(input.uid) };
+  return {
+    reservationId,
+    freeEligible,
+    cost,
+    balance: await getBalance(input.uid),
+    admin,
+    freeRemaining: Math.max(0, freeLimit - freeUsage.used - (freeEligible ? 1 : 0)),
+  };
 }
 
 async function findChatReservationByRequestId(requestId: string): Promise<ChatReservation | null> {
