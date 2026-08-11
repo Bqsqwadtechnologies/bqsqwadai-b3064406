@@ -1,5 +1,6 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { aiModelConfigSync, getAiModelConfig } from "@/lib/ai-models.server";
 import {
   providerAvailable,
   recordFailure,
@@ -48,10 +49,22 @@ export function getOpenAiApiKey(): string | undefined {
   return key && key.trim().length > 0 ? key.trim() : undefined;
 }
 
-/** Model ids as understood by each provider. */
-export const GEMINI_CHAT_MODEL = "gemini-3.6-flash";
-export const GATEWAY_CHAT_MODEL = "google/gemini-3.6-flash";
-export const OPENAI_CHAT_MODEL = process.env.OPENAI_CHAT_MODEL?.trim() || "gpt-4o-mini";
+/**
+ * Model ids come from the admin-managed configuration (`config/aiModels`), so
+ * they can be changed without touching application code. These accessors read
+ * the cached config and fall back to the verified defaults.
+ */
+export const chatModelIds = () => aiModelConfigSync();
+
+/** Warm the model configuration cache before a request resolves providers. */
+export async function primeChatModels(): Promise<void> {
+  await getAiModelConfig();
+}
+
+/** Legacy named exports kept for existing callers. */
+export const GEMINI_CHAT_MODEL = aiModelConfigSync().geminiChatModel;
+export const GATEWAY_CHAT_MODEL = aiModelConfigSync().gatewayChatModel;
+export const OPENAI_CHAT_MODEL = aiModelConfigSync().openaiDefaultModel;
 
 /**
  * The direct Gemini key is on a free-tier request cap (20 requests per model
@@ -74,9 +87,10 @@ function geminiQuotaAvailable(): boolean {
 function gatewayModel() {
   const gatewayKey = process.env.LOVABLE_API_KEY;
   if (!gatewayKey) return null;
+  const modelId = aiModelConfigSync().gatewayChatModel;
   return {
-    model: createLovableAiGatewayProvider(gatewayKey)(GATEWAY_CHAT_MODEL),
-    modelId: GATEWAY_CHAT_MODEL,
+    model: createLovableAiGatewayProvider(gatewayKey)(modelId),
+    modelId,
     provider: "lovable-gateway" as const,
   };
 }
@@ -84,14 +98,15 @@ function gatewayModel() {
 function directGeminiModel() {
   const geminiKey = getGeminiApiKey();
   if (!geminiKey) return null;
+  const modelId = aiModelConfigSync().geminiChatModel;
   return {
-    model: createGeminiProvider(geminiKey)(GEMINI_CHAT_MODEL),
-    modelId: GEMINI_CHAT_MODEL,
+    model: createGeminiProvider(geminiKey)(modelId),
+    modelId,
     provider: "google-gemini" as const,
   };
 }
 
-function openAiModel() {
+function openAiModel(complex = false) {
   const key = getOpenAiApiKey();
   if (!key) return null;
   const provider = createOpenAICompatible({
@@ -99,9 +114,13 @@ function openAiModel() {
     baseURL: "https://api.openai.com/v1",
     apiKey: key,
   });
+  const config = aiModelConfigSync();
+  // Cheapest suitable model for normal conversations; the stronger model is
+  // used only when the request genuinely needs more reasoning.
+  const modelId = complex ? config.openaiStrongModel : config.openaiDefaultModel;
   return {
-    model: provider(OPENAI_CHAT_MODEL),
-    modelId: OPENAI_CHAT_MODEL,
+    model: provider(modelId),
+    modelId,
     provider: "openai" as const,
   };
 }
@@ -111,10 +130,12 @@ export type ResolvedChatModel =
   | NonNullable<ReturnType<typeof directGeminiModel>>
   | NonNullable<ReturnType<typeof openAiModel>>;
 
-const BUILDERS: Array<{ id: ProviderId; build: () => ResolvedChatModel | null }> = [
+type BuildOptions = { complex?: boolean };
+
+const BUILDERS: Array<{ id: ProviderId; build: (o: BuildOptions) => ResolvedChatModel | null }> = [
   { id: "lovable-gateway", build: gatewayModel },
   { id: "google-gemini", build: () => (geminiQuotaAvailable() ? directGeminiModel() : null) },
-  { id: "openai", build: openAiModel },
+  { id: "openai", build: (o) => openAiModel(o.complex === true) },
 ];
 
 /**
@@ -123,32 +144,33 @@ const BUILDERS: Array<{ id: ProviderId; build: () => ResolvedChatModel | null }>
  * unauthenticated, repeatedly failing) are skipped until the cooldown expires,
  * at which point they re-enter rotation on their own.
  */
-export function resolveChatProviders(): ResolvedChatModel[] {
+export function resolveChatProviders(options: BuildOptions = {}): ResolvedChatModel[] {
   const chain: ResolvedChatModel[] = [];
   for (const entry of BUILDERS) {
     if (!providerAvailable(entry.id)) continue;
-    const model = entry.build();
+    const model = entry.build(options);
     if (model) chain.push(model);
   }
   if (chain.length > 0) return chain;
   // Everything is cooling down: try anything configured rather than fail hard.
   for (const entry of BUILDERS) {
-    const model = entry.build();
+    const model = entry.build(options);
     if (model) chain.push(model);
   }
   return chain;
 }
 
 /** First healthy provider (kept for the many single-shot callers). */
-export function resolveChatModel(): ResolvedChatModel | null {
-  return resolveChatProviders()[0] ?? null;
+export function resolveChatModel(options: BuildOptions = {}): ResolvedChatModel | null {
+  return resolveChatProviders(options)[0] ?? null;
 }
 
 /** The next provider after the given one, used to retry once when it fails. */
 export function resolveFallbackChatModel(
   primary: ResolvedChatModel["provider"],
+  options: BuildOptions = {},
 ): ResolvedChatModel | null {
-  const chain = resolveChatProviders();
+  const chain = resolveChatProviders(options);
   const index = chain.findIndex((entry) => entry.provider === primary);
   return chain[index + 1] ?? chain.find((entry) => entry.provider !== primary) ?? null;
 }

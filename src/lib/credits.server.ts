@@ -495,7 +495,9 @@ export async function spendCredits(input: {
   type?: Extract<LedgerType, "spend" | "usage">;
   metadata?: Record<string, unknown>;
 }): Promise<CreditBalance> {
-  const cost = Math.max(0, Math.round(input.credits));
+  // Fractional charges are supported: usage-metered AI requests can cost
+  // 0.004 credits just as easily as 2.35.
+  const cost = Math.max(0, roundCredits(input.credits));
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   if (profile.suspended === true) throw new Error("Your account is suspended.");
