@@ -155,7 +155,7 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow() {
   const { profile } = useAuth();
-  const { total, dailyChat, refresh: refreshCredits, ensureFreeChat } = useCredits();
+  const { refresh: refreshCredits, ensureFreeChat } = useCredits();
   const navigate = useNavigate();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState(() => newChatId());
