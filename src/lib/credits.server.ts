@@ -1363,8 +1363,9 @@ export async function releaseChatReservation(reservationId: string): Promise<Cre
 
 /**
  * Settle a reserved chat credit after the model responds.
- * If the user was freeEligible, consume one daily free request and charge nothing.
- * Otherwise, adjust for the difference between estimated and actual cost.
+ * Free daily requests were already consumed at reservation time, so this just
+ * finalises the reservation. Paid reservations are adjusted for the difference
+ * between estimated and actual cost.
  */
 export async function settleChatReservation(
   reservationId: string,
@@ -1388,17 +1389,10 @@ export async function settleChatReservation(
   const finalCost = Math.max(0, Math.round(actualCost));
   let balance: CreditBalance = await getBalance(reservation.uid);
 
-  if (reservation.freeEligible) {
-    const freeUsage = await getDailyChatUsage(reservation.uid);
-    if (freeUsage.used < freeUsage.limit) {
-      await adminSetDoc(`dailyUsage/${reservation.uid}_${freeUsage.date}`, {
-        dailyFreeChatRequests: freeUsage.used + 1,
-        updatedAt: new Date().toISOString(),
-      });
-    } else {
-      // No free slots left (race); treat as paid for the actual cost.
-      if (finalCost > reservation.estimatedCost) {
-        balance = await spendCredits({
+  if (!reservation.freeEligible) {
+    const diff = finalCost - reservation.estimatedCost;
+    if (diff > 0) {
+      balance = await spendCredits({
           uid: reservation.uid,
           feature: "chat",
           credits: finalCost - reservation.estimatedCost,
