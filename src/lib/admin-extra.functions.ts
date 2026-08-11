@@ -300,9 +300,16 @@ export const saveAiModelSettings = createServerFn({ method: "POST" })
         metering: z.object({
           creditsPerInputToken: z.number().min(0).max(1),
           creditsPerOutputToken: z.number().min(0).max(1),
+          creditsPerCachedInputToken: z.number().min(0).max(1),
           minimumCredits: z.number().min(0).max(100),
           fallbackCredits: z.number().min(0).max(100),
           precision: z.number().int().min(0).max(6),
+          conversionRate: z.number().min(0.0001).max(1000),
+          minimumBalance: z.number().min(0).max(10_000),
+          maxRequestTokens: z.number().int().min(1_000).max(2_000_000),
+          usdPerMillionInputTokens: z.number().min(0).max(10_000),
+          usdPerMillionOutputTokens: z.number().min(0).max(10_000),
+          modelMultipliers: z.record(z.string().min(1).max(60), z.number().min(0).max(1000)),
         }),
       })
       .parse(data),
