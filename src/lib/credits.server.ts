@@ -130,6 +130,16 @@ type UserDoc = Record<string, unknown>;
 /** Unlimited allowance so the administrator can test every paid feature. */
 export const ADMIN_CREDITS = 999_999_999;
 
+/**
+ * Credits are fractional. Everything that moves credits rounds to 4 decimal
+ * places so a request can honestly cost 0.004 credits instead of being forced
+ * up to a whole one.
+ */
+export function roundCredits(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 10_000) / 10_000;
+}
+
 /** Universal, one-time welcome grant — spendable across every feature. */
 export const SIGNUP_BONUS_CREDITS = 20;
 
