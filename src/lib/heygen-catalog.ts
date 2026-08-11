@@ -250,9 +250,12 @@ export function estimateScriptSeconds(script: string): number {
   return Math.max(3, Math.ceil(words / 2.5));
 }
 
-/** Words that fit a target spoken duration (~150 words per minute). */
+/**
+ * Words that fit a target spoken duration. Measured against finished renders:
+ * a 25-word script came back as 8.96s, i.e. ~2.8 spoken words per second.
+ */
 export function wordsForSeconds(seconds: number): number {
-  return Math.max(8, Math.min(900, Math.round(Math.max(3, seconds) * 2.5)));
+  return Math.max(8, Math.min(900, Math.round(Math.max(3, seconds) * 2.8)));
 }
 
 /** What BQ pays HeyGen for a finished render, when the rate is known. */
