@@ -2,8 +2,10 @@ import { lazy } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
-import { RequireAuth } from "@/components/RequireAuth";
+import { PublicGate } from "@/components/PublicGate";
+import { PublicOverview } from "@/components/PublicOverview";
 import { LazyPanel } from "@/components/LazyPanel";
+import { canonical, publicPageMeta } from "@/lib/seo";
 
 const StudioWorkbench = lazy(() =>
   import("@/components/studio/StudioWorkbench").then((m) => ({ default: m.StudioWorkbench })),
@@ -11,26 +13,13 @@ const StudioWorkbench = lazy(() =>
 
 export const Route = createFileRoute("/studio")({
   head: () => ({
-    meta: [
-      { name: "robots", content: "noindex, nofollow" },
-      { title: "AI Studio — Images, Video, Music & Documents | BQ Sqwad AI" },
-      {
-        name: "description",
-        content:
-          "Generate images, short videos, music tracks, PDFs, resumes and Word documents with BQ Sqwad AI Studio. Preview, download and keep a history of every creation.",
-      },
-      {
-        property: "og:title",
-        content: "BQ Sqwad AI Studio — Create images, video, music and documents",
-      },
-      {
-        property: "og:description",
-        content:
-          "One creative studio for AI image, video, music, PDF, resume and document generation — with instant previews and downloads.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
+    meta: publicPageMeta({
+      title: "AI Studio — Images, Video, Music & Documents | BQ Sqwad AI",
+      description:
+        "Generate images, short videos, avatar presenter video, music tracks, PDFs, resumes and Word documents with BQ Sqwad AI Studio.",
+      path: "/studio",
+    }),
+    links: [canonical("/studio")],
   }),
   component: StudioPage,
 });
@@ -38,7 +27,23 @@ export const Route = createFileRoute("/studio")({
 function StudioPage() {
   return (
     <Layout>
-      <RequireAuth>
+      <PublicGate
+        fallback={
+          <PublicOverview
+            eyebrow="AI Studio"
+            title="Create images, video, music and documents"
+            description="One creative studio for AI image generation, short video, avatar presenter video, original music, PDFs, resumes and Word files."
+            items={[
+              { h: "AI image generation", p: "Describe what you want and get a downloadable image, at standard, HD or 4K." },
+              { h: "AI video generation", p: "Turn a prompt or a script into a short video, billed per second of output." },
+              { h: "Avatar presenter video", p: "A presenter speaks your script with a synchronised voice track, in landscape, portrait or square." },
+              { h: "Music and documents", p: "Generate original music tracks, plus PDFs, resumes and Word documents you can download." },
+            ]}
+            note="Studio generation runs on your credit balance. Create a free account to start, then add credits when you need them."
+            primary={{ to: "/ai-video-generator", label: "About AI video generation" }}
+          />
+        }
+      >
         <Section className="pb-0">
           <PageHeader
             eyebrow="AI Studio"
@@ -49,7 +54,7 @@ function StudioPage() {
         <LazyPanel>
           <StudioWorkbench />
         </LazyPanel>
-      </RequireAuth>
+      </PublicGate>
     </Layout>
   );
 }
