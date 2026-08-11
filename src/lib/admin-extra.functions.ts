@@ -262,3 +262,17 @@ export const saveVideoModelAdmin = createServerFn({ method: "POST" })
     });
     return models;
   });
+
+/* --------------------------- AI provider health --------------------------- */
+
+/**
+ * Secure diagnostics for the AI provider router: status, latency, success and
+ * failure counts, rate-limit and cooldown state. No keys, no user content.
+ */
+export const getAiProviderHealth = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const { chatProviderDiagnostics } = await import("./ai-gateway.server");
+    return { providers: chatProviderDiagnostics(), checkedAt: new Date().toISOString() };
+  });

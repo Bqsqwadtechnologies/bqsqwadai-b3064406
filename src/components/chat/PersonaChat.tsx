@@ -156,14 +156,25 @@ export function PersonaChat({
       // that owns them (with their own access and the main credit wallet).
       const plan =
         persona === "companion"
-          ? orchestrate(value, "companion")
+          ? orchestrate(value, "companion", {
+              recentText: messages
+                .slice(-4)
+                .flatMap((m) =>
+                  (m.parts ?? []).map((part) =>
+                    part.type === "text" ? (part as { text: string }).text : "",
+                  ),
+                )
+                .join(" "),
+            })
           : ({ kind: "model" } as const);
       if (plan.kind !== "model") {
         setInput("");
         const part =
           plan.kind === "device"
             ? { type: "data-deviceAction", data: { intents: plan.intents } }
-            : { type: "data-requestRoute", data: { route: plan.route } };
+            : plan.kind === "clarify"
+              ? { type: "text", text: plan.question }
+              : { type: "data-requestRoute", data: { route: plan.route } };
         setMessages((prev) => [
           ...prev,
           {
@@ -184,7 +195,7 @@ export function PersonaChat({
       void sendMessage({ text: value });
       textareaRef.current?.focus();
     },
-    [isBusy, persona, sendMessage, setMessages],
+    [isBusy, messages, persona, sendMessage, setMessages],
   );
 
   // Voice note input: record, transcribe on the existing secure endpoint, send.

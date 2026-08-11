@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod";
-import { BQ_SYSTEM_PROMPT, resolveChatModel } from "@/lib/ai-gateway.server";
+import {
+  BQ_SYSTEM_PROMPT,
+  noteProviderFailure,
+  noteProviderSuccess,
+  resolveChatProviders,
+} from "@/lib/ai-gateway.server";
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -140,14 +145,17 @@ export const Route = createFileRoute("/api/chat")({
         // information is needed. There is no manual toggle in the UI.
         const searchEnabled = true;
 
-        const resolved = resolveChatModel();
-        if (!resolved) {
-          return new Response(
-            "AI is not configured: the Gemini API key is missing on the server.",
-            { status: 500 },
-          );
+        // Provider router: an ordered chain of healthy providers. A provider in
+        // a cooldown (quota exhausted / auth error / repeated failures) is
+        // skipped and re-enters rotation automatically when it expires.
+        const providerChain = resolveChatProviders();
+        if (providerChain.length === 0) {
+          return new Response("AI services are temporarily unavailable. Please try again shortly.", {
+            status: 503,
+          });
         }
-        const MODEL_ID = resolved.modelId;
+        let resolved = providerChain[0]!;
+        let MODEL_ID = resolved.modelId;
 
         // Chat is a signed-in feature: never let an anonymous caller spend the
         // server-side model quota. The uid also scopes conversation storage.
@@ -514,11 +522,13 @@ export const Route = createFileRoute("/api/chat")({
         };
 
         let result: ReturnType<typeof streamText<typeof searchTools>>;
-        try {
-          const modelMessages = await convertToModelMessages(trimHistory(messages as UIMessage[]));
-          mark("promptReady");
-          result = streamText({
-            model: resolved.model,
+        const modelMessages = await convertToModelMessages(trimHistory(messages as UIMessage[]));
+        mark("promptReady");
+        const startAttempt = (candidate: (typeof providerChain)[number]) => {
+          resolved = candidate;
+          MODEL_ID = candidate.modelId;
+          return streamText({
+            model: candidate.model,
             system,
             messages: modelMessages,
             stopWhen: stepCountIs(6),
@@ -526,7 +536,7 @@ export const Route = createFileRoute("/api/chat")({
             // Errors must surface immediately. The default 3-attempt retry chain
             // added ~6s of silence before the user saw anything on a failure.
             maxRetries: 1,
-            providerOptions: {
+            providerOptions: candidate.provider === "google-gemini" ? {
               // Time-to-first-token: the model used to run a full internal
               // "thinking" pass (~2.5-3s of silence) before the first token.
               // Minimal thinking keeps answer quality for chat while the first
@@ -534,18 +544,37 @@ export const Route = createFileRoute("/api/chat")({
               google: {
                 thinkingConfig: { thinkingLevel: deep === true ? "low" : "minimal" },
               },
-            },
+            } : {},
             onChunk: ({ chunk }) => {
               if (marks.firstToken === undefined && chunk.type === "text-delta") {
                 mark("firstToken");
+                noteProviderSuccess(candidate.provider, marks.firstToken);
                 console.log(
-                  `[chat-latency] parse=${marks.bodyParsed} signin=${marks.authed} context=${marks.contextReady} prompt=${marks.promptReady} ttft=${marks.firstToken} turns=${modelMessages.length}`,
+                  `[chat-latency] provider=${candidate.provider} parse=${marks.bodyParsed} signin=${marks.authed} context=${marks.contextReady} prompt=${marks.promptReady} ttft=${marks.firstToken} turns=${modelMessages.length}`,
                 );
               }
             },
           });
-        } catch (error) {
-          const raw = error instanceof Error ? error.message : "The AI could not respond.";
+        };
+
+        // Try each configured provider in turn; a provider that cannot even
+        // start is marked unhealthy so later requests skip it entirely.
+        let lastRaw = "The AI could not respond.";
+        let started = false;
+        result = undefined as unknown as ReturnType<typeof streamText<typeof searchTools>>;
+        for (const candidate of providerChain) {
+          try {
+            result = startAttempt(candidate);
+            started = true;
+            break;
+          } catch (error) {
+            lastRaw = error instanceof Error ? error.message : lastRaw;
+            const { kind } = noteProviderFailure(candidate.provider, lastRaw);
+            console.error(`[chat-provider] ${candidate.provider} failed (${kind}): ${lastRaw}`);
+          }
+        }
+        if (!started) {
+          const raw = lastRaw;
           const { kind, message } = classifyProviderError(raw);
           if (lifeMattersConsumed) {
             const solutions = await import("@/lib/solutions.server");
@@ -598,7 +627,9 @@ export const Route = createFileRoute("/api/chat")({
                 ? error.message
                 : "The AI could not respond. Please try again.";
             const { kind, message } = classifyProviderError(raw);
-            // A quota-capped direct key sends chat through the gateway next time.
+            // Health is recorded so the next request routes to a different
+            // provider automatically (quota, auth and 4xx all get a cooldown).
+            noteProviderFailure(resolved.provider, raw);
             if (kind === "rate-limit" && resolved.provider === "google-gemini") {
               void import("@/lib/ai-gateway.server").then(({ noteGeminiQuotaExhausted }) =>
                 noteGeminiQuotaExhausted(),

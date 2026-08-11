@@ -9,8 +9,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-const MODEL = "google/gemini-3.6-flash";
-
 const bodySchema = z.object({
   idToken: z.string().min(20),
   question: z.string().trim().min(1).max(2000),
@@ -43,10 +41,6 @@ export const Route = createFileRoute("/api/voice-turn")({
           return Response.json({ error: "Invalid voice request." }, { status: 400 });
         }
 
-        const key = process.env["LOVABLE_API_KEY"];
-        if (!key) {
-          return Response.json({ error: "AI voice is not configured." }, { status: 500 });
-        }
 
         let uid: string;
         try {
@@ -94,10 +88,17 @@ export const Route = createFileRoute("/api/voice-turn")({
         }
 
         const { streamText } = await import("ai");
-        const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } = await import(
-          "@/lib/ai-gateway.server"
-        );
-        const gateway = createLovableAiGatewayProvider(key);
+        // Live Voice uses the SAME provider router as chat: no separate,
+        // separately-breakable provider setup for voice.
+        const { resolveChatProviders, BQ_SYSTEM_PROMPT, noteProviderFailure, noteProviderSuccess } =
+          await import("@/lib/ai-gateway.server");
+        const providers = resolveChatProviders();
+        if (providers.length === 0) {
+          return Response.json(
+            { error: "AI services are temporarily unavailable. Please try again shortly." },
+            { status: 503 },
+          );
+        }
 
         const system = [
           BQ_SYSTEM_PROMPT,
@@ -120,9 +121,11 @@ export const Route = createFileRoute("/api/voice-turn")({
           content: m.text,
         }));
 
+        const started = Date.now();
+        const primary = providers[0]!;
         try {
           const result = streamText({
-            model: gateway(MODEL),
+            model: primary.model,
             system,
             messages: [
               ...history,
@@ -143,13 +146,14 @@ export const Route = createFileRoute("/api/voice-turn")({
                 await logUsage({
                   uid,
                   feature: parsed.imageDataUrl ? "live-camera" : "live-voice",
-                  model: MODEL,
+                  model: primary.modelId,
                   inputTokens: usage?.inputTokens ?? 0,
                   outputTokens: usage?.outputTokens ?? 0,
                 });
               } catch (error) {
                 console.error("voice-turn usage log failed", error);
               }
+              noteProviderSuccess(primary.provider, Date.now() - started);
             },
           });
           return result.toTextStreamResponse({
@@ -158,6 +162,7 @@ export const Route = createFileRoute("/api/voice-turn")({
         } catch (error) {
           if (request.signal.aborted) return new Response(null, { status: 499 });
           const message = error instanceof Error ? error.message : "Voice request failed.";
+          noteProviderFailure(primary.provider, message);
           const { logError } = await import("@/lib/analytics.server");
           await logError({ uid, source: "voice-engine", message });
           return Response.json(
