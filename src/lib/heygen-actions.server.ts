@@ -38,6 +38,7 @@ import {
   getHeygenCatalog,
   getHeygenSettings,
   getHeygenStatus,
+  heygenCallbackUrl,
   heygenConfigured,
   markHeygenJobSettled,
   readHeygenJob,
@@ -107,8 +108,9 @@ export async function runHeygenStart(input: {
   text: string;
   avatarIds?: string[];
   voiceId?: string | null;
-  /** Only used by prompt-driven cinematic renders. */
   seconds?: number;
+  /** Multi-scene renders: one entry per scene, assembled into one video. */
+  scenes?: Array<{ script: string; avatarId?: string | null; voiceId?: string | null }>;
   requestId?: string | null;
 }): Promise<{
   jobId: string;
@@ -144,6 +146,17 @@ export async function runHeygenStart(input: {
   if (type.needsAvatar && avatarIds.length === 0) {
     throw new Error("Choose an avatar for this video.");
   }
+  const scenes = (input.scenes ?? [])
+    .map((scene) => ({
+      script: String(scene.script ?? "").trim(),
+      avatarId: scene.avatarId ?? null,
+      voiceId: scene.voiceId ?? null,
+    }))
+    .filter((scene) => scene.script.length > 1)
+    .slice(0, 8);
+  if (type.mode === "scenes" && scenes.length === 0) {
+    throw new Error("Add at least one scene with a script.");
+  }
 
   // Duplicate-submit guard: a double tap can never start two paid renders.
   if (input.requestId) {
@@ -160,10 +173,19 @@ export async function runHeygenStart(input: {
   const rate = settings.rates[resolved.quality] ?? DEFAULT_HEYGEN_RATES[resolved.quality];
   const aspect: HeygenAspect = type.aspects.includes(input.aspect) ? input.aspect : type.aspects[0]!;
 
+  // A requested duration is honoured by writing enough spoken script for it, so
+  // the estimate is the longer of "what was written" and "what was asked for".
+  const requested = Number.isFinite(Number(input.seconds))
+    ? Math.max(0, Math.round(Number(input.seconds)))
+    : 0;
+  const scriptSeconds =
+    type.mode === "scenes"
+      ? scenes.reduce((sum, scene) => sum + estimateScriptSeconds(scene.script), 0)
+      : estimateScriptSeconds(text);
   const estimatedSeconds =
-    type.mode === "script"
-      ? Math.min(type.maxSeconds, Math.max(3, estimateScriptSeconds(text)))
-      : Math.min(type.maxSeconds, Math.max(4, Math.round(Number(input.seconds ?? 10))));
+    type.mode === "script" || type.mode === "scenes"
+      ? Math.min(type.maxSeconds, Math.max(3, scriptSeconds, requested))
+      : Math.min(type.maxSeconds, Math.max(4, requested || 10));
   const estimatedCredits = heygenCreditCost(rate, estimatedSeconds);
 
   const balance = await getBalance(uid);
@@ -200,6 +222,8 @@ export async function runHeygenStart(input: {
       seconds: estimatedSeconds,
       idempotencyKey: `${uid}-${jobId}`,
       title,
+      ...(scenes.length > 0 ? { scenes } : {}),
+      callbackUrl: await heygenCallbackUrl(uid, jobId),
     });
   } catch (error) {
     if (charged > 0) {
@@ -266,7 +290,22 @@ export async function runHeygenCheck(input: {
   | { status: "ready"; record: GenerationRecord; credits: number; seconds: number }
 > {
   const uid = await requireUid(input.idToken);
-  const job = await readHeygenJob(uid, input.jobId);
+  return settleHeygenJob(uid, input.jobId);
+}
+
+/**
+ * Poll-or-settle for one job. Callable from the authenticated poll and from the
+ * provider completion webhook, so a finished render is stored exactly once.
+ */
+export async function settleHeygenJob(
+  uid: string,
+  jobId: string,
+): Promise<
+  | { status: "pending"; phase: string; progress: number }
+  | { status: "failed"; message: string }
+  | { status: "ready"; record: GenerationRecord; credits: number; seconds: number }
+> {
+  const job = await readHeygenJob(uid, jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
 
   // Already finished: replay the stored outcome instead of downloading,

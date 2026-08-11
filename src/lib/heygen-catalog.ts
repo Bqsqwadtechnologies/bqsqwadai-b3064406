@@ -72,9 +72,15 @@ export const HEYGEN_ASPECT_LABEL: Record<HeygenAspect, string> = {
 /* Video types                                                                */
 /* -------------------------------------------------------------------------- */
 
-export type HeygenVideoTypeId = "avatar-iii" | "avatar-iv" | "avatar-v" | "cinematic" | "video-agent";
+export type HeygenVideoTypeId =
+  | "avatar-iii"
+  | "avatar-iv"
+  | "avatar-v"
+  | "multi-scene"
+  | "cinematic"
+  | "video-agent";
 
-export type HeygenMode = "script" | "prompt" | "agent";
+export type HeygenMode = "script" | "scenes" | "prompt" | "agent";
 
 export type HeygenVideoType = {
   id: HeygenVideoTypeId;
@@ -182,6 +188,25 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     limitation: "Cinematic videos top out at 1080p and 15 seconds.",
   },
   {
+    id: "multi-scene",
+    label: "Multi-scene story",
+    blurb:
+      "Build one video from several scenes — each scene gets its own script, presenter and voice, and they are assembled into a single finished video.",
+    mode: "scenes",
+    engine: "avatar_iii",
+    qualities: ["standard", "1080p", "2k", "4k"],
+    aspects: ["16:9", "9:16", "1:1", "4:5", "5:4", "auto"],
+    needsAvatar: true,
+    needsVoice: true,
+    maxSeconds: 300,
+    maxInput: 8000,
+    active: true,
+    entitlement: null,
+    providerUsdPerMinute: 1,
+    providerUsdPerMinute4k: 1.2,
+  limitation: null,
+  },
+  {
     id: "video-agent",
     label: "BQ AI Agent video",
     blurb:
@@ -203,6 +228,9 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
   },
 ];
 
+/** Up to this many scenes in one multi-scene video. */
+export const HEYGEN_MAX_SCENES = 8;
+
 /* -------------------------------------------------------------------------- */
 /* Pricing helpers — one implementation, shared by the UI and the backend      */
 /* -------------------------------------------------------------------------- */
@@ -220,6 +248,14 @@ export function estimateScriptSeconds(script: string): number {
   const words = script.trim().split(/\s+/).filter(Boolean).length;
   if (words === 0) return 0;
   return Math.max(3, Math.ceil(words / 2.5));
+}
+
+/**
+ * Words that fit a target spoken duration. Measured against finished renders:
+ * a 25-word script came back as 8.96s, i.e. ~2.8 spoken words per second.
+ */
+export function wordsForSeconds(seconds: number): number {
+  return Math.max(8, Math.min(900, Math.round(Math.max(3, seconds) * 2.8)));
 }
 
 /** What BQ pays HeyGen for a finished render, when the rate is known. */

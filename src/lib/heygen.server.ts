@@ -18,6 +18,8 @@ import {
   DEFAULT_HEYGEN_RATES,
   DEFAULT_HEYGEN_TYPES,
   HEYGEN_QUALITIES,
+  estimateScriptSeconds,
+  wordsForSeconds,
   type HeygenAspect,
   type HeygenQuality,
   type HeygenRates,
@@ -326,13 +328,20 @@ export async function startHeygenRender(input: {
   seconds: number;
   idempotencyKey: string;
   title: string;
+  /** Multi-scene renders: one entry per scene, assembled into one video. */
+  scenes?: Array<{ script: string; avatarId?: string | null; voiceId?: string | null }>;
+  /** Public callback the provider notifies when the render finishes. */
+  callbackUrl?: string | null;
 }): Promise<HeygenRef> {
   if (input.type.mode === "agent") {
+    // The agent honours a duration only when it is stated in the prompt.
+    const wanted = Math.max(4, Math.round(input.seconds));
+    const prompt = `Create a ${wanted}-second video (the finished video must run about ${wanted} seconds).\n\n${input.text}`;
     const session = await heygenFetch<{ session_id: string }>("/v3/video-agents", {
       method: "POST",
       idempotencyKey: input.idempotencyKey,
       body: {
-        prompt: input.text,
+        prompt: prompt.slice(0, 8000),
         mode: "generate",
         ...(input.avatarIds[0] ? { avatar_id: input.avatarIds[0] } : {}),
         ...(input.voiceId ? { voice_id: input.voiceId } : {}),
@@ -341,6 +350,10 @@ export async function startHeygenRender(input: {
     });
     if (!session?.session_id) throw new Error("The video agent could not be started. Please retry.");
     return `agent:${session.session_id}`;
+  }
+
+  if (input.type.mode === "scenes") {
+    return startHeygenSceneRender(input);
   }
 
   const body: Record<string, unknown> =
@@ -357,18 +370,73 @@ export async function startHeygenRender(input: {
       : {
           type: "avatar",
           avatar_id: input.avatarIds[0],
-          script: input.text,
+          // Duration comes from the spoken audio, so a short script can never
+          // produce the requested length — grow it to fit before rendering.
+          script: await fitScriptToSeconds(input.text, input.seconds),
           voice_id: await resolveVoiceId(input.avatarIds[0], input.voiceId),
           ...(input.type.engine ? { engine: { type: input.type.engine } } : {}),
           resolution: input.resolution,
           aspect_ratio: input.aspect,
           title: input.title.slice(0, 100),
+          ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
         };
 
   const created = await heygenFetch<{ video_id: string }>("/v3/videos", {
     method: "POST",
     idempotencyKey: input.idempotencyKey,
     body,
+  });
+  if (!created?.video_id) throw new Error("The render could not be started. Please retry.");
+  return `video:${created.video_id}`;
+}
+
+/**
+ * Multi-scene render: every scene is an avatar scene with its own script, look
+ * and voice, and the provider assembles them into ONE finished video.
+ */
+async function startHeygenSceneRender(input: {
+  type: HeygenVideoType;
+  resolution: "720p" | "1080p" | "4k";
+  aspect: HeygenAspect;
+  text: string;
+  avatarIds: string[];
+  voiceId: string | null;
+  seconds: number;
+  idempotencyKey: string;
+  title: string;
+  scenes?: Array<{ script: string; avatarId?: string | null; voiceId?: string | null }>;
+  callbackUrl?: string | null;
+}): Promise<HeygenRef> {
+  const raw = (input.scenes ?? []).filter((s) => s.script.trim().length > 1);
+  const list = raw.length > 0 ? raw : [{ script: input.text }];
+  const fallbackAvatar = input.avatarIds[0] ?? (await defaultPresenterId());
+  const perScene = Math.max(3, Math.round(input.seconds / list.length));
+
+  const scenes = [] as Array<Record<string, unknown>>;
+  for (const scene of list.slice(0, 8)) {
+    const avatarId = (scene.avatarId ?? "").trim() || fallbackAvatar;
+    scenes.push({
+      type: "avatar_video",
+      input: {
+        type: "avatar",
+        avatar_id: avatarId,
+        script: await fitScriptToSeconds(scene.script, perScene),
+        voice_id: await resolveVoiceId(avatarId, scene.voiceId ?? input.voiceId ?? null),
+      },
+    });
+  }
+
+  const created = await heygenFetch<{ video_id: string }>("/v3/videos", {
+    method: "POST",
+    idempotencyKey: input.idempotencyKey,
+    body: {
+      type: "studio",
+      title: input.title.slice(0, 100),
+      aspect_ratio: input.aspect === "auto" ? "16:9" : input.aspect,
+      resolution: input.resolution,
+      scenes,
+      ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
+    },
   });
   if (!created?.video_id) throw new Error("The render could not be started. Please retry.");
   return `video:${created.video_id}`;
@@ -411,14 +479,28 @@ async function videoStatus(videoId: string): Promise<HeygenStatus> {
     duration?: number | null;
     thumbnail_url?: string | null;
     failure_message?: string | null;
+    failure_code?: string | null;
+    error?: { message?: string; code?: string } | null;
   }>(`/v3/videos/${encodeURIComponent(videoId)}`);
-  if (video.status === "failed") {
+  const state = String(video.status ?? "").toLowerCase();
+  if (state === "failed" || state === "error") {
     return {
       status: "failed",
-      message: video.failure_message || "The video could not be finished. Please try again.",
+      message:
+        video.failure_message ||
+        video.error?.message ||
+        (video.failure_code
+          ? `The video could not be finished (${video.failure_code}). Please try again.`
+          : "The video could not be finished. Please try again."),
     };
   }
-  if (video.status === "completed" && video.video_url) {
+  if (state === "cancelled" || state === "canceled") {
+    return { status: "failed", message: "This render was cancelled before it finished." };
+  }
+  if (state === "expired") {
+    return { status: "failed", message: "This render expired before it could be collected." };
+  }
+  if (state === "completed" && video.video_url) {
     return {
       status: "ready",
       url: String(video.video_url),
@@ -426,11 +508,15 @@ async function videoStatus(videoId: string): Promise<HeygenStatus> {
       thumbnail: video.thumbnail_url ? String(video.thumbnail_url) : null,
     };
   }
-  return {
-    status: "pending",
-    phase: video.status === "processing" ? "Rendering" : "Queued",
-    progress: video.status === "processing" ? 65 : 25,
-  };
+  const phase =
+    state === "processing"
+      ? { phase: "Rendering", progress: 65 }
+      : state === "waiting" || state === "pending"
+        ? { phase: "Queued", progress: 25 }
+        : state === "completed"
+          ? { phase: "Finalising", progress: 90 }
+          : { phase: "Queued", progress: 20 };
+  return { status: "pending", ...phase };
 }
 
 /** Download the finished MP4 (presigned provider URL, short-lived). */
@@ -440,6 +526,53 @@ export async function downloadHeygenVideo(url: string): Promise<Uint8Array> {
   const res = await fetch(url);
   if (!res.ok) throw new Error("The finished video could not be downloaded. Please try again.");
   return new Uint8Array(await res.arrayBuffer());
+}
+
+/* -------------------------------------------------------------------------- */
+/* Completion callbacks                                                       */
+/* -------------------------------------------------------------------------- */
+
+function callbackBase(): string {
+  const base = (process.env["PUBLIC_SITE_URL"] ?? "https://bqsqwadai.com").trim();
+  return base.replace(/\/+$/, "");
+}
+
+async function callbackSignature(uid: string, jobId: string): Promise<string | null> {
+  const secret = (process.env["HEYGEN_CALLBACK_SECRET"] ?? "").trim();
+  if (secret.length < 16) return null;
+  const { createHmac } = await import("crypto");
+  return createHmac("sha256", secret).update(`${uid}:${jobId}`).digest("hex");
+}
+
+/**
+ * Public URL the provider calls when a render finishes. It carries only the job
+ * coordinates plus an HMAC, so a caller who has not seen our secret can never
+ * settle somebody else's job.
+ */
+export async function heygenCallbackUrl(uid: string, jobId: string): Promise<string | null> {
+  const sig = await callbackSignature(uid, jobId);
+  if (!sig) return null;
+  const url = new URL(`${callbackBase()}/api/public/heygen-webhook`);
+  url.searchParams.set("uid", uid);
+  url.searchParams.set("job", jobId);
+  url.searchParams.set("sig", sig);
+  return url.toString();
+}
+
+/** Timing-safe check of a callback signature. */
+export async function verifyHeygenCallback(
+  uid: string,
+  jobId: string,
+  sig: string,
+): Promise<boolean> {
+  const expected = await callbackSignature(uid, jobId);
+  if (!expected || expected.length !== sig.length) return false;
+  const { timingSafeEqual } = await import("crypto");
+  try {
+    return timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
+  } catch {
+    return false;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -489,7 +622,39 @@ async function defaultPresenterId(): Promise<string> {
 
 /** Roughly the number of spoken words that fit the requested duration. */
 function wordBudget(seconds: number): number {
-  return Math.max(12, Math.min(700, Math.round(Math.max(4, seconds) * 2.4)));
+  return Math.max(12, Math.min(900, Math.round(Math.max(4, seconds) * 2.8)));
+}
+
+/**
+ * Provider duration is decided by the spoken audio, so a 6-word script can never
+ * become a 10-second video. Grow a short script until its spoken length matches
+ * the requested duration; a script that is already long enough is used verbatim.
+ */
+export async function fitScriptToSeconds(script: string, seconds: number): Promise<string> {
+  const text = script.trim();
+  const target = Math.max(3, Math.round(Number(seconds) || 0));
+  if (!target || !text) return text;
+  const spoken = estimateScriptSeconds(text);
+  if (spoken >= target * 0.9) return text;
+
+  const words = wordsForSeconds(target);
+  try {
+    const { runAssistant } = await import("@/lib/assistant.server");
+    const { text: written } = await runAssistant({
+      feature: "video-script-fit",
+      analytics: false,
+      system:
+        "You expand short video scripts to a target spoken length. Keep every idea, name, product and line of dialogue from the original, keep the same language and tone, and add only natural connecting sentences. Output ONLY the words to be spoken — no headings, directions, markdown or quotes.",
+      prompt: `Rewrite this so it takes about ${target} seconds to say aloud (roughly ${words} words, never fewer than ${Math.round(words * 0.85)}):\n\n${text.slice(0, 8000)}`,
+    });
+    const clean = written.replace(/[*_#`>]/g, "").trim();
+    if (estimateScriptSeconds(clean) >= spoken) {
+      return clean.split(/\s+/).slice(0, Math.round(words * 1.15)).join(" ");
+    }
+  } catch (error) {
+    console.error("[heygen] script length fit failed, using the original script", error);
+  }
+  return text;
 }
 
 /**
