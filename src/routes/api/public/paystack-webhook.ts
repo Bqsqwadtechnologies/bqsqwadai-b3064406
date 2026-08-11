@@ -35,6 +35,13 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
               "unknown ip"
             } (${raw.length} bytes)`,
           }).catch(() => undefined);
+          const { recordSecurityEvent } = await import("@/lib/monitoring.server");
+          await recordSecurityEvent({
+            kind: "payments.suspicious",
+            subject: request.headers.get("cf-connecting-ip") ?? "unknown ip",
+            detail: "A payment webhook arrived with an invalid signature and was rejected.",
+            ip: request.headers.get("cf-connecting-ip"),
+          }).catch(() => undefined);
           return new Response("Invalid signature", { status: 401 });
         }
 
