@@ -18,6 +18,7 @@ import { Route as StudioRouteImport } from './routes/studio'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -50,6 +51,7 @@ import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
+import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
@@ -97,6 +99,11 @@ const SignupRoute = SignupRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReceiptsRoute = ReceiptsRouteImport.update({
+  id: '/receipts',
+  path: '/receipts',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -260,6 +267,12 @@ const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
   path: '/api/public/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCreditReconcileRoute =
+  ApiPublicCreditReconcileRouteImport.update({
+    id: '/api/public/credit-reconcile',
+    path: '/api/public/credit-reconcile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
   id: '/api/public/business-chat',
   path: '/api/public/business-chat',
@@ -299,6 +312,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
+  '/receipts': typeof ReceiptsRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -317,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -345,6 +360,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
+  '/receipts': typeof ReceiptsRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -363,6 +379,7 @@ export interface FileRoutesByTo {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -392,6 +409,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
+  '/receipts': typeof ReceiptsRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -410,6 +428,7 @@ export interface FileRoutesById {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -440,6 +459,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/products'
     | '/profile'
+    | '/receipts'
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
@@ -458,6 +478,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/credit-reconcile'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -486,6 +507,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/products'
     | '/profile'
+    | '/receipts'
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
@@ -504,6 +526,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/credit-reconcile'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -532,6 +555,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/products'
     | '/profile'
+    | '/receipts'
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
@@ -550,6 +574,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/credit-reconcile'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/telegram'
@@ -579,6 +604,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ProductsRoute: typeof ProductsRoute
   ProfileRoute: typeof ProfileRoute
+  ReceiptsRoute: typeof ReceiptsRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -597,6 +623,7 @@ export interface RootRouteChildren {
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
+  ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
@@ -666,6 +693,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/receipts': {
+      id: '/receipts'
+      path: '/receipts'
+      fullPath: '/receipts'
+      preLoaderRoute: typeof ReceiptsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -892,6 +926,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/credit-reconcile': {
+      id: '/api/public/credit-reconcile'
+      path: '/api/public/credit-reconcile'
+      fullPath: '/api/public/credit-reconcile'
+      preLoaderRoute: typeof ApiPublicCreditReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/business-chat': {
       id: '/api/public/business-chat'
       path: '/api/public/business-chat'
@@ -939,6 +980,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ProductsRoute: ProductsRoute,
   ProfileRoute: ProfileRoute,
+  ReceiptsRoute: ReceiptsRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -957,6 +999,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
+  ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,

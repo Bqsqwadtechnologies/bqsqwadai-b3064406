@@ -1692,3 +1692,97 @@ export async function listCameraSessions(limit = 300): Promise<CameraSession[]> 
     }))
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
+
+/* -------------------------------------------------------------------------- */
+/* AI request idempotency registry                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every metered AI request carries an idempotency key. The key is stored with
+ * the request id it minted, so a retry of the same key reuses the same request
+ * id — and therefore the same reservation — and can never deduct twice.
+ */
+export type AiIdempotencyRecord = {
+  key: string;
+  requestId: string;
+  uid: string;
+  feature: string;
+  reservationId: string | null;
+  createdAt: string;
+};
+
+function safeKeyPath(key: string): string {
+  return key.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 180);
+}
+
+/**
+ * Claim an idempotency key. Returns the canonical request id for this key and
+ * whether the caller is replaying an already-seen request.
+ */
+export async function claimAiRequest(input: {
+  key: string;
+  uid: string;
+  feature: string;
+  requestId: string;
+}): Promise<{ requestId: string; replay: boolean; reservationId: string | null }> {
+  const path = `aiIdempotency/${safeKeyPath(`${input.uid}:${input.feature}:${input.key}`)}`;
+  try {
+    const existing = await adminGetDoc(path);
+    if (existing?.requestId) {
+      return {
+        requestId: String(existing.requestId),
+        replay: true,
+        reservationId: existing.reservationId ? String(existing.reservationId) : null,
+      };
+    }
+    await adminSetDoc(path, {
+      key: input.key.slice(0, 180),
+      requestId: input.requestId,
+      uid: input.uid,
+      feature: input.feature,
+      reservationId: null,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("claimAiRequest failed", error);
+  }
+  return { requestId: input.requestId, replay: false, reservationId: null };
+}
+
+/** Attach the reservation that ended up serving an idempotency key. */
+export async function linkAiRequestReservation(input: {
+  key: string;
+  uid: string;
+  feature: string;
+  reservationId: string;
+}): Promise<void> {
+  const path = `aiIdempotency/${safeKeyPath(`${input.uid}:${input.feature}:${input.key}`)}`;
+  try {
+    await adminSetDoc(path, { reservationId: input.reservationId });
+  } catch {
+    /* non-fatal: the reservation itself is already keyed by request id */
+  }
+}
+
+/** Reservation feed used by the background reconciliation worker. */
+export async function listChatReservations(limit = 400): Promise<ChatReservation[]> {
+  const rows = await adminQuery({ from: [{ collectionId: "chatReservations" }], limit });
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      uid: String(r.uid ?? ""),
+      createdAt: String(r.createdAt ?? ""),
+      estimatedCost: Number(r.estimatedCost) || 0,
+      finalCost:
+        r.finalCost === null || r.finalCost === undefined ? null : Number(r.finalCost) || 0,
+      settledAt: r.settledAt ? String(r.settledAt) : null,
+      status: (String(r.status ?? "reserved") as ChatReservation["status"]) ?? "reserved",
+      requestId: String(r.requestId ?? ""),
+      freeEligible: r.freeEligible === true,
+      freeConsumed: Number(r.freeConsumed) || 0,
+      admin: r.admin === true,
+      balanceBefore: Number(r.balanceBefore) || 0,
+      modelId: String(r.modelId ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
