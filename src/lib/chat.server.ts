@@ -33,6 +33,55 @@ export async function requireUid(idToken: string): Promise<string> {
   return user.uid;
 }
 
+function slugUsername(email: string, uid: string) {
+  const base = email.split("@")[0]?.replace(/[^a-zA-Z0-9]/g, "_") || "user";
+  return `${base}_${uid.slice(0, 6)}`;
+}
+
+function newUserId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `BQ-${hex.slice(0, 12).toUpperCase()}`;
+}
+
+/**
+ * Ensures the caller has a Firestore user profile and has received the one-time
+ * welcome grant. This is a no-op once the profile exists, so it is safe to call
+ * at the start of every chat request.
+ */
+export async function ensureChatProfile(idToken: string): Promise<void> {
+  const user = await verifyIdToken(idToken);
+  const path = `users/${user.uid}`;
+  const existing = await adminGetDoc(path);
+  if (existing) {
+    await ensureSignupBonus(user.uid);
+    return;
+  }
+
+  const now = new Date();
+  await adminSetDoc(path, {
+    uid: user.uid,
+    userId: newUserId(),
+    fullName: user.name || "",
+    username: slugUsername(user.email ?? "", user.uid),
+    email: user.email ?? "",
+    emailVerified: user.emailVerified ?? false,
+    profilePhoto: user.picture || "",
+    createdAt: now,
+    lastLogin: now,
+    country: "",
+    subscriptionPlan: "free",
+    onlineStatus: true,
+    role: user.isAdmin ? "admin" : "user",
+    credits: 0,
+    memoryEnabled: false,
+  });
+  await ensureSignupBonus(user.uid);
+}
+
+
 function toSummary(id: string, row: Record<string, unknown>): ChatSummary {
   return {
     id,
