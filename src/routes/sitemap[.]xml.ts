@@ -21,6 +21,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/products", changefreq: "monthly", priority: "0.8" },
           { path: "/ai-video-generator", changefreq: "monthly", priority: "0.9" },
           { path: "/learning", changefreq: "monthly", priority: "0.8" },
+          { path: "/learn", changefreq: "weekly", priority: "0.9" },
           { path: "/business", changefreq: "monthly", priority: "0.8" },
           { path: "/lifematters", changefreq: "monthly", priority: "0.7" },
           { path: "/truthguard", changefreq: "weekly", priority: "0.8" },
@@ -29,6 +30,20 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/privacy", changefreq: "yearly", priority: "0.3" },
           { path: "/terms", changefreq: "yearly", priority: "0.3" },
         ];
+
+        // Indexable subject pages: the highest-importance subjects from the
+        // learning catalogue, so each one is discoverable on its own.
+        const { seedSubjects } = await import("@/lib/learning-taxonomy");
+        const subjects = seedSubjects()
+          .filter((s) => s.importance_tier <= 2)
+          .slice(0, 400);
+        for (const subject of subjects) {
+          entries.push({
+            path: `/learn/${subject.subject_id}`,
+            changefreq: "monthly",
+            priority: "0.6",
+          });
+        }
 
         const urls = entries.map((e) =>
           [
