@@ -20,6 +20,7 @@ import {
   recordGeneration,
   renderDocument,
   saveVideoJob,
+  settleVideoJob,
   slugify,
   startVideoOperation,
   startVeoJob,
@@ -33,6 +34,9 @@ import {
   type StudioAttachment,
   type VideoQuality,
 } from "@/lib/studio.server";
+
+/** A render that has not finished within this window is treated as timed out. */
+const VIDEO_JOB_TIMEOUT_MS = 20 * 60_000;
 
 const TEMPLATE_BRIEF: Record<string, string> = {
   custom: "Write the document exactly as the user describes.",
