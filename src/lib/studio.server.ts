@@ -1032,13 +1032,33 @@ export type VideoJob = {
   promptFull?: string;
   /** True when the AI Agent compiled a provider-legal brief from a long prompt. */
   promptProcessed?: boolean;
+  /** ISO timestamp the job was created (used for timeout detection). */
+  createdAt?: string;
+  /** True once credits have been finally settled or refunded for this job. */
+  settled?: boolean;
+  /** Finished library record, stored so a re-poll never re-uploads or re-bills. */
+  resultJson?: string | null;
 };
 
 export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
   await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, {
     ...job,
     segments: JSON.stringify(job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }]),
-    createdAt: new Date().toISOString(),
+    createdAt: job.createdAt ?? new Date().toISOString(),
+    settled: job.settled === true,
+  });
+}
+
+/** Mark a job finished so credits can never be settled or refunded twice. */
+export async function settleVideoJob(
+  uid: string,
+  id: string,
+  result?: unknown,
+): Promise<void> {
+  await adminSetDoc(`users/${uid}/videoJobs/${id}`, {
+    settled: true,
+    ...(result === undefined ? {} : { resultJson: JSON.stringify(result) }),
+    settledAt: new Date().toISOString(),
   });
 }
 
