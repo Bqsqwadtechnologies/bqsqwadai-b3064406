@@ -48,6 +48,9 @@ import {
 
 const FEATURE = "heygen-video";
 
+/** An avatar render that has not finished within this window is timed out. */
+const HEYGEN_JOB_TIMEOUT_MS = 25 * 60_000;
+
 /* -------------------------------------------------------------------------- */
 /* Studio configuration for the browser                                       */
 /* -------------------------------------------------------------------------- */
