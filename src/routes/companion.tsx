@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
-import { PublicGate } from "@/components/PublicGate";
 import { PublicOverview } from "@/components/PublicOverview";
 import { PersonaChat } from "@/components/chat/PersonaChat";
+import { useAuth } from "@/lib/auth-context";
 import { canonical, publicPageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/companion")({
@@ -19,24 +19,30 @@ export const Route = createFileRoute("/companion")({
 });
 
 function CompanionPage() {
+  const { user, loading } = useAuth();
+
+  if (!loading && !user) {
+    return (
+      <Layout>
+        <PublicOverview
+          eyebrow="AI Companion"
+          title="An AI companion that is always there"
+          description="Caring, judgement-free conversation in text or voice — with safety boundaries and memory you control."
+          items={[
+            { h: "Text and voice conversation", p: "Type or talk out loud, and hear replies read back naturally." },
+            { h: "Memory you control", p: "The companion only remembers what you allow, and you can review or clear it any time." },
+            { h: "Choose how it feels", p: "Pick an avatar and voice so the conversation feels like yours." },
+            { h: "Safety first", p: "Clear boundaries, with a reminder to contact emergency services in a crisis — it is not a substitute for professional help." },
+          ]}
+          note="Create a free account to start a conversation. Companion plans are listed on the pricing page."
+        />
+      </Layout>
+    );
+  }
+
   return (
     <Layout bare>
-      <PublicGate
-        fallback={
-          <PublicOverview
-            eyebrow="AI Companion"
-            title="An AI companion that is always there"
-            description="Caring, judgement-free conversation in text or voice — with safety boundaries and memory you control."
-            items={[
-              { h: "Text and voice conversation", p: "Type or talk out loud, and hear replies read back naturally." },
-              { h: "Memory you control", p: "The companion only remembers what you allow, and you can review or clear it any time." },
-              { h: "Choose how it feels", p: "Pick an avatar and voice so the conversation feels like yours." },
-              { h: "Safety first", p: "Clear boundaries, with a reminder to contact emergency services in a crisis — it is not a substitute for professional help." },
-            ]}
-            note="Create a free account to start a conversation. Companion plans are listed on the pricing page."
-          />
-        }
-      >
+      <PublicGate fallback={null}>
         <h1 className="sr-only">BQ Sqwad Loneliness AI companion</h1>
         <PersonaChat
           persona="companion"
