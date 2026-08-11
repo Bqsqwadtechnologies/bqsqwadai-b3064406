@@ -186,13 +186,22 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         (!editOp.needsBgFile || bgFile.length > 0);
 
   const finish = useCallback(
-    async (record: Generation) => {
+    async (record: Generation, info?: { seconds?: number; hasAudio?: boolean; notice?: string | null }) => {
       forgetJob();
       onGenerated(record);
       setBusy(false);
       setStatus("");
       await refreshCredits();
-      toast.success("Video ready — preview and download below.");
+      const detail = [
+        info?.seconds ? `${Math.round(info.seconds)}s` : null,
+        info?.hasAudio === true ? "with audio" : info?.hasAudio === false ? "silent" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      toast.success(
+        `Video ready${detail ? ` (${detail})` : ""} — preview and download below.`,
+      );
+      if (info?.notice) toast.info(info.notice);
     },
     [onGenerated, refreshCredits],
   );
@@ -210,9 +219,19 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         const res = (await checkStudioVideo({ data: { idToken: await idToken(), jobId } })) as
           | { status: "pending"; phase?: string; progress?: number }
           | { status: "failed"; message: string }
-          | { status: "ready"; record: Generation };
+          | {
+              status: "ready";
+              record: Generation;
+              seconds?: number;
+              hasAudio?: boolean;
+              notice?: string | null;
+            };
         if (res.status === "ready") {
-          await finish(res.record);
+          await finish(res.record, {
+            ...(res.seconds === undefined ? {} : { seconds: res.seconds }),
+            ...(res.hasAudio === undefined ? {} : { hasAudio: res.hasAudio }),
+            notice: res.notice ?? null,
+          });
           return;
         }
         if (res.status === "failed") {
