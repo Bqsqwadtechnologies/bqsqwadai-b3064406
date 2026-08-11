@@ -836,3 +836,235 @@ function AiUsageMetering() {
     </Section>
   );
 }
+
+/**
+ * Credit simulator — paste a predicted token set and see the BQ Credits it
+ * would consume under the current rates (or a proposed rate/multiplier) BEFORE
+ * saving any settings.
+ */
+function CreditSimulator() {
+  const [inputTokens, setInputTokens] = useState("4000");
+  const [outputTokens, setOutputTokens] = useState("2000");
+  const [cachedTokens, setCachedTokens] = useState("0");
+  const [tier, setTier] = useState<"normal" | "complex" | "extreme">("normal");
+  const [rate, setRate] = useState("");
+  const [multiplier, setMultiplier] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof adminSimulateCredits>> | null>(
+    null,
+  );
+
+  const run = async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setBusy(true);
+    try {
+      const idToken = await current.getIdToken();
+      setResult(
+        await adminSimulateCredits({
+          data: {
+            idToken,
+            inputTokens: Math.max(0, Math.round(Number(inputTokens) || 0)),
+            outputTokens: Math.max(0, Math.round(Number(outputTokens) || 0)),
+            cachedInputTokens: Math.max(0, Math.round(Number(cachedTokens) || 0)),
+            tier,
+            ...(Number(rate) > 0 ? { conversionRate: Number(rate) } : {}),
+            ...(multiplier.trim() && Number(multiplier) >= 0
+              ? { multiplier: Number(multiplier) }
+              : {}),
+          },
+        }),
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Simulation failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section
+      eyebrow="Modelling"
+      title="Credit simulator"
+      description="Predict the credit charge for a token set before you change conversion rates or model multipliers. Nothing is saved by a simulation."
+    >
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <label className="block text-xs text-muted-foreground">
+          Input tokens
+          <Input
+            value={inputTokens}
+            inputMode="numeric"
+            className="mt-1 h-9"
+            onChange={(e) => setInputTokens(e.target.value)}
+          />
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Output tokens
+          <Input
+            value={outputTokens}
+            inputMode="numeric"
+            className="mt-1 h-9"
+            onChange={(e) => setOutputTokens(e.target.value)}
+          />
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Cached tokens
+          <Input
+            value={cachedTokens}
+            inputMode="numeric"
+            className="mt-1 h-9"
+            onChange={(e) => setCachedTokens(e.target.value)}
+          />
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Engine tier
+          <select
+            value={tier}
+            onChange={(e) => setTier(e.target.value as typeof tier)}
+            className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
+          >
+            <option value="normal">Standard</option>
+            <option value="complex">Advanced</option>
+            <option value="extreme">Maximum</option>
+          </select>
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Proposed rate (blank = live)
+          <Input
+            value={rate}
+            inputMode="decimal"
+            placeholder="e.g. 1.25"
+            className="mt-1 h-9"
+            onChange={(e) => setRate(e.target.value)}
+          />
+        </label>
+        <label className="block text-xs text-muted-foreground">
+          Proposed multiplier
+          <Input
+            value={multiplier}
+            inputMode="decimal"
+            placeholder="e.g. 3"
+            className="mt-1 h-9"
+            onChange={(e) => setMultiplier(e.target.value)}
+          />
+        </label>
+      </div>
+      <Button size="sm" className="mt-4" onClick={() => void run()} disabled={busy}>
+        {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Coins className="mr-2 h-4 w-4" />}
+        Simulate charge
+      </Button>
+      {result ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <Stat label="Simulated credits" value={result.credits.toFixed(4)} />
+          <Stat label="At current rates" value={result.currentCredits.toFixed(4)} />
+          <Stat
+            label="Difference"
+            value={`${result.difference >= 0 ? "+" : ""}${result.difference.toFixed(4)}`}
+          />
+          <Stat label="Pre-flight reserve" value={result.preflightEstimate.toFixed(4)} />
+          <Stat label="Multiplier" value={`×${result.multiplier}`} />
+          <Stat label="Provider cost" value={`$${result.providerCostUsd.toFixed(5)}`} />
+        </div>
+      ) : null}
+    </Section>
+  );
+}
+
+/**
+ * Background reconciliation feed — reserve-vs-actual mismatches and provider
+ * accounting gaps, with the request id and the recommended action.
+ */
+function ReconciliationPanel() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof adminReconciliation>> | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async (runPass = false) => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setBusy(true);
+    try {
+      const idToken = await current.getIdToken();
+      const next = await adminReconciliation({ data: { idToken, run: runPass } });
+      setData(next);
+      if (runPass) {
+        toast.success(
+          next.lastRun
+            ? `Reconciled ${next.lastRun.scanned} requests · ${next.lastRun.released} reserve(s) released.`
+            : "Reconciliation complete.",
+        );
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load reconciliation.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(false);
+  }, [load]);
+
+  return (
+    <Section
+      eyebrow="Accounting"
+      title="Credit reconciliation"
+      description="Automatic checks for reserved-but-never-settled requests, reserve-vs-actual drift and missing usage records. Issues that need you also arrive by in-app alert and email."
+    >
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Button size="sm" onClick={() => void load(true)} disabled={busy}>
+          {busy ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <RefreshCw className="mr-2 h-4 w-4" />
+          )}
+          Run reconciliation now
+        </Button>
+        {data ? (
+          <span className="text-xs text-muted-foreground">
+            {data.open} issue(s) needing action · {data.findings.length} recorded
+          </span>
+        ) : null}
+      </div>
+      {data && data.findings.length > 0 ? (
+        <div className="space-y-3">
+          {data.findings.map((finding) => (
+            <div key={finding.id} className="panel p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold capitalize">
+                  {finding.kind.replace(/_/g, " ")}
+                  <span
+                    className={`ml-2 rounded-full px-2 py-0.5 text-[10px] ${
+                      finding.autoResolved
+                        ? "bg-emerald-500/15 text-emerald-400"
+                        : "bg-amber-500/15 text-amber-400"
+                    }`}
+                  >
+                    {finding.autoResolved ? "Auto-resolved" : "Needs action"}
+                  </span>
+                </p>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {finding.requestId || finding.reservationId}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">{finding.detail}</p>
+              <p className="mt-1 text-xs">
+                <span className="text-muted-foreground">Recommended: </span>
+                {finding.recommendation}
+              </p>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                reserved {finding.reserved.toFixed(4)} · charged {finding.settled.toFixed(4)} ·
+                metered {finding.metered.toFixed(4)} · user{" "}
+                <span className="font-mono">{finding.uid.slice(0, 10)}…</span> ·{" "}
+                {finding.createdAt ? new Date(finding.createdAt).toLocaleString() : ""}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {busy ? "Checking…" : "No accounting issues found. Credits and usage records agree."}
+        </p>
+      )}
+    </Section>
+  );
+}
