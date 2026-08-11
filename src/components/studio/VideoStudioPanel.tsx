@@ -244,8 +244,12 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           );
           return;
         }
+        const nearlyDone = typeof res.progress === "number" && res.progress >= 90;
+        const phase = nearlyDone
+          ? "Combining scenes, adding audio and finalising"
+          : (res.phase ?? "Generating");
         setStatus(
-          `${res.phase ?? "Generating"}${typeof res.progress === "number" ? ` — ${res.progress}%` : ""} · ${attempt * 5}s elapsed`,
+          `${phase}${typeof res.progress === "number" ? ` — ${res.progress}%` : ""} · ${attempt * 5}s elapsed`,
         );
         pollTimer.current = setTimeout(() => void pollVideo(jobId, attempt + 1), 5000);
       } catch (error) {
