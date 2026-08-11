@@ -47,6 +47,14 @@ export const getMyBalance = createServerFn({ method: "POST" })
     return credits.getBalance(user.uid);
   });
 
+export const getDailyChatUsage = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const credits = await import("./credits.server");
+    return credits.getDailyChatUsage(user.uid);
+  });
+
 /* -------------------------------------------------------------------------- */
 /* Quotes and spending                                                         */
 /* -------------------------------------------------------------------------- */

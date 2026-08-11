@@ -7,6 +7,14 @@ import {
   noteProviderSuccess,
   resolveChatProviders,
 } from "@/lib/ai-gateway.server";
+import {
+  estimateInputTokens,
+  getChatTierCost,
+  reserveChatCredits,
+  releaseChatReservation,
+  settleChatReservation,
+  getPricing,
+} from "@/lib/credits.server";
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -164,8 +172,12 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Please sign in to chat.", { status: 401 });
         }
         try {
-          const { requireUid } = await import("@/lib/chat.server");
+          const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
           uid = await requireUid(idToken);
+          // Ensure a Firestore profile and the one-time welcome grant exist before
+          // any credit reservation. Custom-token sign-ins or edge cases can land
+          // here without a profile; this is a fast no-op once the account exists.
+          await ensureChatProfile(idToken);
         } catch {
           return new Response("Your session expired. Please sign in again.", { status: 401 });
         }
@@ -191,6 +203,44 @@ export const Route = createFileRoute("/api/chat")({
           });
         }
         const memoryEnabled = userCtx.memoryEnabled;
+
+        // Credit reservation: estimate the cost of this request, reserve the
+        // credits, and settle them when the stream finishes. If the stream fails
+        // before any response, the reservation is released.
+        const pricing = await getPricing();
+        const lastUser = [...(messages as UIMessage[])].reverse().find((m) => m.role === "user");
+        const lastUserText = (lastUser?.parts ?? [])
+          .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+          .join(" ")
+          .trim();
+        const estimatedInputTokens = estimateInputTokens(
+          lastUserText,
+          trimHistory(messages as UIMessage[]).length,
+        );
+        const tier = getChatTierCost(pricing, estimatedInputTokens, {
+          deep: deep === true,
+          hasFile: lastUser?.parts.some((p) => p.type === "file") ?? false,
+        });
+        const requestId = crypto.randomUUID();
+        let reservationId: string | null = null;
+        let freeEligible = false;
+        let chatCost = tier.tier.credits;
+        try {
+          const res = await reserveChatCredits({
+            uid,
+            estimatedCost: chatCost,
+            requestId,
+          });
+          reservationId = res.reservationId;
+          freeEligible = res.freeEligible;
+          chatCost = res.cost;
+        } catch (creditError) {
+          const message = creditError instanceof Error ? creditError.message : "Could not reserve credits.";
+          if (String(message).toLowerCase().includes("enough") || String(message).includes("balance")) {
+            return new Response(message, { status: 402 });
+          }
+          return new Response(message, { status: 500 });
+        }
 
         const context: string[] = [];
         if (typeof aiAge === "string" && aiAge.length > 0) {
@@ -576,6 +626,9 @@ export const Route = createFileRoute("/api/chat")({
         if (!started) {
           const raw = lastRaw;
           const { kind, message } = classifyProviderError(raw);
+          if (reservationId) {
+            await releaseChatReservation(reservationId).catch(() => {});
+          }
           if (lifeMattersConsumed) {
             const solutions = await import("@/lib/solutions.server");
             await solutions.refundCheck(uid, "lifematters").catch(() => {});
@@ -594,6 +647,9 @@ export const Route = createFileRoute("/api/chat")({
           headers: {
             // Visible in devtools/admin: server work done before the AI call.
             "x-bq-prep-ms": String(marks.promptReady ?? marks.contextReady ?? 0),
+            // Let the UI know whether this request used a free daily slot.
+            "x-bq-chat-free": freeEligible ? "1" : "0",
+            "x-bq-chat-cost": String(chatCost),
           },
           onFinish: async ({ messages: finalMessages }) => {
             console.log(
@@ -610,8 +666,17 @@ export const Route = createFileRoute("/api/chat")({
                 outputTokens: usage?.outputTokens ?? 0,
                 webSearch: searchEnabled,
               });
+              if (reservationId) {
+                await settleChatReservation(reservationId, chatCost, {
+                  inputTokens: usage?.inputTokens ?? 0,
+                  outputTokens: usage?.outputTokens ?? 0,
+                  model: MODEL_ID,
+                  provider: resolved.provider,
+                  requestId,
+                });
+              }
             } catch (error) {
-              console.error("Failed to log usage", error);
+              console.error("Failed to log usage or settle reservation", error);
             }
             if (!uid || typeof chatId !== "string" || !chatId) return;
             try {
@@ -634,6 +699,10 @@ export const Route = createFileRoute("/api/chat")({
               void import("@/lib/ai-gateway.server").then(({ noteGeminiQuotaExhausted }) =>
                 noteGeminiQuotaExhausted(),
               );
+            }
+            // Release the reserved credit so the user is not charged for a failed response.
+            if (reservationId) {
+              void releaseChatReservation(reservationId).catch(() => {});
             }
             // Clear, honest, provider-free wording for the user; the raw
             // provider text stays in the server log and error analytics.

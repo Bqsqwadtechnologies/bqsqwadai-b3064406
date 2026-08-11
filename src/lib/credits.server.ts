@@ -20,6 +20,7 @@ import {
   DEFAULT_PRICING,
   DEFAULT_CAMERA,
   PERIOD_DAYS,
+  type ChatRequestTierConfig,
   type DailyLimits,
   type PricingConfig,
   type SubscriptionPeriod,
@@ -73,6 +74,24 @@ export async function getPricing(force = false): Promise<PricingConfig> {
       // Smart Camera policy was added later — always normalise stored values so
       // a partial or hand-edited document can never widen the guard rails.
       value = { ...value, cameraQuality: normalisePolicy(parsed.cameraQuality) };
+      // Chat request tiers were added later — merge stored overrides over defaults.
+      value = {
+        ...value,
+        chatTiers: parsed.chatTiers?.length
+          ? DEFAULT_PRICING.chatTiers.map(
+              (defaultTier) =>
+                parsed.chatTiers!.find((t) => t.id === defaultTier.id) ?? defaultTier,
+            )
+          : DEFAULT_PRICING.chatTiers,
+      };
+      // Daily free chat requests: default if missing or invalid.
+      value = {
+        ...value,
+        dailyLimits: {
+          ...DEFAULT_PRICING.dailyLimits,
+          ...(parsed.dailyLimits ?? {}),
+        },
+      };
     }
   } catch (error) {
     console.error("getPricing failed, using defaults", error);
@@ -1030,6 +1049,24 @@ export function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+export type DailyChatUsage = {
+  date: string;
+  used: number;
+  limit: number;
+};
+
+export async function getDailyChatUsage(uid: string): Promise<DailyChatUsage> {
+  const pricing = await getPricing();
+  const limit = Math.max(0, Number(pricing.dailyLimits.dailyFreeChatRequests) || 0);
+  const date = todayKey();
+  const doc = await adminGetDoc(`dailyUsage/${uid}_${date}`);
+  return {
+    date,
+    used: Number(doc?.dailyFreeChatRequests) || 0,
+    limit,
+  };
+}
+
 export type DailyUsage = Record<DailyKind, number> & { date: string };
 
 export async function getDailyUsage(uid: string): Promise<DailyUsage> {
@@ -1040,6 +1077,7 @@ export async function getDailyUsage(uid: string): Promise<DailyUsage> {
     fileUploads: Number(doc?.fileUploads) || 0,
     imageAnalysis: Number(doc?.imageAnalysis) || 0,
     homeworkHelp: Number(doc?.homeworkHelp) || 0,
+    dailyFreeChatRequests: Number(doc?.dailyFreeChatRequests) || 0,
   };
 }
 
@@ -1133,6 +1171,330 @@ export async function setCameraSessionQuality(id: string, quality: string): Prom
     quality,
     qualityChangedAt: new Date().toISOString(),
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* AI Chat credit accounting                                                   */
+/* -------------------------------------------------------------------------- */
+
+export type ChatTierResult = {
+  tier: ChatRequestTierConfig;
+  estimatedInputTokens: number;
+};
+
+/** Rough token estimator: ~4 chars per token, plus a small overhead for history. */
+export function estimateInputTokens(text: string, historyTurns = 0): number {
+  const chars = text.length;
+  return Math.ceil(chars / 4) + historyTurns * 8;
+}
+
+export function getChatTierCost(
+  config: PricingConfig,
+  inputTokens: number,
+  options?: { deep?: boolean; hasImage?: boolean; hasFile?: boolean },
+): ChatTierResult {
+  const tiers = (config.chatTiers ?? DEFAULT_PRICING.chatTiers).filter((t) => t.enabled);
+  const sorted = tiers.sort((a, b) => a.maxInputTokens - b.maxInputTokens);
+  let selected = sorted.find((t) => inputTokens <= t.maxInputTokens) ?? sorted[sorted.length - 1];
+  if (!selected) selected = DEFAULT_CHAT_TIER;
+
+  // Bump one tier for deep/research mode or heavy media context.
+  if (options?.deep || options?.hasImage || options?.hasFile) {
+    const index = sorted.indexOf(selected);
+    if (index >= 0 && index < sorted.length - 1) {
+      selected = sorted[index + 1]!;
+    }
+  }
+  return { tier: selected, estimatedInputTokens: inputTokens };
+}
+
+const DEFAULT_CHAT_TIER: ChatRequestTierConfig = {
+  id: "normal",
+  label: "Normal request",
+  maxInputTokens: 1500,
+  credits: 2,
+  enabled: true,
+};
+
+export type ChatReservation = {
+  id: string;
+  uid: string;
+  createdAt: string;
+  estimatedCost: number;
+  finalCost: number | null;
+  settledAt: string | null;
+  status: "reserved" | "settled" | "released";
+  requestId: string;
+  /** Whether this reservation was eligible to use the daily free allowance. */
+  freeEligible: boolean;
+  /** How many free requests were consumed (0 if paid). */
+  freeConsumed: number;
+};
+
+export async function getChatReservation(id: string): Promise<ChatReservation | null> {
+  const doc = await adminGetDoc(`chatReservations/${id}`);
+  if (!doc) return null;
+  return {
+    id,
+    uid: String(doc.uid ?? ""),
+    createdAt: String(doc.createdAt ?? ""),
+    estimatedCost: Number(doc.estimatedCost) || 0,
+    finalCost: doc.finalCost === null || doc.finalCost === undefined ? null : Number(doc.finalCost),
+    settledAt: doc.settledAt ? String(doc.settledAt) : null,
+    status: (String(doc.status ?? "reserved") as ChatReservation["status"]) ?? "reserved",
+    requestId: String(doc.requestId ?? ""),
+    freeEligible: doc.freeEligible === true,
+    freeConsumed: Number(doc.freeConsumed) || 0,
+  };
+}
+
+/**
+ * Reserve credits for a chat request before streaming starts.
+ * If the user still has free daily requests, the reservation is freeEligible
+ * but the allowance counter is NOT consumed until settlement.
+ * Returns { reservationId, freeEligible, cost, balance }.
+ */
+export async function reserveChatCredits(input: {
+  uid: string;
+  estimatedCost: number;
+  requestId: string;
+}): Promise<{ reservationId: string; freeEligible: boolean; cost: number; balance: CreditBalance }> {
+  const pricing = await getPricing();
+  const freeLimit = Math.max(0, Number(pricing.dailyLimits.dailyFreeChatRequests) || 0);
+  const freeUsage = await getDailyChatUsage(input.uid);
+  const reservationId = newId();
+
+  // Idempotent: if the same requestId already reserved/released, return that state.
+  const existing = await findChatReservationByRequestId(input.requestId);
+  if (existing) {
+    return {
+      reservationId: existing.id,
+      freeEligible: existing.freeEligible,
+      cost: existing.estimatedCost,
+      balance: await getBalance(input.uid),
+    };
+  }
+
+  const freeEligible = freeUsage.used < freeLimit;
+  const cost = freeEligible ? 0 : input.estimatedCost;
+  let freeConsumed = 0;
+
+  await adminSetDoc(`chatReservations/${reservationId}`, {
+    uid: input.uid,
+    requestId: input.requestId,
+    estimatedCost: cost,
+    finalCost: null,
+    status: "reserved",
+    freeEligible,
+    freeConsumed: 0,
+    createdAt: new Date().toISOString(),
+  });
+
+  if (freeEligible) {
+    const free = await consumeDaily(input.uid, "dailyFreeChatRequests");
+    freeConsumed = free.used;
+    await adminSetDoc(`chatReservations/${reservationId}`, { freeConsumed });
+  }
+
+  if (cost > 0) {
+    await spendCredits({
+      uid: input.uid,
+      feature: "chat-reserve",
+      credits: cost,
+      type: "usage",
+      note: `Reserved ${cost} credits for chat request`,
+      reason: "Chat request credit reservation",
+      metadata: { requestId: input.requestId, reservationId },
+    });
+  }
+
+  return { reservationId, freeEligible, cost, balance: await getBalance(input.uid) };
+}
+
+async function findChatReservationByRequestId(requestId: string): Promise<ChatReservation | null> {
+  try {
+    const rows = await adminQuery({
+      from: [{ collectionId: "chatReservations" }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "requestId" },
+          op: "EQUAL",
+          value: { stringValue: requestId },
+        },
+      },
+      limit: 1,
+    });
+    if (!rows[0]?.id) return null;
+    return getChatReservation(String(rows[0].id));
+  } catch {
+    return null;
+  }
+}
+
+/** Release a reserved chat credit when the request fails before responding. */
+export async function releaseChatReservation(reservationId: string): Promise<CreditBalance | null> {
+  const reservation = await getChatReservation(reservationId);
+  if (!reservation || reservation.status !== "reserved") return null;
+
+  await adminSetDoc(`chatReservations/${reservationId}`, {
+    status: "released",
+    releasedAt: new Date().toISOString(),
+  });
+
+  if (reservation.freeEligible && reservation.freeConsumed > 0) {
+    const freeUsage = await getDailyChatUsage(reservation.uid);
+    await adminSetDoc(`dailyUsage/${reservation.uid}_${freeUsage.date}`, {
+      dailyFreeChatRequests: Math.max(0, freeUsage.used - 1),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  if (reservation.estimatedCost > 0) {
+    return refundCredits({
+      uid: reservation.uid,
+      credits: reservation.estimatedCost,
+      feature: "chat-reserve",
+      reference: reservation.requestId,
+      note: "Released reserved credits — chat request did not complete.",
+    });
+  }
+  return getBalance(reservation.uid);
+}
+
+/**
+ * Settle a reserved chat credit after the model responds.
+ * Free daily requests were already consumed at reservation time, so this just
+ * finalises the reservation. Paid reservations are adjusted for the difference
+ * between estimated and actual cost.
+ */
+export async function settleChatReservation(
+  reservationId: string,
+  actualCost: number,
+  usage: {
+    inputTokens?: number;
+    outputTokens?: number;
+    model?: string;
+    provider?: string;
+    estimatedApiCostUsd?: number;
+    requestId?: string;
+  },
+): Promise<CreditBalance> {
+  const reservation = await getChatReservation(reservationId);
+  if (!reservation) throw new Error("Chat reservation not found.");
+
+  if (reservation.status === "settled" || reservation.status === "released") {
+    return getBalance(reservation.uid);
+  }
+
+  const finalCost = Math.max(0, Math.round(actualCost));
+  let balance: CreditBalance = await getBalance(reservation.uid);
+
+  if (reservation.estimatedCost > 0 || !reservation.freeEligible) {
+    const diff = finalCost - reservation.estimatedCost;
+    if (diff > 0) {
+      balance = await spendCredits({
+        uid: reservation.uid,
+        feature: "chat",
+        credits: diff,
+        type: "usage",
+        note: `Additional ${diff} credits for chat request`,
+        reason: "Chat request actual cost adjustment",
+        metadata: { reservationId, requestId: usage.requestId ?? reservation.requestId },
+      });
+    } else if (diff < 0 && reservation.estimatedCost > 0) {
+      const refund = await refundCredits({
+        uid: reservation.uid,
+        credits: Math.abs(diff),
+        feature: "chat-reserve",
+        reference: reservation.requestId,
+        note: "Refunded over-reserved credits for chat request.",
+      });
+      balance = refund ?? (await getBalance(reservation.uid));
+    }
+  }
+
+  await adminSetDoc(`chatReservations/${reservationId}`, {
+    finalCost,
+    status: "settled",
+    settledAt: new Date().toISOString(),
+  });
+
+  await recordProviderUsage({
+    uid: reservation.uid,
+    reservationId,
+    requestId: usage.requestId ?? reservation.requestId,
+    feature: "chat",
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+    model: usage.model ?? "unknown",
+    provider: usage.provider ?? "unknown",
+    estimatedApiCostUsd: usage.estimatedApiCostUsd ?? 0,
+    creditsCharged: reservation.freeEligible ? 0 : finalCost,
+  });
+
+  return balance;
+}
+
+export type ProviderUsageRecord = {
+  id: string;
+  uid: string;
+  reservationId?: string;
+  requestId?: string;
+  feature: string;
+  inputTokens: number;
+  outputTokens: number;
+  model: string;
+  provider: string;
+  estimatedApiCostUsd: number;
+  creditsCharged: number;
+  createdAt: string;
+};
+
+export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" | "createdAt">): Promise<void> {
+  const id = newId();
+  try {
+    await adminSetDoc(`providerUsage/${id}`, {
+      uid: input.uid,
+      reservationId: input.reservationId ?? "",
+      requestId: input.requestId ?? "",
+      feature: input.feature,
+      inputTokens: Math.max(0, Math.round(input.inputTokens)),
+      outputTokens: Math.max(0, Math.round(input.outputTokens)),
+      model: input.model,
+      provider: input.provider,
+      estimatedApiCostUsd: input.estimatedApiCostUsd,
+      creditsCharged: Math.max(0, Math.round(input.creditsCharged)),
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("recordProviderUsage failed", error);
+  }
+}
+
+export async function listProviderUsage(uid: string, limit = 100): Promise<ProviderUsageRecord[]> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "providerUsage" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } },
+    },
+    limit,
+  });
+  return rows
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      uid: String(r.uid ?? ""),
+      reservationId: r.reservationId ? String(r.reservationId) : undefined,
+      requestId: r.requestId ? String(r.requestId) : undefined,
+      feature: String(r.feature ?? ""),
+      inputTokens: Number(r.inputTokens) || 0,
+      outputTokens: Number(r.outputTokens) || 0,
+      model: String(r.model ?? ""),
+      provider: String(r.provider ?? ""),
+      estimatedApiCostUsd: Number(r.estimatedApiCostUsd) || 0,
+      creditsCharged: Number(r.creditsCharged) || 0,
+      createdAt: String(r.createdAt ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function listCameraSessions(limit = 300): Promise<CameraSession[]> {

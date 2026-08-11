@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { CameraSession, LedgerEntry, PurchaseRecord } from "./credits.server";
+import type { PricingConfig } from "./pricing";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -13,8 +15,30 @@ async function requireAdmin(idToken: string) {
 /** Full credit/economy console payload. */
 export const getCreditAdminState = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenOnly.parse(data))
-  .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+  .handler(
+    async ({ data }): Promise<{
+      pricing: PricingConfig;
+      transactions: LedgerEntry[];
+      purchases: PurchaseRecord[];
+      testMode: { enabled: boolean; updatedAt: string | null; updatedBy: string | null };
+      providerCosts: { id: string; uid: string; feature: string; creditsWaived: number; testMode: boolean; note?: string; createdAt: string }[];
+      totals: {
+        revenue: number;
+        creditsSold: number;
+        creditsSpent: number;
+        pendingOrders: number;
+        currency: string;
+      };
+      spendByFeature: { feature: string; credits: number }[];
+      camera: {
+        sessions: number;
+        seconds: number;
+        credits: number;
+        averageSeconds: number;
+        recent: CameraSession[];
+      };
+    }> => {
+      await requireAdmin(data.idToken);
     const credits = await import("./credits.server");
     const [pricing, transactions, purchases, sessions] = await Promise.all([
       credits.getPricing(true),
@@ -23,21 +47,25 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
       credits.listCameraSessions(200),
     ]);
 
-    const completed = purchases.filter((p) => p.status === "completed");
-    const revenue = completed.reduce((sum, p) => sum + p.amount, 0);
-    const creditsSold = completed.reduce((sum, p) => sum + p.credits, 0);
-    const creditsSpent = transactions
-      .filter((t) => t.credits < 0)
-      .reduce((sum, t) => sum + Math.abs(t.credits), 0);
+    const typedTransactions = transactions as LedgerEntry[];
+    const typedPurchases = purchases as PurchaseRecord[];
+    const typedSessions = sessions as CameraSession[];
+
+    const completed = typedPurchases.filter((p: PurchaseRecord) => p.status === "completed");
+    const revenue = completed.reduce((sum: number, p: PurchaseRecord) => sum + p.amount, 0);
+    const creditsSold = completed.reduce((sum: number, p: PurchaseRecord) => sum + p.credits, 0);
+    const creditsSpent = typedTransactions
+      .filter((t: LedgerEntry) => t.credits < 0)
+      .reduce((sum: number, t: LedgerEntry) => sum + Math.abs(t.credits), 0);
 
     const spendByFeature: Record<string, number> = {};
-    for (const t of transactions) {
+    for (const t of typedTransactions) {
       if (t.credits >= 0) continue;
       spendByFeature[t.feature] = (spendByFeature[t.feature] ?? 0) + Math.abs(t.credits);
     }
 
-    const cameraSeconds = sessions.reduce((s, x) => s + x.seconds, 0);
-    const cameraCredits = sessions.reduce((s, x) => s + x.creditsSpent, 0);
+    const cameraSeconds = typedSessions.reduce((s: number, x: CameraSession) => s + x.seconds, 0);
+    const cameraCredits = typedSessions.reduce((s: number, x: CameraSession) => s + x.creditsSpent, 0);
     const [testMode, providerCosts] = await Promise.all([
       credits.getAdminTestMode(),
       credits.listProviderCosts(60),
@@ -45,26 +73,26 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
 
     return {
       pricing,
-      transactions: transactions.slice(0, 100),
-      purchases: purchases.slice(0, 100),
+      transactions: typedTransactions.slice(0, 100),
+      purchases: typedPurchases.slice(0, 100),
       testMode,
       providerCosts,
       totals: {
         revenue,
         creditsSold,
         creditsSpent,
-        pendingOrders: purchases.filter((p) => p.status === "pending").length,
+        pendingOrders: typedPurchases.filter((p: PurchaseRecord) => p.status === "pending").length,
         currency: pricing.currency,
       },
       spendByFeature: Object.entries(spendByFeature)
         .map(([feature, credits]) => ({ feature, credits }))
         .sort((a, b) => b.credits - a.credits),
       camera: {
-        sessions: sessions.length,
+        sessions: typedSessions.length,
         seconds: cameraSeconds,
         credits: cameraCredits,
-        averageSeconds: sessions.length ? Math.round(cameraSeconds / sessions.length) : 0,
-        recent: sessions.slice(0, 20),
+        averageSeconds: typedSessions.length ? Math.round(cameraSeconds / typedSessions.length) : 0,
+        recent: typedSessions.slice(0, 20),
       },
     };
   });
