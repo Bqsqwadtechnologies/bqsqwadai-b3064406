@@ -1093,6 +1093,9 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
       segments.length > 0
         ? segments
         : [{ operation: String(doc.operation), model: "", seconds: Number(doc.seconds) || 8 }],
+    createdAt: doc.createdAt ? String(doc.createdAt) : undefined,
+    settled: doc.settled === true,
+    resultJson: typeof doc.resultJson === "string" ? doc.resultJson : null,
   };
 }
 
