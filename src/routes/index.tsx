@@ -17,9 +17,10 @@ import { faqs, features, premiumFeatures, whyChoose } from "@/lib/site-data";
 import { canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
 import heroBg from "@/assets/hero-bg.jpg";
 
-const TITLE = "BQ Sqwad AI – Advanced Personal AI Assistant for Chat, Voice & Creativity";
+const TITLE =
+  "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.";
 const DESCRIPTION =
-  "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, companion experiences and everyday tasks.";
+  "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,8 +28,6 @@ export const Route = createFileRoute("/")({
       title: TITLE,
       description: DESCRIPTION,
       path: "/",
-      ogDescription:
-        "AI chat, AI voice, an AI companion, AI Studio creativity and everyday productivity in one personal AI assistant. Private by design, personalized by permission.",
     }),
     links: [
       canonical("/"),
