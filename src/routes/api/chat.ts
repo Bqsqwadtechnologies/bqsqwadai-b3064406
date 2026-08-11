@@ -738,9 +738,12 @@ export const Route = createFileRoute("/api/chat")({
                 await settleChatReservation(reservationId, chatCost, {
                   inputTokens: usage?.inputTokens ?? 0,
                   outputTokens: usage?.outputTokens ?? 0,
+                  cachedInputTokens:
+                    (usage as { cachedInputTokens?: number } | undefined)?.cachedInputTokens ?? 0,
                   model: MODEL_ID,
                   provider: resolved.provider,
                   requestId,
+                  status: "completed",
                 });
               }
             } catch (error) {
