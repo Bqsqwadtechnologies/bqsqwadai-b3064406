@@ -290,7 +290,7 @@ function Home() {
         id="features"
         eyebrow="Features"
         title="Everything your AI can do"
-        description="Fourteen capabilities working together in one elegant, fast assistant."
+        description="A growing collection of AI capabilities working together in one elegant, fast assistant."
       >
         <FeatureGrid items={features} />
       </Section>
