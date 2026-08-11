@@ -52,10 +52,8 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
       );
     }
 
-    const { generateText } = await import("ai");
-    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } =
-      await import("@/lib/ai-gateway.server");
-    const gateway = createLovableAiGatewayProvider(key);
+    const { runAssistant } = await import("@/lib/assistant.server");
+    const { BQ_SYSTEM_PROMPT } = await import("@/lib/ai-gateway.server");
 
     const instruction =
       data.mode === "ask" && data.question
@@ -65,6 +63,7 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
     let text: string;
     let inputTokens = 0;
     let outputTokens = 0;
+    let visionModel = "central-assistant";
     const memoryBlock =
       data.memory && data.memory.length > 0
         ? `\n\nSession memory of what you have already seen through this camera (oldest first):\n${data.memory
@@ -74,8 +73,12 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
             )}\nUse this memory to answer questions like "where did I put the cup?". If the memory does not contain the answer, say so honestly.`
         : "";
     try {
-      const response = await generateText({
-        model: gateway(VISION_MODEL),
+      const response = await runAssistant({
+        feature: "live-camera",
+        uid,
+        hasFile: true,
+        routingText: instruction,
+        analytics: false,
         system: `${BQ_SYSTEM_PROMPT}\n\nYou are currently seeing through the user's live camera in real time, acting as an expert scene-understanding assistant. Keep answers short and spoken-friendly (under 60 words) because they are read aloud.\n\nBe precise and useful:\n- Identify objects with a confidence qualifier (e.g. "definitely", "looks like", "possibly") rather than guessing blindly.\n- Read any visible text verbatim, do not paraphrase it.\n- Briefly describe spatial layout when it matters (left/right/near/far/behind).\n- Call out hazards or safety concerns immediately and clearly.\n- Answer the user's question directly and specifically — do not give generic descriptions if a specific detail was asked for.\n\nRules: the CURRENT frame always wins over anything you saw earlier. Never keep talking about an object that is no longer in view. Never start a reply with "Describe". Answer normal conversational questions naturally without describing the scene unless asked.${memoryBlock}\n\nAfter your answer, add one final line starting with "MEMO:" that records, in under 20 words, the key objects you can see and where they are. The user never sees that line.`,
         messages: [
           {
@@ -88,8 +91,9 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
         ],
       });
       text = response.text.trim();
-      inputTokens = response.usage?.inputTokens ?? 0;
-      outputTokens = response.usage?.outputTokens ?? 0;
+      inputTokens = response.inputTokens;
+      outputTokens = response.outputTokens;
+      visionModel = response.model;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Vision request failed.";
       const { logError } = await import("@/lib/analytics.server");
@@ -112,7 +116,7 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
     await logUsage({
       uid,
       feature: "live-camera",
-      model: VISION_MODEL,
+      model: visionModel,
       inputTokens,
       outputTokens,
     });
@@ -142,14 +146,14 @@ export const askVoiceAssistant = createServerFn({ method: "POST" })
     const profile = await adminGetDoc(`users/${uid}`);
     if (profile?.suspended === true) throw new Error("Your account is suspended.");
 
-    const { generateText } = await import("ai");
-    const { createLovableAiGatewayProvider, BQ_SYSTEM_PROMPT } =
-      await import("@/lib/ai-gateway.server");
-    const gateway = createLovableAiGatewayProvider(key);
+    const { runAssistant } = await import("@/lib/assistant.server");
+    const { BQ_SYSTEM_PROMPT } = await import("@/lib/ai-gateway.server");
 
     try {
-      const response = await generateText({
-        model: gateway(VISION_MODEL),
+      const response = await runAssistant({
+        feature: "live-voice",
+        uid,
+        routingText: data.question,
         system: `${BQ_SYSTEM_PROMPT}\n\nYou are in a live spoken conversation. Reply in under 70 words, in natural spoken language without markdown, lists or emoji.`,
         messages: [
           ...(data.history ?? []).map((m) => ({
@@ -160,14 +164,6 @@ export const askVoiceAssistant = createServerFn({ method: "POST" })
         ],
       });
       const text = response.text.trim();
-      const { logUsage } = await import("@/lib/analytics.server");
-      await logUsage({
-        uid,
-        feature: "live-voice",
-        model: VISION_MODEL,
-        inputTokens: response.usage?.inputTokens ?? 0,
-        outputTokens: response.usage?.outputTokens ?? 0,
-      });
       return { text };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Voice request failed.";
