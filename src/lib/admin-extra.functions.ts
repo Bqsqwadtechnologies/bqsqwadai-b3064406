@@ -206,6 +206,7 @@ export const saveVideoProviderAdmin = createServerFn({ method: "POST" })
         klingEnabled: z.boolean().optional(),
         klingModel: z.string().trim().max(60).optional(),
         fallback: z.boolean().optional(),
+        presenterForced: z.boolean().optional(),
       })
       .parse(input),
   )

@@ -200,6 +200,14 @@ export function AdminVideoProviders() {
               >
                 Automatic fallback {data.config.fallback ? "on" : "off"}
               </Button>
+              <Button
+                size="sm"
+                variant={data.config.presenterForced ? "default" : "outline"}
+                disabled={saving}
+                onClick={() => void save({ presenterForced: !data.config.presenterForced })}
+              >
+                Presenter for every video {data.config.presenterForced ? "on" : "off"}
+              </Button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
