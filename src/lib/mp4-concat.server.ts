@@ -375,7 +375,7 @@ export function probeMp4(bytes: Uint8Array): { seconds: number; hasAudio: boolea
  */
 export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
   const usable = clips.filter((c) => c.length > 0);
-  if (usable.length === 0) return null;
+  if (usable.length === 0) return (console.warn("[join-null] 1"), null);
   if (usable.length === 1) {
     const probe = probeMp4(usable[0]!);
     return probe
@@ -387,19 +387,19 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
   let ftyp: Uint8Array | null = null;
   for (const clip of usable) {
     const parsed = parseFile(clip);
-    if (!parsed) return null;
+    if (!parsed) return (console.warn("[join-null] 2"), null);
     if (!ftyp) ftyp = parsed.ftyp;
     parsedFiles.push({ bytes: clip, tracks: parsed.tracks });
   }
   const first = parsedFiles[0]!;
   const template = first.tracks.filter((t) => t.kind === "vide" || t.kind === "soun");
-  if (template.length === 0) return null;
+  if (template.length === 0) return (console.warn("[join-null] 3"), null);
 
   // Every clip must expose the same kinds with the same codec configuration.
   for (const file of parsedFiles.slice(1)) {
     for (const t of template) {
       const match = file.tracks.find((x) => x.kind === t.kind);
-      if (!match || !sameBytes(match.stsd, t.stsd) || match.timescale !== t.timescale) return null;
+      if (!match || !sameBytes(match.stsd, t.stsd) || match.timescale !== t.timescale) return (console.warn("[join-null] 4"), null);
     }
   }
 
@@ -413,7 +413,7 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
       if (!source) continue;
       for (const sample of source.samples) {
         const data = file.bytes.subarray(sample.offset, sample.offset + sample.size);
-        if (data.length !== sample.size) return null;
+        if (data.length !== sample.size) return (console.warn("[join-null] 5"), null);
         chunks.push(data);
         target.samples.push({ ...sample, offset: mediaLength });
         target.totalDuration += sample.duration;
@@ -462,7 +462,7 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
   const mdatHeader = mediaLength + 8 > 0xffff_ffff ? 16 : 8;
   const mdatStart = ftypBox.length + probeMoov.length + mdatHeader;
   const moov = build(mdatStart);
-  if (moov.length !== probeMoov.length) return null;
+  if (moov.length !== probeMoov.length) return (console.warn("[join-null] 6"), null);
 
   const total = ftypBox.length + moov.length + mdatHeader + mediaLength;
   const bytes = new Uint8Array(total);
