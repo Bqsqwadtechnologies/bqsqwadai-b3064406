@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Sparkles, UserRound } from "lucide-react";
+import { Loader2, Plus, Sparkles, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,7 @@ import { useCredits } from "@/lib/credits-context";
 import { heygenCheck, heygenStart, heygenStudio } from "@/lib/heygen.functions";
 import {
   HEYGEN_ASPECT_LABEL,
+  HEYGEN_MAX_SCENES,
   HEYGEN_QUALITIES,
   HEYGEN_QUALITY_LABEL,
   estimateScriptSeconds,
@@ -20,6 +21,7 @@ import { StudioConfirmDialog } from "@/components/studio/StudioConfirmDialog";
 
 type StudioConfig = Awaited<ReturnType<typeof heygenStudio>>;
 type StudioType = StudioConfig["types"][number];
+type Scene = { script: string; avatarId: string; voiceId: string };
 
 /**
  * Avatar & presenter video generation.
@@ -39,6 +41,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
   const [avatarId, setAvatarId] = useState("");
   const [voiceId, setVoiceId] = useState("");
   const [seconds, setSeconds] = useState(10);
+  const [scenes, setScenes] = useState<Scene[]>([{ script: "", avatarId: "", voiceId: "" }]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [phase, setPhase] = useState<"ready" | "processing" | "completed" | "failed">("ready");
@@ -89,9 +92,20 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
     effectiveQuality === "2k" ? ("1080p" as HeygenQuality) : effectiveQuality;
   const rate = rates?.[billedQuality] ?? 0;
 
+  const sceneList = useMemo(
+    () => scenes.filter((scene) => scene.script.trim().length > 1),
+    [scenes],
+  );
+
+  // A requested length is delivered by writing enough spoken script for it, so
+  // the estimate is the longer of what is written and what was asked for.
+  const writtenSeconds =
+    type?.mode === "scenes"
+      ? sceneList.reduce((sum, scene) => sum + estimateScriptSeconds(scene.script), 0)
+      : estimateScriptSeconds(text);
   const estimatedSeconds =
-    type?.mode === "script"
-      ? Math.min(type.maxSeconds, Math.max(3, estimateScriptSeconds(text)))
+    type?.mode === "script" || type?.mode === "scenes"
+      ? Math.min(type.maxSeconds, Math.max(3, writtenSeconds, seconds))
       : Math.min(type?.maxSeconds ?? 15, Math.max(4, seconds));
   const cost = rate > 0 ? heygenCreditCost(rate, estimatedSeconds) : 0;
 
@@ -100,7 +114,9 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
   /** Exactly why the render cannot start yet — shown to the user, never hidden. */
   const blocker = useMemo(() => {
     if (!type) return "The avatar studio is still loading.";
-    if (text.trim().length < 3) {
+    if (type.mode === "scenes") {
+      if (sceneList.length === 0) return "Write a script for at least one scene.";
+    } else if (text.trim().length < 3) {
       return type.mode === "script"
         ? "Write the script your presenter should say."
         : "Describe the video you want.";
@@ -110,7 +126,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
       return `You need about ${cost} credits for this video and have ${creditTotal}.`;
     }
     return null;
-  }, [type, text, avatarId, cost, creditTotal]);
+  }, [type, text, sceneList, avatarId, cost, creditTotal]);
 
   const canSubmit = !busy && blocker === null;
 
@@ -171,10 +187,19 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
           typeId: type.id,
           quality: effectiveQuality,
           aspect,
-          text,
+          text: type.mode === "scenes" ? (sceneList[0]?.script ?? text) : text,
           avatarIds: avatarId ? [avatarId] : [],
           voiceId: voiceId || null,
-          seconds: type.mode === "script" ? undefined : estimatedSeconds,
+          seconds: estimatedSeconds,
+          ...(type.mode === "scenes"
+            ? {
+                scenes: sceneList.map((scene) => ({
+                  script: scene.script.trim(),
+                  avatarId: scene.avatarId || avatarId || null,
+                  voiceId: scene.voiceId || voiceId || null,
+                })),
+              }
+            : {}),
           requestId: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
         },
       });
@@ -235,33 +260,129 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
         {type.limitation && <p className="text-xs text-amber-300/80">{type.limitation}</p>}
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="heygen-text">
-          {type.mode === "script"
-            ? "Script — exactly what the avatar says"
-            : type.mode === "agent"
-              ? "Describe the video you want"
-              : "Scene prompt"}
-        </Label>
-        <Textarea
-          id="heygen-text"
-          rows={5}
-          maxLength={type.maxInput}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={
-            type.mode === "script"
-              ? "Hi, I'm your BQ Sqwad AI guide. Here are three ways we can grow your business this month…"
-              : "A confident presenter walking through a bright studio, gesturing at a product hologram."
-          }
-        />
-        {type.mode === "script" && (
-          <p className="text-xs text-muted-foreground">
-            Estimated spoken length: {estimatedSeconds}s. You are billed for the finished video's real
-            duration — any unused reservation is returned automatically.
-          </p>
-        )}
-      </div>
+      {type.mode === "scenes" ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <Label>Scenes — assembled into one finished video</Label>
+            <span className="text-xs text-muted-foreground">
+              {scenes.length}/{HEYGEN_MAX_SCENES}
+            </span>
+          </div>
+          {scenes.map((scene, index) => (
+            <div key={index} className="space-y-2 rounded-lg border border-border/60 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Scene {index + 1}</span>
+                {scenes.length > 1 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setScenes((list) => list.filter((_, i) => i !== index))}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                )}
+              </div>
+              <Textarea
+                rows={3}
+                maxLength={2000}
+                value={scene.script}
+                onChange={(e) =>
+                  setScenes((list) =>
+                    list.map((item, i) => (i === index ? { ...item, script: e.target.value } : item)),
+                  )
+                }
+                placeholder={
+                  index === 0
+                    ? "Scene 1 — Meet BQ Sqwad AI, the AI that grows with you."
+                    : "What this scene says out loud."
+                }
+              />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select
+                  value={scene.avatarId}
+                  onChange={(e) =>
+                    setScenes((list) =>
+                      list.map((item, i) =>
+                        i === index ? { ...item, avatarId: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  className="rounded-lg border border-border/60 bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Same presenter as above</option>
+                  {avatarPool.slice(0, 40).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={scene.voiceId}
+                  onChange={(e) =>
+                    setScenes((list) =>
+                      list.map((item, i) =>
+                        i === index ? { ...item, voiceId: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  className="rounded-lg border border-border/60 bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Same voice as above</option>
+                  {config.voices.map((voice) => (
+                    <option key={voice.id} value={voice.id}>
+                      {voice.name}
+                      {voice.gender ? ` · ${voice.gender}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Spoken length: {estimateScriptSeconds(scene.script) || 0}s
+              </p>
+            </div>
+          ))}
+          {scenes.length < HEYGEN_MAX_SCENES && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setScenes((list) => [...list, { script: "", avatarId: "", voiceId: "" }])
+              }
+            >
+              <Plus className="mr-2 size-4" /> Add scene
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="heygen-text">
+            {type.mode === "script"
+              ? "Script — exactly what the avatar says"
+              : type.mode === "agent"
+                ? "Describe the video you want"
+                : "Scene prompt"}
+          </Label>
+          <Textarea
+            id="heygen-text"
+            rows={5}
+            maxLength={type.maxInput}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={
+              type.mode === "script"
+                ? "Hi, I'm your BQ Sqwad AI guide. Here are three ways we can grow your business this month…"
+                : "A confident presenter walking through a bright studio, gesturing at a product hologram."
+            }
+          />
+          {type.mode === "script" && (
+            <p className="text-xs text-muted-foreground">
+              Spoken length of your script: {Math.max(0, writtenSeconds)}s. Pick a target length below
+              and BQ Sqwad AI writes enough script to reach it — you are billed for the finished
+              video's real duration.
+            </p>
+          )}
+        </div>
+      )}
 
       {type.needsAvatar && (
         <div className="space-y-2">
@@ -308,7 +429,7 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
         </div>
       )}
 
-      {type.needsVoice && config.voices.length > 0 && (
+      {type.needsVoice && type.mode !== "scenes" && config.voices.length > 0 && (
         <div className="space-y-2">
           <Label htmlFor="heygen-voice">Voice</Label>
           <select
@@ -320,36 +441,43 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
             <option value="">Avatar's default voice</option>
             {config.voices.map((voice) => (
               <option key={voice.id} value={voice.id}>
-                {voice.name} {voice.language ? `· ${voice.language}` : ""}
+                {voice.name}
+                {voice.gender ? ` · ${voice.gender}` : ""}
+                {voice.language ? ` · ${voice.language}` : ""}
               </option>
             ))}
           </select>
+          <p className="text-xs text-muted-foreground">
+            Speech is always included — pick a male or female voice above.
+          </p>
         </div>
       )}
 
-      {type.mode !== "script" && (
-        <div className="space-y-2">
-          <Label>Length</Label>
-          <div className="flex flex-wrap gap-2">
-            {[4, 6, 8, 10, 15]
-              .filter((value) => value <= type.maxSeconds)
-              .map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setSeconds(value)}
-                  className={`rounded-lg border px-3 py-2 text-sm transition ${
-                    estimatedSeconds === value
-                      ? "border-neon/60 bg-neon/10"
-                      : "border-border/60 hover:border-neon/40"
-                  }`}
-                >
-                  {value}s
-                </button>
-              ))}
-          </div>
+      <div className="space-y-2">
+        <Label>{type.mode === "prompt" || type.mode === "agent" ? "Length" : "Target length"}</Label>
+        <div className="flex flex-wrap gap-2">
+          {[5, 10, 15, 20, 30, 45, 60]
+            .filter((value) => value <= type.maxSeconds)
+            .map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setSeconds(value)}
+                className={`rounded-lg border px-3 py-2 text-sm transition ${
+                  seconds === value
+                    ? "border-neon/60 bg-neon/10"
+                    : "border-border/60 hover:border-neon/40"
+                }`}
+              >
+                {value}s
+              </button>
+            ))}
         </div>
-      )}
+        <p className="text-xs text-muted-foreground">
+          Planned length: {estimatedSeconds}s. The real duration of the finished video is shown when
+          it is ready, and that is what you are billed for.
+        </p>
+      </div>
 
       <div className="space-y-2">
         <Label>Aspect ratio</Label>
