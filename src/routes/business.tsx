@@ -18,6 +18,9 @@ import { DEFAULT_BUSINESS_PRICING } from "@/lib/business-catalog";
 export const Route = createFileRoute("/business")({
   head: () => ({
     meta: [
+      // Gated app surface: anonymous visitors are redirected to /login, so this
+      // route must not be indexed (it was also removed from the sitemap).
+      { name: "robots", content: "noindex, follow" },
       { title: "Business Plan — BQ Sqwad AI for Companies & Teams" },
       {
         name: "description",

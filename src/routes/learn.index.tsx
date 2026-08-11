@@ -236,15 +236,27 @@ function ExplorePage() {
           )}
         </Section>
       ) : (
-        (shell?.sections ?? []).map((section) => (
-          <Section key={section.id} title={section.title}>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {section.subjects.map((subject) => (
-                <SubjectCard key={subject.subject_id} subject={subject} />
-              ))}
-            </div>
-          </Section>
-        ))
+        (() => {
+          // A subject can qualify for several featured sections — show it once.
+          const seen = new Set<string>();
+          return (shell?.sections ?? []).map((section) => {
+            const subjects = section.subjects.filter((s) => {
+              if (seen.has(s.subject_id)) return false;
+              seen.add(s.subject_id);
+              return true;
+            });
+            if (!subjects.length) return null;
+            return (
+              <Section key={section.id} title={section.title}>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {subjects.map((subject) => (
+                    <SubjectCard key={subject.subject_id} subject={subject} />
+                  ))}
+                </div>
+              </Section>
+            );
+          });
+        })()
       )}
 
       <Section
