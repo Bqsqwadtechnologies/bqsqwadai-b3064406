@@ -686,7 +686,14 @@ export async function runVideoJobCheck(input: {
 }): Promise<
   | { status: "pending"; phase: string; progress: number }
   | { status: "failed"; message: string }
-  | { status: "ready"; record: GenerationRecord; parts: number }
+  | {
+      status: "ready";
+      record: GenerationRecord;
+      parts: number;
+      seconds?: number;
+      hasAudio?: boolean;
+      notice?: string | null;
+    }
 > {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
@@ -744,41 +751,60 @@ export async function runVideoJobCheck(input: {
     }
     return {
       status: "pending",
-      phase: done === 0 ? "Generating" : "Rendering",
+      phase:
+        done === 0
+          ? "Generating scenes"
+          : `Generating scenes (${done}/${segments.length} done)`,
       progress: Math.round((done / segments.length) * 80) + 10,
     };
   }
 
-  // Every shot is rendered — save them all to the user's library, newest last.
-  let main: GenerationRecord | null = null;
-  for (const [index, result] of results.entries()) {
-    if (result.status !== "ready") continue;
-    const suffix = segments.length > 1 ? `-part-${index + 1}` : "";
-    const fileName = `${slugify(job.title || "video")}-${job.quality}${suffix}.mp4`;
-    const { url } = await uploadGeneratedFile({
-      uid,
-      fileName,
-      contentType: "video/mp4",
-      bytes: result.bytes,
-    });
-    const record = await recordGeneration(uid, {
-      kind: "video",
-      title:
-        (job.title || "AI video") +
-        (segments.length > 1 ? ` — part ${index + 1}/${segments.length}` : ""),
-      prompt: job.title,
-      url,
-      fileName,
-      contentType: "video/mp4",
-      sizeBytes: result.bytes.length,
-      credits: index === 0 ? job.credits : 0,
-      option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${segments[index]?.seconds ?? job.seconds}s`,
-    });
-    if (index === 0) main = record;
-  }
-  if (!main) return { status: "failed", message: "The finished video could not be saved." };
-  await settleVideoJob(uid, job.id, main);
-  return { status: "ready", record: main, parts: segments.length };
+  // Every shot is rendered — join them into ONE final video so the user
+  // previews and downloads the complete requested length, not a single shot.
+  const clips = results.flatMap((r) => (r.status === "ready" ? [r.bytes] : []));
+  const { joinMp4 } = await import("@/lib/mp4-concat.server");
+  const joined = joinMp4(clips);
+  const finalBytes = joined?.bytes ?? clips[0];
+  if (!finalBytes) return { status: "failed", message: "The finished video could not be saved." };
+  const plannedSeconds = segments.reduce((n, s) => n + s.seconds, 0);
+  const actualSeconds = joined?.seconds ?? plannedSeconds;
+  const hasAudio = joined?.hasAudio ?? false;
+
+  const fileName = `${slugify(job.title || "video")}-${job.quality}-${Math.round(actualSeconds)}s.mp4`;
+  const { url } = await uploadGeneratedFile({
+    uid,
+    fileName,
+    contentType: "video/mp4",
+    bytes: finalBytes,
+  });
+  const record = await recordGeneration(uid, {
+    kind: "video",
+    title: job.title || "AI video",
+    prompt: job.title,
+    url,
+    fileName,
+    contentType: "video/mp4",
+    sizeBytes: finalBytes.length,
+    credits: job.credits,
+    option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${actualSeconds}s${
+      hasAudio ? " · with audio" : " · silent"
+    }${segments.length > 1 ? ` · ${segments.length} shots joined` : ""}`,
+  });
+  await settleVideoJob(uid, job.id, record);
+  const notice =
+    job.wantsAudio && !hasAudio
+      ? "This render came back without an audio track, so the video is silent — try again or add the spoken line in quotes."
+      : !joined && clips.length > 1
+        ? "The shots could not be joined automatically, so this is the opening shot of your sequence."
+        : null;
+  return {
+    status: "ready",
+    record,
+    parts: segments.length,
+    seconds: actualSeconds,
+    hasAudio,
+    notice,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
