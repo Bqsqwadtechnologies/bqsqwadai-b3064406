@@ -21,6 +21,8 @@ import {
   adminAdjustCredits,
   adminAiUsageLog,
   adminManagePurchase,
+  adminReconciliation,
+  adminSimulateCredits,
   getCreditAdminState,
   savePricingConfig,
 } from "@/lib/admin-credits.functions";
@@ -637,6 +639,8 @@ export function AdminCredits() {
         </div>
       </Section>
       <AiUsageMetering />
+      <CreditSimulator />
+      <ReconciliationPanel />
     </>
   );
 
