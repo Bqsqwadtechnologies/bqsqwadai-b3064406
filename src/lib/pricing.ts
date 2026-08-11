@@ -253,15 +253,8 @@ const DAILY_PLANS: PlanSeed[] = [
     name: "Day 100",
     credits: 100,
     price: 7.99,
-    description: "A full day of assistant, voice and creative work.",
-  },
-  {
-    tier: "day-200",
-    name: "Day 200",
-    credits: 200,
-    price: 14.99,
     featured: true,
-    description: "Double the daily allowance for heavier days.",
+    description: "A full day of assistant, voice and creative work.",
   },
 ];
 
