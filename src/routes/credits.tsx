@@ -17,7 +17,9 @@ import {
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
-import { RequireAuth } from "@/components/RequireAuth";
+import { PublicGate } from "@/components/PublicGate";
+import { PublicOverview } from "@/components/PublicOverview";
+import { canonical, publicPageMeta } from "@/lib/seo";
 import { formatMoney } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,23 +53,13 @@ import { QUALITY_LABEL, QUALITY_LEVELS, cameraRate } from "@/lib/quality-pricing
 
 export const Route = createFileRoute("/credits")({
   head: () => ({
-    meta: [
-      { name: "robots", content: "noindex, nofollow" },
-      { title: "AI Credit Store — BQ Sqwad AI" },
-      {
-        name: "description",
-        content:
-          "Buy BQ Sqwad AI credits, subscribe to expiring credit plans, track your balance and see every transaction.",
-      },
-      { property: "og:title", content: "AI Credit Store — BQ Sqwad AI" },
-      {
-        property: "og:description",
-        content:
-          "Daily, weekly, monthly and yearly BQ Sqwad AI subscriptions, usage history and receipts.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
+    meta: publicPageMeta({
+      title: "AI Credit Pricing — Daily, Weekly, Monthly & Yearly | BQ Sqwad AI",
+      description:
+        "BQ Sqwad AI credit pricing: 100, 250, 500 and 1,000 credit subscriptions on daily, weekly, monthly and yearly cycles, with per-second video and camera rates.",
+      path: "/credits",
+    }),
+    links: [canonical("/credits")],
   }),
   component: CreditsPage,
 });
@@ -77,7 +69,23 @@ type State = Awaited<ReturnType<typeof getCreditState>>;
 function CreditsPage() {
   return (
     <Layout>
-      <RequireAuth>
+      <PublicGate
+        fallback={
+          <PublicOverview
+            eyebrow="Credit pricing"
+            title="AI credits and subscriptions"
+            description="Credits power video generation, live camera, AI Studio and heavier AI requests. Choose a daily, weekly, monthly or yearly credit subscription."
+            items={[
+              { h: "100, 250, 500 or 1,000 credits", p: "Pick the credit allowance that matches how much you generate each cycle." },
+              { h: "Daily, weekly, monthly, yearly", p: "Four renewal cycles, priced in USD and converted to your local currency at checkout." },
+              { h: "Usage-based metering", p: "Requests are charged from actual usage, so light conversations cost a fraction of a credit." },
+              { h: "Video and camera rates", p: "Video is billed per second by quality tier, and live camera per second of session time." },
+            ]}
+            note="Sign in to see your balance, buy credits and view your transaction history. Balances, receipts and payment details are private to your account."
+            primary={{ to: "/pricing", label: "Compare all plans" }}
+          />
+        }
+      >
         <PageHeader
           eyebrow="AI Credits"
           title="Credits & subscriptions"
@@ -86,7 +94,7 @@ function CreditsPage() {
         <Section className="py-8">
           <CreditStore />
         </Section>
-      </RequireAuth>
+      </PublicGate>
     </Layout>
   );
 }
