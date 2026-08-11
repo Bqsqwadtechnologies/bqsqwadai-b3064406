@@ -196,6 +196,8 @@ function recommendation(source: IncidentSource): string {
       return "Re-register the admin device for push and confirm the email sender domain.";
     case "device":
       return "This is a phone-side capability failure; confirm on the device capability screen.";
+    case "video":
+      return "Check the video engine settings and provider quota; affected users were refunded automatically.";
     case "frontend":
       return "Reproduce the page in a browser and check the console for the failing component.";
     default:
