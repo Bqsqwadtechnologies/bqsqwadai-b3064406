@@ -579,6 +579,38 @@ function wordBudget(seconds: number): number {
 }
 
 /**
+ * Provider duration is decided by the spoken audio, so a 6-word script can never
+ * become a 10-second video. Grow a short script until its spoken length matches
+ * the requested duration; a script that is already long enough is used verbatim.
+ */
+export async function fitScriptToSeconds(script: string, seconds: number): Promise<string> {
+  const text = script.trim();
+  const target = Math.max(3, Math.round(Number(seconds) || 0));
+  if (!target || !text) return text;
+  const spoken = estimateScriptSeconds(text);
+  if (spoken >= target * 0.9) return text;
+
+  const words = wordsForSeconds(target);
+  try {
+    const { runAssistant } = await import("@/lib/assistant.server");
+    const { text: written } = await runAssistant({
+      feature: "video-script-fit",
+      analytics: false,
+      system:
+        "You expand short video scripts to a target spoken length. Keep every idea, name, product and line of dialogue from the original, keep the same language and tone, and add only natural connecting sentences. Output ONLY the words to be spoken — no headings, directions, markdown or quotes.",
+      prompt: `Rewrite this so it takes about ${target} seconds to say aloud (roughly ${words} words, never fewer than ${Math.round(words * 0.85)}):\n\n${text.slice(0, 8000)}`,
+    });
+    const clean = written.replace(/[*_#`>]/g, "").trim();
+    if (estimateScriptSeconds(clean) >= spoken) {
+      return clean.split(/\s+/).slice(0, Math.round(words * 1.15)).join(" ");
+    }
+  } catch (error) {
+    console.error("[heygen] script length fit failed, using the original script", error);
+  }
+  return text;
+}
+
+/**
  * Turn any prompt into a spoken script. A prompt that is already a script is
  * used as-is; a scene brief ("a drone shot over the savannah") is written into
  * something a presenter can say about it, so a scriptless request still renders.
