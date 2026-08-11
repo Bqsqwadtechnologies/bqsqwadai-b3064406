@@ -240,14 +240,14 @@ function CreditStore() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           icon={Coins}
-          label="Total credits"
-          value={balance.total.toLocaleString()}
+          label="BQ Credits"
+          value={formatCredits(balance.total)}
           accent
         />
         <StatCard
           icon={BadgeCheck}
           label="Never expire"
-          value={balance.permanent.toLocaleString()}
+          value={formatCredits(balance.permanent)}
         />
         <StatCard
           icon={Clock}
@@ -256,7 +256,7 @@ function CreditStore() {
               ? `Expiring ${new Date(balance.subscriptionExpiresAt).toLocaleDateString()}`
               : "Subscription credits"
           }
-          value={balance.subscription.toLocaleString()}
+          value={formatCredits(balance.subscription)}
         />
       </div>
 
@@ -265,7 +265,7 @@ function CreditStore() {
           <Gift className="mt-0.5 size-4 shrink-0 text-neon" />
           <p className="text-muted-foreground">
             <span className="font-semibold text-foreground">
-              You have {balance.total.toLocaleString()} free credits.
+              You have {formatCredits(balance.total)} free credits.
             </span>{" "}
             They were added automatically when you joined — spend them anywhere in BQ Sqwad AI. Earn
             20 more each time a friend joins with your referral link, and subscribe only when you
