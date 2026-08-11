@@ -399,10 +399,11 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
           if (matches.length > 1) {
             return {
               status: "FAILED",
-              message: `I found ${matches.length} contacts matching "${intent.contact}": ${matches
-                .slice(0, 4)
-                .map((m) => m.name)
-                .join(", ")}. Which one should I call?`,
+              message: `Which ${intent.contact}? I found ${matches.length} saved contacts with that name — pick the right one and I'll call straight away.`,
+              contactChoices: matches.slice(0, 6).map((m) => ({
+                name: m.name,
+                number: normalisePhone(m.number)!,
+              })),
             };
           }
           const only = matches[0]!;
