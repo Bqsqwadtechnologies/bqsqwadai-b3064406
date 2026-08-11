@@ -1,6 +1,11 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { aiModelConfigSync, getAiModelConfig } from "@/lib/ai-models.server";
+import {
+  aiModelConfigSync,
+  getAiModelConfig,
+  openAiModelForTier,
+  type RoutingTier,
+} from "@/lib/ai-models.server";
 import {
   providerAvailable,
   recordFailure,
