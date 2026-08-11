@@ -1274,6 +1274,7 @@ export async function reserveChatCredits(input: {
 
   const freeEligible = freeUsage.used < freeLimit;
   const cost = freeEligible ? 0 : input.estimatedCost;
+  let freeConsumed = 0;
 
   await adminSetDoc(`chatReservations/${reservationId}`, {
     uid: input.uid,
@@ -1282,8 +1283,15 @@ export async function reserveChatCredits(input: {
     finalCost: null,
     status: "reserved",
     freeEligible,
+    freeConsumed: 0,
     createdAt: new Date().toISOString(),
   });
+
+  if (freeEligible) {
+    const free = await consumeDaily(input.uid, "dailyFreeChatRequests");
+    freeConsumed = free.used;
+    await adminSetDoc(`chatReservations/${reservationId}`, { freeConsumed });
+  }
 
   if (cost > 0) {
     await spendCredits({
