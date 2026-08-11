@@ -17,10 +17,9 @@ import { faqs, features, premiumFeatures, whyChoose } from "@/lib/site-data";
 import { canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
 import heroBg from "@/assets/hero-bg.jpg";
 
-const TITLE =
-  "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.";
+const TITLE = "BQ Sqwad AI — The AI that grows with you";
 const DESCRIPTION =
-  "An intelligent personal AI assistant for chat, voice, memory, creativity and daily planning. Private by design, personalized by permission.";
+  "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -129,9 +128,9 @@ function Home() {
         <div className="relative mx-auto max-w-4xl px-4 py-24 text-center sm:px-6 sm:py-32">
           <LogoMark size="lg" className="animate-float mx-auto" />
           <h1 className="animate-rise mt-8 text-4xl font-bold sm:text-6xl md:text-7xl">
-            BQ <span className="text-gradient">Sqwad AI</span>
+            Meet BQ <span className="text-gradient">Sqwad AI</span>
             <span className="mt-3 block text-2xl font-semibold sm:text-3xl md:text-4xl">
-              The AI Assistant That Grows With You
+              Your intelligent personal AI assistant
             </span>
           </h1>
           <p className="animate-rise mt-4 text-lg text-silver sm:text-2xl">
@@ -203,6 +202,10 @@ function Home() {
           ))}
         </div>
         <p className="mt-6 text-center text-sm text-muted-foreground">
+          <Link to="/ai-assistant" className="text-neon hover:underline">
+            Learn how the AI assistant works
+          </Link>{" "}
+          ·{" "}
           <Link to="/features" className="text-neon hover:underline">
             View BQ Sqwad AI features
           </Link>{" "}

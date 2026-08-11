@@ -3,21 +3,17 @@ import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { FeatureGrid } from "@/components/sections/FeatureGrid";
 import { features, premiumFeatures } from "@/lib/site-data";
+import { canonical, publicPageMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/features")({
   head: () => ({
-    meta: [
-      { title: "BQ Sqwad AI Features — AI Chat, Voice, Memory & Vision" },
-      {
-        name: "description",
-        content:
-          "Every BQ Sqwad AI capability in one place: AI chat, voice conversations, permission-based memory, live camera vision, translation, coding help and creative generation.",
-      },
-      { property: "og:title", content: "BQ Sqwad AI Features — AI Chat, Voice, Memory & Vision" },
-      { property: "og:description", content: "Every capability of your personal AI companion." },
-      { property: "og:url", content: "https://bqsqwadai.com/features" },
-    ],
-    links: [{ rel: "canonical", href: "https://bqsqwadai.com/features" }],
+    meta: publicPageMeta({
+      title: "BQ Sqwad AI Features — AI Chat, Voice, Memory & Vision",
+      description:
+        "Every BQ Sqwad AI capability in one place: AI chat, voice conversations, permission-based memory, live camera vision, translation, coding help and creative generation.",
+      path: "/features",
+    }),
+    links: [canonical("/features")],
   }),
   component: Features,
 });
