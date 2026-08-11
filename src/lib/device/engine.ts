@@ -406,12 +406,9 @@ async function run(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceA
           };
     }
 
-    case "CALL_CONTACT_PLACEHOLDER_NEVER_USED": {
-      return { status: "FAILED", message: "" };
-    }
+    default:
+      return run2(intent, device);
   }
-
-  return run2(intent, device);
 }
 
 /** Shared dialling path for a validated number. */
@@ -439,7 +436,6 @@ async function dialNumber(number: string): Promise<DeviceActionResult> {
 
 async function run2(intent: DeviceIntent, device: DeviceProfile): Promise<DeviceActionResult> {
   switch (intent.type) {
-
     case "CALL_CONTACT": {
       try {
         // Native contact lookup by name: only the matching entries are read,
