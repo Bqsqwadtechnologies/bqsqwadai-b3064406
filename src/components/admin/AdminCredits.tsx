@@ -428,10 +428,19 @@ export function AdminCredits() {
             <h3 className="mb-3 text-sm font-semibold">Subscription plans</h3>
             <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
               {pricing.subscriptions.map((s, index) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-2">
-                  <span className="w-36 truncate text-xs text-muted-foreground">
-                    {s.credits} · {s.period}
-                  </span>
+                <div key={s.id} className="space-y-2 rounded-lg border border-border/50 p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-24 truncate text-xs text-muted-foreground">{s.period}</span>
+                  <Input
+                    value={s.name}
+                    aria-label={`${s.id} name`}
+                    className="h-8 w-40"
+                    onChange={(e) => {
+                      const subscriptions = [...pricing.subscriptions];
+                      subscriptions[index] = { ...s, name: e.target.value };
+                      update({ subscriptions });
+                    }}
+                  />
                   <Input
                     value={String(s.price)}
                     aria-label={`${s.id} price`}
@@ -467,6 +476,18 @@ export function AdminCredits() {
                       update({ subscriptions });
                     }}
                   />
+                </div>
+                <Input
+                  value={s.description ?? ""}
+                  aria-label={`${s.id} description`}
+                  placeholder="Plan description shown on the card"
+                  className="h-8"
+                  onChange={(e) => {
+                    const subscriptions = [...pricing.subscriptions];
+                    subscriptions[index] = { ...s, description: e.target.value };
+                    update({ subscriptions });
+                  }}
+                />
                 </div>
               ))}
             </div>

@@ -69,8 +69,23 @@ export async function getPricing(force = false): Promise<PricingConfig> {
         },
         features: (value.features ?? []).filter((f) => f.id !== "live-camera"),
       };
-      // One-time credit packages are retired; never resurrect stored ones.
-      value = { ...value, packages: [] };
+      // BQ Sqwad AI has no one-time credits: never resurrect stored packs.
+      // Retired billing periods stored by older configurations are dropped so
+      // only Daily / Weekly / Monthly / Yearly plans can ever be sold.
+      value = {
+        ...value,
+        packages: [],
+        subscriptions: (value.subscriptions ?? DEFAULT_PRICING.subscriptions).filter((s) =>
+          SUBSCRIPTION_PERIODS.includes(s.period),
+        ),
+        promotions: (value.promotions ?? []).map((promo) => ({
+          id: promo.id,
+          code: promo.code,
+          discountPercent: promo.discountPercent,
+          enabled: promo.enabled,
+          ...(promo.expiresAt ? { expiresAt: promo.expiresAt } : {}),
+        })),
+      };
       // Smart Camera policy was added later — always normalise stored values so
       // a partial or hand-edited document can never widen the guard rails.
       value = { ...value, cameraQuality: normalisePolicy(parsed.cameraQuality) };
