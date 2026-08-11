@@ -1,43 +1,54 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
+import { SITE_URL, breadcrumbScript, canonical, publicPageMeta } from "@/lib/seo";
 
-const TITLE = "BQ Sqwad AI Video Generator — Create AI Videos";
+const TITLE = "AI Video Creation from Text — BQ Sqwad AI Video Generator";
 const DESCRIPTION =
-  "Create short AI videos from a script or an idea with the BQ Sqwad AI Video Generator: presenter videos, landscape, portrait or square formats and Standard to 4K quality, billed per second in credits.";
-const URL = "https://bqsqwadai.com/ai-video-generator";
+  "Create short AI videos from text or a script: AI presenter videos with voice, landscape, portrait or square formats, Standard to 4K quality, billed per second in credits.";
+const PATH = "/ai-video-generator";
+const URL = `${SITE_URL}${PATH}`;
 
-export const Route = createFileRoute("/ai-video-generator")({
-  head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESCRIPTION },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: URL },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [{ rel: "canonical", href: URL }],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "SoftwareApplication",
-          name: "BQ Sqwad AI Video Generator",
-          url: URL,
-          applicationCategory: "MultimediaApplication",
-          operatingSystem: "Web",
-          description: DESCRIPTION,
-          publisher: { "@type": "Organization", name: "BQ Sqwad AI", url: "https://bqsqwadai.com" },
-        }),
-      },
-    ],
-  }),
-  component: AiVideoGenerator,
-});
+const faqs = [
+  {
+    q: "How does AI video creation from text work?",
+    a: "You write a prompt or paste the exact script you want spoken. The BQ AI Agent turns it into a video plan, then renders a short video with an AI presenter or a generated scene. Long briefs are condensed into the instructions the renderer needs, and your full prompt is kept with the job.",
+  },
+  {
+    q: "Can BQ Sqwad AI make an AI video generator with voice?",
+    a: "Yes. Presenter videos speak your script aloud, so the finished clip has a synchronised voice track rather than silent footage.",
+  },
+  {
+    q: "What formats and lengths are supported?",
+    a: "Landscape (16:9), portrait (9:16), square (1:1) or a custom size, at Standard, 1080p, 2K or 4K. Output is short-form — clips suited to ads, promos, social posts and explainers rather than long films.",
+  },
+  {
+    q: "Can I use it for advertising and promotional videos?",
+    a: "Yes. Short AI promotional and advertising clips are a common use: paste your offer or product script, pick the aspect ratio for the platform you are posting to, and render.",
+  },
+  {
+    q: "What does AI video creation cost?",
+    a: "Video is billed from your credit balance per second of output, with the rate set by the quality tier you choose. If a job fails, the reserved credits are refunded.",
+  },
+  {
+    q: "What are the current limitations?",
+    a: "Videos are short, generation takes time rather than being instant, and results vary with how specific your prompt is. The assistant reports the real job status — preparing, generating, done or failed — instead of a fake progress bar.",
+  },
+];
+
+const useCases = [
+  ["AI video creation for businesses", "Turn an offer, product update or announcement into a short presenter clip you can post or send to customers."],
+  ["AI video creation for creators", "Draft hooks, intros and short-form posts in portrait format without a camera or studio setup."],
+  ["Short AI promotional videos", "Paste an ad script, choose the platform aspect ratio, and render a clip ready for social or paid placement."],
+  ["Explainers and internal comms", "Explain a feature, process or policy with a speaking presenter instead of a slide deck."],
+];
 
 const steps = [
   {
