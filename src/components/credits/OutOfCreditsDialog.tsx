@@ -18,24 +18,23 @@ export function OutOfCreditsDialog({
   open,
   onOpenChange,
   reason,
-  balance,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   reason?: string;
-  balance: number;
+  /** Kept for call-site compatibility; the balance is not advertised here. */
+  balance?: number;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="size-5 text-neon" /> Go Premium to keep going
+            <Sparkles className="size-5 text-neon" /> Keep going with BQ Sqwad AI
           </DialogTitle>
           <DialogDescription>
-            {reason ?? "You have run out of credits."} Current balance: {balance.toLocaleString()}{" "}
-            credits. Pick a plan below to get a fresh batch of credits at every renewal — free chat,
-            voice and translation keep working either way.
+            {reason ?? "You've reached your free AI usage limit for today."} Continue using BQ Sqwad
+            AI by getting AI Credits or choosing a plan.
           </DialogDescription>
         </DialogHeader>
 
@@ -67,13 +66,20 @@ export function OutOfCreditsDialog({
 
         <DialogFooter className="gap-2 sm:justify-between">
           <Button variant="silver" onClick={() => onOpenChange(false)}>
-            Not now
+            Maybe Later
           </Button>
-          <Button asChild variant="hero">
-            <Link to="/credits" onClick={() => onOpenChange(false)}>
-              See all plans & recharge
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="silver">
+              <Link to="/pricing" onClick={() => onOpenChange(false)}>
+                View Plans
+              </Link>
+            </Button>
+            <Button asChild variant="hero">
+              <Link to="/credits" onClick={() => onOpenChange(false)}>
+                Get AI Credits
+              </Link>
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
