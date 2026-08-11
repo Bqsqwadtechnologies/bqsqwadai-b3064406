@@ -280,6 +280,11 @@ export function ChatWindow() {
       if ((!value && files.length === 0) || isBusy) return;
       // Free chat guard: prompt upgrade before spending a paid credit.
       if (!ensureFreeChat()) return;
+      // Cost protection: an unusually large message costs noticeably more, so
+      // say so once instead of silently spending credits.
+      if (value.length > 16_000) {
+        toast.info("That's a very large message — it will use more AI Credits than usual.");
+      }
       // One orchestration decision for every surface: device action, another
       // division, or the model.
       // Recent turns give the classifier context ("Who is Daddy?" → "Call him").
