@@ -17,6 +17,12 @@ export type VideoProviderConfig = {
   klingModel: string;
   /** Fall back to the other engine when the preferred one cannot start. */
   fallback: boolean;
+  /**
+   * Presenter-first mode: every video prompt is rendered by a presenter avatar,
+   * even when the request carries no script (the assistant writes one) and even
+   * when it is just a photo (the photo becomes the presenter).
+   */
+  presenterForced: boolean;
 };
 
 export const DEFAULT_VIDEO_PROVIDER_CONFIG: VideoProviderConfig = {
@@ -26,6 +32,7 @@ export const DEFAULT_VIDEO_PROVIDER_CONFIG: VideoProviderConfig = {
   klingEnabled: false,
   klingModel: "kling-v2-1",
   fallback: true,
+  presenterForced: true,
 };
 
 let cache: { value: VideoProviderConfig; at: number } | null = null;
@@ -44,6 +51,7 @@ export async function getVideoProviderConfig(force = false): Promise<VideoProvid
         klingEnabled: false,
         klingModel: String(doc.klingModel ?? DEFAULT_VIDEO_PROVIDER_CONFIG.klingModel),
         fallback: doc.fallback !== false,
+        presenterForced: doc.presenterForced !== false,
       };
     }
   } catch {
@@ -62,6 +70,7 @@ export async function saveVideoProviderConfig(
     klingEnabled: false,
     klingModel: (patch.klingModel ?? current.klingModel).trim() || "kling-v2-1",
     fallback: patch.fallback ?? current.fallback,
+    presenterForced: patch.presenterForced ?? current.presenterForced,
   };
   await adminSetDoc("config/videoProvider", { ...next, updatedAt: new Date().toISOString() });
   cache = { value: next, at: Date.now() };
