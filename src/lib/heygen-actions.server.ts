@@ -290,7 +290,22 @@ export async function runHeygenCheck(input: {
   | { status: "ready"; record: GenerationRecord; credits: number; seconds: number }
 > {
   const uid = await requireUid(input.idToken);
-  const job = await readHeygenJob(uid, input.jobId);
+  return settleHeygenJob(uid, input.jobId);
+}
+
+/**
+ * Poll-or-settle for one job. Callable from the authenticated poll and from the
+ * provider completion webhook, so a finished render is stored exactly once.
+ */
+export async function settleHeygenJob(
+  uid: string,
+  jobId: string,
+): Promise<
+  | { status: "pending"; phase: string; progress: number }
+  | { status: "failed"; message: string }
+  | { status: "ready"; record: GenerationRecord; credits: number; seconds: number }
+> {
+  const job = await readHeygenJob(uid, jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
 
   // Already finished: replay the stored outcome instead of downloading,
