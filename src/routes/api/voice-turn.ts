@@ -9,8 +9,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-const MODEL = "google/gemini-3.6-flash";
-
 const bodySchema = z.object({
   idToken: z.string().min(20),
   question: z.string().trim().min(1).max(2000),
