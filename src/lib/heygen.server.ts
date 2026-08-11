@@ -239,6 +239,8 @@ export type HeygenAvatar = {
   previewImage: string;
   orientation: "landscape" | "portrait" | null;
   engines: string[];
+  /** Provider default voice for this look, used when the user picks none. */
+  defaultVoiceId: string | null;
 };
 
 export type HeygenVoice = {
@@ -273,6 +275,10 @@ export async function getHeygenCatalog(): Promise<{ avatars: HeygenAvatar[]; voi
             ? ("landscape" as const)
             : null,
       engines: Array.isArray(l.supported_api_engines) ? l.supported_api_engines.map(String) : [],
+      defaultVoiceId:
+        typeof l.default_voice_id === "string" && l.default_voice_id.length > 4
+          ? l.default_voice_id
+          : null,
     }));
   const voiceList: HeygenVoice[] = (Array.isArray(voices) ? voices : [])
     .filter((v) => typeof v.voice_id === "string")
@@ -292,6 +298,22 @@ export async function getHeygenCatalog(): Promise<{ avatars: HeygenAvatar[]; voi
 
 /** Provider reference: `video:<id>` for renders, `agent:<session>` for agents. */
 export type HeygenRef = string;
+
+/**
+ * Script renders require an audio source: `script` + `voice_id`. Resolve the
+ * best voice we can (explicit choice → the look's default → first catalogue
+ * voice) so a user who never touches the voice picker still gets a render.
+ */
+async function resolveVoiceId(avatarId: string | undefined, voiceId: string | null): Promise<string> {
+  if (voiceId && voiceId.length > 4) return voiceId;
+  const catalog = await getHeygenCatalog().catch(() => ({ avatars: [], voices: [] }));
+  const look = avatarId ? catalog.avatars.find((a) => a.id === avatarId) : undefined;
+  const fallback = look?.defaultVoiceId ?? catalog.voices[0]?.id ?? null;
+  if (!fallback) {
+    throw new Error("No presenter voice is available right now. Please try again shortly.");
+  }
+  return fallback;
+}
 
 export async function startHeygenRender(input: {
   type: HeygenVideoType;
@@ -336,7 +358,7 @@ export async function startHeygenRender(input: {
           type: "avatar",
           avatar_id: input.avatarIds[0],
           script: input.text,
-          ...(input.voiceId ? { voice_id: input.voiceId } : {}),
+          voice_id: await resolveVoiceId(input.avatarIds[0], input.voiceId),
           ...(input.type.engine ? { engine: { type: input.type.engine } } : {}),
           resolution: input.resolution,
           aspect_ratio: input.aspect,

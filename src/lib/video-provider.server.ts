@@ -6,7 +6,6 @@
  * lives in Firestore at `config/videoProvider`.
  */
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
-import { klingConfigured } from "@/lib/kling.server";
 
 export type VideoProvider = "veo" | "kling";
 export type ProviderPreference = "auto" | VideoProvider;
@@ -21,8 +20,10 @@ export type VideoProviderConfig = {
 };
 
 export const DEFAULT_VIDEO_PROVIDER_CONFIG: VideoProviderConfig = {
-  preference: "auto",
-  klingEnabled: true,
+  preference: "veo",
+  // Retired from the active pipeline — HeyGen (avatar/agent video) and the
+  // Veo/Kyma path handle every live render now.
+  klingEnabled: false,
   klingModel: "kling-v2-1",
   fallback: true,
 };
@@ -39,7 +40,8 @@ export async function getVideoProviderConfig(force = false): Promise<VideoProvid
       value = {
         preference:
           doc.preference === "veo" || doc.preference === "kling" ? doc.preference : "auto",
-        klingEnabled: doc.klingEnabled !== false,
+        // Ignore any legacy stored value: this engine is retired.
+        klingEnabled: false,
         klingModel: String(doc.klingModel ?? DEFAULT_VIDEO_PROVIDER_CONFIG.klingModel),
         fallback: doc.fallback !== false,
       };
@@ -57,7 +59,7 @@ export async function saveVideoProviderConfig(
   const current = await getVideoProviderConfig(true);
   const next: VideoProviderConfig = {
     preference: patch.preference ?? current.preference,
-    klingEnabled: patch.klingEnabled ?? current.klingEnabled,
+    klingEnabled: false,
     klingModel: (patch.klingModel ?? current.klingModel).trim() || "kling-v2-1",
     fallback: patch.fallback ?? current.fallback,
   };
@@ -68,16 +70,8 @@ export async function saveVideoProviderConfig(
 
 /** Ordered list of engines to attempt for a new job. */
 export async function providerOrder(): Promise<VideoProvider[]> {
-  const config = await getVideoProviderConfig();
-  const klingUsable = config.klingEnabled && klingConfigured();
-  const first: VideoProvider =
-    config.preference === "kling"
-      ? "kling"
-      : config.preference === "veo"
-        ? "veo"
-        : klingUsable
-          ? "kling"
-          : "veo";
-  const order = first === "kling" ? (["kling", "veo"] as const) : (["veo", "kling"] as const);
-  return order.filter((p) => (p === "kling" ? klingUsable : true)).slice(0, config.fallback ? 2 : 1);
+  // Only the Veo/Kyma path is active; the retired engine is never started,
+  // though existing in-flight jobs can still be polled.
+  await getVideoProviderConfig();
+  return ["veo"];
 }
