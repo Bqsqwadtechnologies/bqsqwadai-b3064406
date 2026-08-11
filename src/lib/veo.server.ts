@@ -221,8 +221,13 @@ export async function startVeoClip(input: {
   models?: string[];
   uid?: string | null;
 }): Promise<{ operation: string; model: string }> {
-  const models = (input.models ?? (await veoPreflight()).models).filter((m) => !isBlocked(m));
   let lastMessage = "Video generation is unavailable right now. Please try again shortly.";
+  let models: string[] = [];
+  try {
+    models = (input.models ?? (await veoPreflight()).models).filter((m) => !isBlocked(m));
+  } catch (error) {
+    lastMessage = error instanceof Error ? error.message : lastMessage;
+  }
   for (const model of models.length > 0 ? models : (await listVeoModels(true)).slice(0, 3)) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const result = await startOnModel(model, input);
@@ -236,6 +241,23 @@ export async function startVeoClip(input: {
       }
       await sleep(1200 * (attempt + 1));
       lastMessage = "The video service is busy. Please try again in a few minutes.";
+    }
+  }
+  // Primary engine unavailable (no quota, no reachable model): keep normal
+  // text-to-video working on the managed backup engine.
+  const backup = await import("@/lib/gateway-video.server");
+  if (backup.gatewayVideoConfigured()) {
+    try {
+      const started = await backup.startGatewayVideo({
+        prompt: input.prompt,
+        seconds: input.seconds,
+        resolution: input.resolution,
+        ...(input.reference ? { reference: input.reference } : {}),
+      });
+      console.info(`[veo] started on backup engine ${started.operation}`);
+      return started;
+    } catch (error) {
+      lastMessage = error instanceof Error ? error.message : lastMessage;
     }
   }
   await logError({ uid: input.uid ?? null, source: "veo-start", message: lastMessage });
@@ -255,6 +277,10 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 export async function pollVeoClip(name: string): Promise<VeoClipResult> {
+  if (name.startsWith("gw:")) {
+    const backup = await import("@/lib/gateway-video.server");
+    return backup.pollGatewayVideo(name);
+  }
   const key = geminiVideoKey();
   const res = await fetch(`${API}/v1beta/${name}`, { headers: { "x-goog-api-key": key } });
   if (!res.ok) {
