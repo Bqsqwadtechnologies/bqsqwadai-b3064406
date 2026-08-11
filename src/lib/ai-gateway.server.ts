@@ -161,9 +161,12 @@ function tierOf(options: BuildOptions): RoutingTier {
 }
 
 const BUILDERS: Array<{ id: ProviderId; build: (o: BuildOptions) => ResolvedChatModel | null }> = [
+  // OpenAI is the PRIMARY provider: Luna for everyday chat, Terra for complex
+  // requests, Sol only for the hardest tasks (see openAiModelForTier).
+  { id: "openai", build: (o) => openAiModel(tierOf(o)) },
+  // Optional fallbacks, used only when OpenAI is unavailable or cooling down.
   { id: "lovable-gateway", build: gatewayModel },
   { id: "google-gemini", build: () => (geminiQuotaAvailable() ? directGeminiModel() : null) },
-  { id: "openai", build: (o) => openAiModel(tierOf(o)) },
 ];
 
 /**
