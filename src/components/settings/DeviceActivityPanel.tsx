@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -95,6 +96,9 @@ export function DeviceActivityPanel() {
             actually do here. Anything marked unavailable is blocked by the phone, not faked.
           </p>
         </div>
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <Link to="/device">Full report</Link>
+        </Button>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
