@@ -644,6 +644,12 @@ async function run2(intent: DeviceIntent, device: DeviceProfile): Promise<Device
           "Your phone does not allow BQ Sqwad AI to power off the device from this environment. Hold the power button, or use the power menu in quick settings.",
       };
     }
+
+    default:
+      return {
+        status: "NOT_SUPPORTED",
+        message: "I don't have a safe way to do that on this device.",
+      };
   }
 }
 
