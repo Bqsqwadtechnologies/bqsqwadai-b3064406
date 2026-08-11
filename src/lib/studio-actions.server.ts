@@ -530,9 +530,8 @@ export async function runVideoGenerate(input: {
     }
   }
 
-  const { getActiveVideoModel, assertApprovedDuration } = await import(
-    "@/lib/video-catalog.server"
-  );
+  const { getActiveVideoModel, assertApprovedDuration } =
+    await import("@/lib/video-catalog.server");
   const { videoCreditCost } = await import("@/lib/video-models");
   const model = await getActiveVideoModel(input.modelId ?? null);
   const seconds = assertApprovedDuration(model, input.seconds);
@@ -685,11 +684,10 @@ export async function runVideoEditStart(input: {
   await saveVideoJob(uid, {
     id: jobId,
     operation: segments[0]!.operation,
-    title:
-      `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
-        0,
-        120,
-      ),
+    title: `${input.operation.replace(/-/g, " ")}${input.detail ? `: ${input.detail}` : ""}`.slice(
+      0,
+      120,
+    ),
     quality: input.quality,
     credits,
     seconds: input.seconds,
@@ -700,10 +698,7 @@ export async function runVideoEditStart(input: {
 }
 
 /** Shared poll handler for both generated and edited videos. */
-export async function runVideoJobCheck(input: {
-  idToken: string;
-  jobId: string;
-}): Promise<
+export async function runVideoJobCheck(input: { idToken: string; jobId: string }): Promise<
   | { status: "pending"; phase: string; progress: number }
   | { status: "failed"; message: string }
   | {
@@ -772,9 +767,7 @@ export async function runVideoJobCheck(input: {
     return {
       status: "pending",
       phase:
-        done === 0
-          ? "Generating scenes"
-          : `Generating scenes (${done}/${segments.length} done)`,
+        done === 0 ? "Generating scenes" : `Generating scenes (${done}/${segments.length} done)`,
       progress: Math.round((done / segments.length) * 80) + 10,
     };
   }

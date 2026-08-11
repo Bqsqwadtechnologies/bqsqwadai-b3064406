@@ -35,9 +35,15 @@ function extractDialogue(prompt: string): string[] {
   if (lines.length === 0) {
     // No quoted speech: fall back to "says: …" style instructions.
     const spoken =
-      prompt.match(/(?:says?|saying|narrat(?:es|ion)?|voice[- ]?over)\s*:\s*([^\n]{3,300})/gi) ?? [];
+      prompt.match(/(?:says?|saying|narrat(?:es|ion)?|voice[- ]?over)\s*:\s*([^\n]{3,300})/gi) ??
+      [];
     for (const raw of spoken) {
-      const inner = raw.split(":").slice(1).join(":").trim().replace(/^["“”'‘’]|["“”'‘’]$/g, "");
+      const inner = raw
+        .split(":")
+        .slice(1)
+        .join(":")
+        .trim()
+        .replace(/^["“”'‘’]|["“”'‘’]$/g, "");
       if (inner.length >= 3 && !lines.includes(inner)) lines.push(inner);
     }
   }
@@ -76,7 +82,8 @@ export function audioDirective(intent: AudioIntent): string {
       );
     }
   }
-  if (intent.wantsMusic) parts.push("Include a fitting background music track, mixed under any speech.");
+  if (intent.wantsMusic)
+    parts.push("Include a fitting background music track, mixed under any speech.");
   if (intent.wantsSfx) parts.push("Include realistic diegetic sound effects and ambience.");
   if (parts.length === 0) return "";
   return `\n\nAUDIO: ${parts.join(" ")}`;
@@ -87,8 +94,11 @@ export function audioDirective(intent: AudioIntent): string {
  * colours and actions must survive into the video.
  */
 export function fidelityDirective(prompt: string): string {
-  const subjects = /\b(sand|beach|desert|snow|grass|water|ocean|forest|city|street|studio|office|mountain|road|rain|night|sunrise|sunset)\b/gi;
-  const found = Array.from(new Set((prompt.match(subjects) ?? []).map((w) => w.toLowerCase()))).slice(0, 8);
+  const subjects =
+    /\b(sand|beach|desert|snow|grass|water|ocean|forest|city|street|studio|office|mountain|road|rain|night|sunrise|sunset)\b/gi;
+  const found = Array.from(
+    new Set((prompt.match(subjects) ?? []).map((w) => w.toLowerCase())),
+  ).slice(0, 8);
   const anchor =
     found.length > 0
       ? ` These elements must literally appear and must not be substituted: ${found.join(", ")}.`

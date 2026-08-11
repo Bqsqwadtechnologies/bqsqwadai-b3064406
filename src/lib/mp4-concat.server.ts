@@ -167,7 +167,11 @@ function parseTrack(bytes: Uint8Array, trak: Box): ParsedTrack | null {
   for (let e = 0; e < entries.length && sampleIndex < sizes.length; e += 1) {
     const entry = entries[e]!;
     const lastChunk = e + 1 < entries.length ? entries[e + 1]!.firstChunk - 1 : chunkOffsets.length;
-    for (let chunk = entry.firstChunk; chunk <= lastChunk && sampleIndex < sizes.length; chunk += 1) {
+    for (
+      let chunk = entry.firstChunk;
+      chunk <= lastChunk && sampleIndex < sizes.length;
+      chunk += 1
+    ) {
       let offset = chunkOffsets[chunk - 1];
       if (offset === undefined) break;
       for (let s = 0; s < entry.perChunk && sampleIndex < sizes.length; s += 1) {
@@ -344,7 +348,6 @@ function sampleTables(
   return box("stbl", ...parts);
 }
 
-
 /**
  * Two clips can be joined when their sample entries describe the same codec and
  * geometry. Per-clip bitrate hints inside `esds` legitimately differ, so the
@@ -357,7 +360,8 @@ function compatibleSampleEntry(a: Uint8Array, b: Uint8Array, kind: string): bool
   const va = new DataView(entry(a).buffer, entry(a).byteOffset, entry(a).byteLength);
   const vb = new DataView(entry(b).buffer, entry(b).byteOffset, entry(b).byteLength);
   if (kind === "vide") {
-    if (va.getUint16(32) !== vb.getUint16(32) || va.getUint16(34) !== vb.getUint16(34)) return false;
+    if (va.getUint16(32) !== vb.getUint16(32) || va.getUint16(34) !== vb.getUint16(34))
+      return false;
     const configA = findNested(a, "avcC") ?? findNested(a, "hvcC");
     const configB = findNested(b, "avcC") ?? findNested(b, "hvcC");
     if (configA && configB) return sameBytes(configA, configB);
@@ -479,12 +483,7 @@ export function joinMp4(clips: Uint8Array[]): JoinedVideo | null {
         ...t.source.minfChildren,
         sampleTables(t.source.stsd, samples, t.source.kind === "vide", use64),
       );
-      const mdia = box(
-        "mdia",
-        mdhd(t.source.timescale, t.totalDuration),
-        t.source.hdlr,
-        minf,
-      );
+      const mdia = box("mdia", mdhd(t.source.timescale, t.totalDuration), t.source.hdlr, minf);
       return box("trak", patchedTkhd(t.source.tkhd, durationsMs[i]!, i + 1), mdia);
     });
     return box("moov", mvhd(movieMs, out.length + 1), ...traks);

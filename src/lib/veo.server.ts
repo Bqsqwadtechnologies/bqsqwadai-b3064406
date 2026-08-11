@@ -155,7 +155,8 @@ export function planSegments(
   const scenes = Math.max(1, Math.min(options?.sceneCount ?? 1, lengths.length));
   const notes = options?.sceneNotes ?? [];
   return lengths.map((seconds, i) => {
-    const sceneIndex = scenes > 1 ? Math.min(scenes - 1, Math.floor((i * scenes) / lengths.length)) : 0;
+    const sceneIndex =
+      scenes > 1 ? Math.min(scenes - 1, Math.floor((i * scenes) / lengths.length)) : 0;
     const sceneNote =
       scenes > 1
         ? `\n\nThis shot renders reference scene ${sceneIndex + 1} of ${scenes}: keep the subject, styling and setting of that reference image.${notes[sceneIndex] ? ` ${notes[sceneIndex]}` : ""}`

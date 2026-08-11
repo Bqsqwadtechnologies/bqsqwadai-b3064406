@@ -191,9 +191,8 @@ export const getStudioQualityPricing = createServerFn({ method: "GET" }).handler
  */
 export const getStudioVideoModels = createServerFn({ method: "GET" }).handler(async () => {
   const { getVideoModels } = await import("@/lib/video-catalog.server");
-  const { activeVideoModels, toPublicVideoModel, CREDIT_USD_VALUE } = await import(
-    "@/lib/video-models"
-  );
+  const { activeVideoModels, toPublicVideoModel, CREDIT_USD_VALUE } =
+    await import("@/lib/video-models");
   const models = activeVideoModels(await getVideoModels()).map(toPublicVideoModel);
   return { models, creditUsdValue: CREDIT_USD_VALUE };
 });
