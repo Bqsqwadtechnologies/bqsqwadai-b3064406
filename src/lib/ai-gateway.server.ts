@@ -113,6 +113,25 @@ function openAiModel(complex = false) {
     name: "openai",
     baseURL: "https://api.openai.com/v1",
     apiKey: key,
+    // GPT-5.6 chat-completions requests run with reasoning on by default, and a
+    // request that also carries tools is rejected for any other effort. Setting
+    // it here keeps tool-using chat working on every configured GPT-5.6 model.
+    fetch: async (input, init) => {
+      if (init?.body && typeof init.body === "string") {
+        try {
+          const body = JSON.parse(init.body) as Record<string, unknown>;
+          if (typeof body.model === "string" && body.model.startsWith("gpt-5")) {
+            body.reasoning_effort = "none";
+            delete body.max_tokens;
+            delete body.temperature;
+            return fetch(input, { ...init, body: JSON.stringify(body) });
+          }
+        } catch {
+          /* fall through with the original body */
+        }
+      }
+      return fetch(input, init);
+    },
   });
   const config = aiModelConfigSync();
   // Cheapest suitable model for normal conversations; the stronger model is
