@@ -1389,21 +1389,7 @@ export async function settleChatReservation(
   const finalCost = Math.max(0, Math.round(actualCost));
   let balance: CreditBalance = await getBalance(reservation.uid);
 
-  if (!reservation.freeEligible) {
-    const diff = finalCost - reservation.estimatedCost;
-    if (diff > 0) {
-      balance = await spendCredits({
-          uid: reservation.uid,
-          feature: "chat",
-          credits: finalCost - reservation.estimatedCost,
-          type: "usage",
-          note: `${finalCost - reservation.estimatedCost} credits for chat request after free allowance exhausted`,
-          reason: "Chat request paid after free allowance exhausted",
-          metadata: { reservationId, requestId: usage.requestId ?? reservation.requestId },
-        });
-      }
-    }
-  } else {
+  if (reservation.estimatedCost > 0 || !reservation.freeEligible) {
     const diff = finalCost - reservation.estimatedCost;
     if (diff > 0) {
       balance = await spendCredits({
