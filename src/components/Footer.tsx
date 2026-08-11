@@ -19,6 +19,7 @@ const products = [
   { to: "/chat", label: "General AI" },
   { to: "/business", label: "Business" },
   { to: "/learning", label: "Learning AI" },
+  { to: "/learn", label: "Explore subjects" },
   { to: "/companion", label: "Loneliness AI" },
   { to: "/frontier", label: "Frontier Lab" },
   { to: "/products", label: "Product Hub" },
