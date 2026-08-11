@@ -13,12 +13,32 @@ export type CreditMetering = {
   creditsPerInputToken: number;
   /** Credits charged per output token (fractional). */
   creditsPerOutputToken: number;
+  /** Credits charged per cached (discounted) input token. */
+  creditsPerCachedInputToken: number;
   /** Never charge less than this for a billable request. */
   minimumCredits: number;
   /** Fallback when a provider returns no token usage at all. */
   fallbackCredits: number;
   /** Decimal places kept when charging. */
   precision: number;
+  /**
+   * Global conversion rate applied to every metered charge. Raising it makes
+   * every request cost proportionally more credits without a code change.
+   */
+  conversionRate: number;
+  /**
+   * Per-model cost weights, matched against the model id (substring, case
+   * insensitive). Terra and Sol cost the platform more per token, so they
+   * consume proportionally more credits than the Luna default.
+   */
+  modelMultipliers: Record<string, number>;
+  /** A paid request is refused when the balance would drop below this. */
+  minimumBalance: number;
+  /** Hard ceiling on the estimated input tokens of one request. */
+  maxRequestTokens: number;
+  /** Provider price reference (USD per million tokens) for cost reporting. */
+  usdPerMillionInputTokens: number;
+  usdPerMillionOutputTokens: number;
 };
 
 export type AiModelConfig = {
@@ -39,9 +59,21 @@ export type AiModelConfig = {
 export const DEFAULT_METERING: CreditMetering = {
   creditsPerInputToken: 0.00003,
   creditsPerOutputToken: 0.00024,
+  creditsPerCachedInputToken: 0.000003,
   minimumCredits: 0.002,
   fallbackCredits: 0.05,
   precision: 4,
+  conversionRate: 1,
+  modelMultipliers: {
+    luna: 1,
+    terra: 3,
+    sol: 8,
+    gemini: 0.8,
+  },
+  minimumBalance: 0,
+  maxRequestTokens: 120_000,
+  usdPerMillionInputTokens: 0.1,
+  usdPerMillionOutputTokens: 0.8,
 };
 
 export const DEFAULT_AI_MODELS: AiModelConfig = {
@@ -64,6 +96,16 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
   const num = (value: unknown, fallback: number) =>
     typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
   const metering = (raw.metering ?? {}) as Record<string, unknown>;
+  const multipliers: Record<string, number> = { ...DEFAULT_METERING.modelMultipliers };
+  const storedMultipliers = metering.modelMultipliers;
+  if (storedMultipliers && typeof storedMultipliers === "object") {
+    for (const [key, value] of Object.entries(storedMultipliers as Record<string, unknown>)) {
+      const weight = Number(value);
+      if (key.trim() && Number.isFinite(weight) && weight >= 0) {
+        multipliers[key.trim().toLowerCase()] = weight;
+      }
+    }
+  }
   return {
     geminiChatModel: text(raw.geminiChatModel, DEFAULT_AI_MODELS.geminiChatModel),
     gatewayChatModel: text(raw.gatewayChatModel, DEFAULT_AI_MODELS.gatewayChatModel),
@@ -81,6 +123,28 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
       ),
       minimumCredits: num(metering.minimumCredits, DEFAULT_METERING.minimumCredits),
       fallbackCredits: num(metering.fallbackCredits, DEFAULT_METERING.fallbackCredits),
+      creditsPerCachedInputToken: num(
+        metering.creditsPerCachedInputToken,
+        DEFAULT_METERING.creditsPerCachedInputToken,
+      ),
+      conversionRate: (() => {
+        const rate = num(metering.conversionRate, DEFAULT_METERING.conversionRate);
+        return rate > 0 ? rate : DEFAULT_METERING.conversionRate;
+      })(),
+      modelMultipliers: multipliers,
+      minimumBalance: num(metering.minimumBalance, DEFAULT_METERING.minimumBalance),
+      maxRequestTokens: Math.max(
+        1_000,
+        Math.round(num(metering.maxRequestTokens, DEFAULT_METERING.maxRequestTokens)),
+      ),
+      usdPerMillionInputTokens: num(
+        metering.usdPerMillionInputTokens,
+        DEFAULT_METERING.usdPerMillionInputTokens,
+      ),
+      usdPerMillionOutputTokens: num(
+        metering.usdPerMillionOutputTokens,
+        DEFAULT_METERING.usdPerMillionOutputTokens,
+      ),
       precision: Math.min(6, Math.max(0, Math.round(num(metering.precision, DEFAULT_METERING.precision)))),
     },
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
@@ -115,16 +179,98 @@ export async function saveAiModelConfig(next: Partial<AiModelConfig>): Promise<A
   return merged;
 }
 
-/** Credits for one AI response, from the provider's real token usage. */
-export function creditsForUsage(
-  usage: { inputTokens?: number; outputTokens?: number },
+/**
+ * Cost weight for a model id. Terra/Sol are more expensive per token than the
+ * Luna default, so their credit charge scales with the configured multiplier.
+ * The longest matching key wins, so "gpt-5.6-terra" picks `terra`, not `gpt-5.6`.
+ */
+export function modelMultiplier(
+  modelId: string | undefined,
   metering: CreditMetering = cache.metering,
+): number {
+  const id = (modelId ?? "").toLowerCase();
+  if (!id) return 1;
+  const entries = Object.entries(metering.modelMultipliers ?? {}).sort(
+    (a, b) => b[0].length - a[0].length,
+  );
+  for (const [key, weight] of entries) {
+    if (key && id.includes(key)) return weight > 0 ? weight : 1;
+  }
+  return 1;
+}
+
+export type TokenUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  /** Cached (already-prefilled) input tokens, billed at the discounted rate. */
+  cachedInputTokens?: number;
+};
+
+/**
+ * Credits for one AI response, from the provider's real token usage.
+ *
+ * credits = (fresh input × inRate + cached input × cachedRate + output × outRate)
+ *           × model multiplier × admin conversion rate
+ *
+ * Nothing here is a per-message flat fee: two messages of different size and on
+ * different models cost different amounts.
+ */
+export function creditsForUsage(
+  usage: TokenUsage,
+  metering: CreditMetering = cache.metering,
+  modelId?: string,
+): number {
+  const rawInput = Math.max(0, Math.round(usage.inputTokens ?? 0));
+  const cached = Math.min(rawInput, Math.max(0, Math.round(usage.cachedInputTokens ?? 0)));
+  const fresh = Math.max(0, rawInput - cached);
+  const output = Math.max(0, Math.round(usage.outputTokens ?? 0));
+  const weight = modelMultiplier(modelId, metering) * (metering.conversionRate || 1);
+  if (rawInput === 0 && output === 0) {
+    return round(metering.fallbackCredits * weight, metering.precision);
+  }
+  const raw =
+    (fresh * metering.creditsPerInputToken +
+      cached * metering.creditsPerCachedInputToken +
+      output * metering.creditsPerOutputToken) *
+    weight;
+  return round(Math.max(metering.minimumCredits, raw), metering.precision);
+}
+
+/** Estimated provider spend in USD for the same usage — accounting only. */
+export function providerCostUsd(
+  usage: TokenUsage,
+  metering: CreditMetering = cache.metering,
+  modelId?: string,
 ): number {
   const input = Math.max(0, Math.round(usage.inputTokens ?? 0));
   const output = Math.max(0, Math.round(usage.outputTokens ?? 0));
-  if (input === 0 && output === 0) return round(metering.fallbackCredits, metering.precision);
-  const raw = input * metering.creditsPerInputToken + output * metering.creditsPerOutputToken;
-  return round(Math.max(metering.minimumCredits, raw), metering.precision);
+  const weight = modelMultiplier(modelId, metering);
+  const usd =
+    ((input * metering.usdPerMillionInputTokens + output * metering.usdPerMillionOutputTokens) /
+      1_000_000) *
+    weight;
+  return Math.round(usd * 1_000_000) / 1_000_000;
+}
+
+/**
+ * Pre-flight estimate used for profit protection: charge nobody, but refuse to
+ * start a request the balance cannot cover. Output is unknown before the model
+ * runs, so a configurable expectation is assumed.
+ */
+export function estimateCreditsForRequest(input: {
+  inputTokens: number;
+  expectedOutputTokens?: number;
+  modelId?: string;
+  metering?: CreditMetering;
+}): number {
+  const metering = input.metering ?? cache.metering;
+  const expectedOutput =
+    input.expectedOutputTokens ?? Math.min(2_000, Math.max(400, Math.round(input.inputTokens / 2)));
+  return creditsForUsage(
+    { inputTokens: input.inputTokens, outputTokens: expectedOutput },
+    metering,
+    input.modelId,
+  );
 }
 
 export function round(value: number, precision = DEFAULT_METERING.precision): number {

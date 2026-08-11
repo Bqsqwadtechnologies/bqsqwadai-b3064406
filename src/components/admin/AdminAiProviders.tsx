@@ -213,14 +213,16 @@ function AiModelSettings() {
     </div>
   );
 
-  const meterField = (label: string, key: keyof ModelSettings["metering"], step: string) => (
+  type NumericMeterKey = Exclude<keyof ModelSettings["metering"], "modelMultipliers">;
+
+  const meterField = (label: string, key: NumericMeterKey, step: string) => (
     <div className="space-y-1">
       <Label htmlFor={String(key)}>{label}</Label>
       <Input
         id={String(key)}
         type="number"
         step={step}
-        value={config.metering[key]}
+        value={config.metering[key] as number}
         onChange={(event) =>
           setConfig({
             ...config,
@@ -228,6 +230,31 @@ function AiModelSettings() {
           })
         }
       />
+    </div>
+  );
+
+  const multiplierField = (label: string, key: string, hint: string) => (
+    <div className="space-y-1">
+      <Label htmlFor={`mul-${key}`}>{label}</Label>
+      <Input
+        id={`mul-${key}`}
+        type="number"
+        step="0.1"
+        value={config.metering.modelMultipliers[key] ?? 1}
+        onChange={(event) =>
+          setConfig({
+            ...config,
+            metering: {
+              ...config.metering,
+              modelMultipliers: {
+                ...config.metering.modelMultipliers,
+                [key]: Number(event.target.value) || 0,
+              },
+            },
+          })
+        }
+      />
+      <p className="text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 
@@ -270,9 +297,28 @@ function AiModelSettings() {
       <div className="grid gap-4 sm:grid-cols-3">
         {meterField("Credits / input token", "creditsPerInputToken", "0.00001")}
         {meterField("Credits / output token", "creditsPerOutputToken", "0.00001")}
+        {meterField("Credits / cached input token", "creditsPerCachedInputToken", "0.000001")}
         {meterField("Minimum credits", "minimumCredits", "0.001")}
         {meterField("Fallback (no usage reported)", "fallbackCredits", "0.001")}
         {meterField("Decimal precision", "precision", "1")}
+        {meterField("Conversion rate (global × )", "conversionRate", "0.05")}
+        {meterField("Minimum balance", "minimumBalance", "0.1")}
+        {meterField("Max request size (input tokens)", "maxRequestTokens", "1000")}
+        {meterField("USD / million input tokens", "usdPerMillionInputTokens", "0.01")}
+        {meterField("USD / million output tokens", "usdPerMillionOutputTokens", "0.01")}
+      </div>
+      <div>
+        <h3 className="font-medium">Model cost multipliers</h3>
+        <p className="text-xs text-muted-foreground">
+          Stronger models cost more per token at the provider, so they consume proportionally more
+          credits. Keys are matched against the model id; the longest match wins.
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {multiplierField("Luna (default)", "luna", "Baseline low-cost model.")}
+        {multiplierField("Terra (stronger)", "terra", "Charged this many times the baseline.")}
+        {multiplierField("Sol (maximum)", "sol", "Charged this many times the baseline.")}
+        {multiplierField("Gemini fallback", "gemini", "Used only when OpenAI is unavailable.")}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" onClick={() => void save()} disabled={busy}>

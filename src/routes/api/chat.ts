@@ -9,11 +9,10 @@ import {
 } from "@/lib/ai-gateway.server";
 import {
   estimateInputTokens,
-  getChatTierCost,
+  estimateChatCost,
   reserveChatCredits,
   releaseChatReservation,
   settleChatReservation,
-  getPricing,
 } from "@/lib/credits.server";
 
 type ChatRequestBody = {
@@ -244,7 +243,6 @@ export const Route = createFileRoute("/api/chat")({
         // Credit reservation: estimate the cost of this request, reserve the
         // credits, and settle them when the stream finishes. If the stream fails
         // before any response, the reservation is released.
-        const pricing = await getPricing();
         const lastUser = [...(messages as UIMessage[])].reverse().find((m) => m.role === "user");
         const lastUserText = (lastUser?.parts ?? [])
           .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
@@ -254,19 +252,22 @@ export const Route = createFileRoute("/api/chat")({
           lastUserText,
           trimHistory(messages as UIMessage[]).length,
         );
-        const tier = getChatTierCost(pricing, estimatedInputTokens, {
-          deep: deep === true,
-          hasFile: lastUser?.parts.some((p) => p.type === "file") ?? false,
+        // Credits are derived from the estimated token footprint of this exact
+        // request on this exact model — never a flat fee per message.
+        const estimate = await estimateChatCost({
+          inputTokens: estimatedInputTokens,
+          modelId: MODEL_ID,
         });
         const requestId = crypto.randomUUID();
         let reservationId: string | null = null;
         let freeEligible = false;
-        let chatCost = tier.tier.credits;
+        let chatCost = estimate.credits;
         try {
           const res = await reserveChatCredits({
             uid,
             estimatedCost: chatCost,
             requestId,
+            modelId: MODEL_ID,
           });
           reservationId = res.reservationId;
           freeEligible = res.freeEligible;
@@ -277,7 +278,12 @@ export const Route = createFileRoute("/api/chat")({
           const lower = String(message).toLowerCase();
           // 402 only when the usage system confirms exhausted access — anything
           // else is an infrastructure fault and must not read as "out of credits".
-          if (lower.includes("enough") || lower.includes("balance") || lower.includes("limit")) {
+          if (
+            lower.includes("enough") ||
+            lower.includes("balance") ||
+            lower.includes("credits") ||
+            lower.includes("limit")
+          ) {
             return new Response(message, { status: 402 });
           }
           return new Response(
@@ -732,9 +738,12 @@ export const Route = createFileRoute("/api/chat")({
                 await settleChatReservation(reservationId, chatCost, {
                   inputTokens: usage?.inputTokens ?? 0,
                   outputTokens: usage?.outputTokens ?? 0,
+                  cachedInputTokens:
+                    (usage as { cachedInputTokens?: number } | undefined)?.cachedInputTokens ?? 0,
                   model: MODEL_ID,
                   provider: resolved.provider,
                   requestId,
+                  status: "completed",
                 });
               }
             } catch (error) {
