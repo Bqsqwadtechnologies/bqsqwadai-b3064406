@@ -72,6 +72,7 @@ export function detectDevice(): DeviceProfile {
 export type CapabilityKey =
   | "flashlight"
   | "brightness"
+  | "volume"
   | "call"
   | "contacts"
   | "messages"
@@ -117,6 +118,12 @@ export function capability(key: CapabilityKey, device: DeviceProfile): Capabilit
       return {
         level: "unsupported",
         note: "Browsers are not allowed to change system screen brightness. Use your phone's quick-settings brightness slider.",
+      };
+    case "volume":
+      if (native) return { level: "supported" };
+      return {
+        level: "unsupported",
+        note: "Browsers cannot change the phone's media volume. Use the volume buttons, or I can change the volume of what I'm playing.",
       };
     case "call":
       return {
