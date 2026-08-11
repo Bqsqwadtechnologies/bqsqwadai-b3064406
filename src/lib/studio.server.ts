@@ -944,24 +944,17 @@ export async function startVideoJobForModel(input: {
   presenter?: boolean | null;
   requestId?: string | null;
 }): Promise<VideoSegment[]> {
-  // Presenter-first: unless a caller opts out, every video is produced by a
-  // presenter avatar, so scriptless prompts and photo animations both work.
-  const { presenterForced } = await import("@/lib/video-provider.server").then((m) =>
-    m.getVideoProviderConfig(),
-  );
-  if (input.presenter === true || (input.presenter !== false && presenterForced)) {
-    try {
-      return await startPresenterSegments({
-        prompt: input.prompt,
-        seconds: input.seconds,
-        resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
-        reference: input.reference,
-        ...(input.requestId ? { requestId: input.requestId } : {}),
-      });
-    } catch (error) {
-      if (input.presenter === true) throw error;
-      console.error("[studio] presenter engine unavailable — using the scene engine", error);
-    }
+  // Normal text-to-video is the default. The presenter/avatar engine only runs
+  // when the caller explicitly asked for it (Avatar/Presenter mode) — a plain
+  // AI video request is never silently routed into the presenter pipeline.
+  if (input.presenter === true) {
+    return startPresenterSegments({
+      prompt: input.prompt,
+      seconds: input.seconds,
+      resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
+      reference: input.reference,
+      ...(input.requestId ? { requestId: input.requestId } : {}),
+    });
   }
   if (input.model.provider === "kyma") {
     const kyma = await import("@/lib/kyma.server");
