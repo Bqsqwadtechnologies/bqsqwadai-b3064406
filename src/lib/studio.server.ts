@@ -898,6 +898,21 @@ export async function startVideoJobForModel(input: {
 }): Promise<VideoSegment[]> {
   if (input.model.provider === "kyma") {
     const kyma = await import("@/lib/kyma.server");
+    // A model can be configured against an engine whose credentials are not
+    // installed. Rather than failing every render, fall through to the engine
+    // that *is* configured — the customer-facing model, price and duration are
+    // unchanged, only the internal renderer differs.
+    if (!kyma.kymaConfigured()) {
+      console.warn("[studio] primary video engine not configured — using the fallback engine");
+      return startVeoJob({
+        prompt: input.prompt,
+        resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
+        seconds: input.seconds,
+        reference: input.reference,
+        uid: input.uid,
+        quality: input.quality,
+      });
+    }
     const plan = kyma.planKymaSegments(input.model, input.prompt, input.seconds);
     const segments: VideoSegment[] = [];
     for (const [index, shot] of plan.entries()) {
@@ -1017,13 +1032,33 @@ export type VideoJob = {
   promptFull?: string;
   /** True when the AI Agent compiled a provider-legal brief from a long prompt. */
   promptProcessed?: boolean;
+  /** ISO timestamp the job was created (used for timeout detection). */
+  createdAt?: string;
+  /** True once credits have been finally settled or refunded for this job. */
+  settled?: boolean;
+  /** Finished library record, stored so a re-poll never re-uploads or re-bills. */
+  resultJson?: string | null;
 };
 
 export async function saveVideoJob(uid: string, job: VideoJob): Promise<void> {
   await adminSetDoc(`users/${uid}/videoJobs/${job.id}`, {
     ...job,
     segments: JSON.stringify(job.segments ?? [{ operation: job.operation, model: "", seconds: job.seconds }]),
-    createdAt: new Date().toISOString(),
+    createdAt: job.createdAt ?? new Date().toISOString(),
+    settled: job.settled === true,
+  });
+}
+
+/** Mark a job finished so credits can never be settled or refunded twice. */
+export async function settleVideoJob(
+  uid: string,
+  id: string,
+  result?: unknown,
+): Promise<void> {
+  await adminSetDoc(`users/${uid}/videoJobs/${id}`, {
+    settled: true,
+    ...(result === undefined ? {} : { resultJson: JSON.stringify(result) }),
+    settledAt: new Date().toISOString(),
   });
 }
 
@@ -1058,6 +1093,9 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
       segments.length > 0
         ? segments
         : [{ operation: String(doc.operation), model: "", seconds: Number(doc.seconds) || 8 }],
+    createdAt: doc.createdAt ? String(doc.createdAt) : undefined,
+    settled: doc.settled === true,
+    resultJson: typeof doc.resultJson === "string" ? doc.resultJson : null,
   };
 }
 

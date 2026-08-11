@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Download, Plus, X } from "lucide-react";
+import { Download, Plus, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -210,6 +210,20 @@ export function Price({ credits }: { credits: number | undefined }) {
 }
 
 export function ResultPreview({ item }: { item: Generation }) {
+  const share = async () => {
+    const link = new URL(item.url, window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: item.title, text: item.title, url: link });
+        return;
+      }
+      await navigator.clipboard.writeText(link);
+      toast.success("Link copied");
+    } catch {
+      /* the user dismissed the share sheet — nothing to report */
+    }
+  };
+
   return (
     <div className="mt-6 rounded-xl border border-border/60 bg-card/60 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -221,11 +235,16 @@ export function ResultPreview({ item }: { item: Generation }) {
               .join(" · ")}
           </p>
         </div>
-        <Button asChild size="sm" variant="secondary">
-          <a href={downloadUrl(item)} download={item.fileName}>
-            <Download className="mr-1.5 size-4" /> Download
-          </a>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => void share()}>
+            <Share2 className="mr-1.5 size-4" /> Share
+          </Button>
+          <Button asChild size="sm" variant="secondary">
+            <a href={downloadUrl(item)} download={item.fileName}>
+              <Download className="mr-1.5 size-4" /> Download
+            </a>
+          </Button>
+        </div>
       </div>
       {item.kind === "image" && (
         <img

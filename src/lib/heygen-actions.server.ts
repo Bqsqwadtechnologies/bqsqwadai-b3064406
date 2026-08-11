@@ -48,6 +48,9 @@ import {
 
 const FEATURE = "heygen-video";
 
+/** An avatar render that has not finished within this window is timed out. */
+const HEYGEN_JOB_TIMEOUT_MS = 25 * 60_000;
+
 /* -------------------------------------------------------------------------- */
 /* Studio configuration for the browser                                       */
 /* -------------------------------------------------------------------------- */
@@ -266,6 +269,17 @@ export async function runHeygenCheck(input: {
   const job = await readHeygenJob(uid, input.jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
 
+  // Already finished: replay the stored outcome instead of downloading,
+  // re-uploading and re-recording the same video on every extra poll.
+  if (job.settled && job.resultJson) {
+    try {
+      const record = JSON.parse(job.resultJson) as GenerationRecord;
+      return { status: "ready", record, credits: job.charged, seconds: job.estimatedSeconds };
+    } catch {
+      /* fall through and poll the provider again */
+    }
+  }
+
   let state;
   try {
     state = await getHeygenStatus(job.ref);
@@ -279,6 +293,36 @@ export async function runHeygenCheck(input: {
   }
 
   if (state.status === "pending") {
+    const startedAt = job.createdAt ? Date.parse(job.createdAt) : Number.NaN;
+    if (Number.isFinite(startedAt) && Date.now() - startedAt > HEYGEN_JOB_TIMEOUT_MS) {
+      if (!job.settled) {
+        await markHeygenJobSettled(uid, job.id);
+        if (job.charged > 0) {
+          await refundCredits({
+            uid,
+            credits: job.charged,
+            feature: `${FEATURE}-${job.quality}`,
+            reference: job.id,
+            note: "Avatar video timed out",
+          }).catch(() => {});
+        }
+        await recordHeygenCost({
+          id: job.id,
+          uid,
+          typeId: job.typeId,
+          quality: job.quality,
+          seconds: 0,
+          credits: 0,
+          providerUsd: null,
+          status: "failed",
+        });
+      }
+      return {
+        status: "failed",
+        message:
+          "This video took too long to render. Your credits have been returned — please try again.",
+      };
+    }
     return { status: "pending", phase: state.phase, progress: state.progress };
   }
 
@@ -369,6 +413,9 @@ export async function runHeygenCheck(input: {
     credits,
     option: `${job.typeLabel} · ${HEYGEN_QUALITY_LABEL[job.quality]} · ${job.aspect} · ${seconds}s`,
   });
+
+  // Store the finished record so any later poll short-circuits above.
+  await markHeygenJobSettled(uid, job.id, record);
 
   return { status: "ready", record, credits, seconds };
 }
