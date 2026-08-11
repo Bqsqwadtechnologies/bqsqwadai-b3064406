@@ -91,7 +91,7 @@ export function ModuleTiles() {
     },
     {
       key: "frontier" as const,
-      title: "Frontier Lab",
+      title: "Frontier Lab (Experimental)",
       blurb: "Sourced research briefs, innovation scans and unmet-problem discovery.",
       icon: FlaskConical,
       to: "/frontier" as const,

@@ -21,7 +21,7 @@ const products = [
   { to: "/learning", label: "Learning AI" },
   { to: "/learn", label: "Explore subjects" },
   { to: "/companion", label: "Loneliness AI" },
-  { to: "/frontier", label: "Frontier Lab" },
+  { to: "/frontier", label: "Frontier Lab (Experimental)" },
   { to: "/products", label: "Product Hub" },
 ] as const;
 
