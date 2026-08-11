@@ -73,7 +73,6 @@ function CompanionPage() {
             </span>
           }
         />
-      </PublicGate>
     </Layout>
   );
 }
