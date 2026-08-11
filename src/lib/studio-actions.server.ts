@@ -514,6 +514,8 @@ export async function runVideoGenerate(input: {
   modelId?: string | null;
   /** Client-generated key so a double-tap cannot start (or charge) twice. */
   requestId?: string | null;
+  /** Force presenter-avatar rendering (default), or opt out of it. */
+  presenter?: boolean | null;
 }): Promise<{ jobId: string; credits: number; notice: string | null }> {
   const uid = await requireUid(input.idToken);
   await enforceRateLimit("studio-video", uid, 12, 60_000);
@@ -568,6 +570,10 @@ export async function runVideoGenerate(input: {
       reference,
       uid,
       quality: input.quality,
+      ...(input.presenter === undefined || input.presenter === null
+        ? {}
+        : { presenter: input.presenter }),
+      ...(input.requestId ? { requestId: input.requestId } : {}),
     });
   } catch (error) {
     await refundCredits({
