@@ -162,7 +162,7 @@ function SubjectPage() {
           </Badge>
           <Badge variant="outline">{subject.age_level}</Badge>
           <Badge variant="outline">{subject.estimated_learning_time}</Badge>
-          {subject.education_level.map((level) => (
+          {subject.education_level.map((level: string) => (
             <Badge key={level} variant="outline" className="capitalize">
               {level}
             </Badge>
@@ -182,7 +182,7 @@ function SubjectPage() {
           <div className="mt-6">
             <h3 className="text-sm font-semibold">Where it leads</h3>
             <div className="mt-2 flex flex-wrap gap-2">
-              {subject.career_paths.map((career) => (
+              {subject.career_paths.map((career: string) => (
                 <Badge key={career} variant="secondary" className="text-xs">
                   {career}
                 </Badge>
@@ -198,7 +198,7 @@ function SubjectPage() {
           description="Foundations that make this subject far easier to absorb."
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {prerequisites.map((p) => (
+            {prerequisites.map((p: { subject_id: string; name: string; description: string }) => (
               <Link
                 key={p.subject_id}
                 to="/learn/$subject"
