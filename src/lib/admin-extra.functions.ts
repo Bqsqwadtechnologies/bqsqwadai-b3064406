@@ -276,3 +276,73 @@ export const getAiProviderHealth = createServerFn({ method: "POST" })
     const { chatProviderDiagnostics } = await import("./ai-gateway.server");
     return { providers: chatProviderDiagnostics(), checkedAt: new Date().toISOString() };
   });
+
+/* --------------------- AI models + credit metering ------------------------ */
+
+export const getAiModelSettings = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const { getAiModelConfig } = await import("./ai-models.server");
+    return getAiModelConfig(true);
+  });
+
+export const saveAiModelSettings = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        geminiChatModel: z.string().trim().min(2).max(80),
+        gatewayChatModel: z.string().trim().min(2).max(80),
+        openaiDefaultModel: z.string().trim().min(2).max(80),
+        openaiStrongModel: z.string().trim().min(2).max(80),
+        metering: z.object({
+          creditsPerInputToken: z.number().min(0).max(1),
+          creditsPerOutputToken: z.number().min(0).max(1),
+          minimumCredits: z.number().min(0).max(100),
+          fallbackCredits: z.number().min(0).max(100),
+          precision: z.number().int().min(0).max(6),
+        }),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const admin = await requireAdmin(data.idToken);
+    const { saveAiModelConfig } = await import("./ai-models.server");
+    const { idToken: _idToken, ...next } = data;
+    const saved = await saveAiModelConfig(next);
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: admin.uid,
+      actorEmail: admin.email,
+      action: "ai.models_updated",
+      target: `${saved.openaiDefaultModel} / ${saved.openaiStrongModel}`,
+    });
+    return saved;
+  });
+
+/** Live check of the model ids the configured OpenAI project can actually use. */
+export const listOpenAiModels = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const key = process.env.OPENAI_API_KEY ?? process.env.Openaiapikey;
+    if (!key) return { available: [] as string[], error: "No OpenAI key configured." };
+    try {
+      const res = await fetch("https://api.openai.com/v1/models", {
+        headers: { Authorization: `Bearer ${key}` },
+      });
+      if (!res.ok) return { available: [] as string[], error: `Listing failed (${res.status}).` };
+      const body = (await res.json()) as { data?: Array<{ id?: string }> };
+      const available = (body.data ?? [])
+        .map((m) => String(m.id ?? ""))
+        .filter((id) => id.startsWith("gpt-") || id.startsWith("o"))
+        .sort();
+      return { available, error: null as string | null };
+    } catch (error) {
+      return {
+        available: [] as string[],
+        error: error instanceof Error ? error.message : "Could not reach OpenAI.",
+      };
+    }
+  });
