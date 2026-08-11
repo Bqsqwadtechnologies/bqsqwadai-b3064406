@@ -26,6 +26,8 @@ type ChatRequestBody = {
   localTime?: unknown;
   persona?: unknown;
   deep?: unknown;
+  /** Client-supplied retry key; a stable one is derived when absent. */
+  idempotencyKey?: unknown;
 };
 
 /**
@@ -145,8 +147,18 @@ export const Route = createFileRoute("/api/chat")({
         const mark = (name: string) => {
           marks[name] = Date.now() - t0;
         };
-        const { messages, aiAge, idToken, chatId, userName, timeZone, localTime, persona, deep } =
-          (await request.json()) as ChatRequestBody;
+        const {
+          messages,
+          aiAge,
+          idToken,
+          chatId,
+          userName,
+          timeZone,
+          localTime,
+          persona,
+          deep,
+          idempotencyKey,
+        } = (await request.json()) as ChatRequestBody;
         mark("bodyParsed");
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
