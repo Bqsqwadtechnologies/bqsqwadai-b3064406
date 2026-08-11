@@ -648,16 +648,21 @@ export async function generateLesson(input: {
   }
 
   const subject = subjectById(input.subjectId)?.name ?? "General studies";
-  const { generateText } = await import("ai");
-  const { resolveChatModel } = await import("@/lib/ai-gateway.server");
-  const resolved = resolveChatModel();
-  if (!resolved)
+  // Central assistant router: Learning shares the platform assistant, with the
+  // selected subject passed as context — no per-subject AI backend.
+  const { runAssistant } = await import("@/lib/assistant.server");
+  let text: string;
+  try {
+    const run = await runAssistant({
+      feature: `learning-lesson:${input.subjectId}`,
+      uid: input.ownerUid,
+      system: `You are the BQ Sqwad Learning teacher for the subject "${subject}". Stay within this subject.`,
+      prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes),
+    });
+    text = run.text;
+  } catch {
     throw new LearningError("The AI teacher is not available right now.", "unavailable");
-
-  const { text } = await generateText({
-    model: resolved.model,
-    prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes),
-  });
+  }
 
   const answerVerdict = checkSafety(text, input.learner.safetyMode);
   if (!answerVerdict.safe) {

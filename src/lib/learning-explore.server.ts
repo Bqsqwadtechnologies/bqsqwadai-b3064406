@@ -391,10 +391,7 @@ export async function generateLearningPath(input: {
   if (!subject) throw new Error("That subject isn't in the catalogue.");
 
   const foundations = (await prerequisiteChain(input.subjectId, 2)).map((s) => s.name);
-  const { generateText } = await import("ai");
-  const { resolveChatModel } = await import("@/lib/ai-gateway.server");
-  const resolved = resolveChatModel();
-  if (!resolved) throw new Error("The AI tutor is not available right now.");
+  const { runAssistant } = await import("@/lib/assistant.server");
 
   const prompt = [
     "You are a curriculum planner for BQ Sqwad Learning.",
@@ -413,7 +410,11 @@ export async function generateLearningPath(input: {
     .filter(Boolean)
     .join("\n");
 
-  const { text } = await generateText({ model: resolved.model, prompt });
+  const { text } = await runAssistant({
+    feature: `learning-path:${input.subjectId}`,
+    system: `You are the BQ Sqwad Learning planner for the subject "${subject.name}".`,
+    prompt,
+  });
   let parsed;
   try {
     parsed = parsePathJson(text);

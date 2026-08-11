@@ -167,11 +167,13 @@ export async function readAttachments(
   }
 
   if (forModel.length > 0) {
-    const resolved = resolveChatModel();
-    if (resolved) {
+    {
       try {
-        const { text } = await generateText({
-          model: resolved.model,
+        const { runAssistant } = await import("@/lib/assistant.server");
+        const { text } = await runAssistant({
+          feature: "studio-file-analysis",
+          hasFile: true,
+          routingText: hint,
           system:
             "You read attached files for a document generator. Transcribe and summarise the useful content faithfully. " +
             "Never invent details that are not in the files.",
@@ -288,9 +290,8 @@ export async function chargeFeature(input: {
 /* -------------------------------------------------------------------------- */
 
 export async function writeCopy(system: string, prompt: string): Promise<string> {
-  const resolved = resolveChatModel();
-  if (!resolved) throw new Error("AI text generation is not configured.");
-  const { text } = await generateText({ model: resolved.model, system, prompt });
+  const { runAssistant } = await import("@/lib/assistant.server");
+  const { text } = await runAssistant({ feature: "studio-copy", system, prompt });
   return text.trim();
 }
 
