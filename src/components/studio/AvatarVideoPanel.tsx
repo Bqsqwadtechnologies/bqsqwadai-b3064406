@@ -266,12 +266,23 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
       {type.needsAvatar && (
         <div className="space-y-2">
           <Label>Avatar</Label>
+          {avatarPool.length === 0 && (
+            <input
+              value={avatarId}
+              onChange={(e) => setAvatarId(e.target.value)}
+              placeholder="Paste a presenter ID"
+              className="w-full rounded-lg border border-border/60 bg-background px-3 py-2 text-sm"
+            />
+          )}
           <div className="flex gap-3 overflow-x-auto pb-2">
             {avatarPool.slice(0, 24).map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setAvatarId(item.id)}
+                onClick={() => {
+                  setAvatarId(item.id);
+                  if (!voiceId && item.defaultVoiceId) setVoiceId(item.defaultVoiceId);
+                }}
                 className={`shrink-0 rounded-lg border p-1 text-center transition ${
                   avatarId === item.id
                     ? "border-neon/70 bg-neon/10"
@@ -410,20 +421,46 @@ export function AvatarVideoPanel({ onGenerated }: { onGenerated: (record: Genera
         against the finished video — failed renders are refunded in full.
       </p>
 
-      <Button
-        disabled={!canSubmit}
-        onClick={() => {
-          if (!ensureCredits(cost)) return;
-          setConfirmOpen(true);
-        }}
-      >
-        {busy ? (
-          <Loader2 className="mr-2 size-4 animate-spin" />
-        ) : (
-          <Sparkles className="mr-2 size-4" />
-        )}
-        Generate avatar video
-      </Button>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            disabled={!canSubmit}
+            onClick={() => {
+              if (!ensureCredits(cost)) return;
+              setConfirmOpen(true);
+            }}
+          >
+            {busy ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : (
+              <Sparkles className="mr-2 size-4" />
+            )}
+            Generate avatar video
+          </Button>
+          <span
+            className={`rounded-full border px-3 py-1 text-xs ${
+              phase === "processing"
+                ? "border-neon/50 text-neon"
+                : phase === "completed"
+                  ? "border-emerald-400/50 text-emerald-300"
+                  : phase === "failed"
+                    ? "border-destructive/50 text-destructive"
+                    : "border-border/60 text-muted-foreground"
+            }`}
+          >
+            {phase === "processing"
+              ? "Processing"
+              : phase === "completed"
+                ? "Completed"
+                : phase === "failed"
+                  ? "Failed"
+                  : canSubmit
+                    ? "Ready"
+                    : "Not ready"}
+          </span>
+        </div>
+        {!busy && blocker && <p className="text-xs text-amber-300/80">{blocker}</p>}
+      </div>
 
       {busy && status && (
         <div className="flex items-center gap-2 rounded-lg border border-neon/30 bg-neon/5 px-3 py-2 text-sm">
