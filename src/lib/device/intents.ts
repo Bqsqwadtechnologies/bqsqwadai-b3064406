@@ -437,14 +437,15 @@ export function parseDeviceIntent(input: string): DeviceIntent | null {
   }
 
   // --- emergency ---------------------------------------------------------
-  const emergency = text.match(
-    /\b(emergency|ambulance|police|fire service|fire brigade)\b/.test(text) &&
-    /\b(call|dial|ring|phone|need|get me|help)\b/.test(text)
-      ? /(\b112\b|\b911\b|\b999\b|\b199\b)/.exec(text) ?? [""]
-      : null,
-  );
-  if (emergency) {
-    return { type: "EMERGENCY_CALL", number: emergency[0] || undefined };
+  const mentionsEmergency =
+    /\b(emergency|ambulance|fire service|fire brigade|emergency services)\b/.test(text) ||
+    /\b(112|911|999|199)\b/.test(text);
+  const asksToDial = /\b(call|dial|ring|phone|get me|i need|help me)\b/.test(text);
+  if (mentionsEmergency && asksToDial && !CALL_DISCUSSION.test(text)) {
+    const explicit = /\b(112|911|999|199)\b/.exec(text);
+    return explicit
+      ? { type: "EMERGENCY_CALL", number: explicit[1]! }
+      : { type: "EMERGENCY_CALL" };
   }
 
   // --- calls -------------------------------------------------------------
