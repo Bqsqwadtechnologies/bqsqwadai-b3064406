@@ -50,6 +50,41 @@ const useCases = [
   ["Explainers and internal comms", "Explain a feature, process or policy with a speaking presenter instead of a slide deck."],
 ];
 
+export const Route = createFileRoute("/ai-video-generator")({
+  head: () => ({
+    meta: publicPageMeta({ title: TITLE, description: DESCRIPTION, path: PATH }),
+    links: [canonical(PATH)],
+    scripts: [
+      breadcrumbScript("AI Video Generator", PATH),
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Service",
+          name: "BQ Sqwad AI video creation",
+          serviceType: "AI video generation",
+          url: URL,
+          description: DESCRIPTION,
+          provider: { "@id": `${SITE_URL}/#organization` },
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }),
+      },
+    ],
+  }),
+  component: AiVideoGenerator,
+});
+
 const steps = [
   {
     h: "Describe or paste your script",
@@ -81,11 +116,22 @@ function AiVideoGenerator() {
     <Layout>
       <PageHeader
         eyebrow="AI Video Generator"
-        title="BQ Sqwad AI Video Generator"
-        description="Turn a script or an idea into a short AI video — powered by the BQ AI Agent inside BQ Sqwad AI Studio."
+        title="AI video creation from text with BQ Sqwad AI"
+        description="Turn a script or an idea into a short AI video with voice — powered by the BQ AI Agent inside BQ Sqwad AI Studio."
       />
 
-      <Section title="How the AI Video Generator works">
+      <Section title="Who uses AI video creation">
+        <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-2">
+          {useCases.map(([h, p]) => (
+            <div key={h} className="panel p-6 text-left">
+              <h3 className="text-base font-semibold">{h}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{p}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="How AI video creation works" className="pt-0">
         <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-2">
           {steps.map((s, i) => (
             <div key={s.h} className="panel p-6">
