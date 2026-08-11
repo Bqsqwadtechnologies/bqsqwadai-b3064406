@@ -5,6 +5,28 @@ import type { PricingConfig } from "./pricing";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
+/** Detailed AI metering feed: user, model, tokens, cost and credit movement. */
+export const adminAiUsageLog = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), limit: z.number().int().min(1).max(500).optional() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin(data.idToken);
+    const { listAllProviderUsage } = await import("./credits.server");
+    const rows = await listAllProviderUsage(data.limit ?? 200);
+    return {
+      rows,
+      totals: {
+        requests: rows.length,
+        credits: rows.reduce((sum, r) => sum + r.creditsCharged, 0),
+        inputTokens: rows.reduce((sum, r) => sum + r.inputTokens, 0),
+        outputTokens: rows.reduce((sum, r) => sum + r.outputTokens, 0),
+        apiCostUsd: rows.reduce((sum, r) => sum + r.estimatedApiCostUsd, 0),
+        freeRequests: rows.filter((r) => r.freeRequest).length,
+      },
+    };
+  });
+
 async function requireAdmin(idToken: string) {
   const admin = await import("./firebase-admin.server");
   const user = await admin.verifyIdToken(idToken);
