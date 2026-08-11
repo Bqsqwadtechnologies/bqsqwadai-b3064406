@@ -172,8 +172,12 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Please sign in to chat.", { status: 401 });
         }
         try {
-          const { requireUid } = await import("@/lib/chat.server");
+          const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
           uid = await requireUid(idToken);
+          // Ensure a Firestore profile and the one-time welcome grant exist before
+          // any credit reservation. Custom-token sign-ins or edge cases can land
+          // here without a profile; this is a fast no-op once the account exists.
+          await ensureChatProfile(idToken);
         } catch {
           return new Response("Your session expired. Please sign in again.", { status: 401 });
         }
