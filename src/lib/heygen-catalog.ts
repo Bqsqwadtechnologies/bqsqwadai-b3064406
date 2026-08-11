@@ -188,6 +188,25 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     limitation: "Cinematic videos top out at 1080p and 15 seconds.",
   },
   {
+    id: "multi-scene",
+    label: "Multi-scene story",
+    blurb:
+      "Build one video from several scenes — each scene gets its own script, presenter and voice, and they are assembled into a single finished video.",
+    mode: "scenes",
+    engine: "avatar_iii",
+    qualities: ["standard", "1080p", "2k", "4k"],
+    aspects: ["16:9", "9:16", "1:1", "4:5", "5:4", "auto"],
+    needsAvatar: true,
+    needsVoice: true,
+    maxSeconds: 300,
+    maxInput: 8000,
+    active: true,
+    entitlement: null,
+    providerUsdPerMinute: 1,
+    providerUsdPerMinute4k: 1.2,
+  limitation: null,
+  },
+  {
     id: "video-agent",
     label: "BQ AI Agent video",
     blurb:
@@ -208,27 +227,6 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
       "The agent chooses its own output resolution, so it always bills at the STANDARD rate.",
   },
 ];
-
-/** Multi-scene story: several scenes assembled into one finished video. */
-DEFAULT_HEYGEN_TYPES.splice(3, 0, {
-  id: "multi-scene",
-  label: "Multi-scene story",
-  blurb:
-    "Build one video from several scenes — each scene gets its own script, presenter and voice, and they are assembled into a single finished video.",
-  mode: "scenes",
-  engine: "avatar_iii",
-  qualities: ["standard", "1080p", "2k", "4k"],
-  aspects: ["16:9", "9:16", "1:1", "4:5", "5:4", "auto"],
-  needsAvatar: true,
-  needsVoice: true,
-  maxSeconds: 300,
-  maxInput: 8000,
-  active: true,
-  entitlement: null,
-  providerUsdPerMinute: 1,
-  providerUsdPerMinute4k: 1.2,
-  limitation: null,
-});
 
 /** Up to this many scenes in one multi-scene video. */
 export const HEYGEN_MAX_SCENES = 8;
