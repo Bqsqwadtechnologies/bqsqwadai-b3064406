@@ -160,9 +160,24 @@ export const Route = createFileRoute("/api/chat")({
         // deep/research request is allowed to use the stronger configured model;
         // ordinary conversations stay on the cost-efficient default.
         const { primeChatModels } = await import("@/lib/ai-gateway.server");
-        await primeChatModels();
-        const complexRequest = deep === true;
-        const providerChain = resolveChatProviders({ complex: complexRequest });
+        const [{ classifyRoutingTier }] = await Promise.all([
+          import("@/lib/ai-models.server"),
+          primeChatModels(),
+        ]);
+        const routingProbe = [...(messages as UIMessage[])].reverse().find((m) => m.role === "user");
+        const routingText = (routingProbe?.parts ?? [])
+          .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+          .join(" ")
+          .trim();
+        // NORMAL -> cheapest model, COMPLEX -> stronger model, EXTREME -> maximum
+        // model. Classification is server-side only and never exposed to users.
+        const routingTier = classifyRoutingTier({
+          text: routingText,
+          deep: deep === true,
+          hasFile: routingProbe?.parts.some((p) => p.type === "file") ?? false,
+        });
+        const complexRequest = routingTier !== "normal";
+        const providerChain = resolveChatProviders({ tier: routingTier });
         if (providerChain.length === 0) {
           return new Response("AI services are temporarily unavailable. Please try again shortly.", {
             status: 503,
@@ -622,6 +637,10 @@ export const Route = createFileRoute("/api/chat")({
           try {
             result = startAttempt(candidate);
             started = true;
+            // Record the provider/model that actually served the request, so
+            // usage, credits and health are attributed to it after a fallback.
+            resolved = candidate;
+            MODEL_ID = candidate.modelId;
             break;
           } catch (error) {
             lastRaw = error instanceof Error ? error.message : lastRaw;

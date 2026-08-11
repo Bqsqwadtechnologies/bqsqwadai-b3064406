@@ -1,6 +1,11 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { aiModelConfigSync, getAiModelConfig } from "@/lib/ai-models.server";
+import {
+  aiModelConfigSync,
+  getAiModelConfig,
+  openAiModelForTier,
+  type RoutingTier,
+} from "@/lib/ai-models.server";
 import {
   providerAvailable,
   recordFailure,
@@ -106,7 +111,7 @@ function directGeminiModel() {
   };
 }
 
-function openAiModel(complex = false) {
+function openAiModel(tier: RoutingTier = "normal") {
   const key = getOpenAiApiKey();
   if (!key) return null;
   const provider = createOpenAICompatible({
@@ -134,9 +139,9 @@ function openAiModel(complex = false) {
     },
   });
   const config = aiModelConfigSync();
-  // Cheapest suitable model for normal conversations; the stronger model is
-  // used only when the request genuinely needs more reasoning.
-  const modelId = complex ? config.openaiStrongModel : config.openaiDefaultModel;
+  // normal -> cheapest suitable model, complex -> stronger reasoning model,
+  // extreme -> maximum-quality model. Never upgraded for ordinary messages.
+  const modelId = openAiModelForTier(tier, config);
   return {
     model: provider(modelId),
     modelId,
@@ -149,12 +154,16 @@ export type ResolvedChatModel =
   | NonNullable<ReturnType<typeof directGeminiModel>>
   | NonNullable<ReturnType<typeof openAiModel>>;
 
-type BuildOptions = { complex?: boolean };
+type BuildOptions = { complex?: boolean; tier?: RoutingTier };
+
+function tierOf(options: BuildOptions): RoutingTier {
+  return options.tier ?? (options.complex === true ? "complex" : "normal");
+}
 
 const BUILDERS: Array<{ id: ProviderId; build: (o: BuildOptions) => ResolvedChatModel | null }> = [
   { id: "lovable-gateway", build: gatewayModel },
   { id: "google-gemini", build: () => (geminiQuotaAvailable() ? directGeminiModel() : null) },
-  { id: "openai", build: (o) => openAiModel(o.complex === true) },
+  { id: "openai", build: (o) => openAiModel(tierOf(o)) },
 ];
 
 /**

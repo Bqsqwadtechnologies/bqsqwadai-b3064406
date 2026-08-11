@@ -171,6 +171,7 @@ function AiModelSettings() {
           gatewayChatModel: config.gatewayChatModel,
           openaiDefaultModel: config.openaiDefaultModel,
           openaiStrongModel: config.openaiStrongModel,
+          openaiExtremeModel: config.openaiExtremeModel,
           metering: config.metering,
         },
       });
@@ -193,7 +194,12 @@ function AiModelSettings() {
 
   const field = (
     label: string,
-    key: "geminiChatModel" | "gatewayChatModel" | "openaiDefaultModel" | "openaiStrongModel",
+    key:
+      | "geminiChatModel"
+      | "gatewayChatModel"
+      | "openaiDefaultModel"
+      | "openaiStrongModel"
+      | "openaiExtremeModel",
     hint: string,
   ) => (
     <div className="space-y-1">
@@ -230,8 +236,9 @@ function AiModelSettings() {
       <div>
         <h3 className="font-medium">Model routing</h3>
         <p className="text-xs text-muted-foreground">
-          Gemini stays the primary chat provider; OpenAI is the fallback. Normal chat uses the
-          cost-efficient default model, and deep/complex requests may use the stronger model.
+          Gemini stays the primary chat provider; OpenAI is the fallback. Routing is normal chat →
+          default model, complex reasoning → stronger model, exceptionally hard tasks → maximum
+          model. Ordinary messages are never upgraded.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -246,6 +253,11 @@ function AiModelSettings() {
           "OpenAI stronger model",
           "openaiStrongModel",
           "Only used when a request genuinely needs more reasoning.",
+        )}
+        {field(
+          "OpenAI maximum model",
+          "openaiExtremeModel",
+          "Reserved for exceptionally difficult tasks only.",
         )}
       </div>
       <div>

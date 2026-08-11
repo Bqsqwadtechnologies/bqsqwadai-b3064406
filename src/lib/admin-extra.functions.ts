@@ -296,6 +296,7 @@ export const saveAiModelSettings = createServerFn({ method: "POST" })
         gatewayChatModel: z.string().trim().min(2).max(80),
         openaiDefaultModel: z.string().trim().min(2).max(80),
         openaiStrongModel: z.string().trim().min(2).max(80),
+        openaiExtremeModel: z.string().trim().min(2).max(80),
         metering: z.object({
           creditsPerInputToken: z.number().min(0).max(1),
           creditsPerOutputToken: z.number().min(0).max(1),
