@@ -27,6 +27,7 @@ import { Route as LifemattersRouteImport } from './routes/lifematters'
 import { Route as LearningRouteImport } from './routes/learning'
 import { Route as FrontierRouteImport } from './routes/frontier'
 import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as DeviceRouteImport } from './routes/device'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -141,6 +142,11 @@ const FrontierRoute = FrontierRouteImport.update({
 const FeaturesRoute = FeaturesRouteImport.update({
   id: '/features',
   path: '/features',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeviceRoute = DeviceRouteImport.update({
+  id: '/device',
+  path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -283,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
@@ -328,6 +335,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/learning': typeof LearningRoute
@@ -421,6 +430,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/credits'
     | '/dashboard'
+    | '/device'
     | '/features'
     | '/frontier'
     | '/learning'
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/credits'
     | '/dashboard'
+    | '/device'
     | '/features'
     | '/frontier'
     | '/learning'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/credits'
     | '/dashboard'
+    | '/device'
     | '/features'
     | '/frontier'
     | '/learning'
@@ -557,6 +569,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   CreditsRoute: typeof CreditsRoute
   DashboardRoute: typeof DashboardRoute
+  DeviceRoute: typeof DeviceRoute
   FeaturesRoute: typeof FeaturesRoute
   FrontierRoute: typeof FrontierRoute
   LearningRoute: typeof LearningRoute
@@ -716,6 +729,13 @@ declare module '@tanstack/react-router' {
       path: '/features'
       fullPath: '/features'
       preLoaderRoute: typeof FeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/device': {
+      id: '/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -909,6 +929,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   CreditsRoute: CreditsRoute,
   DashboardRoute: DashboardRoute,
+  DeviceRoute: DeviceRoute,
   FeaturesRoute: FeaturesRoute,
   FrontierRoute: FrontierRoute,
   LearningRoute: LearningRoute,
