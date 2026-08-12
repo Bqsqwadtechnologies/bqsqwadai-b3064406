@@ -74,7 +74,6 @@ export const quoteFeature = createServerFn({ method: "POST" })
     const user = await requireUser(data.idToken);
     const { getPricing, getBalance } = await import("./credits.server");
     const { featureCost } = await import("./pricing");
-    const { MAX_VIDEO_SECONDS } = await import("./video-models");
     const pricing = await getPricing();
     const balance = await getBalance(user.uid);
 
