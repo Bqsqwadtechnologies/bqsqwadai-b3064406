@@ -349,9 +349,10 @@ function CreditStore() {
         {/* Subscriptions */}
         <TabsContent value="subscription" className="mt-5 space-y-4">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-neon" /> Prices are in US dollars. Tapping
-            Subscribe opens Paystack&apos;s secure checkout — card details are entered there, never
-            in BQ Sqwad AI, and your plan only activates after Paystack confirms the payment.
+            <ShieldCheck className="size-3.5 text-neon" /> Prices are in Nigerian Naira (₦).
+            Tapping Subscribe opens Paystack&apos;s secure checkout — card details are entered
+            there, never in BQ Sqwad AI. Your plan activates only after Paystack confirms the
+            payment, then renews automatically until you cancel.
           </p>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(PERIOD_LABEL) as SubscriptionPeriod[]).map((p) => (
@@ -365,14 +366,13 @@ function CreditStore() {
               </Button>
             ))}
           </div>
-          <PromoField promo={promo} setPromo={setPromo} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {subs.map((s) => (
               <div
-                key={s.id}
-                className={`panel flex flex-col gap-2 p-5 ${s.featured ? "glow-logo border-neon/40" : ""}`}
+                key={s.planId}
+                className={`panel flex flex-col gap-2 p-5 ${s.popular ? "glow-logo border-neon/40" : ""}`}
               >
-                {s.featured && (
+                {s.popular && (
                   <span className="w-fit rounded-full bg-neon/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neon uppercase">
                     Most popular
                   </span>
@@ -383,24 +383,24 @@ function CreditStore() {
                   <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
                 </p>
                 <p className="text-lg font-semibold">
-                  {price(s.price)}
+                  {formatNaira(s.priceNaira)}
                   <span className="ml-1 text-xs font-normal text-muted-foreground">
-                    {PERIOD_SHORT[s.period]}
+                    {INTERVAL_SHORT[s.billingInterval]}
                   </span>
                 </p>
                 {s.description ? (
                   <p className="text-xs text-muted-foreground">{s.description}</p>
                 ) : null}
-                <p className="text-xs text-muted-foreground">{PERIOD_RENEWAL[s.period]}</p>
+                <p className="text-xs text-muted-foreground">{renewalSentence(s)}</p>
                 <Button
                   variant="hero"
                   size="sm"
                   className="mt-2 h-11"
-                  disabled={buying === s.id}
-                  onClick={() => void reviewBuy(s.id)}
+                  disabled={buying === s.planId}
+                  onClick={() => reviewBuy(s)}
                 >
-                  {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  Subscribe · {price(s.price)}
+                  {buying === s.planId ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                  Subscribe · {formatNaira(s.priceNaira)}
                 </Button>
               </div>
             ))}
