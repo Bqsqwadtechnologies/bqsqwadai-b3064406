@@ -7,12 +7,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCredits } from "@/lib/credits-context";
 import {
   checkStudioVideo,
-  getStudioQualityPricing,
   getStudioVideoModels,
   startStudioVideo,
-  startStudioVideoEdit,
 } from "@/lib/studio.functions";
-import { QUALITY_LABEL, timedCost, videoEditRate, type QualityLevel } from "@/lib/quality-pricing";
+import type { VideoQualityTier } from "@/lib/video-pricing";
 import { creditsToUsd, MAX_VIDEO_PROMPT_CHARS, type PublicVideoModel } from "@/lib/video-models";
 import {
   formatVideoDuration,
@@ -25,42 +23,18 @@ import {
   VIDEO_QUALITY_TIER_NOTE,
   VIDEO_MAX_GENERATION_SECONDS,
 } from "@/lib/video-pricing";
-import type { QualityPricing } from "@/lib/quality-pricing";
 import {
   AttachBar,
   errorMessage,
   idToken,
-  readVideoFile,
   type Attachment,
   type Generation,
 } from "@/components/studio/studio-shared";
 import { StudioConfirmDialog } from "@/components/studio/StudioConfirmDialog";
 import { AvatarVideoPanel } from "@/components/studio/AvatarVideoPanel";
+import { VideoEditPanel } from "@/components/studio/VideoEditPanel";
 
 type Mode = "generate" | "avatar" | "edit";
-type EditOperation =
-  | "replace-background-text"
-  | "replace-background-video"
-  | "generate-background"
-  | "remove-object"
-  | "enhance-scene"
-  | "auto-edit";
-
-const EDIT_OPS: Array<{
-  id: EditOperation;
-  label: string;
-  needsDetail?: boolean;
-  needsBgFile?: boolean;
-}> = [
-  { id: "replace-background-text", label: "Replace background (describe it)", needsDetail: true },
-  { id: "replace-background-video", label: "Replace background (upload one)", needsBgFile: true },
-  { id: "generate-background", label: "Generate a new background", needsDetail: true },
-  { id: "remove-object", label: "Remove an object", needsDetail: true },
-  { id: "enhance-scene", label: "Enhance scene" },
-  { id: "auto-edit", label: "Auto edit" },
-];
-
-const QUALITIES: QualityLevel[] = ["standard", "hd", "2k", "4k"];
 
 /** Durations BQ can actually render today — derived from the central config. */
 const DURATION_OPTIONS = videoDurationOptions(VIDEO_MAX_GENERATION_SECONDS);
@@ -94,9 +68,8 @@ function rememberedJob(): string | null {
 
 export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Generation) => void }) {
   const { total: creditTotal, refresh: refreshCredits, ensureCredits, openUpgrade } = useCredits();
-  const [pricing, setPricing] = useState<QualityPricing | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("generate");
-  const [quality, setQuality] = useState<QualityLevel>("hd");
+  const [quality, setQuality] = useState<VideoQualityTier>("hd");
 
   // Generate
   const [prompt, setPrompt] = useState("");
@@ -105,24 +78,12 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
   const [seconds, setSeconds] = useState(5);
   const [refImage, setRefImage] = useState<Attachment[]>([]);
 
-  // Edit
-  const [operation, setOperation] = useState<EditOperation>("enhance-scene");
-  const [detail, setDetail] = useState("");
-  const [videoFile, setVideoFile] = useState<Attachment[]>([]);
-  const [videoSeconds, setVideoSeconds] = useState(0);
-  const [frameDataUrl, setFrameDataUrl] = useState("");
-  const [bgFile, setBgFile] = useState<Attachment[]>([]);
-  const [reading, setReading] = useState(false);
-
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    void getStudioQualityPricing()
-      .then((p) => setPricing(p as QualityPricing))
-      .catch(() => {});
     void getStudioVideoModels()
       .then((res) => {
         const list = (res as { models: PublicVideoModel[] }).models ?? [];
@@ -139,50 +100,13 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     };
   }, []);
 
-  const editOp = EDIT_OPS.find((o) => o.id === operation)!;
 
   const model = models.find((m) => m.id === modelId) ?? models[0];
-  const effectiveSeconds = mode === "generate" ? seconds : videoSeconds || 0;
-  // Video generation price = selected quality rate × exact duration in seconds.
-  const rate = mode === "generate" ? videoQualityRate(quality) : videoEditRate(pricing, quality);
-  const cost =
-    mode === "generate"
-      ? videoGenerationCost(quality, Math.max(1, effectiveSeconds))
-      : timedCost(rate, Math.max(1, effectiveSeconds));
+  // Video generation price = selected quality rate x exact duration in seconds.
+  const rate = videoQualityRate(quality);
+  const cost = videoGenerationCost(quality, Math.max(1, seconds));
 
-  const handleVideoUpload = async (files: Attachment[]) => {
-    if (files.length === 0) {
-      setVideoFile([]);
-      setVideoSeconds(0);
-      setFrameDataUrl("");
-      return;
-    }
-    setReading(true);
-    try {
-      // Re-derive the underlying File from the data URL so we can read metadata.
-      const attachment = files[files.length - 1];
-      const res = await fetch(attachment.dataUrl);
-      const blob = await res.blob();
-      const file = new File([blob], attachment.name, { type: attachment.mimeType });
-      const { seconds: dur, frameDataUrl: frame } = await readVideoFile(file);
-      setVideoFile([attachment]);
-      setVideoSeconds(dur);
-      setFrameDataUrl(frame);
-    } catch (error) {
-      toast.error(errorMessage(error));
-      setVideoFile([]);
-    } finally {
-      setReading(false);
-    }
-  };
-
-  const canSubmit =
-    mode === "generate"
-      ? prompt.trim().length >= 3 && Boolean(model)
-      : videoFile.length > 0 &&
-        frameDataUrl &&
-        (!editOp.needsDetail || detail.trim().length > 0) &&
-        (!editOp.needsBgFile || bgFile.length > 0);
+  const canSubmit = prompt.trim().length >= 3 && Boolean(model);
 
   const finish = useCallback(
     async (
@@ -279,9 +203,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const submit = async () => {
     setBusy(true);
-    setStatus(mode === "generate" ? "Preparing your video…" : "Preparing your edit…");
+    setStatus("Preparing your video…");
     try {
-      if (mode === "generate") {
+      {
         setStatus("Uploading assets…");
         const { jobId, notice } = (await startStudioVideo({
           data: {
@@ -353,6 +277,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       </div>
 
       {mode === "avatar" && <AvatarVideoPanel onGenerated={onGenerated} />}
+
+      {mode === "edit" && <VideoEditPanel onGenerated={onGenerated} />}
 
       {mode === "generate" && (
         <>
@@ -429,90 +355,12 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         </>
       )}
 
-      {mode === "edit" && (
-        <>
-          <div className="space-y-2">
-            <Label>Video to edit</Label>
-            <AttachBar
-              accept="video/*"
-              hint="Upload the clip you want to edit (we'll read its duration and a reference frame)."
-              files={videoFile}
-              onChange={(next) => void handleVideoUpload(next)}
-              disabled={busy || reading}
-              max={1}
-            />
-            {reading && (
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Loader2 className="size-3 animate-spin" /> Reading video…
-              </p>
-            )}
-            {frameDataUrl && (
-              <div className="flex items-center gap-3">
-                <img
-                  src={frameDataUrl}
-                  alt="Reference frame"
-                  className="h-16 rounded border border-border/60"
-                />
-                <span className="text-xs text-muted-foreground">Duration: {videoSeconds}s</span>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Operation</Label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {EDIT_OPS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setOperation(item.id)}
-                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
-                    operation === item.id
-                      ? "border-neon/60 bg-neon/10"
-                      : "border-border/60 hover:border-neon/40"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {editOp.needsDetail && (
-            <div className="space-y-2">
-              <Label htmlFor="video-detail">Describe it</Label>
-              <Textarea
-                id="video-detail"
-                rows={3}
-                value={detail}
-                onChange={(e) => setDetail(e.target.value)}
-                placeholder="e.g. a busy city street at night"
-              />
-            </div>
-          )}
-
-          {editOp.needsBgFile && (
-            <div className="space-y-2">
-              <Label>Background reference</Label>
-              <AttachBar
-                accept="image/*,video/*"
-                hint="Upload an image or video showing the background style."
-                files={bgFile}
-                onChange={setBgFile}
-                disabled={busy}
-                max={1}
-              />
-            </div>
-          )}
-        </>
-      )}
-
-      {mode !== "avatar" && (
+      {mode === "generate" && (
         <>
           <div className="space-y-2">
             <Label>Quality</Label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(mode === "generate" ? VIDEO_QUALITY_TIER_IDS : QUALITIES).map((q) => (
+              {VIDEO_QUALITY_TIER_IDS.map((q) => (
                 <button
                   key={q}
                   type="button"
@@ -524,19 +372,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
                       : "border-border/60 hover:border-neon/40"
                   }`}
                 >
-                  <span className="block font-semibold">
-                    {mode === "generate" ? VIDEO_QUALITY_TIER_LABEL[q] : QUALITY_LABEL[q]}
+                  <span className="block font-semibold">{VIDEO_QUALITY_TIER_LABEL[q]}</span>
+                  <span className="block text-xs text-neon">{videoQualityRate(q)} credits/sec</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {VIDEO_QUALITY_TIER_NOTE[q]}
                   </span>
-                  {mode === "generate" && (
-                    <>
-                      <span className="block text-xs text-neon">
-                        {videoQualityRate(q)} credits/sec
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {VIDEO_QUALITY_TIER_NOTE[q]}
-                      </span>
-                    </>
-                  )}
                 </button>
               ))}
             </div>
@@ -548,17 +388,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             >
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Duration</span>
-                <span className="font-medium">
-                  {mode === "generate"
-                    ? formatVideoDuration(seconds)
-                    : `${Math.max(1, effectiveSeconds)} seconds`}
-                </span>
+                <span className="font-medium">{formatVideoDuration(seconds)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Quality</span>
-                <span className="font-medium">
-                  {mode === "generate" ? VIDEO_QUALITY_TIER_LABEL[quality] : QUALITY_LABEL[quality]}
-                </span>
+                <span className="font-medium">{VIDEO_QUALITY_TIER_LABEL[quality]}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Rate</span>
@@ -568,11 +402,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
                 <span className="text-muted-foreground">Total</span>
                 <span className="font-semibold text-neon">
                   {cost} credits
-                  {mode === "generate" && (
-                    <span className="ml-1 text-xs font-normal text-muted-foreground">
-                      ≈ ${creditsToUsd(cost).toFixed(2)}
-                    </span>
-                  )}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    ≈ ${creditsToUsd(cost).toFixed(2)}
+                  </span>
                 </span>
               </div>
               {creditTotal !== null && (
@@ -603,13 +435,13 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             when you come back, BQ Sqwad AI picks the job up again and saves it to your history.
           </p>
 
-          <Button disabled={busy || reading || !canSubmit} onClick={openConfirm}>
+          <Button disabled={busy || !canSubmit} onClick={openConfirm}>
             {busy ? (
               <Loader2 className="mr-2 size-4 animate-spin" />
             ) : (
               <Film className="mr-2 size-4" />
             )}
-            {mode === "generate" ? "Generate video" : "Edit video"}
+            Generate video
           </Button>
 
           {busy && status && (
@@ -624,17 +456,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       <StudioConfirmDialog
         open={confirmOpen}
         onOpenChange={(open) => !busy && setConfirmOpen(open)}
-        title={mode === "generate" ? "Generate video" : `${editOp.label}`}
-        quality={
-          mode === "generate"
-            ? `${VIDEO_QUALITY_TIER_LABEL[quality]} · ${rate} credits/sec`
-            : QUALITY_LABEL[quality]
-        }
-        duration={
-          mode === "generate"
-            ? formatVideoDuration(seconds)
-            : `${Math.max(1, effectiveSeconds)} seconds`
-        }
+        title="Generate video"
+        quality={`${VIDEO_QUALITY_TIER_LABEL[quality]} · ${rate} credits/sec`}
+        duration={formatVideoDuration(seconds)}
         cost={cost}
         balance={creditTotal}
         busy={busy}
