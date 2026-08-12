@@ -103,7 +103,11 @@ function SubscribePage() {
           });
           return;
         }
-        toast.error("That payment did not complete. No access was granted.");
+        if (result.status === "pending") {
+          toast.info("We are still confirming that payment. Your plan will unlock shortly.");
+        } else {
+          toast.error("That payment did not complete. No access was granted.");
+        }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not verify that payment.");
       } finally {
