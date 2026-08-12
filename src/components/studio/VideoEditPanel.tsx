@@ -287,6 +287,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
       setStageLabel("Complete");
       onGenerated(record);
       setBusy(false);
+      trackEvent("video_edit_completed", { seconds: Math.round(info.seconds) });
       await refreshCredits();
       toast.success(`Edited video ready (${formatClock(info.seconds)}) — preview and download it.`);
       if (info.notice) toast.info(info.notice);
@@ -404,6 +405,11 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
             : {}),
         },
       })) as { jobId: string };
+      trackEvent("video_edit_started", {
+        quality,
+        operation,
+        seconds: Math.round(source.seconds ?? 0),
+      });
       try {
         window.localStorage.setItem(ACTIVE_EDIT_KEY, jobId);
       } catch {
