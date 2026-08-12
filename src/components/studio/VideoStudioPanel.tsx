@@ -229,26 +229,6 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         rememberJob(jobId);
         setStatus(notice ?? "Queued — your video is in the render queue…");
         pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
-      } else {
-        const { jobId } = (await startStudioVideoEdit({
-          data: {
-            idToken: await idToken(),
-            operation,
-            detail,
-            quality,
-            seconds: Math.max(4, Math.min(60, videoSeconds || 8)),
-            frame: { name: "frame.jpg", mimeType: "image/jpeg", dataUrl: frameDataUrl },
-            backgroundFrame: bgFile[0]
-              ? { name: bgFile[0].name, mimeType: bgFile[0].mimeType, dataUrl: bgFile[0].dataUrl }
-              : undefined,
-          },
-        })) as { jobId: string };
-        await refreshCredits();
-        setConfirmOpen(false);
-        rememberJob(jobId);
-        setStatus("Queued — your edit is in the render queue…");
-        pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
-      }
     } catch (error) {
       setConfirmOpen(false);
       fail(error);
