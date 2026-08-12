@@ -193,6 +193,12 @@ export async function initializeTransaction(input: {
   metadata: Record<string, unknown>;
   /** Explicit channel chosen by the buyer in the UI. */
   channels?: string[];
+  /**
+   * Existing Paystack Plan Code (PLN_...). When present Paystack creates a
+   * real recurring subscription and takes the amount from the plan itself, so
+   * the charge can never disagree with the plan.
+   */
+  plan?: string;
 }): Promise<InitializeResult> {
   const configured = enabledChannels();
   // Never force a channel merely because it was selected in the UI. A channel
@@ -210,8 +216,40 @@ export async function initializeTransaction(input: {
       reference: input.reference,
       callback_url: input.callbackUrl,
       metadata: input.metadata,
+      ...(input.plan ? { plan: input.plan } : {}),
       ...(channels.length ? { channels } : {}),
     }),
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Recurring subscriptions                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type PaystackSubscription = {
+  subscription_code: string;
+  email_token?: string;
+  status?: string;
+  amount?: number;
+  next_payment_date?: string | null;
+  createdAt?: string;
+  plan?: { plan_code?: string; interval?: string; name?: string };
+  customer?: { email?: string; customer_code?: string };
+  authorization?: { authorization_code?: string };
+};
+
+export async function fetchSubscription(code: string): Promise<PaystackSubscription> {
+  return call<PaystackSubscription>(`/subscription/${encodeURIComponent(code)}`);
+}
+
+/**
+ * Stops future charges on a subscription. Paystack requires the email token
+ * that was issued when the subscription was created.
+ */
+export async function disableSubscription(code: string, emailToken: string): Promise<void> {
+  await call<unknown>("/subscription/disable", {
+    method: "POST",
+    body: JSON.stringify({ code, token: emailToken }),
   });
 }
 
