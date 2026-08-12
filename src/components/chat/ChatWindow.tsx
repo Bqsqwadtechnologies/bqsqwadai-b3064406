@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
+import { trackEvent } from "@/lib/analytics";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   Camera,
