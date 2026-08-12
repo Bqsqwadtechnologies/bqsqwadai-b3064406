@@ -793,6 +793,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
           stopRef.current();
           return;
         }
+        trackEvent(withCamera ? "camera_started" : "voice_started", {
+          surface: withCamera ? "live_camera" : "live_voice",
+        });
         void refreshCredits();
       } catch (error) {
         const name = error instanceof DOMException ? error.name : "";
@@ -812,6 +815,9 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
 
   const end = useCallback(async () => {
     if (withCamera) await flushBilling(true);
+    trackEvent(withCamera ? "camera_stopped" : "voice_completed", {
+      surface: withCamera ? "live_camera" : "live_voice",
+    });
     sessionRef.current = null;
     voice.clearConversation();
     setShowChrome(true);
