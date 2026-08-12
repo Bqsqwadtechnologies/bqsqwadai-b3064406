@@ -205,30 +205,29 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
     setBusy(true);
     setStatus("Preparing your video…");
     try {
-      {
-        setStatus("Uploading assets…");
-        const { jobId, notice } = (await startStudioVideo({
-          data: {
-            idToken: await idToken(),
-            prompt,
-            quality,
-            seconds,
-            modelId: model?.id,
-            // Normal AI video: never route through the presenter/avatar engine.
-            presenter: false,
-            requestId: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-            attachments: refImage.map(({ name, mimeType, dataUrl }) => ({
-              name,
-              mimeType,
-              dataUrl,
-            })),
-          },
-        })) as { jobId: string; notice?: string | null };
-        await refreshCredits();
-        setConfirmOpen(false);
-        rememberJob(jobId);
-        setStatus(notice ?? "Queued — your video is in the render queue…");
-        pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
+      setStatus("Uploading assets…");
+      const { jobId, notice } = (await startStudioVideo({
+        data: {
+          idToken: await idToken(),
+          prompt,
+          quality,
+          seconds,
+          modelId: model?.id,
+          // Normal AI video: never route through the presenter/avatar engine.
+          presenter: false,
+          requestId: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+          attachments: refImage.map(({ name, mimeType, dataUrl }) => ({
+            name,
+            mimeType,
+            dataUrl,
+          })),
+        },
+      })) as { jobId: string; notice?: string | null };
+      await refreshCredits();
+      setConfirmOpen(false);
+      rememberJob(jobId);
+      setStatus(notice ?? "Queued — your video is in the render queue…");
+      pollTimer.current = setTimeout(() => void pollVideo(jobId, 1), 4000);
     } catch (error) {
       setConfirmOpen(false);
       fail(error);
