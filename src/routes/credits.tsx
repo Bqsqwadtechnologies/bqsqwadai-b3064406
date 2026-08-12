@@ -30,22 +30,25 @@ import { getCreditState } from "@/lib/credits.functions";
 import { useCredits } from "@/lib/credits-context";
 import {
   confirmPaystackPayment,
-  getCreditPaymentPreview,
   getPaymentStatus,
-  startPaystackCheckout,
 } from "@/lib/payments.functions";
+import { confirmSubscription, startSubscription } from "@/lib/subscriptions.functions";
+import {
+  INTERVAL_SHORT,
+  creditPlansFor,
+  formatNaira,
+  renewalSentence,
+  type BqPlan,
+} from "@/lib/paystack-plans";
 import {
   PaymentNoticeDialog,
   type PaymentPreview,
 } from "@/components/premium/PaymentNoticeDialog";
 import {
   PERIOD_LABEL,
-  PERIOD_RENEWAL,
-  PERIOD_SHORT,
   VIDEO_LENGTHS,
   VIDEO_TIERS,
   videoCost,
-  formatPrice,
   formatCredits,
   type SubscriptionPeriod,
   type VideoTier,
