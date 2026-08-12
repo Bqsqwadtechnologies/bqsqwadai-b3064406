@@ -109,9 +109,7 @@ export const adminSyncPlanCatalog = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
-    const { resolveAdmin } = await import("./admin-access.server");
-    const resolved = await resolveAdmin(user.uid, user.email ?? "");
-    if (!resolved) throw new Error("Administrator access required.");
+    if (!user.isAdmin) throw new Error("Forbidden: administrator access required");
     const { syncPlanCatalog } = await import("./subscriptions.server");
     return syncPlanCatalog();
   });
