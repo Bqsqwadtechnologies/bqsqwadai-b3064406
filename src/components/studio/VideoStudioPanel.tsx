@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCredits } from "@/lib/credits-context";
+import { trackEvent } from "@/lib/analytics";
 import { checkStudioVideo, getStudioVideoModels, startStudioVideo } from "@/lib/studio.functions";
 import type { VideoQualityTier } from "@/lib/video-pricing";
 import { creditsToUsd, MAX_VIDEO_PROMPT_CHARS, type PublicVideoModel } from "@/lib/video-models";
@@ -112,6 +113,10 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       onGenerated(record);
       setBusy(false);
       setStatus("");
+      trackEvent("video_generation_completed", {
+        seconds: info?.seconds ? Math.round(info.seconds) : undefined,
+        has_audio: info?.hasAudio,
+      });
       await refreshCredits();
       const detail = [
         info?.seconds ? `${Math.round(info.seconds)}s` : null,
