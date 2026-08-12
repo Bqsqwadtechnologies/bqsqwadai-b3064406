@@ -74,20 +74,25 @@ export const quoteFeature = createServerFn({ method: "POST" })
     const user = await requireUser(data.idToken);
     const { getPricing, getBalance } = await import("./credits.server");
     const { featureCost } = await import("./pricing");
-    const { MAX_VIDEO_SECONDS } = await import("./video-models");
     const pricing = await getPricing();
     const balance = await getBalance(user.uid);
 
     if (data.featureId === "video") {
-      // Video generation is priced ONLY by the central video-model registry.
-      const { getActiveVideoModel } = await import("./video-catalog.server");
-      const { videoCreditCost, scrubProviderNames } = await import("./video-models");
-      const model = await getActiveVideoModel(null);
-      const seconds = Math.min(data.videoSeconds ?? model.durations[0] ?? 5, MAX_VIDEO_SECONDS);
-      const cost = videoCreditCost(model, seconds) * data.quantity;
+      // Video generation is priced ONLY by the central video pricing config:
+      // quality rate × exact duration in seconds.
+      const {
+        videoGenerationCost,
+        videoQualityRate,
+        formatVideoDuration,
+        VIDEO_QUALITY_TIER_LABEL,
+        VIDEO_MAX_GENERATION_SECONDS,
+      } = await import("./video-pricing");
+      const seconds = Math.min(data.videoSeconds ?? 5, VIDEO_MAX_GENERATION_SECONDS);
+      const quality = "hd" as const;
+      const cost = videoGenerationCost(quality, seconds) * data.quantity;
       return {
         featureId: "video",
-        label: `AI Video Generation (${scrubProviderNames(model.displayName)}, ${seconds}s)`,
+        label: `AI Video Generation (${VIDEO_QUALITY_TIER_LABEL[quality]}, ${formatVideoDuration(seconds)} × ${videoQualityRate(quality)} credits/sec)`,
         cost,
         enabled: true,
         balance,

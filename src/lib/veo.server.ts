@@ -124,7 +124,10 @@ export function planSegmentLengths(totalSeconds: number): number[] {
         if (count === 0 || count > 12) continue;
         const sum = eights * 8 + sixes * 6 + fours * 4;
         if (sum > target + 4) continue;
-        const score = Math.abs(sum - target) * 100 + count;
+        // Prefer plans that meet or exceed the requested length: the user's
+        // selected duration is never quietly shortened when a longer, equally
+        // close combination exists.
+        const score = Math.abs(sum - target) * 100 + (sum < target ? 50 : 0) + count;
         if (score < bestScore) {
           bestScore = score;
           best = [

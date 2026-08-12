@@ -530,17 +530,30 @@ export async function runVideoGenerate(input: {
     }
   }
 
-  const { getActiveVideoModel, assertApprovedDuration } =
-    await import("@/lib/video-catalog.server");
-  const { videoCreditCost } = await import("@/lib/video-models");
+  const { getActiveVideoModel } = await import("@/lib/video-catalog.server");
+  const {
+    assertSelectableVideoDuration,
+    normaliseVideoQualityTier,
+    videoGenerationCost,
+    videoQualityRate,
+    VIDEO_QUALITY_TIER_LABEL,
+    formatVideoDuration,
+  } = await import("@/lib/video-pricing");
   const model = await getActiveVideoModel(input.modelId ?? null);
-  const seconds = assertApprovedDuration(model, input.seconds);
 
-  // Server-side price: registry rate × duration. The client's numbers are never trusted.
-  const credits = videoCreditCost(model, seconds);
+  // Authoritative pricing: the quality tier sets the rate and the exact
+  // selected duration sets the length. Numbers sent by the browser are never
+  // trusted — the charge is always recalculated here.
+  const quality = normaliseVideoQualityTier(input.quality);
+  const seconds = assertSelectableVideoDuration(input.seconds);
+  const rate = videoQualityRate(quality);
+  const credits = videoGenerationCost(quality, seconds);
+
   const balance = await getBalance(uid);
   if (balance.total < credits) {
-    throw new Error(`You need ${credits} credits for this video. Top up to continue.`);
+    throw new Error(
+      `Insufficient credits — this generation requires ${credits} credits, but you have ${balance.total} credits.`,
+    );
   }
 
   const jobId = newId();
@@ -563,9 +576,10 @@ export async function runVideoGenerate(input: {
   // so a render can never happen without a matching charge (or vice versa).
   await spendCredits({
     uid,
-    feature: `video-gen-${input.quality}`,
+    feature: `video-gen-${quality}`,
     credits,
-    note: `Video generation (${model.displayName}, ${seconds}s) — job ${jobId}`,
+    note: `Video generation (${VIDEO_QUALITY_TIER_LABEL[quality]}, ${formatVideoDuration(seconds)} × ${rate} credits/second) — job ${jobId}`,
+    metadata: { jobId, quality, seconds, rate, credits },
   });
 
   let segments;
@@ -577,7 +591,7 @@ export async function runVideoGenerate(input: {
       reference,
       references: scenes,
       uid,
-      quality: input.quality,
+      quality,
       ...(input.presenter === undefined || input.presenter === null
         ? {}
         : { presenter: input.presenter }),
@@ -587,7 +601,7 @@ export async function runVideoGenerate(input: {
     await refundCredits({
       uid,
       credits,
-      feature: `video-gen-${input.quality}`,
+      feature: `video-gen-${quality}`,
       reference: jobId,
       note: "Video generation could not start",
     }).catch(() => {});
@@ -600,13 +614,13 @@ export async function runVideoGenerate(input: {
   const plannedSeconds = segments.reduce((total, segment) => total + segment.seconds, 0);
   let charged = credits;
   if (plannedSeconds > 0 && plannedSeconds < seconds) {
-    const adjusted = Math.min(credits, videoCreditCost(model, plannedSeconds));
+    const adjusted = Math.min(credits, videoGenerationCost(quality, plannedSeconds));
     const difference = Math.round((credits - adjusted) * 100) / 100;
     if (difference > 0) {
       await refundCredits({
         uid,
         credits: difference,
-        feature: `video-gen-${input.quality}`,
+        feature: `video-gen-${quality}`,
         reference: jobId,
         note: `Duration adjustment: rendered ${plannedSeconds}s of ${seconds}s`,
       }).catch(() => {});
@@ -618,7 +632,7 @@ export async function runVideoGenerate(input: {
     id: jobId,
     operation: segments[0]!.operation,
     title: input.prompt.slice(0, 120),
-    quality: input.quality,
+    quality,
     credits: charged,
     seconds: plannedSeconds || seconds,
     kind: "generate",
@@ -626,6 +640,8 @@ export async function runVideoGenerate(input: {
     promptFull: input.prompt,
     promptProcessed: compiled.processed,
     wantsAudio: audioRequested,
+    requestedSeconds: seconds,
+    creditRate: rate,
   });
   return { jobId, credits: charged, notice: compiled.notice };
 }
@@ -800,8 +816,10 @@ export async function runVideoJobCheck(input: { idToken: string; jobId: string }
     sizeBytes: finalBytes.length,
     credits: job.credits,
     option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${actualSeconds}s${
-      hasAudio ? " · with audio" : " · silent"
-    }${segments.length > 1 ? ` · ${segments.length} shots joined` : ""}`,
+      job.creditRate ? ` · ${job.creditRate} credits/sec · ${job.credits} credits` : ""
+    }${hasAudio ? " · with audio" : " · silent"}${
+      segments.length > 1 ? ` · ${segments.length} shots joined` : ""
+    }`,
   });
   await settleVideoJob(uid, job.id, record);
   const notice =

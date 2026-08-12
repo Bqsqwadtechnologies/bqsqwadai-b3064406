@@ -13,12 +13,18 @@ import {
   startStudioVideoEdit,
 } from "@/lib/studio.functions";
 import { QUALITY_LABEL, timedCost, videoEditRate, type QualityLevel } from "@/lib/quality-pricing";
+import { creditsToUsd, MAX_VIDEO_PROMPT_CHARS, type PublicVideoModel } from "@/lib/video-models";
 import {
-  creditsToUsd,
-  MAX_VIDEO_PROMPT_CHARS,
-  perSecondCredits,
-  type PublicVideoModel,
-} from "@/lib/video-models";
+  formatVideoDuration,
+  shortVideoDuration,
+  videoDurationOptions,
+  videoGenerationCost,
+  videoQualityRate,
+  VIDEO_QUALITY_TIER_IDS,
+  VIDEO_QUALITY_TIER_LABEL,
+  VIDEO_QUALITY_TIER_NOTE,
+  VIDEO_MAX_GENERATION_SECONDS,
+} from "@/lib/video-pricing";
 import type { QualityPricing } from "@/lib/quality-pricing";
 import {
   AttachBar,
@@ -55,6 +61,9 @@ const EDIT_OPS: Array<{
 ];
 
 const QUALITIES: QualityLevel[] = ["standard", "hd", "2k", "4k"];
+
+/** Durations BQ can actually render today — derived from the central config. */
+const DURATION_OPTIONS = videoDurationOptions(VIDEO_MAX_GENERATION_SECONDS);
 
 /** Active render jobs survive reloads and app switches. */
 const ACTIVE_JOB_KEY = "bq.studio.videoJob";
@@ -118,11 +127,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       .then((res) => {
         const list = (res as { models: PublicVideoModel[] }).models ?? [];
         setModels(list);
+        // Duration and price come from the central video pricing config, never
+        // from the model registry, so the UI can never advertise a length or a
+        // price the server would not honour.
         const first = list[0];
-        if (first) {
-          setModelId(first.id);
-          setSeconds(first.durations[0] ?? 5);
-        }
+        if (first) setModelId(first.id);
       })
       .catch(() => {});
     return () => {
@@ -134,14 +143,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const model = models.find((m) => m.id === modelId) ?? models[0];
   const effectiveSeconds = mode === "generate" ? seconds : videoSeconds || 0;
-  const rate =
-    mode === "generate" ? (model?.creditPerSecond ?? 0) : videoEditRate(pricing, quality);
-  // Video generation is priced by the central model registry: rate × duration.
+  // Video generation price = selected quality rate × exact duration in seconds.
+  const rate = mode === "generate" ? videoQualityRate(quality) : videoEditRate(pricing, quality);
   const cost =
     mode === "generate"
-      ? model
-        ? perSecondCredits(model.creditPerSecond, Math.max(1, effectiveSeconds))
-        : 0
+      ? videoGenerationCost(quality, Math.max(1, effectiveSeconds))
       : timedCost(rate, Math.max(1, effectiveSeconds));
 
   const handleVideoUpload = async (files: Attachment[]) => {
@@ -392,16 +398,14 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
               {refImage.map((file, i) => `${i + 1}. ${file.name}`).join(" · ")}
             </p>
           )}
-          {model && (
-            <p className="text-xs text-muted-foreground">
-              <span className="text-foreground">AI Video Generator</span> — powered by the BQ AI
-              Agent · {model.creditPerSecond} credits per second
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            <span className="text-foreground">AI Video Generator</span> — powered by the BQ AI Agent
+            · {rate} credits per second at {VIDEO_QUALITY_TIER_LABEL[quality]}
+          </p>
           <div className="space-y-2">
             <Label>Length</Label>
             <div className="flex flex-wrap gap-2">
-              {(model?.durations ?? [5, 10]).map((value) => (
+              {DURATION_OPTIONS.map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -412,12 +416,14 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
                       : "border-border/60 hover:border-neon/40"
                   }`}
                 >
-                  {value}s
+                  {shortVideoDuration(value)}
                 </button>
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Longer videos are rendered as continuation shots and saved together in your library.
+              Your exact selection is used — {formatVideoDuration(seconds)}. The longest length we
+              can render right now is {formatVideoDuration(VIDEO_MAX_GENERATION_SECONDS)}. Longer
+              videos are rendered as continuation shots and joined into one file.
             </p>
           </div>
         </>
@@ -505,34 +511,91 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         <>
           <div className="space-y-2">
             <Label>Quality</Label>
-            <div className="flex flex-wrap gap-2">
-              {QUALITIES.map((q) => (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(mode === "generate" ? VIDEO_QUALITY_TIER_IDS : QUALITIES).map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => setQuality(q)}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
+                  aria-pressed={quality === q}
+                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
                     quality === q
-                      ? "border-neon/60 bg-neon/10"
+                      ? "border-neon/70 bg-neon/10 ring-1 ring-neon/50"
                       : "border-border/60 hover:border-neon/40"
                   }`}
                 >
-                  {QUALITY_LABEL[q]}
+                  <span className="block font-semibold">
+                    {mode === "generate" ? VIDEO_QUALITY_TIER_LABEL[q] : QUALITY_LABEL[q]}
+                  </span>
+                  {mode === "generate" && (
+                    <>
+                      <span className="block text-xs text-neon">
+                        {videoQualityRate(q)} credits/sec
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {VIDEO_QUALITY_TIER_NOTE[q]}
+                      </span>
+                    </>
+                  )}
                 </button>
               ))}
             </div>
-            <p className="text-sm">
-              Cost: <span className="font-semibold text-neon">{cost} credits</span>{" "}
-              <span className="text-xs text-muted-foreground">
-                ({Math.max(1, effectiveSeconds)}s × {rate} credits/second
-                {mode === "generate" ? ` · ≈ $${creditsToUsd(cost).toFixed(2)}` : ""})
-              </span>
-            </p>
-            {creditTotal !== null && (
-              <p className="text-xs text-muted-foreground">
-                Your balance: <span className="text-foreground">{creditTotal} credits</span>
-              </p>
-            )}
+
+            {/* Live cost preview — updates instantly on any change. */}
+            <div
+              className="space-y-1 rounded-lg border border-neon/30 bg-neon/5 p-3 text-sm"
+              aria-live="polite"
+            >
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Duration</span>
+                <span className="font-medium">
+                  {mode === "generate"
+                    ? formatVideoDuration(seconds)
+                    : `${Math.max(1, effectiveSeconds)} seconds`}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Quality</span>
+                <span className="font-medium">
+                  {mode === "generate" ? VIDEO_QUALITY_TIER_LABEL[quality] : QUALITY_LABEL[quality]}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Rate</span>
+                <span className="font-medium">{rate} credits/sec</span>
+              </div>
+              <div className="flex justify-between border-t border-border/50 pt-1">
+                <span className="text-muted-foreground">Total</span>
+                <span className="font-semibold text-neon">
+                  {cost} credits
+                  {mode === "generate" && (
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">
+                      ≈ ${creditsToUsd(cost).toFixed(2)}
+                    </span>
+                  )}
+                </span>
+              </div>
+              {creditTotal !== null && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {creditTotal < cost ? "Your balance" : "Remaining after generation"}
+                  </span>
+                  <span
+                    className={creditTotal < cost ? "font-medium text-destructive" : "font-medium"}
+                  >
+                    {creditTotal < cost
+                      ? `${creditTotal} credits`
+                      : `${Math.round((creditTotal - cost) * 100) / 100} credits`}
+                  </span>
+                </div>
+              )}
+              {creditTotal !== null && creditTotal < cost && (
+                <p className="text-xs text-destructive">
+                  Insufficient credits — this generation requires {cost} credits, but you have{" "}
+                  {creditTotal} credits.
+                </p>
+              )}
+            </div>
           </div>
 
           <p className="text-xs text-muted-foreground">
@@ -562,15 +625,25 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         open={confirmOpen}
         onOpenChange={(open) => !busy && setConfirmOpen(open)}
         title={mode === "generate" ? "Generate video" : `${editOp.label}`}
-        quality={QUALITY_LABEL[quality]}
-        duration={`${Math.max(1, effectiveSeconds)}s`}
+        quality={
+          mode === "generate"
+            ? `${VIDEO_QUALITY_TIER_LABEL[quality]} · ${rate} credits/sec`
+            : QUALITY_LABEL[quality]
+        }
+        duration={
+          mode === "generate"
+            ? formatVideoDuration(seconds)
+            : `${Math.max(1, effectiveSeconds)} seconds`
+        }
         cost={cost}
         balance={creditTotal}
         busy={busy}
         onConfirm={() => {
           if (creditTotal !== null && creditTotal < cost) {
             setConfirmOpen(false);
-            openUpgrade(`You need ${cost} credits for this video.`);
+            openUpgrade(
+              `Insufficient credits — this generation requires ${cost} credits, but you have ${creditTotal} credits.`,
+            );
             return;
           }
           void submit();
