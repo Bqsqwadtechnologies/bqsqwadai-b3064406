@@ -1110,6 +1110,10 @@ export type VideoJob = {
   createdAt?: string;
   /** True when the user's prompt asked for speech, music or sound effects. */
   wantsAudio?: boolean;
+  /** Exact duration the user selected, in seconds (audit trail). */
+  requestedSeconds?: number;
+  /** Credits per second charged for this job's quality tier (audit trail). */
+  creditRate?: number;
   /** True once credits have been finally settled or refunded for this job. */
   settled?: boolean;
   /** Finished library record, stored so a re-poll never re-uploads or re-bills. */
