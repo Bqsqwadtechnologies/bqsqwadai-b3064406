@@ -13,12 +13,18 @@ import {
   startStudioVideoEdit,
 } from "@/lib/studio.functions";
 import { QUALITY_LABEL, timedCost, videoEditRate, type QualityLevel } from "@/lib/quality-pricing";
+import { creditsToUsd, MAX_VIDEO_PROMPT_CHARS, type PublicVideoModel } from "@/lib/video-models";
 import {
-  creditsToUsd,
-  MAX_VIDEO_PROMPT_CHARS,
-  perSecondCredits,
-  type PublicVideoModel,
-} from "@/lib/video-models";
+  formatVideoDuration,
+  shortVideoDuration,
+  videoDurationOptions,
+  videoGenerationCost,
+  videoQualityRate,
+  VIDEO_QUALITY_TIER_IDS,
+  VIDEO_QUALITY_TIER_LABEL,
+  VIDEO_QUALITY_TIER_NOTE,
+  VIDEO_MAX_GENERATION_SECONDS,
+} from "@/lib/video-pricing";
 import type { QualityPricing } from "@/lib/quality-pricing";
 import {
   AttachBar,
@@ -55,6 +61,9 @@ const EDIT_OPS: Array<{
 ];
 
 const QUALITIES: QualityLevel[] = ["standard", "hd", "2k", "4k"];
+
+/** Durations BQ can actually render today — derived from the central config. */
+const DURATION_OPTIONS = videoDurationOptions(VIDEO_MAX_GENERATION_SECONDS);
 
 /** Active render jobs survive reloads and app switches. */
 const ACTIVE_JOB_KEY = "bq.studio.videoJob";
