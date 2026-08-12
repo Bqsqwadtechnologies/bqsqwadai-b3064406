@@ -108,6 +108,33 @@ export const getPaymentPreview = createServerFn({ method: "POST" })
     const reuse = Boolean(saved?.reusable && saved.authorizationCode);
     const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
 
+    // A real (non-trial) subscription is charged from the mapped Paystack plan,
+    // in Naira, so the preview shows exactly what the provider will take.
+    const { planForModule, formatNaira } = await import("./paystack-plans");
+    const mapped = trial ? null : planForModule(data.module, data.planId, data.cycle);
+    if (mapped) {
+      const allow = paystack.enabledChannels();
+      const cardOn = allow.length === 0 || allow.includes("card");
+      return {
+        planName: mapped.name,
+        module: data.module,
+        cycle: data.cycle,
+        trial: false,
+        noChargeNow: false,
+        chargeAmount: mapped.priceNaira,
+        planAmount: mapped.priceNaira,
+        currency: "NGN",
+        listedAmount: mapped.priceNaira,
+        listedCurrency: "NGN",
+        converted: false,
+        cards: cardOn ? ["Verve", "Visa", "Mastercard"] : [],
+        otherMethods: allow.filter((c) => c !== "card"),
+        paymentsReady: paystack.paystackConfigured(),
+        recurring: true as boolean,
+        priceLabel: formatNaira(mapped.priceNaira),
+      };
+    }
+
     const preferred = currencyForCountry(country);
     const settlement = paystack.settlementAmount(chargeAmount, plan.currency, preferred);
     const planSettled = paystack.settlementAmount(amount, plan.currency, preferred);
