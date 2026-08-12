@@ -223,6 +223,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           })),
         },
       })) as { jobId: string; notice?: string | null };
+      trackEvent("video_generation_started", { quality, seconds, credits: cost });
       await refreshCredits();
       setConfirmOpen(false);
       rememberJob(jobId);
