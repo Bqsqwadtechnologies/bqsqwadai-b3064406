@@ -16,6 +16,7 @@ import { AuthProvider } from "../lib/auth-context";
 import { CreditsProvider } from "../lib/credits-context";
 import { Toaster } from "../components/ui/sonner";
 import { InstallAppPrompt } from "../components/InstallAppPrompt";
+import { AndroidShell } from "../components/native/AndroidShell";
 
 function NotFoundComponent() {
   return (
@@ -252,6 +253,7 @@ function RootComponent() {
           <Outlet />
           <Toaster />
           <InstallAppPrompt />
+          <AndroidShell />
         </CreditsProvider>
       </AuthProvider>
     </QueryClientProvider>
