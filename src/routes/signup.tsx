@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   createUserWithEmailAndPassword,
-*** placeholder
   sendEmailVerification,
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
 import { Loader2 } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
