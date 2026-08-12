@@ -217,7 +217,7 @@ function AnimationPage() {
     <Layout>
       <PageHeader
         title="Animation"
-        subtitle="The BQ Sqwad AI animation production studio — characters, stories, scenes, voices and cartoon rendering."
+        description="The BQ Sqwad AI animation production studio — characters, stories, scenes, voices and cartoon rendering."
       />
 
       <Section>
@@ -263,7 +263,7 @@ function AnimationPage() {
         </div>
       </Section>
 
-      <Section title="My Animation Studio" subtitle="Your projects are private to your account.">
+      <Section title="My Animation Studio" description="Your projects are private to your account.">
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> Loading your studio…
@@ -490,7 +490,7 @@ function AnimationPage() {
         </Section>
       ) : null}
 
-      <Section title="Pricing" subtitle="Animation uses your existing BQ Sqwad AI credit balance.">
+      <Section title="Pricing" description="Animation uses your existing BQ Sqwad AI credit balance.">
         <ul className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
           {[5, 10, 15, 30, 60].map((seconds) => (
             <li key={seconds}>
