@@ -398,16 +398,14 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
               {refImage.map((file, i) => `${i + 1}. ${file.name}`).join(" · ")}
             </p>
           )}
-          {model && (
-            <p className="text-xs text-muted-foreground">
-              <span className="text-foreground">AI Video Generator</span> — powered by the BQ AI
-              Agent · {model.creditPerSecond} credits per second
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            <span className="text-foreground">AI Video Generator</span> — powered by the BQ AI Agent
+            · {rate} credits per second at {VIDEO_QUALITY_TIER_LABEL[quality]}
+          </p>
           <div className="space-y-2">
             <Label>Length</Label>
             <div className="flex flex-wrap gap-2">
-              {(model?.durations ?? [5, 10]).map((value) => (
+              {DURATION_OPTIONS.map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -418,12 +416,14 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
                       : "border-border/60 hover:border-neon/40"
                   }`}
                 >
-                  {value}s
+                  {shortVideoDuration(value)}
                 </button>
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Longer videos are rendered as continuation shots and saved together in your library.
+              Your exact selection is used — {formatVideoDuration(seconds)}. The longest length we
+              can render right now is {formatVideoDuration(VIDEO_MAX_GENERATION_SECONDS)}. Longer
+              videos are rendered as continuation shots and joined into one file.
             </p>
           </div>
         </>
