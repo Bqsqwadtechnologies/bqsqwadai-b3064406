@@ -99,3 +99,19 @@ export const cancelRecurringSubscription = createServerFn({ method: "POST" })
     const { cancelSubscription } = await import("./subscriptions.server");
     return cancelSubscription(user.uid, data.planId);
   });
+
+/**
+ * Admin: mirrors the code plan catalogue into Firestore `plans` for reporting.
+ * The code file stays the source of truth for every price and plan code.
+ */
+export const adminSyncPlanCatalog = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
+  .handler(async ({ data }) => {
+    const admin = await import("./firebase-admin.server");
+    const user = await admin.verifyIdToken(data.idToken);
+    const { resolveAdmin } = await import("./admin-access.server");
+    const resolved = await resolveAdmin(user.uid, user.email ?? "");
+    if (!resolved) throw new Error("Administrator access required.");
+    const { syncPlanCatalog } = await import("./subscriptions.server");
+    return syncPlanCatalog();
+  });
