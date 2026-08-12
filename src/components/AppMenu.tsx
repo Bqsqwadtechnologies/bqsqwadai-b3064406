@@ -136,6 +136,9 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
           <DropdownMenuItem asChild>
             <Link to="/studio">AI Studio</Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/animation">Animation</Link>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuLabel>BQ Sqwad AI</DropdownMenuLabel>
           {user && (

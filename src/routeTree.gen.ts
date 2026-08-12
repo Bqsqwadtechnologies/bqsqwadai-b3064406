@@ -48,6 +48,7 @@ import { Route as ApiVoiceTurnRouteImport } from './routes/api/voice-turn'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as AnimationOfficialRouteImport } from './routes/animation.official'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
@@ -253,6 +254,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnimationOfficialRoute = AnimationOfficialRouteImport.update({
+  id: '/animation/official',
+  path: '/animation/official',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
   id: '/api/public/widget',
   path: '/api/public/widget',
@@ -334,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -384,6 +391,7 @@ export interface FileRoutesByTo {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -435,6 +443,7 @@ export interface FileRoutesById {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -487,6 +496,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
     | '/api/tts'
@@ -537,6 +547,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
     | '/api/tts'
@@ -587,6 +598,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
     | '/api/tts'
@@ -638,6 +650,7 @@ export interface RootRouteChildren {
   TranslatorRoute: typeof TranslatorRoute
   TruthguardRoute: typeof TruthguardRoute
   VoiceRoute: typeof VoiceRoute
+  AnimationOfficialRoute: typeof AnimationOfficialRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
@@ -931,6 +944,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/animation/official': {
+      id: '/animation/official'
+      path: '/animation/official'
+      fullPath: '/animation/official'
+      preLoaderRoute: typeof AnimationOfficialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/widget': {
       id: '/api/public/widget'
       path: '/api/public/widget'
@@ -1030,6 +1050,7 @@ const rootRouteChildren: RootRouteChildren = {
   TranslatorRoute: TranslatorRoute,
   TruthguardRoute: TruthguardRoute,
   VoiceRoute: VoiceRoute,
+  AnimationOfficialRoute: AnimationOfficialRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
