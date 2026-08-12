@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- BQ Sqwad AI brand: the logo always sits on a dark background. -->
+    <color name="ic_launcher_background">#000000</color>
 </resources>

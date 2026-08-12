@@ -1,5 +1,19 @@
 apply plugin: 'com.android.application'
 
+// Release signing credentials are read from android/keystore.properties (git-ignored)
+// or from environment variables on a CI machine. No keystore, alias or password is
+// ever committed to source control, and none of these values reach the web bundle.
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def signingStoreFile = keystoreProps['storeFile'] ?: System.getenv('BQ_ANDROID_KEYSTORE')
+def signingStorePassword = keystoreProps['storePassword'] ?: System.getenv('BQ_ANDROID_KEYSTORE_PASSWORD')
+def signingKeyAlias = keystoreProps['keyAlias'] ?: System.getenv('BQ_ANDROID_KEY_ALIAS')
+def signingKeyPassword = keystoreProps['keyPassword'] ?: System.getenv('BQ_ANDROID_KEY_PASSWORD')
+def hasReleaseSigning = signingStoreFile && signingStorePassword && signingKeyAlias && signingKeyPassword
+
 android {
     namespace = "com.bqsqwad.ai"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +21,10 @@ android {
         applicationId "com.bqsqwad.ai"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Play Store versioning. Increment versionCode on EVERY upload; a code that
+        // has already been published can never be reused.
+        versionCode rootProject.ext.appVersionCode
+        versionName rootProject.ext.appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +32,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile file(signingStoreFile)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
