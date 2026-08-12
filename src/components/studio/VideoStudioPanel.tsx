@@ -143,14 +143,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const model = models.find((m) => m.id === modelId) ?? models[0];
   const effectiveSeconds = mode === "generate" ? seconds : videoSeconds || 0;
-  const rate =
-    mode === "generate" ? (model?.creditPerSecond ?? 0) : videoEditRate(pricing, quality);
-  // Video generation is priced by the central model registry: rate × duration.
+  // Video generation price = selected quality rate × exact duration in seconds.
+  const rate = mode === "generate" ? videoQualityRate(quality) : videoEditRate(pricing, quality);
   const cost =
     mode === "generate"
-      ? model
-        ? perSecondCredits(model.creditPerSecond, Math.max(1, effectiveSeconds))
-        : 0
+      ? videoGenerationCost(quality, Math.max(1, effectiveSeconds))
       : timedCost(rate, Math.max(1, effectiveSeconds));
 
   const handleVideoUpload = async (files: Attachment[]) => {
