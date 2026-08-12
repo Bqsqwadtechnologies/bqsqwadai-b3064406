@@ -5,11 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCredits } from "@/lib/credits-context";
-import {
-  checkStudioVideo,
-  getStudioVideoModels,
-  startStudioVideo,
-} from "@/lib/studio.functions";
+import { checkStudioVideo, getStudioVideoModels, startStudioVideo } from "@/lib/studio.functions";
 import type { VideoQualityTier } from "@/lib/video-pricing";
 import { creditsToUsd, MAX_VIDEO_PROMPT_CHARS, type PublicVideoModel } from "@/lib/video-models";
 import {
@@ -99,7 +95,6 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       if (pollTimer.current) clearTimeout(pollTimer.current);
     };
   }, []);
-
 
   const model = models.find((m) => m.id === modelId) ?? models[0];
   // Video generation price = selected quality rate x exact duration in seconds.

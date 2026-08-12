@@ -555,9 +555,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
               }`}
             >
               <span className="block font-semibold">{VIDEO_EDIT_QUALITY_LABEL[q]}</span>
-              <span className="block text-xs text-neon">
-                {videoEditingRate(q)} credits/sec
-              </span>
+              <span className="block text-xs text-neon">{videoEditingRate(q)} credits/sec</span>
               <span className="block text-xs text-muted-foreground">
                 {VIDEO_EDIT_QUALITY_NOTE[q]}
               </span>
@@ -624,7 +622,10 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
       </Button>
 
       {busy && (
-        <div className="space-y-2 rounded-lg border border-neon/30 bg-neon/5 p-3" aria-live="polite">
+        <div
+          className="space-y-2 rounded-lg border border-neon/30 bg-neon/5 p-3"
+          aria-live="polite"
+        >
           <Progress value={progress} />
           <p className="flex items-center gap-2 text-sm">
             <Loader2 className="size-4 animate-spin text-neon" />

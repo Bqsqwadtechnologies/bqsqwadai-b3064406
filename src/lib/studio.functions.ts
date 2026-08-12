@@ -102,7 +102,10 @@ const editFrame = z.object({
 const uploadTargetInput = auth.extend({
   fileName: z.string().trim().min(1).max(200),
   contentType: z.string().trim().min(3).max(120),
-  sizeBytes: z.number().min(1).max(500 * 1024 * 1024),
+  sizeBytes: z
+    .number()
+    .min(1)
+    .max(500 * 1024 * 1024),
 });
 
 const registerSourceInput = auth.extend({

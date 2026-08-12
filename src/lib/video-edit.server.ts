@@ -54,14 +54,14 @@ const STALL_MS = 30 * 60_000;
 const JOIN_BYTE_BUDGET = 80 * 1024 * 1024;
 
 function storageBase(): string {
-  const base = process.env['SUPABASE_URL'];
-  const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
+  const base = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!base || !key) throw new Error("File storage is not configured on this server.");
   return base.replace(/\/+$/, "");
 }
 
 function serviceKey(): string {
-  const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
+  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!key) throw new Error("File storage is not configured on this server.");
   return key;
 }
@@ -661,9 +661,7 @@ export async function runVideoEditCheck(input: {
     }
     // Only estimate once real throughput exists — never invent a countdown.
     const etaSeconds =
-      done > 0 && elapsedSeconds > 0
-        ? Math.round((elapsedSeconds / done) * (total - done))
-        : null;
+      done > 0 && elapsedSeconds > 0 ? Math.round((elapsedSeconds / done) * (total - done)) : null;
     return {
       status: "processing",
       jobId: job.id,

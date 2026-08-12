@@ -62,10 +62,7 @@ export function probeMp4Seconds(bytes: Uint8Array): number | null {
 /** WebM / Matroska: Duration (0x4489) in TimecodeScale (0x2AD7B1) units. */
 export function probeWebmSeconds(bytes: Uint8Array): number | null {
   let timecodeScale = 1_000_000;
-  const scaleAt = indexOfAscii(
-    bytes,
-    String.fromCharCode(0x2a, 0xd7, 0xb1),
-  );
+  const scaleAt = indexOfAscii(bytes, String.fromCharCode(0x2a, 0xd7, 0xb1));
   if (scaleAt >= 0) {
     const len = bytes[scaleAt + 3] ?? 0;
     const size = len & 0x7f;
