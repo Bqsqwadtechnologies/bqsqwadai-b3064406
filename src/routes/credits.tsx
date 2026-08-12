@@ -30,22 +30,25 @@ import { getCreditState } from "@/lib/credits.functions";
 import { useCredits } from "@/lib/credits-context";
 import {
   confirmPaystackPayment,
-  getCreditPaymentPreview,
   getPaymentStatus,
-  startPaystackCheckout,
 } from "@/lib/payments.functions";
+import { confirmSubscription, startSubscription } from "@/lib/subscriptions.functions";
+import {
+  INTERVAL_SHORT,
+  creditPlansFor,
+  formatNaira,
+  renewalSentence,
+  type BqPlan,
+} from "@/lib/paystack-plans";
 import {
   PaymentNoticeDialog,
   type PaymentPreview,
 } from "@/components/premium/PaymentNoticeDialog";
 import {
   PERIOD_LABEL,
-  PERIOD_RENEWAL,
-  PERIOD_SHORT,
   VIDEO_LENGTHS,
   VIDEO_TIERS,
   videoCost,
-  formatPrice,
   formatCredits,
   type SubscriptionPeriod,
   type VideoTier,
@@ -149,6 +152,23 @@ function CreditStore() {
     void (async () => {
       try {
         const idToken = await current.getIdToken();
+        // Recurring subscription references are issued by the subscription
+        // engine and carry their own verification + delivery path.
+        if (reference.startsWith("BQSUB-")) {
+          const sub = await confirmSubscription({ data: { idToken, reference } });
+          if (sub.status === "completed") {
+            trackEvent("subscription_completed", { plan_name: sub.planName });
+            trackEvent("credit_purchase_completed", { plan_name: sub.planName });
+            toast.success(`${sub.planName} is active.`, {
+              description: "Your subscription will renew automatically until you cancel.",
+            });
+          } else if (sub.status === "pending") {
+            toast.info("We are still confirming that payment. It will appear here shortly.");
+          } else {
+            toast.error("That payment was not completed. Nothing was charged.");
+          }
+          return;
+        }
         const result = await confirmPaystackPayment({ data: { idToken, reference } });
         if (result.status === "completed") {
           // Only after the provider/backend confirms the transaction.
@@ -179,29 +199,29 @@ function CreditStore() {
   }, []);
 
   /**
-   * Step 1 — read the real charge amount, currency and available methods from
-   * the provider configuration and show the payment & currency notice. Nothing
-   * is submitted and no amount changes here.
+   * Step 1 — show the payment & currency notice. The figures come from the
+   * server-side plan mapping (Naira, kobo-exact), so nothing here can change
+   * what will actually be charged.
    */
-  const reviewBuy = async (planId: string) => {
-    const current = getFirebaseAuth().currentUser;
-    if (!current) return;
-    setBuying(planId);
-    try {
-      const idToken = await current.getIdToken();
-      const preview = await getCreditPaymentPreview({
-        data: { idToken, planId, promoCode: promo.trim() || undefined },
-      });
-      setNoticePlan(planId);
-      setNotice(preview);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not prepare your payment.");
-    } finally {
-      setBuying(null);
-    }
+  const reviewBuy = (plan: BqPlan) => {
+    setNoticePlan(plan.planId);
+    setNotice({
+      planName: `${plan.name} · ${plan.credits.toLocaleString()} credits`,
+      cycle: plan.billingInterval === "annually" ? "yearly" : "monthly",
+      trial: false,
+      noChargeNow: false,
+      chargeAmount: plan.priceNaira,
+      planAmount: plan.priceNaira,
+      currency: "NGN",
+      listedAmount: plan.priceNaira,
+      listedCurrency: "NGN",
+      converted: false,
+      cards: ["Verve", "Visa", "Mastercard"],
+      otherMethods: ["bank_transfer", "ussd"],
+    });
   };
 
-  /** Step 2 — CONTINUE: the existing, unchanged provider checkout. */
+  /** Step 2 — CONTINUE: Paystack's secure recurring checkout. */
   const buy = async (planId: string) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
@@ -210,21 +230,12 @@ function CreditStore() {
     const unstick = window.setTimeout(() => setBuying(null), 20000);
     try {
       const idToken = await current.getIdToken();
-      const result = await startPaystackCheckout({
-        data: {
-          idToken,
-          kind: "subscription",
-          planId,
-          promoCode: promo.trim() || undefined,
-          origin: window.location.origin,
-          autoRenew: true,
-        },
+      const result = await startSubscription({
+        data: { idToken, planId, origin: window.location.origin },
       });
       trackEvent("credit_purchase_started", { plan_id: planId, currency: result.currency });
       trackEvent("subscription_started", { plan_id: planId, currency: result.currency });
-      toast.success(
-        `Redirecting to secure checkout · ${formatMoney(result.amount, result.currency)}`,
-      );
+      toast.success(`Redirecting to secure checkout · ${formatNaira(result.amountNaira)}`);
       window.location.href = result.checkoutUrl;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start that purchase.");
@@ -234,10 +245,8 @@ function CreditStore() {
     }
   };
 
-  const subs = useMemo(
-    () => (state?.pricing.subscriptions ?? []).filter((s) => s.enabled && s.period === period),
-    [state, period],
-  );
+  /** Naira credit plans for the selected cycle, straight from the plan mapping. */
+  const subs = useMemo(() => creditPlansFor(period), [period]);
 
   if (loading || confirming) {
     return (
@@ -251,8 +260,6 @@ function CreditStore() {
     return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
 
   const { balance, pricing, daily, transactions, purchases } = state;
-  /** Every published price is USD; Paystack settles in its own currency. */
-  const price = (value: number) => formatPrice(value, "USD");
 
   return (
     <div className="space-y-8">
@@ -342,9 +349,10 @@ function CreditStore() {
         {/* Subscriptions */}
         <TabsContent value="subscription" className="mt-5 space-y-4">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-neon" /> Prices are in US dollars. Tapping
-            Subscribe opens Paystack&apos;s secure checkout — card details are entered there, never
-            in BQ Sqwad AI, and your plan only activates after Paystack confirms the payment.
+            <ShieldCheck className="size-3.5 text-neon" /> Prices are in Nigerian Naira (₦).
+            Tapping Subscribe opens Paystack&apos;s secure checkout — card details are entered
+            there, never in BQ Sqwad AI. Your plan activates only after Paystack confirms the
+            payment, then renews automatically until you cancel.
           </p>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(PERIOD_LABEL) as SubscriptionPeriod[]).map((p) => (
@@ -358,14 +366,13 @@ function CreditStore() {
               </Button>
             ))}
           </div>
-          <PromoField promo={promo} setPromo={setPromo} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {subs.map((s) => (
               <div
-                key={s.id}
-                className={`panel flex flex-col gap-2 p-5 ${s.featured ? "glow-logo border-neon/40" : ""}`}
+                key={s.planId}
+                className={`panel flex flex-col gap-2 p-5 ${s.popular ? "glow-logo border-neon/40" : ""}`}
               >
-                {s.featured && (
+                {s.popular && (
                   <span className="w-fit rounded-full bg-neon/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neon uppercase">
                     Most popular
                   </span>
@@ -376,24 +383,24 @@ function CreditStore() {
                   <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
                 </p>
                 <p className="text-lg font-semibold">
-                  {price(s.price)}
+                  {formatNaira(s.priceNaira)}
                   <span className="ml-1 text-xs font-normal text-muted-foreground">
-                    {PERIOD_SHORT[s.period]}
+                    {INTERVAL_SHORT[s.billingInterval]}
                   </span>
                 </p>
                 {s.description ? (
                   <p className="text-xs text-muted-foreground">{s.description}</p>
                 ) : null}
-                <p className="text-xs text-muted-foreground">{PERIOD_RENEWAL[s.period]}</p>
+                <p className="text-xs text-muted-foreground">{renewalSentence(s)}</p>
                 <Button
                   variant="hero"
                   size="sm"
                   className="mt-2 h-11"
-                  disabled={buying === s.id}
-                  onClick={() => void reviewBuy(s.id)}
+                  disabled={buying === s.planId}
+                  onClick={() => reviewBuy(s)}
                 >
-                  {buying === s.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  Subscribe · {price(s.price)}
+                  {buying === s.planId ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                  Subscribe · {formatNaira(s.priceNaira)}
                 </Button>
               </div>
             ))}

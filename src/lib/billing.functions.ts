@@ -108,6 +108,33 @@ export const getPaymentPreview = createServerFn({ method: "POST" })
     const reuse = Boolean(saved?.reusable && saved.authorizationCode);
     const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
 
+    // A real (non-trial) subscription is charged from the mapped Paystack plan,
+    // in Naira, so the preview shows exactly what the provider will take.
+    const { planForModule, formatNaira } = await import("./paystack-plans");
+    const mapped = trial ? null : planForModule(data.module, data.planId, data.cycle);
+    if (mapped) {
+      const allow = paystack.enabledChannels();
+      const cardOn = allow.length === 0 || allow.includes("card");
+      return {
+        planName: mapped.name,
+        module: data.module,
+        cycle: data.cycle,
+        trial: false,
+        noChargeNow: false,
+        chargeAmount: mapped.priceNaira,
+        planAmount: mapped.priceNaira,
+        currency: "NGN",
+        listedAmount: mapped.priceNaira,
+        listedCurrency: "NGN",
+        converted: false,
+        cards: cardOn ? ["Verve", "Visa", "Mastercard"] : [],
+        otherMethods: allow.filter((c) => c !== "card"),
+        paymentsReady: paystack.paystackConfigured(),
+        recurring: true as boolean,
+        priceLabel: formatNaira(mapped.priceNaira),
+      };
+    }
+
     const preferred = currencyForCountry(country);
     const settlement = paystack.settlementAmount(chargeAmount, plan.currency, preferred);
     const planSettled = paystack.settlementAmount(amount, plan.currency, preferred);
@@ -208,6 +235,33 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     // charge can only ever happen once per user (and never per device).
     const saved = trial ? await billing.getPaymentMethod(user.uid) : null;
 
+    // Real subscriptions go through the recurring engine: Paystack charges the
+    // mapped Plan Code in Naira and renews it automatically. Trials keep the
+    // existing card-verification path.
+    if (!trial) {
+      const { planForModule } = await import("./paystack-plans");
+      const mapped = planForModule(data.module, data.planId, data.cycle);
+      if (mapped) {
+        const { startRecurringCheckout } = await import("./subscriptions.server");
+        const result = await startRecurringCheckout({
+          uid: user.uid,
+          email: user.email ?? "",
+          planId: mapped.planId,
+          origin: data.origin,
+        });
+        return {
+          checkoutUrl: result.checkoutUrl as string | null,
+          reused: false,
+          reference: result.reference,
+          chargeAmount: result.amountNaira,
+          planAmount: result.amountNaira,
+          currency: "NGN",
+          planName: mapped.name,
+          trial: false,
+        };
+      }
+    }
+
     const reuse = Boolean(saved?.reusable && saved.authorizationCode);
     const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
     const { currencyForCountry } = await import("./currency");
@@ -296,6 +350,25 @@ export const confirmPremiumCheckout = createServerFn({ method: "POST" })
     const paystack = await import("./paystack.server");
 
     const user = await guard.requireUser(data.idToken);
+
+    // Recurring plan references are owned by the subscription engine.
+    if (data.reference.startsWith("BQSUB-")) {
+      const { confirmRecurringReference } = await import("./subscriptions.server");
+      const { planById } = await import("./paystack-plans");
+      const { adminGetDoc } = await import("./firebase-admin.server");
+      const order = await adminGetDoc(`subscriptionOrders/${data.reference}`).catch(() => null);
+      const mapped = planById(String(order?.["planId"] ?? ""));
+      const result = await confirmRecurringReference(user.uid, data.reference);
+      return {
+        status: result.status,
+        module: (mapped?.module === "credits" ? "business" : (mapped?.module ?? "business")) as
+          | "business"
+          | "education"
+          | "companion",
+        trial: false,
+      };
+    }
+
     const intent = await billing.getIntent(data.reference);
     if (!intent) throw new Error("We could not find that order.");
     if (intent.uid !== user.uid) throw new Error("This order belongs to another account.");

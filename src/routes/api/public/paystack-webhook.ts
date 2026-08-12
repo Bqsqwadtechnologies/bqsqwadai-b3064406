@@ -2,9 +2,56 @@ import { createFileRoute } from "@tanstack/react-router";
 
 const FULFIL_EVENTS = new Set(["charge.success", "paymentrequest.success"]);
 
+type PaystackEvent = {
+  event?: string;
+  data?: {
+    reference?: string;
+    status?: string;
+    amount?: number;
+    currency?: string;
+    channel?: string;
+    subscription_code?: string;
+    email_token?: string;
+    next_payment_date?: string | null;
+    plan?: { plan_code?: string } | string | null;
+    customer?: { email?: string };
+    metadata?: Record<string, unknown> | string;
+    subscription?: { subscription_code?: string; plan?: { plan_code?: string } };
+    transaction?: { reference?: string };
+  };
+};
+
+function planCodeOf(event: PaystackEvent): string | undefined {
+  const plan = event.data?.plan;
+  if (typeof plan === "string") return plan || undefined;
+  if (plan && typeof plan === "object" && plan.plan_code) return plan.plan_code;
+  return event.data?.subscription?.plan?.plan_code;
+}
+
+function subscriptionCodeOf(event: PaystackEvent): string | undefined {
+  return event.data?.subscription_code || event.data?.subscription?.subscription_code || undefined;
+}
+
+function metadataOf(event: PaystackEvent): Record<string, unknown> {
+  const meta = event.data?.metadata;
+  if (typeof meta === "string") {
+    try {
+      const parsed = JSON.parse(meta);
+      return typeof parsed === "object" && parsed ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return meta ?? {};
+}
+
 /**
  * Paystack webhook. Public by necessity — every request is authenticated with
  * an HMAC-SHA512 signature over the raw body before anything is processed.
+ *
+ * Handles both flows:
+ *  - recurring subscriptions (plan-code driven) via subscriptions.server
+ *  - legacy one-off orders via the purchases ledger
  */
 export const Route = createFileRoute("/api/public/paystack-webhook")({
   server: {
@@ -45,18 +92,109 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           return new Response("Invalid signature", { status: 401 });
         }
 
-        let event: { event?: string; data?: { reference?: string; status?: string } };
+        let event: PaystackEvent;
         try {
-          event = JSON.parse(raw);
+          event = JSON.parse(raw) as PaystackEvent;
         } catch {
           return new Response("Bad payload", { status: 400 });
         }
 
-        const reference = event.data?.reference;
-        if (!event.event || !FULFIL_EVENTS.has(event.event) || !reference) {
-          return new Response("ignored", { status: 200 });
+        const name = event.event ?? "";
+        const subs = await import("@/lib/subscriptions.server");
+
+        /* ---------------- Subscription lifecycle events ---------------- */
+        try {
+          if (name === "subscription.create") {
+            const code = subscriptionCodeOf(event);
+            if (!code) return new Response("ignored", { status: 200 });
+            await subs.handleSubscriptionCreate({
+              subscriptionCode: code,
+              emailToken: event.data?.email_token,
+              planCode: planCodeOf(event),
+              email: event.data?.customer?.email,
+              nextPaymentDate: event.data?.next_payment_date ?? null,
+              metadata: metadataOf(event),
+            });
+            return new Response("ok", { status: 200 });
+          }
+
+          if (name === "subscription.disable" || name === "subscription.not_renew") {
+            const code = subscriptionCodeOf(event);
+            if (!code) return new Response("ignored", { status: 200 });
+            await subs.handleSubscriptionDisable({
+              subscriptionCode: code,
+              planCode: planCodeOf(event),
+              email: event.data?.customer?.email,
+              status: event.data?.status,
+            });
+            return new Response("ok", { status: 200 });
+          }
+
+          if (name === "invoice.payment_failed") {
+            await subs.handleInvoiceFailed({
+              subscriptionCode: subscriptionCodeOf(event),
+              planCode: planCodeOf(event),
+              email: event.data?.customer?.email,
+              reference: event.data?.transaction?.reference ?? event.data?.reference,
+            });
+            return new Response("ok", { status: 200 });
+          }
+
+          // invoice.create / invoice.update are informational: the money itself
+          // always arrives as charge.success, which is where credits are granted.
+          if (name === "invoice.create" || name === "invoice.update") {
+            return new Response("ok", { status: 200 });
+          }
+        } catch (error) {
+          console.error("paystack subscription webhook failed", error);
+          return new Response("retry", { status: 500 });
         }
 
+        const reference = event.data?.reference;
+        if (!name || !FULFIL_EVENTS.has(name) || !reference) {
+          return new Response("ignored", { status: 200 });
+        }
+        if (event.data?.status && event.data.status !== "success") {
+          return new Response("not paid", { status: 200 });
+        }
+
+        /* ---------------- Recurring plan payment (first + renewals) ---------------- */
+        try {
+          const metadata = metadataOf(event);
+          const recurringOrder = reference.startsWith("BQSUB-");
+          if (recurringOrder || planCodeOf(event) || metadata["recurring"] === true) {
+            // Re-verify with Paystack directly — never trust the payload amount.
+            const verified = await paystack.verifyTransaction(reference);
+            if (verified.status !== "success") return new Response("not paid", { status: 200 });
+            const result = await subs.handleRecurringCharge({
+              reference,
+              amountKobo: verified.amount,
+              currency: verified.currency,
+              planCode: planCodeOf(event),
+              subscriptionCode: subscriptionCodeOf(event),
+              email: verified.customer?.email ?? event.data?.customer?.email,
+              metadata,
+              ...(verified.channel ? { channel: verified.channel } : {}),
+            });
+            if (result.handled) return new Response("ok", { status: 200 });
+            if (recurringOrder) {
+              return new Response(result.reason ?? "ignored", { status: 200 });
+            }
+            // Not one of ours — fall through to the legacy order path.
+          }
+        } catch (error) {
+          console.error("paystack recurring charge failed", error);
+          const { recordIncident } = await import("@/lib/monitoring.server");
+          await recordIncident({
+            source: "payments",
+            severity: "critical",
+            message: error instanceof Error ? error.message : "Recurring charge handling failed",
+            context: { reference },
+          }).catch(() => undefined);
+          return new Response("retry", { status: 500 });
+        }
+
+        /* ---------------- Legacy one-off order path ---------------- */
         try {
           const credits = await import("@/lib/credits.server");
           const purchase = await credits.getPurchase(reference);
