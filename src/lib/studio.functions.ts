@@ -88,7 +88,31 @@ const imageEditInput = auth.extend({
   backgroundImage: singleImage.optional(),
 });
 
+/* Video EDITING (an existing uploaded video) — priced separately from video
+ * generation. Duration and cost are derived server-side from the stored file. */
+const editFrame = z.object({
+  name: z.string().trim().min(1).max(180),
+  mimeType: z.string().trim().min(3).max(120),
+  dataUrl: z
+    .string()
+    .max(2_000_000)
+    .refine((v) => v.startsWith("data:"), "Unsupported file"),
+});
+
+const uploadTargetInput = auth.extend({
+  fileName: z.string().trim().min(1).max(200),
+  contentType: z.string().trim().min(3).max(120),
+  sizeBytes: z.number().min(1).max(500 * 1024 * 1024),
+});
+
+const registerSourceInput = auth.extend({
+  sourceId: z.string().trim().min(6).max(80),
+  width: z.number().min(1).max(16_000).optional(),
+  height: z.number().min(1).max(16_000).optional(),
+});
+
 const videoEditInput = auth.extend({
+  sourceId: z.string().trim().min(6).max(80),
   operation: z.enum([
     "replace-background-text",
     "replace-background-video",
@@ -99,9 +123,10 @@ const videoEditInput = auth.extend({
   ]),
   detail: z.string().trim().max(600).default(""),
   quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
-  seconds: z.number().min(4).max(60),
-  frame: singleImage,
-  backgroundFrame: singleImage.optional(),
+  requestId: z.string().trim().min(6).max(80),
+  /** One reference frame per processing pass, extracted in the browser. */
+  frames: z.array(editFrame).min(1).max(40),
+  backgroundFrame: editFrame.optional(),
 });
 
 const pdfInput = auth.extend({
@@ -173,11 +198,32 @@ export const editStudioImage = createServerFn({ method: "POST" })
     return runImageEdit(data);
   });
 
+export const createVideoUploadTarget = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => uploadTargetInput.parse(data))
+  .handler(async ({ data }) => {
+    const { runCreateVideoUploadTarget } = await import("@/lib/video-edit.server");
+    return runCreateVideoUploadTarget(data);
+  });
+
+export const registerVideoSource = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => registerSourceInput.parse(data))
+  .handler(async ({ data }) => {
+    const { runRegisterVideoSource } = await import("@/lib/video-edit.server");
+    return runRegisterVideoSource(data);
+  });
+
 export const startStudioVideoEdit = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => videoEditInput.parse(data))
   .handler(async ({ data }) => {
-    const { runVideoEditStart } = await import("@/lib/studio-actions.server");
+    const { runVideoEditStart } = await import("@/lib/video-edit.server");
     return runVideoEditStart(data);
+  });
+
+export const checkStudioVideoEdit = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => auth.extend({ jobId: z.string().min(6) }).parse(data))
+  .handler(async ({ data }) => {
+    const { runVideoEditCheck } = await import("@/lib/video-edit.server");
+    return runVideoEditCheck(data);
   });
 
 export const getStudioQualityPricing = createServerFn({ method: "GET" }).handler(async () => {
