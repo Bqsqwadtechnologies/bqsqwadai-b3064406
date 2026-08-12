@@ -350,6 +350,25 @@ export const confirmPremiumCheckout = createServerFn({ method: "POST" })
     const paystack = await import("./paystack.server");
 
     const user = await guard.requireUser(data.idToken);
+
+    // Recurring plan references are owned by the subscription engine.
+    if (data.reference.startsWith("BQSUB-")) {
+      const { confirmRecurringReference } = await import("./subscriptions.server");
+      const { planById } = await import("./paystack-plans");
+      const { adminGetDoc } = await import("./firebase-admin.server");
+      const order = await adminGetDoc(`subscriptionOrders/${data.reference}`).catch(() => null);
+      const mapped = planById(String(order?.["planId"] ?? ""));
+      const result = await confirmRecurringReference(user.uid, data.reference);
+      return {
+        status: result.status,
+        module: (mapped?.module === "credits" ? "business" : (mapped?.module ?? "business")) as
+          | "business"
+          | "education"
+          | "companion",
+        trial: false,
+      };
+    }
+
     const intent = await billing.getIntent(data.reference);
     if (!intent) throw new Error("We could not find that order.");
     if (intent.uid !== user.uid) throw new Error("This order belongs to another account.");
