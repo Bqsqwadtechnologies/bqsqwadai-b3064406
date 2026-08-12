@@ -625,15 +625,25 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
         open={confirmOpen}
         onOpenChange={(open) => !busy && setConfirmOpen(open)}
         title={mode === "generate" ? "Generate video" : `${editOp.label}`}
-        quality={QUALITY_LABEL[quality]}
-        duration={`${Math.max(1, effectiveSeconds)}s`}
+        quality={
+          mode === "generate"
+            ? `${VIDEO_QUALITY_TIER_LABEL[quality]} · ${rate} credits/sec`
+            : QUALITY_LABEL[quality]
+        }
+        duration={
+          mode === "generate"
+            ? formatVideoDuration(seconds)
+            : `${Math.max(1, effectiveSeconds)} seconds`
+        }
         cost={cost}
         balance={creditTotal}
         busy={busy}
         onConfirm={() => {
           if (creditTotal !== null && creditTotal < cost) {
             setConfirmOpen(false);
-            openUpgrade(`You need ${cost} credits for this video.`);
+            openUpgrade(
+              `Insufficient credits — this generation requires ${cost} credits, but you have ${creditTotal} credits.`,
+            );
             return;
           }
           void submit();
