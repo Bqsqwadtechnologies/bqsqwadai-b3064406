@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { signInWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail } from "firebase/auth";
+import { trackEvent } from "@/lib/analytics";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ function Login() {
     setBusy(true);
     try {
       await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
+      trackEvent("login", { method: "email" });
       toast.success("Welcome back!");
       // The auth effect above routes admins to /admin once the role resolves.
       await navigate({ to: "/dashboard" });
@@ -59,6 +61,7 @@ function Login() {
     setBusy(true);
     try {
       await signInWithPopup(getFirebaseAuth(), googleProvider());
+      trackEvent("login", { method: "google" });
       await navigate({ to: "/dashboard" });
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));
