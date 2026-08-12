@@ -152,6 +152,23 @@ function CreditStore() {
     void (async () => {
       try {
         const idToken = await current.getIdToken();
+        // Recurring subscription references are issued by the subscription
+        // engine and carry their own verification + delivery path.
+        if (reference.startsWith("BQSUB-")) {
+          const sub = await confirmSubscription({ data: { idToken, reference } });
+          if (sub.status === "completed") {
+            trackEvent("subscription_completed", { plan_name: sub.planName });
+            trackEvent("credit_purchase_completed", { plan_name: sub.planName });
+            toast.success(`${sub.planName} is active.`, {
+              description: "Your subscription will renew automatically until you cancel.",
+            });
+          } else if (sub.status === "pending") {
+            toast.info("We are still confirming that payment. It will appear here shortly.");
+          } else {
+            toast.error("That payment was not completed. Nothing was charged.");
+          }
+          return;
+        }
         const result = await confirmPaystackPayment({ data: { idToken, reference } });
         if (result.status === "completed") {
           // Only after the provider/backend confirms the transaction.
@@ -182,29 +199,29 @@ function CreditStore() {
   }, []);
 
   /**
-   * Step 1 — read the real charge amount, currency and available methods from
-   * the provider configuration and show the payment & currency notice. Nothing
-   * is submitted and no amount changes here.
+   * Step 1 — show the payment & currency notice. The figures come from the
+   * server-side plan mapping (Naira, kobo-exact), so nothing here can change
+   * what will actually be charged.
    */
-  const reviewBuy = async (planId: string) => {
-    const current = getFirebaseAuth().currentUser;
-    if (!current) return;
-    setBuying(planId);
-    try {
-      const idToken = await current.getIdToken();
-      const preview = await getCreditPaymentPreview({
-        data: { idToken, planId, promoCode: promo.trim() || undefined },
-      });
-      setNoticePlan(planId);
-      setNotice(preview);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not prepare your payment.");
-    } finally {
-      setBuying(null);
-    }
+  const reviewBuy = (plan: BqPlan) => {
+    setNoticePlan(plan.planId);
+    setNotice({
+      planName: `${plan.name} · ${plan.credits.toLocaleString()} credits`,
+      cycle: plan.billingInterval === "annually" ? "yearly" : "monthly",
+      trial: false,
+      noChargeNow: false,
+      chargeAmount: plan.priceNaira,
+      planAmount: plan.priceNaira,
+      currency: "NGN",
+      listedAmount: plan.priceNaira,
+      listedCurrency: "NGN",
+      converted: false,
+      cards: ["Verve", "Visa", "Mastercard"],
+      otherMethods: ["bank_transfer", "ussd"],
+    });
   };
 
-  /** Step 2 — CONTINUE: the existing, unchanged provider checkout. */
+  /** Step 2 — CONTINUE: Paystack's secure recurring checkout. */
   const buy = async (planId: string) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
@@ -213,21 +230,12 @@ function CreditStore() {
     const unstick = window.setTimeout(() => setBuying(null), 20000);
     try {
       const idToken = await current.getIdToken();
-      const result = await startPaystackCheckout({
-        data: {
-          idToken,
-          kind: "subscription",
-          planId,
-          promoCode: promo.trim() || undefined,
-          origin: window.location.origin,
-          autoRenew: true,
-        },
+      const result = await startSubscription({
+        data: { idToken, planId, origin: window.location.origin },
       });
       trackEvent("credit_purchase_started", { plan_id: planId, currency: result.currency });
       trackEvent("subscription_started", { plan_id: planId, currency: result.currency });
-      toast.success(
-        `Redirecting to secure checkout · ${formatMoney(result.amount, result.currency)}`,
-      );
+      toast.success(`Redirecting to secure checkout · ${formatNaira(result.amountNaira)}`);
       window.location.href = result.checkoutUrl;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start that purchase.");
@@ -237,10 +245,8 @@ function CreditStore() {
     }
   };
 
-  const subs = useMemo(
-    () => (state?.pricing.subscriptions ?? []).filter((s) => s.enabled && s.period === period),
-    [state, period],
-  );
+  /** Naira credit plans for the selected cycle, straight from the plan mapping. */
+  const subs = useMemo(() => creditPlansFor(period), [period]);
 
   if (loading || confirming) {
     return (
@@ -254,8 +260,6 @@ function CreditStore() {
     return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
 
   const { balance, pricing, daily, transactions, purchases } = state;
-  /** Every published price is USD; Paystack settles in its own currency. */
-  const price = (value: number) => formatPrice(value, "USD");
 
   return (
     <div className="space-y-8">
