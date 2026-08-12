@@ -816,8 +816,10 @@ export async function runVideoJobCheck(input: { idToken: string; jobId: string }
     sizeBytes: finalBytes.length,
     credits: job.credits,
     option: `${qualityLabel(job.quality)} · ${job.kind === "edit" ? "edited" : "generated"} · ${actualSeconds}s${
-      hasAudio ? " · with audio" : " · silent"
-    }${segments.length > 1 ? ` · ${segments.length} shots joined` : ""}`,
+      job.creditRate ? ` · ${job.creditRate} credits/sec · ${job.credits} credits` : ""
+    }${hasAudio ? " · with audio" : " · silent"}${
+      segments.length > 1 ? ` · ${segments.length} shots joined` : ""
+    }`,
   });
   await settleVideoJob(uid, job.id, record);
   const notice =
