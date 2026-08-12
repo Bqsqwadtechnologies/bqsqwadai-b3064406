@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { initAnalytics, primePageView, trackPageView } from "../lib/analytics";
 import { AuthProvider } from "../lib/auth-context";
 import { CreditsProvider } from "../lib/credits-context";
 import { Toaster } from "../components/ui/sonner";
@@ -195,6 +196,17 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  // Google Analytics 4: injected once, then one page_view per SPA navigation.
+  useEffect(() => {
+    primePageView(window.location.pathname + window.location.search);
+    initAnalytics();
+    const unsubscribe = router.subscribe("onResolved", () => {
+      trackPageView(window.location.pathname + window.location.search, document.title);
+    });
+    return unsubscribe;
+  }, [router]);
 
   // Install the native Android bridge when running inside the Capacitor shell.
   // In a browser or installed PWA this is a no-op and every surface keeps using

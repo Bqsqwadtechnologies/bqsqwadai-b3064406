@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   BadgeCheck,
@@ -150,6 +151,12 @@ function CreditStore() {
         const idToken = await current.getIdToken();
         const result = await confirmPaystackPayment({ data: { idToken, reference } });
         if (result.status === "completed") {
+          // Only after the provider/backend confirms the transaction.
+          trackEvent("credit_purchase_completed", {
+            credits: result.purchase.credits,
+            already_fulfilled: result.alreadyFulfilled === true,
+          });
+          trackEvent("subscription_completed", { credits: result.purchase.credits });
           toast.success(
             result.alreadyFulfilled
               ? "This payment was already applied to your balance."
@@ -213,6 +220,8 @@ function CreditStore() {
           autoRenew: true,
         },
       });
+      trackEvent("credit_purchase_started", { plan_id: planId, currency: result.currency });
+      trackEvent("subscription_started", { plan_id: planId, currency: result.currency });
       toast.success(
         `Redirecting to secure checkout · ${formatMoney(result.amount, result.currency)}`,
       );

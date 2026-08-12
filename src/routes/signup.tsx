@@ -7,6 +7,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { Loader2 } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +58,7 @@ function SignUp() {
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       if (fullName.trim()) await updateProfile(cred.user, { displayName: fullName.trim() });
       await sendEmailVerification(cred.user, { url: `${window.location.origin}/dashboard` });
+      trackEvent("sign_up", { method: "email" });
       toast.success("Account created — check your inbox to verify your email.");
       await navigate({ to: "/dashboard" });
     } catch (error) {
@@ -71,6 +73,7 @@ function SignUp() {
     setBusy(true);
     try {
       await signInWithPopup(getFirebaseAuth(), googleProvider());
+      trackEvent("sign_up", { method: "google" });
       await navigate({ to: "/dashboard" });
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));

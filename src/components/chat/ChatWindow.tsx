@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
+import { trackEvent } from "@/lib/analytics";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   Camera,
@@ -278,6 +279,13 @@ export function ChatWindow() {
     (text: string) => {
       const value = text.trim();
       if ((!value && files.length === 0) || isBusy) return;
+      // Anonymous analytics only: counts and flags, never message content.
+      if (messages.length === 0) trackEvent("chat_started", { surface: "chat" });
+      trackEvent("message_sent", {
+        surface: "chat",
+        has_attachments: files.length > 0,
+        length_bucket: value.length > 4000 ? "long" : value.length > 400 ? "medium" : "short",
+      });
       // Free chat guard: prompt upgrade before spending a paid credit.
       if (!ensureFreeChat()) return;
       // Cost protection: an unusually large message costs noticeably more, so

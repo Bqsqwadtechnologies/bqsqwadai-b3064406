@@ -11,6 +11,7 @@ import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/au
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functions";
 import { applyVoicePreference } from "@/lib/voice-preference";
+import { trackEvent } from "@/lib/analytics";
 
 export type UserProfile = {
   uid: string;
@@ -118,6 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const auth = getFirebaseAuth();
+    trackEvent("logout");
     const current = auth.currentUser;
     if (current) {
       try {
