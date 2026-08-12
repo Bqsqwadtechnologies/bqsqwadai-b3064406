@@ -114,12 +114,13 @@ function safeOrigin(origin: string): string {
   }
 }
 
-/** Where the buyer lands after Paystack, per module. */
+/**
+ * Where the buyer lands after Paystack. Module plans return to /subscribe,
+ * which already verifies the reference and then routes the user onward.
+ */
 function callbackPath(plan: BqPlan): string {
   if (plan.module === "credits") return "/credits";
-  if (plan.module === "business") return "/business";
-  if (plan.module === "education") return "/learning";
-  return "/companion";
+  return "/subscribe";
 }
 
 export async function startRecurringCheckout(input: {
