@@ -235,6 +235,33 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     // charge can only ever happen once per user (and never per device).
     const saved = trial ? await billing.getPaymentMethod(user.uid) : null;
 
+    // Real subscriptions go through the recurring engine: Paystack charges the
+    // mapped Plan Code in Naira and renews it automatically. Trials keep the
+    // existing card-verification path.
+    if (!trial) {
+      const { planForModule } = await import("./paystack-plans");
+      const mapped = planForModule(data.module, data.planId, data.cycle);
+      if (mapped) {
+        const { startRecurringCheckout } = await import("./subscriptions.server");
+        const result = await startRecurringCheckout({
+          uid: user.uid,
+          email: user.email ?? "",
+          planId: mapped.planId,
+          origin: data.origin,
+        });
+        return {
+          checkoutUrl: result.checkoutUrl as string | null,
+          reused: false,
+          reference: result.reference,
+          chargeAmount: result.amountNaira,
+          planAmount: result.amountNaira,
+          currency: "NGN",
+          planName: mapped.name,
+          trial: false,
+        };
+      }
+    }
+
     const reuse = Boolean(saved?.reusable && saved.authorizationCode);
     const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
     const { currencyForCountry } = await import("./currency");
