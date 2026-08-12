@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   BadgeCheck,
