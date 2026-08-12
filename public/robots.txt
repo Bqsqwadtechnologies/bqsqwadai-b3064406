@@ -17,5 +17,6 @@ Disallow: /translator
 Disallow: /frontier
 Disallow: /login
 Disallow: /signup
+Disallow: /animation/official
 
 Sitemap: https://bqsqwadai.com/sitemap.xml
