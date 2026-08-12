@@ -127,11 +127,11 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
       .then((res) => {
         const list = (res as { models: PublicVideoModel[] }).models ?? [];
         setModels(list);
+        // Duration and price come from the central video pricing config, never
+        // from the model registry, so the UI can never advertise a length or a
+        // price the server would not honour.
         const first = list[0];
-        if (first) {
-          setModelId(first.id);
-          setSeconds(first.durations[0] ?? 5);
-        }
+        if (first) setModelId(first.id);
       })
       .catch(() => {});
     return () => {
