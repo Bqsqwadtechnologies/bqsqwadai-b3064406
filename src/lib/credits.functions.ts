@@ -460,7 +460,10 @@ export const getMyReceipts = createServerFn({ method: "POST" })
     ]);
     const receipts = rows.map((row) => ({
       id: row.id,
-      receiptNo: `BQ-${(row.requestId || row.id).replace(/[^A-Za-z0-9]/g, "").slice(0, 10).toUpperCase()}`,
+      receiptNo: `BQ-${(row.requestId || row.id)
+        .replace(/[^A-Za-z0-9]/g, "")
+        .slice(0, 10)
+        .toUpperCase()}`,
       createdAt: row.createdAt,
       feature: FEATURE_LABELS[row.feature] ?? "AI request",
       engine: engineLabel(row.model),

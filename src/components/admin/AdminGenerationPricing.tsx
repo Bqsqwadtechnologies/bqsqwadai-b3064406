@@ -92,7 +92,9 @@ export function AdminGenerationPricing() {
     void load();
   }, []);
 
-  const dirty = Boolean(draft && config && JSON.stringify(draft) !== JSON.stringify(config.generation));
+  const dirty = Boolean(
+    draft && config && JSON.stringify(draft) !== JSON.stringify(config.generation),
+  );
 
   const save = async () => {
     if (!draft || !config) return;
@@ -151,7 +153,10 @@ export function AdminGenerationPricing() {
           note="Normal text, image and script driven video. Independent of cartoon animation."
           rates={draft.video.rates}
           onChange={(key, value) =>
-            setDraft({ ...draft, video: { ...draft.video, rates: { ...draft.video.rates, [key]: value } } })
+            setDraft({
+              ...draft,
+              video: { ...draft.video, rates: { ...draft.video.rates, [key]: value } },
+            })
           }
         />
 

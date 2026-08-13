@@ -438,9 +438,9 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
       <div className="space-y-1">
         <h3 className="text-base font-semibold">AI Video Editor</h3>
         <p className="text-xs text-muted-foreground">
-          Edit a video you already have — up to {formatClock(maxEditSeconds)} long and 400
-          MB. We read the exact length from your file, so you are only charged for the video you
-          actually upload.
+          Edit a video you already have — up to {formatClock(maxEditSeconds)} long and 400 MB. We
+          read the exact length from your file, so you are only charged for the video you actually
+          upload.
         </p>
       </div>
 
@@ -566,7 +566,9 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
               }`}
             >
               <span className="block font-semibold">{VIDEO_EDIT_QUALITY_LABEL[q]}</span>
-              <span className="block text-xs text-neon">{videoEditingRate(q, videoEditRates)} credits/sec</span>
+              <span className="block text-xs text-neon">
+                {videoEditingRate(q, videoEditRates)} credits/sec
+              </span>
               <span className="block text-xs text-muted-foreground">
                 {VIDEO_EDIT_QUALITY_NOTE[q]}
               </span>
