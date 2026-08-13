@@ -85,14 +85,15 @@ export const quoteFeature = createServerFn({ method: "POST" })
         videoQualityRate,
         formatVideoDuration,
         VIDEO_QUALITY_TIER_LABEL,
-        VIDEO_MAX_GENERATION_SECONDS,
       } = await import("./video-pricing");
-      const seconds = Math.min(data.videoSeconds ?? 5, VIDEO_MAX_GENERATION_SECONDS);
+      const { getGenerationPricing } = await import("./system-config.server");
+      const liveVideo = (await getGenerationPricing()).video;
+      const seconds = Math.min(data.videoSeconds ?? 5, liveVideo.maxSeconds);
       const quality = "hd" as const;
-      const cost = videoGenerationCost(quality, seconds) * data.quantity;
+      const cost = videoGenerationCost(quality, seconds, liveVideo.rates) * data.quantity;
       return {
         featureId: "video",
-        label: `AI Video Generation (${VIDEO_QUALITY_TIER_LABEL[quality]}, ${formatVideoDuration(seconds)} × ${videoQualityRate(quality)} credits/sec)`,
+        label: `AI Video Generation (${VIDEO_QUALITY_TIER_LABEL[quality]}, ${formatVideoDuration(seconds)} × ${videoQualityRate(quality, liveVideo.rates)} credits/sec)`,
         cost,
         enabled: true,
         balance,
