@@ -53,6 +53,7 @@ import { Route as AnimationOfficialRouteImport } from './routes/animation.offici
 import { Route as RefRouteImport } from './routes/ref.'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
+import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
@@ -281,6 +282,12 @@ const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
   path: '/api/public/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicReferralPeriodsRoute =
+  ApiPublicReferralPeriodsRouteImport.update({
+    id: '/api/public/referral-periods',
+    path: '/api/public/referral-periods',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaystackWebhookRoute =
   ApiPublicPaystackWebhookRouteImport.update({
     id: '/api/public/paystack-webhook',
@@ -369,6 +376,7 @@ export interface FileRoutesByFullPath {
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
@@ -422,6 +430,7 @@ export interface FileRoutesByTo {
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
@@ -476,6 +485,7 @@ export interface FileRoutesById {
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
@@ -531,6 +541,7 @@ export interface FileRouteTypes {
     | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
+    | '/api/public/referral-periods'
     | '/api/public/telegram'
     | '/api/public/widget'
   fileRoutesByTo: FileRoutesByTo
@@ -584,6 +595,7 @@ export interface FileRouteTypes {
     | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
+    | '/api/public/referral-periods'
     | '/api/public/telegram'
     | '/api/public/widget'
   id:
@@ -637,6 +649,7 @@ export interface FileRouteTypes {
     | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
+    | '/api/public/referral-periods'
     | '/api/public/telegram'
     | '/api/public/widget'
   fileRoutesById: FileRoutesById
@@ -691,6 +704,7 @@ export interface RootRouteChildren {
   ApiPublicHeygenWebhookRoute: typeof ApiPublicHeygenWebhookRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
+  ApiPublicReferralPeriodsRoute: typeof ApiPublicReferralPeriodsRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
 }
@@ -1005,6 +1019,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/referral-periods': {
+      id: '/api/public/referral-periods'
+      path: '/api/public/referral-periods'
+      fullPath: '/api/public/referral-periods'
+      preLoaderRoute: typeof ApiPublicReferralPeriodsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/paystack-webhook': {
       id: '/api/public/paystack-webhook'
       path: '/api/public/paystack-webhook'
@@ -1107,6 +1128,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHeygenWebhookRoute: ApiPublicHeygenWebhookRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
+  ApiPublicReferralPeriodsRoute: ApiPublicReferralPeriodsRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
 }
