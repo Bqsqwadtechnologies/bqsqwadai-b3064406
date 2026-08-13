@@ -469,7 +469,7 @@ export async function handleRecurringCharge(input: {
     const { recordSubscribedReferral } = await import("./referral-program.server");
     await recordSubscribedReferral({
       inviteeUid: resolved.uid,
-      planId: input.planId,
+      planId: plan.planId,
       reference: input.reference,
     });
   } catch {
