@@ -26,6 +26,7 @@ import {
   VIDEO_EDIT_QUALITY_NOTE,
   type EditQuality,
 } from "@/lib/video-edit-pricing";
+import { usePublicConfig } from "@/lib/use-public-config";
 import {
   AttachBar,
   errorMessage,
