@@ -1,0 +1,11 @@
+# Project Memory
+
+## Core
+Never change or regenerate the BQ Sqwad AI logo — always reuse the original uploaded logo, always on a dark background.
+App background is pure black (#000000); dark gray only for cards and panels.
+Official automated/promotional accounts must never carry a public "official" label anywhere in the UI.
+
+## Memories
+- [Logo is fixed](mem://constraints/logo) — logo must never be redesigned, always the original on dark background
+- [Animation rules](mem://features/animation) — 20 credits/second cartoon pricing, official characters and IDs, LANDLY, admin-only official studio
+- [Referral program rules](mem://features/referral-program) — points, levels, leaderboards, tasks, reward types, unlabeled official automated accounts
