@@ -20,6 +20,7 @@ import {
   VIDEO_QUALITY_TIER_NOTE,
   VIDEO_MAX_GENERATION_SECONDS,
 } from "@/lib/video-pricing";
+import { usePublicConfig } from "@/lib/use-public-config";
 import {
   AttachBar,
   errorMessage,
@@ -32,9 +33,6 @@ import { AvatarVideoPanel } from "@/components/studio/AvatarVideoPanel";
 import { VideoEditPanel } from "@/components/studio/VideoEditPanel";
 
 type Mode = "generate" | "avatar" | "edit";
-
-/** Durations BQ can actually render today — derived from the central config. */
-const DURATION_OPTIONS = videoDurationOptions(VIDEO_MAX_GENERATION_SECONDS);
 
 /** Active render jobs survive reloads and app switches. */
 const ACTIVE_JOB_KEY = "bq.studio.videoJob";
@@ -65,6 +63,10 @@ function rememberedJob(): string | null {
 
 export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Generation) => void }) {
   const { total: creditTotal, refresh: refreshCredits, ensureCredits, openUpgrade } = useCredits();
+  // Live, administrator-controlled rates. The same values the server charges.
+  const { videoRates, videoMaxSeconds } = usePublicConfig();
+  const maxSeconds = videoMaxSeconds || VIDEO_MAX_GENERATION_SECONDS;
+  const DURATION_OPTIONS = videoDurationOptions(maxSeconds);
   const [mode, setMode] = useState<Mode>("generate");
   const [quality, setQuality] = useState<VideoQualityTier>("hd");
 
@@ -99,8 +101,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
 
   const model = models.find((m) => m.id === modelId) ?? models[0];
   // Video generation price = selected quality rate x exact duration in seconds.
-  const rate = videoQualityRate(quality);
-  const cost = videoGenerationCost(quality, Math.max(1, seconds));
+  const rate = videoQualityRate(quality, videoRates);
+  const cost = videoGenerationCost(quality, Math.max(1, seconds), videoRates);
 
   const canSubmit = prompt.trim().length >= 3 && Boolean(model);
 
@@ -328,8 +330,8 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             </div>
             <p className="text-xs text-muted-foreground">
               Your exact selection is used — {formatVideoDuration(seconds)}. The longest length we
-              can render right now is {formatVideoDuration(VIDEO_MAX_GENERATION_SECONDS)}. Longer
-              videos are rendered as continuation shots and joined into one file.
+              can render right now is {formatVideoDuration(maxSeconds)}. Longer videos are rendered
+              as continuation shots and joined into one file.
             </p>
           </div>
         </>
@@ -353,7 +355,9 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
                   }`}
                 >
                   <span className="block font-semibold">{VIDEO_QUALITY_TIER_LABEL[q]}</span>
-                  <span className="block text-xs text-neon">{videoQualityRate(q)} credits/sec</span>
+                  <span className="block text-xs text-neon">
+                    {videoQualityRate(q, videoRates)} credits/sec
+                  </span>
                   <span className="block text-xs text-muted-foreground">
                     {VIDEO_QUALITY_TIER_NOTE[q]}
                   </span>

@@ -13,13 +13,7 @@
  * Every credit movement goes through the existing credit engine
  * (`credits.server.ts`). There is no second wallet and no second ledger.
  */
-import {
-  adminDeleteDoc,
-  adminGetDoc,
-  adminQuery,
-  adminSetDoc,
-
-} from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
 import {
   ANIMATION_CREDITS_PER_SECOND,
   APPROVAL_STATUSES,
@@ -50,8 +44,7 @@ const nowIso = () => new Date().toISOString();
 const newId = () =>
   `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
 
-const str = (value: unknown, fallback = "") =>
-  typeof value === "string" ? value : fallback;
+const str = (value: unknown, fallback = "") => (typeof value === "string" ? value : fallback);
 const num = (value: unknown, fallback = 0) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
@@ -149,7 +142,11 @@ export async function providerStatuses(): Promise<ProviderStatus[]> {
       envKey("OPENAI_API_KEY", "ELEVENLABS_API_KEY") ? "connected" : "not_configured",
     ),
     build("image", "Image provider", envKey("OPENAI_API_KEY") ? "connected" : "not_configured"),
-    build("ai", "AI provider", envKey("OPENAI_API_KEY", "GEMINI_API_KEY") ? "connected" : "not_configured"),
+    build(
+      "ai",
+      "AI provider",
+      envKey("OPENAI_API_KEY", "GEMINI_API_KEY") ? "connected" : "not_configured",
+    ),
   ];
 }
 
@@ -574,6 +571,34 @@ export async function getProject(
   return project;
 }
 
+/**
+ * NON-DESTRUCTIVE SCENE MERGE.
+ *
+ * A scene is a set of independent layers (location/background, characters,
+ * movement, expressions, camera, vehicles, props, music, SFX, effects, dialogue).
+ * Editing one layer — changing the background, for example — must never reset
+ * another. Incoming scenes are therefore merged over the stored scene with the
+ * same id, field by field: only the layers actually provided change, everything
+ * else is preserved exactly as it was.
+ */
+function mergeScenes(
+  incoming: AnimationScene[] | undefined,
+  existing: AnimationScene[],
+): AnimationScene[] {
+  if (!incoming) return existing;
+  const previous = new Map(existing.map((scene) => [scene.id, scene]));
+  return incoming.map((scene, index) => {
+    const before = previous.get(scene.id);
+    if (!before) return { ...scene, index };
+    const merged = { ...before, index } as AnimationScene;
+    for (const [key, value] of Object.entries(scene) as [keyof AnimationScene, unknown][]) {
+      if (value === undefined || key === "index") continue;
+      (merged as Record<string, unknown>)[key as string] = value;
+    }
+    return merged;
+  });
+}
+
 export async function saveProject(input: {
   id?: string;
   uid: string;
@@ -600,7 +625,7 @@ export async function saveProject(input: {
     audience: input.patch.audience ?? existing?.audience ?? "Children",
     seconds: Math.max(1, Math.round(input.patch.seconds ?? existing?.seconds ?? 10)),
     story: input.patch.story ?? existing?.story ?? "",
-    scenes: input.patch.scenes ?? existing?.scenes ?? [],
+    scenes: mergeScenes(input.patch.scenes, existing?.scenes ?? []),
     createdAt: existing?.createdAt ?? nowIso(),
     updatedAt: nowIso(),
   };
@@ -923,8 +948,9 @@ export function costPreview(seconds: number, creditsPerSecond = ANIMATION_CREDIT
   return {
     seconds: duration,
     creditsPerSecond,
-    credits: creditsPerSecond === ANIMATION_CREDITS_PER_SECOND
-      ? animationCost(duration)
-      : duration * creditsPerSecond,
+    credits:
+      creditsPerSecond === ANIMATION_CREDITS_PER_SECOND
+        ? animationCost(duration)
+        : duration * creditsPerSecond,
   };
 }

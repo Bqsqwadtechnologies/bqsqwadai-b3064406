@@ -72,7 +72,13 @@ export function normaliseEditQuality(value: unknown): EditQuality {
   }
 }
 
-export function videoEditingRate(quality: EditQuality): number {
+/** Live editing rate; `rates` comes from the authoritative configuration. */
+export function videoEditingRate(
+  quality: EditQuality,
+  rates?: Partial<Record<EditQuality, number>>,
+): number {
+  const live = rates?.[quality];
+  if (typeof live === "number" && live > 0) return live;
   return VIDEO_EDIT_RATES[quality] ?? VIDEO_EDIT_RATES.hd;
 }
 
@@ -86,9 +92,13 @@ export function roundEditCredits(value: number): number {
 }
 
 /** Total = exact detected duration in seconds × the selected editing rate. */
-export function videoEditingCost(quality: EditQuality, seconds: number): number {
+export function videoEditingCost(
+  quality: EditQuality,
+  seconds: number,
+  rates?: Partial<Record<EditQuality, number>>,
+): number {
   const duration = Math.max(1, Math.round(seconds));
-  return roundEditCredits(videoEditingRate(quality) * duration);
+  return roundEditCredits(videoEditingRate(quality, rates) * duration);
 }
 
 /** "4:37" — how a duration is shown to the user. */

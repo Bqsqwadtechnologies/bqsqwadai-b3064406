@@ -6,6 +6,10 @@
  */
 import { DEFAULT_QUALITY_PRICING, type QualityPricing } from "@/lib/quality-pricing";
 import {
+  DEFAULT_GENERATION_PRICING,
+  type GenerationPricing,
+} from "@/lib/generation-pricing";
+import {
   DEFAULT_CAMERA_QUALITY_POLICY,
   type CameraQualityPolicy,
 } from "@/lib/camera-quality";
@@ -447,6 +451,12 @@ export type PricingConfig = {
   cameraQuality: CameraQualityPolicy;
   /** Chat request tiers and daily free allowance. */
   chatTiers: ChatRequestTierConfig[];
+  /**
+   * Administrator-controlled generation credit costs (Video Creator, video
+   * editing, Animation Studio, image, music, camera). Single source of truth
+   * for every cost calculator and every server-side charge.
+   */
+  generation: GenerationPricing;
   updatedAt?: string;
 };
 
@@ -465,6 +475,7 @@ export const DEFAULT_PRICING: PricingConfig = {
   quality: DEFAULT_QUALITY_PRICING,
   cameraQuality: DEFAULT_CAMERA_QUALITY_POLICY,
   chatTiers: DEFAULT_CHAT_TIERS,
+  generation: DEFAULT_GENERATION_PRICING,
 };
 
 export function featureCost(config: PricingConfig, featureId: string): FeaturePrice | null {

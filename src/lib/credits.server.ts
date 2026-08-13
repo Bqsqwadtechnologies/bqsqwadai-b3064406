@@ -123,6 +123,10 @@ export async function getPricing(force = false): Promise<PricingConfig> {
     console.error("getPricing failed, using defaults", error);
   }
   value = { ...value, cameraQuality: normalisePolicy(value.cameraQuality) };
+  // Generation credit costs were added later. Always normalise so a partial or
+  // hand-edited document can never make a generator free or unpriced.
+  const { normaliseGenerationPricing } = await import("./generation-pricing");
+  value = { ...value, generation: normaliseGenerationPricing(value.generation) };
   pricingCache = { value, at: Date.now() };
   return value;
 }

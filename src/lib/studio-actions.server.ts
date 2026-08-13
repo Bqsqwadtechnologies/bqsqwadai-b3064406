@@ -543,11 +543,14 @@ export async function runVideoGenerate(input: {
 
   // Authoritative pricing: the quality tier sets the rate and the exact
   // selected duration sets the length. Numbers sent by the browser are never
-  // trusted — the charge is always recalculated here.
+  // trusted — the charge is always recalculated here from the live
+  // administrator-controlled configuration.
+  const { getGenerationPricing } = await import("@/lib/system-config.server");
+  const liveVideo = (await getGenerationPricing()).video;
   const quality = normaliseVideoQualityTier(input.quality);
-  const seconds = assertSelectableVideoDuration(input.seconds);
-  const rate = videoQualityRate(quality);
-  const credits = videoGenerationCost(quality, seconds);
+  const seconds = assertSelectableVideoDuration(input.seconds, liveVideo.maxSeconds);
+  const rate = videoQualityRate(quality, liveVideo.rates);
+  const credits = videoGenerationCost(quality, seconds, liveVideo.rates);
 
   const balance = await getBalance(uid);
   if (balance.total < credits) {

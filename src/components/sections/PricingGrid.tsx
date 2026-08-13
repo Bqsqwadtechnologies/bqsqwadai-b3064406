@@ -10,16 +10,33 @@ import {
   formatPrice,
   type SubscriptionPeriod,
 } from "@/lib/pricing";
+import { usePublicConfig } from "@/lib/use-public-config";
 import { cn } from "@/lib/utils";
 
 export function PricingGrid() {
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
+  // Live plans come from the authoritative configuration, so an administrator
+  // price change is published here without a deployment. The shipped catalogue
+  // is only the fallback used until the configuration has loaded.
+  const { data } = usePublicConfig();
   /** Every published price is USD. Paystack settles in its own currency. */
   const price = (value: number) => formatPrice(value, "USD");
 
   const plans = useMemo(
-    () => DEFAULT_SUBSCRIPTIONS.filter((p) => p.enabled && p.period === period),
-    [period],
+    () =>
+      (data?.subscriptions?.length
+        ? data.subscriptions.map((p) => ({
+            id: p.id,
+            name: p.name,
+            credits: p.credits,
+            price: p.price,
+            period: p.period as SubscriptionPeriod,
+            featured: p.featured,
+            description: p.description ?? undefined,
+          }))
+        : DEFAULT_SUBSCRIPTIONS.filter((p) => p.enabled)
+      ).filter((p) => p.period === period),
+    [data, period],
   );
 
   return (
