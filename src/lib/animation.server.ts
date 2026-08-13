@@ -574,6 +574,34 @@ export async function getProject(
   return project;
 }
 
+/**
+ * NON-DESTRUCTIVE SCENE MERGE.
+ *
+ * A scene is a set of independent layers (location/background, characters,
+ * movement, expressions, camera, vehicles, props, music, SFX, effects, dialogue).
+ * Editing one layer — changing the background, for example — must never reset
+ * another. Incoming scenes are therefore merged over the stored scene with the
+ * same id, field by field: only the layers actually provided change, everything
+ * else is preserved exactly as it was.
+ */
+function mergeScenes(
+  incoming: AnimationScene[] | undefined,
+  existing: AnimationScene[],
+): AnimationScene[] {
+  if (!incoming) return existing;
+  const previous = new Map(existing.map((scene) => [scene.id, scene]));
+  return incoming.map((scene, index) => {
+    const before = previous.get(scene.id);
+    if (!before) return { ...scene, index };
+    const merged = { ...before, index } as AnimationScene;
+    for (const [key, value] of Object.entries(scene) as [keyof AnimationScene, unknown][]) {
+      if (value === undefined || key === "index") continue;
+      (merged as Record<string, unknown>)[key as string] = value;
+    }
+    return merged;
+  });
+}
+
 export async function saveProject(input: {
   id?: string;
   uid: string;
@@ -600,7 +628,7 @@ export async function saveProject(input: {
     audience: input.patch.audience ?? existing?.audience ?? "Children",
     seconds: Math.max(1, Math.round(input.patch.seconds ?? existing?.seconds ?? 10)),
     story: input.patch.story ?? existing?.story ?? "",
-    scenes: input.patch.scenes ?? existing?.scenes ?? [],
+    scenes: mergeScenes(input.patch.scenes, existing?.scenes ?? []),
     createdAt: existing?.createdAt ?? nowIso(),
     updatedAt: nowIso(),
   };
