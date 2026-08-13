@@ -12,7 +12,7 @@ import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { storePendingReferral } from "@/lib/referral-invite";
 
-export const Route = createFileRoute("/ref/")({
+export const Route = createFileRoute("/ref/$code")({
   head: () => ({
     meta: [
       { title: "You have been invited to BQ Sqwad AI" },

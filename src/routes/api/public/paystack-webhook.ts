@@ -216,6 +216,12 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           await credits.fulfilPurchase(reference, { note: `Paystack webhook · ${reference}` });
           const { rewardFirstPayment } = await import("@/lib/referrals.server");
           await rewardFirstPayment(purchase.uid).catch(() => undefined);
+          const { recordSubscribedReferral } = await import("@/lib/referral-program.server");
+          await recordSubscribedReferral({
+            inviteeUid: purchase.uid,
+            planId: purchase.planId,
+            reference,
+          }).catch(() => undefined);
         } catch (error) {
           console.error("paystack webhook failed", error);
           const { recordIncident } = await import("@/lib/monitoring.server");

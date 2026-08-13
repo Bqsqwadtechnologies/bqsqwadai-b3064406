@@ -11,6 +11,8 @@ import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/au
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functions";
 import { applyVoicePreference } from "@/lib/voice-preference";
+import { claimReferral } from "@/lib/referral-program.functions";
+import { clearPendingReferral, readPendingReferral } from "@/lib/referral-invite";
 import { trackEvent } from "@/lib/analytics";
 
 export type UserProfile = {
@@ -82,6 +84,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           8000,
         )) as UserProfile;
         setProfile(synced);
+        // A visitor who arrived through /ref/<code> gets attributed once the
+        // account exists. The server rejects self-referrals and duplicates.
+        const pending = readPendingReferral();
+        if (pending) {
+          try {
+            const result = await claimReferral({ data: { idToken, code: pending } });
+            if (result.linked || result.reason !== "unknown-code") clearPendingReferral();
+          } catch (error) {
+            console.error("Referral attribution failed", error);
+          }
+        }
       } catch (error) {
         console.error("Failed to sync profile", error);
         // Never leave the app on an infinite loader: fall back to the auth user.

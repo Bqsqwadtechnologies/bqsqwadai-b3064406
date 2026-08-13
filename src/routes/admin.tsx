@@ -11,6 +11,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   Bot,
   Coins,
+  Handshake,
   Film,
   Gauge,
   GraduationCap,
@@ -69,6 +70,11 @@ const AdminVideoProviders = lazy(() =>
 );
 const AdminAiProviders = lazy(() =>
   import("@/components/admin/AdminAiProviders").then((m) => ({ default: m.AdminAiProviders })),
+);
+const AdminReferralProgram = lazy(() =>
+  import("@/components/admin/AdminReferralProgram").then((m) => ({
+    default: m.AdminReferralProgram,
+  })),
 );
 const AdminAudit = lazy(() =>
   import("@/components/admin/AdminAudit").then((m) => ({ default: m.AdminAudit })),
@@ -181,6 +187,24 @@ const CATEGORIES: Category[] = [
     icon: Users,
     keywords: ["business", "workspace", "enterprise", "leads", "quotes", "assistants"],
     render: () => <AdminBusiness />,
+  },
+  {
+    id: "referrals",
+    label: "Referral program",
+    icon: Handshake,
+    keywords: [
+      "referral",
+      "invite",
+      "leaderboard",
+      "points",
+      "tasks",
+      "rewards",
+      "cash",
+      "airtime",
+      "tickets",
+      "competition",
+    ],
+    render: () => <AdminReferralProgram />,
   },
   {
     id: "security",

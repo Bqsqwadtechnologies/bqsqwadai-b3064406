@@ -267,6 +267,12 @@ export const confirmPaystackPayment = createServerFn({ method: "POST" })
     try {
       const { rewardFirstPayment } = await import("./referrals.server");
       await rewardFirstPayment(user.uid);
+      const { recordSubscribedReferral } = await import("./referral-program.server");
+      await recordSubscribedReferral({
+        inviteeUid: user.uid,
+        planId: purchase.planId,
+        reference: data.reference,
+      });
     } catch (error) {
       console.error("referral reward failed", error);
     }

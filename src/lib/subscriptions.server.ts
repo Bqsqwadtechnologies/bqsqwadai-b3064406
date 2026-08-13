@@ -466,6 +466,12 @@ export async function handleRecurringCharge(input: {
   try {
     const { rewardFirstPayment } = await import("./referrals.server");
     await rewardFirstPayment(resolved.uid);
+    const { recordSubscribedReferral } = await import("./referral-program.server");
+    await recordSubscribedReferral({
+      inviteeUid: resolved.uid,
+      planId: plan.planId,
+      reference: input.reference,
+    });
   } catch {
     /* referral rewards must never block fulfilment */
   }
