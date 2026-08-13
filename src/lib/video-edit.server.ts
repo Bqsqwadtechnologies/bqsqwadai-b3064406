@@ -367,15 +367,18 @@ export async function runVideoEditStart(input: {
     );
   }
   const seconds = Math.max(1, Math.round(probed.seconds));
-  if (seconds > VIDEO_EDIT_MAX_SECONDS) {
+  // Live, administrator-controlled editing rates and ceiling.
+  const { getGenerationPricing } = await import("@/lib/system-config.server");
+  const liveEdit = (await getGenerationPricing()).videoEdit;
+  if (seconds > liveEdit.maxSeconds) {
     throw new Error(
-      `This video is ${formatClock(seconds)} long. The editor currently supports videos up to ${formatClock(VIDEO_EDIT_MAX_SECONDS)}.`,
+      `This video is ${formatClock(seconds)} long. The editor currently supports videos up to ${formatClock(liveEdit.maxSeconds)}.`,
     );
   }
 
   const quality = normaliseEditQuality(input.quality);
-  const rate = videoEditingRate(quality);
-  const credits = videoEditingCost(quality, seconds);
+  const rate = videoEditingRate(quality, liveEdit.rates);
+  const credits = videoEditingCost(quality, seconds, liveEdit.rates);
 
   const balance = await getBalance(uid);
   if (balance.total < credits) {
