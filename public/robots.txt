@@ -18,5 +18,6 @@ Disallow: /frontier
 Disallow: /login
 Disallow: /signup
 Disallow: /animation/official
+Disallow: /ref/
 
 Sitemap: https://bqsqwadai.com/sitemap.xml
