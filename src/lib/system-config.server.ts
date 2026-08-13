@@ -1,0 +1,204 @@
+/**
+ * BQ Sqwad AI — the ONE authoritative runtime configuration service.
+ *
+ * Everything that an administrator may change at runtime is read through this
+ * module: the Admin Control Center, the public pricing surfaces, the Studio
+ * cost calculators and the server-side generation handlers.
+ *
+ *   ADMIN CONTROL → this service → Firestore → BACKEND → PUBLIC UI → CHARGE
+ *
+ * There is deliberately no second configuration layer and no hard-coded live
+ * rate anywhere else: the constants in `generation-pricing.ts` are defaults and
+ * fallbacks only.
+ *
+ * Storage (existing documents, no new database):
+ *   config/pricing    → money prices, features, limits and `generation` costs
+ *   config/animation  → Animation Studio mode/enabled/rate
+ */
+import { getPricing, savePricing } from "@/lib/credits.server";
+import {
+  normaliseGenerationPricing,
+  DEFAULT_GENERATION_PRICING,
+  type GenerationPricing,
+} from "@/lib/generation-pricing";
+import { getAnimationConfig, saveAnimationConfig } from "@/lib/animation.server";
+
+export type ConfigActor = { uid: string; email: string | null };
+
+/**
+ * Live generation credit costs. The cartoon rate comes from the Animation
+ * Studio configuration document, which is the one place it is stored, so the
+ * calculator, the pricing page and the render charge can never disagree.
+ */
+export async function getGenerationPricing(force = false): Promise<GenerationPricing> {
+  const [pricing, animation] = await Promise.all([
+    getPricing(force),
+    getAnimationConfig().catch(() => null),
+  ]);
+  const base = normaliseGenerationPricing(pricing.generation);
+  if (!animation) return base;
+  return {
+    ...base,
+    animation: {
+      creditsPerSecond: animation.creditsPerSecond,
+      maxSeconds: animation.maxSeconds,
+    },
+  };
+}
+
+/** Live cartoon rate — used by the Animation render charge and its calculator. */
+export async function getAnimationRate(): Promise<number> {
+  return (await getGenerationPricing()).animation.creditsPerSecond;
+}
+
+export type PublicConfiguration = {
+  /** Credit costs of every active generator. */
+  generation: GenerationPricing;
+  currency: string;
+  /** Money-priced subscription plans that are currently on sale. */
+  subscriptions: {
+    id: string;
+    name: string;
+    tier: string;
+    period: string;
+    credits: number;
+    price: number;
+    featured: boolean;
+    description: string | null;
+  }[];
+  /** Per-operation feature credit costs that are enabled. */
+  features: { id: string; label: string; credits: number; category: string }[];
+  /** Feature availability the public app may honour (server still enforces). */
+  features_enabled: { animation: boolean; camera: boolean };
+  dailyFreeChatRequests: number;
+  updatedAt: string | null;
+};
+
+/**
+ * Everything the public application is allowed to know. Deliberately excludes
+ * provider settings, secrets, promo codes, metering internals and any
+ * admin-only configuration.
+ */
+export async function getPublicConfiguration(): Promise<PublicConfiguration> {
+  const [pricing, animation] = await Promise.all([
+    getPricing(),
+    getAnimationConfig().catch(() => null),
+  ]);
+  const generation = await getGenerationPricing();
+  return {
+    generation,
+    currency: pricing.currency,
+    subscriptions: (pricing.subscriptions ?? [])
+      .filter((plan) => plan.enabled)
+      .map((plan) => ({
+        id: plan.id,
+        name: plan.name,
+        tier: plan.tier,
+        period: plan.period,
+        credits: plan.credits,
+        price: plan.price,
+        featured: plan.featured === true,
+        description: plan.description ?? null,
+      })),
+    features: (pricing.features ?? [])
+      .filter((f) => f.enabled)
+      .map((f) => ({ id: f.id, label: f.label, credits: f.credits, category: f.category })),
+    features_enabled: {
+      animation: animation ? animation.enabled : true,
+      camera: pricing.camera?.enabled !== false,
+    },
+    dailyFreeChatRequests: pricing.dailyLimits?.dailyFreeChatRequests ?? 15,
+    updatedAt: pricing.updatedAt ?? null,
+  };
+}
+
+/** Admin view: the public configuration plus the editable raw values. */
+export async function getAdminConfiguration() {
+  const [pricing, animation, generation] = await Promise.all([
+    getPricing(true),
+    getAnimationConfig().catch(() => null),
+    getGenerationPricing(true),
+  ]);
+  return {
+    generation,
+    animationStudio: animation ?? { enabled: true, mode: "demo" as const },
+    currency: pricing.currency,
+    updatedAt: pricing.updatedAt ?? null,
+    /** Optimistic-concurrency token: a save is rejected if this moved on. */
+    version: pricing.updatedAt ?? "",
+    defaults: DEFAULT_GENERATION_PRICING,
+  };
+}
+
+export type GenerationPricingPatch = {
+  video?: Partial<GenerationPricing["video"]>;
+  videoEdit?: Partial<GenerationPricing["videoEdit"]>;
+  animation?: Partial<GenerationPricing["animation"]>;
+  image?: Partial<GenerationPricing["image"]>;
+  music?: Partial<GenerationPricing["music"]>;
+  camera?: Partial<GenerationPricing["camera"]>;
+};
+
+/**
+ * Writes generation credit costs. The write is confirmed by re-reading the
+ * document, so the Admin UI only ever reports success on a real write. Every
+ * change is audited with its old and new value.
+ */
+export async function updateGenerationPricing(input: {
+  patch: GenerationPricingPatch;
+  actor: ConfigActor;
+  /** `updatedAt` the admin screen last saw. Mismatch = another admin saved. */
+  expectedVersion?: string;
+}): Promise<GenerationPricing> {
+  const pricing = await getPricing(true);
+  if (
+    input.expectedVersion &&
+    pricing.updatedAt &&
+    input.expectedVersion !== pricing.updatedAt
+  ) {
+    throw new Error(
+      "Another administrator changed this configuration while you were editing. Reload and apply your change again.",
+    );
+  }
+
+  const current = normaliseGenerationPricing(pricing.generation);
+  const next = normaliseGenerationPricing({
+    video: { ...current.video, ...(input.patch.video ?? {}) },
+    videoEdit: { ...current.videoEdit, ...(input.patch.videoEdit ?? {}) },
+    animation: { ...current.animation, ...(input.patch.animation ?? {}) },
+    image: { ...current.image, ...(input.patch.image ?? {}) },
+    music: { ...current.music, ...(input.patch.music ?? {}) },
+    camera: { ...current.camera, ...(input.patch.camera ?? {}) },
+  });
+
+  // The cartoon rate lives in the Animation Studio document — keep that single
+  // source of truth in step rather than storing a second copy here.
+  if (input.patch.animation) {
+    await saveAnimationConfig(
+      {
+        creditsPerSecond: next.animation.creditsPerSecond,
+        maxSeconds: next.animation.maxSeconds,
+      },
+      input.actor.uid,
+    );
+  }
+
+  await savePricing({ ...pricing, generation: next });
+
+  // Confirm the write actually landed before anyone reports "Saved".
+  const confirmed = await getGenerationPricing(true);
+
+  const { logAudit } = await import("./audit.server");
+  await logAudit({
+    actorUid: input.actor.uid,
+    actorEmail: input.actor.email,
+    action: "admin.generation_pricing",
+    target: "config/pricing#generation",
+    metadata: {
+      before: current as unknown as Record<string, unknown>,
+      after: confirmed as unknown as Record<string, unknown>,
+    },
+  });
+
+  return confirmed;
+}
