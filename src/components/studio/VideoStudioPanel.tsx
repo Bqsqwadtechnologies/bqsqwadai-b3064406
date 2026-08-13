@@ -330,7 +330,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
             </div>
             <p className="text-xs text-muted-foreground">
               Your exact selection is used — {formatVideoDuration(seconds)}. The longest length we
-              can render right now is {formatVideoDuration(VIDEO_MAX_GENERATION_SECONDS)}. Longer
+              can render right now is {formatVideoDuration(maxSeconds)}. Longer
               videos are rendered as continuation shots and joined into one file.
             </p>
           </div>
@@ -355,7 +355,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
                   }`}
                 >
                   <span className="block font-semibold">{VIDEO_QUALITY_TIER_LABEL[q]}</span>
-                  <span className="block text-xs text-neon">{videoQualityRate(q)} credits/sec</span>
+                  <span className="block text-xs text-neon">{videoQualityRate(q, videoRates)} credits/sec</span>
                   <span className="block text-xs text-muted-foreground">
                     {VIDEO_QUALITY_TIER_NOTE[q]}
                   </span>

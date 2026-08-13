@@ -197,9 +197,12 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
   );
 
   const editOp = EDIT_OPS.find((o) => o.id === operation)!;
-  const rate = videoEditingRate(quality);
+  // Live, administrator-controlled editing rates — identical to the charge.
+  const { videoEditRates, videoEditMaxSeconds } = usePublicConfig();
+  const maxEditSeconds = videoEditMaxSeconds || VIDEO_EDIT_MAX_SECONDS;
+  const rate = videoEditingRate(quality, videoEditRates);
   const seconds = source?.seconds ?? 0;
-  const cost = source ? videoEditingCost(quality, seconds) : 0;
+  const cost = source ? videoEditingCost(quality, seconds, videoEditRates) : 0;
 
   /* ------------------------------- upload ------------------------------- */
 
@@ -219,9 +222,9 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
       const analysed = await extractFrames(file, (ratio) =>
         setUploadPercent(Math.round(ratio * 10)),
       );
-      if (analysed.seconds > VIDEO_EDIT_MAX_SECONDS) {
+      if (analysed.seconds > maxEditSeconds) {
         throw new Error(
-          `This video is ${formatClock(analysed.seconds)} long. The editor supports videos up to ${formatClock(VIDEO_EDIT_MAX_SECONDS)}.`,
+          `This video is ${formatClock(analysed.seconds)} long. The editor supports videos up to ${formatClock(maxEditSeconds)}.`,
         );
       }
 
@@ -434,7 +437,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
       <div className="space-y-1">
         <h3 className="text-base font-semibold">AI Video Editor</h3>
         <p className="text-xs text-muted-foreground">
-          Edit a video you already have — up to {formatClock(VIDEO_EDIT_MAX_SECONDS)} long and 400
+          Edit a video you already have — up to {formatClock(maxEditSeconds)} long and 400
           MB. We read the exact length from your file, so you are only charged for the video you
           actually upload.
         </p>
@@ -562,7 +565,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
               }`}
             >
               <span className="block font-semibold">{VIDEO_EDIT_QUALITY_LABEL[q]}</span>
-              <span className="block text-xs text-neon">{videoEditingRate(q)} credits/sec</span>
+              <span className="block text-xs text-neon">{videoEditingRate(q, videoEditRates)} credits/sec</span>
               <span className="block text-xs text-muted-foreground">
                 {VIDEO_EDIT_QUALITY_NOTE[q]}
               </span>
