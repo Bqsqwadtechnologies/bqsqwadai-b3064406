@@ -44,13 +44,13 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as AnimationIndexRouteImport } from './routes/animation.index'
+import { Route as RefCodeRouteImport } from './routes/ref.$code'
 import { Route as LearnSubjectRouteImport } from './routes/learn.$subject'
 import { Route as ApiVoiceTurnRouteImport } from './routes/api/voice-turn'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AnimationOfficialRouteImport } from './routes/animation.official'
-import { Route as RefRouteImport } from './routes/ref.'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
@@ -237,6 +237,11 @@ const AnimationIndexRoute = AnimationIndexRouteImport.update({
   path: '/animation/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RefCodeRoute = RefCodeRouteImport.update({
+  id: '/ref/$code',
+  path: '/ref/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LearnSubjectRoute = LearnSubjectRouteImport.update({
   id: '/learn/$subject',
   path: '/learn/$subject',
@@ -265,11 +270,6 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const AnimationOfficialRoute = AnimationOfficialRouteImport.update({
   id: '/animation/official',
   path: '/animation/official',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RefRoute = RefRouteImport.update({
-  id: '/ref/',
-  path: '/ref/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
@@ -360,13 +360,13 @@ export interface FileRoutesByFullPath {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
-  '/ref/': typeof RefRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
   '/learn/$subject': typeof LearnSubjectRoute
+  '/ref/$code': typeof RefCodeRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
@@ -414,13 +414,13 @@ export interface FileRoutesByTo {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
-  '/ref': typeof RefRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
   '/learn/$subject': typeof LearnSubjectRoute
+  '/ref/$code': typeof RefCodeRoute
   '/animation': typeof AnimationIndexRoute
   '/learn': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
@@ -469,13 +469,13 @@ export interface FileRoutesById {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
-  '/ref/': typeof RefRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
   '/learn/$subject': typeof LearnSubjectRoute
+  '/ref/$code': typeof RefCodeRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
@@ -525,13 +525,13 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
-    | '/ref/'
     | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
     | '/learn/$subject'
+    | '/ref/$code'
     | '/animation/'
     | '/learn/'
     | '/api/file/$'
@@ -579,13 +579,13 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
-    | '/ref'
     | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
     | '/learn/$subject'
+    | '/ref/$code'
     | '/animation'
     | '/learn'
     | '/api/file/$'
@@ -633,13 +633,13 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
-    | '/ref/'
     | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
     | '/learn/$subject'
+    | '/ref/$code'
     | '/animation/'
     | '/learn/'
     | '/api/file/$'
@@ -688,13 +688,13 @@ export interface RootRouteChildren {
   TranslatorRoute: typeof TranslatorRoute
   TruthguardRoute: typeof TruthguardRoute
   VoiceRoute: typeof VoiceRoute
-  RefRoute: typeof RefRoute
   AnimationOfficialRoute: typeof AnimationOfficialRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
   ApiVoiceTurnRoute: typeof ApiVoiceTurnRoute
   LearnSubjectRoute: typeof LearnSubjectRoute
+  RefCodeRoute: typeof RefCodeRoute
   AnimationIndexRoute: typeof AnimationIndexRoute
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
@@ -956,6 +956,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnimationIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ref/$code': {
+      id: '/ref/$code'
+      path: '/ref/$code'
+      fullPath: '/ref/$code'
+      preLoaderRoute: typeof RefCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/learn/$subject': {
       id: '/learn/$subject'
       path: '/learn/$subject'
@@ -996,13 +1003,6 @@ declare module '@tanstack/react-router' {
       path: '/animation/official'
       fullPath: '/animation/official'
       preLoaderRoute: typeof AnimationOfficialRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ref/': {
-      id: '/ref/'
-      path: '/ref'
-      fullPath: '/ref/'
-      preLoaderRoute: typeof RefRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/widget': {
@@ -1112,13 +1112,13 @@ const rootRouteChildren: RootRouteChildren = {
   TranslatorRoute: TranslatorRoute,
   TruthguardRoute: TruthguardRoute,
   VoiceRoute: VoiceRoute,
-  RefRoute: RefRoute,
   AnimationOfficialRoute: AnimationOfficialRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
   ApiVoiceTurnRoute: ApiVoiceTurnRoute,
   LearnSubjectRoute: LearnSubjectRoute,
+  RefCodeRoute: RefCodeRoute,
   AnimationIndexRoute: AnimationIndexRoute,
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
