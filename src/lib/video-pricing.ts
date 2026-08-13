@@ -89,14 +89,28 @@ export function normaliseVideoQualityTier(value: unknown): VideoQualityTier {
   }
 }
 
-export function videoQualityRate(quality: VideoQualityTier): number {
+/**
+ * Live rate for a quality tier. `rates` is the administrator-controlled table
+ * from the authoritative configuration; the constants above are only the
+ * fallback used before the configuration has loaded.
+ */
+export function videoQualityRate(
+  quality: VideoQualityTier,
+  rates?: Partial<Record<VideoQualityTier, number>>,
+): number {
+  const live = rates?.[quality];
+  if (typeof live === "number" && live > 0) return live;
   return VIDEO_QUALITY_RATES[quality] ?? VIDEO_QUALITY_RATES.hd;
 }
 
 /** Total = exact duration in seconds × the rate of the selected quality. */
-export function videoGenerationCost(quality: VideoQualityTier, seconds: number): number {
+export function videoGenerationCost(
+  quality: VideoQualityTier,
+  seconds: number,
+  rates?: Partial<Record<VideoQualityTier, number>>,
+): number {
   const duration = Math.max(1, Math.round(seconds));
-  return Math.ceil(videoQualityRate(quality) * duration);
+  return Math.ceil(videoQualityRate(quality, rates) * duration);
 }
 
 /**
@@ -120,8 +134,12 @@ export function assertSelectableVideoDuration(
 }
 
 /** Everything the UI needs for a live cost preview. */
-export function videoCostBreakdown(quality: VideoQualityTier, seconds: number) {
-  const rate = videoQualityRate(quality);
+export function videoCostBreakdown(
+  quality: VideoQualityTier,
+  seconds: number,
+  rates?: Partial<Record<VideoQualityTier, number>>,
+) {
+  const rate = videoQualityRate(quality, rates);
   const duration = Math.max(1, Math.round(seconds));
   return {
     quality,
@@ -129,6 +147,6 @@ export function videoCostBreakdown(quality: VideoQualityTier, seconds: number) {
     seconds: duration,
     durationLabel: formatVideoDuration(duration),
     rate,
-    total: videoGenerationCost(quality, duration),
+    total: videoGenerationCost(quality, duration, rates),
   };
 }
