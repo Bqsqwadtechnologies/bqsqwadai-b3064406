@@ -137,11 +137,6 @@ export function AdminOverview() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Administrator"
-        title="Admin Dashboard"
-        description="Live Firebase data. Every action is verified on the server before it runs."
-      />
       <Section className="py-12">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
