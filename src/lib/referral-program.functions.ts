@@ -187,7 +187,7 @@ export const adminIssueReferralReward = createServerFn({ method: "POST" })
       reason: data.reason,
       source: "admin",
       adminUid: admin.uid,
-      adminEmail: admin.email,
+      adminEmail: admin.email ?? undefined,
     });
     if (!reward) throw new Error("That reward type is currently disabled or the amount was invalid.");
     return reward;
