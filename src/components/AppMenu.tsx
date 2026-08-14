@@ -197,7 +197,7 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
             <Link to="/contact">Feedback / report a problem</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to="/privacy">Privacy policy</Link>
+            <Link to="/privacy-policy">Privacy policy</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link to="/terms">Terms of service</Link>

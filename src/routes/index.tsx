@@ -230,7 +230,7 @@ function Home() {
           </p>
           <p className="mt-4 text-sm text-muted-foreground">
             Read the{" "}
-            <Link to="/privacy" className="text-neon hover:underline">
+            <Link to="/privacy-policy" className="text-neon hover:underline">
               BQ Sqwad AI privacy policy
             </Link>{" "}
             for how data and permissions are handled.

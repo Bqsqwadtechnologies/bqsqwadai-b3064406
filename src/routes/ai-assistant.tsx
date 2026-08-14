@@ -153,7 +153,7 @@ function AiAssistantPage() {
           </p>
           <p className="mt-4 text-sm text-muted-foreground">
             See the{" "}
-            <Link to="/privacy" className="text-neon hover:underline">
+            <Link to="/privacy-policy" className="text-neon hover:underline">
               BQ Sqwad AI privacy policy
             </Link>{" "}
             for how account data is handled.
