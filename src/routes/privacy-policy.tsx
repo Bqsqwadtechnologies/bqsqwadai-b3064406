@@ -20,7 +20,7 @@ export const Route = createFileRoute("/privacy-policy")({
 interface PolicySection {
   id: string;
   h: string;
-  body: React.ReactNode;
+  body: ReactNode;
 }
 
 const sections: PolicySection[] = [
