@@ -108,7 +108,7 @@ const sections: PolicySection[] = [
           <li>Personalise your experience when you opt into memory or preferences;</li>
           <li>Manage your account, credits, subscriptions and payments;</li>
           <li>Detect and prevent fraud, abuse and security incidents;</li>
-          <li>Improve product quality, train models only with aggregated or anonymised data, and fix</li>
+          <li>Improve product quality, fix bugs and develop new features using aggregated or anonymised data;</li>
           <li>Communicate with you about your account, updates or support requests.</li>
         </ul>
         <p className="mt-3">
