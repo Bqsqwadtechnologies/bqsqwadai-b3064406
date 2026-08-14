@@ -274,6 +274,17 @@ const sections: PolicySection[] = [
           from the email address associated with your account. We respond within the time required
           by applicable law.
         </p>
+        <p className="mt-3">
+          To delete your account and associated data, use our dedicated{" "}
+          <a href="/delete-account" className="text-neon hover:underline">
+            Account &amp; Data Deletion Request
+          </a>{" "}
+          page. You do not need to sign in or reinstall the app. Deletion is confirmed by email
+          before it is processed, and confirmed requests are completed within 30 days. Payment and
+          transaction records are retained where accounting, tax and anti-fraud law requires it
+          (typically up to 7 years), and security logs are kept in minimised form for up to 12
+          months.
+        </p>
       </>
     ),
   },

@@ -10,8 +10,17 @@ const nav = [
   { to: "/ai-video-generator", label: "AI Video Generator" },
   { to: "/pricing", label: "Pricing" },
   { to: "/contact", label: "Contact" },
+] as const;
+
+/** Public legal & support pages (required for app-store listings). */
+const legal = [
   { to: "/privacy-policy", label: "Privacy Policy" },
   { to: "/terms", label: "Terms of Service" },
+  { to: "/delete-account", label: "Delete Account" },
+  { to: "/refund-policy", label: "Refund Policy" },
+  { to: "/community-guidelines", label: "Community Guidelines" },
+  { to: "/ai-usage", label: "AI Usage Policy" },
+  { to: "/copyright", label: "Copyright" },
 ] as const;
 
 /** The five BQ Sqwad AI products, so every one is reachable from any page. */
@@ -52,6 +61,17 @@ export function Footer() {
           </nav>
           <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-border/60 pt-5">
             {products.map((l) => (
+              <Link
+                key={l.label}
+                to={l.to}
+                className="text-xs text-muted-foreground transition-colors hover:text-neon"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+          <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-border/60 pt-5">
+            {legal.map((l) => (
               <Link
                 key={l.label}
                 to={l.to}
