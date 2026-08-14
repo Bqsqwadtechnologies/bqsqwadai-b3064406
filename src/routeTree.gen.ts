@@ -31,6 +31,7 @@ import { Route as LearningRouteImport } from './routes/learning'
 import { Route as FrontierRouteImport } from './routes/frontier'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as DeviceRouteImport } from './routes/device'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -171,6 +172,11 @@ const FeaturesRoute = FeaturesRouteImport.update({
 const DeviceRoute = DeviceRouteImport.update({
   id: '/device',
   path: '/device',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
@@ -400,6 +407,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
@@ -456,6 +464,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
@@ -513,6 +522,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/credits'
     | '/dashboard'
+    | '/delete-account'
     | '/device'
     | '/features'
     | '/frontier'
@@ -568,6 +578,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/credits'
     | '/dashboard'
+    | '/delete-account'
     | '/device'
     | '/features'
     | '/frontier'
@@ -623,6 +634,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/credits'
     | '/dashboard'
+    | '/delete-account'
     | '/device'
     | '/features'
     | '/frontier'
@@ -679,6 +691,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   CreditsRoute: typeof CreditsRoute
   DashboardRoute: typeof DashboardRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   DeviceRoute: typeof DeviceRoute
   FeaturesRoute: typeof FeaturesRoute
   FrontierRoute: typeof FrontierRoute
@@ -876,6 +889,13 @@ declare module '@tanstack/react-router' {
       path: '/device'
       fullPath: '/device'
       preLoaderRoute: typeof DeviceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -1111,6 +1131,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   CreditsRoute: CreditsRoute,
   DashboardRoute: DashboardRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   DeviceRoute: DeviceRoute,
   FeaturesRoute: FeaturesRoute,
   FrontierRoute: FrontierRoute,
