@@ -10,7 +10,7 @@ const nav = [
   { to: "/ai-video-generator", label: "AI Video Generator" },
   { to: "/pricing", label: "Pricing" },
   { to: "/contact", label: "Contact" },
-  { to: "/privacy", label: "Privacy Policy" },
+  { to: "/privacy-policy", label: "Privacy Policy" },
   { to: "/terms", label: "Terms of Service" },
 ] as const;
 

@@ -412,7 +412,7 @@ function SettingsContent() {
             <h2 className="text-sm font-semibold">Privacy, data &amp; account</h2>
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="silver" size="sm">
-                <Link to="/privacy">Privacy policy</Link>
+                <Link to="/privacy-policy">Privacy policy</Link>
               </Button>
               <Button asChild variant="silver" size="sm">
                 <Link to="/terms">Terms of service</Link>
