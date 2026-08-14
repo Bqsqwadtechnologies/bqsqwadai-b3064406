@@ -33,7 +33,12 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/pricing", changefreq: "monthly", priority: "0.8" },
           { path: "/contact", changefreq: "monthly", priority: "0.7" },
           { path: "/privacy-policy", changefreq: "yearly", priority: "0.5" },
+          { path: "/delete-account", changefreq: "yearly", priority: "0.5" },
           { path: "/terms", changefreq: "yearly", priority: "0.3" },
+          { path: "/refund-policy", changefreq: "yearly", priority: "0.3" },
+          { path: "/community-guidelines", changefreq: "yearly", priority: "0.3" },
+          { path: "/ai-usage", changefreq: "yearly", priority: "0.3" },
+          { path: "/copyright", changefreq: "yearly", priority: "0.3" },
         ];
 
         // Indexable subject pages: the highest-importance subjects from the

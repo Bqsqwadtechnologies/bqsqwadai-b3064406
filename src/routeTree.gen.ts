@@ -18,6 +18,7 @@ import { Route as StudioRouteImport } from './routes/studio'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -31,14 +32,18 @@ import { Route as LearningRouteImport } from './routes/learning'
 import { Route as FrontierRouteImport } from './routes/frontier'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as DeviceRouteImport } from './routes/device'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as CopyrightRouteImport } from './routes/copyright'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CompanionRouteImport } from './routes/companion'
+import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CameraRouteImport } from './routes/camera'
 import { Route as BusinessRouteImport } from './routes/business'
 import { Route as AiVideoGeneratorRouteImport } from './routes/ai-video-generator'
+import { Route as AiUsageRouteImport } from './routes/ai-usage'
 import { Route as AiAssistantRouteImport } from './routes/ai-assistant'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
@@ -108,6 +113,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RefundPolicyRoute = RefundPolicyRouteImport.update({
+  id: '/refund-policy',
+  path: '/refund-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReferralsRoute = ReferralsRouteImport.update({
   id: '/referrals',
   path: '/referrals',
@@ -173,6 +183,11 @@ const DeviceRoute = DeviceRouteImport.update({
   path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -183,6 +198,11 @@ const CreditsRoute = CreditsRouteImport.update({
   path: '/credits',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CopyrightRoute = CopyrightRouteImport.update({
+  id: '/copyright',
+  path: '/copyright',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -191,6 +211,11 @@ const ContactRoute = ContactRouteImport.update({
 const CompanionRoute = CompanionRouteImport.update({
   id: '/companion',
   path: '/companion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
+  id: '/community-guidelines',
+  path: '/community-guidelines',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatRoute = ChatRouteImport.update({
@@ -211,6 +236,11 @@ const BusinessRoute = BusinessRouteImport.update({
 const AiVideoGeneratorRoute = AiVideoGeneratorRouteImport.update({
   id: '/ai-video-generator',
   path: '/ai-video-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiUsageRoute = AiUsageRouteImport.update({
+  id: '/ai-usage',
+  path: '/ai-usage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AiAssistantRoute = AiAssistantRouteImport.update({
@@ -337,14 +367,18 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
+  '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
   '/contact': typeof ContactRoute
+  '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
@@ -358,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/receipts': typeof ReceiptsRoute
   '/referrals': typeof ReferralsRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -392,14 +427,18 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
+  '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
   '/contact': typeof ContactRoute
+  '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
@@ -413,6 +452,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/receipts': typeof ReceiptsRoute
   '/referrals': typeof ReferralsRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -448,14 +488,18 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/ai-assistant': typeof AiAssistantRoute
+  '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
   '/contact': typeof ContactRoute
+  '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
   '/dashboard': typeof DashboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
@@ -469,6 +513,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/receipts': typeof ReceiptsRoute
   '/referrals': typeof ReferralsRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -505,14 +550,18 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/ai-assistant'
+    | '/ai-usage'
     | '/ai-video-generator'
     | '/business'
     | '/camera'
     | '/chat'
+    | '/community-guidelines'
     | '/companion'
     | '/contact'
+    | '/copyright'
     | '/credits'
     | '/dashboard'
+    | '/delete-account'
     | '/device'
     | '/features'
     | '/frontier'
@@ -526,6 +575,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/receipts'
     | '/referrals'
+    | '/refund-policy'
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
@@ -560,14 +610,18 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/ai-assistant'
+    | '/ai-usage'
     | '/ai-video-generator'
     | '/business'
     | '/camera'
     | '/chat'
+    | '/community-guidelines'
     | '/companion'
     | '/contact'
+    | '/copyright'
     | '/credits'
     | '/dashboard'
+    | '/delete-account'
     | '/device'
     | '/features'
     | '/frontier'
@@ -581,6 +635,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/receipts'
     | '/referrals'
+    | '/refund-policy'
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
@@ -615,14 +670,18 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/ai-assistant'
+    | '/ai-usage'
     | '/ai-video-generator'
     | '/business'
     | '/camera'
     | '/chat'
+    | '/community-guidelines'
     | '/companion'
     | '/contact'
+    | '/copyright'
     | '/credits'
     | '/dashboard'
+    | '/delete-account'
     | '/device'
     | '/features'
     | '/frontier'
@@ -636,6 +695,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/receipts'
     | '/referrals'
+    | '/refund-policy'
     | '/settings'
     | '/signup'
     | '/sitemap.xml'
@@ -671,14 +731,18 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   AiAssistantRoute: typeof AiAssistantRoute
+  AiUsageRoute: typeof AiUsageRoute
   AiVideoGeneratorRoute: typeof AiVideoGeneratorRoute
   BusinessRoute: typeof BusinessRoute
   CameraRoute: typeof CameraRoute
   ChatRoute: typeof ChatRoute
+  CommunityGuidelinesRoute: typeof CommunityGuidelinesRoute
   CompanionRoute: typeof CompanionRoute
   ContactRoute: typeof ContactRoute
+  CopyrightRoute: typeof CopyrightRoute
   CreditsRoute: typeof CreditsRoute
   DashboardRoute: typeof DashboardRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   DeviceRoute: typeof DeviceRoute
   FeaturesRoute: typeof FeaturesRoute
   FrontierRoute: typeof FrontierRoute
@@ -692,6 +756,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   ReceiptsRoute: typeof ReceiptsRoute
   ReferralsRoute: typeof ReferralsRoute
+  RefundPolicyRoute: typeof RefundPolicyRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -787,6 +852,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/refund-policy': {
+      id: '/refund-policy'
+      path: '/refund-policy'
+      fullPath: '/refund-policy'
+      preLoaderRoute: typeof RefundPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/referrals': {
       id: '/referrals'
       path: '/referrals'
@@ -878,6 +950,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -892,6 +971,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/copyright': {
+      id: '/copyright'
+      path: '/copyright'
+      fullPath: '/copyright'
+      preLoaderRoute: typeof CopyrightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -904,6 +990,13 @@ declare module '@tanstack/react-router' {
       path: '/companion'
       fullPath: '/companion'
       preLoaderRoute: typeof CompanionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community-guidelines': {
+      id: '/community-guidelines'
+      path: '/community-guidelines'
+      fullPath: '/community-guidelines'
+      preLoaderRoute: typeof CommunityGuidelinesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat': {
@@ -932,6 +1025,13 @@ declare module '@tanstack/react-router' {
       path: '/ai-video-generator'
       fullPath: '/ai-video-generator'
       preLoaderRoute: typeof AiVideoGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-usage': {
+      id: '/ai-usage'
+      path: '/ai-usage'
+      fullPath: '/ai-usage'
+      preLoaderRoute: typeof AiUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ai-assistant': {
@@ -1103,14 +1203,18 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   AiAssistantRoute: AiAssistantRoute,
+  AiUsageRoute: AiUsageRoute,
   AiVideoGeneratorRoute: AiVideoGeneratorRoute,
   BusinessRoute: BusinessRoute,
   CameraRoute: CameraRoute,
   ChatRoute: ChatRoute,
+  CommunityGuidelinesRoute: CommunityGuidelinesRoute,
   CompanionRoute: CompanionRoute,
   ContactRoute: ContactRoute,
+  CopyrightRoute: CopyrightRoute,
   CreditsRoute: CreditsRoute,
   DashboardRoute: DashboardRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   DeviceRoute: DeviceRoute,
   FeaturesRoute: FeaturesRoute,
   FrontierRoute: FrontierRoute,
@@ -1124,6 +1228,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   ReceiptsRoute: ReceiptsRoute,
   ReferralsRoute: ReferralsRoute,
+  RefundPolicyRoute: RefundPolicyRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
