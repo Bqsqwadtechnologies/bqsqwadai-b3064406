@@ -29,6 +29,7 @@ function DeleteAccount() {
   const search = useSearch({ from: "/delete-account" });
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [emailed, setEmailed] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<"idle" | "working" | "done" | "failed">("idle");
 
@@ -47,12 +48,13 @@ function DeleteAccount() {
     setSending(true);
     setError(null);
     try {
-      await submitDeletionRequest({
+      const res = await submitDeletionRequest({
         data: {
           email: String(fd.get("email") ?? ""),
           reason: String(fd.get("reason") ?? ""),
         },
       });
+      setEmailed(res.emailed);
       setSent(true);
       form.reset();
     } catch {
@@ -191,10 +193,16 @@ function DeleteAccount() {
           {sending ? "Submitting…" : "Request account deletion"}
         </Button>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {sent && (
+        {sent && emailed && (
           <p className="text-sm text-neon">
             Request received. Check your inbox for a confirmation email from BQ Sqwad AI and click
             the link to confirm. Nothing is deleted until you confirm.
+          </p>
+        )}
+        {sent && !emailed && (
+          <p className="text-sm text-neon">
+            Request received and logged. We couldn't send the confirmation email automatically — our
+            team will contact you at that address to verify the request before anything is deleted.
           </p>
         )}
       </form>
