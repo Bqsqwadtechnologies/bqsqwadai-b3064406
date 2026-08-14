@@ -225,7 +225,7 @@ const sections: PolicySection[] = [
     h: "Data retention",
     body: (
       <>
-        <p>We retain your information for as long as necessary to provide the Services and comply</p>
+        <p>We retain your information for as long as necessary to provide the Services and comply with applicable legal obligations.</p>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
           <li>
             <strong className="text-foreground">Account data:</strong> retained while your account
