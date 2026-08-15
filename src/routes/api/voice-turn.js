@@ -1,0 +1,158 @@
+/**
+ * Streaming conversational turn for the shared BQ Sqwad Voice Engine.
+ *
+ * One endpoint serves Live Voice and Live Camera: the caller sends the spoken
+ * turn (plus the current camera frame when the question needs eyes) and the
+ * reply is streamed back as plain text so the UI can show it progressively and
+ * start speaking the first sentence long before generation finishes.
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+const bodySchema = z.object({
+    idToken: z.string().min(20),
+    question: z.string().trim().min(1).max(2000),
+    history: z
+        .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(4000) }))
+        .max(16)
+        .optional(),
+    /** Current camera frame — only sent when the turn actually needs vision. */
+    imageDataUrl: z.string().startsWith("data:image/").max(8000000).optional(),
+    style: z
+        .enum(["concise", "balanced", "detailed", "friendly", "professional"])
+        .default("balanced"),
+    language: z.string().trim().max(20).default("en-US"),
+});
+const STYLE_RULES = {
+    concise: "Answer in one or two short sentences. No preamble.",
+    balanced: "Answer in two or three natural sentences. Lead with the answer, no preamble.",
+    detailed: "Answer thoroughly but stay spoken-friendly, up to about 120 words.",
+    friendly: "Answer warmly and personally, like a close friend on a call.",
+    professional: "Answer precisely and professionally, calm and measured.",
+};
+export const Route = createFileRoute("/api/voice-turn")({
+    server: {
+        handlers: {
+            POST: async ({ request }) => {
+                let parsed;
+                try {
+                    parsed = bodySchema.parse(await request.json());
+                }
+                catch {
+                    return Response.json({ error: "Invalid voice request." }, { status: 400 });
+                }
+                let uid;
+                try {
+                    const { requireUid } = await import("@/lib/chat.server");
+                    uid = await requireUid(parsed.idToken);
+                }
+                catch {
+                    return Response.json({ error: "Please sign in again to use voice." }, { status: 401 });
+                }
+                // Every pre-flight check runs in parallel: they are independent, and
+                // running them in sequence added a fixed delay to every spoken turn.
+                const [{ rateLimit }, { adminGetDoc }] = await Promise.all([
+                    import("@/lib/guard.server"),
+                    import("@/lib/firebase-admin.server"),
+                ]);
+                const [limit, profile] = await Promise.all([
+                    rateLimit("voice-turn", uid, 60, 60000),
+                    adminGetDoc(`users/${uid}`),
+                ]);
+                if (!limit.allowed) {
+                    return Response.json({ error: "You are speaking faster than we can answer. Give it a second." }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
+                }
+                if (profile?.suspended === true) {
+                    return Response.json({ error: "Your account is suspended." }, { status: 403 });
+                }
+                if (parsed.imageDataUrl) {
+                    const { getBalance, getPricing } = await import("@/lib/credits.server");
+                    const [pricing, balance] = await Promise.all([getPricing(), getBalance(uid)]);
+                    if (!pricing.camera.enabled) {
+                        return Response.json({ error: "Live Camera is temporarily disabled." }, { status: 503 });
+                    }
+                    if (balance.total < 1) {
+                        return Response.json({ error: "You are out of credits. Top up to keep using Live Camera." }, { status: 402 });
+                    }
+                }
+                const { streamText } = await import("ai");
+                // Live Voice uses the SAME central assistant router as every other
+                // surface: one model-selection path, no separate voice provider setup.
+                const { BQ_SYSTEM_PROMPT, noteProviderFailure, noteProviderSuccess } = await import("@/lib/ai-gateway.server");
+                const { selectAssistant } = await import("@/lib/assistant.server");
+                const providers = (await selectAssistant({
+                    text: parsed.question,
+                    hasFile: Boolean(parsed.imageDataUrl),
+                })).chain;
+                if (providers.length === 0) {
+                    return Response.json({ error: "AI services are temporarily unavailable. Please try again shortly." }, { status: 503 });
+                }
+                const system = [
+                    BQ_SYSTEM_PROMPT,
+                    `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
+                    STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced,
+                    `LANGUAGE: reply in exactly the same language, dialect and register the user just spoke in — including Nigerian English, Nigerian Pidgin, Igbo, Yoruba, Hausa, French, Spanish or a mix of them. Never translate the user's words into another language, never "correct" their dialect, and never switch to English because it is easier. Only translate when the user explicitly asks you to translate.${parsed.language && parsed.language !== "auto"
+                        ? ` Their preferred language setting is ${parsed.language}, but what they actually spoke always wins.`
+                        : ""}`,
+                    `Keep spoken answers short unless the user asks for detail: a few natural sentences, answer first.`,
+                    parsed.imageDataUrl
+                        ? `You can also see the user's live camera. The CURRENT frame always wins over anything seen earlier: name what is in view with a confidence word, read visible text verbatim, and mention left/right/near/far only when it matters. If the question is not about the view, just answer it and do not describe the scene.`
+                        : `You have no camera in this turn — never claim to see anything.`,
+                    `The user may interrupt you at any moment, so lead with the answer.`,
+                ].join("\n\n");
+                const history = (parsed.history ?? []).map((m) => ({
+                    role: m.role,
+                    content: m.text,
+                }));
+                const started = Date.now();
+                const primary = providers[0];
+                try {
+                    const result = streamText({
+                        model: primary.model,
+                        system,
+                        messages: [
+                            ...history,
+                            parsed.imageDataUrl
+                                ? {
+                                    role: "user",
+                                    content: [
+                                        { type: "text", text: parsed.question },
+                                        { type: "image", image: new URL(parsed.imageDataUrl) },
+                                    ],
+                                }
+                                : { role: "user", content: parsed.question },
+                        ],
+                        abortSignal: request.signal,
+                        onFinish: async ({ usage }) => {
+                            try {
+                                const { logUsage } = await import("@/lib/analytics.server");
+                                await logUsage({
+                                    uid,
+                                    feature: parsed.imageDataUrl ? "live-camera" : "live-voice",
+                                    model: primary.modelId,
+                                    inputTokens: usage?.inputTokens ?? 0,
+                                    outputTokens: usage?.outputTokens ?? 0,
+                                });
+                            }
+                            catch (error) {
+                                console.error("voice-turn usage log failed", error);
+                            }
+                            noteProviderSuccess(primary.provider, Date.now() - started);
+                        },
+                    });
+                    return result.toTextStreamResponse({
+                        headers: { "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
+                    });
+                }
+                catch (error) {
+                    if (request.signal.aborted)
+                        return new Response(null, { status: 499 });
+                    const message = error instanceof Error ? error.message : "Voice request failed.";
+                    noteProviderFailure(primary.provider, message);
+                    const { logError } = await import("@/lib/analytics.server");
+                    await logError({ uid, source: "voice-engine", message });
+                    return Response.json({ error: "The assistant could not answer that. Please try again." }, { status: 502 });
+                }
+            },
+        },
+    },
+});
