@@ -341,3 +341,17 @@ export const deleteAnimationAsset = createServerFn({ method: "POST" })
     await engine.deleteAsset(data.id, user.uid, user.isAdmin);
     return { ok: true as const };
   });
+
+export const storyboardFromPrompt = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken, prompt: z.string().min(5).max(10000) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const engine = await import("./animation.server");
+    return engine.storyToStoryboard({
+      uid: user.uid,
+      isAdmin: user.isAdmin,
+      prompt: data.prompt,
+    });
+  });
