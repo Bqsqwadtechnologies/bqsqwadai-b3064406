@@ -598,16 +598,32 @@ export function ChatWindow() {
         >
           {readAloud ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
         </Button>
-        <AppMenu
-          conversation={{
-            messages,
-            title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
-            modelLabel: "BQ Sqwad AI",
-            onClear: startNewChat,
-            onDelete: () => void removeChat(chatId),
-          }}
-        />
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <Button
+            variant="hero"
+            size="sm"
+            className="h-9 gap-2 px-3 sm:px-4"
+            onClick={() => {
+              setLiveOpen(true);
+              void startLive();
+            }}
+          >
+            <Zap className="size-4 fill-current" />
+            <span className="hidden sm:inline">Go Live</span>
+          </Button>
+          <AppMenu
+            conversation={{
+              messages,
+              title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
+              modelLabel: "BQ Sqwad AI",
+              onClear: startNewChat,
+              onDelete: () => void removeChat(chatId),
+            }}
+          />
+        </div>
       </header>
+
+      {liveOpen && <LiveWindow onClose={() => setLiveOpen(false)} />}
 
       {/* Workspaces drawer — keeps the module tiles out of the chat area */}
       <Sheet open={workspacesOpen} onOpenChange={setWorkspacesOpen}>
