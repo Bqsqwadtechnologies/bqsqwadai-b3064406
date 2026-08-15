@@ -1,18 +1,35 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-
-const tokenInput = z.object({ idToken: z.string().min(20) });
+import { 
+  OFFICIAL_CHARACTERS, 
+  LANDLY_LOCATIONS, 
+  VEHICLES,
+  BQ_ANIMATION_STYLE 
+} from "./animation-catalog";
 
 export const getUniverseConfig = createServerFn({ method: "GET" })
   .handler(async () => {
     return {
       world: "LANTLY",
-      characters: [
-        { id: "star", name: "STAR", role: "Leader", description: "Bright, energetic, and courageous lead character." },
-        { id: "ella", name: "ELLA", role: "Technical", description: "Brilliant engineer and problem solver." },
-        { id: "ep", name: "EP", role: "Creative", description: "Artistic and expressive visionary." },
-        { id: "goodshina", name: "GOODSHINA", role: "Support", description: "Empathetic and kind-hearted teammate." },
-        { id: "ziking", name: "ZIKING", role: "Mentor", description: "Wise and experienced guide to the squad." },
-      ]
+      style: BQ_ANIMATION_STYLE,
+      characters: OFFICIAL_CHARACTERS.map(c => ({
+        id: c.id,
+        name: c.name,
+        role: c.role,
+        team: c.team,
+        description: c.summary
+      })),
+      locations: LANDLY_LOCATIONS.map(l => ({
+        id: l.id,
+        name: l.name,
+        category: l.category,
+        description: l.description
+      })),
+      vehicles: VEHICLES.map(v => ({
+        id: v.id,
+        name: v.name,
+        ownerId: v.owner,
+        description: v.description
+      }))
     };
   });
