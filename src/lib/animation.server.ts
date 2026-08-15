@@ -641,6 +641,83 @@ export async function saveProject(input: {
   return next;
 }
 
+/**
+ * Storyboard Engine: Converts a natural language story or prompt into a
+ * structured, scene-by-scene animation project.
+ */
+export async function storyToStoryboard(input: {
+  uid: string;
+  isAdmin: boolean;
+  prompt: string;
+}): Promise<AnimationProject> {
+  const model = resolveChatModel({ tier: "extreme" });
+  if (!model) throw new Error("AI Studio is busy. Try again in a moment.");
+
+  const characters = await listOfficialCharacters();
+  const locations = await listLandlyLocations();
+
+  const { object } = await generateObject({
+    model: model.model,
+    schema: z.object({
+      title: z.string(),
+      logline: z.string(),
+      characterIds: z.array(z.string()),
+      locationId: z.string(),
+      story: z.string(),
+      scenes: z.array(z.object({
+        beat: z.string(),
+        characterIds: z.array(z.string()),
+        locationId: z.string(),
+        timeOfDay: z.string(),
+        weather: z.string(),
+        dialogue: z.string(),
+        narration: z.string(),
+        movement: z.string(),
+        expressions: z.string(),
+        camera: z.string(),
+        seconds: z.number().min(2).max(10),
+      })).min(1).max(15),
+    }),
+    system: `You are the BQ Sqwad Animation Storyboard Engine.
+    Convert the user's prompt into a professional, structured animation project set in the world of LANTLY.
+    
+    STYLE: ${BQ_ANIMATION_STYLE}
+    
+    CHARACTERS:
+    ${characters.map(c => `- ${c.id}: ${c.name} (${c.role}). ${c.personality}`).join("\n")}
+    
+    LOCATIONS:
+    ${locations.map(l => `- ${l.id}: ${l.name}. ${l.description}`).join("\n")}
+    
+    RULES:
+    1. Only use the Character IDs and Location IDs provided.
+    2. Scenes must flow logically.
+    3. Maximum total duration is 120 seconds.
+    4. Keep dialogue friendly and educational for children.`,
+    prompt: input.prompt,
+  });
+
+  return saveProject({
+    uid: input.uid,
+    isAdmin: input.isAdmin,
+    official: false,
+    patch: {
+      ...object,
+      scenes: object.scenes.map((s, i) => ({
+        ...s,
+        id: `SCENE-${newId()}`,
+        index: i,
+        weather: s.weather,
+        vehicles: "",
+        props: "",
+        music: "Friendly adventure",
+        sfx: "",
+        effects: "",
+      })) as AnimationScene[],
+    },
+  });
+}
+
 export async function deleteProject(id: string, uid: string, isAdmin: boolean): Promise<void> {
   const project = await getProject(id, uid, isAdmin);
   if (project.official && !isAdmin) {
