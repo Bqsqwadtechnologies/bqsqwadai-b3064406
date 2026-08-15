@@ -846,7 +846,7 @@ export const Route = createFileRoute("/api/chat")({
               const { logUsage } = await import("@/lib/analytics.server");
               await logUsage({
                 uid,
-                feature: "chat",
+                feature: routingTier === "agent" ? "agent" : routingTier === "research" ? "research" : "chat",
                 model: MODEL_ID,
                 inputTokens: usage?.inputTokens ?? 0,
                 outputTokens: usage?.outputTokens ?? 0,
