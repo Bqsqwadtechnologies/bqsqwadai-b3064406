@@ -216,7 +216,7 @@ const CATEGORIES: Category[] = [
     id: "security",
     label: "Security & roles",
     icon: ShieldCheck,
-    keywords: ["roles", "admin", "audit", "log", "permissions", "suspend"],
+    keywords: ["roles", "admin", "audit", "log", "permissions", "suspend", "sessions", "passkey", "biometric"],
     render: () => (
       <>
         <AdminRoles />
