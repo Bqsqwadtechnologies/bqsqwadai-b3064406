@@ -210,7 +210,6 @@ export function ChatWindow() {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           localTime: new Date().toLocaleString(),
           idToken: await idToken().catch(() => ""),
-          attachments: (window as any).__bq_pending_attachments || [],
         }),
       }),
     [aiAge, chatId, profile?.fullName],
@@ -355,38 +354,45 @@ export function ChatWindow() {
       const attached = files;
       setFiles([]);
       if (attached.length === 0) {
-        void sendMessage({ text: value });
+        // Stable idempotency key for this turn
+        const messageId = `u_${Date.now().toString(36)}`;
+        void sendMessage(
+          { text: value },
+          { body: { idempotencyKey: `turn_${chatId}_${messageId}` } }
+        );
       } else {
         void (async () => {
           try {
             const fileParts = await Promise.all(
               attached.map(async (file) => {
                 const dataUrl = await readAsDataUrl(file);
-                // Extract base64 part for cleaner processing if needed
-                const base64 = dataUrl.split(",")[1];
                 return {
                   name: file.name,
                   contentType: file.type || "application/octet-stream",
                   url: dataUrl,
-                  // Add size and other metadata for the AI's data analysis
                   size: file.size,
                 };
               }),
             );
             
-            // Multimodal Integrity: Attach raw data to the pending bridge.
-            // This ensures vision-capable models receive the actual content.
-            (window as any).__bq_pending_attachments = fileParts;
+            // Multimodal Integrity: Persist metadata in the actual message object parts.
+            // This ensures they appear in the UI and history.
+            const messageId = `u_${Date.now().toString(36)}`;
             
             // Visual Feedback: Show "Analyzing content..." toast
             const analysisToast = toast.loading(`Analyzing ${attached.length} file(s)...`);
             
-            await sendMessage({
-              text: value || "Please analyze the attached content.",
-            });
+            await sendMessage(
+              { text: value || "Please analyze the attached content." },
+              { 
+                body: { 
+                  attachments: fileParts,
+                  idempotencyKey: `turn_${chatId}_${messageId}`
+                } 
+              }
+            );
             
             toast.dismiss(analysisToast);
-            (window as any).__bq_pending_attachments = null;
 
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");

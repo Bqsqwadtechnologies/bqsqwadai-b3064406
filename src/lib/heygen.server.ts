@@ -259,9 +259,11 @@ export async function getHeygenCatalog(): Promise<{ avatars: HeygenAvatar[]; voi
   if (catalogCache && Date.now() - catalogCache.at < CATALOG_TTL) {
     return { avatars: catalogCache.avatars, voices: catalogCache.voices };
   }
+  
+  // HeyGen v3 API max limit is 50.
   const [looks, voices] = await Promise.all([
-    heygenFetch<Array<Record<string, unknown>>>("/v3/avatars/looks?limit=60").catch(() => []),
-    heygenFetch<Array<Record<string, unknown>>>("/v3/voices?limit=60").catch(() => []),
+    heygenFetch<Array<Record<string, unknown>>>("/v3/avatars/looks?limit=50").catch(() => []),
+    heygenFetch<Array<Record<string, unknown>>>("/v3/voices?limit=50").catch(() => []),
   ]);
   const avatars: HeygenAvatar[] = (Array.isArray(looks) ? looks : [])
     .filter((l) => String(l.status ?? "completed") === "completed" && typeof l.id === "string")

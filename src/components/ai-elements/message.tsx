@@ -9,7 +9,7 @@ import { code } from "@streamdown/code";
 import { math } from "@streamdown/math";
 import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, Paperclip } from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
@@ -29,9 +29,16 @@ export const Message = ({ className, from, ...props }: MessageProps) => (
   />
 );
 
-export type MessageContentProps = HTMLAttributes<HTMLDivElement>;
+export type MessageContentProps = HTMLAttributes<HTMLDivElement> & {
+  attachments?: Array<{ name: string; contentType: string; url?: string }>;
+};
 
-export const MessageContent = ({ children, className, ...props }: MessageContentProps) => (
+export const MessageContent = ({
+  children,
+  className,
+  attachments,
+  ...props
+}: MessageContentProps) => (
   <div
     className={cn(
       "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-sm",
@@ -41,6 +48,43 @@ export const MessageContent = ({ children, className, ...props }: MessageContent
     )}
     {...props}
   >
+    {Array.isArray(attachments) && attachments.length > 0 && (
+      <div className="flex flex-wrap gap-2 mb-2">
+        {attachments.map((file, i) => {
+          const isImage = file.contentType?.startsWith("image/");
+          return (
+            <div
+              key={`${file.name}-${i}`}
+              className={cn(
+                "relative overflow-hidden rounded-md border border-neon/20 bg-black/40 p-1",
+                isImage ? "size-20" : "flex h-10 items-center gap-2 px-3 text-xs",
+              )}
+            >
+              {isImage && file.url ? (
+                <img
+                  src={file.url}
+                  alt={file.name}
+                  className="size-full object-cover"
+                  loading="lazy"
+                />
+              ) : (
+                <>
+                  <div className="flex size-6 items-center justify-center rounded bg-neon/10 text-neon">
+                    <Paperclip size={12} />
+                  </div>
+                  <div className="flex flex-col truncate">
+                    <span className="truncate font-medium text-silver">{file.name}</span>
+                    <span className="text-[10px] text-muted-foreground uppercase">
+                      {file.contentType?.split("/")[1] || "file"}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    )}
     {children}
   </div>
 );
