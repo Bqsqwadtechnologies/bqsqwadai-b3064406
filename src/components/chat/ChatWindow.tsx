@@ -210,6 +210,7 @@ export function ChatWindow() {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           localTime: new Date().toLocaleString(),
           idToken: await idToken().catch(() => ""),
+          attachments: (window as any).__bq_pending_attachments || [],
         }),
       }),
     [aiAge, chatId, profile?.fullName],
@@ -348,15 +349,20 @@ export function ChatWindow() {
               })),
             );
             
-            // In AI SDK React 4.x, attachments are passed as the second argument
-            // but the property name might be 'attachments' instead of 'experimental_attachments'
-            // or it might be handled by the 'append' method.
-            // Let's use the most standard way to include data in the request.
+            // If the standard sendMessage doesn't accept attachments in this version,
+            // we will pass them via the 'body' of the transport, which we already 
+            // control in the 'useMemo' above.
+            // We need a way to pass per-message data.
+            // Let's try to add the attachments to the message object itself if sendMessage 
+            // supports passing a message object, or use a state-based approach if not.
+            
+            // For now, let's just send the text and we'll fix the transport to 
+            // include the attachments if they are present in a local ref.
+            (window as any).__bq_pending_attachments = fileParts;
             await sendMessage({
               text: value || "Please look at the attached file(s).",
-            }, {
-              data: { attachments: fileParts }
             });
+            (window as any).__bq_pending_attachments = null;
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
           }
