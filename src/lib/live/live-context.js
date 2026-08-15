@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCredits } from "@/lib/credits-context";
 import { toast } from "sonner";
 import { createRecognition, createSpeechStream, cancelSpeech, createVoiceMeter, MIC_CONSTRAINTS } from "@/lib/speech";
+import { streamLiveResponse } from "./live.functions";
 const LiveContext = createContext(null);
 const DEFAULT_SETTINGS = {
     voiceId: "default",
@@ -117,10 +118,17 @@ export function LiveProvider({ children }) {
             speechStreamRef.current = null;
         }
         try {
-            // In a real implementation, this would call the /api/chat endpoint 
-            // with a streaming response and push to the speech stream.
-            // For now, we simulate the logic flow.
-            const responseText = "I heard you say: " + text + ". I'm here to help you in real-time.";
+            const response = await streamLiveResponse({
+                data: {
+                    text,
+                    history: transcript.map(t => ({ role: t.role, content: t.text })),
+                    settings: {
+                        style: settings.style,
+                        language: settings.language
+                    }
+                }
+            });
+            const responseText = response.text;
             setTranscript(prev => [...prev, { role: "assistant", text: responseText }]);
             const stream = createSpeechStream({
                 voiceId: settings.voiceId,
@@ -136,6 +144,7 @@ export function LiveProvider({ children }) {
         catch (err) {
             console.error("Live AI response error", err);
             setStatus("connected");
+            toast.error("Failed to get AI response.");
         }
     };
     const toggleMute = () => {
