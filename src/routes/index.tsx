@@ -17,9 +17,9 @@ import { faqs, features, premiumFeatures, whyChoose } from "@/lib/site-data";
 import { canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
 import heroBg from "@/assets/hero-bg.jpg";
 
-const TITLE = "BQ Sqwad AI — The AI that grows with you";
+const TITLE = "BQ Sqwad AI — The Ultimate Next-Gen AI Platform";
 const DESCRIPTION =
-  "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.";
+  "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, and creation. AI for chat, voice, memory, creativity, and device assistance.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
