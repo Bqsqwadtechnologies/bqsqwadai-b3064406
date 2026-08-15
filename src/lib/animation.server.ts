@@ -677,12 +677,16 @@ export async function storyToStoryboard(input: {
         expressions: z.string(),
         camera: z.string(),
         seconds: z.number().min(2).max(10),
+        trackValues: z.record(z.string(), z.string()).optional().describe("Specific values for timeline tracks like 'Dialogue', 'Movement', 'Camera'"),
       })).min(1).max(15),
     }),
     system: `You are the BQ Sqwad Animation Storyboard Engine.
     Convert the user's prompt into a professional, structured animation project set in the world of LANTLY.
     
     STYLE: ${BQ_ANIMATION_STYLE}
+    
+    TRACKS:
+    ${TIMELINE_TRACKS.join(", ")}
     
     CHARACTERS:
     ${characters.map(c => `- ${c.id}: ${c.name} (${c.role}). ${c.personality}`).join("\n")}
@@ -694,7 +698,8 @@ export async function storyToStoryboard(input: {
     1. Only use the Character IDs and Location IDs provided.
     2. Scenes must flow logically.
     3. Maximum total duration is 120 seconds.
-    4. Keep dialogue friendly and educational for children.`,
+    4. Keep dialogue friendly and educational for children.
+    5. Populate trackValues for detailed control if needed.`,
     prompt: input.prompt,
   });
 
@@ -709,11 +714,11 @@ export async function storyToStoryboard(input: {
         id: `SCENE-${newId()}`,
         index: i,
         weather: s.weather,
-        vehicles: "",
-        props: "",
-        music: "Friendly adventure",
-        sfx: "",
-        effects: "",
+        vehicles: s.trackValues?.["Vehicles"] ?? "",
+        props: s.trackValues?.["Props"] ?? "",
+        music: s.trackValues?.["Music"] ?? "Friendly adventure",
+        sfx: s.trackValues?.["SFX"] ?? "",
+        effects: s.trackValues?.["Effects"] ?? "",
       })) as AnimationScene[],
     },
   });
