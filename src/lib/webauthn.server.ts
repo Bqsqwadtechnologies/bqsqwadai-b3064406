@@ -89,7 +89,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
     const existingPasskeys = await getAdminPasskeys(identity.uid);
     
     existingPasskeys.push({
-      credentialID: isoBase64URL.fromBuffer(credential.id),
+      credentialID: isoBase64URL.fromBuffer(credential.id as unknown as Uint8Array),
       publicKey: credential.publicKey as unknown as Uint8Array,
       counter: credential.counter,
       transports: body.response.transports as any,
