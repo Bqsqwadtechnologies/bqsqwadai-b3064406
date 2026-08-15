@@ -212,6 +212,7 @@ function RootComponent() {
   // Production Service Worker registration
   useEffect(() => {
     if (
+      import.meta.env.PROD &&
       "serviceWorker" in navigator &&
       !window.location.pathname.startsWith("/api")
     ) {
@@ -234,6 +235,7 @@ function RootComponent() {
       }
     }
   }, []);
+
 
 
 
