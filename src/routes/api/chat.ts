@@ -165,6 +165,22 @@ export const Route = createFileRoute("/api/chat")({
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
+        
+        // Multimodal Integrity: Attach raw data to the last user message if present in the body.
+        // The AI SDK's convertToModelMessages will then see these as image/file parts.
+        if (attachments && attachments.length > 0) {
+          const lastUser = [...messages].reverse().find(m => m.role === 'user');
+          if (lastUser) {
+            lastUser.parts = [
+              ...(lastUser.parts ?? []),
+              ...attachments.map(a => ({
+                type: 'file',
+                data: a // Pass full object (name, contentType, url)
+              }))
+            ] as any;
+          }
+        }
+
         if (messages.length === 0 || messages.length > 200) {
           return new Response("Invalid conversation length", { status: 400 });
         }
