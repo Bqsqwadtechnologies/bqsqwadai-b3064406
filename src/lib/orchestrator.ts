@@ -29,12 +29,21 @@ export type Orchestration =
   | { kind: "research"; question: string }
   /** Sensitive action, unclear wording: ask before doing anything. */
   | { kind: "clarify"; question: string }
+  /** Document analysis intent. */
+  | { kind: "document"; text: string }
+  /** Image generation/editing intent. */
+  | { kind: "image"; text: string; mode: "generate" | "edit" }
+  /** Video generation intent. */
+  | { kind: "video"; text: string }
+  /** Storyboard/cartoon production intent. */
+  | { kind: "cartoon"; text: string }
   /** Normal AI: let the model answer, with its own tools. */
   | { kind: "model" };
 
 
 /** Conjunctions people actually use when chaining two phone commands. */
 const SPLIT = /\s+(?:and then|then|after that|and also|and)\s+/i;
+const CREATIVE_MODES = ["studio_image", "studio_music", "studio_video"];
 
 /**
  * Multi-step device commands ("turn on my torch and open Maps") are split into
@@ -61,8 +70,13 @@ export function parseDeviceSequence(input: string): DeviceIntent[] {
   return intents;
 }
 
-const TASK_SIGNALS = /\b(research and (plan|summarize)|multi-step task|execute a plan|autonomous agent|research this topic|compare the options)\b/i;
-const RESEARCH_SIGNALS = /\b(deep research|comprehensive analysis|detailed research|find all information about|detect contradictions in|identify uncertainty in)\b/i;
+const TASK_SIGNALS = /\b(research and (plan|summarize)|multi-step task|execute a plan|autonomous agent|research this topic|compare the options|deep analysis|investigate)\b/i;
+const RESEARCH_SIGNALS = /\b(deep research|comprehensive analysis|detailed research|find all information about|detect contradictions in|identify uncertainty in|search multiple sources)\b/i;
+const IMAGE_GEN_SIGNALS = /\b(generate|create|draw|paint|make|design|illustrate)\b.{0,20}\b(image|picture|photo|logo|illustration|graphic|art)\b/i;
+const IMAGE_EDIT_SIGNALS = /\b(edit|change|remove|add|replace|touch up|enhance|upscale)\b.{0,20}\b(image|picture|photo|background|object)\b/i;
+const VIDEO_SIGNALS = /\b(generate|create|make|produce|render|animate)\b.{0,20}\b(video|clip|movie)\b/i;
+const CARTOON_SIGNALS = /\b(produce|make|create|generate|animate|storyboard)\b.{0,20}\b(cartoon|animation|episode|storyboard|mission)\b/i;
+const DOC_SIGNALS = /\b(summarize|analyze|read|extract|inspect)\b.{0,20}\b(pdf|document|file|docx|csv|spreadsheet|xlsx)\b/i;
 
 export function orchestrate(
   input: string,
@@ -92,7 +106,20 @@ export function orchestrate(
   if (call.kind === "clarify") return { kind: "clarify", question: call.question };
 
   const route = routeRequest(text, surface);
-  if (route) return { kind: "route", route };
+  if (route) {
+    if (CREATIVE_MODES.includes(route.kind)) {
+      if (route.kind === "studio_video") return { kind: "video", text };
+      if (route.kind === "studio_image") return { kind: "image", text, mode: "generate" };
+    }
+    return { kind: "route", route };
+  }
+
+  // Creative/Document intents (backup if route detection missed it)
+  if (IMAGE_EDIT_SIGNALS.test(text)) return { kind: "image", text, mode: "edit" };
+  if (IMAGE_GEN_SIGNALS.test(text)) return { kind: "image", text, mode: "generate" };
+  if (CARTOON_SIGNALS.test(text)) return { kind: "cartoon", text };
+  if (VIDEO_SIGNALS.test(text)) return { kind: "video", text };
+  if (DOC_SIGNALS.test(text)) return { kind: "document", text };
 
   return { kind: "model" };
 }

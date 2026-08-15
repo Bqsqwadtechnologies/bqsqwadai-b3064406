@@ -285,10 +285,10 @@ export function round(value: number, precision = DEFAULT_METERING.precision): nu
  * stronger models are reserved for requests that genuinely need them, so cost
  * never climbs just because a message was sent.
  */
-export type RoutingTier = "normal" | "complex" | "extreme";
+export type RoutingTier = "normal" | "complex" | "extreme" | "agent" | "research";
 
 export function openAiModelForTier(tier: RoutingTier, config: AiModelConfig = cache): string {
-  if (tier === "extreme") return config.openaiExtremeModel;
+  if (tier === "extreme" || tier === "agent" || tier === "research") return config.openaiExtremeModel;
   if (tier === "complex") return config.openaiStrongModel;
   return config.openaiDefaultModel;
 }
@@ -312,11 +312,20 @@ export function classifyRoutingTier(input: {
   const text = (input.text ?? "").trim();
   const chars = text.length;
 
-  // Professional research/agent tasks ALWAYS use the extreme model.
+  // Agent Mode
+  if (/\b(research and plan|autonomous agent|execute a plan|multi-step task)\b/i.test(text)) {
+    return "agent";
+  }
+
+  // Research Mode
+  if (input.deep === true || /\b(deep research|comprehensive analysis|detailed research)\b/i.test(text)) {
+    return "research";
+  }
+
+  // Professional/Complex tasks
   if (
-    input.deep === true ||
     EXTREME_SIGNALS.test(text) ||
-    /\b(research|agent|plan|analyze|benchmark|security audit)\b/i.test(text)
+    /\b(analyze|benchmark|security audit)\b/i.test(text)
   ) {
     return "extreme";
   }

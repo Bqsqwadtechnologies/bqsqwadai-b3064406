@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   ExternalLink,
+  Clapperboard,
   Download,
   Globe,
   Languages,
@@ -334,13 +335,27 @@ export function ChatWindow() {
             part = { type: "text", text: plan.question };
             break;
           case "task":
-            // For tasks, we still send to model but with a flag or specific instruction
-            void sendMessage({ text: `[Autonomous Objective]: ${plan.objective}` });
+            void sendMessage({ text: plan.objective });
             textareaRef.current?.focus();
             return;
           case "research":
-            // For research, we force the 'deep' mode
             void sendMessage({ text: plan.question, deep: true } as any);
+            textareaRef.current?.focus();
+            return;
+          case "image":
+            void sendMessage({ text: plan.text });
+            textareaRef.current?.focus();
+            return;
+          case "video":
+            void sendMessage({ text: plan.text });
+            textareaRef.current?.focus();
+            return;
+          case "cartoon":
+            void navigate({ to: "/animation", search: { prompt: plan.text } });
+            textareaRef.current?.focus();
+            return;
+          case "document":
+            void sendMessage({ text: plan.text });
             textareaRef.current?.focus();
             return;
           default:
@@ -855,8 +870,15 @@ export function ChatWindow() {
                     if (part.type === "tool-deviceAction") {
                       const toolPart = part as unknown as {
                         state?: string;
-                        output?: { intent?: DeviceIntent };
+                        input?: { intent?: string };
+                        output?: { intent?: DeviceIntent; status?: string; intents?: DeviceIntent[] };
                       };
+                      if (toolPart.state === "call") {
+                        return <Shimmer key={i}>Preparing device action...</Shimmer>;
+                      }
+                      if (toolPart.output?.status === "AWAITING_CONFIRMATION" && toolPart.output.intents) {
+                        return <DeviceActionSequence key={i} intents={toolPart.output.intents} />;
+                      }
                       if (toolPart.state === "output-available" && toolPart.output?.intent) {
                         return (
                           <DeviceActionCard key={i} intent={toolPart.output.intent} autoRun />
@@ -1050,6 +1072,16 @@ export function ChatWindow() {
                   onClick={() => void navigate({ to: "/camera" })}
                 >
                   <Camera className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Open Animation Studio"
+                  title="Animation Studio"
+                  onClick={() => void navigate({ to: "/animation" })}
+                >
+                  <Clapperboard className="size-4" />
                 </Button>
               </PromptInputTools>
               <div className="flex items-center gap-1">

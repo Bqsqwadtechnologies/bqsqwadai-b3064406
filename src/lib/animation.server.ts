@@ -20,6 +20,7 @@ import {
   BQ_ANIMATION_STYLE,
   LANDLY_LOCATIONS,
   OFFICIAL_CHARACTERS,
+  TIMELINE_TRACKS,
   VEHICLES,
   animationCost,
   assertSelectableAnimationDuration,
@@ -29,6 +30,9 @@ import {
   type ProviderState,
   type ProviderStatus,
 } from "@/lib/animation-catalog";
+import { z } from "zod";
+import { resolveChatModel } from "./ai-gateway.server";
+import { generateObject } from "ai";
 
 type DocData = Parameters<typeof adminSetDoc>[1];
 
@@ -636,6 +640,88 @@ export async function saveProject(input: {
     scenesJson: JSON.stringify(scenes).slice(0, 900_000),
   } as unknown as DocData);
   return next;
+}
+
+/**
+ * Storyboard Engine: Converts a natural language story or prompt into a
+ * structured, scene-by-scene animation project.
+ */
+export async function storyToStoryboard(input: {
+  uid: string;
+  isAdmin: boolean;
+  prompt: string;
+}): Promise<AnimationProject> {
+  const model = resolveChatModel({ tier: "extreme" });
+  if (!model) throw new Error("AI Studio is busy. Try again in a moment.");
+
+  const characters = await listOfficialCharacters();
+  const locations = await listLandlyLocations();
+
+  const { object } = await generateObject({
+    model: model.model,
+    schema: z.object({
+      title: z.string(),
+      logline: z.string(),
+      characterIds: z.array(z.string()),
+      locationId: z.string(),
+      story: z.string(),
+      scenes: z.array(z.object({
+        beat: z.string(),
+        characterIds: z.array(z.string()),
+        locationId: z.string(),
+        timeOfDay: z.string(),
+        weather: z.string(),
+        dialogue: z.string(),
+        narration: z.string(),
+        movement: z.string(),
+        expressions: z.string(),
+        camera: z.string(),
+        seconds: z.number().min(2).max(10),
+        trackValues: z.record(z.string(), z.string()).optional().describe("Specific values for timeline tracks like 'Dialogue', 'Movement', 'Camera'"),
+      })).min(1).max(15),
+    }),
+    system: `You are the BQ Sqwad Animation Storyboard Engine.
+    Convert the user's prompt into a professional, structured animation project set in the world of LANTLY.
+    
+    STYLE: ${BQ_ANIMATION_STYLE}
+    
+    TRACKS:
+    ${TIMELINE_TRACKS.join(", ")}
+    
+    CHARACTERS:
+    ${characters.map(c => `- ${c.id}: ${c.name} (${c.role}). ${c.personality}`).join("\n")}
+    
+    LOCATIONS:
+    ${locations.map(l => `- ${l.id}: ${l.name}. ${l.description}`).join("\n")}
+    
+    RULES:
+    1. Only use the Character IDs and Location IDs provided.
+    2. Scenes must flow logically.
+    3. Maximum total duration is 120 seconds.
+    4. Keep dialogue friendly and educational for children.
+    5. Populate trackValues for detailed control if needed.`,
+    prompt: input.prompt,
+  });
+
+  return saveProject({
+    uid: input.uid,
+    isAdmin: input.isAdmin,
+    official: false,
+    patch: {
+      ...object,
+      scenes: object.scenes.map((s, i) => ({
+        ...s,
+        id: `SCENE-${newId()}`,
+        index: i,
+        weather: s.weather,
+        vehicles: s.trackValues?.["Vehicles"] ?? "",
+        props: s.trackValues?.["Props"] ?? "",
+        music: s.trackValues?.["Music"] ?? "Friendly adventure",
+        sfx: s.trackValues?.["SFX"] ?? "",
+        effects: s.trackValues?.["Effects"] ?? "",
+      })) as AnimationScene[],
+    },
+  });
 }
 
 export async function deleteProject(id: string, uid: string, isAdmin: boolean): Promise<void> {

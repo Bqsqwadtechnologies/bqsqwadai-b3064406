@@ -20,6 +20,9 @@ export const MEMORY_CATEGORIES = [
   "goals",
   "health",
   "learning",
+  "instructions",
+  "projects",
+  "biography",
   "other",
 ] as const;
 export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number];

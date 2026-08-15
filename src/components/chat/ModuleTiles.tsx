@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Briefcase,
   Camera,
+  Clapperboard,
   Compass,
   FlaskConical,
   GraduationCap,
@@ -128,6 +129,14 @@ export function ModuleTiles() {
       icon: Languages,
       to: "/translator" as const,
       state: { unlocked: true, label: "Open" },
+    },
+    {
+      key: "animation" as const,
+      title: "Animation Studio",
+      blurb: "Storyboard and produce original cartoons in the Landly world.",
+      icon: Clapperboard,
+      to: "/animation" as const,
+      state: access?.isAdmin ? { unlocked: true, label: "Admin" } : { unlocked: false, label: "Coming soon" },
     },
   ];
 

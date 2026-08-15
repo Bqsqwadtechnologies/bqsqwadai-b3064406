@@ -7,6 +7,10 @@ import {
   noteProviderSuccess,
   resolveChatProviders,
 } from "@/lib/ai-gateway.server";
+import { 
+  OFFICIAL_CHARACTERS, 
+  BQ_ANIMATION_STYLE 
+} from "@/lib/animation-catalog";
 import {
   estimateInputTokens,
   estimateChatCost,
@@ -320,6 +324,12 @@ export const Route = createFileRoute("/api/chat")({
         let reservationId: string | null = null;
         let freeEligible = false;
         let chatCost = estimate.credits;
+        
+        // Intent-based overrides
+        const isAgent = routingTier === "agent";
+        const isResearch = routingTier === "research";
+        const isVision = selection.tier === "extreme" && (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0));
+        
         try {
           const res = await reserveChatCredits({
             uid,
@@ -394,6 +404,9 @@ export const Route = createFileRoute("/api/chat")({
             "to another page or paste the prompt anywhere. After the tool returns, reply with one short",
             "sentence about the image; the image itself is displayed automatically, so do not paste the URL",
             "or markdown image syntax.",
+            "You are part of the BQ Sqwad universe. Use official character consistency for STAR, ELLA, EP,",
+            "GOODSHINA and ZIKING when generating images or stories. STAR is the lead, ELLA is technical,",
+            "EP is creative, GOODSHINA is supportive, and ZIKING is the mentor. LANTLY is the official world.",
           ].join(" "),
         );
         context.push(
@@ -469,8 +482,14 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         const remembered = userCtx.memory;
+        const characters = OFFICIAL_CHARACTERS.map(c => `${c.name} (${c.role}): ${c.summary}`).join("\n");
+        const universePrompt = `\n\nOFFICIAL BQ SQWAD UNIVERSE:\nYou are part of the BQ Sqwad universe set in the world of LANTLY.\nCharacters:\n${characters}\nAnimation Style: ${BQ_ANIMATION_STYLE}\nAlways use the official names and traits for Star, Ella, EP, Goodshina, and Ziking.`;
+
         const system =
           (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +
+          universePrompt +
+          (isAgent ? "\n\nAGENT MODE: You are an autonomous agent. Create a plan, use tools, and solve the objective step-by-step." : "") +
+          (isResearch ? "\n\nRESEARCH MODE: Conduct deep research. Search multiple sources, compare results, and cite references." : "") +
           training +
           personaPrompt +
           lifeMattersPrompt +
@@ -491,6 +510,7 @@ export const Route = createFileRoute("/api/chat")({
                 "FLASHLIGHT_ON",
                 "FLASHLIGHT_OFF",
                 "BRIGHTNESS_SET",
+                "VOLUME_SET",
                 "CALL_NUMBER",
                 "CALL_CONTACT",
                 "OPEN_MESSAGES",
@@ -607,18 +627,18 @@ export const Route = createFileRoute("/api/chat")({
             description:
               "Store one lasting detail about the user (name, family, work, preference, goal) so it is remembered in future conversations. Only call this when memory is enabled and the detail is clearly worth keeping.",
             inputSchema: z.object({
-              category: z
-                .enum([
-                  "personal",
-                  "family",
-                  "work",
-                  "preferences",
-                  "goals",
-                  "health",
-                  "learning",
-                  "other",
-                ])
-                .default("other"),
+              category: z.enum([
+                "personal",
+                "family",
+                "work",
+                "preferences",
+                "goals",
+                "health",
+                "learning",
+                "instructions",
+                "projects",
+                "other",
+              ]),
               label: z.string().min(2).describe('Short label, e.g. "Daughter\'s birthday"'),
               value: z.string().min(1).describe("The detail to remember, in a short phrase."),
             }),
@@ -627,15 +647,7 @@ export const Route = createFileRoute("/api/chat")({
               label,
               value,
             }: {
-              category:
-                | "personal"
-                | "family"
-                | "work"
-                | "preferences"
-                | "goals"
-                | "health"
-                | "learning"
-                | "other";
+              category: string;
               label: string;
               value: string;
             }) => {
@@ -837,7 +849,7 @@ export const Route = createFileRoute("/api/chat")({
               const { logUsage } = await import("@/lib/analytics.server");
               await logUsage({
                 uid,
-                feature: "chat",
+                feature: routingTier === "agent" ? "agent" : routingTier === "research" ? "research" : "chat",
                 model: MODEL_ID,
                 inputTokens: usage?.inputTokens ?? 0,
                 outputTokens: usage?.outputTokens ?? 0,

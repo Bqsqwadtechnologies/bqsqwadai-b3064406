@@ -186,7 +186,13 @@ function shrinkPart(part: unknown): unknown {
   for (const key of ["url", "image", "data", "mediaUrl", "base64"]) {
     const value = next[key];
     if (typeof value === "string" && value.startsWith("data:") && value.length > 8000) {
-      // We keep the name and contentType if they exist, but strip the heavy payload.
+      // Multimodal Integrity: Preserve essential metadata while stripping the heavy payload.
+      next.preservedMetadata = { 
+        name: next.name || "attachment", 
+        contentType: next.contentType || "application/octet-stream",
+        size: next.size,
+        wasStripped: true 
+      };
       next[key] = "[inline media removed to save space]";
     }
   }
