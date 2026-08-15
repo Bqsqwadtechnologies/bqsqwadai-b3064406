@@ -315,6 +315,6 @@ export function classifyRoutingTier(input: {
   if (input.deep === true) return "complex";
   if (chars > 6_000) return "complex";
   if (COMPLEX_SIGNALS.test(text) && chars > 240) return "complex";
-  if (input.hasFile === true && chars > 400) return "complex";
+  if (input.hasFile === true) return "extreme"; // Vision/multimodal requires a capable model
   return "normal";
 }
