@@ -99,6 +99,28 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         property: "og:title",
+        content: "BQ Sqwad AI — The AI that grows with you",
+      },
+      {
+        property: "og:description",
+        content: "Intelligent personal AI assistant designed to grow with you. Chat, voice, vision, and creativity all in one place.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://bqsqwadai.com/" },
+      { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "BQ Sqwad AI — The AI that grows with you" },
+      { name: "twitter:description", content: "Intelligent personal AI assistant designed to grow with you." },
+      { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
+    ],
+    links: [
+      { rel: "canonical", href: "https://bqsqwadai.com/" },
+      { rel: "manifest", href: "/manifest.json" },
+      { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
+      { rel: "apple-touch-icon", href: "/icon-192.png" },
+    ],
+  }),
+        property: "og:title",
         content:
           "BQ Sqwad AI — The AI that grows with you",
       },
@@ -211,24 +233,39 @@ function RootComponent() {
 
   // Production Service Worker registration
   useEffect(() => {
-    // We register in both production AND if explicitly requested, but mainly enforce PROD for the public site.
     // PWABuilder needs to see it active on the production domain.
-    const isProd = import.meta.env.PROD;
     const isSWSupported = "serviceWorker" in navigator;
     const isNotApi = !window.location.pathname.startsWith("/api");
 
     if (isSWSupported && isNotApi) {
       const register = async () => {
         try {
+          // Unregister any legacy workers that might conflict with the root scope
+          const existing = await navigator.serviceWorker.getRegistrations();
+          for (const reg of existing) {
+            if (reg.scope !== window.location.origin + "/") {
+              await reg.unregister();
+            }
+          }
+
           const registration = await navigator.serviceWorker.register("/sw.js", {
             scope: "/",
+            updateViaCache: "none",
           });
+          
           console.log("Service Worker registered successfully with scope:", registration.scope);
           
-          // Diagnostic for PWABuilder: ensure it's active
-          if (registration.active) {
-            console.log("Service Worker is active");
-          }
+          // Ensure it updates when possible
+          registration.addEventListener("updatefound", () => {
+            const newWorker = registration.installing;
+            if (newWorker) {
+              newWorker.addEventListener("statechange", () => {
+                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  console.log("New Service Worker content is available; please refresh.");
+                }
+              });
+            }
+          });
         } catch (err) {
           console.error("Service Worker registration failed:", err);
         }
