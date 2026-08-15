@@ -812,7 +812,7 @@ export const Route = createFileRoute("/api/chat")({
             "x-bq-chat-free": freeEligible ? "1" : "0",
             "x-bq-chat-cost": String(chatCost),
           },
-          onFinish: async ({ messages: finalMessages }) => {
+          onFinish: async ({ messages: finalMessages }: any) => {
             console.log(
               `[chat-latency] complete=${Date.now() - t0} ttft=${marks.firstToken ?? -1}`,
             );
@@ -850,7 +850,7 @@ export const Route = createFileRoute("/api/chat")({
               console.error("Failed to save conversation", error);
             }
           },
-          onError: (error) => {
+          onError: (error: any) => {
             const raw =
               error instanceof Error
                 ? error.message
