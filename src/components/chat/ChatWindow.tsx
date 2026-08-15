@@ -311,12 +311,29 @@ export function ChatWindow() {
       });
       if (plan.kind !== "model") {
         setInput("");
-        const part =
-          plan.kind === "device"
-            ? { type: "data-deviceAction", data: { intents: plan.intents } }
-            : plan.kind === "clarify"
-              ? { type: "text", text: plan.question }
-              : { type: "data-requestRoute", data: { route: plan.route } };
+        let part: any;
+        
+        switch (plan.kind) {
+          case "device":
+            part = { type: "data-deviceAction", data: { intents: plan.intents } };
+            break;
+          case "clarify":
+            part = { type: "text", text: plan.question };
+            break;
+          case "task":
+            // For tasks, we still send to model but with a flag or specific instruction
+            void sendMessage({ text: `[Autonomous Objective]: ${plan.objective}` });
+            textareaRef.current?.focus();
+            return;
+          case "research":
+            // For research, we force the 'deep' mode
+            void sendMessage({ text: plan.question, deep: true } as any);
+            textareaRef.current?.focus();
+            return;
+          default:
+            part = { type: "data-requestRoute", data: { route: (plan as any).route } };
+        }
+
         setMessages((prev) => [
           ...prev,
           {
@@ -333,6 +350,7 @@ export function ChatWindow() {
         textareaRef.current?.focus();
         return;
       }
+
       setInput("");
       const attached = files;
       setFiles([]);
@@ -342,27 +360,34 @@ export function ChatWindow() {
         void (async () => {
           try {
             const fileParts = await Promise.all(
-              attached.map(async (file) => ({
-                name: file.name,
-                contentType: file.type || "application/octet-stream",
-                url: await readAsDataUrl(file),
-              })),
+              attached.map(async (file) => {
+                const dataUrl = await readAsDataUrl(file);
+                // Extract base64 part for cleaner processing if needed
+                const base64 = dataUrl.split(",")[1];
+                return {
+                  name: file.name,
+                  contentType: file.type || "application/octet-stream",
+                  url: dataUrl,
+                  // Add size and other metadata for the AI's data analysis
+                  size: file.size,
+                };
+              }),
             );
             
-            // If the standard sendMessage doesn't accept attachments in this version,
-            // we will pass them via the 'body' of the transport, which we already 
-            // control in the 'useMemo' above.
-            // We need a way to pass per-message data.
-            // Let's try to add the attachments to the message object itself if sendMessage 
-            // supports passing a message object, or use a state-based approach if not.
-            
-            // For now, let's just send the text and we'll fix the transport to 
-            // include the attachments if they are present in a local ref.
+            // Multimodal Integrity: Attach raw data to the pending bridge.
+            // This ensures vision-capable models receive the actual content.
             (window as any).__bq_pending_attachments = fileParts;
+            
+            // Visual Feedback: Show "Analyzing content..." toast
+            const analysisToast = toast.loading(`Analyzing ${attached.length} file(s)...`);
+            
             await sendMessage({
-              text: value || "Please look at the attached file(s).",
+              text: value || "Please analyze the attached content.",
             });
+            
+            toast.dismiss(analysisToast);
             (window as any).__bq_pending_attachments = null;
+
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
           }

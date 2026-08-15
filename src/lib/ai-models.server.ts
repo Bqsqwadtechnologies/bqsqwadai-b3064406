@@ -311,10 +311,22 @@ export function classifyRoutingTier(input: {
 }): RoutingTier {
   const text = (input.text ?? "").trim();
   const chars = text.length;
-  if (EXTREME_SIGNALS.test(text) || (input.deep === true && chars > 4_000)) return "extreme";
-  if (input.deep === true) return "complex";
+
+  // Professional research/agent tasks ALWAYS use the extreme model.
+  if (
+    input.deep === true ||
+    EXTREME_SIGNALS.test(text) ||
+    /\b(research|agent|plan|analyze|benchmark|security audit)\b/i.test(text)
+  ) {
+    return "extreme";
+  }
+
+  // Vision/multimodal requires the extreme tier to ensure reliable processing.
+  if (input.hasFile === true) return "extreme";
+
   if (chars > 6_000) return "complex";
   if (COMPLEX_SIGNALS.test(text) && chars > 240) return "complex";
-  if (input.hasFile === true) return "extreme"; // Vision/multimodal requires a capable model
+  
   return "normal";
 }
+

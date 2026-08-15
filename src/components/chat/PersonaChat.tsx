@@ -169,12 +169,22 @@ export function PersonaChat({
           : ({ kind: "model" } as const);
       if (plan.kind !== "model") {
         setInput("");
-        const part =
-          plan.kind === "device"
-            ? { type: "data-deviceAction", data: { intents: plan.intents } }
-            : plan.kind === "clarify"
-              ? { type: "text", text: plan.question }
-              : { type: "data-requestRoute", data: { route: plan.route } };
+        let part: any;
+        
+        if (plan.kind === "device") {
+          part = { type: "data-deviceAction", data: { intents: plan.intents } };
+        } else if (plan.kind === "clarify") {
+          part = { type: "text", text: plan.question };
+        } else if (plan.kind === "task") {
+          void sendMessage({ text: `[Autonomous Objective]: ${plan.objective}` });
+          return;
+        } else if (plan.kind === "research") {
+          void sendMessage({ text: plan.question, deep: true } as any);
+          return;
+        } else {
+          part = { type: "data-requestRoute", data: { route: (plan as any).route } };
+        }
+
         setMessages((prev) => [
           ...prev,
           {
