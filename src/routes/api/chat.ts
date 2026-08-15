@@ -28,6 +28,7 @@ type ChatRequestBody = {
   deep?: unknown;
   /** Client-supplied retry key; a stable one is derived when absent. */
   idempotencyKey?: unknown;
+  attachments?: Array<{ name: string; contentType: string; url: string }>;
 };
 
 /**
@@ -158,6 +159,7 @@ export const Route = createFileRoute("/api/chat")({
           persona,
           deep,
           idempotencyKey,
+          attachments,
         } = (await request.json()) as ChatRequestBody;
         mark("bodyParsed");
         if (!Array.isArray(messages)) {
@@ -178,7 +180,8 @@ export const Route = createFileRoute("/api/chat")({
         // ordinary conversations stay on the cost-efficient default.
         const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS } =
           await import("@/lib/assistant.server");
-        const routingProbe = [...(messages as UIMessage[])]
+        const uiMessages = messages as UIMessage[];
+        const routingProbe = [...uiMessages]
           .reverse()
           .find((m) => m.role === "user");
         const routingText = (routingProbe?.parts ?? [])
@@ -197,7 +200,7 @@ export const Route = createFileRoute("/api/chat")({
         const selection = await selectAssistant({
           text: routingText,
           deep: deep === true,
-          hasFile: routingProbe?.parts.some((p) => p.type === "file") ?? false,
+          hasFile: (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false,
         });
         const routingTier = selection.tier;
         const complexRequest = routingTier !== "normal";
@@ -666,7 +669,34 @@ export const Route = createFileRoute("/api/chat")({
         };
 
         let result: ReturnType<typeof streamText<typeof searchTools>>;
-        const modelMessages = await convertToModelMessages(trimHistory(messages as UIMessage[]));
+        
+        // Enhance the last user message with attachments if they were sent in this request
+        const history = trimHistory(uiMessages);
+        if (Array.isArray(attachments) && attachments.length > 0) {
+          const lastIndex = history.length - 1;
+          const lastMsg = history[lastIndex];
+          if (lastMsg && lastMsg.role === "user") {
+            const fileParts = attachments.map(a => ({
+              type: "file" as const,
+              mediaType: a.contentType,
+              url: a.url
+            }));
+            
+            // Avoid duplicates if already present
+            const existingFileUrls = new Set(
+              (lastMsg.parts ?? [])
+                .filter(p => p.type === "file")
+                .map(p => (p as any).url)
+            );
+            
+            const newParts = fileParts.filter(p => !existingFileUrls.has(p.url));
+            if (newParts.length > 0) {
+              lastMsg.parts = [...(lastMsg.parts ?? []), ...newParts] as any;
+            }
+          }
+        }
+
+        const modelMessages = await convertToModelMessages(history);
         mark("promptReady");
         const startAttempt = (candidate: (typeof providerChain)[number]) => {
           resolved = candidate;
