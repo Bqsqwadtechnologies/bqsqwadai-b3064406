@@ -334,13 +334,23 @@ export function ChatWindow() {
             part = { type: "text", text: plan.question };
             break;
           case "task":
-            // For tasks, we still send to model but with a flag or specific instruction
-            void sendMessage({ text: `[Autonomous Objective]: ${plan.objective}` });
+            void sendMessage({ text: plan.objective });
             textareaRef.current?.focus();
             return;
           case "research":
-            // For research, we force the 'deep' mode
             void sendMessage({ text: plan.question, deep: true } as any);
+            textareaRef.current?.focus();
+            return;
+          case "image":
+            void sendMessage({ text: plan.text });
+            textareaRef.current?.focus();
+            return;
+          case "video":
+            void sendMessage({ text: plan.text });
+            textareaRef.current?.focus();
+            return;
+          case "document":
+            void sendMessage({ text: plan.text });
             textareaRef.current?.focus();
             return;
           default:
