@@ -23,6 +23,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -58,6 +59,8 @@ import { ModuleTiles } from "@/components/chat/ModuleTiles";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
 import { useReadAloud } from "@/hooks/use-read-aloud";
+import { useLive } from "@/lib/live/live-context";
+import { LiveWindow } from "@/components/live/LiveWindow";
 import { DeviceActionCard } from "@/components/device/DeviceActionCard";
 import { DeviceActionSequence } from "@/components/device/DeviceActionSequence";
 import { type DeviceIntent } from "@/lib/device/intents";
@@ -158,6 +161,7 @@ async function idToken(): Promise<string> {
 export function ChatWindow() {
   const { profile } = useAuth();
   const { refresh: refreshCredits, ensureFreeChat, openUpgrade } = useCredits();
+  const { startLive } = useLive();
   const navigate = useNavigate();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState(() => newChatId());
@@ -171,6 +175,7 @@ export function ChatWindow() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
