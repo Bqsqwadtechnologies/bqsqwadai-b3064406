@@ -25,6 +25,7 @@ const CATEGORIES = [
   "learning",
   "instructions",
   "projects",
+  "biography",
   "other",
 ] as const;
 
