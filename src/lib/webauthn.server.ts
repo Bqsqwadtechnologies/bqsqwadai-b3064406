@@ -44,7 +44,7 @@ export async function saveAdminPasskeys(uid: string, passkeys: PasskeyRegistrati
     uid,
     passkeys: passkeys.map((p) => ({
       credentialID: p.credentialID,
-      publicKey: isoBase64URL.fromBuffer(p.publicKey),
+      publicKey: isoBase64URL.fromBuffer(p.publicKey as any),
       counter: p.counter,
       transports: p.transports,
     })),
@@ -73,7 +73,7 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${identity.uid}`, {
-    challenge: options.challenge,
+    challenge: options.challenge as any,
     createdAt: new Date().toISOString(),
   });
 
@@ -96,7 +96,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
     const existingPasskeys = await getAdminPasskeys(identity.uid);
     
     existingPasskeys.push({
-      credentialID: isoBase64URL.fromBuffer(forceUint8Array(credential.id)),
+      credentialID: isoBase64URL.fromBuffer(forceUint8Array(credential.id) as any),
       publicKey: forceUint8Array(credential.publicKey),
       counter: credential.counter,
       transports: body.response.transports as any,
@@ -123,7 +123,7 @@ export async function generatePasskeyLoginOptions(uid: string) {
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${uid}`, {
-    challenge: options.challenge,
+    challenge: options.challenge as any,
     createdAt: new Date().toISOString(),
   });
 
@@ -145,7 +145,7 @@ export async function verifyPasskeyLogin(uid: string, body: AuthenticationRespon
     expectedRPID: RP_ID,
     credential: {
       id: passkey.credentialID,
-      publicKey: passkey.publicKey,
+      publicKey: passkey.publicKey as any,
       counter: passkey.counter,
       transports: passkey.transports as any,
     },
