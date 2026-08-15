@@ -258,14 +258,17 @@ export const Route = createFileRoute("/api/chat")({
         // Credit reservation: estimate the cost of this request, reserve the
         // credits, and settle them when the stream finishes. If the stream fails
         // before any response, the reservation is released.
-        const lastUser = [...(messages as UIMessage[])].reverse().find((m) => m.role === "user");
+        const lastUser = uiMessages.reverse().find((m) => m.role === "user");
         const lastUserText = (lastUser?.parts ?? [])
           .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
           .join(" ")
           .trim();
+        // Recalculate estimated tokens based on the history that might have been
+        // modified with attachments.
+        const historyForTokens = trimHistory(messages as UIMessage[]);
         const estimatedInputTokens = estimateInputTokens(
           lastUserText,
-          trimHistory(messages as UIMessage[]).length,
+          historyForTokens.length,
         );
         // Credits are derived from the estimated token footprint of this exact
         // request on this exact model — never a flat fee per message.
@@ -282,7 +285,7 @@ export const Route = createFileRoute("/api/chat")({
           typeof idempotencyKey === "string" && idempotencyKey.trim().length >= 8
             ? idempotencyKey.trim().slice(0, 120)
             : (() => {
-                const seed = `${chatId ?? "default"}|${lastUser?.id ?? ""}|${lastUserText.slice(0, 400)}|${(messages as UIMessage[]).length}`;
+                const seed = `${chatId ?? "default"}|${lastUser?.id ?? ""}|${lastUserText.slice(0, 400)}|${uiMessages.length}`;
                 let hash = 0x811c9dc5;
                 for (let i = 0; i < seed.length; i += 1) {
                   hash ^= seed.charCodeAt(i);

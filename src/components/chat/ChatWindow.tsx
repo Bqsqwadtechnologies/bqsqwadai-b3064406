@@ -831,6 +831,28 @@ export function ChatWindow() {
                     }
                     return null;
                   })}
+                  {message.role === "user" && (message.parts ?? []).some(p => p.type === "file") && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {message.parts
+                        ?.filter(p => p.type === "file")
+                        .map((p: any, idx) => {
+                          const isImage = p.mediaType?.startsWith("image/");
+                          if (isImage && p.url) {
+                            return (
+                              <div key={idx} className="relative aspect-video w-32 overflow-hidden rounded-lg border border-border/60 bg-muted/20">
+                                <img src={p.url} alt="Attached image" className="size-full object-cover" />
+                              </div>
+                            );
+                          }
+                          return (
+                            <div key={idx} className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-1.5 text-xs">
+                              <Paperclip className="size-3" />
+                              <span className="max-w-[120px] truncate">{p.filename || "Attached file"}</span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
                 </MessageContent>
               </Message>
             ))
@@ -838,7 +860,11 @@ export function ChatWindow() {
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>
-                <Shimmer>Thinking...</Shimmer>
+                <Shimmer>
+                  {messages.length > 0 && messages[messages.length - 1].role === "user" && 
+                   messages[messages.length - 1].parts?.some(p => p.type === "file") 
+                   ? "Analyzing content..." : "Thinking..."}
+                </Shimmer>
               </MessageContent>
             </Message>
           )}
