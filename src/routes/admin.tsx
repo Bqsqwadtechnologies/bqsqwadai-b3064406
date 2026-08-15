@@ -82,6 +82,9 @@ const AdminAudit = lazy(() =>
 const AdminMonitoring = lazy(() =>
   import("@/components/admin/AdminMonitoring").then((m) => ({ default: m.AdminMonitoring })),
 );
+const AdminSecurity = lazy(() =>
+  import("@/components/admin/AdminSecurity").then((m) => ({ default: m.AdminSecurity })),
+);
 
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
@@ -219,6 +222,7 @@ const CATEGORIES: Category[] = [
     keywords: ["roles", "admin", "audit", "log", "permissions", "suspend", "sessions", "passkey", "biometric"],
     render: () => (
       <>
+        <AdminSecurity />
         <AdminRoles />
         <AdminAudit />
       </>
