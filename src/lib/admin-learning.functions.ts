@@ -5,6 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { type RegistrationResponseJSON, type AuthenticationResponseJSON } from "@simplewebauthn/server";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -181,6 +182,67 @@ export const adminDecideApproval = createServerFn({ method: "POST" })
     );
     await access.decideApproval({ identity, id: data.id, approve: data.approve });
     return { ok: true };
+  });
+
+/* ----------------------------- Passkeys --------------------------------- */
+
+export const adminGeneratePasskeyRegistrationOptions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
+    const webauthn = await import("./webauthn.server");
+    return webauthn.generatePasskeyRegistrationOptions(identity);
+  });
+
+export const adminVerifyPasskeyRegistration = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), registration: z.any() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
+    const webauthn = await import("./webauthn.server");
+    return webauthn.verifyPasskeyRegistration(identity, data.registration as RegistrationResponseJSON);
+  });
+
+export const adminGeneratePasskeyLoginOptions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ uid: z.string().min(6) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const webauthn = await import("./webauthn.server");
+    return webauthn.generatePasskeyLoginOptions(data.uid);
+  });
+
+export const adminVerifyPasskeyLogin = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ uid: z.string().min(6), authentication: z.any() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const webauthn = await import("./webauthn.server");
+    const verified = await webauthn.verifyPasskeyLogin(data.uid, data.authentication as AuthenticationResponseJSON);
+    
+    if (verified.verified) {
+      const access = await import("./admin-access.server");
+      const { adminSetDoc } = await import("./firebase-admin.server");
+      // Record step-up in session
+      await adminSetDoc(`adminSessions/${data.uid}`, {
+        lastStepUpAt: new Date().toISOString(),
+      }, true);
+    }
+    
+    return verified;
   });
 
 /* ------------------------------- Audit ---------------------------------- */
@@ -561,5 +623,49 @@ export const adminSaveLearningCapability = createServerFn({ method: "POST" })
       ip: identity.ip,
       severity: "sensitive",
     });
+    return { ok: true };
+  });
+
+export const adminListSessions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    
+    const { adminListDocs } = await import("./firebase-admin.server");
+    const sessions = await adminListDocs("adminSessions");
+    
+    return sessions.map((s: any) => ({
+      uid: s.id,
+      ip: s.ip || "Unknown",
+      lastActiveAt: s.lastActiveAt,
+      lastStepUpAt: s.lastStepUpAt,
+    }));
+  });
+
+export const adminRevokeSession = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), uid: z.string().min(6) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    
+    const { adminDeleteDoc } = await import("./firebase-admin.server");
+    await adminDeleteDoc(`adminSessions/${data.uid}`);
+    
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "admin.session.revoke",
+      target: data.uid,
+      summary: `Revoked admin session for ${data.uid}`,
+      ip: identity.ip,
+      severity: "sensitive",
+    });
+    
     return { ok: true };
   });

@@ -58,6 +58,7 @@ import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AnimationOfficialRouteImport } from './routes/animation.official'
+import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
@@ -314,6 +315,11 @@ const AnimationOfficialRoute = AnimationOfficialRouteImport.update({
   path: '/official',
   getParentRoute: () => AnimationRoute,
 } as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
   id: '/api/public/widget',
   path: '/api/public/widget',
@@ -371,7 +377,7 @@ const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/ai-assistant': typeof AiAssistantRoute
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
@@ -409,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/admin/login': typeof AdminLoginRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
@@ -432,7 +439,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/ai-assistant': typeof AiAssistantRoute
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
@@ -469,6 +476,7 @@ export interface FileRoutesByTo {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/admin/login': typeof AdminLoginRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
@@ -493,7 +501,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/ai-assistant': typeof AiAssistantRoute
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
@@ -531,6 +539,7 @@ export interface FileRoutesById {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/admin/login': typeof AdminLoginRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
   '/api/transcribe': typeof ApiTranscribeRoute
@@ -594,6 +603,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/admin/login'
     | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
@@ -654,6 +664,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/admin/login'
     | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
@@ -715,6 +726,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/admin/login'
     | '/animation/official'
     | '/api/chat'
     | '/api/transcribe'
@@ -739,7 +751,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AiAssistantRoute: typeof AiAssistantRoute
   AiUsageRoute: typeof AiUsageRoute
   AiVideoGeneratorRoute: typeof AiVideoGeneratorRoute
@@ -1141,6 +1153,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnimationOfficialRouteImport
       parentRoute: typeof AnimationRoute
     }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/public/widget': {
       id: '/api/public/widget'
       path: '/api/public/widget'
@@ -1214,6 +1233,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminLoginRoute: typeof AdminLoginRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminLoginRoute: AdminLoginRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 interface AnimationRouteChildren {
   AnimationOfficialRoute: typeof AnimationOfficialRoute
   AnimationIndexRoute: typeof AnimationIndexRoute
@@ -1231,7 +1260,7 @@ const AnimationRouteWithChildren = AnimationRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   AiAssistantRoute: AiAssistantRoute,
   AiUsageRoute: AiUsageRoute,
   AiVideoGeneratorRoute: AiVideoGeneratorRoute,

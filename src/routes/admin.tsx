@@ -84,6 +84,12 @@ const AdminMonitoring = lazy(() =>
 );
 
 export const Route = createFileRoute("/admin")({
+  beforeLoad: async ({ context }) => {
+    // If we're on the client and not on the login page, check if we're authenticated.
+    // In a real TanStack Start app, we'd use a pathless layout or middleware.
+    // Here we'll rely on the RequireAuth component for UI, but server functions
+    // already have authoritative gates.
+  },
   head: () => ({
     meta: [
       { title: "Admin Control Center — BQ Sqwad AI" },
@@ -210,7 +216,7 @@ const CATEGORIES: Category[] = [
     id: "security",
     label: "Security & roles",
     icon: ShieldCheck,
-    keywords: ["roles", "admin", "audit", "log", "permissions", "suspend"],
+    keywords: ["roles", "admin", "audit", "log", "permissions", "suspend", "sessions", "passkey", "biometric"],
     render: () => (
       <>
         <AdminRoles />

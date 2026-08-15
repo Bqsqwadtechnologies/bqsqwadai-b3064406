@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Loader2, ShieldCheck, UserCog } from "lucide-react";
+import { Loader2, ShieldCheck, UserCog, Fingerprint, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { ADMIN_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type AdminRole } from "@/lib/admin-roles";
+import { startRegistration } from "@simplewebauthn/browser";
 import {
   adminDecideApproval,
   adminGrantRole,
@@ -13,7 +15,14 @@ import {
   adminReviewAccess,
   adminRevokeRole,
   adminSaveSecurity,
+  adminGeneratePasskeyRegistrationOptions,
+  adminVerifyPasskeyRegistration,
+  adminListSessions,
+  adminRevokeSession,
 } from "@/lib/admin-learning.functions";
+
+type RegistrationResponseJSON = any;
+type PublicKeyCredentialCreationOptionsJSON = any;
 
 type Data = Awaited<ReturnType<typeof adminListRoles>>;
 
@@ -25,6 +34,7 @@ async function token() {
 
 export function AdminRoles() {
   const [data, setData] = useState<Data | null>(null);
+  const [sessions, setSessions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<string | null>(null);
   const [uid, setUid] = useState("");
@@ -37,14 +47,23 @@ export function AdminRoles() {
   const load = async () => {
     setLoading(true);
     try {
-      const result = await adminListRoles({ data: { idToken: await token() } });
+      const idToken = await token();
+      const [result, sessionList] = await Promise.all([
+        adminListRoles({ data: { idToken } }),
+        adminListSessions({ data: { idToken } })
+      ]);
       setData(result);
+      setSessions(sessionList);
       setDenied(null);
       setMinutes(result.security.sessionMinutes);
       setRequireMfa(result.security.requireMfa);
       setAllowlist(result.security.superAdminIpAllowlist.join(", "));
     } catch (error) {
-      setDenied(error instanceof Error ? error.message : "Access denied");
+      if (error instanceof Error && error.message.includes("Verification required")) {
+        setDenied("Step-up authentication required to view security settings.");
+      } else {
+        setDenied(error instanceof Error ? error.message : "Access denied");
+      }
     } finally {
       setLoading(false);
     }
@@ -101,6 +120,33 @@ export function AdminRoles() {
     }
   };
 
+  const registerPasskey = async () => {
+    try {
+      const idToken = await token();
+      const options = (await adminGeneratePasskeyRegistrationOptions({ data: { idToken } })) as PublicKeyCredentialCreationOptionsJSON;
+      const registration = await startRegistration({ optionsJSON: options });
+      await adminVerifyPasskeyRegistration({
+        data: { idToken, registration: registration as RegistrationResponseJSON },
+      });
+      toast.success("Passkey registered successfully.");
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Passkey registration failed");
+    }
+  };
+
+  const revokeAdminSession = async (targetUid: string) => {
+    try {
+      await adminRevokeSession({ 
+        data: { idToken: await token(), uid: targetUid } 
+      });
+      toast.success("Session revoked.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not revoke session");
+    }
+  };
+
   const decide = async (id: string, approve: boolean) => {
     try {
       await adminDecideApproval({ data: { idToken: await token(), id, approve } });
@@ -136,10 +182,16 @@ export function AdminRoles() {
     <Section className="py-12">
       <div className="mb-4 flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold">Admins, roles &amp; permissions</h2>
-        <Button variant="silver" size="sm" onClick={load} disabled={loading}>
-          {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-          Refresh
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={registerPasskey}>
+            <Fingerprint className="mr-2 size-4" />
+            Register Passkey
+          </Button>
+          <Button variant="silver" size="sm" onClick={load} disabled={loading}>
+            {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -195,26 +247,30 @@ export function AdminRoles() {
             />
             Require multi-factor authentication
           </label>
-          <label className="block text-xs text-muted-foreground" htmlFor="session-minutes">
-            Session timeout (minutes)
-          </label>
-          <Input
-            id="session-minutes"
-            type="number"
-            min={15}
-            max={1440}
-            value={minutes}
-            onChange={(e) => setMinutes(Number(e.target.value) || 120)}
-          />
-          <label className="block text-xs text-muted-foreground" htmlFor="ip-allowlist">
-            Super Admin IP allow-list (comma separated, blank = off)
-          </label>
-          <Input
-            id="ip-allowlist"
-            value={allowlist}
-            onChange={(e) => setAllowlist(e.target.value)}
-            placeholder="203.0.113.4, 198.51.100.9"
-          />
+          <div className="space-y-2">
+            <label className="block text-xs text-muted-foreground" htmlFor="session-minutes">
+              Session timeout (minutes)
+            </label>
+            <Input
+              id="session-minutes"
+              type="number"
+              min={15}
+              max={1440}
+              value={minutes}
+              onChange={(e) => setMinutes(Number(e.target.value) || 120)}
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="block text-xs text-muted-foreground" htmlFor="ip-allowlist">
+              Super Admin IP allow-list (comma separated)
+            </label>
+            <Input
+              id="ip-allowlist"
+              value={allowlist}
+              onChange={(e) => setAllowlist(e.target.value)}
+              placeholder="203.0.113.4, 198.51.100.9"
+            />
+          </div>
           <Button type="submit" variant="hero" size="sm">
             Save security
           </Button>
@@ -310,6 +366,42 @@ export function AdminRoles() {
             ))}
           </ul>
         )}
+      </div>
+      <h3 className="mt-8 mb-3 text-sm font-semibold">Active Admin Sessions</h3>
+      <div className="panel overflow-x-auto p-0">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="border-b border-border/60 text-xs text-muted-foreground uppercase">
+            <tr>
+              <th className="px-4 py-3">User UID</th>
+              <th className="px-4 py-3">IP Address</th>
+              <th className="px-4 py-3">Last Active</th>
+              <th className="px-4 py-3">Last Step-Up</th>
+              <th className="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map((s) => (
+              <tr key={s.uid} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3 text-xs font-mono">{s.uid}</td>
+                <td className="px-4 py-3 text-xs">{s.ip}</td>
+                <td className="px-4 py-3 text-xs">{s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : "—"}</td>
+                <td className="px-4 py-3 text-xs">{s.lastStepUpAt ? new Date(s.lastStepUpAt).toLocaleString() : "—"}</td>
+                <td className="px-4 py-3">
+                  <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => revokeAdminSession(s.uid)}>
+                    Revoke
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {sessions.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                  No active admin sessions tracked.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </Section>
   );

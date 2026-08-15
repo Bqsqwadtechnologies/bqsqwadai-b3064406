@@ -11,7 +11,7 @@ export const adminAiUsageLog = createServerFn({ method: "POST" })
     z.object({ idToken: z.string().min(20), limit: z.number().int().min(1).max(500).optional() }).parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "audit.read");
     const { listAllProviderUsage } = await import("./credits.server");
     const rows = await listAllProviderUsage(data.limit ?? 200);
     return {
@@ -27,11 +27,13 @@ export const adminAiUsageLog = createServerFn({ method: "POST" })
     };
   });
 
-async function requireAdmin(idToken: string) {
+async function requireAdmin(idToken: string, action?: any) {
+  const guard = await import("./learning-guard.server");
+  const access = await import("./admin-access.server");
+  const ip = await guard.callerIp();
+  const identity = await access.requirePermission(idToken, action || "credits.read", ip);
   const admin = await import("./firebase-admin.server");
-  const user = await admin.verifyIdToken(idToken);
-  if (!user.isAdmin) throw new Error("Forbidden: administrator access required");
-  return user;
+  return { ...identity, admin };
 }
 
 /** Full credit/economy console payload. */
@@ -60,7 +62,7 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
         recent: CameraSession[];
       };
     }> => {
-      await requireAdmin(data.idToken);
+      await requireAdmin(data.idToken, "credits.read");
     const credits = await import("./credits.server");
     const [pricing, transactions, purchases, sessions] = await Promise.all([
       credits.getPricing(true),
@@ -127,7 +129,7 @@ export const savePricingConfig = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "pricing.manage");
     const { savePricing } = await import("./credits.server");
     const { DEFAULT_PRICING } = await import("./pricing");
     const merged = { ...DEFAULT_PRICING, ...(data.pricing as object) };
@@ -147,7 +149,7 @@ const creditAction = z.object({
 export const adminAdjustCredits = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => creditAction.parse(data))
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken);
+    const actor = await requireAdmin(data.idToken, "credits.manage");
     const { adminAdjust } = await import("./credit-ledger.server");
     const { balance } = await adminAdjust({
       actor: { uid: actor.uid, email: actor.email ?? null },
@@ -170,7 +172,7 @@ export const adminFindUsers = createServerFn({ method: "POST" })
     z.object({ idToken: z.string().min(20), query: z.string().trim().min(2).max(120) }).parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "users.read");
     const { findUsers } = await import("./credits.server");
     return findUsers(data.query, 20);
   });
@@ -183,7 +185,7 @@ export const adminUserCredits = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "credits.read");
     const credits = await import("./credits.server");
     const [balance, transactions, users] = await Promise.all([
       credits.getBalance(data.uid),
@@ -205,7 +207,7 @@ export const adminReverseTransaction = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken);
+    const actor = await requireAdmin(data.idToken, "credits.manage");
     const { adminReverse } = await import("./credit-ledger.server");
     const { balance, reversalId } = await adminReverse({
       actor: { uid: actor.uid, email: actor.email ?? null },
@@ -221,7 +223,7 @@ export const adminTestMode = createServerFn({ method: "POST" })
     z.object({ idToken: z.string().min(20), enabled: z.boolean().optional() }).parse(data),
   )
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken);
+    const actor = await requireAdmin(data.idToken, "platform.manage");
     const credits = await import("./credits.server");
     if (typeof data.enabled === "boolean") {
       return credits.setAdminTestMode(data.enabled, {
@@ -253,7 +255,7 @@ export const adminSaveCameraQuality = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken);
+    const actor = await requireAdmin(data.idToken, "pricing.manage");
     const credits = await import("./credits.server");
     const { normalisePolicy } = await import("./camera-quality");
     const pricing = await credits.getPricing(true);
@@ -280,7 +282,7 @@ const purchaseAction = z.object({
 export const adminManagePurchase = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => purchaseAction.parse(data))
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken);
+    const actor = await requireAdmin(data.idToken, "billing.read");
     const credits = await import("./credits.server");
     const purchase = await credits.getPurchase(data.purchaseId);
     if (!purchase) throw new Error("Order not found.");
@@ -335,7 +337,7 @@ export const adminSimulateCredits = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "pricing.read");
     const models = await import("./ai-models.server");
     const config = await models.getAiModelConfig(true);
     const modelId = models.openAiModelForTier(data.tier, config);
@@ -381,7 +383,7 @@ export const adminReconciliation = createServerFn({ method: "POST" })
     z.object({ idToken: z.string().min(20), run: z.boolean().optional() }).parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "audit.read");
     const reconcile = await import("./reconciliation.server");
     const run = data.run === true ? await reconcile.runCreditReconciliation(400) : null;
     const findings = await reconcile.listReconciliationFindings(120);

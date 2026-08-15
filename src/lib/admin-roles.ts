@@ -141,6 +141,8 @@ export const SENSITIVE_ACTIONS = [
   "business.delete",
   "access.revoke",
   "bulk.suspend",
+  "security.config",
+  "passkey.manage",
 ] as const;
 
 export type SensitiveAction = (typeof SENSITIVE_ACTIONS)[number];
@@ -150,7 +152,26 @@ export const FOUR_EYES_ACTIONS: SensitiveAction[] = [
   "business.delete",
   "access.revoke",
   "bulk.suspend",
+  "security.config",
 ];
+
+/**
+ * Actions requiring Step-Up authentication (WebAuthn/Passkey or fresh TOTP)
+ * within the last 5 minutes.
+ */
+export const STEP_UP_ACTIONS: (SensitiveAction | AdminPermission)[] = [
+  "pricing.change",
+  "role.change",
+  "account.delete",
+  "business.delete",
+  "access.revoke",
+  "security.config",
+  "passkey.manage",
+  "pricing.manage",
+  "admins.manage",
+];
+
+export const STEP_UP_MINUTES = 5;
 
 export function roleHasPermission(role: AdminRole, permission: AdminPermission): boolean {
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
