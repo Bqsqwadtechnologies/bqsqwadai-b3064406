@@ -33,7 +33,7 @@ export async function getAdminPasskeys(uid: string): Promise<PasskeyRegistration
   if (!doc || !Array.isArray(doc.passkeys)) return [];
   return doc.passkeys.map((p: any) => ({
     credentialID: p.credentialID,
-    publicKey: forceUint8Array(isoBase64URL.toBuffer(p.publicKey)),
+    publicKey: forceUint8Array(isoBase64URL.toBuffer(p.publicKey as any)),
     counter: Number(p.counter) || 0,
     transports: p.transports,
   }));
