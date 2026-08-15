@@ -1088,7 +1088,6 @@ export function ChatWindow() {
                 >
                   <Clapperboard className="size-4" />
                 </Button>
-                </Button>
               </PromptInputTools>
               <div className="flex items-center gap-1">
                 <Button
