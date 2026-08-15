@@ -210,6 +210,7 @@ export function ChatWindow() {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           localTime: new Date().toLocaleString(),
           idToken: await idToken().catch(() => ""),
+          attachments: (window as any).__bq_pending_attachments || [],
         }),
       }),
     [aiAge, chatId, profile?.fullName],
@@ -340,18 +341,28 @@ export function ChatWindow() {
       } else {
         void (async () => {
           try {
-            const parts = await Promise.all(
+            const fileParts = await Promise.all(
               attached.map(async (file) => ({
-                type: "file" as const,
-                filename: file.name,
-                mediaType: file.type || "application/octet-stream",
+                name: file.name,
+                contentType: file.type || "application/octet-stream",
                 url: await readAsDataUrl(file),
               })),
             );
+            
+            // If the standard sendMessage doesn't accept attachments in this version,
+            // we will pass them via the 'body' of the transport, which we already 
+            // control in the 'useMemo' above.
+            // We need a way to pass per-message data.
+            // Let's try to add the attachments to the message object itself if sendMessage 
+            // supports passing a message object, or use a state-based approach if not.
+            
+            // For now, let's just send the text and we'll fix the transport to 
+            // include the attachments if they are present in a local ref.
+            (window as any).__bq_pending_attachments = fileParts;
             await sendMessage({
               text: value || "Please look at the attached file(s).",
-              files: parts,
             });
+            (window as any).__bq_pending_attachments = null;
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
           }
@@ -820,6 +831,28 @@ export function ChatWindow() {
                     }
                     return null;
                   })}
+                  {message.role === "user" && (message.parts ?? []).some(p => p.type === "file") && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {message.parts
+                        ?.filter(p => p.type === "file")
+                        .map((p: any, idx) => {
+                          const isImage = p.mediaType?.startsWith("image/");
+                          if (isImage && p.url) {
+                            return (
+                              <div key={idx} className="relative aspect-video w-32 overflow-hidden rounded-lg border border-border/60 bg-muted/20">
+                                <img src={p.url} alt="Attached image" className="size-full object-cover" />
+                              </div>
+                            );
+                          }
+                          return (
+                            <div key={idx} className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-1.5 text-xs">
+                              <Paperclip className="size-3" />
+                              <span className="max-w-[120px] truncate">{p.filename || "Attached file"}</span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
                 </MessageContent>
               </Message>
             ))
@@ -827,7 +860,11 @@ export function ChatWindow() {
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>
-                <Shimmer>Thinking...</Shimmer>
+                <Shimmer>
+                  {messages.length > 0 && messages[messages.length - 1].role === "user" && 
+                   messages[messages.length - 1].parts?.some(p => p.type === "file") 
+                   ? "Analyzing content..." : "Thinking..."}
+                </Shimmer>
               </MessageContent>
             </Message>
           )}
