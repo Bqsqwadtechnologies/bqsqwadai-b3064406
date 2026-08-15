@@ -124,14 +124,14 @@ export const adminReviewAccess = createServerFn({ method: "POST" })
 
 export const adminSaveSecurity = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z
-      .object({
-        idToken: z.string().min(20),
-        requireMfa: z.boolean(),
-        sessionMinutes: z.number().int().min(15).max(1440),
-        superAdminIpAllowlist: z.array(z.string().trim().max(60)).max(50).default([]),
-      })
-      .parse(data),
+    z.object({
+      idToken: z.string().min(20),
+      requireMfa: z.boolean(),
+      sessionMinutes: z.number().int().min(15).max(1440),
+      superAdminIpAllowlist: z.array(z.string().trim().max(60)).max(50).default([]),
+      lockdownEnabled: z.boolean().optional(),
+      maintenanceModeEnabled: z.boolean().optional(),
+    }).parse(data),
   )
   .handler(async ({ data }) => {
     const guard = await import("./learning-guard.server");
