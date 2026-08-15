@@ -10,7 +10,7 @@ import {
   MIC_CONSTRAINTS,
   DEFAULT_TTS_RATE
 } from "@/lib/speech";
-import { streamLiveResponse } from "./live.functions";
+import { streamLiveResponse } from "@/lib/live/live.functions";
 
 export type LiveStatus = "idle" | "connecting" | "connected" | "listening" | "thinking" | "speaking" | "reconnecting" | "error";
 
