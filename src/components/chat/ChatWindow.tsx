@@ -353,12 +353,14 @@ export function ChatWindow() {
       setInput("");
       const attached = files;
       setFiles([]);
+      
+      const messageId = `u_${Date.now().toString(36)}`;
+      const turnKey = `turn_${chatId}_${messageId}`;
+
       if (attached.length === 0) {
-        // Stable idempotency key for this turn
-        const messageId = `u_${Date.now().toString(36)}`;
         void sendMessage(
           { text: value },
-          { body: { idempotencyKey: `turn_${chatId}_${messageId}` } }
+          { body: { idempotencyKey: turnKey } }
         );
       } else {
         void (async () => {
@@ -375,25 +377,33 @@ export function ChatWindow() {
               }),
             );
             
-            // Multimodal Integrity: Persist metadata in the actual message object parts.
-            // This ensures they appear in the UI and history.
-            const messageId = `u_${Date.now().toString(36)}`;
-            
-            // Visual Feedback: Show "Analyzing content..." toast
             const analysisToast = toast.loading(`Analyzing ${attached.length} file(s)...`);
             
+            // Multimodal Integrity: Attachments are passed in the request body
+            // and the UI reflects them by adding them to the local messages state.
             await sendMessage(
               { text: value || "Please analyze the attached content." },
               { 
                 body: { 
                   attachments: fileParts,
-                  idempotencyKey: `turn_${chatId}_${messageId}`
+                  idempotencyKey: turnKey
                 } 
               }
             );
             
-            toast.dismiss(analysisToast);
+            // Ensure the UI message actually has the parts locally too
+            setMessages(prev => {
+              const last = prev[prev.length - 1];
+              if (last && last.role === 'user') {
+                last.parts = [
+                  ...(last.parts ?? []),
+                  ...fileParts.map(fp => ({ type: 'file', data: fp }))
+                ] as any;
+              }
+              return [...prev];
+            });
 
+            toast.dismiss(analysisToast);
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
           }
