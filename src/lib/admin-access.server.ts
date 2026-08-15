@@ -203,6 +203,8 @@ export async function resolveAdmin(
   idToken: string,
   ip: string | null = null,
 ): Promise<AdminIdentity> {
+  const security = await getAdminSecurity();
+
   let user: VerifiedUser;
   try {
     user = await verifyIdToken(idToken);
@@ -217,8 +219,9 @@ export async function resolveAdmin(
   const email = user.email ?? "";
   const owner = isOwnerEmail(email);
   const account = await getAdminAccount(user.uid);
-  const security = await getAdminSecurity();
   const facts = tokenFacts(idToken);
+  const session = await adminGetDoc(`adminSessions/${user.uid}`);
+
 
   if (!owner) {
     if (!account || account.revoked) {
@@ -253,7 +256,11 @@ export async function resolveAdmin(
     }
   }
 
-  if (facts.sessionAgeMinutes > security.sessionMinutes) {
+  const lastActive = session?.lastActiveAt ? new Date(session.lastActiveAt).getTime() : 0;
+  const isIdle = lastActive > 0 && Date.now() - lastActive > 30 * 60 * 1000;
+
+  if (facts.sessionAgeMinutes > security.sessionMinutes || isIdle) {
+
     throw new AdminAccessError(
       "Admin sessions expire quickly for safety. Please sign in again to continue.",
       "reauth",
