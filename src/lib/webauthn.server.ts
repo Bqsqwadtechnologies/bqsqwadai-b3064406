@@ -58,7 +58,7 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
     rpID: RP_ID,
-    userID: isoBase64URL.fromBuffer(Buffer.from(identity.uid)),
+    userID: Buffer.from(identity.uid),
     userName: identity.email,
     attestationType: "none",
     excludeCredentials: existingPasskeys.map((p) => ({
