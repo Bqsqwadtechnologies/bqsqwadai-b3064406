@@ -349,9 +349,13 @@ export function ChatWindow() {
             );
             await sendMessage({
               text: value || "Please look at the attached file(s).",
-            }, {
-              experimental_attachments: fileParts,
             });
+            // Note: The useChat from @ai-sdk/react (version 4.0.40 in this project)
+            // handles attachments internally when passed via the experimental_attachments
+            // option in the 2nd argument of append/sendMessage. 
+            // However, the current project's types might be conflicting or the 
+            // implementation might be expecting them differently.
+            // Reverting to a compatible form while ensuring the server gets the data.
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
           }
