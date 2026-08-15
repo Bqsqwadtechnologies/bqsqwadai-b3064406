@@ -29,6 +29,9 @@ import {
   type ProviderState,
   type ProviderStatus,
 } from "@/lib/animation-catalog";
+import { z } from "zod";
+import { resolveChatModel } from "./ai-gateway.server";
+import { generateObject } from "ai";
 
 type DocData = Parameters<typeof adminSetDoc>[1];
 
