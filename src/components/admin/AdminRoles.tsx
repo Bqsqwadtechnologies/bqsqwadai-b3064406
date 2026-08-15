@@ -18,6 +18,7 @@ import {
   adminGeneratePasskeyRegistrationOptions,
   adminVerifyPasskeyRegistration,
 } from "@/lib/admin-learning.functions";
+import type { RegistrationResponseJSON, PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/types";
 
 type Data = Awaited<ReturnType<typeof adminListRoles>>;
 
@@ -108,9 +109,11 @@ export function AdminRoles() {
   const registerPasskey = async () => {
     try {
       const idToken = await token();
-      const options = await adminGeneratePasskeyRegistrationOptions({ data: { idToken } });
-      const registration = await startRegistration(options);
-      await adminVerifyPasskeyRegistration({ data: { idToken, registration } });
+      const options = (await adminGeneratePasskeyRegistrationOptions({ data: { idToken } })) as PublicKeyCredentialCreationOptionsJSON;
+      const registration = await startRegistration({ optionsJSON: options });
+      await adminVerifyPasskeyRegistration({
+        data: { idToken, registration: registration as RegistrationResponseJSON },
+      });
       toast.success("Passkey registered successfully.");
     } catch (error) {
       console.error(error);
@@ -153,10 +156,16 @@ export function AdminRoles() {
     <Section className="py-12">
       <div className="mb-4 flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold">Admins, roles &amp; permissions</h2>
-        <Button variant="silver" size="sm" onClick={load} disabled={loading}>
-          {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-          Refresh
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={registerPasskey}>
+            <Fingerprint className="mr-2 size-4" />
+            Register Passkey
+          </Button>
+          <Button variant="silver" size="sm" onClick={load} disabled={loading}>
+            {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -212,26 +221,30 @@ export function AdminRoles() {
             />
             Require multi-factor authentication
           </label>
-          <label className="block text-xs text-muted-foreground" htmlFor="session-minutes">
-            Session timeout (minutes)
-          </label>
-          <Input
-            id="session-minutes"
-            type="number"
-            min={15}
-            max={1440}
-            value={minutes}
-            onChange={(e) => setMinutes(Number(e.target.value) || 120)}
-          />
-          <label className="block text-xs text-muted-foreground" htmlFor="ip-allowlist">
-            Super Admin IP allow-list (comma separated, blank = off)
-          </label>
-          <Input
-            id="ip-allowlist"
-            value={allowlist}
-            onChange={(e) => setAllowlist(e.target.value)}
-            placeholder="203.0.113.4, 198.51.100.9"
-          />
+          <div className="space-y-2">
+            <label className="block text-xs text-muted-foreground" htmlFor="session-minutes">
+              Session timeout (minutes)
+            </label>
+            <Input
+              id="session-minutes"
+              type="number"
+              min={15}
+              max={1440}
+              value={minutes}
+              onChange={(e) => setMinutes(Number(e.target.value) || 120)}
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="block text-xs text-muted-foreground" htmlFor="ip-allowlist">
+              Super Admin IP allow-list (comma separated)
+            </label>
+            <Input
+              id="ip-allowlist"
+              value={allowlist}
+              onChange={(e) => setAllowlist(e.target.value)}
+              placeholder="203.0.113.4, 198.51.100.9"
+            />
+          </div>
           <Button type="submit" variant="hero" size="sm">
             Save security
           </Button>

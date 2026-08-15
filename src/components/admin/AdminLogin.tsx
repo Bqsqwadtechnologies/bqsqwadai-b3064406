@@ -10,7 +10,7 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { useNavigate } from "@tanstack/react-router";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { adminGeneratePasskeyLoginOptions, adminVerifyPasskeyLogin } from "@/lib/admin-learning.functions";
-import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
+import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
 
 export function AdminLogin() {
   const navigate = useNavigate();
@@ -39,10 +39,12 @@ export function AdminLogin() {
   const handlePasskey = async (uid: string) => {
     try {
       setBusy(true);
-      const options = await adminGeneratePasskeyLoginOptions({ data: { uid } }) as PublicKeyCredentialRequestOptionsJSON;
+      const options = (await adminGeneratePasskeyLoginOptions({ data: { uid } })) as PublicKeyCredentialRequestOptionsJSON;
       const authentication = await startAuthentication({ optionsJSON: options });
-      const verified = await adminVerifyPasskeyLogin({ data: { uid, authentication } });
-      
+      const verified = (await adminVerifyPasskeyLogin({
+        data: { uid, authentication: authentication as AuthenticationResponseJSON },
+      })) as { verified: boolean };
+
       if (verified.verified) {
         toast.success("Welcome, Administrator.");
         void navigate({ to: "/admin", replace: true });
