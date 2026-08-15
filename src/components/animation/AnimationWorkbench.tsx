@@ -11,7 +11,7 @@ import { Clapperboard, Sparkles, Plus, Play, Trash2, History, Info } from "lucid
 
 export function AnimationWorkbench() {
   // Use generic for search to avoid strict route-tree dependency in workbench
-  const search = useSearch({ from: "__root" }) as any;
+  const search = useSearch({ from: "/animation" }) as any;
   const prompt = search.prompt as string | undefined;
 
   const [loading, setLoading] = useState(false);
