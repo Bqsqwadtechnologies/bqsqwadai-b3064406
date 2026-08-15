@@ -3,6 +3,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { AdminPermission } from "./admin-roles";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
