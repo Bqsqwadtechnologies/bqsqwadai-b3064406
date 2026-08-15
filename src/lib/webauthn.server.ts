@@ -3,9 +3,12 @@ import {
   verifyRegistrationResponse,
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
+  type RegistrationResponseJSON,
+  type AuthenticationResponseJSON,
 } from "@simplewebauthn/server";
 import { type AdminIdentity } from "./admin-access.server";
 import { adminGetDoc, adminSetDoc } from "./firebase-admin.server";
+import { isoBase64URL } from "@simplewebauthn/server/helpers";
 
 const RP_ID = "bqsqwadai.lovable.app";
 const RP_NAME = "BQ Sqwad AI Admin";
@@ -23,7 +26,7 @@ export async function getAdminPasskeys(uid: string): Promise<PasskeyRegistration
   if (!doc || !Array.isArray(doc.passkeys)) return [];
   return doc.passkeys.map((p: any) => ({
     credentialID: p.credentialID,
-    publicKey: Buffer.from(p.publicKey, "base64"),
+    publicKey: isoBase64URL.toBuffer(p.publicKey),
     counter: Number(p.counter) || 0,
     transports: p.transports,
   }));
@@ -33,8 +36,10 @@ export async function saveAdminPasskeys(uid: string, passkeys: PasskeyRegistrati
   await adminSetDoc(`adminPasskeys/${uid}`, {
     uid,
     passkeys: passkeys.map((p) => ({
-      ...p,
-      publicKey: Buffer.from(p.publicKey).toString("base64"),
+      credentialID: p.credentialID,
+      publicKey: isoBase64URL.fromBuffer(p.publicKey),
+      counter: p.counter,
+      transports: p.transports,
     })),
     updatedAt: new Date().toISOString(),
   });
@@ -60,7 +65,6 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
     },
   });
 
-  // Store challenge in temporary session-like storage or Firestore
   await adminSetDoc(`adminWebAuthnChallenges/${identity.uid}`, {
     challenge: options.challenge,
     createdAt: new Date().toISOString(),
@@ -69,7 +73,7 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
   return options;
 }
 
-export async function verifyPasskeyRegistration(identity: AdminIdentity, body: any) {
+export async function verifyPasskeyRegistration(identity: AdminIdentity, body: RegistrationResponseJSON) {
   const challengeDoc = await adminGetDoc(`adminWebAuthnChallenges/${identity.uid}`);
   if (!challengeDoc) throw new Error("Registration challenge not found or expired");
 
@@ -85,7 +89,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: a
     const existingPasskeys = await getAdminPasskeys(identity.uid);
     
     existingPasskeys.push({
-      credentialID: Buffer.from(credentialID).toString("base64url"),
+      credentialID: isoBase64URL.fromBuffer(credentialID),
       publicKey: credentialPublicKey,
       counter,
       transports: body.response.transports,
@@ -119,7 +123,7 @@ export async function generatePasskeyLoginOptions(uid: string) {
   return options;
 }
 
-export async function verifyPasskeyLogin(uid: string, body: any) {
+export async function verifyPasskeyLogin(uid: string, body: AuthenticationResponseJSON) {
   const challengeDoc = await adminGetDoc(`adminWebAuthnChallenges/${uid}`);
   if (!challengeDoc) throw new Error("Login challenge not found or expired");
 
@@ -132,15 +136,15 @@ export async function verifyPasskeyLogin(uid: string, body: any) {
     expectedChallenge: challengeDoc.challenge,
     expectedOrigin: ORIGIN,
     expectedRPID: RP_ID,
-    authenticator: {
-      credentialID: Buffer.from(passkey.credentialID, "base64url"),
-      credentialPublicKey: passkey.publicKey,
+    credential: {
+      id: passkey.credentialID,
+      publicKey: passkey.publicKey,
       counter: passkey.counter,
+      transports: passkey.transports,
     },
   });
 
   if (verification.verified) {
-    // Update counter
     passkey.counter = verification.authenticationInfo.newCounter;
     await saveAdminPasskeys(uid, passkeys);
     return { verified: true };
