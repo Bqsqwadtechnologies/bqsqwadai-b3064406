@@ -209,6 +209,27 @@ function RootComponent() {
     return unsubscribe;
   }, [router]);
 
+  // Production Service Worker registration
+  useEffect(() => {
+    if (
+      import.meta.env.PROD &&
+      "serviceWorker" in navigator &&
+      !window.location.pathname.startsWith("/api")
+    ) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("/sw.js", { scope: "/" })
+          .then((reg) => {
+            console.log("Service Worker registered with scope:", reg.scope);
+          })
+          .catch((err) => {
+            console.error("Service Worker registration failed:", err);
+          });
+      });
+    }
+  }, []);
+
+
   // Install the native Android bridge when running inside the Capacitor shell.
   // In a browser or installed PWA this is a no-op and every surface keeps using
   // its web fallbacks.
