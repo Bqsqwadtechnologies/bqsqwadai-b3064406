@@ -109,7 +109,7 @@ function classifyProviderError(raw: string): {
   if (/\b400\b|bad request|invalid argument|invalid request/.test(lower)) {
     return {
       kind: "bad-request",
-      message: "That request could not be processed. Please rephrase and try again.",
+      message: "That request could not be processed. Please try rephrasing or removing large attachments and try again.",
     };
   }
   if (/\b50[023]\b|internal error|unavailable|overloaded|service is currently/.test(lower)) {

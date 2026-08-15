@@ -229,7 +229,21 @@ export function ChatWindow() {
       }
       toast.error(
         message ||
-          "BQ Sqwad AI could not complete that request. Please try again in a moment.",
+          "BQ Sqwad AI could not complete that request. Please try again.",
+        {
+          action: {
+            label: "Retry",
+            onClick: () => {
+              if (messages.length > 0) {
+                const lastUser = [...messages].reverse().find((m) => m.role === "user");
+                if (lastUser) {
+                  const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
+                  if (textPart) void submit(textPart.text);
+                }
+              }
+            },
+          },
+        }
       );
     },
     onFinish: () => {
