@@ -151,7 +151,7 @@ export function AdminSecurity() {
               Immediately suspends all sensitive administrative operations, financial changes, and role updates. Only Super Admins can bypass or deactivate this state.
             </p>
             <Button 
-              variant={status?.lockdown ? "silver" : "destructive"} 
+              variant={status?.lockdown ? "secondary" : "destructive"} 
               className="w-full"
               onClick={() => setLockdownModal(true)}
             >
@@ -173,7 +173,7 @@ export function AdminSecurity() {
               Puts the public platform into maintenance mode. Normal users will see a maintenance screen. Admin functions remain available for troubleshooting.
             </p>
             <Button 
-              variant={status?.maintenance ? "silver" : "hero"} 
+              variant={status?.maintenance ? "secondary" : "hero"} 
               className="w-full"
               onClick={() => setMaintenanceModal(true)}
             >
