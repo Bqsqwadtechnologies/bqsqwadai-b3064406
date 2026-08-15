@@ -1078,6 +1078,17 @@ export function ChatWindow() {
                 >
                   <Camera className="size-4" />
                 </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Open Animation Studio"
+                  title="Animation Studio"
+                  onClick={() => void navigate({ to: "/animation" })}
+                >
+                  <Clapperboard className="size-4" />
+                </Button>
+                </Button>
               </PromptInputTools>
               <div className="flex items-center gap-1">
                 <Button
