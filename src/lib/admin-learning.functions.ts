@@ -5,6 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { type RegistrationResponseJSON, type AuthenticationResponseJSON } from "@simplewebauthn/server";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -181,6 +182,67 @@ export const adminDecideApproval = createServerFn({ method: "POST" })
     );
     await access.decideApproval({ identity, id: data.id, approve: data.approve });
     return { ok: true };
+  });
+
+/* ----------------------------- Passkeys --------------------------------- */
+
+export const adminGeneratePasskeyRegistrationOptions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
+    const webauthn = await import("./webauthn.server");
+    return webauthn.generatePasskeyRegistrationOptions(identity);
+  });
+
+export const adminVerifyPasskeyRegistration = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), registration: z.any() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(
+      data.idToken,
+      "admins.manage",
+      await guard.callerIp(),
+    );
+    const webauthn = await import("./webauthn.server");
+    return webauthn.verifyPasskeyRegistration(identity, data.registration as RegistrationResponseJSON);
+  });
+
+export const adminGeneratePasskeyLoginOptions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ uid: z.string().min(6) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const webauthn = await import("./webauthn.server");
+    return webauthn.generatePasskeyLoginOptions(data.uid);
+  });
+
+export const adminVerifyPasskeyLogin = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ uid: z.string().min(6), authentication: z.any() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const webauthn = await import("./webauthn.server");
+    const verified = await webauthn.verifyPasskeyLogin(data.uid, data.authentication as AuthenticationResponseJSON);
+    
+    if (verified.verified) {
+      const access = await import("./admin-access.server");
+      const { adminSetDoc } = await import("./firebase-admin.server");
+      // Record step-up in session
+      await adminSetDoc(`adminSessions/${data.uid}`, {
+        lastStepUpAt: new Date().toISOString(),
+      }, true);
+    }
+    
+    return verified;
   });
 
 /* ------------------------------- Audit ---------------------------------- */
