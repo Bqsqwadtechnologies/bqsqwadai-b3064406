@@ -26,7 +26,7 @@ export async function getAdminPasskeys(uid: string): Promise<PasskeyRegistration
   if (!doc || !Array.isArray(doc.passkeys)) return [];
   return doc.passkeys.map((p: any) => ({
     credentialID: p.credentialID,
-    publicKey: isoBase64URL.toBuffer(p.publicKey) as any,
+    publicKey: isoBase64URL.toBuffer(p.publicKey),
     counter: Number(p.counter) || 0,
     transports: p.transports,
   }));
@@ -79,7 +79,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
 
   const verification = await verifyRegistrationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as any,
+    expectedChallenge: challengeDoc.challenge as string,
     expectedOrigin: ORIGIN,
     expectedRPID: RP_ID,
   });
@@ -133,7 +133,7 @@ export async function verifyPasskeyLogin(uid: string, body: AuthenticationRespon
 
   const verification = await verifyAuthenticationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as any,
+    expectedChallenge: challengeDoc.challenge as string,
     expectedOrigin: ORIGIN,
     expectedRPID: RP_ID,
     credential: {
