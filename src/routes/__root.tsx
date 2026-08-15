@@ -214,10 +214,9 @@ function RootComponent() {
     if (
       (import.meta.env.PROD || window.location.hostname === "localhost") &&
       "serviceWorker" in navigator &&
-
       !window.location.pathname.startsWith("/api")
     ) {
-      window.addEventListener("load", () => {
+      const register = () => {
         navigator.serviceWorker
           .register("/sw.js", { scope: "/" })
           .then((reg) => {
@@ -226,9 +225,17 @@ function RootComponent() {
           .catch((err) => {
             console.error("Service Worker registration failed:", err);
           });
-      });
+      };
+
+      if (document.readyState === "complete") {
+        register();
+      } else {
+        window.addEventListener("load", register);
+        return () => window.removeEventListener("load", register);
+      }
     }
   }, []);
+
 
 
   // Install the native Android bridge when running inside the Capacitor shell.
