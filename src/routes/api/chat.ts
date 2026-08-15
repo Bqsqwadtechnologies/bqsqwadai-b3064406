@@ -704,7 +704,7 @@ export const Route = createFileRoute("/api/chat")({
         const startAttempt = (candidate: (typeof providerChain)[number]) => {
           resolved = candidate;
           MODEL_ID = candidate.modelId;
-          return streamText({
+          const streamOptions: any = {
             model: candidate.model,
             system,
             messages: modelMessages,
@@ -712,6 +712,10 @@ export const Route = createFileRoute("/api/chat")({
             // Complex/Extreme requests are allowed more steps to complete multi-step objectives.
             maxSteps: routingTier === "extreme" ? 10 : routingTier === "complex" ? 6 : 3,
             tools: searchTools,
+          };
+          return streamText({
+            ...streamOptions,
+
 
 
             // Errors must surface immediately. The default 3-attempt retry chain
