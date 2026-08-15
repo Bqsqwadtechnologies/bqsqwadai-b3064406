@@ -23,10 +23,15 @@ export type Orchestration =
   | { kind: "device"; intents: DeviceIntent[] }
   /** Belongs to another BQ Sqwad AI division. */
   | { kind: "route"; route: RequestRoute }
+  /** Multi-step objective for the agent (e.g. "research and plan"). */
+  | { kind: "task"; objective: string }
+  /** Request requiring professional research. */
+  | { kind: "research"; question: string }
   /** Sensitive action, unclear wording: ask before doing anything. */
   | { kind: "clarify"; question: string }
   /** Normal AI: let the model answer, with its own tools. */
   | { kind: "model" };
+
 
 /** Conjunctions people actually use when chaining two phone commands. */
 const SPLIT = /\s+(?:and then|then|after that|and also|and)\s+/i;
@@ -56,6 +61,9 @@ export function parseDeviceSequence(input: string): DeviceIntent[] {
   return intents;
 }
 
+const TASK_SIGNALS = /\b(research and (plan|summarize)|multi-step task|execute a plan|autonomous agent|research this topic|compare the options)\b/i;
+const RESEARCH_SIGNALS = /\b(deep research|comprehensive analysis|detailed research|find all information about|detect contradictions in|identify uncertainty in)\b/i;
+
 export function orchestrate(
   input: string,
   surface: "chat" | "companion",
@@ -70,6 +78,12 @@ export function orchestrate(
 
   const intents = parseDeviceSequence(text);
   if (intents.length > 0) return { kind: "device", intents };
+
+  // Task/Agent Mode detection.
+  if (TASK_SIGNALS.test(text)) return { kind: "task", objective: text };
+  
+  // Research Mode detection.
+  if (RESEARCH_SIGNALS.test(text)) return { kind: "research", question: text };
 
   // A call is only ever placed from a clear, complete request. Anything
   // borderline asks the user first instead of hijacking the conversation.

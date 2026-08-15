@@ -708,7 +708,9 @@ export const Route = createFileRoute("/api/chat")({
             model: candidate.model,
             system,
             messages: modelMessages,
-            stopWhen: stepCountIs(6),
+            // Autonomous Agent Mode: support multi-step execution by enabling tool-calling loops.
+            // Complex/Extreme requests are allowed more steps to complete multi-step objectives.
+            maxSteps: routingTier === "extreme" ? 10 : routingTier === "complex" ? 6 : 3,
             tools: searchTools,
             // Errors must surface immediately. The default 3-attempt retry chain
             // added ~6s of silence before the user saw anything on a failure.
@@ -725,6 +727,13 @@ export const Route = createFileRoute("/api/chat")({
                     },
                   }
                 : {},
+            onStepFinish: ({ text, toolCalls, toolResults }) => {
+              // High-level progress tracking for autonomous tasks.
+              // This can be used to send concise progress signals if the UI supported it.
+              if (toolCalls.length > 0) {
+                console.log(`[chat-agent] step finished with ${toolCalls.length} tool calls`);
+              }
+            },
             onChunk: ({ chunk }) => {
               if (marks.firstToken === undefined && chunk.type === "text-delta") {
                 mark("firstToken");
@@ -735,6 +744,7 @@ export const Route = createFileRoute("/api/chat")({
               }
             },
           });
+
         };
 
         // Try each configured provider in turn; a provider that cannot even
