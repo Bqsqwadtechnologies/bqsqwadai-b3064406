@@ -123,6 +123,18 @@ export function AdminRoles() {
     }
   };
 
+  const revokeSession = async (targetUid: string) => {
+    try {
+      await import("@/lib/admin-learning.functions").then(m => m.adminRevokeSession({ 
+        data: { idToken: await token(), uid: targetUid } 
+      }));
+      toast.success("Session revoked.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not revoke session");
+    }
+  };
+
   const decide = async (id: string, approve: boolean) => {
     try {
       await adminDecideApproval({ data: { idToken: await token(), id, approve } });
@@ -342,6 +354,42 @@ export function AdminRoles() {
             ))}
           </ul>
         )}
+      </div>
+      <h3 className="mt-8 mb-3 text-sm font-semibold">Active Admin Sessions</h3>
+      <div className="panel overflow-x-auto p-0">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="border-b border-border/60 text-xs text-muted-foreground uppercase">
+            <tr>
+              <th className="px-4 py-3">User UID</th>
+              <th className="px-4 py-3">IP Address</th>
+              <th className="px-4 py-3">Last Active</th>
+              <th className="px-4 py-3">Last Step-Up</th>
+              <th className="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map((s) => (
+              <tr key={s.uid} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3 text-xs font-mono">{s.uid}</td>
+                <td className="px-4 py-3 text-xs">{s.ip}</td>
+                <td className="px-4 py-3 text-xs">{s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : "—"}</td>
+                <td className="px-4 py-3 text-xs">{s.lastStepUpAt ? new Date(s.lastStepUpAt).toLocaleString() : "—"}</td>
+                <td className="px-4 py-3">
+                  <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => revokeSession(s.uid)}>
+                    Revoke
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {sessions.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                  No active admin sessions tracked.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </Section>
   );
