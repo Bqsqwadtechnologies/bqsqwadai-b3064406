@@ -17,6 +17,8 @@ import {
   adminSaveSecurity,
   adminGeneratePasskeyRegistrationOptions,
   adminVerifyPasskeyRegistration,
+  adminListSessions,
+  adminRevokeSession,
 } from "@/lib/admin-learning.functions";
 
 type RegistrationResponseJSON = any;
@@ -32,6 +34,7 @@ async function token() {
 
 export function AdminRoles() {
   const [data, setData] = useState<Data | null>(null);
+  const [sessions, setSessions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<string | null>(null);
   const [uid, setUid] = useState("");
@@ -44,14 +47,23 @@ export function AdminRoles() {
   const load = async () => {
     setLoading(true);
     try {
-      const result = await adminListRoles({ data: { idToken: await token() } });
+      const idToken = await token();
+      const [result, sessionList] = await Promise.all([
+        adminListRoles({ data: { idToken } }),
+        adminListSessions({ data: { idToken } })
+      ]);
       setData(result);
+      setSessions(sessionList);
       setDenied(null);
       setMinutes(result.security.sessionMinutes);
       setRequireMfa(result.security.requireMfa);
       setAllowlist(result.security.superAdminIpAllowlist.join(", "));
     } catch (error) {
-      setDenied(error instanceof Error ? error.message : "Access denied");
+      if (error instanceof Error && error.message.includes("Verification required")) {
+        setDenied("Step-up authentication required to view security settings.");
+      } else {
+        setDenied(error instanceof Error ? error.message : "Access denied");
+      }
     } finally {
       setLoading(false);
     }
@@ -123,11 +135,11 @@ export function AdminRoles() {
     }
   };
 
-  const revokeSession = async (targetUid: string) => {
+  const revokeAdminSession = async (targetUid: string) => {
     try {
-      await import("@/lib/admin-learning.functions").then(m => m.adminRevokeSession({ 
+      await adminRevokeSession({ 
         data: { idToken: await token(), uid: targetUid } 
-      }));
+      });
       toast.success("Session revoked.");
       await load();
     } catch (error) {
@@ -375,7 +387,7 @@ export function AdminRoles() {
                 <td className="px-4 py-3 text-xs">{s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : "—"}</td>
                 <td className="px-4 py-3 text-xs">{s.lastStepUpAt ? new Date(s.lastStepUpAt).toLocaleString() : "—"}</td>
                 <td className="px-4 py-3">
-                  <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => revokeSession(s.uid)}>
+                  <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => revokeAdminSession(s.uid)}>
                     Revoke
                   </Button>
                 </td>
