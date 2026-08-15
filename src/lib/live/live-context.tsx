@@ -120,7 +120,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       });
       streamRef.current = stream;
       
-      meterCleanupRef.current = createVoiceMeter(stream, (l) => setLevel(l));
+      meterCleanupRef.current = createVoiceMeter(stream, (l: number) => setLevel(l));
       
       const recognition = createRecognition(settings.language === "auto" ? "en-US" : settings.language);
       if (!recognition) {

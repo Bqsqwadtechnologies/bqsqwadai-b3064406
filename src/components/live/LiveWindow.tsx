@@ -122,7 +122,7 @@ export function LiveWindow({ onClose }: { onClose: () => void }) {
         {showTranscript && (
           <div className="absolute bottom-32 left-1/2 -translate-x-1/2 w-full max-w-2xl px-6 max-h-48 overflow-y-auto" ref={scrollRef}>
             <div className="space-y-4">
-              {transcript.slice(-5).map((t, i) => (
+              {transcript.slice(-5).map((t: { role: string; text: string }, i: number) => (
                 <div key={i} className={cn(
                   "text-sm p-3 rounded-lg backdrop-blur-md border",
                   t.role === "user" ? "bg-white/5 border-white/10 ml-12 text-silver text-right" : "bg-neon/10 border-neon/20 mr-12 text-white text-left"
