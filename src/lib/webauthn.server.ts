@@ -26,7 +26,7 @@ export async function getAdminPasskeys(uid: string): Promise<PasskeyRegistration
   if (!doc || !Array.isArray(doc.passkeys)) return [];
   return doc.passkeys.map((p: any) => ({
     credentialID: p.credentialID,
-    publicKey: isoBase64URL.toBuffer(p.publicKey),
+    publicKey: isoBase64URL.toBuffer(p.publicKey) as any,
     counter: Number(p.counter) || 0,
     transports: p.transports,
   }));
@@ -66,7 +66,7 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${identity.uid}`, {
-    challenge: options.challenge,
+    challenge: options.challenge as any,
     createdAt: new Date().toISOString(),
   });
 
@@ -79,7 +79,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
 
   const verification = await verifyRegistrationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as string,
+    expectedChallenge: challengeDoc.challenge as any,
     expectedOrigin: ORIGIN,
     expectedRPID: RP_ID,
   });
@@ -116,7 +116,7 @@ export async function generatePasskeyLoginOptions(uid: string) {
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${uid}`, {
-    challenge: options.challenge,
+    challenge: options.challenge as any,
     createdAt: new Date().toISOString(),
   });
 
@@ -133,7 +133,7 @@ export async function verifyPasskeyLogin(uid: string, body: AuthenticationRespon
 
   const verification = await verifyAuthenticationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as string,
+    expectedChallenge: challengeDoc.challenge as any,
     expectedOrigin: ORIGIN,
     expectedRPID: RP_ID,
     credential: {
