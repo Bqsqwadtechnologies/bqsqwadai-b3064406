@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Briefcase,
   Camera,
+  Clapperboard,
   Compass,
   FlaskConical,
   GraduationCap,
