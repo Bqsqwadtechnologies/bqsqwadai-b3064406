@@ -72,12 +72,12 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
   }).parse(data))
   .handler(async ({ data }) => {
     const { requirePermission } = await import("./admin-access.server");
-    const perm = data.action === "grantCredits" ? "billing.manage" : "users.manage";
+    const perm: any = data.action === "grantCredits" ? "billing.manage" : "users.manage";
     await requirePermission(data.idToken, perm);
     return { success: true };
   });
 
 export const listActiveAnnouncements = createServerFn({ method: "GET" })
   .handler(async () => {
-    return [];
+    return { announcements: [] };
   });
