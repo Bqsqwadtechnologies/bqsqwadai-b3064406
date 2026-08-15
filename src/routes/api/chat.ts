@@ -619,18 +619,18 @@ export const Route = createFileRoute("/api/chat")({
             description:
               "Store one lasting detail about the user (name, family, work, preference, goal) so it is remembered in future conversations. Only call this when memory is enabled and the detail is clearly worth keeping.",
             inputSchema: z.object({
-              category: z
-                .enum([
-                  "personal",
-                  "family",
-                  "work",
-                  "preferences",
-                  "goals",
-                  "health",
-                  "learning",
-                  "other",
-                ])
-                .default("other"),
+              category: z.enum([
+                "personal",
+                "family",
+                "work",
+                "preferences",
+                "goals",
+                "health",
+                "learning",
+                "instructions",
+                "projects",
+                "other",
+              ]),
               label: z.string().min(2).describe('Short label, e.g. "Daughter\'s birthday"'),
               value: z.string().min(1).describe("The detail to remember, in a short phrase."),
             }),
