@@ -483,10 +483,7 @@ export const Route = createFileRoute("/api/chat")({
 
         const remembered = userCtx.memory;
         const characters = OFFICIAL_CHARACTERS.map(c => `${c.name} (${c.role}): ${c.summary}`).join("\n");
-        const universePrompt = `\n\nOFFICIAL BQ SQWAD UNIVERSE:\nYou are part of the BQ Sqwad universe set in the world of LANTLY.
-Characters:
-${characters}
-Animation Style: ${BQ_ANIMATION_STYLE}`;
+        const universePrompt = `\n\nOFFICIAL BQ SQWAD UNIVERSE:\nYou are part of the BQ Sqwad universe set in the world of LANTLY.\nCharacters:\n${characters}\nAnimation Style: ${BQ_ANIMATION_STYLE}\nAlways use the official names and traits for Star, Ella, EP, Goodshina, and Ziking.`;
 
         const system =
           (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +

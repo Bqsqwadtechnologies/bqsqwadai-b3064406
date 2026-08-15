@@ -19,7 +19,7 @@ import heroBg from "@/assets/hero-bg.jpg";
 
 const TITLE = "BQ Sqwad AI — The Ultimate Next-Gen AI Platform";
 const DESCRIPTION =
-  "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, and creation. AI for chat, voice, memory, creativity, and device assistance.";
+  "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, research, and creative animation.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
