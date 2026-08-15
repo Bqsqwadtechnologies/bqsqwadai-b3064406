@@ -14,6 +14,13 @@ const RP_ID = "bqsqwadai.lovable.app";
 const RP_NAME = "BQ Sqwad AI Admin";
 const ORIGIN = `https://${RP_ID}`;
 
+// Helper to force ArrayBuffer type
+function forceUint8Array(buf: any): Uint8Array {
+  if (buf instanceof Uint8Array) return buf;
+  if (buf.buffer && buf.buffer instanceof ArrayBuffer) return new Uint8Array(buf.buffer);
+  return new Uint8Array(buf);
+}
+
 export type PasskeyRegistration = {
   credentialID: string;
   publicKey: Uint8Array;
@@ -26,7 +33,7 @@ export async function getAdminPasskeys(uid: string): Promise<PasskeyRegistration
   if (!doc || !Array.isArray(doc.passkeys)) return [];
   return doc.passkeys.map((p: any) => ({
     credentialID: p.credentialID,
-    publicKey: isoBase64URL.toBuffer(p.publicKey) as unknown as Uint8Array,
+    publicKey: forceUint8Array(isoBase64URL.toBuffer(p.publicKey)),
     counter: Number(p.counter) || 0,
     transports: p.transports,
   }));
@@ -37,7 +44,7 @@ export async function saveAdminPasskeys(uid: string, passkeys: PasskeyRegistrati
     uid,
     passkeys: passkeys.map((p) => ({
       credentialID: p.credentialID,
-      publicKey: isoBase64URL.fromBuffer(p.publicKey as unknown as Uint8Array),
+      publicKey: isoBase64URL.fromBuffer(p.publicKey),
       counter: p.counter,
       transports: p.transports,
     })),
@@ -66,7 +73,7 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${identity.uid}`, {
-    challenge: options.challenge as unknown as string,
+    challenge: options.challenge,
     createdAt: new Date().toISOString(),
   });
 
@@ -79,7 +86,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
 
   const verification = await verifyRegistrationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as unknown as string,
+    expectedChallenge: challengeDoc.challenge as any,
     expectedOrigin: ORIGIN,
     expectedRPID: RP_ID,
   });
@@ -89,8 +96,8 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
     const existingPasskeys = await getAdminPasskeys(identity.uid);
     
     existingPasskeys.push({
-      credentialID: isoBase64URL.fromBuffer(credential.id as unknown as Uint8Array),
-      publicKey: credential.publicKey as unknown as Uint8Array,
+      credentialID: isoBase64URL.fromBuffer(forceUint8Array(credential.id)),
+      publicKey: forceUint8Array(credential.publicKey),
       counter: credential.counter,
       transports: body.response.transports as any,
     });
@@ -116,7 +123,7 @@ export async function generatePasskeyLoginOptions(uid: string) {
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${uid}`, {
-    challenge: options.challenge as unknown as string,
+    challenge: options.challenge,
     createdAt: new Date().toISOString(),
   });
 
@@ -133,12 +140,12 @@ export async function verifyPasskeyLogin(uid: string, body: AuthenticationRespon
 
   const verification = await verifyAuthenticationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as unknown as string,
+    expectedChallenge: challengeDoc.challenge as any,
     expectedOrigin: ORIGIN,
     expectedRPID: RP_ID,
     credential: {
       id: passkey.credentialID,
-      publicKey: passkey.publicKey as unknown as Uint8Array,
+      publicKey: passkey.publicKey,
       counter: passkey.counter,
       transports: passkey.transports as any,
     },
