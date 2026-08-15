@@ -712,6 +712,7 @@ export const Route = createFileRoute("/api/chat")({
             // Complex/Extreme requests are allowed more steps to complete multi-step objectives.
             maxSteps: routingTier === "extreme" ? 10 : routingTier === "complex" ? 6 : 3,
             tools: searchTools,
+
             // Errors must surface immediately. The default 3-attempt retry chain
             // added ~6s of silence before the user saw anything on a failure.
             maxRetries: 1,
