@@ -1,6 +1,6 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { convertToCoreMessages, type CoreMessage } from "ai";
+
 import {
   aiModelConfigSync,
   getAiModelConfig,

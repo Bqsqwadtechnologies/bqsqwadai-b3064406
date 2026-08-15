@@ -343,16 +343,14 @@ export function ChatWindow() {
             const fileParts = await Promise.all(
               attached.map(async (file) => ({
                 type: "file" as const,
-                data: await readAsDataUrl(file),
-                mimeType: file.type || "application/octet-stream",
+                url: await readAsDataUrl(file),
+                mediaType: file.type || "application/octet-stream",
               })),
             );
             await sendMessage({
               text: value || "Please look at the attached file(s).",
-              parts: [
-                { type: "text", text: value || "Please look at the attached file(s)." },
-                ...fileParts,
-              ],
+            }, {
+              experimental_attachments: fileParts,
             });
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
