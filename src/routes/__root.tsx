@@ -217,6 +217,7 @@ function RootComponent() {
       !window.location.pathname.startsWith("/api")
     ) {
       const register = () => {
+        console.log("Registering Service Worker at /sw.js...");
         navigator.serviceWorker
           .register("/sw.js", { scope: "/" })
           .then((reg) => {
@@ -226,6 +227,7 @@ function RootComponent() {
             console.error("Service Worker registration failed:", err);
           });
       };
+
 
       if (document.readyState === "complete") {
         register();
