@@ -10,6 +10,7 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { useNavigate } from "@tanstack/react-router";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { adminGeneratePasskeyLoginOptions, adminVerifyPasskeyLogin } from "@/lib/admin-learning.functions";
+import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
 
 export function AdminLogin() {
   const navigate = useNavigate();
@@ -38,8 +39,8 @@ export function AdminLogin() {
   const handlePasskey = async (uid: string) => {
     try {
       setBusy(true);
-      const options = await adminGeneratePasskeyLoginOptions({ data: { uid } });
-      const authentication = await startAuthentication(options);
+      const options = await adminGeneratePasskeyLoginOptions({ data: { uid } }) as PublicKeyCredentialRequestOptionsJSON;
+      const authentication = await startAuthentication({ optionsJSON: options });
       const verified = await adminVerifyPasskeyLogin({ data: { uid, authentication } });
       
       if (verified.verified) {
@@ -60,6 +61,7 @@ export function AdminLogin() {
     <AuthShell
       title="Admin Access"
       subtitle="Enterprise Zero-Trust Authentication"
+      footer={<p className="text-xs text-muted-foreground">Restricted to authorized BQ Sqwad AI administrators only.</p>}
     >
       {!pendingUid ? (
         <form className="space-y-5" onSubmit={handlePrimaryLogin}>
