@@ -639,15 +639,7 @@ export const Route = createFileRoute("/api/chat")({
               label,
               value,
             }: {
-              category:
-                | "personal"
-                | "family"
-                | "work"
-                | "preferences"
-                | "goals"
-                | "health"
-                | "learning"
-                | "other";
+              category: string;
               label: string;
               value: string;
             }) => {
