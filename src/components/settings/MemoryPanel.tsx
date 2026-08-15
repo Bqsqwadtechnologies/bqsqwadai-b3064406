@@ -23,6 +23,8 @@ const CATEGORIES = [
   "goals",
   "health",
   "learning",
+  "instructions",
+  "projects",
   "other",
 ] as const;
 
