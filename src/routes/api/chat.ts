@@ -320,6 +320,12 @@ export const Route = createFileRoute("/api/chat")({
         let reservationId: string | null = null;
         let freeEligible = false;
         let chatCost = estimate.credits;
+        
+        // Intent-based overrides
+        const isAgent = routingTier === "agent";
+        const isResearch = routingTier === "research";
+        const isVision = selection.tier === "extreme" && (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0));
+        
         try {
           const res = await reserveChatCredits({
             uid,
@@ -394,6 +400,9 @@ export const Route = createFileRoute("/api/chat")({
             "to another page or paste the prompt anywhere. After the tool returns, reply with one short",
             "sentence about the image; the image itself is displayed automatically, so do not paste the URL",
             "or markdown image syntax.",
+            "You are part of the BQ Sqwad universe. Use official character consistency for STAR, ELLA, EP,",
+            "GOODSHINA and ZIKING when generating images or stories. STAR is the lead, ELLA is technical,",
+            "EP is creative, GOODSHINA is supportive, and ZIKING is the mentor. LANTLY is the official world.",
           ].join(" "),
         );
         context.push(

@@ -41,6 +41,7 @@ export type Orchestration =
 
 /** Conjunctions people actually use when chaining two phone commands. */
 const SPLIT = /\s+(?:and then|then|after that|and also|and)\s+/i;
+const CREATIVE_MODES = ["studio_image", "studio_music", "studio_video"];
 
 /**
  * Multi-step device commands ("turn on my torch and open Maps") are split into
@@ -95,12 +96,6 @@ export function orchestrate(
   // Research Mode detection.
   if (RESEARCH_SIGNALS.test(text)) return { kind: "research", question: text };
 
-  // Creative/Document intents.
-  if (IMAGE_EDIT_SIGNALS.test(text)) return { kind: "image", text, mode: "edit" };
-  if (IMAGE_GEN_SIGNALS.test(text)) return { kind: "image", text, mode: "generate" };
-  if (VIDEO_SIGNALS.test(text)) return { kind: "video", text };
-  if (DOC_SIGNALS.test(text)) return { kind: "document", text };
-
   // A call is only ever placed from a clear, complete request. Anything
   // borderline asks the user first instead of hijacking the conversation.
   const call = classifyCallRequest(text, { recentText: options.recentText });
@@ -108,7 +103,19 @@ export function orchestrate(
   if (call.kind === "clarify") return { kind: "clarify", question: call.question };
 
   const route = routeRequest(text, surface);
-  if (route) return { kind: "route", route };
+  if (route) {
+    if (CREATIVE_MODES.includes(route.kind)) {
+      if (route.kind === "studio_video") return { kind: "video", text };
+      if (route.kind === "studio_image") return { kind: "image", text, mode: "generate" };
+    }
+    return { kind: "route", route };
+  }
+
+  // Creative/Document intents (backup if route detection missed it)
+  if (IMAGE_EDIT_SIGNALS.test(text)) return { kind: "image", text, mode: "edit" };
+  if (IMAGE_GEN_SIGNALS.test(text)) return { kind: "image", text, mode: "generate" };
+  if (VIDEO_SIGNALS.test(text)) return { kind: "video", text };
+  if (DOC_SIGNALS.test(text)) return { kind: "document", text };
 
   return { kind: "model" };
 }
