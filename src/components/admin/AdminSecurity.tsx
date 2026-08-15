@@ -143,7 +143,7 @@ export function AdminSecurity() {
                 <Power className="size-5" />
                 Emergency Lockdown
               </h3>
-              <Badge variant={status?.lockdown ? "destructive" : "silver"}>
+              <Badge variant={status?.lockdown ? "destructive" : "outline"}>
                 {status?.lockdown ? "ACTIVE" : "INACTIVE"}
               </Badge>
             </div>
@@ -165,7 +165,7 @@ export function AdminSecurity() {
                 <Settings className="size-5" />
                 Maintenance Mode
               </h3>
-              <Badge variant={status?.maintenance ? "hero" : "silver"}>
+              <Badge variant={status?.maintenance ? "default" : "outline"}>
                 {status?.maintenance ? "ENABLED" : "DISABLED"}
               </Badge>
             </div>
