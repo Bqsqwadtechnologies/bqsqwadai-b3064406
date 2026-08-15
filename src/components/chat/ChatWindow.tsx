@@ -358,11 +358,6 @@ export function ChatWindow() {
             void sendMessage({ text: plan.text });
             textareaRef.current?.focus();
             return;
-            return;
-          case "document":
-            void sendMessage({ text: plan.text });
-            textareaRef.current?.focus();
-            return;
           default:
             part = { type: "data-requestRoute", data: { route: (plan as any).route } };
         }
