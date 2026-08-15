@@ -159,7 +159,7 @@ export const FOUR_EYES_ACTIONS: SensitiveAction[] = [
  * Actions requiring Step-Up authentication (WebAuthn/Passkey or fresh TOTP)
  * within the last 5 minutes.
  */
-export const STEP_UP_ACTIONS: SensitiveAction[] = [
+export const STEP_UP_ACTIONS: (SensitiveAction | AdminPermission)[] = [
   "pricing.change",
   "role.change",
   "account.delete",
@@ -167,6 +167,8 @@ export const STEP_UP_ACTIONS: SensitiveAction[] = [
   "access.revoke",
   "security.config",
   "passkey.manage",
+  "pricing.manage",
+  "admins.manage",
 ];
 
 export const STEP_UP_MINUTES = 5;
