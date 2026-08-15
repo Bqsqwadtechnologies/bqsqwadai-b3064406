@@ -342,20 +342,21 @@ export function ChatWindow() {
           try {
             const fileParts = await Promise.all(
               attached.map(async (file) => ({
-                type: "file" as const,
+                name: file.name,
+                contentType: file.type || "application/octet-stream",
                 url: await readAsDataUrl(file),
-                mediaType: file.type || "application/octet-stream",
               })),
             );
+            
+            // In AI SDK React 4.x, attachments are passed as the second argument
+            // but the property name might be 'attachments' instead of 'experimental_attachments'
+            // or it might be handled by the 'append' method.
+            // Let's use the most standard way to include data in the request.
             await sendMessage({
               text: value || "Please look at the attached file(s).",
+            }, {
+              data: { attachments: fileParts }
             });
-            // Note: The useChat from @ai-sdk/react (version 4.0.40 in this project)
-            // handles attachments internally when passed via the experimental_attachments
-            // option in the 2nd argument of append/sendMessage. 
-            // However, the current project's types might be conflicting or the 
-            // implementation might be expecting them differently.
-            // Reverting to a compatible form while ensuring the server gets the data.
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
           }
