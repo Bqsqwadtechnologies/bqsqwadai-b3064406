@@ -502,6 +502,7 @@ export const Route = createFileRoute("/api/chat")({
                 "FLASHLIGHT_ON",
                 "FLASHLIGHT_OFF",
                 "BRIGHTNESS_SET",
+                "VOLUME_SET",
                 "CALL_NUMBER",
                 "CALL_CONTACT",
                 "OPEN_MESSAGES",
