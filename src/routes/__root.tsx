@@ -211,24 +211,31 @@ function RootComponent() {
 
   // Production Service Worker registration
   useEffect(() => {
-    if (
-      import.meta.env.PROD &&
-      "serviceWorker" in navigator &&
-      !window.location.pathname.startsWith("/api")
-    ) {
-      const register = () => {
-        navigator.serviceWorker
-          .register("/sw.js", { scope: "/" })
-          .then((reg) => {
-            console.log("Service Worker registered with scope:", reg.scope);
-          })
-          .catch((err) => {
-            console.error("Service Worker registration failed:", err);
+    // We register in both production AND if explicitly requested, but mainly enforce PROD for the public site.
+    // PWABuilder needs to see it active on the production domain.
+    const isProd = import.meta.env.PROD;
+    const isSWSupported = "serviceWorker" in navigator;
+    const isNotApi = !window.location.pathname.startsWith("/api");
+
+    if (isSWSupported && isNotApi) {
+      const register = async () => {
+        try {
+          const registration = await navigator.serviceWorker.register("/sw.js", {
+            scope: "/",
           });
+          console.log("Service Worker registered successfully with scope:", registration.scope);
+          
+          // Diagnostic for PWABuilder: ensure it's active
+          if (registration.active) {
+            console.log("Service Worker is active");
+          }
+        } catch (err) {
+          console.error("Service Worker registration failed:", err);
+        }
       };
 
       if (document.readyState === "complete") {
-        register();
+        void register();
       } else {
         window.addEventListener("load", register);
         return () => window.removeEventListener("load", register);
