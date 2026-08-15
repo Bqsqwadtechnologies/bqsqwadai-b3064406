@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { LiveProvider } from "@/lib/live/live-context";
 
 export const getRouter = () => {
   // Sensible caching defaults: data stays fresh for a minute, so revisiting a
@@ -26,6 +27,7 @@ export const getRouter = () => {
     defaultPreload: "intent",
     defaultPreloadDelay: 40,
     defaultPreloadStaleTime: 0,
+    Wrap: ({ children }) => <LiveProvider>{children}</LiveProvider>,
   });
 
   return router;
