@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCredits } from "@/lib/credits-context";
 import { toast } from "sonner";
 import { createRecognition, createSpeechStream, cancelSpeech, createVoiceMeter, MIC_CONSTRAINTS } from "@/lib/speech";
-import { streamLiveResponse } from "./live.functions";
+import { streamLiveResponse } from "@/lib/live/live.functions";
 const LiveContext = createContext(null);
 const DEFAULT_SETTINGS = {
     voiceId: "default",
