@@ -35,6 +35,8 @@ export type Orchestration =
   | { kind: "image"; text: string; mode: "generate" | "edit" }
   /** Video generation intent. */
   | { kind: "video"; text: string }
+  /** Storyboard/cartoon production intent. */
+  | { kind: "cartoon"; text: string }
   /** Normal AI: let the model answer, with its own tools. */
   | { kind: "model" };
 
