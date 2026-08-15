@@ -246,9 +246,3 @@ export async function adminListDocs(collection: string): Promise<Array<Record<st
   }));
 }
 
-export async function adminDeleteDoc(path: string): Promise<void> {
-  const res = await fsFetch(`/${path}`, { method: "DELETE" });
-  if (!res.ok && res.status !== 404) {
-    throw new Error(`Firestore DELETE failed (${res.status}): ${await res.text()}`);
-  }
-}
