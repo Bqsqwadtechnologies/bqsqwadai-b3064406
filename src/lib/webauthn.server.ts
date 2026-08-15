@@ -14,6 +14,11 @@ const RP_ID = "bqsqwadai.lovable.app";
 const RP_NAME = "BQ Sqwad AI Admin";
 const ORIGIN = `https://${RP_ID}`;
 
+// Helper to cast ArrayBufferLike to ArrayBuffer safely for simplewebauthn
+function toArrayBuffer(buf: Uint8Array): ArrayBuffer {
+  return buf.buffer as ArrayBuffer;
+}
+
 export type PasskeyRegistration = {
   credentialID: string;
   publicKey: Uint8Array;
@@ -26,7 +31,7 @@ export async function getAdminPasskeys(uid: string): Promise<PasskeyRegistration
   if (!doc || !Array.isArray(doc.passkeys)) return [];
   return doc.passkeys.map((p: any) => ({
     credentialID: p.credentialID,
-    publicKey: isoBase64URL.toBuffer(p.publicKey) as Uint8Array,
+    publicKey: isoBase64URL.toBuffer(p.publicKey),
     counter: Number(p.counter) || 0,
     transports: p.transports,
   }));
@@ -90,7 +95,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
     
     existingPasskeys.push({
       credentialID: isoBase64URL.fromBuffer(credential.id),
-      publicKey: credential.publicKey as Uint8Array,
+      publicKey: credential.publicKey,
       counter: credential.counter,
       transports: body.response.transports as any,
     });
@@ -138,7 +143,7 @@ export async function verifyPasskeyLogin(uid: string, body: AuthenticationRespon
     expectedRPID: RP_ID,
     credential: {
       id: passkey.credentialID,
-      publicKey: passkey.publicKey as Uint8Array,
+      publicKey: passkey.publicKey,
       counter: passkey.counter,
       transports: passkey.transports as any,
     },
