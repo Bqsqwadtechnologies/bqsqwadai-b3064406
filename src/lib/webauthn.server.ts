@@ -37,7 +37,7 @@ export async function saveAdminPasskeys(uid: string, passkeys: PasskeyRegistrati
     uid,
     passkeys: passkeys.map((p) => ({
       credentialID: p.credentialID,
-      publicKey: isoBase64URL.fromBuffer(p.publicKey),
+      publicKey: isoBase64URL.fromBuffer(p.publicKey as unknown as Uint8Array),
       counter: p.counter,
       transports: p.transports,
     })),
@@ -46,7 +46,7 @@ export async function saveAdminPasskeys(uid: string, passkeys: PasskeyRegistrati
 }
 
 export async function generatePasskeyRegistrationOptions(identity: AdminIdentity) {
-  const existingPasskeys = await getAdminPasskeys(identity.uid);
+  const existingPasskeys = (await getAdminPasskeys(identity.uid)) as any[];
   
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
@@ -103,7 +103,7 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
 }
 
 export async function generatePasskeyLoginOptions(uid: string) {
-  const passkeys = await getAdminPasskeys(uid);
+  const passkeys = (await getAdminPasskeys(uid)) as any[];
   
   const options = await generateAuthenticationOptions({
     rpID: RP_ID,

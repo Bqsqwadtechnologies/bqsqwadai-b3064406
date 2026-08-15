@@ -301,6 +301,17 @@ export async function resolveAdmin(
   };
 }
 
+/**
+ * Verify if the session had a recent step-up authentication.
+ */
+export async function hasRecentStepUp(uid: string): Promise<boolean> {
+  const session = await adminGetDoc(`adminSessions/${uid}`);
+  if (!session || !session.lastStepUpAt) return false;
+  const lastStepUp = new Date(session.lastStepUpAt).getTime();
+  const fiveMinutes = 5 * 60 * 1000;
+  return Date.now() - lastStepUp < fiveMinutes;
+}
+
 /** The single gate every admin capability must pass through. */
 export async function requirePermission(
   idToken: string,
@@ -327,23 +338,40 @@ export async function requirePermission(
     );
   }
 
-  // Handle sensitive actions requiring four-eyes approval
+  // Handle sensitive actions requiring step-up or four-eyes approval
   const action = permissionToAction(permission);
-  if (action && needsSecondApproval(action)) {
-    await consumeApproval({
-      identity,
-      approvalId,
-      action,
-      target: "restricted-operation", // Dynamic targets should be passed in real scenarios
-    });
+  if (action) {
+    const { STEP_UP_ACTIONS } = await import("./admin-roles");
+    if (STEP_UP_ACTIONS.includes(action)) {
+      const steppedUp = await hasRecentStepUp(identity.uid);
+      if (!steppedUp) {
+        throw new AdminAccessError("Step-up authentication required for this sensitive action.", "step-up");
+      }
+    }
+
+    if (needsSecondApproval(action)) {
+      await consumeApproval({
+        identity,
+        approvalId,
+        action,
+        target: "restricted-operation",
+      });
+    }
   }
+
+  // Update session activity
+  await adminSetDoc(`adminSessions/${identity.uid}`, {
+    lastActiveAt: new Date().toISOString(),
+    ip,
+  }, true);
 
   return identity;
 }
 
 function permissionToAction(perm: AdminPermission): SensitiveAction | null {
   if (perm === "users.delete") return "account.delete";
-  if (perm === "admins.manage") return "access.revoke"; // revoke is mapped to manage for simplicity here
+  if (perm === "admins.manage") return "access.revoke";
+  if (perm === "pricing.manage") return "pricing.change";
   return null;
 }
 
