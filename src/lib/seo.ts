@@ -21,20 +21,23 @@ type MetaEntry = Record<string, string>;
  * Full metadata set for one public, indexable page: title, description,
  * Open Graph, Twitter and a self-referencing og:url.
  */
+export const DEFAULT_DESCRIPTION = "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.";
+
 export function publicPageMeta(opts: {
   title: string;
-  description: string;
+  description?: string;
   path: string;
   ogTitle?: string;
   ogDescription?: string;
   type?: "website" | "article";
 }): MetaEntry[] {
   const url = absoluteUrl(opts.path);
+  const description = opts.description ?? DEFAULT_DESCRIPTION;
   const ogTitle = opts.ogTitle ?? opts.title;
-  const ogDescription = opts.ogDescription ?? opts.description;
+  const ogDescription = opts.ogDescription ?? description;
   return [
     { title: opts.title },
-    { name: "description", content: opts.description },
+    { name: "description", content: description },
     { property: "og:title", content: ogTitle },
     { property: "og:description", content: ogDescription },
     { property: "og:type", content: opts.type ?? "website" },

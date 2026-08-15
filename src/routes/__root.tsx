@@ -88,7 +88,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         name: "description",
-        content: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+        content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
       },
       { name: "author", content: "BQ Sqwad Technologies" },
       {
@@ -97,18 +97,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         property: "og:title",
-        content: "BQ Sqwad AI — The AI that grows with you",
+        content: "BQ Sqwad AI",
       },
       {
         property: "og:description",
-        content: "Intelligent personal AI assistant designed to grow with you. Chat, voice, vision, and creativity all in one place.",
+        content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://bqsqwadai.com/" },
       { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "BQ Sqwad AI — The AI that grows with you" },
-      { name: "twitter:description", content: "Intelligent personal AI assistant designed to grow with you." },
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "BQ Sqwad AI" },
+      { name: "twitter:description", content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers." },
       { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
       { name: "theme-color", content: "#000000" },
       { name: "mobile-web-app-capable", content: "yes" },
@@ -121,7 +121,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "canonical", href: "https://bqsqwadai.com/" },
-      { rel: "manifest", href: "/manifest.json" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
