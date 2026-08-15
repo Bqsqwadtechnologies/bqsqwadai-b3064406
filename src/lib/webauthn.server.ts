@@ -14,11 +14,13 @@ const RP_ID = "bqsqwadai.lovable.app";
 const RP_NAME = "BQ Sqwad AI Admin";
 const ORIGIN = `https://${RP_ID}`;
 
+// Redefine to avoid strict AuthenticatorTransport type issues if needed,
+// but usually casting or proper imports solve it.
 export type PasskeyRegistration = {
   credentialID: string;
   publicKey: Uint8Array;
   counter: number;
-  transports?: AuthenticatorTransport[];
+  transports?: string[];
 };
 
 export async function getAdminPasskeys(uid: string): Promise<PasskeyRegistration[]> {
@@ -57,7 +59,7 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
     excludeCredentials: existingPasskeys.map((p) => ({
       id: p.credentialID,
       type: "public-key",
-      transports: p.transports,
+      transports: p.transports as any,
     })),
     authenticatorSelection: {
       residentKey: "preferred",
@@ -85,14 +87,14 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
   });
 
   if (verification.verified && verification.registrationInfo) {
-    const { credentialID, credentialPublicKey, counter } = verification.registrationInfo;
+    const { credential } = verification.registrationInfo;
     const existingPasskeys = await getAdminPasskeys(identity.uid);
     
     existingPasskeys.push({
-      credentialID: isoBase64URL.fromBuffer(credentialID),
-      publicKey: credentialPublicKey,
-      counter,
-      transports: body.response.transports,
+      credentialID: isoBase64URL.fromBuffer(credential.id),
+      publicKey: credential.publicKey,
+      counter: credential.counter,
+      transports: body.response.transports as any,
     });
 
     await saveAdminPasskeys(identity.uid, existingPasskeys);
@@ -110,7 +112,7 @@ export async function generatePasskeyLoginOptions(uid: string) {
     allowCredentials: passkeys.map((p) => ({
       id: p.credentialID,
       type: "public-key",
-      transports: p.transports,
+      transports: p.transports as any,
     })),
     userVerification: "preferred",
   });
@@ -140,7 +142,7 @@ export async function verifyPasskeyLogin(uid: string, body: AuthenticationRespon
       id: passkey.credentialID,
       publicKey: passkey.publicKey,
       counter: passkey.counter,
-      transports: passkey.transports,
+      transports: passkey.transports as any,
     },
   });
 
