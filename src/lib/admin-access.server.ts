@@ -262,7 +262,7 @@ export async function resolveAdmin(
   if (facts.sessionAgeMinutes > security.sessionMinutes || isIdle) {
 
     throw new AdminAccessError(
-      "Admin sessions expire quickly for safety. Please sign in again to continue.",
+      isIdle ? "Session expired due to inactivity." : "Admin sessions expire quickly for safety. Please sign in again to continue.",
       "reauth",
     );
   }
