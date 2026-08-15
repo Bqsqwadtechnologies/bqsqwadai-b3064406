@@ -133,7 +133,7 @@ export function AdminOverview() {
     { label: "AI requests", value: activity?.requests ?? 0, icon: BarChart3 },
     { label: "Web searches", value: activity?.webSearches ?? 0, icon: BarChart3 },
   ];
-  const maxDay = Math.max(1, ...(analytics?.usageByDay ?? []).map((d) => d.requests));
+  const maxDay = Math.max(1, ...(analytics?.usageByDay ?? []).map((d: any) => d.requests));
 
   return (
     <>
@@ -176,7 +176,7 @@ export function AdminOverview() {
               <p className="text-sm text-muted-foreground">No AI usage recorded yet.</p>
             ) : (
               <div className="flex h-40 items-end gap-2">
-                {analytics!.usageByDay.map((d) => (
+                {analytics!.usageByDay.map((d: any) => (
                   <div key={d.day} className="flex flex-1 flex-col items-center gap-2">
                     <div
                       className="w-full rounded-t bg-neon/60"
@@ -210,7 +210,7 @@ export function AdminOverview() {
               <p className="text-xs text-muted-foreground">No feature usage yet.</p>
             ) : (
               <ul className="space-y-1 text-xs">
-                {analytics!.byFeature.map((f) => (
+                {analytics!.byFeature.map((f: any) => (
                   <li key={f.feature} className="flex justify-between">
                     <span className="capitalize">{f.feature}</span>
                     <span className="text-muted-foreground">
@@ -249,7 +249,7 @@ export function AdminOverview() {
         </div>
         {(analytics?.revenue.recent ?? []).length > 0 && (
           <ul className="panel mt-4 divide-y divide-border/40 p-0 text-sm">
-            {analytics!.revenue.recent.map((p) => (
+            {analytics!.revenue.recent.map((p: any) => (
               <li key={p.id} className="flex items-center justify-between px-4 py-3">
                 <span>{p.email || p.uid}</span>
                 <span className="text-xs text-muted-foreground">{p.kind}</span>
@@ -291,7 +291,7 @@ export function AdminOverview() {
               <p className="text-sm text-muted-foreground">Nothing published yet.</p>
             ) : (
               <ul className="space-y-3">
-                {analytics!.announcements.map((a) => (
+                {analytics!.announcements.map((a: any) => (
                   <li key={a.id} className="flex items-start gap-3 text-sm">
                     <div className="flex-1">
                       <p className="font-medium">{a.title}</p>
@@ -327,7 +327,7 @@ export function AdminOverview() {
             </p>
           ) : (
             <ul className="divide-y divide-border/40 text-sm">
-              {analytics!.errors.map((e) => (
+              {analytics!.errors.map((e: any) => (
                 <li key={e.id} className="flex items-start gap-3 px-4 py-3">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
                   <div className="min-w-0 flex-1">
@@ -355,7 +355,7 @@ export function AdminOverview() {
               </tr>
             </thead>
             <tbody>
-              {(data?.recent ?? []).map((u) => (
+              {(data?.recent ?? []).map((u: any) => (
                 <tr key={u.uid} className="border-b border-border/40 last:border-0">
                   <td className="px-4 py-3">
                     <p className="font-medium">{u.fullName || "—"}</p>

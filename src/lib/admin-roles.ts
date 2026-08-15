@@ -12,6 +12,7 @@ export const ADMIN_PERMISSIONS = [
   "users.manage",
   "users.delete",
   "billing.read",
+  "billing.manage",
   "billing.refund",
   "pricing.manage",
   "packages.manage",
@@ -29,6 +30,8 @@ export const ADMIN_PERMISSIONS = [
   "data.export",
   "admins.manage",
   "audit.read",
+  "system.lockdown",
+  "system.maintenance",
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
@@ -38,6 +41,7 @@ export const PERMISSION_LABEL: Record<AdminPermission, string> = {
   "users.manage": "Suspend / reactivate / adjust users",
   "users.delete": "Delete user accounts",
   "billing.read": "View billing and revenue",
+  "billing.manage": "Manage credits and billing settings",
   "billing.refund": "Issue refunds and payouts",
   "pricing.manage": "Change prices",
   "packages.manage": "Manage credit packages and plans",
@@ -55,6 +59,8 @@ export const PERMISSION_LABEL: Record<AdminPermission, string> = {
   "data.export": "Export data",
   "admins.manage": "Manage admins, roles and permissions",
   "audit.read": "Read the immutable audit log",
+  "system.lockdown": "Activate / deactivate emergency lockdown",
+  "system.maintenance": "Toggle maintenance mode",
 };
 
 export const ADMIN_ROLES = [
@@ -143,6 +149,8 @@ export const SENSITIVE_ACTIONS = [
   "bulk.suspend",
   "security.config",
   "passkey.manage",
+  "system.lockdown",
+  "system.maintenance",
 ] as const;
 
 export type SensitiveAction = (typeof SENSITIVE_ACTIONS)[number];
@@ -153,6 +161,8 @@ export const FOUR_EYES_ACTIONS: SensitiveAction[] = [
   "access.revoke",
   "bulk.suspend",
   "security.config",
+  "system.lockdown",
+  "system.maintenance",
 ];
 
 /**
@@ -169,6 +179,8 @@ export const STEP_UP_ACTIONS: (SensitiveAction | AdminPermission)[] = [
   "passkey.manage",
   "pricing.manage",
   "admins.manage",
+  "system.lockdown",
+  "system.maintenance",
 ];
 
 export const STEP_UP_MINUTES = 5;

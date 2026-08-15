@@ -63,6 +63,10 @@ export type AdminSecurityConfig = {
   sessionMinutes: number;
   /** Optional IP allow-list for Super Admin access. Empty = disabled. */
   superAdminIpAllowlist: string[];
+  /** EMERGENCY LOCKDOWN: Blocks all sensitive actions for everyone except Super Admin. */
+  lockdownEnabled: boolean;
+  /** MAINTENANCE MODE: Production-wide maintenance mode for the public app. */
+  maintenanceModeEnabled: boolean;
   updatedAt?: string;
 };
 
@@ -70,6 +74,8 @@ const DEFAULT_SECURITY: AdminSecurityConfig = {
   requireMfa: true,
   sessionMinutes: 120,
   superAdminIpAllowlist: [],
+  lockdownEnabled: false,
+  maintenanceModeEnabled: false,
 };
 
 let securityCache: { value: AdminSecurityConfig; at: number } | null = null;
@@ -87,6 +93,8 @@ export async function getAdminSecurity(force = false): Promise<AdminSecurityConf
         superAdminIpAllowlist: Array.isArray(doc.superAdminIpAllowlist)
           ? (doc.superAdminIpAllowlist as unknown[]).map((v) => String(v)).filter(Boolean)
           : [],
+        lockdownEnabled: doc.lockdownEnabled === true,
+        maintenanceModeEnabled: doc.maintenanceModeEnabled === true,
         updatedAt: doc.updatedAt ? String(doc.updatedAt) : undefined,
       };
     }
@@ -102,6 +110,8 @@ export async function saveAdminSecurity(next: AdminSecurityConfig): Promise<Admi
     requireMfa: next.requireMfa,
     sessionMinutes: Math.min(1440, Math.max(15, Math.round(next.sessionMinutes))),
     superAdminIpAllowlist: next.superAdminIpAllowlist.slice(0, 50),
+    lockdownEnabled: next.lockdownEnabled === true,
+    maintenanceModeEnabled: next.maintenanceModeEnabled === true,
     updatedAt: new Date().toISOString(),
   };
   await adminSetDoc("config/adminSecurity", { ...value, updatedAt: new Date().toISOString() });
@@ -326,7 +336,30 @@ export async function requirePermission(
   ip: string | null = null,
   approvalId?: string,
 ): Promise<AdminIdentity> {
+  const security = await getAdminSecurity();
   const identity = await resolveAdmin(idToken, ip);
+
+  // EMERGENCY LOCKDOWN ENFORCEMENT
+  if (security.lockdownEnabled && identity.role !== "super_admin") {
+    // During lockdown, non-super admins are read-only for sensitive areas
+    const action = permissionToAction(permission);
+    if (action || permission.includes(".manage") || permission.includes(".delete") || permission.includes(".refund")) {
+      await auditLog({
+        actorUid: identity.uid,
+        actorEmail: identity.email,
+        role: identity.role,
+        action: "access.lockdown_blocked",
+        target: permission,
+        summary: `Blocked by Emergency Lockdown: ${identity.role} attempted "${permission}"`,
+        ip,
+        severity: "alert",
+      });
+      throw new AdminAccessError(
+        "Platform is currently in Emergency Lockdown. Sensitive operations are suspended.",
+        "lockdown",
+      );
+    }
+  }
   
   if (!identity.permissions.includes(permission)) {
     await auditLog({
@@ -379,6 +412,8 @@ function permissionToAction(perm: AdminPermission): SensitiveAction | null {
   if (perm === "users.delete") return "account.delete";
   if (perm === "admins.manage") return "access.revoke";
   if (perm === "pricing.manage") return "pricing.change";
+  if (perm === "system.lockdown") return "system.lockdown";
+  if (perm === "system.maintenance") return "system.maintenance";
   return null;
 }
 
@@ -432,12 +467,26 @@ export async function auditLog(entry: {
   severity?: AuditEntry["severity"];
 }): Promise<void> {
   const id = `${Date.now()}_${newId()}`;
-  const serialize = (value: unknown) =>
-    value === undefined
-      ? ""
-      : typeof value === "string"
-        ? value.slice(0, 4000)
-        : JSON.stringify(value).slice(0, 4000);
+  const scrub = (obj: any): any => {
+    if (!obj || typeof obj !== "object") return obj;
+    const out = Array.isArray(obj) ? [...obj] : { ...obj };
+    const secretKeys = ["password", "token", "secret", "key", "api_key", "credential", "auth", "totp"];
+    for (const k in out) {
+      if (secretKeys.some(s => k.toLowerCase().includes(s))) {
+        out[k] = "[REDACTED]";
+      } else if (typeof out[k] === "object") {
+        out[k] = scrub(out[k]);
+      }
+    }
+    return out;
+  };
+  const serialize = (value: unknown) => {
+    if (value === undefined) return "";
+    const scrubbed = scrub(value);
+    return typeof scrubbed === "string"
+      ? scrubbed.slice(0, 4000)
+      : JSON.stringify(scrubbed).slice(0, 4000);
+  };
   const severity = entry.severity ?? "info";
   try {
     await adminSetDoc(
