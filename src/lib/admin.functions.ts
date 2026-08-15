@@ -23,24 +23,21 @@ const announcementAction = z.object({
   action: z.enum(["activate", "deactivate", "delete"]),
 });
 
-async function requireAdmin(idToken: string) {
+async function requireAdmin(idToken: string, action?: string) {
+  const guard = await import("./learning-guard.server");
+  const access = await import("./admin-access.server");
+  const ip = await guard.callerIp();
+  
+  // Use the new Zero-Trust requirePermission gate
+  // If no specific action provided, default to platform.read (safe for overview)
+  const identity = await access.requirePermission(
+    idToken, 
+    (action || "platform.read") as any, 
+    ip
+  );
+
   const admin = await import("./firebase-admin.server");
-  const user = await admin.verifyIdToken(idToken);
-  const { enforceRateLimit } = await import("./guard.server");
-  // Bound admin-endpoint traffic per caller regardless of outcome — a stolen
-  // or expired token cannot be used to brute-force / hammer these routes.
-  await enforceRateLimit("admin-fn", user.uid, 120, 60_000);
-  if (!user.isAdmin) {
-    const { logAudit } = await import("./audit.server");
-    await logAudit({
-      actorUid: user.uid,
-      actorEmail: user.email,
-      action: "admin.access_denied",
-      target: "admin.functions",
-    });
-    throw new Error("Forbidden: administrator access required");
-  }
-  return { admin, user };
+  return { admin, user: identity };
 }
 
 export const getAdminOverview = createServerFn({ method: "POST" })
@@ -86,7 +83,7 @@ export const getAdminOverview = createServerFn({ method: "POST" })
 export const adminUpdateUser = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => userAction.parse(data))
   .handler(async ({ data }) => {
-    const { admin, user } = await requireAdmin(data.idToken);
+    const { admin, user } = await requireAdmin(data.idToken, "users.manage");
     const path = `users/${data.uid}`;
     const existing = await admin.adminGetDoc(path);
     if (!existing) throw new Error("User not found");
