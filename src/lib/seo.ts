@@ -21,7 +21,7 @@ type MetaEntry = Record<string, string>;
  * Full metadata set for one public, indexable page: title, description,
  * Open Graph, Twitter and a self-referencing og:url.
  */
-export const DEFAULT_DESCRIPTION = "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.";
+export const DEFAULT_DESCRIPTION = "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, and creation.";
 
 export function publicPageMeta(opts: {
   title: string;
