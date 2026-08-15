@@ -480,6 +480,8 @@ export const Route = createFileRoute("/api/chat")({
         const remembered = userCtx.memory;
         const system =
           (context.length ? `${BQ_SYSTEM_PROMPT}\n\n${context.join("\n")}` : BQ_SYSTEM_PROMPT) +
+          (isAgent ? "\n\nAGENT MODE: You are an autonomous agent. Create a plan, use tools, and solve the objective step-by-step." : "") +
+          (isResearch ? "\n\nRESEARCH MODE: Conduct deep research. Search multiple sources, compare results, and cite references." : "") +
           training +
           personaPrompt +
           lifeMattersPrompt +
