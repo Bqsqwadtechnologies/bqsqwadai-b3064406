@@ -156,7 +156,7 @@ function dayKey(iso: string): string {
 export const getAdminAnalytics = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenOnly.parse(data))
   .handler(async ({ data }) => {
-    const { admin } = await requireAdmin(data.idToken);
+    const { admin } = await requireAdmin(data.idToken, "analytics.read");
     const analytics = await import("./analytics.server");
 
     const [users, usage, errors, payments, announcements] = await Promise.all([
