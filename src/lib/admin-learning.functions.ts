@@ -146,6 +146,8 @@ export const adminSaveSecurity = createServerFn({ method: "POST" })
       requireMfa: data.requireMfa,
       sessionMinutes: data.sessionMinutes,
       superAdminIpAllowlist: data.superAdminIpAllowlist.filter(Boolean),
+      lockdownEnabled: data.lockdownEnabled ?? before.lockdownEnabled,
+      maintenanceModeEnabled: data.maintenanceModeEnabled ?? before.maintenanceModeEnabled,
     });
     await access.auditLog({
       actorUid: identity.uid,
