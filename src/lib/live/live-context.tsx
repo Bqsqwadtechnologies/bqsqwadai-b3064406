@@ -8,8 +8,10 @@ import {
   cancelSpeech, 
   createVoiceMeter,
   MIC_CONSTRAINTS,
-  DEFAULT_TTS_RATE
+  DEFAULT_TTS_RATE,
+  createVoiceMeter
 } from "@/lib/speech";
+import { streamLiveResponse } from "./live.functions";
 
 export type LiveStatus = "idle" | "connecting" | "connected" | "listening" | "thinking" | "speaking" | "reconnecting" | "error";
 
@@ -185,12 +187,18 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     }
     
     try {
-      // In a real implementation, this would call the /api/chat endpoint 
-      // with a streaming response and push to the speech stream.
-      // For now, we simulate the logic flow.
+      const response = await streamLiveResponse({
+        data: {
+          text,
+          history: transcript.map(t => ({ role: t.role, content: t.text })),
+          settings: {
+            style: settings.style,
+            language: settings.language
+          }
+        }
+      });
       
-      const responseText = "I heard you say: " + text + ". I'm here to help you in real-time.";
-      
+      const responseText = response.text;
       setTranscript(prev => [...prev, { role: "assistant", text: responseText }]);
       
       const stream = createSpeechStream({
@@ -208,6 +216,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error("Live AI response error", err);
       setStatus("connected");
+      toast.error("Failed to get AI response.");
     }
   };
 
