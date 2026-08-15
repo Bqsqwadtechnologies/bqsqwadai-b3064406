@@ -865,8 +865,15 @@ export function ChatWindow() {
                     if (part.type === "tool-deviceAction") {
                       const toolPart = part as unknown as {
                         state?: string;
-                        output?: { intent?: DeviceIntent };
+                        input?: { intent?: string };
+                        output?: { intent?: DeviceIntent; status?: string; intents?: DeviceIntent[] };
                       };
+                      if (toolPart.state === "call") {
+                        return <Shimmer key={i}>Preparing device action...</Shimmer>;
+                      }
+                      if (toolPart.output?.status === "AWAITING_CONFIRMATION" && toolPart.output.intents) {
+                        return <DeviceActionSequence key={i} intents={toolPart.output.intents} />;
+                      }
                       if (toolPart.state === "output-available" && toolPart.output?.intent) {
                         return (
                           <DeviceActionCard key={i} intent={toolPart.output.intent} autoRun />
