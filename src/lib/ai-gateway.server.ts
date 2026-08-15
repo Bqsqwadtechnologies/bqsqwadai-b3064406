@@ -16,6 +16,42 @@ import {
   type ProviderId,
 } from "@/lib/ai-health.server";
 
+export type ProviderCapability = 
+  | "text" 
+  | "vision" 
+  | "reasoning" 
+  | "coding" 
+  | "imageGeneration" 
+  | "imageEditing" 
+  | "video" 
+  | "audio" 
+  | "search" 
+  | "structuredOutput";
+
+export type ProviderManifest = {
+  id: ProviderId;
+  name: string;
+  capabilities: ProviderCapability[];
+};
+
+export const PROVIDER_MANIFESTS: Record<ProviderId, ProviderManifest> = {
+  "openai": {
+    id: "openai",
+    name: "OpenAI",
+    capabilities: ["text", "vision", "reasoning", "coding", "structuredOutput", "search"],
+  },
+  "lovable-gateway": {
+    id: "lovable-gateway",
+    name: "Lovable Gateway",
+    capabilities: ["text", "vision", "search"],
+  },
+  "google-gemini": {
+    id: "google-gemini",
+    name: "Google Gemini",
+    capabilities: ["text", "vision", "reasoning", "coding", "search", "structuredOutput"],
+  },
+};
+
 /**
  * Lovable AI Gateway provider.
  *
@@ -155,7 +191,7 @@ export type ResolvedChatModel =
   | NonNullable<ReturnType<typeof directGeminiModel>>
   | NonNullable<ReturnType<typeof openAiModel>>;
 
-type BuildOptions = { complex?: boolean; tier?: RoutingTier };
+type BuildOptions = { complex?: boolean; tier?: RoutingTier; requirement?: ProviderCapability };
 
 function tierOf(options: BuildOptions): RoutingTier {
   return options.tier ?? (options.complex === true ? "complex" : "normal");
@@ -180,6 +216,7 @@ export function resolveChatProviders(options: BuildOptions = {}): ResolvedChatMo
   const chain: ResolvedChatModel[] = [];
   for (const entry of BUILDERS) {
     if (!providerAvailable(entry.id)) continue;
+    if (options.requirement && !PROVIDER_MANIFESTS[entry.id].capabilities.includes(options.requirement)) continue;
     const model = entry.build(options);
     if (model) chain.push(model);
   }
