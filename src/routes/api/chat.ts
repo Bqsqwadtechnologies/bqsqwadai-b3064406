@@ -7,6 +7,10 @@ import {
   noteProviderSuccess,
   resolveChatProviders,
 } from "@/lib/ai-gateway.server";
+import { 
+  OFFICIAL_CHARACTERS, 
+  BQ_ANIMATION_STYLE 
+} from "@/lib/animation-catalog";
 import {
   estimateInputTokens,
   estimateChatCost,
