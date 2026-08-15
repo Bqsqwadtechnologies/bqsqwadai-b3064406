@@ -241,7 +241,7 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
 export const adminCreateAnnouncement = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => announcementInput.parse(data))
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "announcements.manage");
     const { createAnnouncement } = await import("./analytics.server");
     await createAnnouncement({ title: data.title, body: data.body, level: data.level });
     return { ok: true };
@@ -250,7 +250,7 @@ export const adminCreateAnnouncement = createServerFn({ method: "POST" })
 export const adminManageAnnouncement = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => announcementAction.parse(data))
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken);
+    await requireAdmin(data.idToken, "announcements.manage");
     const { setAnnouncementActive, deleteAnnouncement } = await import("./analytics.server");
     if (data.action === "delete") await deleteAnnouncement(data.id);
     else await setAnnouncementActive(data.id, data.action === "activate");
