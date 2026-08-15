@@ -42,6 +42,7 @@ import { Route as CommunityGuidelinesRouteImport } from './routes/community-guid
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CameraRouteImport } from './routes/camera'
 import { Route as BusinessRouteImport } from './routes/business'
+import { Route as AnimationRouteImport } from './routes/animation'
 import { Route as AiVideoGeneratorRouteImport } from './routes/ai-video-generator'
 import { Route as AiUsageRouteImport } from './routes/ai-usage'
 import { Route as AiAssistantRouteImport } from './routes/ai-assistant'
@@ -233,6 +234,11 @@ const BusinessRoute = BusinessRouteImport.update({
   path: '/business',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnimationRoute = AnimationRouteImport.update({
+  id: '/animation',
+  path: '/animation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AiVideoGeneratorRoute = AiVideoGeneratorRouteImport.update({
   id: '/ai-video-generator',
   path: '/ai-video-generator',
@@ -269,9 +275,9 @@ const LearnIndexRoute = LearnIndexRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnimationIndexRoute = AnimationIndexRouteImport.update({
-  id: '/animation/',
-  path: '/animation/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AnimationRoute,
 } as any)
 const RefCodeRoute = RefCodeRouteImport.update({
   id: '/ref/$code',
@@ -304,9 +310,9 @@ const ApiChatRoute = ApiChatRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnimationOfficialRoute = AnimationOfficialRouteImport.update({
-  id: '/animation/official',
-  path: '/animation/official',
-  getParentRoute: () => rootRouteImport,
+  id: '/official',
+  path: '/official',
+  getParentRoute: () => AnimationRoute,
 } as any)
 const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
   id: '/api/public/widget',
@@ -369,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/ai-assistant': typeof AiAssistantRoute
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
+  '/animation': typeof AnimationRouteWithChildren
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
@@ -490,6 +497,7 @@ export interface FileRoutesById {
   '/ai-assistant': typeof AiAssistantRoute
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
+  '/animation': typeof AnimationRouteWithChildren
   '/business': typeof BusinessRoute
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
@@ -552,6 +560,7 @@ export interface FileRouteTypes {
     | '/ai-assistant'
     | '/ai-usage'
     | '/ai-video-generator'
+    | '/animation'
     | '/business'
     | '/camera'
     | '/chat'
@@ -672,6 +681,7 @@ export interface FileRouteTypes {
     | '/ai-assistant'
     | '/ai-usage'
     | '/ai-video-generator'
+    | '/animation'
     | '/business'
     | '/camera'
     | '/chat'
@@ -733,6 +743,7 @@ export interface RootRouteChildren {
   AiAssistantRoute: typeof AiAssistantRoute
   AiUsageRoute: typeof AiUsageRoute
   AiVideoGeneratorRoute: typeof AiVideoGeneratorRoute
+  AnimationRoute: typeof AnimationRouteWithChildren
   BusinessRoute: typeof BusinessRoute
   CameraRoute: typeof CameraRoute
   ChatRoute: typeof ChatRoute
@@ -766,14 +777,12 @@ export interface RootRouteChildren {
   TranslatorRoute: typeof TranslatorRoute
   TruthguardRoute: typeof TruthguardRoute
   VoiceRoute: typeof VoiceRoute
-  AnimationOfficialRoute: typeof AnimationOfficialRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
   ApiVoiceTurnRoute: typeof ApiVoiceTurnRoute
   LearnSubjectRoute: typeof LearnSubjectRoute
   RefCodeRoute: typeof RefCodeRoute
-  AnimationIndexRoute: typeof AnimationIndexRoute
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
@@ -1020,6 +1029,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BusinessRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/animation': {
+      id: '/animation'
+      path: '/animation'
+      fullPath: '/animation'
+      preLoaderRoute: typeof AnimationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ai-video-generator': {
       id: '/ai-video-generator'
       path: '/ai-video-generator'
@@ -1071,10 +1087,10 @@ declare module '@tanstack/react-router' {
     }
     '/animation/': {
       id: '/animation/'
-      path: '/animation'
+      path: '/'
       fullPath: '/animation/'
       preLoaderRoute: typeof AnimationIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AnimationRoute
     }
     '/ref/$code': {
       id: '/ref/$code'
@@ -1120,10 +1136,10 @@ declare module '@tanstack/react-router' {
     }
     '/animation/official': {
       id: '/animation/official'
-      path: '/animation/official'
+      path: '/official'
       fullPath: '/animation/official'
       preLoaderRoute: typeof AnimationOfficialRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AnimationRoute
     }
     '/api/public/widget': {
       id: '/api/public/widget'
@@ -1198,6 +1214,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AnimationRouteChildren {
+  AnimationOfficialRoute: typeof AnimationOfficialRoute
+  AnimationIndexRoute: typeof AnimationIndexRoute
+}
+
+const AnimationRouteChildren: AnimationRouteChildren = {
+  AnimationOfficialRoute: AnimationOfficialRoute,
+  AnimationIndexRoute: AnimationIndexRoute,
+}
+
+const AnimationRouteWithChildren = AnimationRoute._addFileChildren(
+  AnimationRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -1205,6 +1235,7 @@ const rootRouteChildren: RootRouteChildren = {
   AiAssistantRoute: AiAssistantRoute,
   AiUsageRoute: AiUsageRoute,
   AiVideoGeneratorRoute: AiVideoGeneratorRoute,
+  AnimationRoute: AnimationRouteWithChildren,
   BusinessRoute: BusinessRoute,
   CameraRoute: CameraRoute,
   ChatRoute: ChatRoute,
@@ -1238,14 +1269,12 @@ const rootRouteChildren: RootRouteChildren = {
   TranslatorRoute: TranslatorRoute,
   TruthguardRoute: TruthguardRoute,
   VoiceRoute: VoiceRoute,
-  AnimationOfficialRoute: AnimationOfficialRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
   ApiVoiceTurnRoute: ApiVoiceTurnRoute,
   LearnSubjectRoute: LearnSubjectRoute,
   RefCodeRoute: RefCodeRoute,
-  AnimationIndexRoute: AnimationIndexRoute,
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
