@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Loader2, ShieldCheck, UserCog } from "lucide-react";
+import { Loader2, ShieldCheck, UserCog, Fingerprint, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { ADMIN_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type AdminRole } from "@/lib/admin-roles";
+import { startRegistration } from "@simplewebauthn/browser";
 import {
   adminDecideApproval,
   adminGrantRole,
@@ -13,6 +15,8 @@ import {
   adminReviewAccess,
   adminRevokeRole,
   adminSaveSecurity,
+  adminGeneratePasskeyRegistrationOptions,
+  adminVerifyPasskeyRegistration,
 } from "@/lib/admin-learning.functions";
 
 type Data = Awaited<ReturnType<typeof adminListRoles>>;
@@ -98,6 +102,19 @@ export function AdminRoles() {
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not record review");
+    }
+  };
+
+  const registerPasskey = async () => {
+    try {
+      const idToken = await token();
+      const options = await adminGeneratePasskeyRegistrationOptions({ data: { idToken } });
+      const registration = await startRegistration(options);
+      await adminVerifyPasskeyRegistration({ data: { idToken, registration } });
+      toast.success("Passkey registered successfully.");
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Passkey registration failed");
     }
   };
 
