@@ -349,6 +349,10 @@ export function ChatWindow() {
             void sendMessage({ text: plan.text });
             textareaRef.current?.focus();
             return;
+          case "cartoon":
+            void navigate({ to: "/animation", search: { prompt: plan.text } });
+            textareaRef.current?.focus();
+            return;
           case "document":
             void sendMessage({ text: plan.text });
             textareaRef.current?.focus();

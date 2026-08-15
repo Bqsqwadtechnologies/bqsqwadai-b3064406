@@ -20,6 +20,7 @@ import {
   BQ_ANIMATION_STYLE,
   LANDLY_LOCATIONS,
   OFFICIAL_CHARACTERS,
+  TIMELINE_TRACKS,
   VEHICLES,
   animationCost,
   assertSelectableAnimationDuration,

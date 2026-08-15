@@ -74,7 +74,8 @@ const TASK_SIGNALS = /\b(research and (plan|summarize)|multi-step task|execute a
 const RESEARCH_SIGNALS = /\b(deep research|comprehensive analysis|detailed research|find all information about|detect contradictions in|identify uncertainty in|search multiple sources)\b/i;
 const IMAGE_GEN_SIGNALS = /\b(generate|create|draw|paint|make|design|illustrate)\b.{0,20}\b(image|picture|photo|logo|illustration|graphic|art)\b/i;
 const IMAGE_EDIT_SIGNALS = /\b(edit|change|remove|add|replace|touch up|enhance|upscale)\b.{0,20}\b(image|picture|photo|background|object)\b/i;
-const VIDEO_SIGNALS = /\b(generate|create|make|produce|render|animate)\b.{0,20}\b(video|clip|movie|animation)\b/i;
+const VIDEO_SIGNALS = /\b(generate|create|make|produce|render|animate)\b.{0,20}\b(video|clip|movie)\b/i;
+const CARTOON_SIGNALS = /\b(produce|make|create|generate|animate)\b.{0,20}\b(cartoon|animation|episode|storyboard)\b/i;
 const DOC_SIGNALS = /\b(summarize|analyze|read|extract|inspect)\b.{0,20}\b(pdf|document|file|docx|csv|spreadsheet|xlsx)\b/i;
 
 export function orchestrate(
@@ -116,6 +117,7 @@ export function orchestrate(
   // Creative/Document intents (backup if route detection missed it)
   if (IMAGE_EDIT_SIGNALS.test(text)) return { kind: "image", text, mode: "edit" };
   if (IMAGE_GEN_SIGNALS.test(text)) return { kind: "image", text, mode: "generate" };
+  if (CARTOON_SIGNALS.test(text)) return { kind: "cartoon", text };
   if (VIDEO_SIGNALS.test(text)) return { kind: "video", text };
   if (DOC_SIGNALS.test(text)) return { kind: "document", text };
 
