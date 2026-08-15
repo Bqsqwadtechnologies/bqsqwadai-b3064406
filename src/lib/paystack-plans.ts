@@ -321,9 +321,12 @@ export const BQ_PLANS: BqPlan[] = [
   ...COMPANION_SUBSCRIPTION_PLANS,
 ];
 
-export function planById(planId: string): BqPlan | null {
-  return BQ_PLANS.find((p) => p.planId === planId && p.active) ?? null;
+export function planById(planId: string, overrides: BqPlan[] = []): BqPlan | null {
+  const base = BQ_PLANS.find((p) => p.planId === planId && p.active) ?? null;
+  const override = overrides.find(o => o.planId === planId);
+  return override ? { ...base, ...override } : base;
 }
+
 
 export function planByPaystackCode(code: string): BqPlan | null {
   const wanted = code.trim();
