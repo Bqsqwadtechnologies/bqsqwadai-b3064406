@@ -625,3 +625,47 @@ export const adminSaveLearningCapability = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+export const adminListSessions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    
+    const { adminListDocs } = await import("./firebase-admin.server");
+    const sessions = await adminListDocs("adminSessions");
+    
+    return sessions.map(s => ({
+      uid: s.id,
+      ip: s.ip || "Unknown",
+      lastActiveAt: s.lastActiveAt,
+      lastStepUpAt: s.lastStepUpAt,
+    }));
+  });
+
+export const adminRevokeSession = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), uid: z.string().min(6) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(data.idToken, "admins.manage", await guard.callerIp());
+    
+    const { adminDeleteDoc } = await import("./firebase-admin.server");
+    await adminDeleteDoc(`adminSessions/${data.uid}`);
+    
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "admin.session.revoke",
+      target: data.uid,
+      summary: `Revoked admin session for ${data.uid}`,
+      ip: identity.ip,
+      severity: "sensitive",
+    });
+    
+    return { ok: true };
+  });
