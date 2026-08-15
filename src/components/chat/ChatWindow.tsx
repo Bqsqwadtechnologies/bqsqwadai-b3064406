@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   ExternalLink,
+  Clapperboard,
   Download,
   Globe,
   Languages,
