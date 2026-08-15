@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { runAssistant } from "@/lib/assistant.server";
-import { getAuth } from "@clevercloud/react-auth"; // Adjusting based on common patterns if needed, but let's check actual auth helpers first
 
 export const streamLiveResponse = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({
@@ -15,9 +14,7 @@ export const streamLiveResponse = createServerFn({ method: "POST" })
       language: z.string()
     })
   }).parse(data))
-  .handler(async ({ data, request }) => {
-    // In TanStack Start, we use the helper to get the session/user
-    // For now, using runAssistant which handles the heavy lifting
+  .handler(async ({ data }) => {
     const systemPrompt = `You are BQ Sqwad AI Live, a multimodal real-time assistant. 
     Response Style: ${data.settings.style}. 
     Target Language: ${data.settings.language}.

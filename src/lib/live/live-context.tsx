@@ -8,8 +8,7 @@ import {
   cancelSpeech, 
   createVoiceMeter,
   MIC_CONSTRAINTS,
-  DEFAULT_TTS_RATE,
-  createVoiceMeter
+  DEFAULT_TTS_RATE
 } from "@/lib/speech";
 import { streamLiveResponse } from "./live.functions";
 
