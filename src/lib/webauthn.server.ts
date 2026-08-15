@@ -66,7 +66,7 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${identity.uid}`, {
-    challenge: options.challenge as any,
+    challenge: options.challenge,
     createdAt: new Date().toISOString(),
   });
 
@@ -116,7 +116,7 @@ export async function generatePasskeyLoginOptions(uid: string) {
   });
 
   await adminSetDoc(`adminWebAuthnChallenges/${uid}`, {
-    challenge: options.challenge as any,
+    challenge: options.challenge,
     createdAt: new Date().toISOString(),
   });
 
