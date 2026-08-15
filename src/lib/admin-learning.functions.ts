@@ -671,3 +671,77 @@ export const adminRevokeSession = createServerFn({ method: "POST" })
     
     return { ok: true };
   });
+
+export const adminGetSecurityStatus = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(data.idToken, "audit.read", await guard.callerIp());
+    
+    const security = await access.getAdminSecurity();
+    const admins = await access.listAdminAccounts();
+    const mfaCoverage = admins.length > 0 ? (admins.filter(a => a.mfaEnrolled).length / admins.length) * 100 : 100;
+    
+    let issues = [];
+    if (!security.requireMfa) issues.push("MFA is not globally enforced for administrators.");
+    if (mfaCoverage < 90) issues.push(`Low admin MFA enrollment (${Math.round(mfaCoverage)}%).`);
+    if (security.lockdownEnabled) issues.push("EMERGENCY LOCKDOWN IS ACTIVE.");
+    
+    const score = Math.max(0, 100 - (issues.length * 25));
+    const status = score > 80 ? "Excellent" : score > 50 ? "Warning" : "Critical";
+    
+    return { status, score, issues, lockdown: security.lockdownEnabled, maintenance: security.maintenanceModeEnabled };
+  });
+
+export const adminToggleLockdown = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20), enabled: z.boolean() }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(data.idToken, "system.lockdown", await guard.callerIp());
+    
+    const security = await access.getAdminSecurity(true);
+    const before = { ...security };
+    const saved = await access.saveAdminSecurity({ ...security, lockdownEnabled: data.enabled });
+    
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "system.lockdown",
+      target: "config/adminSecurity",
+      summary: `${data.enabled ? "Activated" : "Deactivated"} Emergency Lockdown`,
+      before,
+      after: saved,
+      ip: identity.ip,
+      severity: "alert",
+    });
+    return { success: true };
+  });
+
+export const adminToggleMaintenance = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20), enabled: z.boolean() }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const access = await import("./admin-access.server");
+    const identity = await access.requirePermission(data.idToken, "system.maintenance", await guard.callerIp());
+    
+    const security = await access.getAdminSecurity(true);
+    const before = { ...security };
+    const saved = await access.saveAdminSecurity({ ...security, maintenanceModeEnabled: data.enabled });
+    
+    await access.auditLog({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      role: identity.role,
+      action: "system.maintenance",
+      target: "config/adminSecurity",
+      summary: `${data.enabled ? "Enabled" : "Disabled"} Platform Maintenance Mode`,
+      before,
+      after: saved,
+      ip: identity.ip,
+      severity: "alert",
+    });
+    return { success: true };
+  });
