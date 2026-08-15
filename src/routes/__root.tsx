@@ -212,12 +212,10 @@ function RootComponent() {
   // Production Service Worker registration
   useEffect(() => {
     if (
-      (import.meta.env.PROD || window.location.hostname === "localhost") &&
       "serviceWorker" in navigator &&
       !window.location.pathname.startsWith("/api")
     ) {
       const register = () => {
-        console.log("Registering Service Worker at /sw.js...");
         navigator.serviceWorker
           .register("/sw.js", { scope: "/" })
           .then((reg) => {
@@ -228,7 +226,6 @@ function RootComponent() {
           });
       };
 
-
       if (document.readyState === "complete") {
         register();
       } else {
@@ -237,6 +234,7 @@ function RootComponent() {
       }
     }
   }, []);
+
 
 
 
