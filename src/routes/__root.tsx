@@ -84,13 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       {
-        title:
-          "BQ Sqwad AI — The AI that grows with you",
+        title: "BQ Sqwad AI — The AI that grows with you",
       },
       {
         name: "description",
-        content:
-          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+        content: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
       },
       { name: "author", content: "BQ Sqwad Technologies" },
       {
@@ -99,27 +97,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         property: "og:title",
-        content:
-          "BQ Sqwad AI — The AI that grows with you",
+        content: "BQ Sqwad AI — The AI that grows with you",
       },
       {
         property: "og:description",
-        content:
-          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+        content: "Intelligent personal AI assistant designed to grow with you. Chat, voice, vision, and creativity all in one place.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "BQ Sqwad AI" },
+      { property: "og:url", content: "https://bqsqwadai.com/" },
+      { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
       { name: "twitter:card", content: "summary_large_image" },
-      {
-        name: "twitter:title",
-        content:
-          "BQ Sqwad AI — The AI that grows with you",
-      },
-      {
-        name: "twitter:description",
-        content:
-          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
-      },
+      { name: "twitter:title", content: "BQ Sqwad AI — The AI that grows with you" },
+      { name: "twitter:description", content: "Intelligent personal AI assistant designed to grow with you." },
+      { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
       { name: "theme-color", content: "#000000" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -130,6 +120,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "BQ Sqwad AI" },
     ],
     links: [
+      { rel: "canonical", href: "https://bqsqwadai.com/" },
+      { rel: "manifest", href: "/manifest.json" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -143,7 +135,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
       { rel: "icon", href: "/icon-512.png", type: "image/png", sizes: "512x512" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
     ],
     scripts: [
@@ -158,16 +149,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: "BQ Sqwad AI",
               url: "https://bqsqwadai.com",
               logo: "https://bqsqwadai.com/icon-512.png",
-              description:
-                "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
+              description: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
             },
             {
               "@type": "WebSite",
               "@id": "https://bqsqwadai.com/#website",
               name: "BQ Sqwad AI",
               url: "https://bqsqwadai.com",
-              description:
-                "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+              description: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
               publisher: { "@id": "https://bqsqwadai.com/#organization" },
             },
           ],
@@ -211,24 +200,39 @@ function RootComponent() {
 
   // Production Service Worker registration
   useEffect(() => {
-    // We register in both production AND if explicitly requested, but mainly enforce PROD for the public site.
     // PWABuilder needs to see it active on the production domain.
-    const isProd = import.meta.env.PROD;
     const isSWSupported = "serviceWorker" in navigator;
     const isNotApi = !window.location.pathname.startsWith("/api");
 
     if (isSWSupported && isNotApi) {
       const register = async () => {
         try {
+          // Unregister any legacy workers that might conflict with the root scope
+          const existing = await navigator.serviceWorker.getRegistrations();
+          for (const reg of existing) {
+            if (reg.scope !== window.location.origin + "/") {
+              await reg.unregister();
+            }
+          }
+
           const registration = await navigator.serviceWorker.register("/sw.js", {
             scope: "/",
+            updateViaCache: "none",
           });
+          
           console.log("Service Worker registered successfully with scope:", registration.scope);
           
-          // Diagnostic for PWABuilder: ensure it's active
-          if (registration.active) {
-            console.log("Service Worker is active");
-          }
+          // Ensure it updates when possible
+          registration.addEventListener("updatefound", () => {
+            const newWorker = registration.installing;
+            if (newWorker) {
+              newWorker.addEventListener("statechange", () => {
+                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  console.log("New Service Worker content is available; please refresh.");
+                }
+              });
+            }
+          });
         } catch (err) {
           console.error("Service Worker registration failed:", err);
         }
@@ -243,21 +247,14 @@ function RootComponent() {
     }
   }, []);
 
-
-
-
-
   // Install the native Android bridge when running inside the Capacitor shell.
-  // In a browser or installed PWA this is a no-op and every surface keeps using
-  // its web fallbacks.
   useEffect(() => {
     void import("@/lib/device/native").then(({ installNativeBridge }) => {
       installNativeBridge();
     });
   }, []);
 
-  // Real browser crashes reach the administrator instead of dying silently in
-  // the user's console. Throttling and de-duplication happen server-side.
+  // Real browser crashes reach the administrator instead of dying silently.
   useEffect(() => {
     let last = "";
     const send = (message: string) => {

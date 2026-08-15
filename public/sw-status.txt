@@ -1,0 +1,12 @@
+'''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
+                                        
+                                            
+                                            Please verify the production Service Worker registration for https://bqsqwadai.com.
+
+Confirm that /sw.js is actually registered, active, and controlling the root scope (/).
+
+Do not generate another Service Worker.
+
+Verify the registration in the production build and fix any registration, activation, scope, MIME-type, or deployment issue preventing PWABuilder from detecting it.
+
+After fixing it, deploy the changes and report the exact registration status.
