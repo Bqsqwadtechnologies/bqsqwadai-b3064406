@@ -53,7 +53,7 @@ function AnimationPage() {
           />
         </Section>
         <div className="mx-auto w-full max-w-7xl px-4 py-8">
-          <Suspense fallback={<div className="h-[600px] w-full rounded-2xl bg-card/50"><Shimmer className="size-full opacity-20" /></div>}>
+          <Suspense fallback={<div className="h-[600px] w-full rounded-2xl bg-card/50 flex items-center justify-center"><Shimmer className="opacity-20">Loading Animation Studio...</Shimmer></div>}>
             <AnimationWorkbench />
           </Suspense>
         </div>
