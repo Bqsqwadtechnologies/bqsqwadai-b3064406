@@ -185,7 +185,8 @@ function shrinkPart(part: unknown): unknown {
   const next: Record<string, unknown> = { ...p };
   for (const key of ["url", "image", "data", "mediaUrl", "base64"]) {
     const value = next[key];
-    if (typeof value === "string" && value.startsWith("data:") && value.length > 4000) {
+    if (typeof value === "string" && value.startsWith("data:") && value.length > 8000) {
+      // We keep the name and contentType if they exist, but strip the heavy payload.
       next[key] = "[inline media removed to save space]";
     }
   }

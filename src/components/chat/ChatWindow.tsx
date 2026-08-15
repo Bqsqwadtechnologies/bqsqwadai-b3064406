@@ -210,7 +210,6 @@ export function ChatWindow() {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           localTime: new Date().toLocaleString(),
           idToken: await idToken().catch(() => ""),
-          attachments: (window as any).__bq_pending_attachments || [],
         }),
       }),
     [aiAge, chatId, profile?.fullName],
@@ -230,7 +229,21 @@ export function ChatWindow() {
       }
       toast.error(
         message ||
-          "BQ Sqwad AI could not complete that request. Please try again in a moment.",
+          "BQ Sqwad AI could not complete that request. Please try again.",
+        {
+          action: {
+            label: "Retry",
+            onClick: () => {
+              if (messages.length > 0) {
+                const lastUser = [...messages].reverse().find((m) => m.role === "user");
+                if (lastUser) {
+                  const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
+                  if (textPart) void submit(textPart.text);
+                }
+              }
+            },
+          },
+        }
       );
     },
     onFinish: () => {
@@ -354,40 +367,57 @@ export function ChatWindow() {
       setInput("");
       const attached = files;
       setFiles([]);
+      
+      const messageId = `u_${Date.now().toString(36)}`;
+      const turnKey = `turn_${chatId}_${messageId}`;
+
       if (attached.length === 0) {
-        void sendMessage({ text: value });
+        void sendMessage(
+          { text: value },
+          { body: { idempotencyKey: turnKey } }
+        );
       } else {
         void (async () => {
           try {
             const fileParts = await Promise.all(
               attached.map(async (file) => {
                 const dataUrl = await readAsDataUrl(file);
-                // Extract base64 part for cleaner processing if needed
-                const base64 = dataUrl.split(",")[1];
                 return {
                   name: file.name,
                   contentType: file.type || "application/octet-stream",
                   url: dataUrl,
-                  // Add size and other metadata for the AI's data analysis
                   size: file.size,
                 };
               }),
             );
             
-            // Multimodal Integrity: Attach raw data to the pending bridge.
-            // This ensures vision-capable models receive the actual content.
-            (window as any).__bq_pending_attachments = fileParts;
-            
-            // Visual Feedback: Show "Analyzing content..." toast
             const analysisToast = toast.loading(`Analyzing ${attached.length} file(s)...`);
             
-            await sendMessage({
-              text: value || "Please analyze the attached content.",
-            });
+            // Multimodal Integrity: Attachments are passed in the request body
+            // and the UI reflects them by adding them to the local messages state.
+            await sendMessage(
+              { text: value || "Please analyze the attached content." },
+              { 
+                body: { 
+                  attachments: fileParts,
+                  idempotencyKey: turnKey
+                } 
+              }
+            );
             
-            toast.dismiss(analysisToast);
-            (window as any).__bq_pending_attachments = null;
+            // Ensure the UI message actually has the parts locally too
+            setMessages(prev => {
+              const last = prev[prev.length - 1];
+              if (last && last.role === 'user') {
+                last.parts = [
+                  ...(last.parts ?? []),
+                  ...fileParts.map(fp => ({ type: 'file', data: fp }))
+                ] as any;
+              }
+              return [...prev];
+            });
 
+            toast.dismiss(analysisToast);
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not attach those files.");
           }

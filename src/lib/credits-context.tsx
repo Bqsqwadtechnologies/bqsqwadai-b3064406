@@ -108,7 +108,8 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
   // opened by an explicit, blocked user action.
 
   const openUpgrade = useCallback((why?: string) => {
-    if (dismissedRecently()) return;
+    // Every blocked request must produce a visible result.
+    // Dismissal only closes the current dialog, it does not suppress future errors.
     setReason(why);
     setOpen(true);
   }, []);
