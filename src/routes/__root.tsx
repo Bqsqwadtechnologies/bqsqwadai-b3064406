@@ -84,13 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       {
-        title:
-          "BQ Sqwad AI — The AI that grows with you",
+        title: "BQ Sqwad AI — The AI that grows with you",
       },
       {
         name: "description",
-        content:
-          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+        content: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
       },
       { name: "author", content: "BQ Sqwad Technologies" },
       {
@@ -112,36 +110,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:title", content: "BQ Sqwad AI — The AI that grows with you" },
       { name: "twitter:description", content: "Intelligent personal AI assistant designed to grow with you." },
       { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
-    ],
-    links: [
-      { rel: "canonical", href: "https://bqsqwadai.com/" },
-      { rel: "manifest", href: "/manifest.json" },
-      { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
-      { rel: "apple-touch-icon", href: "/icon-192.png" },
-    ],
-  }),
-        property: "og:title",
-        content:
-          "BQ Sqwad AI — The AI that grows with you",
-      },
-      {
-        property: "og:description",
-        content:
-          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "BQ Sqwad AI" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        name: "twitter:title",
-        content:
-          "BQ Sqwad AI — The AI that grows with you",
-      },
-      {
-        name: "twitter:description",
-        content:
-          "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
-      },
       { name: "theme-color", content: "#000000" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -152,6 +120,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "BQ Sqwad AI" },
     ],
     links: [
+      { rel: "canonical", href: "https://bqsqwadai.com/" },
+      { rel: "manifest", href: "/manifest.json" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -165,7 +135,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
       { rel: "icon", href: "/icon-512.png", type: "image/png", sizes: "512x512" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
     ],
     scripts: [
@@ -180,16 +149,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: "BQ Sqwad AI",
               url: "https://bqsqwadai.com",
               logo: "https://bqsqwadai.com/icon-512.png",
-              description:
-                "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
+              description: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
             },
             {
               "@type": "WebSite",
               "@id": "https://bqsqwadai.com/#website",
               name: "BQ Sqwad AI",
               url: "https://bqsqwadai.com",
-              description:
-                "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+              description: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
               publisher: { "@id": "https://bqsqwadai.com/#organization" },
             },
           ],
@@ -280,21 +247,14 @@ function RootComponent() {
     }
   }, []);
 
-
-
-
-
   // Install the native Android bridge when running inside the Capacitor shell.
-  // In a browser or installed PWA this is a no-op and every surface keeps using
-  // its web fallbacks.
   useEffect(() => {
     void import("@/lib/device/native").then(({ installNativeBridge }) => {
       installNativeBridge();
     });
   }, []);
 
-  // Real browser crashes reach the administrator instead of dying silently in
-  // the user's console. Throttling and de-duplication happen server-side.
+  // Real browser crashes reach the administrator instead of dying silently.
   useEffect(() => {
     let last = "";
     const send = (message: string) => {
