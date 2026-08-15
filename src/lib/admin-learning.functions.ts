@@ -636,7 +636,7 @@ export const adminListSessions = createServerFn({ method: "POST" })
     const { adminListDocs } = await import("./firebase-admin.server");
     const sessions = await adminListDocs("adminSessions");
     
-    return sessions.map(s => ({
+    return sessions.map((s: any) => ({
       uid: s.id,
       ip: s.ip || "Unknown",
       lastActiveAt: s.lastActiveAt,

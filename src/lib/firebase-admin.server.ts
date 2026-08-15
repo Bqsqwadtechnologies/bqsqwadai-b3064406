@@ -233,3 +233,15 @@ export async function adminQuery(query: Json): Promise<Array<Record<string, Json
       ...fromFirestoreFields(r.document!.fields ?? {}),
     }));
 }
+
+/** List all documents in a collection. */
+export async function adminListDocs(collection: string): Promise<Array<Record<string, Json>>> {
+  const res = await fsFetch(`/${collection}`);
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Firestore list failed (${res.status}): ${await res.text()}`);
+  const json = (await res.json()) as { documents?: Array<{ name: string; fields?: Record<string, Json> }> };
+  return (json.documents ?? []).map((doc) => ({
+    id: doc.name.split("/").pop() as string,
+    ...fromFirestoreFields(doc.fields ?? {}),
+  }));
+}
