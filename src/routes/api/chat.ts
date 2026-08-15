@@ -671,7 +671,7 @@ export const Route = createFileRoute("/api/chat")({
           }),
         };
 
-        let result: ReturnType<typeof streamText<typeof searchTools>>;
+        let result: any;
         
         // Enhance the last user message with attachments if they were sent in this request
         const history = trimHistory(uiMessages);
