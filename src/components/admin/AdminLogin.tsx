@@ -10,7 +10,9 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { useNavigate } from "@tanstack/react-router";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { adminGeneratePasskeyLoginOptions, adminVerifyPasskeyLogin } from "@/lib/admin-learning.functions";
-import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
+
+type AuthenticationResponseJSON = any;
+type PublicKeyCredentialRequestOptionsJSON = any;
 
 export function AdminLogin() {
   const navigate = useNavigate();

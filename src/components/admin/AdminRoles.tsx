@@ -18,7 +18,9 @@ import {
   adminGeneratePasskeyRegistrationOptions,
   adminVerifyPasskeyRegistration,
 } from "@/lib/admin-learning.functions";
-import type { RegistrationResponseJSON, PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/types";
+
+type RegistrationResponseJSON = any;
+type PublicKeyCredentialCreationOptionsJSON = any;
 
 type Data = Awaited<ReturnType<typeof adminListRoles>>;
 
