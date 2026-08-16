@@ -526,7 +526,7 @@ export type Lesson = {
   score?: number;
 };
 
-function teacherPrompt(learner: Learner, subject: string, topic: string, minutes: number): string {
+function teacherPrompt(learner: Learner, subject: string, topic: string, minutes: number, difficulty?: string, explanationStyle?: string): string {
   const curriculum = curriculumById(learner.curriculumId);
   const tone =
     learner.ageBand === "under13"
@@ -534,13 +534,17 @@ function teacherPrompt(learner: Learner, subject: string, topic: string, minutes
       : learner.ageBand === "teen"
         ? "You are teaching a teenager. Be clear, respectful and a little witty. Use real-world examples they care about."
         : "You are teaching an adult learner. Be efficient, precise and practical.";
+  const difficultyLevel = difficulty || learner.level || curriculum.levels[0];
+  const style = explanationStyle === "detailed" ? "Provide in-depth explanations with deep theoretical context." : "Provide concise, direct explanations focused on key concepts.";
+  
   return `You are a BQ Sqwad Learning AI teacher — patient, warm and excellent at explaining.
 
 Learner: ${learner.displayName}, age ${learner.age}.
-Curriculum: ${curriculum.name} (${curriculum.region}). Level: ${learner.level || curriculum.levels[0]}.
+Curriculum: ${curriculum.name} (${curriculum.region}). Level: ${difficultyLevel}.
 Subject: ${subject}. Topic: ${topic}.
 Goal: ${learner.goal || "steady mastery"}.
 Lesson length: about ${minutes} minutes of reading and practice.
+Style: ${style}
 
 ${tone}
 
@@ -628,6 +632,8 @@ export async function generateLesson(input: {
   subjectId: string;
   topic: string;
   minutes: number;
+  difficulty?: string;
+  explanationStyle?: "quick" | "detailed";
 }): Promise<Lesson> {
   const existingLessons = await adminQuery({
     from: [{ collectionId: "learningLessons" }],
@@ -670,8 +676,8 @@ export async function generateLesson(input: {
     const run = await runAssistant({
       feature: `learning-lesson:${input.subjectId}`,
       uid: input.ownerUid,
-      system: `You are the BQ Sqwad Learning teacher for the subject "${subject}". Stay within this subject.`,
-      prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes),
+      system: `You are the BQ Sqwad Learning teacher for the subject "${subject}". Stay within this subject. Your responses must be structured for the level: ${input.difficulty || input.learner.level}.`,
+      prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes, input.difficulty, input.explanationStyle),
     });
     text = run.text;
   } catch {

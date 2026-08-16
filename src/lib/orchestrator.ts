@@ -130,5 +130,10 @@ export function orchestrate(
   if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
   if (DOC_SIGNALS.test(text)) return { ...base, kind: "document", text };
 
+  // Explicit route for Subject Intelligence / Learning search
+  if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
+    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
+  }
+
   return { ...base, kind: "model" };
 }
