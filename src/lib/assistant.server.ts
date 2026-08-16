@@ -136,7 +136,9 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     ...(options.deep === undefined ? {} : { deep: options.deep }),
     ...(options.hasFile === undefined ? {} : { hasFile: options.hasFile }),
     ...(options.tier === undefined ? {} : { tier: options.tier }),
-  });
+    // Pass history to allow classifyRoutingTier to see conversation context
+    ...(options.messages ? { history: (options.messages as any[]).map(m => m.content).join("\n") } : {})
+  } as any);
   if (selection.chain.length === 0) {
     throw new Error("BQ Sqwad AI is temporarily unavailable. Please try again shortly.");
   }
