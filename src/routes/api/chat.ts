@@ -32,6 +32,8 @@ type ChatRequestBody = {
   deep?: unknown;
   /** Client-supplied retry key; a stable one is derived when absent. */
   idempotencyKey?: unknown;
+  /** Unique request ID from the orchestrator for tracking and tiering. */
+  requestId?: unknown;
   attachments?: Array<{ name: string; contentType: string; url: string }>;
 };
 
@@ -163,6 +165,7 @@ export const Route = createFileRoute("/api/chat")({
           persona,
           deep,
           idempotencyKey,
+          requestId,
           attachments,
         } = (await request.json()) as ChatRequestBody;
         mark("bodyParsed");
@@ -221,6 +224,7 @@ export const Route = createFileRoute("/api/chat")({
           text: routingText,
           deep: deep === true,
           hasFile: (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false,
+          history: uiMessages.map(m => (m as any).content || "").join("\n"),
         });
         const routingTier = selection.tier;
         const complexRequest = routingTier !== "normal";
@@ -318,7 +322,7 @@ export const Route = createFileRoute("/api/chat")({
           key: turnKey,
           uid,
           feature: "chat",
-          requestId: crypto.randomUUID(),
+          requestId: typeof requestId === "string" && requestId ? requestId : crypto.randomUUID(),
         });
         const requestId = claim.requestId;
         let reservationId: string | null = null;
