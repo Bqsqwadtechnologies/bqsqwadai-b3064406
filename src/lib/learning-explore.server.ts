@@ -401,6 +401,14 @@ export async function generateLearningPath(input: {
   }
 
   const foundations = (await prerequisiteChain(input.subjectId, 2)).map((s) => s.name);
+  
+  // Deduplication / History check: don't suggest the same plan if it matches the goal and subject
+  const existingPaths = await listLearningPaths(input.uid, 5);
+  const match = existingPaths.find(p => p.subjectId === input.subjectId && p.goal.toLowerCase() === input.goal.toLowerCase());
+  if (match) {
+    return match;
+  }
+
   const { runAssistant } = await import("@/lib/assistant.server");
 
   const prompt = [
