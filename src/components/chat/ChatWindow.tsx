@@ -423,7 +423,8 @@ export function ChatWindow() {
               { 
                 body: { 
                   attachments: fileParts,
-                  idempotencyKey: turnKey
+                  idempotencyKey: turnKey,
+                  requestId: plan.id
                 } 
               }
             );
