@@ -96,6 +96,7 @@ export function clampAssistantInput(text: string, max = MAX_ASSISTANT_INPUT_CHAR
 export type AssistantRunOptions = {
   /** Analytics label, e.g. "learning-lesson", "studio-copy", "translate". */
   feature: string;
+  requestId?: string;
   uid?: string | null;
   system?: string;
   prompt?: string;
@@ -128,6 +129,7 @@ export type AssistantRunResult = {
  */
 export async function runAssistant(options: AssistantRunOptions): Promise<AssistantRunResult> {
   const { generateText } = await import("ai");
+  const requestId = options.requestId ?? `gen_${Date.now().toString(36)}`;
   const routingText = (options.routingText ?? options.prompt ?? "").trim();
   const selection = await selectAssistant({
     text: routingText,
@@ -169,7 +171,7 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
         );
       }
       console.log(
-        `[assistant] feature=${options.feature} provider=${candidate.provider} model=${candidate.modelId} tier=${selection.tier} size=${selection.sizeClass} latency=${latencyMs}ms in=${inputTokens} out=${outputTokens}`,
+        `[assistant] req=${options.requestId ?? "none"} feature=${options.feature} provider=${candidate.provider} model=${candidate.modelId} tier=${selection.tier} size=${selection.sizeClass} latency=${latencyMs}ms in=${inputTokens} out=${outputTokens}`,
       );
       return {
         text: (result.text ?? "").trim(),

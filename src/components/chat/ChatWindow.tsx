@@ -181,6 +181,7 @@ export function ChatWindow() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
+  const lastRequestIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setAiAge(
@@ -329,6 +330,7 @@ export function ChatWindow() {
         recentText,
       });
       if (plan.kind !== "model") {
+        lastRequestIdRef.current = plan.id;
         setInput("");
         let part: any;
         
@@ -384,6 +386,7 @@ export function ChatWindow() {
         return;
       }
 
+      lastRequestIdRef.current = plan.id;
       setInput("");
       const attached = files;
       setFiles([]);

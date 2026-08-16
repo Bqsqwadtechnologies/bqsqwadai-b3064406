@@ -18,6 +18,7 @@ export const streamLiveResponse = createServerFn({ method: "POST" })
     const systemPrompt = `You are BQ Sqwad AI Live, a multimodal real-time assistant. 
     Response Style: ${data.settings.style}. 
     Target Language: ${data.settings.language}.
+    Stick strictly to ${data.settings.language === "auto" ? "the user's detected language" : data.settings.language}.
     Keep responses natural for speech. Avoid complex markdown.`;
 
     const result = await runAssistant({

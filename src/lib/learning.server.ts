@@ -552,7 +552,8 @@ Respond with ONLY valid JSON, no markdown fences, in exactly this shape:
   "quiz": [{ "question": "...", "options": ["a","b","c","d"], "answerIndex": 0, "explanation": "why" }],
   "practice": ["a task they can do offline", "..."]
 }
-Use ${minutes <= 5 ? 2 : minutes <= 10 ? 3 : 5} sections, ${minutes <= 5 ? 3 : 5} quiz questions and 3 practice tasks.`;
+Use ${minutes <= 5 ? 2 : minutes <= 10 ? 3 : 5} sections, ${minutes <= 5 ? 3 : 5} quiz questions and 3 practice tasks.
+Adjust the depth and complexity to be ${learner.ageBand === "adult" ? "advanced" : "beginner-friendly"} but always accurate.`;
 }
 
 function parseLessonJson(raw: string): {
@@ -628,6 +629,19 @@ export async function generateLesson(input: {
   topic: string;
   minutes: number;
 }): Promise<Lesson> {
+  const existingLessons = await adminQuery({
+    from: [{ collectionId: "learningLessons" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: input.learner.id } },
+    },
+    limit: 10,
+  });
+
+  const recentTopics = existingLessons.map(l => String(l.topic).toLowerCase());
+  if (recentTopics.includes(input.topic.toLowerCase())) {
+    throw new LearningError("You've recently covered this topic. Let's try something new!", "repetition");
+  }
+
   if (input.learner.consent && !input.learner.consent.granted) {
     throw new LearningError(
       "Parental consent for this learner has been withdrawn. Restore it to continue lessons.",
