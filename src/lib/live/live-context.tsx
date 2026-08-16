@@ -11,6 +11,7 @@ import {
   DEFAULT_TTS_RATE
 } from "@/lib/speech";
 import { streamLiveResponse } from "@/lib/live/live.functions";
+import { orchestrate } from "@/lib/orchestrator";
 
 export type LiveStatus = "idle" | "connecting" | "connected" | "listening" | "thinking" | "speaking" | "reconnecting" | "error";
 
