@@ -177,6 +177,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     async (text: string) => {
       if (!text.trim()) return;
 
+      const orch = orchestrate(text, "companion");
       setTranscript((prev) => [...prev, { role: "user", text }]);
       setStatus("thinking");
 
@@ -190,6 +191,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         const response = await streamLiveResponse({
           data: {
             text,
+            requestId: orch.id,
             history: transcript.map((t) => ({ role: t.role, content: t.text })),
             settings: {
               style: settings.style,

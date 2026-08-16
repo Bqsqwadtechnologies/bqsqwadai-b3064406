@@ -12,7 +12,8 @@ export const streamLiveResponse = createServerFn({ method: "POST" })
     settings: z.object({
       style: z.enum(["concise", "balanced", "detailed"]),
       language: z.string()
-    })
+    }),
+    requestId: z.string().optional()
   }).parse(data))
   .handler(async ({ data }) => {
     const systemPrompt = `You are BQ Sqwad AI Live, a multimodal real-time assistant. 
@@ -25,6 +26,7 @@ export const streamLiveResponse = createServerFn({ method: "POST" })
       feature: "live-mode",
       system: systemPrompt,
       routingText: data.text,
+      requestId: data.requestId,
       messages: [
         ...data.history.map(m => ({ role: m.role, content: m.content })),
         { role: "user", content: data.text }
