@@ -11,6 +11,7 @@ import {
   DEFAULT_TTS_RATE
 } from "@/lib/speech";
 import { streamLiveResponse } from "@/lib/live/live.functions";
+import { orchestrate } from "@/lib/orchestrator";
 
 export type LiveStatus = "idle" | "connecting" | "connected" | "listening" | "thinking" | "speaking" | "reconnecting" | "error";
 
@@ -173,51 +174,56 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, settings.language, ensureFreeChat, endLive, status]);
 
-  const handleUserSpeech = async (text: string) => {
-    if (!text.trim()) return;
-    
-    setTranscript(prev => [...prev, { role: "user", text }]);
-    setStatus("thinking");
-    
-    // Interrupt if AI is speaking
-    if (settings.interrupt) {
-      cancelSpeech();
-      speechStreamRef.current = null;
-    }
-    
-    try {
-      const response = await streamLiveResponse({
-        data: {
-          text,
-          history: transcript.map(t => ({ role: t.role, content: t.text })),
-          settings: {
-            style: settings.style,
-            language: settings.language
-          }
-        }
-      });
-      
-      const responseText = response.text;
-      setTranscript(prev => [...prev, { role: "assistant", text: responseText }]);
-      
-      const stream = createSpeechStream({
-        voiceId: settings.voiceId,
-        rate: settings.speed,
-      });
-      speechStreamRef.current = stream;
-      
-      setStatus("speaking");
-      stream.push(responseText);
-      stream.end();
-      
-      await stream.finished;
-      setStatus("listening");
-    } catch (err) {
-      console.error("Live AI response error", err);
-      setStatus("connected");
-      toast.error("Failed to get AI response.");
-    }
-  };
+  const handleUserSpeech = useCallback(
+    async (text: string) => {
+      if (!text.trim()) return;
+
+      const orch = orchestrate(text, "companion");
+      setTranscript((prev) => [...prev, { role: "user", text }]);
+      setStatus("thinking");
+
+      // Interrupt if AI is speaking
+      if (settings.interrupt) {
+        cancelSpeech();
+        speechStreamRef.current = null;
+      }
+
+      try {
+        const response = await streamLiveResponse({
+          data: {
+            text,
+            requestId: orch.id,
+            history: transcript.map((t) => ({ role: t.role, content: t.text })),
+            settings: {
+              style: settings.style,
+              language: settings.language,
+            },
+          },
+        });
+
+        const responseText = response.text;
+        setTranscript((prev) => [...prev, { role: "assistant", text: responseText }]);
+
+        const stream = createSpeechStream({
+          voiceId: settings.voiceId,
+          rate: settings.speed,
+        });
+        speechStreamRef.current = stream;
+
+        setStatus("speaking");
+        stream.push(responseText);
+        stream.end();
+
+        await stream.finished;
+        setStatus("listening");
+      } catch (err) {
+        console.error("Live AI response error", err);
+        setStatus("connected");
+        toast.error("Failed to get AI response.");
+      }
+    },
+    [settings, transcript],
+  );
 
   const toggleMute = () => {
     if (streamRef.current) {

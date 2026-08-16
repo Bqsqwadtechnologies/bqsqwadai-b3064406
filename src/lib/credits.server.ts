@@ -270,6 +270,7 @@ export type LedgerEntry = {
   reversedBy?: string;
   reversedAt?: string;
   metadata?: string;
+  requestId?: string;
   createdAt: string;
 };
 
@@ -514,6 +515,7 @@ export async function spendCredits(input: {
   /** Marks the movement as ordinary feature usage in the ledger. */
   type?: Extract<LedgerType, "spend" | "usage">;
   metadata?: Record<string, unknown>;
+  requestId?: string;
 }): Promise<CreditBalance> {
   // Fractional charges are supported: usage-metered AI requests can cost
   // 0.004 credits just as easily as 2.35.
@@ -588,6 +590,7 @@ export async function spendCredits(input: {
     balanceAfter: after.total,
     note: input.note,
     reason: input.reason,
+    requestId: input.requestId,
     ...(input.metadata ? { metadata: JSON.stringify(input.metadata).slice(0, 2000) } : {}),
   });
   return after;
@@ -1393,6 +1396,7 @@ export async function reserveChatCredits(input: {
       feature: "chat-reserve",
       credits: cost,
       type: "usage",
+      requestId: input.requestId,
       note: `Reserved ${cost} credits for chat request`,
       reason: "Chat request credit reservation",
       metadata: { requestId: input.requestId, reservationId },
@@ -1542,9 +1546,10 @@ export async function settleChatReservation(
     if (diff > 0) {
       const chargeable = roundCredits(Math.min(diff, balanceBefore.total));
       if (chargeable > 0) {
-      balance = await spendCredits({
-        uid: reservation.uid,
-        feature: "chat",
+        balance = await spendCredits({
+          uid: reservation.uid,
+          feature: "chat",
+          requestId: reservation.requestId,
           credits: chargeable,
         type: "usage",
           note: `Additional ${chargeable} credits for chat request (actual usage)`,
