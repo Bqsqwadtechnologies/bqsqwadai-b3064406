@@ -397,7 +397,7 @@ export function ChatWindow() {
       if (attached.length === 0) {
         void sendMessage(
           { text: value },
-          { body: { idempotencyKey: turnKey } }
+          { body: { idempotencyKey: turnKey, requestId: plan.id } }
         );
       } else {
         void (async () => {
