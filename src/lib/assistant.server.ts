@@ -158,6 +158,8 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
         ...(prompt === undefined ? {} : { prompt }),
         ...(options.messages ? { messages: options.messages as never } : {}),
         ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
+        // Multi-modal streaming speed fix: provide the request ID to the provider if supported
+        headers: { "X-Request-ID": requestId }
       } as never);
       const latencyMs = Date.now() - started;
       noteProviderSuccess(candidate.provider, latencyMs);
