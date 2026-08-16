@@ -1396,6 +1396,7 @@ export async function reserveChatCredits(input: {
       feature: "chat-reserve",
       credits: cost,
       type: "usage",
+      requestId: input.requestId,
       note: `Reserved ${cost} credits for chat request`,
       reason: "Chat request credit reservation",
       metadata: { requestId: input.requestId, reservationId },
@@ -1545,9 +1546,10 @@ export async function settleChatReservation(
     if (diff > 0) {
       const chargeable = roundCredits(Math.min(diff, balanceBefore.total));
       if (chargeable > 0) {
-      balance = await spendCredits({
-        uid: reservation.uid,
-        feature: "chat",
+        balance = await spendCredits({
+          uid: reservation.uid,
+          feature: "chat",
+          requestId: reservation.requestId,
           credits: chargeable,
         type: "usage",
           note: `Additional ${chargeable} credits for chat request (actual usage)`,
