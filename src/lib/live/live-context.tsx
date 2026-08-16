@@ -217,7 +217,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       setStatus("connected");
       toast.error("Failed to get AI response.");
     }
-  };
+  }, [settings, transcript]);
 
   const toggleMute = () => {
     if (streamRef.current) {
