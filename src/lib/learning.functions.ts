@@ -32,6 +32,8 @@ const lessonInput = z.object({
   topic: z.string().trim().min(2).max(200),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(20)]).default(10),
   useAdvancedModel: z.boolean().optional(),
+  difficulty: z.string().max(60).optional(),
+  explanationStyle: z.enum(["quick", "detailed"]).optional(),
 });
 
 const completeInput = z.object({
@@ -214,6 +216,8 @@ export const createLesson = createServerFn({ method: "POST" })
       subjectId: data.subjectId,
       topic: data.topic,
       minutes: data.minutes,
+      difficulty: data.difficulty,
+      explanationStyle: data.explanationStyle,
     });
   });
 
