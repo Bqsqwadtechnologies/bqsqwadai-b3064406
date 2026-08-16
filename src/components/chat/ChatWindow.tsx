@@ -181,6 +181,7 @@ export function ChatWindow() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
+  const lastRequestIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setAiAge(
@@ -329,6 +330,7 @@ export function ChatWindow() {
         recentText,
       });
       if (plan.kind !== "model") {
+        lastRequestIdRef.current = plan.id;
         setInput("");
         let part: any;
         
@@ -384,6 +386,7 @@ export function ChatWindow() {
         return;
       }
 
+      lastRequestIdRef.current = plan.id;
       setInput("");
       const attached = files;
       setFiles([]);
@@ -394,7 +397,7 @@ export function ChatWindow() {
       if (attached.length === 0) {
         void sendMessage(
           { text: value },
-          { body: { idempotencyKey: turnKey } }
+          { body: { idempotencyKey: turnKey, requestId: plan.id } }
         );
       } else {
         void (async () => {
@@ -420,7 +423,8 @@ export function ChatWindow() {
               { 
                 body: { 
                   attachments: fileParts,
-                  idempotencyKey: turnKey
+                  idempotencyKey: turnKey,
+                  requestId: plan.id
                 } 
               }
             );

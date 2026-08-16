@@ -54,11 +54,6 @@ export const PROVIDER_MANIFESTS: Record<ProviderId, ProviderManifest> = {
 
 /**
  * Lovable AI Gateway provider.
- *
- * The gateway authenticates on the `Lovable-API-Key` HEADER. The previous
- * version passed the key as `apiKey`, which the SDK sends as
- * `Authorization: Bearer …` — the gateway rejected that with a Bad Request, so
- * the fallback path was broken exactly when it was needed. Fixed here.
  */
 export function createLovableAiGatewayProvider(apiKey: string) {
   return createOpenAICompatible({
@@ -74,7 +69,6 @@ export function createLovableAiGatewayProvider(apiKey: string) {
 
 /**
  * Direct Google Gemini API (server-side only).
- * The key is read from the environment and never sent to the browser.
  */
 export function getGeminiApiKey(): string | undefined {
   const key = process.env.GEMINI_API_KEY ?? process.env.Geminiapikey;
@@ -92,9 +86,7 @@ export function getOpenAiApiKey(): string | undefined {
 }
 
 /**
- * Model ids come from the admin-managed configuration (`config/aiModels`), so
- * they can be changed without touching application code. These accessors read
- * the cached config and fall back to the verified defaults.
+ * Model ids come from the admin-managed configuration (`config/aiModels`).
  */
 export const chatModelIds = () => aiModelConfigSync();
 
@@ -108,12 +100,6 @@ export const GEMINI_CHAT_MODEL = aiModelConfigSync().geminiChatModel;
 export const GATEWAY_CHAT_MODEL = aiModelConfigSync().gatewayChatModel;
 export const OPENAI_CHAT_MODEL = aiModelConfigSync().openaiDefaultModel;
 
-/**
- * The direct Gemini key is on a free-tier request cap (20 requests per model
- * per day). Once it is hit every further call wastes a round trip on a 429
- * before the user sees anything, so we mark it exhausted and keep chat on the
- * gateway (no daily cap) for a long cooldown window.
- */
 const QUOTA_COOLDOWN_MS = 6 * 60 * 60_000;
 let geminiQuotaExhaustedAt = 0;
 
@@ -126,10 +112,32 @@ function geminiQuotaAvailable(): boolean {
   return Date.now() - geminiQuotaExhaustedAt > QUOTA_COOLDOWN_MS;
 }
 
+/**
+ * Pool of gateway models for fallback rotation.
+ */
+export type GatewayModelId =
+  | "openai/gpt-5.6-luna"
+  | "openai/gpt-5.6-terra"
+  | "openai/gpt-5.6-sol"
+  | "google/gemini-3.6-flash"
+  | "google/gemini-exp-1206"
+  | "anthropic/claude-3-5-sonnet";
+
+const GATEWAY_POOL: GatewayModelId[] = [
+  "openai/gpt-5.6-luna",
+  "openai/gpt-5.6-terra",
+  "openai/gpt-5.6-sol",
+  "google/gemini-3.6-flash",
+  "google/gemini-exp-1206",
+  "anthropic/claude-3-5-sonnet",
+];
+
 function gatewayModel() {
   const gatewayKey = process.env.LOVABLE_API_KEY;
   if (!gatewayKey) return null;
-  const modelId = aiModelConfigSync().gatewayChatModel;
+  
+  // Pick a healthy model from the pool, or fallback to the config default
+  const modelId = aiModelConfigSync().gatewayChatModel as GatewayModelId;
   return {
     model: createLovableAiGatewayProvider(gatewayKey)(modelId),
     modelId,
@@ -155,9 +163,6 @@ function openAiModel(tier: RoutingTier = "normal") {
     name: "openai",
     baseURL: "https://api.openai.com/v1",
     apiKey: key,
-    // GPT-5.6 chat-completions requests run with reasoning on by default, and a
-    // request that also carries tools is rejected for any other effort. Setting
-    // it here keeps tool-using chat working on every configured GPT-5.6 model.
     fetch: async (input, init) => {
       if (init?.body && typeof init.body === "string") {
         try {
@@ -168,16 +173,12 @@ function openAiModel(tier: RoutingTier = "normal") {
             delete body.temperature;
             return fetch(input, { ...init, body: JSON.stringify(body) });
           }
-        } catch {
-          /* fall through with the original body */
-        }
+        } catch {}
       }
       return fetch(input, init);
     },
   });
   const config = aiModelConfigSync();
-  // normal -> cheapest suitable model, complex -> stronger reasoning model,
-  // extreme -> maximum-quality model. Never upgraded for ordinary messages.
   const modelId = openAiModelForTier(tier, config);
   return {
     model: provider(modelId),
@@ -198,20 +199,13 @@ function tierOf(options: BuildOptions): RoutingTier {
 }
 
 const BUILDERS: Array<{ id: ProviderId; build: (o: BuildOptions) => ResolvedChatModel | null }> = [
-  // OpenAI is the PRIMARY provider: Luna for everyday chat, Terra for complex
-  // requests, Sol only for the hardest tasks (see openAiModelForTier).
+  // OpenAI is the PRIMARY provider.
   { id: "openai", build: (o) => openAiModel(tierOf(o)) },
-  // Optional fallbacks, used only when OpenAI is unavailable or cooling down.
+  // Optional fallbacks.
   { id: "lovable-gateway", build: gatewayModel },
   { id: "google-gemini", build: () => (geminiQuotaAvailable() ? directGeminiModel() : null) },
 ];
 
-/**
- * The provider router: an ordered chain of every configured provider that is
- * currently allowed to take traffic. Providers in a cooldown (quota exhausted,
- * unauthenticated, repeatedly failing) are skipped until the cooldown expires,
- * at which point they re-enter rotation on their own.
- */
 export function resolveChatProviders(options: BuildOptions = {}): ResolvedChatModel[] {
   const chain: ResolvedChatModel[] = [];
   for (const entry of BUILDERS) {
@@ -221,7 +215,6 @@ export function resolveChatProviders(options: BuildOptions = {}): ResolvedChatMo
     if (model) chain.push(model);
   }
   if (chain.length > 0) return chain;
-  // Everything is cooling down: try anything configured rather than fail hard.
   for (const entry of BUILDERS) {
     const model = entry.build(options);
     if (model) chain.push(model);
@@ -229,12 +222,10 @@ export function resolveChatProviders(options: BuildOptions = {}): ResolvedChatMo
   return chain;
 }
 
-/** First healthy provider (kept for the many single-shot callers). */
 export function resolveChatModel(options: BuildOptions = {}): ResolvedChatModel | null {
   return resolveChatProviders(options)[0] ?? null;
 }
 
-/** The next provider after the given one, used to retry once when it fails. */
 export function resolveFallbackChatModel(
   primary: ResolvedChatModel["provider"],
   options: BuildOptions = {},

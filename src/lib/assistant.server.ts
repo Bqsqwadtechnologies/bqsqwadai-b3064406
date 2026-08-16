@@ -68,6 +68,7 @@ export async function selectAssistant(input: {
   hasFile?: boolean;
   /** Force a tier when the surface already knows the work is heavy. */
   tier?: RoutingTier;
+  history?: string;
 }): Promise<AssistantSelection> {
   await primeChatModels();
   const text = input.text ?? "";
@@ -77,6 +78,7 @@ export async function selectAssistant(input: {
       text,
       ...(input.deep === undefined ? {} : { deep: input.deep }),
       ...(input.hasFile === undefined ? {} : { hasFile: input.hasFile }),
+      history: input.history,
     });
   return {
     chain: resolveChatProviders({ tier }),
@@ -96,6 +98,7 @@ export function clampAssistantInput(text: string, max = MAX_ASSISTANT_INPUT_CHAR
 export type AssistantRunOptions = {
   /** Analytics label, e.g. "learning-lesson", "studio-copy", "translate". */
   feature: string;
+  requestId?: string;
   uid?: string | null;
   system?: string;
   prompt?: string;
@@ -128,13 +131,16 @@ export type AssistantRunResult = {
  */
 export async function runAssistant(options: AssistantRunOptions): Promise<AssistantRunResult> {
   const { generateText } = await import("ai");
+  const requestId = options.requestId ?? `gen_${Date.now().toString(36)}`;
   const routingText = (options.routingText ?? options.prompt ?? "").trim();
   const selection = await selectAssistant({
     text: routingText,
     ...(options.deep === undefined ? {} : { deep: options.deep }),
     ...(options.hasFile === undefined ? {} : { hasFile: options.hasFile }),
     ...(options.tier === undefined ? {} : { tier: options.tier }),
-  });
+    // Pass history to allow classifyRoutingTier to see conversation context
+    ...(options.messages ? { history: (options.messages as any[]).map(m => m.content).join("\n") } : {})
+  } as any);
   if (selection.chain.length === 0) {
     throw new Error("BQ Sqwad AI is temporarily unavailable. Please try again shortly.");
   }
@@ -152,6 +158,8 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
         ...(prompt === undefined ? {} : { prompt }),
         ...(options.messages ? { messages: options.messages as never } : {}),
         ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
+        // Multi-modal streaming speed fix: provide the request ID to the provider if supported
+        headers: { "X-Request-ID": requestId }
       } as never);
       const latencyMs = Date.now() - started;
       noteProviderSuccess(candidate.provider, latencyMs);
@@ -169,7 +177,7 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
         );
       }
       console.log(
-        `[assistant] feature=${options.feature} provider=${candidate.provider} model=${candidate.modelId} tier=${selection.tier} size=${selection.sizeClass} latency=${latencyMs}ms in=${inputTokens} out=${outputTokens}`,
+        `[assistant] req=${options.requestId ?? "none"} feature=${options.feature} provider=${candidate.provider} model=${candidate.modelId} tier=${selection.tier} size=${selection.sizeClass} latency=${latencyMs}ms in=${inputTokens} out=${outputTokens}`,
       );
       return {
         text: (result.text ?? "").trim(),

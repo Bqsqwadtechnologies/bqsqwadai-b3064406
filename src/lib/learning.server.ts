@@ -526,7 +526,7 @@ export type Lesson = {
   score?: number;
 };
 
-function teacherPrompt(learner: Learner, subject: string, topic: string, minutes: number): string {
+function teacherPrompt(learner: Learner, subject: string, topic: string, minutes: number, difficulty?: string, explanationStyle?: string): string {
   const curriculum = curriculumById(learner.curriculumId);
   const tone =
     learner.ageBand === "under13"
@@ -534,13 +534,17 @@ function teacherPrompt(learner: Learner, subject: string, topic: string, minutes
       : learner.ageBand === "teen"
         ? "You are teaching a teenager. Be clear, respectful and a little witty. Use real-world examples they care about."
         : "You are teaching an adult learner. Be efficient, precise and practical.";
+  const difficultyLevel = difficulty || learner.level || curriculum.levels[0];
+  const style = explanationStyle === "detailed" ? "Provide in-depth explanations with deep theoretical context." : "Provide concise, direct explanations focused on key concepts.";
+  
   return `You are a BQ Sqwad Learning AI teacher — patient, warm and excellent at explaining.
 
 Learner: ${learner.displayName}, age ${learner.age}.
-Curriculum: ${curriculum.name} (${curriculum.region}). Level: ${learner.level || curriculum.levels[0]}.
+Curriculum: ${curriculum.name} (${curriculum.region}). Level: ${difficultyLevel}.
 Subject: ${subject}. Topic: ${topic}.
 Goal: ${learner.goal || "steady mastery"}.
 Lesson length: about ${minutes} minutes of reading and practice.
+Style: ${style}
 
 ${tone}
 
@@ -552,7 +556,8 @@ Respond with ONLY valid JSON, no markdown fences, in exactly this shape:
   "quiz": [{ "question": "...", "options": ["a","b","c","d"], "answerIndex": 0, "explanation": "why" }],
   "practice": ["a task they can do offline", "..."]
 }
-Use ${minutes <= 5 ? 2 : minutes <= 10 ? 3 : 5} sections, ${minutes <= 5 ? 3 : 5} quiz questions and 3 practice tasks.`;
+Use ${minutes <= 5 ? 2 : minutes <= 10 ? 3 : 5} sections, ${minutes <= 5 ? 3 : 5} quiz questions and 3 practice tasks.
+Adjust the depth and complexity to be ${learner.ageBand === "adult" ? "advanced" : "beginner-friendly"} but always accurate.`;
 }
 
 function parseLessonJson(raw: string): {
@@ -627,7 +632,22 @@ export async function generateLesson(input: {
   subjectId: string;
   topic: string;
   minutes: number;
+  difficulty?: string;
+  explanationStyle?: "quick" | "detailed";
 }): Promise<Lesson> {
+  const existingLessons = await adminQuery({
+    from: [{ collectionId: "learningLessons" }],
+    where: {
+      fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: input.learner.id } },
+    },
+    limit: 10,
+  });
+
+  const recentTopics = existingLessons.map(l => String(l.topic).toLowerCase());
+  if (recentTopics.includes(input.topic.toLowerCase())) {
+    throw new LearningError("You've recently covered this topic. Let's try something new!", "repetition");
+  }
+
   if (input.learner.consent && !input.learner.consent.granted) {
     throw new LearningError(
       "Parental consent for this learner has been withdrawn. Restore it to continue lessons.",
@@ -656,8 +676,8 @@ export async function generateLesson(input: {
     const run = await runAssistant({
       feature: `learning-lesson:${input.subjectId}`,
       uid: input.ownerUid,
-      system: `You are the BQ Sqwad Learning teacher for the subject "${subject}". Stay within this subject.`,
-      prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes),
+      system: `You are the BQ Sqwad Learning teacher for the subject "${subject}". Stay within this subject. Your responses must be structured for the level: ${input.difficulty || input.learner.level}.`,
+      prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes, input.difficulty, input.explanationStyle),
     });
     text = run.text;
   } catch {

@@ -393,6 +393,16 @@ export async function generateLearningPath(input: {
   const subject = await subjectById(input.subjectId);
   if (!subject) throw new Error("That subject isn't in the catalogue.");
 
+  // Deduplication / History check: don't suggest the same plan if it matches the goal and subject
+  const existingPaths = await listLearningPaths(input.uid, 5);
+  const match = existingPaths.find(
+    (p) =>
+      p.subjectId === input.subjectId && p.goal.toLowerCase() === input.goal.toLowerCase(),
+  );
+  if (match) {
+    return match;
+  }
+
   const foundations = (await prerequisiteChain(input.subjectId, 2)).map((s) => s.name);
   const { runAssistant } = await import("@/lib/assistant.server");
 
@@ -405,6 +415,7 @@ export async function generateLearningPath(input: {
     `Learner level: ${input.level || subject.difficulty}.`,
     `Learner goal: ${input.goal || `become confident in ${subject.name}`}.`,
     `Build a ${input.weeks}-week plan at ${input.minutesPerDay} minutes per day.`,
+    "Ensure the path has a logical progression from fundamentals to advanced concepts.",
     "Ground every week in real, teachable content — no filler weeks.",
     "Do not claim any official examination-body affiliation or accreditation.",
     "Reply with JSON only, no markdown fence:",

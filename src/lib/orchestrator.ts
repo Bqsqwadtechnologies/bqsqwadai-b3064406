@@ -18,7 +18,10 @@
 import { classifyCallRequest, parseDeviceIntent, type DeviceIntent } from "@/lib/device/intents";
 import { routeRequest, type RequestRoute } from "@/lib/request-routing";
 
-export type Orchestration =
+export type Orchestration = {
+  id: string;
+  timestamp: number;
+} & (
   /** One or more device actions, to be executed in the given order. */
   | { kind: "device"; intents: DeviceIntent[] }
   /** Belongs to another BQ Sqwad AI division. */
@@ -38,7 +41,8 @@ export type Orchestration =
   /** Storyboard/cartoon production intent. */
   | { kind: "cartoon"; text: string }
   /** Normal AI: let the model answer, with its own tools. */
-  | { kind: "model" };
+  | { kind: "model" }
+);
 
 
 /** Conjunctions people actually use when chaining two phone commands. */
@@ -84,42 +88,52 @@ export function orchestrate(
   options: { hasAttachments?: boolean; recentText?: string } = {},
 ): Orchestration {
   const text = input.trim();
-  if (!text) return { kind: "model" };
+  const id = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const timestamp = Date.now();
+
+  const base = { id, timestamp };
+
+  if (!text) return { ...base, kind: "model" };
 
   // A message with files is a vision/file-analysis request: the model needs to
   // see it, so never intercept it here.
-  if (options.hasAttachments) return { kind: "model" };
+  if (options.hasAttachments) return { ...base, kind: "model" };
 
   const intents = parseDeviceSequence(text);
-  if (intents.length > 0) return { kind: "device", intents };
+  if (intents.length > 0) return { ...base, kind: "device", intents };
 
   // Task/Agent Mode detection.
-  if (TASK_SIGNALS.test(text)) return { kind: "task", objective: text };
+  if (TASK_SIGNALS.test(text)) return { ...base, kind: "task", objective: text };
   
   // Research Mode detection.
-  if (RESEARCH_SIGNALS.test(text)) return { kind: "research", question: text };
+  if (RESEARCH_SIGNALS.test(text)) return { ...base, kind: "research", question: text };
 
   // A call is only ever placed from a clear, complete request. Anything
   // borderline asks the user first instead of hijacking the conversation.
   const call = classifyCallRequest(text, { recentText: options.recentText });
-  if (call.kind === "call") return { kind: "device", intents: [call.intent] };
-  if (call.kind === "clarify") return { kind: "clarify", question: call.question };
+  if (call.kind === "call") return { ...base, kind: "device", intents: [call.intent] };
+  if (call.kind === "clarify") return { ...base, kind: "clarify", question: call.question };
 
   const route = routeRequest(text, surface);
   if (route) {
     if (CREATIVE_MODES.includes(route.kind)) {
-      if (route.kind === "studio_video") return { kind: "video", text };
-      if (route.kind === "studio_image") return { kind: "image", text, mode: "generate" };
+      if (route.kind === "studio_video") return { ...base, kind: "video", text };
+      if (route.kind === "studio_image") return { ...base, kind: "image", text, mode: "generate" };
     }
-    return { kind: "route", route };
+    return { ...base, kind: "route", route };
   }
 
   // Creative/Document intents (backup if route detection missed it)
-  if (IMAGE_EDIT_SIGNALS.test(text)) return { kind: "image", text, mode: "edit" };
-  if (IMAGE_GEN_SIGNALS.test(text)) return { kind: "image", text, mode: "generate" };
-  if (CARTOON_SIGNALS.test(text)) return { kind: "cartoon", text };
-  if (VIDEO_SIGNALS.test(text)) return { kind: "video", text };
-  if (DOC_SIGNALS.test(text)) return { kind: "document", text };
+  if (IMAGE_EDIT_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "edit" };
+  if (IMAGE_GEN_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "generate" };
+  if (CARTOON_SIGNALS.test(text)) return { ...base, kind: "cartoon", text };
+  if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
+  if (DOC_SIGNALS.test(text)) return { ...base, kind: "document", text };
 
-  return { kind: "model" };
+  // Explicit route for Subject Intelligence / Learning search
+  if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
+    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
+  }
+
+  return { ...base, kind: "model" };
 }

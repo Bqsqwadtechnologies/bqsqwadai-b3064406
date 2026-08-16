@@ -308,8 +308,10 @@ export function classifyRoutingTier(input: {
   text: string;
   deep?: boolean;
   hasFile?: boolean;
+  history?: string;
 }): RoutingTier {
   const text = (input.text ?? "").trim();
+  const context = (input.history ?? "").toLowerCase();
   const chars = text.length;
 
   // Agent Mode
@@ -333,7 +335,7 @@ export function classifyRoutingTier(input: {
   // Vision/multimodal requires the extreme tier to ensure reliable processing.
   if (input.hasFile === true) return "extreme";
 
-  if (chars > 6_000) return "complex";
+  if (chars > 6_000 || context.includes("complex reasoning")) return "complex";
   if (COMPLEX_SIGNALS.test(text) && chars > 240) return "complex";
   
   return "normal";
