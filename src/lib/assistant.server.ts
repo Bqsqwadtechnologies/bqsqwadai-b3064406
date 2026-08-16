@@ -68,6 +68,7 @@ export async function selectAssistant(input: {
   hasFile?: boolean;
   /** Force a tier when the surface already knows the work is heavy. */
   tier?: RoutingTier;
+  history?: string;
 }): Promise<AssistantSelection> {
   await primeChatModels();
   const text = input.text ?? "";
@@ -77,6 +78,7 @@ export async function selectAssistant(input: {
       text,
       ...(input.deep === undefined ? {} : { deep: input.deep }),
       ...(input.hasFile === undefined ? {} : { hasFile: input.hasFile }),
+      history: input.history,
     });
   return {
     chain: resolveChatProviders({ tier }),
