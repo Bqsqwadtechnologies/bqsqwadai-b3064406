@@ -165,7 +165,7 @@ export const Route = createFileRoute("/api/chat")({
           persona,
           deep,
           idempotencyKey,
-          requestId,
+          requestId: clientRequestId,
           attachments,
         } = (await request.json()) as ChatRequestBody;
         mark("bodyParsed");
@@ -322,7 +322,7 @@ export const Route = createFileRoute("/api/chat")({
           key: turnKey,
           uid,
           feature: "chat",
-          requestId: typeof requestId === "string" && requestId ? requestId : crypto.randomUUID(),
+          requestId: typeof clientRequestId === "string" && clientRequestId ? clientRequestId : crypto.randomUUID(),
         });
         const requestId = claim.requestId;
         let reservationId: string | null = null;
