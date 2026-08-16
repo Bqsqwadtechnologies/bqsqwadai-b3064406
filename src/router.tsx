@@ -27,7 +27,7 @@ export const getRouter = () => {
     defaultPreload: "intent",
     defaultPreloadDelay: 40,
     defaultPreloadStaleTime: 0,
-    Wrap: ({ children }) => <LiveProvider>{children}</LiveProvider>,
+    Wrap: ({ children }) => <>{children}</>,
   });
 
   return router;

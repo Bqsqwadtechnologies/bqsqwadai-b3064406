@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { initAnalytics, primePageView, trackPageView } from "../lib/analytics";
 import { AuthProvider } from "../lib/auth-context";
 import { CreditsProvider } from "../lib/credits-context";
+import { LiveProvider } from "../lib/live/live-context";
 import { Toaster } from "../components/ui/sonner";
 import { InstallAppPrompt } from "../components/InstallAppPrompt";
 import { AndroidShell } from "../components/native/AndroidShell";
@@ -314,26 +315,28 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CreditsProvider>
-          {isMaintenance && !window.location.pathname.startsWith('/admin') ? (
-            <div className="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center p-6 text-center">
-              <div className="size-20 mb-8 p-5 rounded-full bg-amber-500/10 flex items-center justify-center">
-                <svg className="size-10 text-amber-500 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
+          <LiveProvider>
+            {isMaintenance && !window.location.pathname.startsWith('/admin') ? (
+              <div className="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center p-6 text-center">
+                <div className="size-20 mb-8 p-5 rounded-full bg-amber-500/10 flex items-center justify-center">
+                  <svg className="size-10 text-amber-500 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <h1 className="text-3xl font-black uppercase tracking-tighter mb-4">Maintenance in Progress</h1>
+                <p className="text-muted-foreground max-w-md">
+                  We're currently performing scheduled system updates. BQ Sqwad AI will be back online shortly.
+                </p>
               </div>
-              <h1 className="text-3xl font-black uppercase tracking-tighter mb-4">Maintenance in Progress</h1>
-              <p className="text-muted-foreground max-w-md">
-                We're currently performing scheduled system updates. BQ Sqwad AI will be back online shortly.
-              </p>
-            </div>
-          ) : (
-            <>
-              <Outlet />
-              <Toaster />
-              <InstallAppPrompt />
-              <AndroidShell />
-            </>
-          )}
+            ) : (
+              <>
+                <Outlet />
+                <Toaster />
+                <InstallAppPrompt />
+                <AndroidShell />
+              </>
+            )}
+          </LiveProvider>
         </CreditsProvider>
       </AuthProvider>
     </QueryClientProvider>
