@@ -270,6 +270,7 @@ export type LedgerEntry = {
   reversedBy?: string;
   reversedAt?: string;
   metadata?: string;
+  requestId?: string;
   createdAt: string;
 };
 
@@ -514,6 +515,7 @@ export async function spendCredits(input: {
   /** Marks the movement as ordinary feature usage in the ledger. */
   type?: Extract<LedgerType, "spend" | "usage">;
   metadata?: Record<string, unknown>;
+  requestId?: string;
 }): Promise<CreditBalance> {
   // Fractional charges are supported: usage-metered AI requests can cost
   // 0.004 credits just as easily as 2.35.
@@ -588,6 +590,7 @@ export async function spendCredits(input: {
     balanceAfter: after.total,
     note: input.note,
     reason: input.reason,
+    requestId: input.requestId,
     ...(input.metadata ? { metadata: JSON.stringify(input.metadata).slice(0, 2000) } : {}),
   });
   return after;
