@@ -16,7 +16,7 @@ const DESCRIPTION =
 const PATH = "/ai-assistant";
 
 /** Only questions the current implementation genuinely answers. */
-const faqs = [
+export const faqs = [
   {
     q: "What is an AI assistant?",
     a: "An AI assistant is software you talk to in ordinary language. Instead of clicking through menus, you describe what you need — a question answered, a message drafted, a plan organised, a video created — and the assistant works it out and responds.",

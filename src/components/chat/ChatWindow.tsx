@@ -1066,14 +1066,14 @@ export function ChatWindow() {
         <ConversationScrollButton />
       </Conversation>
 
-      {/* Dominant composer + the only two sections allowed beneath it */}
-      <div className="border-t border-border/60 px-3 pb-3 pt-3">
+      {/* Dominant composer */}
+      <div className="border-t border-border/60 px-3 pt-3">
         {files.length > 0 && (
-          <div className="mx-auto mb-2 flex w-full max-w-none flex-wrap gap-2">
+          <div className="mx-auto mb-2 flex w-full max-w-none flex-wrap gap-2 px-1">
             {files.map((file, index) => (
               <span
                 key={`${file.name}-${index}`}
-                className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs"
+                className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs text-white"
               >
                 <Paperclip className="size-3 shrink-0" />
                 <span className="truncate">{file.name}</span>
@@ -1081,7 +1081,7 @@ export function ChatWindow() {
                   type="button"
                   aria-label={`Remove ${file.name}`}
                   onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
-                  className="shrink-0 text-muted-foreground hover:text-destructive"
+                  className="shrink-0 text-silver hover:text-destructive"
                 >
                   <X className="size-3" />
                 </button>
@@ -1103,12 +1103,11 @@ export function ChatWindow() {
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message BQ Sqwad AI — ask anything, attach files, or talk to it live…"
-              className="max-h-56 min-h-[52px] text-base sm:min-h-[60px] sm:text-lg"
+              placeholder="Message BQ Sqwad AI..."
+              className="max-h-56 min-h-[60px] text-lg sm:min-h-[72px] sm:text-xl"
             />
             <PromptInputFooter className="justify-between gap-1 py-1">
               <PromptInputTools>
-                {/* Inside the box, bottom-left: file upload */}
                 <Button
                   type="button"
                   variant="ghost"
@@ -1116,130 +1115,24 @@ export function ChatWindow() {
                   aria-label="Upload photos, PDFs or other files"
                   title="Upload photos, PDFs or files"
                   onClick={() => fileInputRef.current?.click()}
+                  className="text-silver hover:text-white"
                 >
                   <Paperclip className="size-4" />
                 </Button>
-                {dictation.state === "idle" || dictation.state === "recorded" ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={
-                      dictation.state === "recorded" ? "Record again" : "Dictate your message"
-                    }
-                    title={
-                      dictation.state === "recorded"
-                        ? "Record again"
-                        : "Record a message, then convert it to text"
-                    }
-                    onClick={() => {
-                      dictation.discard();
-                      void dictation.start();
-                    }}
-                  >
-                    <Mic className="size-4" />
-                  </Button>
-                ) : dictation.state === "recording" ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Stop dictation"
-                    title="Stop recording"
-                    onClick={dictation.stop}
-                    className="text-neon"
-                  >
-                    <MicOff className="size-4" />
-                  </Button>
-                ) : (
-                  <Button type="button" variant="ghost" size="sm" disabled className="text-neon">
-                    {dictation.state === "transcribing" ? (
-                      <Mic className="size-4 animate-pulse" />
-                    ) : (
-                      <MicOff className="size-4" />
-                    )}
-                  </Button>
+                {dictation.state === "recording" && (
+                   <DictationBar
+                    state={dictation.state}
+                    level={dictation.level}
+                    seconds={dictation.seconds}
+                    language={dictation.language}
+                    onLanguageChange={dictation.setLanguage}
+                    onStop={dictation.stop}
+                    onTranscribe={dictation.transcribe}
+                    onDiscard={dictation.discard}
+                  />
                 )}
-                <DictationBar
-                  state={dictation.state}
-                  level={dictation.level}
-                  seconds={dictation.seconds}
-                  language={dictation.language}
-                  onLanguageChange={dictation.setLanguage}
-                  onStop={dictation.stop}
-                  onTranscribe={dictation.transcribe}
-                  onDiscard={dictation.discard}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Voice-to-text and text-to-voice translator"
-                  title="Voice ↔ text translator"
-                  onClick={() => void navigate({ to: "/translator" })}
-                >
-                  <Languages className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Open the AI Live Camera"
-                  title="AI Live Camera"
-                  onClick={() => void navigate({ to: "/camera" })}
-                >
-                  <Camera className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Open Animation Studio"
-                  title="Animation Studio"
-                  onClick={() => void navigate({ to: "/animation" })}
-                >
-                  <Clapperboard className="size-4" />
-                </Button>
               </PromptInputTools>
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className={cn(
-                      "size-8 rounded-full transition-all duration-200",
-                      isMuted ? "text-destructive bg-destructive/10" : "text-muted-foreground hover:bg-muted"
-                    )}
-                    onClick={toggleMute}
-                    title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
-                  >
-                    {isMuted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className={cn(
-                      "size-8 rounded-full transition-all duration-200",
-                      isCameraOn ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-muted"
-                    )}
-                    onClick={toggleCamera}
-                    title={isCameraOn ? "Turn Camera Off" : "Turn Camera On"}
-                  >
-                    {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-8 rounded-full text-muted-foreground hover:bg-muted"
-                    onClick={() => startLive()}
-                    title="Start Live Interaction"
-                  >
-                    <Wifi className="size-4" />
-                  </Button>
-                </div>
                 <div className="flex items-center gap-1 border-l border-border/40 pl-1">
                   {status === "error" && (
                     <Button
@@ -1248,6 +1141,7 @@ export function ChatWindow() {
                       size="icon-sm"
                       title="Retry"
                       onClick={() => void reload()}
+                      className="text-silver hover:text-white"
                     >
                       <RefreshCcw className="size-4" />
                     </Button>
@@ -1263,36 +1157,99 @@ export function ChatWindow() {
           </PromptInput>
         </div>
 
-        <div className="mx-auto mt-2 w-full max-w-none">
-          <button
+        {/* ACTIVE AI CONTROLS - Positioned directly underneath the message box */}
+        <div className="mx-auto mt-3 flex w-full max-w-none flex-wrap items-center gap-2 px-1 pb-3">
+          <Button
             type="button"
-            onClick={() => setExploreOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            aria-expanded={exploreOpen}
+            variant={isCameraOn ? "neon" : "ghost"}
+            size="sm"
+            className={cn(
+              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200",
+              isCameraOn ? "bg-neon/10 text-white" : "text-silver hover:bg-white/5 hover:text-white"
+            )}
+            onClick={toggleCamera}
           >
-            <Sparkle className="size-3.5" />
-            {exploreOpen ? "Hide AI features" : "More / Explore AI"}
-          </button>
+            {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
+            Camera
+          </Button>
+
+          <Button
+            type="button"
+            variant={dictation.state === "recording" ? "neon" : "ghost"}
+            size="sm"
+            className={cn(
+              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200",
+              dictation.state === "recording" ? "bg-neon/10 text-white border-neon" : "text-silver hover:bg-white/5 hover:text-white"
+            )}
+            onClick={() => {
+              if (dictation.state === "recording") dictation.stop();
+              else {
+                dictation.discard();
+                void dictation.start();
+              }
+            }}
+          >
+            {dictation.state === "recording" ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+            {dictation.state === "recording" ? "Stop Voice" : "Voice"}
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-9 rounded-full px-4 gap-2 text-sm text-silver hover:bg-white/5 hover:text-white"
+            onClick={() => startLive()}
+          >
+            <Wifi className="size-4" />
+            Live Camera
+          </Button>
+
+          <Button
+            type="button"
+            variant={readAloud ? "neon" : "ghost"}
+            size="sm"
+            className={cn(
+              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200",
+              readAloud ? "bg-neon/10 text-white" : "text-silver hover:bg-white/5 hover:text-white"
+            )}
+            onClick={toggleReadAloud}
+          >
+            {readAloud ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+            AI Voice
+          </Button>
+
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setExploreOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 text-xs text-silver transition-colors hover:text-white hover:border-white/20"
+              aria-expanded={exploreOpen}
+            >
+              <Sparkle className="size-3.5" />
+              {exploreOpen ? "Hide AI features" : "Explore"}
+            </button>
+          </div>
+
           {exploreOpen && (
-            <div className="mt-2 max-h-[38vh] overflow-y-auto rounded-2xl border border-border/60 bg-card/40 p-3">
+            <div className="w-full mt-2 max-h-[38vh] overflow-y-auto rounded-2xl border border-border/60 bg-card/40 p-3 scrollbar-thin scrollbar-thumb-white/10">
               <ModuleTiles />
             </div>
           )}
         </div>
+      </div>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept="image/*,application/pdf,.doc,.docx,.txt,.csv,.md,audio/*,video/*"
-          className="hidden"
-          onChange={(e) => {
-            addFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/*,application/pdf,.doc,.docx,.txt,.csv,.md,audio/*,video/*"
+        className="hidden"
+        onChange={(e) => {
+          addFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
       </div>
     </div>
-      </div>
   );
 }
