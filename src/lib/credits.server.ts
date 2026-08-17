@@ -1524,9 +1524,9 @@ export async function settleChatReservation(
       finalCost = roundCredits(
         creditsForUsage(
           {
-            inputTokens: usage.inputTokens,
-            outputTokens: usage.outputTokens,
-            cachedInputTokens: usage.cachedInputTokens,
+            inputTokens: usage.inputTokens ?? 0,
+            outputTokens: usage.outputTokens ?? 0,
+            cachedInputTokens: usage.cachedInputTokens ?? 0,
           },
           config.metering,
           modelId,

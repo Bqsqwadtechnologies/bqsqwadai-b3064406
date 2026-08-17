@@ -153,7 +153,7 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     try {
       const result = await generateText({
         model: candidate.model as LanguageModel,
-        maxRetries: 1,
+        maxRetries: 2,
         ...(options.system ? { system: options.system } : {}),
         ...(prompt === undefined ? {} : { prompt }),
         ...(options.messages ? { messages: options.messages as never } : {}),

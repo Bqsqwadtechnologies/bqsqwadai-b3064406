@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage, generateText } from "ai";
+import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage, generateText, type LanguageModel } from "ai";
 import { z } from "zod";
 import {
   BQ_SYSTEM_PROMPT,
@@ -330,13 +330,13 @@ export const Route = createFileRoute("/api/chat")({
         let chatCost = estimate.credits;
         
         // Intent-based overrides
-        const isAgent = routingTier === "agent";
         const isResearch = routingTier === "research";
         const isVision = selection.tier === "extreme" && (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0));
         
-        // Deep Research requires a dedicated tool chain or just a stronger model for now.
-        if (isResearch) {
+        // Deep Research/Terra/Sol logic
+        if (isResearch || selection.tier === "complex" || selection.tier === "extreme") {
           MODEL_ID = selection.chain[0]?.modelId ?? MODEL_ID;
+          resolved = selection.chain[0] ?? resolved;
         }
         
         try {
