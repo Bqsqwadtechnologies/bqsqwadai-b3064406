@@ -478,30 +478,33 @@ export function ChatWindow() {
         </Sheet>
 
         <div className="relative flex flex-1 flex-col overflow-hidden">
-          <Conversation className="flex-1 px-4 py-6 md:px-6">
-            {messages.length === 0 ? (
-              <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
-                <ModuleTiles />
-                <div className="mt-8 grid gap-2 sm:grid-cols-2">
-                  {SUGGESTIONS.map(s => (
-                    <button key={s} onClick={() => submit(s)} className="rounded-xl border border-border/40 bg-card/40 p-4 text-left font-medium hover:border-neon/50 hover:bg-neon/5 transition-colors">
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </ConversationEmptyState>
-            ) : (
-              messages.map((m, i) => (
-                <Message key={m.id} from={m.role}>
-                  <MessageContent attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}>
-                    {m.parts?.filter(p => p.type === "text").map((p, j) => (
-                      <MessageResponse key={j} isAnimating={status === "streaming" && i === messages.length - 1}>{(p as any).text}</MessageResponse>
+          <Conversation className="flex-1">
+            <ConversationContent className="mx-auto w-full max-w-none px-4 py-6 md:px-6">
+              {messages.length === 0 ? (
+                <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
+                  <ModuleTiles />
+                  <div className="mt-8 grid gap-2 sm:grid-cols-2">
+                    {SUGGESTIONS.map(s => (
+                      <button key={s} onClick={() => submit(s)} className="rounded-xl border border-border/40 bg-card/40 p-4 text-left font-medium hover:border-neon/50 hover:bg-neon/5 transition-colors">
+                        {s}
+                      </button>
                     ))}
-                  </MessageContent>
-                  <MessageToolbar onCopy={() => copyMessage(m)} onCopyConversation={i === messages.length - 1 ? copyConversation : undefined} />
-                </Message>
-              ))
-            )}
+                  </div>
+                </ConversationEmptyState>
+              ) : (
+                messages.map((m, i) => (
+                  <Message key={m.id} from={m.role}>
+                    <MessageContent attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}>
+                      {m.parts?.filter(p => p.type === "text").map((p, j) => (
+                        <MessageResponse key={j} isAnimating={status === "streaming" && i === messages.length - 1}>{(p as any).text}</MessageResponse>
+                      ))}
+                    </MessageContent>
+                    <MessageToolbar onCopy={() => copyMessage(m)} onCopyConversation={i === messages.length - 1 ? copyConversation : undefined} />
+                  </Message>
+                ))
+              )}
+            </ConversationContent>
+            <ConversationScrollButton />
           </Conversation>
 
           <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent pb-8 pt-12 px-4 md:px-6">
