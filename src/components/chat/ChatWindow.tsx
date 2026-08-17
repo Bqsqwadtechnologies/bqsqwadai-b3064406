@@ -245,7 +245,7 @@ export function ChatWindow() {
     },
   });
 
-  const { messages, sendMessage, setMessages, status, stop } = chat;
+  const { messages, sendMessage, setMessages, status, stop, isMuted, toggleMute, isCameraOn, toggleCamera } = chat;
   
 
   // Account Isolation: Clear state and messages if the UID changes
