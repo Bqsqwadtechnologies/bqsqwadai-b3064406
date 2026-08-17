@@ -171,62 +171,7 @@ export function ChatWindow() {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState(() => newChatId());
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
-  const [aiAge, setAiAge] = useState("");
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
-  const [historyLoading, setHistoryLoading] = useState(true);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [workspacesOpen, setWorkspacesOpen] = useState(false);
-  const [exploreOpen, setExploreOpen] = useState(false);
-  const [liveOpen, setLiveOpen] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
-  const [dragging, setDragging] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const savedRef = useRef<string>("");
-  const lastRequestIdRef = useRef<string | null>(null);
-  const activeChatIdRef = useRef<string>(chatId);
-
-  useEffect(() => {
-    activeChatIdRef.current = chatId;
-  }, [chatId]);
-
-  // Account Isolation: Clear state and messages if the UID changes
-  useEffect(() => {
-    if (profile?.uid) {
-      // Clear any previous user's chat ID and messages to prevent isolation errors
-      const freshId = newChatId();
-      setChatId(freshId);
-      activeChatIdRef.current = freshId;
-      setInitialMessages([]);
-      setMessages([]);
-      savedRef.current = "";
-      
-      void refreshChats();
-    }
-  }, [profile?.uid, setMessages]);
-
-  useEffect(() => {
-    setAiAge(
-      formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)),
-    );
-  }, [profile?.createdAt]);
-
-  const refreshChats = useCallback(async () => {
-    if (!profile?.uid) return;
-    try {
-      const token = await idToken();
-      const { chats: list } = await listMyChats({ data: { idToken: token } });
-      setChats(list as ChatSummary[]);
-    } catch {
-      /* history is optional; chatting still works */
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, [profile?.uid]);
-
+  
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -280,6 +225,61 @@ export function ChatWindow() {
   });
 
   const { messages, sendMessage, setMessages, status, stop } = chat;
+  const [aiAge, setAiAge] = useState("");
+  const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [workspacesOpen, setWorkspacesOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const savedRef = useRef<string>("");
+  const lastRequestIdRef = useRef<string | null>(null);
+  const activeChatIdRef = useRef<string>(chatId);
+
+  useEffect(() => {
+    activeChatIdRef.current = chatId;
+  }, [chatId]);
+
+  // Account Isolation: Clear state and messages if the UID changes
+  useEffect(() => {
+    if (profile?.uid) {
+      // Clear any previous user's chat ID and messages to prevent isolation errors
+      const freshId = newChatId();
+      setChatId(freshId);
+      activeChatIdRef.current = freshId;
+      setInitialMessages([]);
+      savedRef.current = "";
+      
+      void refreshChats();
+    }
+  }, [profile?.uid]);
+
+  useEffect(() => {
+    setAiAge(
+      formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)),
+    );
+  }, [profile?.createdAt]);
+
+  const refreshChats = useCallback(async () => {
+    if (!profile?.uid) return;
+    try {
+      const token = await idToken();
+      const { chats: list } = await listMyChats({ data: { idToken: token } });
+      setChats(list as ChatSummary[]);
+    } catch {
+      /* history is optional; chatting still works */
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [profile?.uid]);
+
   const reload = () => {
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     if (lastUser) {
