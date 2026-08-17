@@ -11,13 +11,6 @@ import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getPricing, newId, spendCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 import {
-  planSegments,
-  pollVeoClip,
-  startVeoClip,
-  veoPreflight,
-  type VeoSegmentSpec,
-} from "@/lib/veo.server";
-import {
   buildDocx,
   buildPdf,
   markdownToBlocks,
@@ -441,7 +434,7 @@ export async function pollVideoOperation(name: string): Promise<VideoOperationRe
     const result = await pollKlingClip(name);
     return result.status === "pending" ? { status: "pending" } : result;
   }
-  return pollVeoClip(name);
+  return { status: "failed", message: "Veo engine is retired." };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1049,39 +1042,9 @@ export async function startVeoJob(input: {
     : new Error("Video generation is unavailable right now. Please try again shortly.");
 }
 
-/** Veo-specific kickoff (kept intact — the original behaviour). */
-async function startVeoSegments(input: {
-  prompt: string;
-  resolution: "720p" | "1080p";
-  seconds: number;
-  reference?: StudioAttachment;
-  references?: StudioAttachment[];
-  uid?: string | null;
-}): Promise<VideoSegment[]> {
-  const { models } = await veoPreflight();
-  // Each attached image becomes its own scene; shots are spread across them so
-  // image 1 drives scene 1, image 2 scene 2 and so on.
-  const scenes = (input.references ?? (input.reference ? [input.reference] : [])).filter((a) =>
-    a.mimeType.startsWith("image/"),
-  );
-  const plan: VeoSegmentSpec[] = planSegments(input.prompt, input.seconds, {
-    sceneCount: Math.max(1, scenes.length),
-  });
-  const segments: VideoSegment[] = [];
-  for (const shot of plan) {
-    const scene = scenes[shot.sceneIndex] ?? scenes[0];
-    const { operation, model } = await startVeoClip({
-      prompt: shot.prompt,
-      resolution: input.resolution,
-      seconds: shot.seconds,
-      // Anchor each shot to the image that owns its scene (if any).
-      reference: scene,
-      models,
-      uid: input.uid,
-    });
-    segments.push({ operation, model, seconds: shot.seconds, provider: "veo" });
-  }
-  return segments;
+/** Veo-specific kickoff (RETIRED). */
+async function startVeoSegments(_input: any): Promise<VideoSegment[]> {
+  throw new Error("Veo engine is retired.");
 }
 
 export function veoResolution(quality: QualityLevel): "720p" | "1080p" {
