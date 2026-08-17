@@ -530,10 +530,10 @@ export const Route = createFileRoute("/api/chat")({
         const searchTools = {
           webSearch: tool({
             description: "Search the web for current events, news, prices, or live data using OpenAI's built-in web search.",
-            parameters: z.object({
+            inputSchema: z.object({
               query: z.string().describe("The search query.")
             }),
-            execute: async ({ query }) => {
+            execute: async ({ query }: { query: string }) => {
               const { searchWeb } = await import("@/lib/search.server");
               try {
                 return await searchWeb(query);
@@ -541,7 +541,7 @@ export const Route = createFileRoute("/api/chat")({
                 return { error: String(error), results: [] };
               }
             }
-          }) as any,
+          }),
           /**
            * Device actions never run on the server — the server has no torch, no
            * dialler and no GPS. The tool validates the intent and hands it to the
