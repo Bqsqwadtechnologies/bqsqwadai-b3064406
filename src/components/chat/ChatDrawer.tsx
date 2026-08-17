@@ -91,7 +91,7 @@ export function ChatDrawer({
         <div className="space-y-6 pb-6">
           {pinned.length > 0 && (
             <div className="space-y-1">
-              <h3 className="px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-2">
+              <h3 className="px-3 text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-2">
                 <Pin className="size-3" /> Pinned
               </h3>
               {pinned.map(chat => (
@@ -110,13 +110,13 @@ export function ChatDrawer({
           )}
 
           <div className="space-y-1">
-            <h3 className="px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-2">
+            <h3 className="px-3 text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-2">
               <Clock className="size-3" /> Recent
             </h3>
             {loading ? (
               <div className="px-3 py-2 text-sm text-muted-foreground animate-pulse">Loading history...</div>
             ) : recent.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-muted-foreground">No conversations found.</div>
+              <div className="px-3 py-2 text-base text-muted-foreground">No conversations found.</div>
             ) : (
               recent.map(chat => (
                 <ChatItem 
