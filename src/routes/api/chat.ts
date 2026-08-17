@@ -277,13 +277,25 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Please sign in to chat.", { status: 401 });
         }
         try {
-          const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
+          const { requireUid, ensureChatProfile, readChat } = await import("@/lib/chat.server");
           uid = await requireUid(idToken);
           // Ensure a Firestore profile and the one-time welcome grant exist before
           // any credit reservation. Custom-token sign-ins or edge cases can land
           // here without a profile; this is a fast no-op once the account exists.
           await ensureChatProfile(idToken);
-        } catch {
+
+          // Security Audit: If a chatId is provided, verify ownership immediately
+          if (chatId && typeof chatId === "string") {
+            const chatRecord = await readChat(uid, chatId);
+            if (!chatRecord) {
+              return new Response("You do not have permission to access this conversation.", { status: 403 });
+            }
+          }
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (msg.includes("permission") || msg.includes("Unauthorized")) {
+            return new Response("You do not have permission to access this resource.", { status: 403 });
+          }
           return new Response("Your session expired. Please sign in again.", { status: 401 });
         }
         mark("authed");
