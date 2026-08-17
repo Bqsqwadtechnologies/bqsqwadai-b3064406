@@ -146,6 +146,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     await fbSignOut(auth);
     setProfile(null);
+    // Security: Clear all local storage and session data to prevent cross-account leakage
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+      // Force a full page reload to reset all in-memory React state and caches
+      window.location.href = "/";
+    } catch (e) {
+      console.error("Storage clear failed", e);
+      window.location.href = "/";
+    }
   }, []);
 
   const value = useMemo<AuthState>(
