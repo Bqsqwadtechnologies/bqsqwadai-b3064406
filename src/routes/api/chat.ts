@@ -793,7 +793,13 @@ export const Route = createFileRoute("/api/chat")({
         let result: any;
         
         // Authoritative context construction
-        const modelMessages = await convertToModelMessages(history);
+        const modelMessages = await convertToModelMessages(trimHistory(history));
+        
+        // Critical context validation: ensure history isn't just one orphan message if turns exist
+        if (history.length > 1 && modelMessages.length <= 1) {
+           console.warn(`[chat-history] significant context loss during conversion: original=${history.length} model=${modelMessages.length}`);
+        }
+
         mark("promptReady");
         const startAttempt = (candidate: (typeof providerChain)[number]) => {
           resolved = candidate;
