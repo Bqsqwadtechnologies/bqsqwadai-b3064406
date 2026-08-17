@@ -528,6 +528,20 @@ export const Route = createFileRoute("/api/chat")({
           remembered;
 
         const searchTools = {
+          webSearch: tool({
+            description: "Search the web for current events, news, prices, or live data using OpenAI's built-in web search.",
+            inputSchema: z.object({
+              query: z.string().describe("The search query.")
+            }),
+            execute: async ({ query }: { query: string }) => {
+              const { searchWeb } = await import("@/lib/search.server");
+              try {
+                return await searchWeb(query);
+              } catch (error) {
+                return { error: String(error), results: [] };
+              }
+            }
+          }),
           /**
            * Device actions never run on the server — the server has no torch, no
            * dialler and no GPS. The tool validates the intent and hands it to the
@@ -707,28 +721,6 @@ export const Route = createFileRoute("/api/chat")({
               }
             },
           }),
-          webSearch: tool({
-            description:
-              "Search the live web and return ranked results with titles, URLs and snippets.",
-            inputSchema: z.object({
-              query: z.string().min(2).describe("The search query"),
-            }),
-            execute: async ({ query }: { query: string }) => {
-              const { searchWeb } = await import("@/lib/search.server");
-              try {
-                const { results, provider, limited } = await searchWeb(query, 5);
-                return { query, results, provider, limited };
-              } catch (error) {
-                return {
-                  query,
-                  results: [],
-                  provider: "unavailable",
-                  limited: true,
-                  error: error instanceof Error ? error.message : "Search failed",
-                };
-              }
-            },
-          }),
         };
 
         let result: any;
@@ -862,6 +854,10 @@ export const Route = createFileRoute("/api/chat")({
                 webSearch: searchEnabled,
               });
               if (reservationId) {
+                const { settleChatReservation } = await import("@/lib/credits.server");
+                // The chatCost calculated at the start is our authoritative tier-based cost.
+                // For chat streaming, we use the reserved tier cost rather than raw token math
+                // to maintain consistent pricing tiers.
                 await settleChatReservation(reservationId, chatCost, {
                   inputTokens: usage?.inputTokens ?? 0,
                   outputTokens: usage?.outputTokens ?? 0,

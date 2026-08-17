@@ -17,6 +17,7 @@ import {
   Paperclip,
   Pencil,
   Pin,
+  RefreshCcw,
   Search,
   Sparkle,
   Trash2,
@@ -227,35 +228,33 @@ export function ChatWindow() {
     [aiAge, chatId, profile?.fullName],
   );
 
-  const { messages, sendMessage, setMessages, status, stop, error } = useChat({
+  const chat = useChat({
     id: chatId,
     messages: initialMessages,
     transport,
     onError: (error) => {
       const message = error.message || "";
-      // Only a confirmed billing/allowance response opens the upgrade prompt.
-      // Provider, quota and network failures keep their own retry message.
       if (/\b(credit|credits|usage limit|allowance)\b/i.test(message)) {
         openUpgrade(message);
         return;
       }
       toast.error(
-        message ||
-          "BQ Sqwad AI could not complete that request. Please try again.",
+        message || "BQ Sqwad AI could not complete that request. Please try again.",
         {
           action: {
             label: "Retry",
             onClick: () => {
-              if (messages.length > 0) {
-                const lastUser = [...messages].reverse().find((m) => m.role === "user");
+              if (chat.messages.length > 0) {
+                // Manually reload by sending the last user message again
+                const lastUser = [...chat.messages].reverse().find((m) => m.role === "user");
                 if (lastUser) {
                   const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
-                  if (textPart) void submit(textPart.text);
+                  if (textPart) void chat.sendMessage({ text: textPart.text });
                 }
               }
             },
           },
-        }
+        },
       );
     },
     onFinish: () => {
@@ -263,6 +262,15 @@ export function ChatWindow() {
       void refreshChats();
     },
   });
+
+  const { messages, sendMessage, setMessages, status, stop } = chat;
+  const reload = () => {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (lastUser) {
+      const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
+      if (textPart) void sendMessage({ text: textPart.text });
+    }
+  };
 
   const isBusy = status === "submitted" || status === "streaming";
   // Voice reads the answer out loud while it streams in (opt-in, remembered).
@@ -1159,11 +1167,24 @@ export function ChatWindow() {
                 >
                   <Mic className="size-4" />
                 </Button>
-                <PromptInputSubmit
-                  status={status}
-                  onClick={isBusy ? () => void stop() : undefined}
-                  disabled={!input.trim() && files.length === 0 && !isBusy}
-                />
+                <div className="flex items-center gap-1">
+                  {status === "error" && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Retry"
+                      onClick={() => void reload()}
+                    >
+                      <RefreshCcw className="size-4" />
+                    </Button>
+                  )}
+                  <PromptInputSubmit
+                    status={status}
+                    onClick={isBusy ? () => void stop() : undefined}
+                    disabled={!input.trim() && files.length === 0 && !isBusy}
+                  />
+                </div>
         </div>
 
         {/* Credits and free-usage tracking stay silent here by design —
