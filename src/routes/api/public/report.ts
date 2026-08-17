@@ -47,7 +47,6 @@ export const Route = createFileRoute("/api/public/report")({
             severity: "warning",
             subject: `User ${userId} reported message ${messageId}`,
             detail: `Reason: ${reason}`,
-            recommendation: "Review the reported message in the admin console.",
             ip: request.headers.get("x-forwarded-for")?.split(",")[0] || null,
           });
 

@@ -16,7 +16,7 @@ const DESCRIPTION =
 const PATH = "/ai-video-generator";
 const URL = `${SITE_URL}${PATH}`;
 
-const faqs = [
+export const faqs = [
   {
     q: "How does AI video creation from text work?",
     a: "You write a prompt or paste the exact script you want spoken. The BQ AI Agent turns it into a video plan, then renders a short video with an AI presenter or a generated scene. Long briefs are condensed into the instructions the renderer needs, and your full prompt is kept with the job.",

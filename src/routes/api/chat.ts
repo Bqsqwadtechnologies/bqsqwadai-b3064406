@@ -288,8 +288,8 @@ export const Route = createFileRoute("/api/chat")({
           .join(" ")
           .trim();
         // Server-Side Source of Truth: Fetch authoritative history.
-        const { readChat, writeChat, requireUid, ensureChatProfile } = await import("@/lib/chat.server");
-        const chatRecord = chatId ? await readChat(uid, chatId) : null;
+        const { readChat } = await import("@/lib/chat.server");
+        const chatRecord = (chatId && typeof chatId === 'string') ? await readChat(uid, chatId) : null;
         
         // Use server history if available, otherwise fallback to client messages (for new chats)
         // but strictly verify they belong to the session.
