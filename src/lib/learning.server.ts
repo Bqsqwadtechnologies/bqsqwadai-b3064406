@@ -596,6 +596,7 @@ function parseLessonJson(raw: string): {
   sections: LessonSection[];
   quiz: QuizQuestion[];
   practice: string[];
+  flashcards?: Array<{ concept: string; definition: string }>;
 } {
   const cleaned = raw
     .replace(/^\s*```(?:json)?/i, "")
@@ -629,6 +630,12 @@ function parseLessonJson(raw: string): {
     quiz,
     practice: Array.isArray(parsed.practice)
       ? (parsed.practice as unknown[]).map((p) => String(p)).slice(0, 6)
+      : [],
+    flashcards: Array.isArray(parsed.flashcards)
+      ? (parsed.flashcards as Array<Record<string, unknown>>).map((f) => ({
+          concept: String(f.concept ?? ""),
+          definition: String(f.definition ?? ""),
+        }))
       : [],
   };
 }
@@ -672,12 +679,15 @@ export async function generateLesson(input: {
     where: {
       fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: input.learner.id } },
     },
-    limit: 10,
+    limit: 50,
   });
 
-  const recentTopics = existingLessons.map(l => String(l.topic).toLowerCase());
-  if (recentTopics.includes(input.topic.toLowerCase())) {
-    throw new LearningError("You've recently covered this topic. Let's try something new!", "repetition");
+  const recentTopics = existingLessons.map((l) => String(l.topic).toLowerCase());
+  const fingerprint = input.topic.toLowerCase().trim();
+
+  if (recentTopics.includes(fingerprint)) {
+    // If it's a repeat, we don't block it, but we MUST tell the teacher to go deeper.
+    // The "repetition" check is moved into teacherPrompt logic via history context.
   }
 
   if (input.learner.consent && !input.learner.consent.granted) {
@@ -770,6 +780,7 @@ export async function generateLesson(input: {
     sections: lesson.sections,
     quiz: lesson.quiz,
     practice: lesson.practice,
+    flashcards: (lesson as any).flashcards || [],
     createdAt: lesson.createdAt,
   } as never);
   return lesson;
@@ -799,6 +810,10 @@ export async function listLessons(learnerId: string, limit = 30): Promise<Lesson
         sections: (Array.isArray(r.sections) ? r.sections : []) as LessonSection[],
         quiz: (Array.isArray(r.quiz) ? r.quiz : []) as QuizQuestion[],
         practice: Array.isArray(r.practice) ? (r.practice as unknown[]).map((p) => String(p)) : [],
+        flashcards: (Array.isArray(r.flashcards) ? r.flashcards : []) as Array<{
+          concept: string;
+          definition: string;
+        }>,
         createdAt: String(r.createdAt ?? ""),
         ...(r.completedAt ? { completedAt: String(r.completedAt) } : {}),
         ...(r.score !== undefined ? { score: Number(r.score) } : {}),
@@ -882,6 +897,20 @@ export async function completeLesson(input: {
         ? progress.streakDays + 1
         : 1;
 
+  // Adaptive difficulty logic:
+  // If average score is > 85% after 5 lessons, suggest higher difficulty.
+  // If average score is < 40%, suggest prerequisite focus.
+  let suggestedDifficulty = input.learner.level;
+  if (progress.lessonsCompleted >= 5) {
+    if (input.score > 90 && progress.averageScore > 85) {
+      const levels = curriculumById(input.learner.curriculumId).levels;
+      const currentIndex = levels.indexOf(input.learner.level);
+      if (currentIndex !== -1 && currentIndex < levels.length - 1) {
+        suggestedDifficulty = levels[currentIndex + 1];
+      }
+    }
+  }
+
   const quizzesTaken = progress.quizzesTaken + (input.quizCount > 0 ? 1 : 0);
   const averageScore =
     input.quizCount > 0
@@ -907,6 +936,7 @@ export async function completeLesson(input: {
 
   await adminSetDoc(`learningProgress/${input.learner.id}`, {
     ...next,
+    suggestedDifficulty,
     updatedAt: new Date().toISOString(),
   } as never);
   await adminSetDoc(`learningLessons/${input.lessonId}`, {

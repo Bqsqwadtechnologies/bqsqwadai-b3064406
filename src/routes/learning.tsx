@@ -512,6 +512,7 @@ function LearnerPanel({
   const [subjectId, setSubjectId] = useState("maths");
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState<5 | 10 | 20>(10);
+  const [mode, setMode] = useState<string>("teach");
   const [useAdvancedModel, setUseAdvancedModel] = useState(false);
   const advancedModelsUnlocked = useMemo(() => {
     const tier = (home?.premiumTiers ?? []).find((t) => t.id === home?.premiumTierId);
@@ -523,6 +524,7 @@ function LearnerPanel({
   const [history, setHistory] = useState<LessonsData | null>(null);
   const [lastResult, setLastResult] = useState<{ score: number; total: number } | null>(null);
   const completedRef = useRef(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
 
   const loadHistory = async () => {
     try {
@@ -563,6 +565,7 @@ function LearnerPanel({
           subjectId,
           topic: topic.trim(),
           minutes,
+          mode,
           useAdvancedModel: advancedModelsUnlocked ? useAdvancedModel : undefined,
         },
       });
@@ -689,6 +692,17 @@ function LearnerPanel({
               </option>
             ))}
           </select>
+          <select
+            aria-label="Teaching mode"
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+            className="rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm"
+          >
+            <option value="teach">Teach me</option>
+            <option value="quiz">Quick Quiz</option>
+            <option value="exam">Exam Mode</option>
+            <option value="flashcards">Flashcards</option>
+          </select>
         </div>
         <Input
           value={topic}
@@ -718,9 +732,16 @@ function LearnerPanel({
 
       {lesson && (
         <article className="panel space-y-4 p-6">
-          <header>
-            <h3 className="font-display text-lg font-bold">{lesson.topic}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{lesson.intro}</p>
+          <header className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="font-display text-lg font-bold">{lesson.topic}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{lesson.intro}</p>
+            </div>
+            {((lesson as any).flashcards?.length ?? 0) > 0 && (
+              <Button size="sm" variant="outline" onClick={() => setFlashcardsOpen(true)}>
+                <BookOpen className="mr-2 size-4" /> Flashcards
+              </Button>
+            )}
           </header>
           {lesson.sections.map((s) => (
             <section key={s.heading}>
@@ -790,6 +811,32 @@ function LearnerPanel({
             </Button>
           )}
         </article>
+      )}
+
+      {flashcardsOpen && lesson && (lesson as any).flashcards && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="panel max-w-lg w-full p-8 relative">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="absolute top-4 right-4"
+              onClick={() => setFlashcardsOpen(false)}
+            >
+              Close
+            </Button>
+            <h3 className="text-xl font-bold mb-6">Flashcards: {lesson.topic}</h3>
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+              {(lesson as any).flashcards.map((f: any, i: number) => (
+                <div key={i} className="p-4 rounded-xl border border-border/60 bg-white/5">
+                  <p className="text-xs font-bold uppercase tracking-widest text-neon mb-1">Concept</p>
+                  <p className="text-sm font-medium mb-3">{f.concept}</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-1">Definition</p>
+                  <p className="text-sm text-muted-foreground">{f.definition}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {(history?.certificates ?? []).length > 0 && (
