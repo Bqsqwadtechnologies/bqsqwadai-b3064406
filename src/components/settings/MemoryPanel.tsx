@@ -26,6 +26,8 @@ const CATEGORIES = [
   "instructions",
   "projects",
   "biography",
+  "user_correction",
+  "conversation_topic",
   "other",
 ] as const;
 
@@ -42,6 +44,8 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("personal");
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
+  const [filter, setFilter] = useState("");
+  const [selectedEntries, setSelectedEntries] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -103,10 +107,41 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
     }
   }
 
+  const filtered = entries.filter(e => {
+    if (!filter) return true;
+    const search = filter.toLowerCase();
+    return e.key.toLowerCase().includes(search) || 
+           e.value.toLowerCase().includes(search) || 
+           e.category.toLowerCase().includes(search);
+  });
+
   const grouped = CATEGORIES.map((c) => ({
     category: c,
-    items: entries.filter((entry) => entry.category === c),
+    items: filtered.filter((entry) => entry.category === c),
   })).filter((group) => group.items.length > 0);
+
+  const toggleSelect = (id: string) => {
+    const next = new Set(selectedEntries);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedEntries(next);
+  };
+
+  async function removeSelected() {
+    if (!user || selectedEntries.size === 0) return;
+    setBusy(true);
+    try {
+      const idToken = await user.getIdToken();
+      await Promise.all([...selectedEntries].map(id => deleteMemory({ data: { idToken, id } })));
+      setEntries(prev => prev.filter(e => !selectedEntries.has(e.id)));
+      setSelectedEntries(new Set());
+      toast.success(`Removed ${selectedEntries.size} items.`);
+    } catch {
+      toast.error("Could not remove selected items.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="panel space-y-5 p-6">
@@ -119,11 +154,27 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
               : "Memory is switched off, so nothing new is stored. Anything below stays saved until you delete it."}
           </p>
         </div>
-        {entries.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={forgetAll} disabled={busy}>
-            Forget everything
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {selectedEntries.size > 0 && (
+            <Button variant="destructive" size="sm" onClick={removeSelected} disabled={busy}>
+              Delete Selected ({selectedEntries.size})
+            </Button>
+          )}
+          {entries.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={forgetAll} disabled={busy}>
+              Forget everything
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <Input 
+          placeholder="Filter memories..." 
+          value={filter} 
+          onChange={e => setFilter(e.target.value)}
+          className="max-w-md"
+        />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[9rem_1fr]">
@@ -193,8 +244,14 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
                 {group.items.map((entry) => (
                   <li
                     key={entry.id}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border/50 bg-card/40 px-3 py-2"
+                    className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border/50 bg-card/40 px-3 py-2 transition-colors ${selectedEntries.has(entry.id) ? 'border-primary/50 bg-primary/5' : ''}`}
                   >
+                    <input 
+                      type="checkbox" 
+                      checked={selectedEntries.has(entry.id)}
+                      onChange={() => toggleSelect(entry.id)}
+                      className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">
                         {entry.pinned && (
