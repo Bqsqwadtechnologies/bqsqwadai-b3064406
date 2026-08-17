@@ -17,17 +17,20 @@ import {
   type ProviderId,
 } from "@/lib/ai-health.server";
 
-export type ProviderCapability = 
-  | "text" 
-  | "vision" 
-  | "reasoning" 
-  | "coding" 
-  | "imageGeneration" 
-  | "imageEditing" 
-  | "video" 
-  | "audio" 
-  | "search" 
-  | "structuredOutput";
+export type ProviderCapability =
+  | "text"
+  | "vision"
+  | "reasoning"
+  | "coding"
+  | "imageGeneration"
+  | "imageEditing"
+  | "video"
+  | "audio"
+  | "search"
+  | "structuredOutput"
+  | "toolCalling"
+  | "streaming";
+
 
 export type ProviderManifest = {
   id: ProviderId;
