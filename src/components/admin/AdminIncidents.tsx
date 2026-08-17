@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { useServerFn } from "@tanstack/react-start";
-import { getAdminIncidents } from "@/lib/admin-incidents.functions";
+import { getIncidents as getAdminIncidents } from "@/lib/admin-incidents.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +48,7 @@ export function AdminIncidents() {
   const incidents = data?.incidents ?? [];
 
   const filteredIncidents = useMemo(() => {
-    return incidents.filter(incident => {
+    return incidents.filter((incident: any) => {
       const matchesFilter = filter === "all" || incident.severity === filter || incident.source === filter;
       const matchesSearch = !search || 
         incident.message.toLowerCase().includes(search.toLowerCase()) ||
@@ -60,9 +60,9 @@ export function AdminIncidents() {
   const stats = useMemo(() => {
     return {
       total: incidents.length,
-      critical: incidents.filter(i => i.severity === "critical").length,
-      warning: incidents.filter(i => i.severity === "warning").length,
-      info: incidents.filter(i => i.severity === "info").length,
+      critical: incidents.filter((i: any) => i.severity === "critical").length,
+      warning: incidents.filter((i: any) => i.severity === "warning").length,
+      info: incidents.filter((i: any) => i.severity === "info").length,
     };
   }, [incidents]);
 
@@ -177,7 +177,7 @@ export function AdminIncidents() {
                       </td>
                     </tr>
                   ) : (
-                    filteredIncidents.map((incident) => (
+                    filteredIncidents.map((incident: any) => (
                       <tr key={incident.id} className="group hover:bg-muted/30 transition-colors">
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                           {format(new Date(incident.createdAt), "MMM d, HH:mm:ss")}
