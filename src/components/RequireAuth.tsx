@@ -17,7 +17,7 @@ function FullScreenLoader() {
 
 export function RequireAuth({
   children,
-  requireVerified = true,
+  requireVerified = false, // Changed to false as OTP verification is now part of signup
   requireAdmin = false,
 }: {
   children: ReactNode;
