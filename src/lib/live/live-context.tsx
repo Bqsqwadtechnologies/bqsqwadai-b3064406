@@ -62,8 +62,8 @@ const DEFAULT_SETTINGS: LiveSettings = {
 };
 
 export function LiveProvider({ children }: { children: React.ReactNode }) {
-  const auth = useContext(AuthContext);
-  const credits = useContext(CreditsContext);
+  const auth = useContext(AuthContext) || { user: null, profile: null, loading: false };
+  const credits = useContext(CreditsContext) || { ensureFreeChat: () => true };
   
   const profile = auth?.profile;
   const user = auth?.user;
@@ -183,7 +183,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     async (text: string) => {
       if (!text.trim()) return;
 
-      const orch = orchestrate(text, "companion");
+      const orch = orchestrate(text, "companion" as any);
       setTranscript((prev) => [...prev, { role: "user", text }]);
       setStatus("thinking");
 
@@ -198,7 +198,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           data: {
             text,
             requestId: orch.id,
-            history: transcript.map((t) => ({ role: t.role, content: t.text })),
+            history: transcript.map((t) => ({ role: t.role as any, content: t.text })),
             settings: {
               style: settings.style,
               language: settings.language,
