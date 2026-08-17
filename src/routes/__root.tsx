@@ -107,7 +107,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://bqsqwadai.com/" },
+      
       { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "BQ Sqwad AI" },
@@ -123,7 +123,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "BQ Sqwad AI" },
     ],
     links: [
-      { rel: "canonical", href: "https://bqsqwadai.com/" },
+      
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
