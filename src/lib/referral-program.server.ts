@@ -519,7 +519,7 @@ export async function listLeaderboard(input: {
   const config = await getReferralConfig();
   const limit = Math.min(config.leaderboardSize, input.limit ?? config.leaderboardSize);
   const today = { d: periodKey("daily"), w: periodKey("weekly"), m: periodKey("monthly") };
-  const profiles = await allProfiles();
+  const profiles = await allProfiles(2000);
 
   const value = (p: ReferralProfile): number => {
     // A stale bucket from a previous period counts as zero until it is rolled.
@@ -1155,7 +1155,7 @@ export async function seedOfficialAccounts(actor: {
 }
 
 export async function adminStats() {
-  const [profiles, rewards] = await Promise.all([allProfiles(), listRewards({ limit: 500 })]);
+  const [profiles, rewards] = await Promise.all([allProfiles(2000), listRewards({ limit: 500 })]);
   const real = profiles.filter((p) => p.accountType === "USER");
   return {
     participants: real.length,
