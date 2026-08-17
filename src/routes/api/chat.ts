@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
+import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage, generateText } from "ai";
 import { z } from "zod";
 import {
   BQ_SYSTEM_PROMPT,
@@ -399,6 +399,9 @@ export const Route = createFileRoute("/api/chat")({
             "markdown links. Never mention toggles, modes or settings; if search returns nothing useful,",
             "answer from your own knowledge and say the information may not be current.",
           ].join(" "),
+        );
+        context.push(
+          "You have a rememberFact tool. If the user shares personal details, preferences, or goals they want you to remember, call rememberFact. If they ask you to forget something, call deleteMemory."
         );
         context.push(
           [

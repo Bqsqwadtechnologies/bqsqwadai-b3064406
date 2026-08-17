@@ -122,7 +122,9 @@ export type GatewayModelId =
   | "google/gemini-3.6-flash"
   | "google/gemini-exp-1206"
   | "anthropic/claude-3-5-sonnet"
-  | "openai/dall-e-3";
+  | "openai/dall-e-3"
+  | "openai/o1-mini"
+  | "openai/o1-preview";
 
 const GATEWAY_POOL: GatewayModelId[] = [
   "openai/gpt-5.6-luna",
