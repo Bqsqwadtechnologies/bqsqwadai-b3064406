@@ -27,7 +27,7 @@ import {
   adminGetSecurityStatus, 
   adminToggleLockdown, 
   adminToggleMaintenance 
-} from "@/lib/admin-learning.functions";
+} from "@/lib/admin-security.functions";
 import { ConfirmSensitiveAction } from "./ConfirmSensitiveAction";
 
 export function AdminSecurity() {
@@ -122,7 +122,7 @@ export function AdminSecurity() {
               {status?.issues?.length > 0 ? (
                 status.issues.map((issue: string, i: number) => (
                   <div key={i} className="flex items-start gap-3 p-3 rounded bg-white/5 border border-white/10">
-                    <AlertTriangle className="size-4 text-amber-500 mt-0.5" />
+                    <AlertOctagon className="size-4 text-amber-500 mt-0.5" />
                     <p className="text-sm">{issue}</p>
                   </div>
                 ))
