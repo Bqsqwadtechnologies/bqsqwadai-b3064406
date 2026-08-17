@@ -1242,7 +1242,8 @@ export function ChatWindow() {
           }}
         />
       </div>
+      </div>
     </div>
   </div>
-  );
+);
 }
