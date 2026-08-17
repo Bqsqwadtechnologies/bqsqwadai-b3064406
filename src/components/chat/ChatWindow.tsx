@@ -228,7 +228,7 @@ export function ChatWindow() {
     [aiAge, chatId, profile?.fullName],
   );
 
-  const { messages, sendMessage, setMessages, status, stop, error } = useChat({
+  const { messages, sendMessage, setMessages, status, stop, error, reload } = useChat({
     id: chatId,
     messages: initialMessages,
     transport,
