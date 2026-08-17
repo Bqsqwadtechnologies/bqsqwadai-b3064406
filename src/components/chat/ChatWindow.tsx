@@ -529,9 +529,9 @@ export function ChatWindow() {
                  <PromptInputTextarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} placeholder="Message BQ Sqwad AI..." className="min-h-[60px] text-lg" />
                  <PromptInputFooter>
                     <PromptInputTools>
-                      <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-5" /></Button>
+                      <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
                     </PromptInputTools>
-                    <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} />
+                    <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} className="h-10 w-10" />
                  </PromptInputFooter>
                </PromptInput>
 
