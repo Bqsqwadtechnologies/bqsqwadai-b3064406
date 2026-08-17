@@ -18,11 +18,11 @@ export function OutOfCreditsDialog({
   open,
   onOpenChange,
   reason,
+  balance,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   reason?: string;
-  /** Kept for call-site compatibility; the balance is not advertised here. */
   balance?: number;
 }) {
   return (
@@ -33,8 +33,13 @@ export function OutOfCreditsDialog({
             <Sparkles className="size-5 text-neon" /> Keep going with BQ Sqwad AI
           </DialogTitle>
           <DialogDescription>
-            {reason ?? "You've reached your free AI usage limit for today."} Continue using BQ Sqwad
-            AI by getting AI Credits or choosing a plan.
+            {reason ?? "You've reached your free AI usage limit for today."} 
+            {balance !== undefined && balance !== null && (
+              <span className="block mt-1 font-medium text-foreground">
+                Your current balance: {balance.toLocaleString()} credits
+              </span>
+            )}
+            Continue using BQ Sqwad AI by getting AI Credits or choosing a plan.
           </DialogDescription>
         </DialogHeader>
 

@@ -27,9 +27,13 @@ import {
   VolumeX,
   X,
   Zap,
+  Video,
+  VideoOff,
+  Wifi,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import {
   Conversation,
   ConversationContent,
@@ -193,33 +197,6 @@ export function ChatWindow() {
     activeChatIdRef.current = chatId;
   }, [chatId]);
 
-  // Account Isolation: Clear state and messages if the UID changes
-  useEffect(() => {
-    if (profile?.uid) {
-      startNewChat();
-      void refreshChats();
-    }
-  }, [profile?.uid]);
-
-  useEffect(() => {
-    setAiAge(
-      formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)),
-    );
-  }, [profile?.createdAt]);
-
-  const refreshChats = useCallback(async () => {
-    if (!profile?.uid) return;
-    try {
-      const token = await idToken();
-      const { chats: list } = await listMyChats({ data: { idToken: token } });
-      setChats(list as ChatSummary[]);
-    } catch {
-      /* history is optional; chatting still works */
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, [profile?.uid]);
-
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -273,6 +250,43 @@ export function ChatWindow() {
   });
 
   const { messages, sendMessage, setMessages, status, stop } = chat;
+  const { isMuted, toggleMute, isCameraOn, toggleCamera } = useLive();
+  
+
+  // Account Isolation: Clear state and messages if the UID changes
+  useEffect(() => {
+    if (profile?.uid) {
+      // Clear any previous user's chat ID and messages to prevent isolation errors
+      const freshId = newChatId();
+      setChatId(freshId);
+      activeChatIdRef.current = freshId;
+      setInitialMessages([]);
+      setMessages([]);
+      savedRef.current = "";
+      
+      void refreshChats();
+    }
+  }, [profile?.uid, setMessages]);
+
+  useEffect(() => {
+    setAiAge(
+      formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)),
+    );
+  }, [profile?.createdAt]);
+
+  const refreshChats = useCallback(async () => {
+    if (!profile?.uid) return;
+    try {
+      const token = await idToken();
+      const { chats: list } = await listMyChats({ data: { idToken: token } });
+      setChats(list as ChatSummary[]);
+    } catch {
+      /* history is optional; chatting still works */
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [profile?.uid]);
+
   const reload = () => {
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     if (lastUser) {
@@ -1187,18 +1201,46 @@ export function ChatWindow() {
                   <Clapperboard className="size-4" />
                 </Button>
               </PromptInputTools>
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="silver"
-                  size="icon-sm"
-                  aria-label="Start a live voice conversation"
-                  title="AI Live Voice chat"
-                  onClick={() => void navigate({ to: "/voice" })}
-                >
-                  <Mic className="size-4" />
-                </Button>
+              <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      "size-8 rounded-full transition-all duration-200",
+                      isMuted ? "text-destructive bg-destructive/10" : "text-muted-foreground hover:bg-muted"
+                    )}
+                    onClick={toggleMute}
+                    title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                  >
+                    {isMuted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      "size-8 rounded-full transition-all duration-200",
+                      isCameraOn ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-muted"
+                    )}
+                    onClick={toggleCamera}
+                    title={isCameraOn ? "Turn Camera Off" : "Turn Camera On"}
+                  >
+                    {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-8 rounded-full text-muted-foreground hover:bg-muted"
+                    onClick={() => startLive()}
+                    title="Start Live Interaction"
+                  >
+                    <Wifi className="size-4" />
+                  </Button>
+                </div>
+                <div className="flex items-center gap-1 border-l border-border/40 pl-1">
                   {status === "error" && (
                     <Button
                       type="button"
