@@ -165,6 +165,8 @@ export async function searchWeb(query: string, limit = 5): Promise<SearchRespons
   const tavily = process.env.TAVILY_API_KEY;
   const serper = process.env.SERPER_API_KEY;
 
+  console.log(`[search-web] query="${query}" limit=${limit} brave=${!!brave} tavily=${!!tavily} serper=${!!serper}`);
+
   // Try each configured provider in turn; a failing key falls through to the next.
   const providers: Array<{ name: string; run: () => Promise<SearchResult[]> }> = [];
   if (brave) providers.push({ name: "Brave Search", run: () => braveSearch(brave, query, limit) });
@@ -175,14 +177,25 @@ export async function searchWeb(query: string, limit = 5): Promise<SearchRespons
   for (const provider of providers) {
     try {
       const results = await provider.run();
-      if (results.length) return { results, provider: provider.name, limited: false };
+      if (results.length) {
+        // Source Quality Filter: Prioritize authoritative sources if results are returned
+        const authoritative = results.filter(r => 
+          /\.(gov|edu|org)$/.test(new URL(r.url).hostname) || 
+          /wikipedia\.org|reuters\.com|apnews\.com|bbc\.com|nytimes\.com|bloomberg\.com/.test(r.url)
+        );
+        const finalResults = authoritative.length > 0 ? [...authoritative, ...results].slice(0, limit) : results;
+        return { results: finalResults, provider: provider.name, limited: false };
+      }
     } catch (error) {
-      console.error(`${provider.name} unavailable`, error);
+      console.error(`[search-web] ${provider.name} unavailable`, error);
     }
   }
 
+  const fallback = await fallbackSearch(query, limit);
+  console.log(`[search-web] using fallback (DuckDuckGo + Wikipedia), count=${fallback.length}`);
+  
   return {
-    results: await fallbackSearch(query, limit),
+    results: fallback,
     provider: "DuckDuckGo + Wikipedia",
     limited: true,
   };
