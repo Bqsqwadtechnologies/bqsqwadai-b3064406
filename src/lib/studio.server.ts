@@ -5,7 +5,7 @@ import { generateText } from "ai";
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getPricing, newId, spendCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
-import { QUALITY_LABEL_MAP } from "./quality-pricing";
+
 import {
   buildDocx,
   buildPdf,
