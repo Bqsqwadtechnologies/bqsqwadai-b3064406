@@ -1,32 +1,46 @@
-# BQ Sqwad AI — Advanced Intelligence, Search & Reliability Upgrade
+# BQ Sqwad AI — Advanced Intelligence, Search, Memory & Reliability Upgrade
 
-Professional hardening of the core conversation engine, intelligent web search, and user memory.
+## Goal
+Upgrade the BQ Sqwad AI platform to a professional-grade, reliable AI system with advanced intelligence, deep web search, long-term memory, and robust reliability features.
 
-## User Experience
-- **Intelligent Web Search**: Toggle between Auto/On/Off. The assistant proactively searches for real-time data when needed.
-- **Enhanced Citations**: Clickable source links with snippets for every search result.
-- **Reliable Memory**: The assistant remembers user preferences and corrections naturally, with a dedicated panel for management.
-- **Production-Grade Reliability**: Faster response times, better error handling, and cross-session chat persistence.
+## Proposed Changes
+
+### 1. Core Intelligence & Orchestration (`src/routes/api/chat.ts`, `src/lib/assistant.server.ts`)
+- **Intent Classification**: Implement pre-flight logic to detect if a request is a simple query, a deep research task, or an autonomous agent objective.
+- **Idempotency**: Use a strict `turn_{hash}` idempotency key derived from `chatId`, `lastMessageId`, and `uid` to prevent duplicate charges and responses.
+- **Tier-Based Routing**: Align with OpenAI-first priority: Luna (1.0x), Terra (3.0x), Sol (8.0x).
+- **History Sync**: Enforce Firestore as the single source of truth for conversation history to prevent client-side context injection attacks.
+
+### 2. Web Search & Citations (`src/lib/search.server.ts`, `src/routes/api/chat.ts`, `ChatWindow.tsx`)
+- **Advanced Search Provider**: Refactor `searchWeb` to use specialized providers (Brave/Tavily/Serper) with a robust keyless fallback.
+- **Automatic Search**: AI decides when to search based on "news", "prices", "events" or factual uncertainty.
+- **Citations**: Implement clickable markdown citations in the UI that link to verified sources with snippets.
+- **Source Quality**: Prioritize `.gov`, `.edu`, `.org`, and major news outlets.
+
+### 3. Professional Memory System (`src/lib/memory.server.ts`, `MemoryPanel.tsx`)
+- **Categorized Memory**: Store facts under `personal`, `work`, `learning`, `user_correction`, etc.
+- **Memory Injection**: Separate short-term history from long-term memory. Memory is injected as a structured block at the end of the system prompt.
+- **Management UI**: Allow users to filter, batch delete, and pin memories.
+- **Implicit Learning**: AI proactively offers to "remember" new facts using the `rememberFact` tool.
+
+### 4. Reliability & Error Recovery (`src/routes/api/chat.ts`, `src/components/chat/ChatWindow.tsx`)
+- **Fast TTFT**: Optimize Voice Activity Detection (VAD) and phrase-based TTS streaming.
+- **Stop/Regenerate**: Harden the "Stop" and "Retry" functionality in the UI to correctly handle credit reconciliation.
+- **Incident Monitoring**: Add an admin incident console for tracking provider failures and quota exhausts.
+- **Multimodal Integrity**: Ensure attachments (PDF, Images) are correctly routed to vision-capable models (Sol tier).
+
+### 5. Credit & Subscription Hardening (`src/lib/credits.server.ts`)
+- **Pre-flight Reservation**: Reserve credits based on estimated complexity before starting the AI stream.
+- **Post-response Reconciliation**: Settle exact token usage after the stream closes to ensure fair billing.
+- **Free Daily Requests**: Enforce the 15-request free limit for non-subscribers.
 
 ## Technical Details
+- **Stack**: React 19, TanStack Start, Vercel AI SDK, Firestore.
+- **OpenAI Priority**: Primary routing to OpenAI GPT-4o family models (Luna/Terra/Sol).
+- **Idempotency**: `hash(uid + chatId + lastUserMessageId)` ensures a retry within 5 minutes returns the same response.
+- **Security**: RBAC for admin tools, RLS for user data, mandatory reasons for credit adjustments.
 
-### Core Intelligence & Routing (`src/routes/api/chat.ts`)
-- **Intent Classification**: Implement pre-flight analysis to detect "Deep Research", "Agent Mode", or "Vision" tasks and route to Sol (Extreme) tier automatically.
-- **Idempotency**: Use UID + ChatID + Turn Hash for strict idempotency, preventing duplicate charges or message rendering.
-- **History Sync**: Authoritative Firestore history loading with client-side merging to ensure no turns are lost or duplicated.
-- **Parallelization**: Parallelize profile verification, credit reservation, and context loading to reduce TTFT.
-
-### Web Search Enhancement (`src/lib/search.server.ts`)
-- **Provider Chain**: Prioritize Brave/Tavily/Serper with a keyless DuckDuckGo/Wikipedia fallback.
-- **Authoritative Filtering**: Boost `.gov`, `.edu`, and reputable news outlets in search results.
-- **Source Snippets**: Ensure every result includes a high-quality snippet for inline citations.
-
-### User Memory & Context (`src/lib/memory.server.ts`)
-- **Structured Categories**: Add `user_correction` and `conversation_topic` categories.
-- **Natural Injection**: Hardened system prompt for natural memory usage without reciting lists.
-- **Permission Controls**: Strict enforcement of `profile.memoryEnabled`.
-
-### UI Hardening (`src/components/chat/ChatWindow.tsx`)
-- **Search Controls**: Integrated toggle (Auto/On/Off) in the chat composer.
-- **Citation Rendering**: Professional `SearchSources` component with hoverable snippets.
-- **State Resilience**: Fix race conditions in the `useChat` hook for stop/regenerate functionality.
+## User Impact
+- **Ultra-Fast Responses**: Users see tokens faster due to parallelized context loading.
+- **Smarter Assistant**: The AI remembers their preferences and searches the live web for news.
+- **Professional Reliability**: Fewer "network error" messages; better handling of complex research tasks.
