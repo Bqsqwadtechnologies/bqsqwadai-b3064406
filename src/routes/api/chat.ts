@@ -533,7 +533,7 @@ export const Route = createFileRoute("/api/chat")({
             parameters: z.object({
               query: z.string().describe("The search query.")
             }),
-            execute: async ({ query }: { query: string }) => {
+            execute: async ({ query }) => {
               const { searchWeb } = await import("@/lib/search.server");
               try {
                 return await searchWeb(query);
@@ -541,7 +541,7 @@ export const Route = createFileRoute("/api/chat")({
                 return { error: String(error), results: [] };
               }
             }
-          }),
+          }) as any,
           /**
            * Device actions never run on the server — the server has no torch, no
            * dialler and no GPS. The tool validates the intent and hands it to the
@@ -717,28 +717,6 @@ export const Route = createFileRoute("/api/chat")({
                 return {
                   saved: false,
                   reason: error instanceof Error ? error.message : "Could not save that memory.",
-                };
-              }
-            },
-          }),
-          webSearch: tool({
-            description:
-              "Search the live web and return ranked results with titles, URLs and snippets.",
-            inputSchema: z.object({
-              query: z.string().min(2).describe("The search query"),
-            }),
-            execute: async ({ query }: { query: string }) => {
-              const { searchWeb } = await import("@/lib/search.server");
-              try {
-                const { results, provider, limited } = await searchWeb(query, 5);
-                return { query, results, provider, limited };
-              } catch (error) {
-                return {
-                  query,
-                  results: [],
-                  provider: "unavailable",
-                  limited: true,
-                  error: error instanceof Error ? error.message : "Search failed",
                 };
               }
             },
