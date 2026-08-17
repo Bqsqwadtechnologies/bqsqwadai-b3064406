@@ -27,6 +27,8 @@ import {
   VolumeX,
   X,
   Zap,
+  VideoOff,
+  Wifi,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -1195,18 +1197,46 @@ export function ChatWindow() {
                   <Clapperboard className="size-4" />
                 </Button>
               </PromptInputTools>
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="silver"
-                  size="icon-sm"
-                  aria-label="Start a live voice conversation"
-                  title="AI Live Voice chat"
-                  onClick={() => void navigate({ to: "/voice" })}
-                >
-                  <Mic className="size-4" />
-                </Button>
+              <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      "size-8 rounded-full transition-all duration-200",
+                      isMuted ? "text-destructive bg-destructive/10" : "text-muted-foreground hover:bg-muted"
+                    )}
+                    onClick={toggleMute}
+                    title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                  >
+                    {isMuted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      "size-8 rounded-full transition-all duration-200",
+                      isCameraOn ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-muted"
+                    )}
+                    onClick={toggleCamera}
+                    title={isCameraOn ? "Turn Camera Off" : "Turn Camera On"}
+                  >
+                    {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-8 rounded-full text-muted-foreground hover:bg-muted"
+                    onClick={() => startLive()}
+                    title="Start Live Interaction"
+                  >
+                    <Wifi className="size-4" />
+                  </Button>
+                </div>
+                <div className="flex items-center gap-1 border-l border-border/40 pl-1">
                   {status === "error" && (
                     <Button
                       type="button"
