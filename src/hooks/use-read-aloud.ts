@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 import { cancelSpeech, createSpeechStream } from "@/lib/speech";
+import { useAuth } from "@/lib/auth-context";
 
-const STORAGE_KEY = "bq.readAloud";
+const STORAGE_KEY_BASE = "bq.readAloud";
 
 function textOf(message: UIMessage | undefined): string {
   if (!message) return "";
@@ -17,6 +18,10 @@ function textOf(message: UIMessage | undefined): string {
  * it never waits for the full response.
  */
 export function useReadAloud(messages: UIMessage[], streaming: boolean) {
+  const { profile } = useAuth();
+  const uid = profile?.uid || "anon";
+  const storageKey = `${STORAGE_KEY_BASE}:${uid}`;
+
   const [enabled, setEnabled] = useState(false);
   const streamRef = useRef<ReturnType<typeof createSpeechStream> | null>(null);
   const spokenRef = useRef("");
@@ -24,17 +29,17 @@ export function useReadAloud(messages: UIMessage[], streaming: boolean) {
 
   useEffect(() => {
     try {
-      setEnabled(window.localStorage.getItem(STORAGE_KEY) === "1");
+      setEnabled(window.localStorage.getItem(storageKey) === "1");
     } catch {
       /* storage unavailable */
     }
-  }, []);
+  }, [storageKey]);
 
   const toggle = () => {
     setEnabled((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+        window.localStorage.setItem(storageKey, next ? "1" : "0");
       } catch {
         /* ignore */
       }
