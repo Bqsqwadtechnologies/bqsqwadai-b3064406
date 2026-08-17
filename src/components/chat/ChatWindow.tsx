@@ -171,7 +171,28 @@ export function ChatWindow() {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState(() => newChatId());
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
-  
+  const [aiAge, setAiAge] = useState("");
+  const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [workspacesOpen, setWorkspacesOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const savedRef = useRef<string>("");
+  const lastRequestIdRef = useRef<string | null>(null);
+  const activeChatIdRef = useRef<string>(chatId);
+
+  useEffect(() => {
+    activeChatIdRef.current = chatId;
+  }, [chatId]);
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -225,27 +246,7 @@ export function ChatWindow() {
   });
 
   const { messages, sendMessage, setMessages, status, stop } = chat;
-  const [aiAge, setAiAge] = useState("");
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
-  const [historyLoading, setHistoryLoading] = useState(true);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [workspacesOpen, setWorkspacesOpen] = useState(false);
-  const [exploreOpen, setExploreOpen] = useState(false);
-  const [liveOpen, setLiveOpen] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
-  const [dragging, setDragging] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const savedRef = useRef<string>("");
-  const lastRequestIdRef = useRef<string | null>(null);
-  const activeChatIdRef = useRef<string>(chatId);
-
-  useEffect(() => {
-    activeChatIdRef.current = chatId;
-  }, [chatId]);
+  
 
   // Account Isolation: Clear state and messages if the UID changes
   useEffect(() => {
