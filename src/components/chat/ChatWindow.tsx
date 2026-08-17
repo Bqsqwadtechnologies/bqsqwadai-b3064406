@@ -1240,8 +1240,8 @@ export function ChatWindow() {
             e.target.value = "";
           }}
         />
-        </div>
       </div>
     </div>
   );
 }
+
