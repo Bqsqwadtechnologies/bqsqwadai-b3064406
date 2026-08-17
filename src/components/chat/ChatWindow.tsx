@@ -1107,9 +1107,9 @@ export function ChatWindow() {
             {files.map((file, index) => (
               <span
                 key={`${file.name}-${index}`}
-                className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs text-white"
+                className="inline-flex max-w-full items-center gap-3 rounded-full border border-neon/50 bg-neon/15 px-4 py-2 text-sm font-semibold text-white"
               >
-                <Paperclip className="size-3 shrink-0" />
+                <Paperclip className="size-4 shrink-0" />
                 <span className="truncate">{file.name}</span>
                 <button
                   type="button"
@@ -1117,7 +1117,7 @@ export function ChatWindow() {
                   onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
                   className="shrink-0 text-silver hover:text-destructive"
                 >
-                  <X className="size-3" />
+                  <X className="size-4" />
                 </button>
               </span>
             ))}
