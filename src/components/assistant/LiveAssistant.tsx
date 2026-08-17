@@ -71,7 +71,7 @@ import { LiveVoiceView } from "./LiveVoiceView";
 import { LiveCameraView } from "./LiveCameraView";
 
 type LiveMode = "voice" | "camera";
-type Mode = "describe" | "watch" | "read" | "identify" | "ask";
+type Mode = "describe" | "watch" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
 
 const MODES: Array<{ id: Mode; label: string; icon: typeof Eye; prompt: string }> = [
