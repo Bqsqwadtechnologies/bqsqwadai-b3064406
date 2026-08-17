@@ -177,7 +177,7 @@ export function DeviceActivityPanel() {
             {permissions.map(({ key, state }) => (
               <p
                 key={key}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-4 py-3 text-sm"
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-4 py-3 text-base"
               >
                 <span>{PERMISSION_LABEL[key]}</span>
                 <span
@@ -194,7 +194,7 @@ export function DeviceActivityPanel() {
               </p>
             ))}
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground mt-2">
 
             Only your phone can change these. BQ Sqwad AI just remembers what it was told.
           </p>
@@ -211,7 +211,7 @@ export function DeviceActivityPanel() {
             {pending.map((action) => (
               <li
                 key={action.id}
-                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm"
+                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-base"
               >
                 <span className="font-medium">{action.label}</span>
                 <span className="block text-sm text-muted-foreground">
@@ -227,7 +227,7 @@ export function DeviceActivityPanel() {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-base font-bold uppercase tracking-wider text-white/70">
             Device action history (this device only)
           </h3>
 
@@ -238,7 +238,7 @@ export function DeviceActivityPanel() {
           )}
         </div>
         {entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground leading-relaxed">
             No device actions yet. Try “turn on my flashlight” or “find the nearest pharmacy” in
             chat.
           </p>
@@ -247,7 +247,7 @@ export function DeviceActivityPanel() {
             {entries.map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 text-sm"
+                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 text-base"
               >
 
                 <span className="truncate">
@@ -267,7 +267,7 @@ export function DeviceActivityPanel() {
             ))}
           </ul>
         )}
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-muted-foreground mt-4 italic">
           Phone numbers, message text and coordinates are never saved in this history.
         </p>
       </div>

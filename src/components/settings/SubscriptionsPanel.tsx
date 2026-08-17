@@ -99,7 +99,7 @@ export function SubscriptionsPanel() {
 
 
       <div className="rounded-xl border border-border/60 p-6">
-        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Payment method</p>
+        <p className="text-base font-bold uppercase tracking-wider text-white/70 mb-4">Payment method</p>
 
         {billing?.paymentMethod ? (
           <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -138,7 +138,7 @@ export function SubscriptionsPanel() {
       </div>
 
       <div className="space-y-3">
-        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Subscriptions</p>
+        <p className="text-base font-bold uppercase tracking-wider text-white/70">Subscriptions</p>
         {subs.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No premium subscriptions yet.{" "}
@@ -165,7 +165,7 @@ export function SubscriptionsPanel() {
                 {sub.amount > 0 ? money(sub.amount, sub.currency) : "—"} · {sub.cycle} ·{" "}
                 {sub.autoRenew ? "renews" : "ends"} {day(sub.renewsAt)}
               </p>
-              <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+              <div className="mt-2 space-y-1 text-base text-muted-foreground">
 
                 {sub.trialEndsAt ? (
                   <p>Free trial ends {day(sub.trialEndsAt)} — no charge until then.</p>
@@ -179,7 +179,7 @@ export function SubscriptionsPanel() {
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-3 text-sm font-medium">
+                <label className="flex items-center gap-3 text-lg font-bold text-white">
                   <Switch
                     className="scale-110"
 
@@ -216,7 +216,7 @@ export function SubscriptionsPanel() {
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pt-4">Billing history</p>
+        <p className="text-base font-bold uppercase tracking-wider text-white/70 pt-4">Billing history</p>
         {(billing?.receipts ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">No premium charges yet.</p>
 
@@ -225,7 +225,7 @@ export function SubscriptionsPanel() {
             {(billing?.receipts ?? []).map((receipt) => (
               <div
                 key={receipt.id || receipt.reference}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 px-4 py-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 px-4 py-3 text-base"
               >
 
                 <span>
