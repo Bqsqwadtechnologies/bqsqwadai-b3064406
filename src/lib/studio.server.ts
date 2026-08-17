@@ -1024,8 +1024,30 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
   };
 }
 
-export function qualityLabel(quality: string): string {
-  return (QUALITY_LABEL_MAP as Record<string, string>)[quality] ?? quality;
+export type VideoOperationResult =
+  | { status: "pending" }
+  | { status: "ready"; bytes: Uint8Array }
+  | { status: "failed"; message: string };
+
+export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
+  if (name.startsWith("heygen:")) {
+    const { getHeygenStatus, downloadHeygenVideo } = await import("@/lib/heygen.server");
+    const status = await getHeygenStatus(name.slice(7));
+    if (status.status === "pending") return { status: "pending" };
+    if (status.status === "failed") return { status: "failed", message: status.message };
+    return { status: "ready", bytes: await downloadHeygenVideo(status.url) };
+  }
+  if (name.startsWith("kyma:")) {
+    const { pollKymaJob } = await import("@/lib/kyma.server");
+    const result = await pollKymaJob(name);
+    return result.status === "pending" ? { status: "pending" } : result;
+  }
+  if (name.startsWith("kling:")) {
+    const { pollKlingClip } = await import("@/lib/kling.server");
+    const result = await pollKlingClip(name);
+    return result.status === "pending" ? { status: "pending" } : result;
+  }
+  return { status: "failed", message: "Veo engine is retired." };
 }
 
 /* -------------------------------------------------------------------------- */
