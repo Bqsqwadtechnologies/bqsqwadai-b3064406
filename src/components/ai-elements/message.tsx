@@ -50,17 +50,18 @@ export const MessageContent = ({
     {...props}
   >
     {Array.isArray(attachments) && attachments.length > 0 && (
-      <div className="flex flex-wrap gap-2 mb-2">
+      <div className="flex flex-wrap gap-3 mb-4">
         {attachments.map((file, i) => {
           const isImage = file.contentType?.startsWith("image/");
           return (
             <div
               key={`${file.name}-${i}`}
               className={cn(
-                "relative overflow-hidden rounded-md border border-neon/20 bg-black/40 p-1",
-                isImage ? "size-20" : "flex h-10 items-center gap-2 px-3 text-xs",
+                "relative overflow-hidden rounded-xl border border-neon/30 bg-black/40 p-1.5",
+                isImage ? "size-32" : "flex h-14 items-center gap-3 px-4 text-sm font-semibold",
               )}
             >
+
               {isImage && file.url ? (
                 <img
                   src={file.url}
@@ -70,9 +71,10 @@ export const MessageContent = ({
                 />
               ) : (
                 <>
-                  <div className="flex size-6 items-center justify-center rounded bg-neon/10 text-neon">
-                    <Paperclip size={12} />
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-neon/20 text-neon">
+                    <Paperclip size={18} />
                   </div>
+
                   <div className="flex flex-col truncate">
                     <span className="truncate font-medium text-silver">{file.name}</span>
                     <span className="text-[10px] text-muted-foreground uppercase">
@@ -338,29 +340,31 @@ export type MessageToolbarProps = ComponentProps<"div"> & {
 };
 
 export const MessageToolbar = ({ className, children, onReport, onCopy, onCopyConversation, ...props }: MessageToolbarProps) => (
-  <div className={cn("mt-4 flex w-full items-center justify-between gap-4", className)} {...props}>
-    <div className="flex items-center gap-1">
+  <div className={cn("mt-6 flex w-full items-center justify-between gap-6", className)} {...props}>
+    <div className="flex items-center gap-2">
       {children}
       {onCopy && (
-        <MessageAction tooltip="Copy text" onClick={onCopy} className="text-muted-foreground hover:text-neon">
-          <Copy size={14} />
+        <MessageAction tooltip="Copy text" size="lg" onClick={onCopy} className="size-10 text-muted-foreground hover:text-neon">
+          <Copy size={20} />
         </MessageAction>
       )}
       {onCopyConversation && (
-        <MessageAction tooltip="Copy full conversation" onClick={onCopyConversation} className="text-muted-foreground hover:text-neon">
-          <MessageSquarePlus size={14} />
+        <MessageAction tooltip="Copy conversation" size="lg" onClick={onCopyConversation} className="size-10 text-muted-foreground hover:text-neon">
+          <MessageSquarePlus size={20} />
         </MessageAction>
       )}
     </div>
     {onReport && (
       <MessageAction
         tooltip="Report response"
+        size="lg"
         onClick={onReport}
-        className="text-muted-foreground hover:text-destructive"
+        className="size-10 text-muted-foreground hover:text-destructive"
       >
-        <AlertTriangle size={14} />
+        <AlertTriangle size={20} />
       </MessageAction>
     )}
   </div>
 );
+
 
