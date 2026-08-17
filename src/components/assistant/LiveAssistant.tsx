@@ -333,7 +333,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         <div className="flex-1 relative flex items-center justify-center">
             {liveMode === "voice" ? (
                 <LiveVoiceView 
-                   state={orbState} 
+                   state={orbState === "thinking" ? "processing" : (orbState === "error" ? "idle" : orbState)} 
                    level={level} 
                    micOn={micOn}
                    voiceOn={voiceOn}
