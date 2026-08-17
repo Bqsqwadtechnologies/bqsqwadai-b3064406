@@ -564,7 +564,8 @@ export function ChatWindow() {
 
   return (
     <div
-      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-background"
+      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
+
 
       onDragOver={(e) => {
         e.preventDefault();
