@@ -32,8 +32,8 @@ export interface ModeConfig {
 
 export const AI_MODES: ModeConfig[] = [
   { id: "general", label: "General AI", icon: Bot },
-  { id: "live-voice", label: "AI Live Voice", icon: Mic, to: "/voice" },
-  { id: "live-camera", label: "AI Live Camera", icon: Camera, to: "/camera" },
+  { id: "live-voice", label: "AI Live Voice", icon: Mic },
+  { id: "live-camera", label: "AI Live Camera", icon: Camera },
   { id: "business", label: "Business", icon: Briefcase, to: "/business" },
   { id: "studio", label: "Studio", icon: Wand2, to: "/studio" },
   { id: "lifematters", label: "Life Mathis", icon: Compass, to: "/lifematters", isPersona: true },
