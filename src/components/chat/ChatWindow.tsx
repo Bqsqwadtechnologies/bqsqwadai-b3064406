@@ -1043,6 +1043,7 @@ export function ChatWindow() {
                           if (!text) return "";
                           return `${m.role === "user" ? "User" : "BQ Sqwad AI"}: ${text}`;
 
+
                         })
                         .filter(Boolean)
                         .join("\n\n");

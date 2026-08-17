@@ -51,14 +51,15 @@ export function DictationBar({
     return (
       <Select value={language} onValueChange={onLanguageChange}>
         <SelectTrigger
-          className="h-7 w-auto min-w-0 gap-1 border-none bg-transparent px-1.5 text-[11px] text-muted-foreground shadow-none hover:text-foreground"
+          className="h-10 w-auto min-w-0 gap-2 border-none bg-transparent px-3 text-sm font-semibold text-muted-foreground shadow-none hover:text-foreground"
           aria-label="Dictation language"
         >
           <SelectValue placeholder="Auto" />
         </SelectTrigger>
+
         <SelectContent>
           {LANGUAGES.map((lang) => (
-            <SelectItem key={lang.value} value={lang.value} className="text-xs">
+            <SelectItem key={lang.value} value={lang.value} className="text-sm">
               {lang.label}
             </SelectItem>
           ))}
@@ -69,7 +70,7 @@ export function DictationBar({
 
   if (state === "transcribing") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-neon/10 px-2.5 py-1 text-[11px] text-neon">
+      <span className="inline-flex items-center gap-2 rounded-full bg-neon/10 px-4 py-2 text-sm font-semibold text-neon">
         <Loader2 className="size-3 animate-spin" />
         Transcribing…
       </span>
@@ -78,14 +79,14 @@ export function DictationBar({
 
   if (state === "recorded") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-neon/10 px-1.5 py-1 text-[11px] text-neon">
+      <span className="inline-flex items-center gap-2 rounded-full bg-neon/10 px-2 py-2 text-sm text-neon">
         <span className="px-1 tabular-nums">Recorded {formatTime(seconds)}</span>
         <button
           type="button"
           onClick={onTranscribe}
           aria-label="Convert recording to text"
           title="Convert to text"
-          className="inline-flex items-center gap-1 rounded-full bg-neon/15 px-2 py-0.5 font-medium"
+          className="inline-flex items-center gap-2 rounded-full bg-neon/15 px-3 py-1 font-bold"
         >
           <Check className="size-3" />
           Convert to text
@@ -95,7 +96,7 @@ export function DictationBar({
           onClick={onDiscard}
           aria-label="Discard recording"
           title="Discard recording"
-          className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
+          className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
         >
           <Trash2 className="size-3" />
         </button>
@@ -105,7 +106,7 @@ export function DictationBar({
 
   if (state === "error") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] text-destructive">
+      <span className="inline-flex items-center gap-2 rounded-full bg-destructive/10 px-4 py-2 text-sm font-semibold text-destructive">
         Couldn't transcribe
       </span>
     );
@@ -120,19 +121,20 @@ export function DictationBar({
       onClick={onStop}
       aria-label="Stop recording"
       title="Stop recording"
-      className="inline-flex items-center gap-2 rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] text-destructive"
+      className="inline-flex items-center gap-3 rounded-full bg-destructive/10 px-4 py-2 text-sm font-bold text-destructive"
     >
-      <Square className="size-2.5 fill-current" />
+      <Square className="size-3.5 fill-current" />
       <span className="flex items-end gap-0.5">
         {Array.from({ length: bars }).map((_, i) => (
           <span
             key={i}
-            className="w-0.5 rounded-full bg-current transition-all"
+            className="w-1 rounded-full bg-current transition-all"
             style={{
-              height: i < activeBars ? `${6 + i * 2}px` : "3px",
+              height: i < activeBars ? `${8 + i * 3}px` : "4px",
               opacity: i < activeBars ? 1 : 0.35,
             }}
           />
+
         ))}
       </span>
       <span className="tabular-nums">{formatTime(seconds)}</span>
