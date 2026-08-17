@@ -1159,11 +1159,24 @@ export function ChatWindow() {
                 >
                   <Mic className="size-4" />
                 </Button>
-                <PromptInputSubmit
-                  status={status}
-                  onClick={isBusy ? () => void stop() : undefined}
-                  disabled={!input.trim() && files.length === 0 && !isBusy}
-                />
+                <div className="flex items-center gap-1">
+                  {status === "error" && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Retry"
+                      onClick={() => void reload()}
+                    >
+                      <RefreshCcw className="size-4" />
+                    </Button>
+                  )}
+                  <PromptInputSubmit
+                    status={status}
+                    onClick={isBusy ? () => void stop() : undefined}
+                    disabled={!input.trim() && files.length === 0 && !isBusy}
+                  />
+                </div>
         </div>
 
         {/* Credits and free-usage tracking stay silent here by design —
