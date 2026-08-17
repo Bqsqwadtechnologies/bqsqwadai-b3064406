@@ -144,27 +144,29 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
   }
 
   return (
-    <div className="panel space-y-5 p-6">
+    <div className="panel space-y-6 p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold">What BQ Sqwad AI remembers</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h2 className="text-2xl font-bold tracking-tight">What BQ Sqwad AI remembers</h2>
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
             {enabled
               ? "Organised by category. Add, review or delete anything — the assistant only uses what is listed here."
               : "Memory is switched off, so nothing new is stored. Anything below stays saved until you delete it."}
           </p>
+
         </div>
         <div className="flex gap-2">
           {selectedEntries.size > 0 && (
-            <Button variant="destructive" size="sm" onClick={removeSelected} disabled={busy}>
+            <Button variant="destructive" size="xl" onClick={removeSelected} disabled={busy} className="h-12 px-6">
               Delete Selected ({selectedEntries.size})
             </Button>
           )}
           {entries.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={forgetAll} disabled={busy}>
+            <Button variant="ghost" size="xl" onClick={forgetAll} disabled={busy} className="h-12 px-6">
               Forget everything
             </Button>
           )}
+
         </div>
       </div>
 
@@ -173,20 +175,22 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
           placeholder="Filter memories..." 
           value={filter} 
           onChange={e => setFilter(e.target.value)}
-          className="max-w-md"
+          className="max-w-md h-12 text-lg"
         />
+
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[9rem_1fr]">
         <div className="space-y-1.5">
-          <Label htmlFor="memory-category" className="text-xs">
+          <Label htmlFor="memory-category" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Category
           </Label>
+
           <select
             id="memory-category"
             value={category}
             onChange={(event) => setCategory(event.target.value as (typeof CATEGORIES)[number])}
-            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm capitalize"
+            className="h-12 w-full rounded-md border border-input bg-background px-3 text-lg capitalize"
           >
             {CATEGORIES.map((c) => (
               <option key={c} value={c} className="capitalize">
@@ -197,32 +201,34 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="memory-key" className="text-xs">
+            <Label htmlFor="memory-key" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
               Label
             </Label>
+
             <Input
               id="memory-key"
               value={key}
               onChange={(event) => setKey(event.target.value)}
-              placeholder="Favourite food"
-              maxLength={120}
+              className="h-12 text-lg"
+
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="memory-value" className="text-xs">
+            <Label htmlFor="memory-value" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
               Detail
             </Label>
+
             <Input
               id="memory-value"
               value={value}
               onChange={(event) => setValue(event.target.value)}
-              placeholder="Jollof rice"
-              maxLength={1000}
+              className="h-12 text-lg"
+
             />
           </div>
         </div>
       </div>
-      <Button size="sm" onClick={add} disabled={busy || !key.trim() || !value.trim()}>
+      <Button size="xl" onClick={add} disabled={busy || !key.trim() || !value.trim()} className="h-12 px-8">
         {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
         Add memory
       </Button>
@@ -230,9 +236,10 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
       {loading ? (
         <div className="h-16 animate-pulse rounded-xl bg-muted/30" />
       ) : grouped.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Nothing remembered yet. Add something above, or tell the assistant in chat.
         </p>
+
       ) : (
         <div className="space-y-4">
           {grouped.map((group) => (
@@ -244,30 +251,31 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
                 {group.items.map((entry) => (
                   <li
                     key={entry.id}
-                    className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border/50 bg-card/40 px-3 py-2 transition-colors ${selectedEntries.has(entry.id) ? 'border-primary/50 bg-primary/5' : ''}`}
+                    className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border/50 bg-card/40 px-4 py-3 transition-colors ${selectedEntries.has(entry.id) ? 'border-primary/50 bg-primary/5' : ''}`}
                   >
                     <input 
                       type="checkbox" 
                       checked={selectedEntries.has(entry.id)}
                       onChange={() => toggleSelect(entry.id)}
-                      className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                      className="h-5 w-5 rounded border-gray-300 text-primary focus:ring-primary"
                     />
+
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
+                      <p className="truncate text-lg font-bold">
                         {entry.pinned && (
                           <Pin className="mr-1 inline h-3 w-3 shrink-0 text-neon" aria-hidden />
                         )}
                         {entry.key}
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">{entry.value}</p>
+                      <p className="truncate text-sm text-muted-foreground">{entry.value}</p>
                     </div>
                     <Button
-                      variant="ghost"
-                      size="sm"
+                      variant="ghost" size="lg" className="h-10 w-10 p-0"
+
                       aria-label={`Forget ${entry.key}`}
                       onClick={() => void remove(entry.id)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-5 w-5" />
                     </Button>
                   </li>
                 ))}

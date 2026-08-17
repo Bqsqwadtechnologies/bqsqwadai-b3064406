@@ -9,7 +9,7 @@ import { code } from "@streamdown/code";
 import { math } from "@streamdown/math";
 import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
-import { ChevronLeftIcon, ChevronRightIcon, Paperclip, AlertTriangle } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, Paperclip, AlertTriangle, Copy, MessageSquarePlus } from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
@@ -333,12 +333,24 @@ MessageResponse.displayName = "MessageResponse";
 
 export type MessageToolbarProps = ComponentProps<"div"> & {
   onReport?: () => void;
+  onCopy?: () => void;
+  onCopyConversation?: () => void;
 };
 
-export const MessageToolbar = ({ className, children, onReport, ...props }: MessageToolbarProps) => (
+export const MessageToolbar = ({ className, children, onReport, onCopy, onCopyConversation, ...props }: MessageToolbarProps) => (
   <div className={cn("mt-4 flex w-full items-center justify-between gap-4", className)} {...props}>
     <div className="flex items-center gap-1">
       {children}
+      {onCopy && (
+        <MessageAction tooltip="Copy text" onClick={onCopy} className="text-muted-foreground hover:text-neon">
+          <Copy size={14} />
+        </MessageAction>
+      )}
+      {onCopyConversation && (
+        <MessageAction tooltip="Copy full conversation" onClick={onCopyConversation} className="text-muted-foreground hover:text-neon">
+          <MessageSquarePlus size={14} />
+        </MessageAction>
+      )}
     </div>
     {onReport && (
       <MessageAction
@@ -351,3 +363,4 @@ export const MessageToolbar = ({ className, children, onReport, ...props }: Mess
     )}
   </div>
 );
+

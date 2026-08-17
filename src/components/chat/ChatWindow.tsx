@@ -623,25 +623,16 @@ export function ChatWindow() {
         </div>
       )}
 
-      {/* Top bar: left menu (new chat / history / profile) + right three-dot menu */}
+      {/* Top bar: Left Sidebar Trigger + Logo + Right Menu Trigger */}
       <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Chat menu">
-              <Menu className="size-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-52">
-            <DropdownMenuLabel>Chats</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={startNewChat}>New chat</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>Chat history</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setWorkspacesOpen(true)}>Workspaces</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link to="/profile">Profile</Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          aria-label="Open chat history" 
+          onClick={() => setHistoryOpen(true)}
+        >
+          <Menu className="size-5" />
+        </Button>
 
         <LogoMark size="sm" />
         <div className="min-w-0 flex-1">
@@ -650,19 +641,7 @@ export function ChatWindow() {
             {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
           </p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="New chat" onClick={startNewChat}>
-          <MessageSquarePlus className="size-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={readAloud ? "Turn voice reading off" : "Read answers out loud"}
-          aria-pressed={readAloud}
-          onClick={toggleReadAloud}
-          className={readAloud ? "text-neon" : undefined}
-        >
-          {readAloud ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
-        </Button>
+        
         <div className="flex items-center gap-1.5 sm:gap-2">
           <Button
             variant="hero"
@@ -676,17 +655,45 @@ export function ChatWindow() {
             <Zap className="size-4 fill-current" />
             <span className="hidden sm:inline">Go Live</span>
           </Button>
-          <AppMenu
-            conversation={{
-              messages,
-              title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
-              modelLabel: "BQ Sqwad AI",
-              onClear: startNewChat,
-              onDelete: () => void removeChat(chatId),
-            }}
-          />
+          
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="More options">
+                <Menu className="size-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuLabel>AI Controls</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => setWorkspacesOpen(true)}>
+                Workspaces
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">Settings</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/profile">Account</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">Memory</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">AI Preferences</Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <AppMenu
+                conversation={{
+                  messages,
+                  title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
+                  modelLabel: "BQ Sqwad AI",
+                  onClear: startNewChat,
+                  onDelete: () => void removeChat(chatId),
+                }}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
+
 
       {liveOpen && <LiveWindow onClose={() => setLiveOpen(false)} />}
 
@@ -1017,6 +1024,31 @@ export function ChatWindow() {
                     </div>
                   )}
                   <MessageToolbar
+                    onCopy={() => {
+                      const text = message.parts
+                        .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+                        .join("")
+                        .trim();
+                      if (!text) return;
+                      void navigator.clipboard.writeText(text);
+                      toast.success("Text copied.");
+                    }}
+                    onCopyConversation={() => {
+                      const body = messages
+                        .map((m) => {
+                          const text = m.parts
+                            .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+                            .join("")
+                            .trim();
+                          if (!text) return "";
+                          return `${m.role === "user" ? "User" : "BQ Sqwad AI"}: ${text}`;
+
+                        })
+                        .filter(Boolean)
+                        .join("\n\n");
+                      void navigator.clipboard.writeText(body);
+                      toast.success("Conversation transcript copied.");
+                    }}
                     onReport={
                       message.role === "assistant"
                         ? () => {
@@ -1046,6 +1078,7 @@ export function ChatWindow() {
                         : undefined
                     }
                   />
+
                 </MessageContent>
               </Message>
             ))

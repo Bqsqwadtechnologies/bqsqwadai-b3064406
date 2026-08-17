@@ -236,3 +236,64 @@ export async function listReconciliationFindings(limit = 100): Promise<Reconcili
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
+
+/**
+ * Verifies that the 'credits' field on a user document matches the sum of its
+ * 'creditTransactions' ledger. If a discrepancy exists, it logs a finding and
+ * optionally alerts the admin.
+ */
+export async function reconcileUserBalances(limit = 100) {
+  const users = await adminQuery({ from: [{ collectionId: "users" }], limit });
+  let scanned = 0;
+  let corrected = 0;
+  const mismatches: Array<{ uid: string; expected: number; actual: number }> = [];
+
+  for (const user of users) {
+    const uid = String(user.id);
+    const actualTotal = (Number(user.credits) || 0) + (Number(user.subCredits) || 0);
+
+    // Fetch all transactions for this user
+    const txs = await adminQuery({
+      from: [{ collectionId: "creditTransactions" }],
+      where: {
+        fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } },
+      },
+    });
+
+    const ledgerSum = txs.reduce((sum, tx) => sum + (Number(tx.credits) || 0), 0);
+    const delta = Math.abs(ledgerSum - actualTotal);
+
+    if (delta > 0.001) {
+      mismatches.push({ uid, expected: round(ledgerSum), actual: round(actualTotal) });
+
+      // Log finding
+      await adminSetDoc(`creditReconciliation/${newId()}`, {
+        kind: "reserve_mismatch" as ReconciliationKind,
+        uid,
+        reserved: 0,
+        settled: round(actualTotal),
+        metered: round(ledgerSum),
+        delta: round(delta),
+        detail: `User balance (${round(actualTotal)}) does not match ledger sum (${round(ledgerSum)}).`,
+        recommendation:
+          "Investigate if a transaction failed to write or a balance update was lost. Recalculate and update the user document if the ledger is authoritative.",
+        autoResolved: false,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    scanned++;
+  }
+
+  if (mismatches.length > 0) {
+    await alertAdmin({
+      title: "User balance discrepancies found",
+      summary: `${mismatches.length} user(s) have balances that do not match their transaction history.`,
+      severity: "error",
+      lines: mismatches.slice(0, 10).map(m => `User <code>${m.uid}</code>: Expected ${m.expected} (ledger) / Actual ${m.actual} (document)`),
+      key: `balance-mismatch-${new Date().toISOString().slice(0, 10)}`,
+    });
+
+  }
+
+  return { scanned, mismatches, corrected };
+}

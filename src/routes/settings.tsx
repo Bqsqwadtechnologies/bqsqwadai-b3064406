@@ -163,82 +163,91 @@ function SettingsContent() {
       />
       <Section className="pt-10 pb-16">
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="panel space-y-5 p-6">
-            <h2 className="text-sm font-semibold">Profile</h2>
-            <div className="space-y-2">
-              <Label htmlFor="sname">Display name</Label>
-              <Input id="sname" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label>Email</Label>
-              <Input value={profile?.email ?? user?.email ?? ""} readOnly disabled />
-            </div>
-            <div className="space-y-2">
-              <Label>User ID (permanent — cannot be changed)</Label>
-              <div className="flex gap-2">
-                <Input value={profile?.userId ?? "—"} readOnly disabled />
-                <Button
-                  variant="silver"
-                  aria-label="Copy your User ID"
-                  disabled={!profile?.userId}
-                  onClick={async () => {
-                    if (!profile?.userId) return;
-                    await navigator.clipboard.writeText(profile.userId);
-                    toast.success("User ID copied.");
-                  }}
-                >
-                  <Copy className="size-4" />
-                </Button>
+          <div className="panel space-y-6 p-8">
+            <h2 className="text-2xl font-bold tracking-tight">Profile</h2>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="sname" className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Display name</Label>
+                <Input id="sname" value={fullName} onChange={(e) => setFullName(e.target.value)} className="text-lg h-12" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Email</Label>
+                <Input value={profile?.email ?? user?.email ?? ""} readOnly disabled className="text-lg h-12 bg-muted/20" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">User ID</Label>
+                <div className="flex gap-2">
+                  <Input value={profile?.userId ?? "—"} readOnly disabled className="text-lg h-12 bg-muted/20" />
+                  <Button
+                    variant="silver"
+                    aria-label="Copy your User ID"
+                    className="h-12 px-5"
+                    disabled={!profile?.userId}
+                    onClick={async () => {
+                      if (!profile?.userId) return;
+                      await navigator.clipboard.writeText(profile.userId);
+                      toast.success("User ID copied.");
+                    }}
+                  >
+                    <Copy className="size-5" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">Permanent unique identifier for your account data isolation.</p>
               </div>
             </div>
             <Button
               variant="hero"
+              className="w-full sm:w-auto h-12 px-8 text-base font-semibold"
               onClick={() => void save({ fullName: fullName.trim() })}
               disabled={saving}
             >
-              {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Save profile
+              {saving && <Loader2 className="mr-2 size-5 animate-spin" />}
+              Save changes
             </Button>
           </div>
 
-          <div className="panel space-y-5 p-6">
-            <h2 className="text-sm font-semibold">Voice, camera &amp; microphone</h2>
-            <Row
-              label="Spoken replies (text-to-speech)"
-              hint="The assistant reads answers out loud."
-              checked={voice}
-              onChange={(v) => {
-                setVoice(v);
-                setLocal(LOCAL_KEYS.voice, v);
-              }}
-            />
-            <Row
-              label="Continuous listening"
-              hint="Keep the microphone open during live camera and voice sessions."
-              checked={autoListen}
-              onChange={(v) => {
-                setAutoListen(v);
-                setLocal(LOCAL_KEYS.autoListen, v);
-              }}
-            />
-            <Row
-              label="Notifications"
-              hint="Announcements and credit alerts inside the app."
-              checked={notifications}
-              onChange={(v) => {
-                setNotifications(v);
-                setLocal(LOCAL_KEYS.notifications, v);
-              }}
-            />
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button asChild variant="silver" size="sm">
+
+          <div className="panel space-y-6 p-8">
+            <h2 className="text-2xl font-bold tracking-tight">Voice, camera &amp; microphone</h2>
+            <div className="space-y-4">
+              <Row
+                label="Spoken replies (text-to-speech)"
+                hint="The assistant reads answers out loud."
+                checked={voice}
+                onChange={(v) => {
+                  setVoice(v);
+                  setLocal(LOCAL_KEYS.voice, v);
+                }}
+              />
+              <Row
+                label="Continuous listening"
+                hint="Keep the microphone open during live camera and voice sessions."
+                checked={autoListen}
+                onChange={(v) => {
+                  setAutoListen(v);
+                  setLocal(LOCAL_KEYS.autoListen, v);
+                }}
+              />
+              <Row
+                label="Notifications"
+                hint="Announcements and credit alerts inside the app."
+                checked={notifications}
+                onChange={(v) => {
+                  setNotifications(v);
+                  setLocal(LOCAL_KEYS.notifications, v);
+                }}
+              />
+            </div>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button asChild variant="silver" size="lg" className="h-12 px-6">
                 <Link to="/camera">Live camera</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
+              <Button asChild variant="silver" size="lg" className="h-12 px-6">
                 <Link to="/voice">Live voice</Link>
               </Button>
             </div>
           </div>
+
 
           <div className="panel space-y-4 p-6 lg:col-span-2">
             <div>
@@ -385,35 +394,36 @@ function SettingsContent() {
             <SubscriptionsPanel />
           </div>
 
-          <div className="panel space-y-4 p-6">
-            <h2 className="text-sm font-semibold">About, products &amp; support</h2>
-            <p className="text-xs text-muted-foreground">
+          <div className="panel space-y-6 p-8">
+            <h2 className="text-2xl font-bold tracking-tight">About, products &amp; support</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Everything that used to sit under the chat now lives here, so the chat screen stays
               clean.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="silver" size="sm">
-                <Link to="/about">About BQ Sqwad AI</Link>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
+                <Link to="/about">About</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
                 <Link to="/features">Features</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
-                <Link to="/products">All products</Link>
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
+                <Link to="/products">Product Hub</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
                 <Link to="/pricing">Pricing</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
                 <Link to="/credits">Credits</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
-                <Link to="/receipts">Usage receipts</Link>
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
+                <Link to="/receipts">Receipts</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
-                <Link to="/contact">Contact us</Link>
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
+                <Link to="/contact">Support</Link>
               </Button>
             </div>
+
             <p className="text-xs text-muted-foreground">
               Support:{" "}
               <a href="mailto:hello@bqsqwadai.com" className="text-primary hover:underline">
@@ -423,15 +433,16 @@ function SettingsContent() {
             </p>
           </div>
 
-          <div className="panel space-y-4 p-6">
-            <h2 className="text-sm font-semibold">Privacy, data &amp; account</h2>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="silver" size="sm">
+          <div className="panel space-y-6 p-8">
+            <h2 className="text-2xl font-bold tracking-tight">Privacy, data &amp; account</h2>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
                 <Link to="/privacy-policy">Privacy policy</Link>
               </Button>
-              <Button asChild variant="silver" size="sm">
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
                 <Link to="/terms">Terms of service</Link>
               </Button>
+
               <Button
                 variant="silver"
                 size="sm"
@@ -448,19 +459,23 @@ function SettingsContent() {
                   URL.revokeObjectURL(url);
                 }}
               >
-                Export my data
+                Export data
               </Button>
-              <Button asChild variant="silver" size="sm">
-                <Link to="/contact">Contact support</Link>
+              <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
+                <Link to="/contact">Support</Link>
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
+
+            <p className="text-sm text-muted-foreground pt-4">
               Version {APP_VERSION} · BQ Sqwad Technologies
             </p>
-            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-              Sign out
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="ghost" size="xl" onClick={() => void signOut()} className="h-12 px-6">
+                Sign out
+              </Button>
+            </div>
           </div>
+
         </div>
       </Section>
     </>
@@ -479,14 +494,15 @@ function Row({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <p className="text-sm">{label}</p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
+    <div className="flex items-start justify-between gap-6 py-2">
+      <div className="space-y-1">
+        <p className="text-lg font-semibold leading-none">{label}</p>
+        <p className="text-sm text-muted-foreground leading-relaxed">{hint}</p>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} className="scale-110" />
     </div>
   );
+
 }
 
 /**

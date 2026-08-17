@@ -85,18 +85,19 @@ export function DeviceActivityPanel() {
   const toggleTrust = (patch: Partial<TrustSettings>) => setTrust(writeTrust(patch));
 
   return (
-    <div className="panel space-y-5 p-6">
+    <div className="panel space-y-6 p-8">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <Smartphone className="size-4 text-neon" /> Phone assistant
+          <h2 className="flex items-center gap-3 text-2xl font-bold tracking-tight">
+            <Smartphone className="size-6 text-neon" /> Phone assistant
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
             {device ? describeDevice(device) : "Checking this device…"} — what BQ Sqwad AI can
             actually do here. Anything marked unavailable is blocked by the phone, not faked.
           </p>
+
         </div>
-        <Button asChild variant="outline" size="sm" className="shrink-0">
+        <Button asChild variant="outline" size="xl" className="shrink-0 h-12 px-6">
           <Link to="/device">Full report</Link>
         </Button>
       </div>
@@ -106,9 +107,10 @@ export function DeviceActivityPanel() {
           MATRIX.map(({ key, label }) => {
             const cap = capability(key, device);
             return (
-              <div key={key} className="rounded-lg border border-border/60 bg-card p-3">
-                <p className="flex items-center justify-between gap-2 text-xs font-medium">
+              <div key={key} className="rounded-lg border border-border/60 bg-card p-4">
+                <p className="flex items-center justify-between gap-2 text-sm font-bold">
                   <span>{label}</span>
+
                   <span
                     className={
                       cap.level === "supported"
@@ -121,55 +123,62 @@ export function DeviceActivityPanel() {
                     {LEVEL_LABEL[cap.level]}
                   </span>
                 </p>
-                {cap.note && <p className="mt-1 text-[11px] text-muted-foreground">{cap.note}</p>}
+                {cap.note && <p className="mt-1 text-xs text-muted-foreground">{cap.note}</p>}
               </div>
             );
           })}
       </div>
 
-      <div className="space-y-3 rounded-lg border border-neon/25 bg-neon/5 p-3">
-        <h3 className="flex items-center gap-2 text-xs font-semibold">
-          <ShieldCheck className="size-3.5 text-neon" /> Trusted Assistant
+      <div className="space-y-4 rounded-lg border border-neon/25 bg-neon/5 p-6">
+        <h3 className="flex items-center gap-2 text-lg font-bold">
+          <ShieldCheck className="size-5 text-neon" /> Trusted Assistant
         </h3>
-        <label className="flex items-start justify-between gap-3 text-xs">
-          <span>
-            <span className="font-medium">Direct actions</span>
-            <span className="mt-0.5 block text-[11px] text-muted-foreground">
+
+        <label className="flex items-start justify-between gap-6 py-2">
+          <div className="space-y-1">
+            <p className="text-lg font-semibold leading-none">Direct actions</p>
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Run low-risk actions — torch, maps, location, opening an app — straight away, with no
               extra confirmation tap. Your phone still asks for any permission it needs.
-            </span>
-          </span>
+            </p>
+          </div>
+
           <Switch
             checked={trust.directActions}
             onCheckedChange={(value) => toggleTrust({ directActions: value })}
+            className="scale-110"
           />
         </label>
-        <label className="flex items-start justify-between gap-3 text-xs">
-          <span>
-            <span className="font-medium">Direct calls and messages</span>
-            <span className="mt-0.5 block text-[11px] text-muted-foreground">
+        <label className="flex items-start justify-between gap-6 py-2">
+          <div className="space-y-1">
+            <p className="text-lg font-semibold leading-none">Direct calls and messages</p>
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Skip the confirmation for calls and texts too. These reach other people and can cost
               money, so it stays off unless you turn it on.
-            </span>
-          </span>
+            </p>
+          </div>
+
           <Switch
             checked={trust.directCalls}
             disabled={!trust.directActions}
             onCheckedChange={(value) => toggleTrust({ directCalls: value })}
+            className="scale-110"
           />
         </label>
+
       </div>
 
       {permissions.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">
             Permissions your phone has reported
           </h3>
+
           <div className="grid gap-2 sm:grid-cols-2">
             {permissions.map(({ key, state }) => (
               <p
                 key={key}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-4 py-3 text-sm"
               >
                 <span>{PERMISSION_LABEL[key]}</span>
                 <span
@@ -186,7 +195,8 @@ export function DeviceActivityPanel() {
               </p>
             ))}
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
+
             Only your phone can change these. BQ Sqwad AI just remembers what it was told.
           </p>
         </div>
@@ -194,17 +204,18 @@ export function DeviceActivityPanel() {
 
       {pending.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">
             Waiting to finish
           </h3>
+
           <ul className="space-y-1">
             {pending.map((action) => (
               <li
                 key={action.id}
-                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-3 py-2 text-xs"
+                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm"
               >
                 <span className="font-medium">{action.label}</span>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-sm text-muted-foreground">
                   {action.awaiting
                     ? `Waiting for ${PERMISSION_LABEL[action.awaiting as PermissionKey] ?? action.awaiting} access — ask me again and I'll pick it up.`
                     : "Interrupted before it finished. Ask again to retry."}
@@ -217,17 +228,18 @@ export function DeviceActivityPanel() {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Device action history (this device only)
           </h3>
+
           {entries.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={() => clearActivity()}>
+            <Button size="xl" variant="ghost" onClick={() => clearActivity()} className="h-12 px-6">
               <Trash2 className="mr-1 size-3.5" /> Clear
             </Button>
           )}
         </div>
         {entries.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             No device actions yet. Try “turn on my flashlight” or “find the nearest pharmacy” in
             chat.
           </p>
@@ -236,8 +248,9 @@ export function DeviceActivityPanel() {
             {entries.map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 text-sm"
               >
+
                 <span className="truncate">
                   <span className="text-muted-foreground">
                     {new Date(entry.at).toLocaleTimeString([], {
@@ -255,7 +268,7 @@ export function DeviceActivityPanel() {
             ))}
           </ul>
         )}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Phone numbers, message text and coordinates are never saved in this history.
         </p>
       </div>
