@@ -125,7 +125,12 @@ export function orchestrate(
     // High-priority routing for Learning, Advice, etc.
     return { ...base, kind: "route", route };
   }
+  }
 
+  // Explicit route for Subject Intelligence / Learning search
+  if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
+    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
+  }
 
   // Creative/Document intents (backup if route detection missed it)
   if (IMAGE_EDIT_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "edit" };
@@ -134,15 +139,11 @@ export function orchestrate(
   if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
   if (DOC_SIGNALS.test(text)) return { ...base, kind: "document", text };
 
-  // Explicit route for Subject Intelligence / Learning search
-  if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
-    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
-  }
-
   // Intelligent fallback: if it looks like research or high complexity, mark it
   if (text.length > 500 || /\b(analyze|compare|research|investigate|summarize|detailed analysis)\b/i.test(text)) {
     return { ...base, kind: "research", question: text };
   }
+
 
 
   return { ...base, kind: "model" };
