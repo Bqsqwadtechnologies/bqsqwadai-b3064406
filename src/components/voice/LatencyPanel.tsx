@@ -19,29 +19,30 @@ export function LatencyPanel() {
   const avg = averages(traces);
 
   return (
-    <div className="space-y-3 rounded-2xl border border-border/60 bg-background/60 p-4">
+    <div className="space-y-4 rounded-2xl border border-border/60 bg-background/60 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Voice response timings</h3>
-        <Button variant="ghost" size="sm" onClick={clearVoiceLatency} disabled={!traces.length}>
+        <h3 className="text-lg font-bold">Voice response timings</h3>
+        <Button variant="ghost" size="xl" onClick={clearVoiceLatency} disabled={!traces.length} className="h-10 px-4">
           Clear
         </Button>
       </div>
-      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+
+      <div className="grid grid-cols-3 gap-3 text-center text-sm">
         <div className="rounded-xl border border-border/50 p-2">
           <p className="text-muted-foreground">To transcript</p>
-          <p className="mt-1 font-semibold tabular-nums">{ms(avg.transcription)}</p>
+          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.transcription)}</p>
         </div>
         <div className="rounded-xl border border-border/50 p-2">
           <p className="text-muted-foreground">To first word</p>
-          <p className="mt-1 font-semibold tabular-nums">{ms(avg.firstToken)}</p>
+          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.firstToken)}</p>
         </div>
         <div className="rounded-xl border border-border/50 p-2">
           <p className="text-muted-foreground">To first audio</p>
-          <p className="mt-1 font-semibold tabular-nums">{ms(avg.firstAudio)}</p>
+          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.firstAudio)}</p>
         </div>
       </div>
       {traces.length ? (
-        <ul className="space-y-1 text-[11px] text-muted-foreground">
+        <ul className="space-y-2 text-xs text-muted-foreground pt-2">
           {traces.slice(0, 6).map((trace) => {
             const s = summarize(trace);
             return (
@@ -57,7 +58,7 @@ export function LatencyPanel() {
           })}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Start a live voice session — each spoken turn is timed here so slow stages are obvious.
         </p>
       )}
