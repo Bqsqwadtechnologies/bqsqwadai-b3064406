@@ -840,19 +840,9 @@ export function videoEditInstruction(op: EditVideoOperation, detail: string): st
   switch (op) {
     case "replace-background-text":
       return `Recreate this scene as a smooth cinematic video, replacing the background with: ${detail}. Keep the main subject's appearance, pose and motion consistent with the reference frame.`;
-    case "replace-background-video":
-      return `Recreate this scene as a smooth cinematic video, placing the main subject from the reference frame in front of the background style shown, matched in lighting and perspective.`;
-    case "generate-background":
-      return `Generate a short cinematic video that continues naturally from the reference frame, rendering the background as: ${detail}.`;
-    case "remove-object":
-      return `Recreate this scene as a smooth cinematic video with the following removed and realistically filled in: ${detail}. Keep the rest of the scene and subject consistent with the reference frame.`;
-    case "enhance-scene":
-      return `Recreate this scene as a smooth, sharp, professionally graded cinematic video: improved lighting, colour and clarity, same subject and composition as the reference frame.`;
-    case "auto-edit":
-      return `Recreate this scene as a polished, professionally edited cinematic video with smooth camera motion, balanced colour grading and cinematic pacing, keeping the subject and composition from the reference frame. ${detail}`;
-    default:
-      return detail;
-  }
+/** @deprecated Veo instructions are retired. */
+export function videoEditInstruction(operation: string, detail: string): string {
+  return detail || operation;
 }
 
 /** Generalised Veo kickoff (RETIRED). */
@@ -1039,8 +1029,9 @@ async function startVeoSegments(_input: any): Promise<VideoSegment[]> {
   throw new Error("Veo engine is retired.");
 }
 
-export function veoResolution(quality: QualityLevel): "720p" | "1080p" {
-  return quality === "4k" || quality === "2k" ? "1080p" : "720p";
+/** @deprecated Veo resolution mapper is retired. */
+export function veoResolution(_quality: string): "720p" | "1080p" {
+  return "720p";
 }
 
 /* -------------------------------------------------------------------------- */
