@@ -46,6 +46,15 @@ export function ChatDrawer({
   loading 
 }: ChatDrawerProps) {
   const [search, setSearch] = useState("");
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => setTouchStartX(e.touches[0].clientX);
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX === null) return;
+    const diffX = e.changedTouches[0].clientX - touchStartX;
+    if (diffX < -50) onClose?.();
+    setTouchStartX(null);
+  };
 
   const filtered = chats.filter(c => 
     c.title.toLowerCase().includes(search.toLowerCase()) || 
@@ -56,7 +65,11 @@ export function ChatDrawer({
   const recent = filtered.filter(c => !c.pinned && !c.archived);
 
   return (
-    <div className="flex h-full flex-col bg-black text-white">
+    <div 
+      className="flex h-full flex-col bg-black text-white touch-pan-y"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       <div className="p-4 flex items-center justify-between">
         <h2 className="text-3xl font-bold tracking-tight">Chats</h2>
         {onClose && (

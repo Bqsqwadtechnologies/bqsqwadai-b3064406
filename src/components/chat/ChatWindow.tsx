@@ -65,7 +65,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { AppMenu, transcript } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
-import { ModuleTiles } from "@/components/chat/ModuleTiles";
+import { ModeSwitcher } from "@/components/chat/ModeSwitcher";
+import { AI_MODES, type AiMode } from "@/lib/modes";
+import { PersonaChat } from "@/components/chat/PersonaChat";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
 import { useReadAloud } from "@/hooks/use-read-aloud";
@@ -185,7 +187,7 @@ export function ChatWindow() {
   const [renameValue, setRenameValue] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [activeMode, setActiveMode] = useState<AiMode>("general");
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
@@ -440,20 +442,23 @@ export function ChatWindow() {
     setFiles((prev) => [...prev, ...accepted].slice(0, 10));
   }, []);
 
-  const handleTouchStart = (e: React.TouchEvent) => setTouchStartX(e.touches[0].clientX);
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX === null) return;
-    const diffX = e.changedTouches[0].clientX - touchStartX;
-    if (diffX > 50 && touchStartX < 50) setHistoryOpen(true);
-    if (diffX < -50 && historyOpen) setHistoryOpen(false);
-    setTouchStartX(null);
+  const handleModeChange = (mode: AiMode) => {
+    const config = AI_MODES.find(m => m.id === mode);
+    if (config?.to && !config.isPersona) {
+      void navigate({ to: config.to });
+      return;
+    }
+    setActiveMode(mode);
+    if (mode === "live-voice") {
+       void startLive();
+    }
   };
+
+  const currentModeConfig = AI_MODES.find(m => m.id === activeMode);
 
   return (
     <div 
       className={cn("relative flex h-screen w-full flex-col overflow-hidden bg-black", theme.wallpaper ? "bg-transparent" : "bg-black")}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
     >
       {theme.wallpaper && (
         <div className="absolute inset-0 pointer-events-none z-0" style={{ 
@@ -471,10 +476,17 @@ export function ChatWindow() {
             <Menu className="size-8" />
           </Button>
           <div className="flex items-center gap-2">
-             <LogoMark className="size-10" />
-             <span className="hidden text-2xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
+             <LogoMark size="sm" />
+             <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
           </div>
         </div>
+
+        <ModeSwitcher 
+          activeMode={activeMode} 
+          onModeChange={handleModeChange}
+          className="mx-4 hidden lg:flex flex-1 max-w-2xl bg-transparent border-none" 
+        />
+
         <div className="flex items-center gap-2">
           <AppMenu 
             conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
@@ -485,6 +497,10 @@ export function ChatWindow() {
           />
         </div>
       </header>
+
+      <div className="lg:hidden z-30">
+        <ModeSwitcher activeMode={activeMode} onModeChange={handleModeChange} />
+      </div>
 
       <main className="relative z-10 flex flex-1 overflow-hidden">
         <aside className="hidden w-72 shrink-0 border-r border-border/40 bg-black/40 lg:block">
@@ -497,12 +513,46 @@ export function ChatWindow() {
           </SheetContent>
         </Sheet>
 
-        <div className="relative flex flex-1 flex-col overflow-hidden">
-          <Conversation className="flex-1">
+        <div className="relative flex flex-1 flex-col overflow-hidden touch-none">
+          {currentModeConfig?.isPersona ? (
+            <PersonaChat
+              persona={activeMode as any}
+              title={currentModeConfig.label}
+              subtitle="Specialized AI Assistant"
+              emptyTitle={`Meet ${currentModeConfig.label}`}
+              emptyDescription={`Your ${currentModeConfig.label} is here to help.`}
+              suggestions={SUGGESTIONS}
+              placeholder={`Message ${currentModeConfig.label}...`}
+              storageKey={`persona:${activeMode}`}
+            />
+          ) : activeMode === "live-voice" ? (
+             <div className="flex-1 flex flex-col items-center justify-center bg-black p-6 text-center">
+                <div className="size-48 rounded-full bg-neon/20 animate-pulse flex items-center justify-center">
+                  <Mic className="size-20 text-neon" />
+                </div>
+                <h2 className="mt-8 text-3xl font-bold">AI Live Voice</h2>
+                <p className="mt-4 text-silver max-w-md text-lg">Speak naturally with BQ Sqwad AI. Listening...</p>
+                <Button variant="outline" onClick={() => setActiveMode("general")} className="mt-8 rounded-full border-white/20">
+                  Switch to Text
+                </Button>
+             </div>
+          ) : activeMode === "live-camera" ? (
+             <div className="flex-1 flex flex-col items-center justify-center bg-black p-6 text-center">
+                <div className="size-48 rounded-2xl bg-neon/20 animate-pulse flex items-center justify-center">
+                  <Camera className="size-20 text-neon" />
+                </div>
+                <h2 className="mt-8 text-3xl font-bold">AI Live Camera</h2>
+                <p className="mt-4 text-silver max-w-md text-lg">Show the AI what you see. Analyzing video stream...</p>
+                <Button variant="outline" onClick={() => setActiveMode("general")} className="mt-8 rounded-full border-white/20">
+                  Switch to Text
+                </Button>
+             </div>
+          ) : (
+            <>
+          <Conversation className="flex-1 touch-pan-y pointer-events-auto">
             <ConversationContent className="mx-auto w-full max-w-4xl px-4 py-4 md:px-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
-                  <ModuleTiles />
                   <div className="mt-8 grid gap-2 sm:grid-cols-2">
                     {SUGGESTIONS.map(s => (
                       <button key={s} onClick={() => submit(s)} className="rounded-xl border border-border/40 bg-card/40 p-4 text-left font-medium hover:border-neon/50 hover:bg-neon/5 transition-colors">
@@ -568,26 +618,23 @@ export function ChatWindow() {
                     <PromptInputTools>
                       <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
                     </PromptInputTools>
-                    <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} className="h-10 w-10" />
+                    <div className="flex items-center gap-2">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className={cn("h-10 w-10", dictation.state === 'recording' && "text-destructive animate-pulse")} 
+                        onClick={() => dictation.state === 'recording' ? dictation.stop() : dictation.start()}
+                      >
+                        {dictation.state === 'recording' ? <MicOff className="size-6" /> : <Mic className="size-6" />}
+                      </Button>
+                      <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} className="h-10 w-10" />
+                    </div>
                  </PromptInputFooter>
                </PromptInput>
-
-               <div className="mt-4 flex flex-wrap gap-2">
-                  <Button variant="ghost" onClick={toggleCamera} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
-                    {isCameraOn ? <Video className="size-5" /> : <VideoOff className="size-5" />} Camera
-                  </Button>
-                  <Button variant="ghost" onClick={() => dictation.state === 'recording' ? dictation.stop() : dictation.start()} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
-                    {dictation.state === 'recording' ? <MicOff className="size-5" /> : <Mic className="size-5" />} Voice
-                  </Button>
-                  <Button variant="ghost" onClick={() => startLive()} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
-                    <Wifi className="size-5" /> Live Mode
-                  </Button>
-                  <Button variant="ghost" onClick={toggleReadAloud} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
-                    {readAloud ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />} AI Voice
-                  </Button>
-               </div>
              </div>
           </div>
+          </>
+          )}
         </div>
       </main>
 
