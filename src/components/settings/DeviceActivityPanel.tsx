@@ -107,8 +107,8 @@ export function DeviceActivityPanel() {
             const cap = capability(key, device);
             return (
               <div key={key} className="rounded-lg border border-border/60 bg-card p-4">
-                <p className="flex items-center justify-between gap-2 text-sm font-bold">
-                  <span>{label}</span>
+                <p className="flex items-center justify-between gap-2 text-base font-bold">
+                  <span className="text-white">{label}</span>
 
                   <span
                     className={
@@ -122,7 +122,7 @@ export function DeviceActivityPanel() {
                     {LEVEL_LABEL[cap.level]}
                   </span>
                 </p>
-                {cap.note && <p className="mt-1 text-xs text-muted-foreground">{cap.note}</p>}
+                {cap.note && <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{cap.note}</p>}
               </div>
             );
           })}
@@ -136,7 +136,7 @@ export function DeviceActivityPanel() {
         <label className="flex items-start justify-between gap-6 py-2">
           <div className="space-y-1">
             <p className="text-lg font-semibold leading-none">Direct actions</p>
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <p className="text-base text-muted-foreground leading-relaxed">
               Run low-risk actions — torch, maps, location, opening an app — straight away, with no
               extra confirmation tap. Your phone still asks for any permission it needs.
             </p>
@@ -151,7 +151,7 @@ export function DeviceActivityPanel() {
         <label className="flex items-start justify-between gap-6 py-2">
           <div className="space-y-1">
             <p className="text-lg font-semibold leading-none">Direct calls and messages</p>
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <p className="text-base text-muted-foreground leading-relaxed">
               Skip the confirmation for calls and texts too. These reach other people and can cost
               money, so it stays off unless you turn it on.
             </p>
@@ -169,7 +169,7 @@ export function DeviceActivityPanel() {
 
       {permissions.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">
+          <h3 className="text-base font-bold uppercase tracking-wider text-white/70 mb-4">
             Permissions your phone has reported
           </h3>
 
