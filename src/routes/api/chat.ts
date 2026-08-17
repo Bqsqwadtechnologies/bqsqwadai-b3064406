@@ -854,9 +854,11 @@ export const Route = createFileRoute("/api/chat")({
                 webSearch: searchEnabled,
               });
               if (reservationId) {
-                const { creditsForUsage, settleChatReservation } = await import("@/lib/credits.server");
-                const actualCost = creditsForUsage(usage, undefined, MODEL_ID);
-                await settleChatReservation(reservationId, actualCost, {
+                const { settleChatReservation } = await import("@/lib/credits.server");
+                // The chatCost calculated at the start is our authoritative tier-based cost.
+                // For chat streaming, we use the reserved tier cost rather than raw token math
+                // to maintain consistent pricing tiers.
+                await settleChatReservation(reservationId, chatCost, {
                   inputTokens: usage?.inputTokens ?? 0,
                   outputTokens: usage?.outputTokens ?? 0,
                   cachedInputTokens:
