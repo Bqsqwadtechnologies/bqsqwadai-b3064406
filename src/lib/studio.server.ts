@@ -1029,8 +1029,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
 }
 
 export function qualityLabel(quality: string): string {
-  const { QUALITY_LABEL_MAP } = require("./quality-pricing");
-  return (QUALITY_LABEL_MAP as Record<string, string>)[quality] ?? quality;
+  return quality;
 }
 
 /* -------------------------------------------------------------------------- */

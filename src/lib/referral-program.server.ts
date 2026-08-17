@@ -1160,14 +1160,14 @@ export async function adminStats() {
   return {
     participants: real.length,
     officialAccounts: profiles.length - real.length,
-    totalReferrals: real.reduce((s, p) => s + p.referrals, 0),
-    subscribedReferrals: real.reduce((s, p) => s + p.subscribedReferrals, 0),
-    totalPoints: real.reduce((s, p) => s + p.points, 0),
+    totalReferrals: real.reduce((s: number, p: any) => s + p.referrals, 0),
+    subscribedReferrals: real.reduce((s: number, p: any) => s + p.subscribedReferrals, 0),
+    totalPoints: real.reduce((s: number, p: any) => s + p.points, 0),
     blocked: profiles.filter((p) => p.blocked).length,
     rewardsIssued: rewards.length,
     rewardsPending: rewards.filter((r) => r.status === "pending").length,
     cashOutstanding: rewards
-      .filter((r) => r.type === "cash" && r.status !== "paid" && r.status !== "reversed")
-      .reduce((s, r) => s + r.amount, 0),
+      .filter((r: any) => r.type === "cash" && r.status !== "paid" && r.status !== "reversed")
+      .reduce((s: number, r: any) => s + r.amount, 0),
   };
 }
