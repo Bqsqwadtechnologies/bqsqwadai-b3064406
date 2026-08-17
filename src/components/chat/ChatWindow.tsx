@@ -513,7 +513,7 @@ export function ChatWindow() {
           </SheetContent>
         </Sheet>
 
-        <div className="relative flex flex-1 flex-col overflow-hidden touch-none">
+        <div className="relative flex flex-1 flex-col overflow-hidden">
           {currentModeConfig?.isPersona ? (
             <PersonaChat
               persona={activeMode as any}
