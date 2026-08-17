@@ -249,7 +249,7 @@ export function ChatWindow() {
                 const lastUser = [...chat.messages].reverse().find((m) => m.role === "user");
                 if (lastUser) {
                   const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
-                  if (textPart) void chat.append({ role: "user", content: textPart.text });
+                  if (textPart) void chat.sendMessage(textPart.text);
                 }
               }
             },
@@ -268,7 +268,7 @@ export function ChatWindow() {
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     if (lastUser) {
       const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
-      if (textPart) void chat.append({ role: "user", content: textPart.text });
+      if (textPart) void sendMessage(textPart.text);
     }
   };
 
