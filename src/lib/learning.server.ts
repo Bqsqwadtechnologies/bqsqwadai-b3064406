@@ -549,9 +549,11 @@ function teacherPrompt(
       ? "Provide in-depth explanations with deep theoretical context."
       : "Provide concise, direct explanations focused on key concepts.";
 
+  const fingerprint = topic.toLowerCase().trim();
+  const isRepeat = history?.some(h => h.topic.toLowerCase().trim() === fingerprint);
   const historyContext =
     history && history.length > 0
-      ? `Recent topics studied: ${history.map((h) => h.topic).join(", ")}. Avoid repeating basic definitions already covered; instead, build upon them or offer a deeper perspective.`
+      ? `Recent topics studied: ${history.map((h) => h.topic).join(", ")}. ${isRepeat ? "NOTE: This exact topic was studied before. DO NOT REPEAT the previous content. Build on it, show advanced examples, or tackle a related sub-topic." : "Avoid repeating basic definitions already covered; instead, build upon them or offer a deeper perspective."}`
       : "";
 
   const modeInstruction =
@@ -562,6 +564,7 @@ function teacherPrompt(
         : mode === "quiz"
           ? "Create a focused 5-10 question quiz with detailed feedback for each answer."
           : "Teach the topic properly: explain the idea, show a worked example, then check understanding.";
+
 
   return `You are a BQ Sqwad Learning AI teacher — patient, warm and excellent at explaining.
 

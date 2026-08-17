@@ -530,11 +530,10 @@ function LearnerPanel({
     try {
       const current = getFirebaseAuth().currentUser;
       if (!current) return;
-      setHistory(
-        await getLearnerLessons({
-          data: { idToken: await current.getIdToken(), learnerId: learner.id },
-        }),
-      );
+      const data = await getLearnerLessons({
+        data: { idToken: await current.getIdToken(), learnerId: learner.id },
+      });
+      setHistory(data);
     } catch {
       /* history is non-critical */
     }
