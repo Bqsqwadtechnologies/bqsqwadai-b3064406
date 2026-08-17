@@ -36,22 +36,41 @@ export type ProviderManifest = {
 };
 
 export const PROVIDER_MANIFESTS: Record<ProviderId, ProviderManifest> = {
-  "openai": {
+  openai: {
     id: "openai",
     name: "OpenAI",
-    capabilities: ["text", "vision", "reasoning", "coding", "structuredOutput", "search"],
+    capabilities: [
+      "text",
+      "vision",
+      "reasoning",
+      "coding",
+      "structuredOutput",
+      "search",
+      "toolCalling",
+      "streaming",
+    ],
   },
   "lovable-gateway": {
     id: "lovable-gateway",
     name: "Lovable Gateway",
-    capabilities: ["text", "vision", "search"],
+    capabilities: ["text", "vision", "search", "streaming"],
   },
   "google-gemini": {
     id: "google-gemini",
     name: "Google Gemini",
-    capabilities: ["text", "vision", "reasoning", "coding", "search", "structuredOutput"],
+    capabilities: [
+      "text",
+      "vision",
+      "reasoning",
+      "coding",
+      "search",
+      "structuredOutput",
+      "toolCalling",
+      "streaming",
+    ],
   },
 };
+
 
 /**
  * Lovable AI Gateway provider.
