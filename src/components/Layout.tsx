@@ -8,7 +8,7 @@ import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 export function Layout({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
   const { theme } = useThemeStore();
   
-  const wallpaperLayer = theme.wallpaper && (
+  const wallpaperLayer = theme.wallpaper ? (
     <>
       <div className="fixed inset-0 pointer-events-none z-[-1]" style={{ 
         backgroundImage: `url(${theme.wallpaper})`,
@@ -25,7 +25,8 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
         }} />
       )}
     </>
-  );
+  ) : null;
+
 
   if (bare) {
     return (
