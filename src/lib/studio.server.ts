@@ -391,40 +391,33 @@ function geminiKey(): string {
   return key.trim();
 }
 
-/** Kick off a Veo generation. Returns the long-running operation name. */
+/** Kick off a video generation. Returns the long-running operation name. */
 export async function startVideoOperation(
   _prompt: string,
   _quality: VideoQuality,
   _attachments: StudioAttachment[] = [],
 ): Promise<string> {
-  throw new Error("Veo operation is retired.");
+  throw new Error("Veo operation is retired: use startPresenterSegments() instead.");
 }
 
-export type VideoOperationResult =
-  | { status: "pending" }
-  | { status: "ready"; bytes: Uint8Array }
-  | { status: "failed"; message: string };
+/** 
+ * Ensure every quality label is mapped, defaulting to a title-cased version 
+ * of the key if missing, so the UI always looks professional.
+ */
+const QUALITY_NAMES: Record<string, string> = {
+  sd: "Standard",
+  hd: "1080p HD",
+  "2k": "2K Quad HD",
+  "4k": "4K Ultra HD",
+};
 
-export async function pollVideoOperation(name: string): Promise<VideoOperationResult> {
-  if (name.startsWith("heygen:")) {
-    const { getHeygenStatus, downloadHeygenVideo } = await import("@/lib/heygen.server");
-    const status = await getHeygenStatus(name.slice(7));
-    if (status.status === "pending") return { status: "pending" };
-    if (status.status === "failed") return { status: "failed", message: status.message };
-    return { status: "ready", bytes: await downloadHeygenVideo(status.url) };
-  }
-  if (name.startsWith("kyma:")) {
-    const { pollKymaJob } = await import("@/lib/kyma.server");
-    const result = await pollKymaJob(name);
-    return result.status === "pending" ? { status: "pending" } : result;
-  }
-  if (name.startsWith("kling:")) {
-    const { pollKlingClip } = await import("@/lib/kling.server");
-    const result = await pollKlingClip(name);
-    return result.status === "pending" ? { status: "pending" } : result;
-  }
-  return { status: "failed", message: "Veo engine is retired." };
+export function qualityLabel(quality: string): string {
+  const lower = String(quality).toLowerCase();
+  return (QUALITY_LABEL_MAP as Record<string, string>)[lower] || 
+         QUALITY_NAMES[lower] || 
+         (quality.charAt(0).toUpperCase() + quality.slice(1));
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Music                                                                      */
