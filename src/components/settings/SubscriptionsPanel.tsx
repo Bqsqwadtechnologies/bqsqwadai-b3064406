@@ -68,13 +68,14 @@ export function SubscriptionsPanel() {
   const reminders = billing?.reminders ?? [];
 
   return (
-    <div className="panel space-y-5 p-6">
+    <div className="panel space-y-6 p-8">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <CreditCard className="size-4 text-neon" /> Payment &amp; Subscription
+        <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          <CreditCard className="size-6 text-neon" /> Payment &amp; Subscription
         </h2>
-        {loading ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : null}
+        {loading ? <Loader2 className="size-5 animate-spin text-muted-foreground" /> : null}
       </div>
+
 
       {reminders.length > 0 ? (
         <div className="space-y-2">
@@ -90,25 +91,28 @@ export function SubscriptionsPanel() {
         </div>
       ) : null}
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground leading-relaxed">
         Free trials are completely free — nothing is charged while a trial is running. A payment
         method is kept on file only so your plan can renew when the trial ends. Switch auto-renewal
         off or cancel before the trial end date and you will never be charged.
       </p>
 
-      <div className="rounded-xl border border-border/60 p-4">
-        <p className="text-xs font-medium">Payment method</p>
+
+      <div className="rounded-xl border border-border/60 p-6">
+        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Payment method</p>
+
         {billing?.paymentMethod ? (
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <span className="text-sm">
+            <span className="text-lg font-medium">
               {billing.paymentMethod.brand} ···· {billing.paymentMethod.last4}
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               added {day(billing.paymentMethod.addedAt)}
             </span>
-            <Button asChild size="sm" variant="silver">
+            <Button asChild size="xl" variant="silver" className="h-12 px-6">
               <Link to="/subscribe">Change card</Link>
             </Button>
+
             <Button
               size="sm"
               variant="ghost"
@@ -122,31 +126,33 @@ export function SubscriptionsPanel() {
           </div>
         ) : (
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               No card saved. A verified card is required for premium modules.
             </p>
-            <Button asChild size="sm" variant="hero">
+            <Button asChild size="xl" variant="hero" className="h-12 px-8">
               <Link to="/subscribe">Add payment method</Link>
             </Button>
+
           </div>
         )}
       </div>
 
       <div className="space-y-3">
-        <p className="text-xs font-medium">Subscriptions</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Subscriptions</p>
         {subs.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             No premium subscriptions yet.{" "}
-            <Link to="/subscribe" className="text-neon underline-offset-2 hover:underline">
+            <Link to="/subscribe" className="text-neon underline-offset-2 hover:underline font-medium">
               View plans
             </Link>
             .
           </p>
+
         ) : (
           subs.map((sub) => (
-            <div key={sub.module} className="rounded-xl border border-border/60 p-4">
+            <div key={sub.module} className="rounded-xl border border-border/60 p-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold">{sub.label}</span>
+                <span className="text-lg font-bold">{sub.label}</span>
                 <Badge variant="secondary">{sub.planName || sub.planId}</Badge>
                 <Badge variant="secondary">
                   {sub.trialing ? "Free trial" : sub.active ? "Active" : sub.status}
@@ -155,11 +161,12 @@ export function SubscriptionsPanel() {
                   <Badge variant="destructive">Payment failed — update your card</Badge>
                 ) : null}
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="mt-3 text-sm text-muted-foreground">
                 {sub.amount > 0 ? money(sub.amount, sub.currency) : "—"} · {sub.cycle} ·{" "}
                 {sub.autoRenew ? "renews" : "ends"} {day(sub.renewsAt)}
               </p>
-              <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+              <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+
                 {sub.trialEndsAt ? (
                   <p>Free trial ends {day(sub.trialEndsAt)} — no charge until then.</p>
                 ) : null}
@@ -172,8 +179,10 @@ export function SubscriptionsPanel() {
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-2 text-xs">
+                <label className="flex items-center gap-3 text-sm font-medium">
                   <Switch
+                    className="scale-110"
+
                     checked={sub.autoRenew}
                     disabled={busy}
                     onCheckedChange={(next) =>
@@ -187,8 +196,10 @@ export function SubscriptionsPanel() {
                   Auto-renewal
                 </label>
                 <Button
-                  size="sm"
+                  size="lg"
                   variant="ghost"
+                  className="h-10 px-4"
+
                   disabled={busy}
                   onClick={() =>
                     void withToken((idToken) =>
@@ -205,16 +216,18 @@ export function SubscriptionsPanel() {
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs font-medium">Billing history</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pt-4">Billing history</p>
         {(billing?.receipts ?? []).length === 0 ? (
-          <p className="text-xs text-muted-foreground">No premium charges yet.</p>
+          <p className="text-sm text-muted-foreground">No premium charges yet.</p>
+
         ) : (
           <div className="space-y-1.5">
             {(billing?.receipts ?? []).map((receipt) => (
               <div
                 key={receipt.id || receipt.reference}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 px-4 py-3 text-sm"
               >
+
                 <span>
                   {day(receipt.createdAt)} · {receipt.planName} · {receipt.kind}
                 </span>

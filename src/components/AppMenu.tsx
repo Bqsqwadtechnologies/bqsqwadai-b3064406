@@ -34,7 +34,7 @@ function transcript(messages: UIMessage[]): string {
         .join("")
         .trim();
       if (!text) return "";
-      return `${message.role === "user" ? "You" : "BQ Sqwad AI"}: ${text}`;
+      return `${message.role === "user" ? "User" : "BQ Sqwad AI"}: ${text}`;
     })
     .filter(Boolean)
     .join("\n\n");

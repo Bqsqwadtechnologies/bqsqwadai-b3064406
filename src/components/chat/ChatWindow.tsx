@@ -623,25 +623,16 @@ export function ChatWindow() {
         </div>
       )}
 
-      {/* Top bar: left menu (new chat / history / profile) + right three-dot menu */}
+      {/* Top bar: Left Sidebar Trigger + Logo + Right Menu Trigger */}
       <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Chat menu">
-              <Menu className="size-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-52">
-            <DropdownMenuLabel>Chats</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={startNewChat}>New chat</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>Chat history</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setWorkspacesOpen(true)}>Workspaces</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link to="/profile">Profile</Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          aria-label="Open chat history" 
+          onClick={() => setHistoryOpen(true)}
+        >
+          <Menu className="size-5" />
+        </Button>
 
         <LogoMark size="sm" />
         <div className="min-w-0 flex-1">
@@ -650,19 +641,7 @@ export function ChatWindow() {
             {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
           </p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="New chat" onClick={startNewChat}>
-          <MessageSquarePlus className="size-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={readAloud ? "Turn voice reading off" : "Read answers out loud"}
-          aria-pressed={readAloud}
-          onClick={toggleReadAloud}
-          className={readAloud ? "text-neon" : undefined}
-        >
-          {readAloud ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
-        </Button>
+        
         <div className="flex items-center gap-1.5 sm:gap-2">
           <Button
             variant="hero"
@@ -676,17 +655,45 @@ export function ChatWindow() {
             <Zap className="size-4 fill-current" />
             <span className="hidden sm:inline">Go Live</span>
           </Button>
-          <AppMenu
-            conversation={{
-              messages,
-              title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
-              modelLabel: "BQ Sqwad AI",
-              onClear: startNewChat,
-              onDelete: () => void removeChat(chatId),
-            }}
-          />
+          
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="More options">
+                <Menu className="size-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuLabel>AI Controls</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => setWorkspacesOpen(true)}>
+                Workspaces
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">Settings</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/profile">Account</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">Memory</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">AI Preferences</Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <AppMenu
+                conversation={{
+                  messages,
+                  title: chats.find((c) => c.id === chatId)?.title ?? "BQ Sqwad AI conversation",
+                  modelLabel: "BQ Sqwad AI",
+                  onClear: startNewChat,
+                  onDelete: () => void removeChat(chatId),
+                }}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
+
 
       {liveOpen && <LiveWindow onClose={() => setLiveOpen(false)} />}
 
@@ -1008,15 +1015,42 @@ export function ChatWindow() {
                             );
                           }
                           return (
-                            <div key={idx} className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-1.5 text-xs">
-                              <Paperclip className="size-3" />
-                              <span className="max-w-[120px] truncate">{p.filename || "Attached file"}</span>
+                            <div key={idx} className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-2 text-sm font-semibold">
+                              <Paperclip className="size-4" />
+                              <span className="max-w-[160px] truncate">{p.filename || "Attached file"}</span>
+
                             </div>
                           );
                         })}
                     </div>
                   )}
                   <MessageToolbar
+                    onCopy={() => {
+                      const text = message.parts
+                        .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+                        .join("")
+                        .trim();
+                      if (!text) return;
+                      void navigator.clipboard.writeText(text);
+                      toast.success("Text copied.");
+                    }}
+                    onCopyConversation={() => {
+                      const body = messages
+                        .map((m) => {
+                          const text = m.parts
+                            .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+                            .join("")
+                            .trim();
+                          if (!text) return "";
+                          return `${m.role === "user" ? "User" : "BQ Sqwad AI"}: ${text}`;
+
+
+                        })
+                        .filter(Boolean)
+                        .join("\n\n");
+                      void navigator.clipboard.writeText(body);
+                      toast.success("Conversation transcript copied.");
+                    }}
                     onReport={
                       message.role === "assistant"
                         ? () => {
@@ -1046,6 +1080,7 @@ export function ChatWindow() {
                         : undefined
                     }
                   />
+
                 </MessageContent>
               </Message>
             ))
@@ -1073,9 +1108,9 @@ export function ChatWindow() {
             {files.map((file, index) => (
               <span
                 key={`${file.name}-${index}`}
-                className="inline-flex max-w-full items-center gap-2 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs text-white"
+                className="inline-flex max-w-full items-center gap-3 rounded-full border border-neon/50 bg-neon/15 px-4 py-2 text-sm font-semibold text-white"
               >
-                <Paperclip className="size-3 shrink-0" />
+                <Paperclip className="size-4 shrink-0" />
                 <span className="truncate">{file.name}</span>
                 <button
                   type="button"
@@ -1083,7 +1118,7 @@ export function ChatWindow() {
                   onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
                   className="shrink-0 text-silver hover:text-destructive"
                 >
-                  <X className="size-3" />
+                  <X className="size-4" />
                 </button>
               </span>
             ))}
@@ -1093,7 +1128,8 @@ export function ChatWindow() {
         {/* One wide container holds text, upload, voice, camera and send */}
         <div className="mx-auto w-full max-w-none">
           <PromptInput
-            className="w-full min-w-0 rounded-[28px] border-neon/25 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
+            className="w-full min-w-0 rounded-[32px] border-neon/30 p-2 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
+
             onSubmit={(_, event) => {
               event.preventDefault();
               submit(input);
@@ -1106,18 +1142,19 @@ export function ChatWindow() {
               placeholder="Message BQ Sqwad AI..."
               className="max-h-56 min-h-[60px] text-lg sm:min-h-[72px] sm:text-xl"
             />
-            <PromptInputFooter className="justify-between gap-1 py-1">
+            <PromptInputFooter className="justify-between gap-2 py-2">
               <PromptInputTools>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   aria-label="Upload photos, PDFs or other files"
                   title="Upload photos, PDFs or files"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-silver hover:text-white"
+                  className="size-10 text-silver hover:text-white"
+
                 >
-                  <Paperclip className="size-4" />
+                  <Paperclip className="size-5" />
                 </Button>
                 {dictation.state === "recording" && (
                    <DictationBar
@@ -1138,12 +1175,12 @@ export function ChatWindow() {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-sm"
+                      size="icon"
                       title="Retry"
                       onClick={() => void reload()}
                       className="text-silver hover:text-white"
                     >
-                      <RefreshCcw className="size-4" />
+                      <RefreshCcw className="size-5" />
                     </Button>
                   )}
                   <PromptInputSubmit
@@ -1158,29 +1195,34 @@ export function ChatWindow() {
         </div>
 
         {/* ACTIVE AI CONTROLS - Positioned directly underneath the message box */}
-        <div className="mx-auto mt-3 flex w-full max-w-none flex-wrap items-center gap-2 px-1 pb-3">
+        <div className="mx-auto mt-4 flex w-full max-w-none flex-wrap items-center gap-3 px-1 pb-4">
           <Button
             type="button"
             variant={isCameraOn ? "neon" : "ghost"}
-            size="sm"
+            size="lg"
+
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
-              isCameraOn ? "bg-neon/20 text-white border-neon/50 shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
+              "h-12 rounded-full px-6 gap-3 text-base transition-all duration-200 backdrop-blur-md",
+              isCameraOn ? "bg-neon/30 text-white border-neon shadow-[0_0_20px_-5px_var(--neon)]" : "bg-white/10 text-white border border-white/5 hover:bg-white/20"
             )}
+
             onClick={toggleCamera}
           >
-            {isCameraOn ? <Video className="size-4 text-white" /> : <VideoOff className="size-4 text-white" />}
-            <span className="font-medium">Camera</span>
+            {isCameraOn ? <Video className="size-5 text-white" /> : <VideoOff className="size-5 text-white" />}
+            <span className="font-bold">Camera</span>
+
           </Button>
 
           <Button
             type="button"
             variant={dictation.state === "recording" ? "neon" : "ghost"}
-            size="sm"
+            size="lg"
+
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
-              dictation.state === "recording" ? "bg-neon/20 text-white border-neon shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
+              "h-12 rounded-full px-6 gap-3 text-base transition-all duration-200 backdrop-blur-md",
+              dictation.state === "recording" ? "bg-neon/30 text-white border-neon shadow-[0_0_20px_-5px_var(--neon)]" : "bg-white/10 text-white border border-white/5 hover:bg-white/20"
             )}
+
             onClick={() => {
               if (dictation.state === "recording") dictation.stop();
               else {
@@ -1189,43 +1231,49 @@ export function ChatWindow() {
               }
             }}
           >
-            {dictation.state === "recording" ? <MicOff className="size-4 text-white" /> : <Mic className="size-4 text-white" />}
-            <span className="font-medium">{dictation.state === "recording" ? "Stop Voice" : "Voice"}</span>
+            {dictation.state === "recording" ? <MicOff className="size-5 text-white" /> : <Mic className="size-5 text-white" />}
+            <span className="font-bold">{dictation.state === "recording" ? "Stop Voice" : "Voice"}</span>
+
           </Button>
 
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="h-9 rounded-full px-4 gap-2 text-sm bg-white/5 text-white hover:bg-white/10 backdrop-blur-md transition-all duration-200"
+            size="lg"
+            className="h-12 rounded-full px-6 gap-3 text-base bg-white/10 text-white border border-white/5 hover:bg-white/20 backdrop-blur-md transition-all duration-200"
+
             onClick={() => startLive()}
           >
-            <Wifi className="size-4 text-white" />
-            <span className="font-medium">Live Camera</span>
+            <Wifi className="size-5 text-white" />
+            <span className="font-bold">Live Camera</span>
+
           </Button>
 
           <Button
             type="button"
             variant={readAloud ? "neon" : "ghost"}
-            size="sm"
+            size="lg"
+
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
-              readAloud ? "bg-neon/20 text-white border-neon/50 shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
+              "h-12 rounded-full px-6 gap-3 text-base transition-all duration-200 backdrop-blur-md",
+              readAloud ? "bg-neon/30 text-white border-neon shadow-[0_0_20px_-5px_var(--neon)]" : "bg-white/10 text-white border border-white/5 hover:bg-white/20"
             )}
+
             onClick={toggleReadAloud}
           >
-            {readAloud ? <Volume2 className="size-4 text-white" /> : <VolumeX className="size-4 text-white" />}
-            <span className="font-medium">AI Voice</span>
+            {readAloud ? <Volume2 className="size-5 text-white" /> : <VolumeX className="size-5 text-white" />}
+            <span className="font-bold">AI Voice</span>
+
           </Button>
 
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
               onClick={() => setExploreOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/10 backdrop-blur-md"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 text-sm font-bold text-white transition-all hover:bg-white/20 backdrop-blur-md"
               aria-expanded={exploreOpen}
             >
-              <Sparkle className="size-3.5 text-white" />
+              <Sparkle className="size-4 text-white" />
               {exploreOpen ? "Hide AI features" : "Explore"}
             </button>
           </div>

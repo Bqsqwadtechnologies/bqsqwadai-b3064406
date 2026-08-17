@@ -84,6 +84,10 @@ const inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-non
       sm: "h-8 gap-1.5 rounded-md px-2.5 has-[>svg]:px-2.5",
       "icon-xs": "size-6 rounded-[calc(var(--radius)-5px)] p-0 has-[>svg]:p-0",
       "icon-sm": "size-8 p-0 has-[>svg]:p-0",
+      icon: "size-10 p-0 has-[>svg]:p-0",
+      lg: "h-12 gap-2 rounded-md px-6 has-[>svg]:px-6",
+      xl: "h-14 gap-3 rounded-xl px-8 has-[>svg]:px-8 text-lg",
+
     },
   },
   defaultVariants: {
