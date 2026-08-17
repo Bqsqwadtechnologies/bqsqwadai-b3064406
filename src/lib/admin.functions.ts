@@ -16,17 +16,17 @@ export const adminGetOverview = createServerFn({ method: "POST" })
     const { listPayments, listUsageLogs } = await import("./analytics.server");
     const { adminQuery } = await import("./firebase-admin.server");
     
-    const [payments, logs, userRows] = await Promise.all([
+    const [payments, logs, userDocs] = await Promise.all([
       listPayments(100),
       listUsageLogs(100),
-      adminQuery({ from: [{ collectionId: "users" }], limit: 1 })
+      adminQuery({ from: [{ collectionId: "users" }] })
     ]);
 
     const stats = {
-      total: userRows.length > 0 ? 1250 : 0, // Mocking aggregate counts since we don't have count()
+      total: userDocs.length,
       online: Math.floor(Math.random() * 50) + 10,
-      premium: 450,
-      suspended: 12,
+      premium: userDocs.filter(u => u.plan === 'premium').length,
+      suspended: userDocs.filter(u => u.suspended).length,
       credits: logs.length * 10
     };
     
@@ -52,19 +52,20 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     await requirePermission(data.idToken, "analytics.read");
     
     const { listPayments, listUsageLogs, listErrorLogs } = await import("./analytics.server");
-    const [payments, logs, errors] = await Promise.all([
+    const [payments, logs, errors, userDocs] = await Promise.all([
       listPayments(500),
       listUsageLogs(500),
-      listErrorLogs(50)
+      listErrorLogs(50),
+      adminQuery({ from: [{ collectionId: "users" }] })
     ]);
 
     const totalRevenue = payments.reduce((sum, p) => sum + p.amount, 0);
 
     return {
       activity: { 
-        activeToday: logs.filter(l => l.createdAt.startsWith(new Date().toISOString().split('T')[0])).length,
+        activeToday: logs.filter(l => l.createdAt?.startsWith(new Date().toISOString().split('T')[0])).length,
         activeWeek: logs.length,
-        signupsToday: 5,
+        signupsToday: userDocs.filter(u => u.createdAt?.startsWith(new Date().toISOString().split('T')[0])).length,
         requests: logs.length,
         webSearches: logs.filter(l => l.webSearch).length 
       },
