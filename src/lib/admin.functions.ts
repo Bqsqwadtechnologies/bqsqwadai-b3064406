@@ -16,30 +16,33 @@ export const adminGetOverview = createServerFn({ method: "POST" })
     const { listPayments, listUsageLogs } = await import("./analytics.server");
     const { adminQuery } = await import("./firebase-admin.server");
     
-    const [payments, logs, userDocs] = await Promise.all([
+    const [payments, logs, userDocs, announcements] = await Promise.all([
       listPayments(100),
       listUsageLogs(100),
-      adminQuery({ from: [{ collectionId: "users" }] })
+      adminQuery({ from: [{ collectionId: "users" }] }),
+      listAnnouncements()
     ]);
 
     const stats = {
       total: userDocs.length,
-      online: Math.floor(Math.random() * 50) + 10,
-      premium: userDocs.filter((u: any) => u.plan === 'premium').length,
+      online: userDocs.filter((u: any) => u.onlineStatus).length,
+      premium: userDocs.filter((u: any) => u.subscriptionPlan === 'premium').length,
       suspended: userDocs.filter((u: any) => u.suspended).length,
-      credits: logs.length * 10
+      credits: userDocs.reduce((sum: number, u: any) => sum + (Number(u.credits) || 0), 0)
     };
     
     return {
       stats,
-      recent: payments.slice(0, 10).map(p => ({
-        id: p.id,
-        user: p.email,
-        amount: p.amount,
-        currency: p.currency,
-        status: "completed",
-        date: p.createdAt
-      }))
+      recent: userDocs.slice(0, 50).map((u: any) => ({
+        uid: u.id,
+        fullName: u.fullName || u.displayName,
+        email: u.email,
+        subscriptionPlan: u.subscriptionPlan || 'free',
+        credits: u.credits || 0,
+        suspended: !!u.suspended,
+        onlineStatus: !!u.onlineStatus
+      })),
+      announcements
     };
   });
 
@@ -51,13 +54,14 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     const { requirePermission } = await import("./admin-access.server");
     await requirePermission(data.idToken, "analytics.read");
     
-    const { listPayments, listUsageLogs, listErrorLogs } = await import("./analytics.server");
+    const { listPayments, listUsageLogs, listErrorLogs, listAnnouncements } = await import("./analytics.server");
     const { adminQuery } = await import("./firebase-admin.server");
-    const [payments, logs, errors, userDocs] = await Promise.all([
-      listPayments(500),
-      listUsageLogs(500),
-      listErrorLogs(50),
-      adminQuery({ from: [{ collectionId: "users" }] })
+    const [payments, logs, errors, userDocs, announcements] = await Promise.all([
+      listPayments(1000),
+      listUsageLogs(2000),
+      listErrorLogs(100),
+      adminQuery({ from: [{ collectionId: "users" }] }),
+      listAnnouncements()
     ]);
 
     const totalRevenue = payments.reduce((sum: number, p: any) => sum + p.amount, 0);
@@ -70,13 +74,31 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
         requests: logs.length,
         webSearches: logs.filter((l: any) => l.webSearch).length 
       },
-      usageByDay: [],
+      usageByDay: Array.from({ length: 14 }).map((_, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() - (13 - i));
+        const day = d.toISOString().split('T')[0];
+        const dayLogs = logs.filter((l: any) => l.createdAt?.startsWith(day));
+        return {
+          day,
+          requests: dayLogs.length,
+          tokens: dayLogs.reduce((sum, l: any) => sum + (l.totalTokens || 0), 0)
+        };
+      }),
       tokens: { 
         input: logs.reduce((sum: number, l: any) => sum + (l.inputTokens || 0), 0),
         output: logs.reduce((sum: number, l: any) => sum + (l.outputTokens || 0), 0),
         total: logs.reduce((sum: number, l: any) => sum + (l.totalTokens || 0), 0)
       },
-      byFeature: [],
+      byFeature: Object.entries(
+        logs.reduce((acc: Record<string, any>, l: any) => {
+          const feat = l.feature || 'chat';
+          if (!acc[feat]) acc[feat] = { requests: 0, tokens: 0 };
+          acc[feat].requests++;
+          acc[feat].tokens += (l.totalTokens || 0);
+          return acc;
+        }, {})
+      ).map(([feature, stats]: [string, any]) => ({ feature, ...stats })),
       revenue: { 
         currency: "USD", 
         total: totalRevenue, 
@@ -84,7 +106,7 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
         transactions: payments.length, 
         recent: payments.slice(0, 20) 
       },
-      announcements: [],
+      announcements,
       errors: errors.slice(0, 20)
     };
   });
@@ -99,6 +121,12 @@ export const adminCreateAnnouncement = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requirePermission } = await import("./admin-access.server");
     await requirePermission(data.idToken, "announcements.manage");
+    const { createAnnouncement } = await import("./analytics.server");
+    await createAnnouncement({
+      title: data.title,
+      body: data.body,
+      level: data.level
+    });
     return { success: true };
   });
 
@@ -111,6 +139,10 @@ export const adminManageAnnouncement = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requirePermission } = await import("./admin-access.server");
     await requirePermission(data.idToken, "announcements.manage");
+    const { setAnnouncementActive, deleteAnnouncement } = await import("./analytics.server");
+    if (data.action === "activate") await setAnnouncementActive(data.id, true);
+    else if (data.action === "deactivate") await setAnnouncementActive(data.id, false);
+    else if (data.action === "delete") await deleteAnnouncement(data.id);
     return { success: true };
   });
 
@@ -151,5 +183,7 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
 
 export const listActiveAnnouncements = createServerFn({ method: "GET" })
   .handler(async () => {
-    return { announcements: [] };
+    const { listAnnouncements } = await import("./analytics.server");
+    const announcements = await listAnnouncements(true);
+    return { announcements };
   });
