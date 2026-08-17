@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useThemeStore } from "@/lib/theme-store";
+
 import { useChat } from "@ai-sdk/react";
 import { trackEvent } from "@/lib/analytics";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -161,6 +163,8 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow() {
   const { profile } = useAuth();
+  const { theme } = useThemeStore();
+
   const { refresh: refreshCredits, ensureFreeChat, openUpgrade } = useCredits();
   const { startLive } = useLive();
   const navigate = useNavigate();
@@ -561,6 +565,8 @@ export function ChatWindow() {
   return (
     <div
       className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
+
+
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -572,6 +578,23 @@ export function ChatWindow() {
         addFiles(e.dataTransfer.files);
       }}
     >
+      {theme.wallpaper && (
+        <div className="absolute inset-0 pointer-events-none z-0" style={{ 
+          backgroundImage: `url(${theme.wallpaper})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          opacity: theme.opacity,
+          filter: `blur(${theme.blur}px) brightness(${theme.brightness})`
+        }} />
+      )}
+      {theme.overlay > 0 && (
+        <div className="absolute inset-0 pointer-events-none z-0" style={{ 
+          backgroundColor: theme.id === 'light' ? 'white' : 'black',
+          opacity: theme.overlay
+        }} />
+      )}
+      <div className="relative z-10 flex h-full flex-col">
+
       {dragging && (
         <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-neon/60 bg-background/80 text-sm text-neon">
           Drop files to attach them
@@ -1185,15 +1208,11 @@ export function ChatWindow() {
                     disabled={!input.trim() && files.length === 0 && !isBusy}
                   />
                 </div>
-        </div>
-
-        {/* Credits and free-usage tracking stay silent here by design —
-            the balance lives in Settings / Credits, never in the chatbox. */}
+              </div>
             </PromptInputFooter>
           </PromptInput>
         </div>
 
-        {/* Stationary launcher — the only thing under the composer */}
         <div className="mx-auto mt-2 w-full max-w-none">
           <button
             type="button"

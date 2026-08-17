@@ -1,0 +1,449 @@
+import { useState, useRef } from 'react';
+import { useThemeStore, DEFAULT_THEME, type AppTheme } from '@/lib/theme-store';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import { Input } from '@/components/ui/input';
+
+import { toast } from 'sonner';
+import { 
+  Palette, 
+  Image as ImageIcon, 
+  RefreshCcw, 
+  Upload, 
+  Check, 
+  Maximize2,
+  Type,
+  Layout as LayoutIcon,
+  Moon,
+  Sun,
+  Monitor,
+  X
+} from 'lucide-react';
+
+import { useAuth } from '@/lib/auth-context';
+import { getFirebaseAuth } from '@/lib/firebase';
+import { updateMyProfile } from '@/lib/account.functions';
+
+const PRESET_THEMES = [
+  { 
+    id: 'dark', 
+    name: 'Dark (Default)', 
+    icon: Moon,
+    theme: DEFAULT_THEME 
+  },
+  { 
+    id: 'light', 
+    name: 'Light', 
+    icon: Sun,
+    theme: {
+      ...DEFAULT_THEME,
+      id: 'light',
+      background: 'oklch(0.99 0.005 255)',
+      primary: '#3B82F6',
+      secondary: 'oklch(0.95 0.006 255)',
+      bubble: 'oklch(0.95 0.006 255)',
+      userBubble: '#3B82F6',
+      aiBubble: 'oklch(0.95 0.006 255)',
+      overlay: 0.1,
+    }
+  },
+  {
+    id: 'amoled',
+    name: 'AMOLED',
+    icon: Monitor,
+    theme: {
+      ...DEFAULT_THEME,
+      id: 'amoled',
+      background: '#000000',
+      secondary: '#000000',
+      bubble: '#0f172a',
+    }
+  },
+  {
+    id: 'blue',
+    name: 'Ocean Blue',
+    icon: Palette,
+    theme: {
+      ...DEFAULT_THEME,
+      id: 'blue',
+      background: '#0f172a',
+      primary: '#3b82f6',
+      secondary: '#1e3a8a',
+      bubble: '#1e3a8a',
+    }
+  },
+  {
+    id: 'purple',
+    name: 'Cyber Purple',
+    icon: Palette,
+    theme: {
+      ...DEFAULT_THEME,
+      id: 'purple',
+      background: '#020617',
+      primary: '#a855f7',
+      secondary: '#3b0764',
+      bubble: '#3b0764',
+    }
+  },
+  {
+    id: 'green',
+    name: 'Forest Green',
+    icon: Palette,
+    theme: {
+      ...DEFAULT_THEME,
+      id: 'green',
+      background: '#052e16',
+      primary: '#22c55e',
+      secondary: '#064e3b',
+      bubble: '#064e3b',
+    }
+  }
+];
+
+const PRESET_WALLPAPERS = [
+  { id: 'abstract', name: 'Abstract', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2000' },
+  { id: 'futuristic', name: 'Futuristic', url: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=2000' },
+  { id: 'space', name: 'Space', url: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=2000' },
+  { id: 'nature', name: 'Nature', url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=2000' },
+  { id: 'minimal', name: 'Minimal', url: 'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?q=80&w=2000' },
+];
+
+export function AppearancePanel() {
+  const { theme, setTheme, resetTheme } = useThemeStore();
+  const { refreshProfile } = useAuth();
+  const [activeTab, setActiveTab] = useState<'theme' | 'wallpaper' | 'custom'>('theme');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [saving, setSaving] = useState(false);
+
+  const saveToCloud = async (patch: Partial<AppTheme>) => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    
+    setSaving(true);
+    try {
+      const idToken = await current.getIdToken();
+      await updateMyProfile({ data: { idToken, theme: { ...theme, ...patch } as any } });
+      await refreshProfile();
+    } catch (error) {
+      console.error('Failed to sync theme', error);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("Image must be smaller than 5MB");
+        return;
+      }
+      
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const url = event.target?.result as string;
+        setTheme({ wallpaper: url });
+        saveToCloud({ wallpaper: url });
+        toast.success("Wallpaper updated locally");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex gap-2 p-1 bg-muted/40 rounded-xl w-fit">
+        <Button 
+          variant={activeTab === 'theme' ? 'hero' : 'ghost'} 
+          size="sm" 
+          onClick={() => setActiveTab('theme')}
+        >
+          <Palette className="mr-2 size-4" /> Themes
+        </Button>
+        <Button 
+          variant={activeTab === 'wallpaper' ? 'hero' : 'ghost'} 
+          size="sm" 
+          onClick={() => setActiveTab('wallpaper')}
+        >
+          <ImageIcon className="mr-2 size-4" /> Wallpapers
+        </Button>
+        <Button 
+          variant={activeTab === 'custom' ? 'hero' : 'ghost'} 
+          size="sm" 
+          onClick={() => setActiveTab('custom')}
+        >
+          <LayoutIcon className="mr-2 size-4" /> Customize
+        </Button>
+      </div>
+
+      {activeTab === 'theme' && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {PRESET_THEMES.map((preset) => (
+            <button
+              key={preset.id}
+              onClick={() => {
+                setTheme(preset.theme);
+                saveToCloud(preset.theme);
+              }}
+              className={`p-4 rounded-2xl border transition text-left relative group ${
+                theme.id === preset.id ? 'border-neon ring-1 ring-neon/50' : 'border-border/60 hover:border-neon/40'
+              }`}
+              style={{ background: preset.theme.background, color: preset.theme.id === 'light' ? '#000' : '#fff' }}
+            >
+              <preset.icon className="size-5 mb-2" />
+              <p className="text-xs font-semibold">{preset.name}</p>
+              {theme.id === preset.id && (
+                <div className="absolute top-2 right-2 bg-neon rounded-full p-0.5">
+                  <Check className="size-3 text-black" />
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'wallpaper' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="aspect-video rounded-xl border border-dashed border-border/60 hover:border-neon/40 flex flex-col items-center justify-center gap-2 transition bg-muted/20"
+            >
+              <Upload className="size-5 text-muted-foreground" />
+              <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Upload device</span>
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                className="hidden" 
+                accept="image/*"
+                onChange={handleFileUpload} 
+              />
+            </button>
+            {PRESET_WALLPAPERS.map((wp) => (
+              <button
+                key={wp.id}
+                onClick={() => {
+                  setTheme({ wallpaper: wp.url });
+                  saveToCloud({ wallpaper: wp.url });
+                }}
+                className={`aspect-video rounded-xl border overflow-hidden relative group transition ${
+                  theme.wallpaper === wp.url ? 'border-neon ring-1 ring-neon/50' : 'border-border/60'
+                }`}
+              >
+                <img src={wp.url} alt={wp.name} className="size-full object-cover transition group-hover:scale-110" />
+                <div className="absolute inset-0 bg-black/40 flex items-end p-2 opacity-0 group-hover:opacity-100 transition">
+                  <span className="text-[10px] text-white uppercase font-bold">{wp.name}</span>
+                </div>
+                {theme.wallpaper === wp.url && (
+                  <div className="absolute top-1 right-1 bg-neon rounded-full p-0.5">
+                    <Check className="size-2 text-black" />
+                  </div>
+                )}
+              </button>
+            ))}
+            <button
+              onClick={() => {
+                setTheme({ wallpaper: null });
+                saveToCloud({ wallpaper: null });
+              }}
+              className="aspect-video rounded-xl border border-border/60 flex flex-col items-center justify-center gap-2 transition hover:bg-muted/40"
+            >
+              <X className="size-4" />
+              <span className="text-[10px] text-muted-foreground uppercase">None</span>
+            </button>
+          </div>
+
+          {theme.wallpaper && (
+            <div className="space-y-4 p-4 rounded-2xl border border-border/60 bg-muted/20">
+              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                <Maximize2 className="size-3" /> Wallpaper Controls
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] uppercase">Opacity</Label>
+                    <span className="text-[10px] text-muted-foreground">{Math.round(theme.opacity * 100)}%</span>
+                  </div>
+                  <Slider 
+                    value={[theme.opacity]} 
+                    min={0} max={1} step={0.01} 
+                    onValueChange={([v]) => setTheme({ opacity: v })} 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] uppercase">Blur</Label>
+                    <span className="text-[10px] text-muted-foreground">{theme.blur}px</span>
+                  </div>
+                  <Slider 
+                    value={[theme.blur]} 
+                    min={0} max={20} step={1} 
+                    onValueChange={([v]) => setTheme({ blur: v })} 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] uppercase">Brightness</Label>
+                    <span className="text-[10px] text-muted-foreground">{Math.round(theme.brightness * 100)}%</span>
+                  </div>
+                  <Slider 
+                    value={[theme.brightness]} 
+                    min={0.1} max={2} step={0.01} 
+                    onValueChange={([v]) => setTheme({ brightness: v })} 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] uppercase">Overlay</Label>
+                    <span className="text-[10px] text-muted-foreground">{Math.round(theme.overlay * 100)}%</span>
+                  </div>
+                  <Slider 
+                    value={[theme.overlay]} 
+                    min={0} max={1} step={0.01} 
+                    onValueChange={([v]) => setTheme({ overlay: v })} 
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'custom' && (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ColorInput 
+              label="Background" 
+              value={theme.background} 
+              onChange={(v) => setTheme({ background: v, id: 'custom' })} 
+            />
+            <ColorInput 
+              label="Accent Color" 
+              value={theme.primary} 
+              onChange={(v) => setTheme({ primary: v, id: 'custom' })} 
+            />
+            <ColorInput 
+              label="User Message" 
+              value={theme.userBubble} 
+              onChange={(v) => setTheme({ userBubble: v, id: 'custom' })} 
+            />
+            <ColorInput 
+              label="AI Message" 
+              value={theme.aiBubble} 
+              onChange={(v) => setTheme({ aiBubble: v, id: 'custom' })} 
+            />
+            <ColorInput 
+              label="Buttons" 
+              value={theme.button} 
+              onChange={(v) => setTheme({ button: v, id: 'custom' })} 
+            />
+            <ColorInput 
+              label="Chat Background" 
+              value={theme.bubble} 
+              onChange={(v) => setTheme({ bubble: v, id: 'custom' })} 
+            />
+          </div>
+          
+          <div className="flex flex-wrap gap-2 pt-2">
+             <Button 
+               variant="hero" 
+               size="sm" 
+               onClick={() => saveToCloud({})}
+               disabled={saving}
+             >
+               {saving && <RefreshCcw className="mr-2 size-3 animate-spin" />}
+               Save to Account
+             </Button>
+             <Button 
+               variant="ghost" 
+               size="sm" 
+               onClick={() => {
+                 resetTheme();
+                 toast.success("Theme reset to defaults");
+               }}
+             >
+               <RefreshCcw className="mr-2 size-3" /> Reset
+             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Live Preview Card */}
+      <div className="mt-8 border border-border/60 rounded-3xl overflow-hidden bg-background">
+        <div className="bg-muted/40 px-4 py-2 border-b border-border/60 flex items-center justify-between">
+          <span className="text-[10px] uppercase font-bold tracking-tighter text-muted-foreground">Live Preview</span>
+          <div className="flex gap-1">
+             <div className="size-2 rounded-full bg-red-500/50" />
+             <div className="size-2 rounded-full bg-amber-500/50" />
+             <div className="size-2 rounded-full bg-green-500/50" />
+          </div>
+        </div>
+        <div className="p-6 space-y-4 min-h-[200px] relative overflow-hidden" style={{ background: theme.background }}>
+           {theme.wallpaper && (
+             <div className="absolute inset-0 pointer-events-none" style={{ 
+               backgroundImage: `url(${theme.wallpaper})`,
+               backgroundSize: 'cover',
+               backgroundPosition: 'center',
+               opacity: theme.opacity,
+               filter: `blur(${theme.blur}px) brightness(${theme.brightness})`
+             }} />
+           )}
+           {theme.overlay > 0 && (
+             <div className="absolute inset-0 pointer-events-none" style={{ 
+               backgroundColor: theme.id === 'light' ? 'white' : 'black',
+               opacity: theme.overlay
+             }} />
+           )}
+           
+           <div className="relative z-10 space-y-3">
+             <div className="flex justify-end">
+               <div className="max-w-[80%] p-3 rounded-2xl rounded-tr-sm text-sm" style={{ background: theme.userBubble, color: '#fff' }}>
+                 How does the custom theme look?
+               </div>
+             </div>
+             <div className="flex justify-start">
+               <div className="max-w-[80%] p-3 rounded-2xl rounded-tl-sm text-sm border border-white/10" style={{ background: theme.aiBubble, color: theme.id === 'light' ? '#000' : '#fff' }}>
+                 It looks professional and highly customizable. Every adjustment updates the interface in real-time.
+               </div>
+             </div>
+             <Button size="sm" style={{ background: theme.button, color: '#fff' }}>
+               Sample Action
+             </Button>
+           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-[10px] uppercase text-muted-foreground">{label}</Label>
+      <div className="flex gap-2 items-center">
+        <div className="size-8 rounded-lg border border-border/60 shrink-0" style={{ background: value }} />
+        <Input 
+          type="text" 
+          value={value} 
+          onChange={(e) => onChange(e.target.value)} 
+          className="h-8 text-[11px] font-mono"
+        />
+        <input 
+          type="color" 
+          value={value.startsWith('oklch') ? '#3b82f6' : value} 
+          onChange={(e) => onChange(e.target.value)}
+          className="size-8 opacity-0 absolute pointer-events-none"
+          id={`color-${label}`}
+        />
+        <button 
+          type="button"
+          onClick={() => document.getElementById(`color-${label}`)?.click()}
+          className="size-8 rounded-lg border border-border/60 flex items-center justify-center hover:bg-muted/40 transition"
+        >
+          <Palette className="size-3 text-muted-foreground" />
+        </button>
+      </div>
+    </div>
+  );
+}

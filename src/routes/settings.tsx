@@ -17,7 +17,11 @@ import { VoicePicker } from "@/components/voice/VoicePicker";
 import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { MemoryPanel } from "@/components/settings/MemoryPanel";
 import { DeviceActivityPanel } from "@/components/settings/DeviceActivityPanel";
+import { AppearancePanel } from "@/components/settings/AppearancePanel";
+
 import { LatencyPanel } from "@/components/voice/LatencyPanel";
+
+
 import {
   floatingCapability,
   promptInstall,
@@ -359,6 +363,17 @@ function SettingsContent() {
           </div>
 
           <div className="lg:col-span-2">
+            <section className="panel space-y-6 p-6">
+              <div className="space-y-1">
+                <h2 className="text-sm font-semibold">Appearance & Theme</h2>
+                <p className="text-xs text-muted-foreground">Customize your BQ Sqwad AI experience with themes and wallpapers.</p>
+              </div>
+              <AppearancePanel />
+            </section>
+          </div>
+
+          <div className="lg:col-span-2">
+
             <MemoryPanel enabled={memory} />
           </div>
 
