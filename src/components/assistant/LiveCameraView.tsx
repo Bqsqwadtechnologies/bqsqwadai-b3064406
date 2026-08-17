@@ -95,9 +95,9 @@ export function LiveCameraView({
           <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-white/5 to-transparent">
              <PresenterAvatar 
                 mode={presenterMode} 
-                level={0} // Subtle idle movement
-                imageUrl={customAvatarUrl || undefined}
-                className="w-full h-full max-w-[80%] max-h-[80%] object-contain"
+                getLevel={() => 0} // Subtle idle movement
+                active={active}
+                customImageUrl={customAvatarUrl}
              />
           </div>
         )}
