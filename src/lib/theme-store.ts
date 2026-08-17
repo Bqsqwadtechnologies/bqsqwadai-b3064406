@@ -43,8 +43,8 @@ export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
       theme: DEFAULT_THEME,
-      setTheme: (newTheme) =>
-        set((state) => ({ theme: { ...state.theme, ...newTheme } })),
+      setTheme: (newTheme: Partial<AppTheme>) =>
+        set((state: ThemeState) => ({ theme: { ...state.theme, ...newTheme } })),
       resetTheme: () => set({ theme: DEFAULT_THEME }),
     }),
     {
