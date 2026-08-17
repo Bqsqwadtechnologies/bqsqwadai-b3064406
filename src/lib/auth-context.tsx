@@ -67,12 +67,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const auth = getFirebaseAuth();
     const unsub = onAuthStateChanged(auth, async (next) => {
+      // Ensure the browser persists the session across restarts.
+      if (next && typeof window !== "undefined") {
+        const { setPersistence, browserLocalPersistence } = await import("firebase/auth");
+        void setPersistence(auth, browserLocalPersistence).catch(() => {});
+      }
+      
       setUser(next);
       if (!next) {
         setProfile(null);
         setLoading(false);
         return;
       }
+
+      // Restore session: Always start with a professional loading state.
+      setLoading(true);
+      
       try {
         const idToken = await next.getIdToken();
         const synced = (await withTimeout(
@@ -83,11 +93,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               photoURL: next.photoURL ?? undefined,
             },
           }),
-          8000,
+          10000,
         )) as UserProfile;
-        setProfile(synced);
-        // A visitor who arrived through /ref/<code> gets attributed once the
-        // account exists. The server rejects self-referrals and duplicates.
+        
+        // Strict Account Isolation: Ensure the profile matches the authenticated UID.
+        if (synced && synced.uid === next.uid) {
+          setProfile(synced);
+        } else {
+          console.error("Profile UID mismatch. Isolation breach prevented.");
+          setProfile(null);
+        }
+
         const pending = readPendingReferral();
         if (pending) {
           try {
@@ -99,7 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (error) {
         console.error("Failed to sync profile", error);
-        // Never leave the app on an infinite loader: fall back to the auth user.
+        // Session Restoration Fallback: If the backend sync times out or fails, 
+        // we use the authenticated user object to avoid locking the user out,
+        // but we flag that it's a minimal profile.
         setProfile({
           uid: next.uid,
           fullName: next.displayName ?? undefined,

@@ -135,3 +135,12 @@ export async function sendPush(
       : {}),
   };
 }
+
+/** Sends a push message to all devices registered for a specific user UID. */
+export async function sendPushToUser(
+  uid: string,
+  message: { title: string; body: string; data?: Record<string, string>; link?: string },
+): Promise<PushDelivery> {
+  const tokens = await userPushTokens(uid);
+  return sendPush(tokens, message);
+}
