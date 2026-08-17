@@ -52,6 +52,7 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     await requirePermission(data.idToken, "analytics.read");
     
     const { listPayments, listUsageLogs, listErrorLogs } = await import("./analytics.server");
+    const { adminQuery } = await import("./firebase-admin.server");
     const [payments, logs, errors, userDocs] = await Promise.all([
       listPayments(500),
       listUsageLogs(500),
@@ -59,21 +60,21 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
       adminQuery({ from: [{ collectionId: "users" }] })
     ]);
 
-    const totalRevenue = payments.reduce((sum, p) => sum + p.amount, 0);
+    const totalRevenue = payments.reduce((sum: number, p: any) => sum + p.amount, 0);
 
     return {
       activity: { 
-        activeToday: logs.filter(l => l.createdAt?.startsWith(new Date().toISOString().split('T')[0])).length,
+        activeToday: logs.filter((l: any) => l.createdAt?.startsWith(new Date().toISOString().split('T')[0])).length,
         activeWeek: logs.length,
-        signupsToday: userDocs.filter(u => u.createdAt?.startsWith(new Date().toISOString().split('T')[0])).length,
+        signupsToday: userDocs.filter((u: any) => (u.createdAt as string)?.startsWith(new Date().toISOString().split('T')[0])).length,
         requests: logs.length,
-        webSearches: logs.filter(l => l.webSearch).length 
+        webSearches: logs.filter((l: any) => l.webSearch).length 
       },
       usageByDay: [],
       tokens: { 
-        input: logs.reduce((sum, l) => sum + l.inputTokens, 0),
-        output: logs.reduce((sum, l) => sum + l.outputTokens, 0),
-        total: logs.reduce((sum, l) => sum + l.totalTokens, 0)
+        input: logs.reduce((sum: number, l: any) => sum + (l.inputTokens || 0), 0),
+        output: logs.reduce((sum: number, l: any) => sum + (l.outputTokens || 0), 0),
+        total: logs.reduce((sum: number, l: any) => sum + (l.totalTokens || 0), 0)
       },
       byFeature: [],
       revenue: { 
