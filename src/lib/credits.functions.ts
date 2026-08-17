@@ -5,7 +5,15 @@ const tokenOnly = z.object({ idToken: z.string().min(20) });
 
 async function requireUser(idToken: string) {
   const admin = await import("./firebase-admin.server");
-  return admin.verifyIdToken(idToken);
+  try {
+    return await admin.verifyIdToken(idToken);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.includes("permission") || msg.includes("Unauthorized") || msg.includes("expire")) {
+      throw new Error("Unauthorized: Please sign in again.");
+    }
+    throw e;
+  }
 }
 
 /** Public pricing catalogue — safe for anonymous visitors (store page). */
