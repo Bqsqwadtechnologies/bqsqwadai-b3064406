@@ -1,5 +1,4 @@
 import { seedSubjects } from "@/lib/learning-taxonomy";
-import { SEED_DOMAINS } from "@/lib/learning-taxonomy-seed";
 
 const BASE_URL = "https://bqsqwadai.com";
 
@@ -33,11 +32,9 @@ export async function generateSitemap() {
   ];
 
   // Learning subjects
-  // Only include subjects from the seed catalogue that are publicly indexable
+  // Only include subjects from the seed catalogue that are genuinely indexable
+  // We prioritize Core Foundations (tier 1) and Major Academic Fields (tier 2).
   const subjects = seedSubjects();
-  
-  // We prioritize Core Foundations (tier 1) and Major Academic Fields (tier 2)
-  // for the sitemap to keep it clean and high-quality.
   const publicSubjects = subjects.filter(s => s.importance_tier <= 2);
   
   for (const subject of publicSubjects) {
@@ -61,3 +58,4 @@ export async function generateSitemap() {
 ${urls}
 </urlset>`;
 }
+
