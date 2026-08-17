@@ -923,9 +923,8 @@ export function ChatWindow() {
                         return <SearchSources key={i} output={toolPart.output} />;
                       }
                       return (
-                        <Shimmer key={i} className="flex items-center gap-2">
-                          <span className="animate-pulse">🔎</span>
-                          {`Checking the latest information${
+                        <Shimmer key={i}>
+                          {`🔎 Checking the latest information${
                             toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""
                           }...`}
                         </Shimmer>
@@ -1033,11 +1032,10 @@ export function ChatWindow() {
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>
-                <Shimmer className="flex items-center gap-2">
-                  <span className="animate-spin-slow text-neon">✨</span>
+                <Shimmer>
                   {messages.length > 0 && messages[messages.length - 1].role === "user" && 
                    messages[messages.length - 1].parts?.some(p => p.type === "file") 
-                   ? "Analyzing your content..." : "Working on your answer..."}
+                   ? "📄 Analyzing your content..." : "✨ Working on your answer..."}
                 </Shimmer>
               </MessageContent>
             </Message>
