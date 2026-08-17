@@ -13,7 +13,7 @@ export const adminGetOverview = createServerFn({ method: "POST" })
     const { requirePermission } = await import("./admin-access.server");
     await requirePermission(data.idToken, "analytics.read");
     
-    const { listPayments, listUsageLogs } = await import("./analytics.server");
+    const { listPayments, listUsageLogs, listAnnouncements } = await import("./analytics.server");
     const { adminQuery } = await import("./firebase-admin.server");
     
     const [payments, logs, userDocs, announcements] = await Promise.all([
@@ -125,7 +125,7 @@ export const adminCreateAnnouncement = createServerFn({ method: "POST" })
     await createAnnouncement({
       title: data.title,
       body: data.body,
-      level: data.level
+      level: data.level === "critical" ? "warning" : data.level as any
     });
     return { success: true };
   });
