@@ -156,26 +156,30 @@ export function AppearancePanel() {
       <div className="flex gap-2 p-1 bg-muted/40 rounded-xl w-fit">
         <Button 
           variant={activeTab === 'theme' ? 'hero' : 'ghost'} 
-          size="sm" 
+          size="xl" 
           onClick={() => setActiveTab('theme')}
+          className="h-12 px-6"
         >
-          <Palette className="mr-2 size-4" /> Themes
+          <Palette className="mr-2 size-5" /> Themes
         </Button>
         <Button 
           variant={activeTab === 'wallpaper' ? 'hero' : 'ghost'} 
-          size="sm" 
+          size="xl" 
           onClick={() => setActiveTab('wallpaper')}
+          className="h-12 px-6"
         >
-          <ImageIcon className="mr-2 size-4" /> Wallpapers
+          <ImageIcon className="mr-2 size-5" /> Wallpapers
         </Button>
         <Button 
           variant={activeTab === 'custom' ? 'hero' : 'ghost'} 
-          size="sm" 
+          size="xl" 
           onClick={() => setActiveTab('custom')}
+          className="h-12 px-6"
         >
-          <LayoutIcon className="mr-2 size-4" /> Customize
+          <LayoutIcon className="mr-2 size-5" /> Customize
         </Button>
       </div>
+
 
       {activeTab === 'theme' && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -256,14 +260,16 @@ export function AppearancePanel() {
 
           {theme.wallpaper && (
             <div className="space-y-4 p-4 rounded-2xl border border-border/60 bg-muted/20">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                <Maximize2 className="size-3" /> Wallpaper Controls
+              <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                <Maximize2 className="size-4" /> Wallpaper Controls
               </h3>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <Label className="text-[10px] uppercase">Opacity</Label>
-                    <span className="text-[10px] text-muted-foreground">{Math.round(theme.opacity * 100)}%</span>
+                    <Label className="text-xs font-semibold uppercase tracking-wider">Opacity</Label>
+                    <span className="text-xs text-muted-foreground">{Math.round(theme.opacity * 100)}%</span>
+
                   </div>
                   <Slider 
                     value={[theme.opacity]} 
@@ -273,8 +279,9 @@ export function AppearancePanel() {
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <Label className="text-[10px] uppercase">Blur</Label>
-                    <span className="text-[10px] text-muted-foreground">{theme.blur}px</span>
+                    <Label className="text-xs font-semibold uppercase tracking-wider">Blur</Label>
+                    <span className="text-xs text-muted-foreground">{theme.blur}px</span>
+
                   </div>
                   <Slider 
                     value={[theme.blur]} 
@@ -284,8 +291,9 @@ export function AppearancePanel() {
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <Label className="text-[10px] uppercase">Brightness</Label>
-                    <span className="text-[10px] text-muted-foreground">{Math.round(theme.brightness * 100)}%</span>
+                    <Label className="text-xs font-semibold uppercase tracking-wider">Brightness</Label>
+                    <span className="text-xs text-muted-foreground">{Math.round(theme.brightness * 100)}%</span>
+
                   </div>
                   <Slider 
                     value={[theme.brightness]} 
@@ -295,8 +303,9 @@ export function AppearancePanel() {
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <Label className="text-[10px] uppercase">Overlay</Label>
-                    <span className="text-[10px] text-muted-foreground">{Math.round(theme.overlay * 100)}%</span>
+                    <Label className="text-xs font-semibold uppercase tracking-wider">Overlay</Label>
+                    <span className="text-xs text-muted-foreground">{Math.round(theme.overlay * 100)}%</span>
+
                   </div>
                   <Slider 
                     value={[theme.overlay]} 
@@ -348,22 +357,26 @@ export function AppearancePanel() {
           <div className="flex flex-wrap gap-2 pt-2">
              <Button 
                variant="hero" 
-               size="sm" 
+               size="xl" 
                onClick={() => saveToCloud({})}
                disabled={saving}
+               className="h-12 px-8"
              >
-               {saving && <RefreshCcw className="mr-2 size-3 animate-spin" />}
+               {saving && <RefreshCcw className="mr-2 size-4 animate-spin" />}
                Save to Account
              </Button>
+
              <Button 
                variant="ghost" 
-               size="sm" 
+               size="xl" 
+               className="h-12 px-6"
+
                onClick={() => {
                  resetTheme();
                  toast.success("Theme reset to defaults");
                }}
              >
-               <RefreshCcw className="mr-2 size-3" /> Reset
+               <RefreshCcw className="mr-2 size-4" /> Reset Defaults
              </Button>
           </div>
         </div>
@@ -372,7 +385,7 @@ export function AppearancePanel() {
       {/* Live Preview Card */}
       <div className="mt-8 border border-border/60 rounded-3xl overflow-hidden bg-background">
         <div className="bg-muted/40 px-4 py-2 border-b border-border/60 flex items-center justify-between">
-          <span className="text-[10px] uppercase font-bold tracking-tighter text-muted-foreground">Live Preview</span>
+          <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground">Live Preview</span>
           <div className="flex gap-1">
              <div className="size-2 rounded-full bg-red-500/50" />
              <div className="size-2 rounded-full bg-amber-500/50" />
@@ -420,15 +433,16 @@ export function AppearancePanel() {
 function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-[10px] uppercase text-muted-foreground">{label}</Label>
+      <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</Label>
       <div className="flex gap-2 items-center">
-        <div className="size-8 rounded-lg border border-border/60 shrink-0" style={{ background: value }} />
+        <div className="size-10 rounded-lg border border-border/60 shrink-0" style={{ background: value }} />
         <Input 
           type="text" 
           value={value} 
           onChange={(e) => onChange(e.target.value)} 
-          className="h-8 text-[11px] font-mono"
+          className="h-10 text-sm font-mono"
         />
+
         <input 
           type="color" 
           value={value.startsWith('oklch') ? '#3b82f6' : value} 
@@ -439,7 +453,7 @@ function ColorInput({ label, value, onChange }: { label: string; value: string; 
         <button 
           type="button"
           onClick={() => document.getElementById(`color-${label}`)?.click()}
-          className="size-8 rounded-lg border border-border/60 flex items-center justify-center hover:bg-muted/40 transition"
+          className="size-10 rounded-lg border border-border/60 flex items-center justify-center hover:bg-muted/40 transition"
         >
           <Palette className="size-3 text-muted-foreground" />
         </button>
