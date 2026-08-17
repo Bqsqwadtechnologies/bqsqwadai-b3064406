@@ -204,13 +204,19 @@ export const Route = createFileRoute("/api/chat")({
         const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS } =
           await import("@/lib/assistant.server");
         const uiMessages = messages as UIMessage[];
-        const routingProbe = [...uiMessages]
-          .reverse()
-          .find((m) => m.role === "user");
+        const reversedHistory = [...uiMessages].reverse();
+        const routingProbe = reversedHistory.find((m) => m.role === "user");
         const routingText = (routingProbe?.parts ?? [])
           .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
           .join(" ")
           .trim();
+
+        // 1. Intent Classification (Pre-flight Intelligence)
+        // Detect specific intents like research, agent, or general knowledge early
+        // to set the best tier and system prompt behavior.
+        const isAutonomous = /\b(research and plan|autonomous agent|execute a plan|multi-step task)\b/i.test(routingText);
+        const isDeepResearch = deep === true || /\b(deep research|comprehensive analysis|detailed research)\b/i.test(routingText);
+        const hasAttachments = (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
         // Cost protection: a single turn cannot push an unbounded context.
         if (routingText.length > MAX_ASSISTANT_INPUT_CHARS) {
           return new Response(
@@ -222,9 +228,9 @@ export const Route = createFileRoute("/api/chat")({
         // model, EXTREME -> maximum model. Server-side only, never exposed.
         const selection = await selectAssistant({
           text: routingText,
-          deep: deep === true,
-          hasFile: (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false,
-          history: uiMessages.map(m => (m as any).content || "").join("\n"),
+          deep: isDeepResearch,
+          hasFile: hasAttachments,
+          history: uiMessages.slice(-5).map(m => (m as any).content || "").join("\n"),
         });
         const routingTier = selection.tier;
         const complexRequest = routingTier !== "normal";
@@ -291,18 +297,22 @@ export const Route = createFileRoute("/api/chat")({
         const { readChat } = await import("@/lib/chat.server");
         const chatRecord = (chatId && typeof chatId === 'string') ? await readChat(uid, chatId) : null;
         
-        // Use server history if available, otherwise fallback to client messages (for new chats)
-        // but strictly verify they belong to the session.
         let history = messages as UIMessage[];
         if (chatRecord) {
           try {
             const serverMessages = JSON.parse(chatRecord.messagesJson) as UIMessage[];
-            // Merge: server history is the truth, but we append the latest client-side user turn 
-            // if it's not already persisted.
-            const clientLast = [...(messages as UIMessage[])].reverse().find(m => m.role === 'user');
+            
+            // Deduplication Logic: Ensure we don't duplicate the latest user turn
+            // If the client's last message is already in server history (matched by ID or content/role), don't append.
+            const clientLast = routingProbe;
             const serverLast = [...serverMessages].reverse().find(m => m.role === 'user');
             
-            if (clientLast && (!serverLast || serverLast.id !== clientLast.id)) {
+            const isDuplicate = clientLast && serverLast && (
+              clientLast.id === serverLast.id || 
+              (clientLast.content === serverLast.content && clientLast.createdAt === serverLast.createdAt)
+            );
+
+            if (clientLast && !isDuplicate) {
                history = [...serverMessages, clientLast];
             } else {
                history = serverMessages;
@@ -328,13 +338,14 @@ export const Route = createFileRoute("/api/chat")({
           typeof idempotencyKey === "string" && idempotencyKey.trim().length >= 8
             ? idempotencyKey.trim().slice(0, 120)
             : (() => {
-                const seed = `${chatId ?? "default"}|${lastUser?.id ?? ""}|${uid}`;
+                // Stronger Idempotency Key: includes requestId if available, or a high-entropy hash of the turn
+                const seed = `${chatId ?? "new"}|${routingProbe?.id ?? routingProbe?.content?.slice(0, 50) ?? "empty"}|${uid}|${clientRequestId ?? ""}`;
                 let hash = 0x811c9dc5;
                 for (let i = 0; i < seed.length; i += 1) {
                   hash ^= seed.charCodeAt(i);
                   hash = Math.imul(hash, 0x01000193) >>> 0;
                 }
-                return `turn_${hash.toString(36)}`;
+                return `turn_${hash.toString(36)}_${t0.toString(36)}`;
               })();
         const { claimAiRequest, linkAiRequestReservation } = await import("@/lib/credits.server");
         const claim = await claimAiRequest({
