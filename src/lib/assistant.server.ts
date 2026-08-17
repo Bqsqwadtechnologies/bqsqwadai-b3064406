@@ -153,9 +153,13 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     ...(options.deep === undefined ? {} : { deep: options.deep }),
     ...(options.hasFile === undefined ? {} : { hasFile: options.hasFile }),
     ...(options.tier === undefined ? {} : { tier: options.tier }),
+    requirements: options.requirements,
     // Pass history to allow classifyRoutingTier to see conversation context
-    ...(options.messages ? { history: (options.messages as any[]).map(m => m.content).join("\n") } : {})
-  } as any);
+    ...(options.messages
+      ? { history: (options.messages as any[]).map((m) => m.content).join("\n") }
+      : {}),
+  });
+
   if (selection.chain.length === 0) {
     throw new Error("BQ Sqwad AI is temporarily unavailable. Please try again shortly.");
   }
@@ -206,7 +210,23 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
       };
     } catch (error) {
       lastError = error instanceof Error ? error.message : lastError;
-      const { kind } = noteProviderFailure(candidate.provider, lastError);
+      const { kind, retryAfterSeconds } = noteProviderFailure(candidate.provider, lastError);
+
+      // Quota/Auth errors should not be retried on the same provider,
+      // and potentially stop the entire chain if it's a global config issue.
+      if (kind === "auth") {
+        console.error(`[assistant] auth failure on ${candidate.provider} - stopping chain`);
+        break;
+      }
+
+      if (kind === "rate-limit") {
+        console.warn(`[assistant] rate limited on ${candidate.provider} - falling back`);
+        if (retryAfterSeconds && retryAfterSeconds > 30) {
+           // If the wait is long, skip this provider for now
+           continue;
+        }
+      }
+
       console.error(
         `[assistant] feature=${options.feature} provider=${candidate.provider} failed (${kind})`,
       );
