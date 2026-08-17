@@ -120,7 +120,7 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
           )}
           <DropdownMenuSeparator />
           
-          <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">App Options</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">App Options</DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/settings" className="flex items-center gap-2">Settings</Link>
           </DropdownMenuItem>
@@ -138,7 +138,7 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Product Suites</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">Product Suites</DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/products">Product Hub</Link>
           </DropdownMenuItem>
@@ -157,7 +157,7 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
           
           <DropdownMenuSeparator />
 
-          <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Help & Support</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">Help & Support</DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/about">About</Link>
           </DropdownMenuItem>
