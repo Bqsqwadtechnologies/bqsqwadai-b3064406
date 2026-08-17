@@ -245,7 +245,12 @@ export function ChatWindow() {
             label: "Retry",
             onClick: () => {
               if (chat.messages.length > 0) {
-                void chat.reload();
+                // Manually reload by sending the last user message again
+                const lastUser = [...chat.messages].reverse().find((m) => m.role === "user");
+                if (lastUser) {
+                  const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
+                  if (textPart) void chat.append({ role: "user", content: textPart.text });
+                }
               }
             },
           },
@@ -259,7 +264,13 @@ export function ChatWindow() {
   });
 
   const { messages, sendMessage, setMessages, status, stop } = chat;
-  const reload = chat.reload.bind(chat);
+  const reload = () => {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (lastUser) {
+      const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
+      if (textPart) void chat.append({ role: "user", content: textPart.text });
+    }
+  };
 
   const isBusy = status === "submitted" || status === "streaming";
   // Voice reads the answer out loud while it streams in (opt-in, remembered).
