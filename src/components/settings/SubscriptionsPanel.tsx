@@ -70,10 +70,10 @@ export function SubscriptionsPanel() {
   return (
     <div className="panel space-y-6 p-8">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <CreditCard className="size-6 text-neon" /> Payment &amp; Subscription
+        <h2 className="flex items-center gap-4 text-3xl font-bold tracking-tight">
+          <CreditCard className="size-8 text-neon" /> Payment & Subscriptions
         </h2>
-        {loading ? <Loader2 className="size-5 animate-spin text-muted-foreground" /> : null}
+        {loading ? <Loader2 className="size-6 animate-spin text-muted-foreground" /> : null}
       </div>
 
 
@@ -91,7 +91,7 @@ export function SubscriptionsPanel() {
         </div>
       ) : null}
 
-      <p className="text-sm text-muted-foreground leading-relaxed">
+      <p className="text-lg text-muted-foreground leading-relaxed">
         Free trials are completely free — nothing is charged while a trial is running. A payment
         method is kept on file only so your plan can renew when the trial ends. Switch auto-renewal
         off or cancel before the trial end date and you will never be charged.
@@ -99,7 +99,7 @@ export function SubscriptionsPanel() {
 
 
       <div className="rounded-xl border border-border/60 p-6">
-        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Payment method</p>
+        <p className="text-base font-bold uppercase tracking-wider text-white/70 mb-4">Payment method</p>
 
         {billing?.paymentMethod ? (
           <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -138,7 +138,7 @@ export function SubscriptionsPanel() {
       </div>
 
       <div className="space-y-3">
-        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Subscriptions</p>
+        <p className="text-base font-bold uppercase tracking-wider text-white/70">Subscriptions</p>
         {subs.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No premium subscriptions yet.{" "}
@@ -161,11 +161,11 @@ export function SubscriptionsPanel() {
                   <Badge variant="destructive">Payment failed — update your card</Badge>
                 ) : null}
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">
+              <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
                 {sub.amount > 0 ? money(sub.amount, sub.currency) : "—"} · {sub.cycle} ·{" "}
                 {sub.autoRenew ? "renews" : "ends"} {day(sub.renewsAt)}
               </p>
-              <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+              <div className="mt-2 space-y-1 text-base text-muted-foreground">
 
                 {sub.trialEndsAt ? (
                   <p>Free trial ends {day(sub.trialEndsAt)} — no charge until then.</p>
@@ -179,7 +179,7 @@ export function SubscriptionsPanel() {
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-3 text-sm font-medium">
+                <label className="flex items-center gap-3 text-lg font-bold text-white">
                   <Switch
                     className="scale-110"
 
@@ -216,7 +216,7 @@ export function SubscriptionsPanel() {
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pt-4">Billing history</p>
+        <p className="text-base font-bold uppercase tracking-wider text-white/70 pt-4">Billing history</p>
         {(billing?.receipts ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">No premium charges yet.</p>
 
@@ -225,7 +225,7 @@ export function SubscriptionsPanel() {
             {(billing?.receipts ?? []).map((receipt) => (
               <div
                 key={receipt.id || receipt.reference}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 px-4 py-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 px-4 py-3 text-base"
               >
 
                 <span>

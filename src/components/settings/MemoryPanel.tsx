@@ -147,11 +147,11 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
     <div className="panel space-y-6 p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-2xl font-bold tracking-tight">What BQ Sqwad AI remembers</h2>
-          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+          <h2 className="text-3xl font-bold tracking-tight">Assistant Memory</h2>
+          <p className="mt-3 text-xl text-muted-foreground leading-relaxed">
             {enabled
-              ? "Organised by category. Add, review or delete anything — the assistant only uses what is listed here."
-              : "Memory is switched off, so nothing new is stored. Anything below stays saved until you delete it."}
+              ? "Organized by category. Review or delete approved facts that BQ Sqwad AI uses to personalize your experience."
+              : "Memory is currently disabled. No new facts will be stored until enabled in AI Preferences."}
           </p>
 
         </div>
@@ -267,7 +267,7 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
                         )}
                         {entry.key}
                       </p>
-                      <p className="truncate text-sm text-muted-foreground">{entry.value}</p>
+                      <p className="truncate text-base text-muted-foreground">{entry.value}</p>
                     </div>
                     <Button
                       variant="ghost" size="lg" className="h-10 w-10 p-0"

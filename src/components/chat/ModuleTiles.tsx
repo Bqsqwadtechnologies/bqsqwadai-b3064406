@@ -155,7 +155,7 @@ export function ModuleTiles() {
               <tile.icon className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className="flex items-center gap-2 text-base font-bold text-white">
                 {tile.title}
                 {unlocked ? (
                   <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[10px] text-emerald-300">
@@ -167,7 +167,7 @@ export function ModuleTiles() {
                   </span>
                 )}
               </span>
-              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+              <span className="mt-1 block truncate text-sm text-muted-foreground opacity-90">
                 {tile.blurb}
               </span>
             </span>

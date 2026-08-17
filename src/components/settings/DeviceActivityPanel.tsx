@@ -88,12 +88,11 @@ export function DeviceActivityPanel() {
     <div className="panel space-y-6 p-8">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-3 text-2xl font-bold tracking-tight">
-            <Smartphone className="size-6 text-neon" /> Phone assistant
+          <h2 className="flex items-center gap-4 text-3xl font-bold tracking-tight">
+            <Smartphone className="size-8 text-neon" /> Phone Assistant
           </h2>
-          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            {device ? describeDevice(device) : "Checking this device…"} — what BQ Sqwad AI can
-            actually do here. Anything marked unavailable is blocked by the phone, not faked.
+          <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
+            {device ? describeDevice(device) : "Checking this device…"} — view verified device actions and phone permissions.
           </p>
 
         </div>
@@ -108,8 +107,8 @@ export function DeviceActivityPanel() {
             const cap = capability(key, device);
             return (
               <div key={key} className="rounded-lg border border-border/60 bg-card p-4">
-                <p className="flex items-center justify-between gap-2 text-sm font-bold">
-                  <span>{label}</span>
+                <p className="flex items-center justify-between gap-2 text-base font-bold">
+                  <span className="text-white">{label}</span>
 
                   <span
                     className={
@@ -123,7 +122,7 @@ export function DeviceActivityPanel() {
                     {LEVEL_LABEL[cap.level]}
                   </span>
                 </p>
-                {cap.note && <p className="mt-1 text-xs text-muted-foreground">{cap.note}</p>}
+                {cap.note && <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{cap.note}</p>}
               </div>
             );
           })}
@@ -137,7 +136,7 @@ export function DeviceActivityPanel() {
         <label className="flex items-start justify-between gap-6 py-2">
           <div className="space-y-1">
             <p className="text-lg font-semibold leading-none">Direct actions</p>
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <p className="text-base text-muted-foreground leading-relaxed">
               Run low-risk actions — torch, maps, location, opening an app — straight away, with no
               extra confirmation tap. Your phone still asks for any permission it needs.
             </p>
@@ -152,7 +151,7 @@ export function DeviceActivityPanel() {
         <label className="flex items-start justify-between gap-6 py-2">
           <div className="space-y-1">
             <p className="text-lg font-semibold leading-none">Direct calls and messages</p>
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <p className="text-base text-muted-foreground leading-relaxed">
               Skip the confirmation for calls and texts too. These reach other people and can cost
               money, so it stays off unless you turn it on.
             </p>
@@ -170,7 +169,7 @@ export function DeviceActivityPanel() {
 
       {permissions.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">
+          <h3 className="text-base font-bold uppercase tracking-wider text-white/70 mb-4">
             Permissions your phone has reported
           </h3>
 
@@ -178,7 +177,7 @@ export function DeviceActivityPanel() {
             {permissions.map(({ key, state }) => (
               <p
                 key={key}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-4 py-3 text-sm"
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-4 py-3 text-base"
               >
                 <span>{PERMISSION_LABEL[key]}</span>
                 <span
@@ -195,7 +194,7 @@ export function DeviceActivityPanel() {
               </p>
             ))}
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground mt-2">
 
             Only your phone can change these. BQ Sqwad AI just remembers what it was told.
           </p>
@@ -212,7 +211,7 @@ export function DeviceActivityPanel() {
             {pending.map((action) => (
               <li
                 key={action.id}
-                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm"
+                className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-base"
               >
                 <span className="font-medium">{action.label}</span>
                 <span className="block text-sm text-muted-foreground">
@@ -228,7 +227,7 @@ export function DeviceActivityPanel() {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-base font-bold uppercase tracking-wider text-white/70">
             Device action history (this device only)
           </h3>
 
@@ -239,7 +238,7 @@ export function DeviceActivityPanel() {
           )}
         </div>
         {entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground leading-relaxed">
             No device actions yet. Try “turn on my flashlight” or “find the nearest pharmacy” in
             chat.
           </p>
@@ -248,7 +247,7 @@ export function DeviceActivityPanel() {
             {entries.map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 text-sm"
+                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 text-base"
               >
 
                 <span className="truncate">
@@ -268,7 +267,7 @@ export function DeviceActivityPanel() {
             ))}
           </ul>
         )}
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-muted-foreground mt-4 italic">
           Phone numbers, message text and coordinates are never saved in this history.
         </p>
       </div>

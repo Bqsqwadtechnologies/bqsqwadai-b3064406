@@ -25,9 +25,9 @@ export function Section({
               {eyebrow}
             </span>
           )}
-          {title && <h2 className="text-2xl font-bold sm:text-4xl">{title}</h2>}
+          {title && <h2 className="text-4xl font-bold tracking-tight text-white sm:text-6xl">{title}</h2>}
           {description && (
-            <p className="mt-3 text-sm text-muted-foreground sm:text-base">{description}</p>
+            <p className="mt-6 text-lg text-muted-foreground leading-relaxed sm:text-xl">{description}</p>
           )}
         </div>
       )}

@@ -9,7 +9,7 @@ import { code } from "@streamdown/code";
 import { math } from "@streamdown/math";
 import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
-import { ChevronLeftIcon, ChevronRightIcon, Paperclip, AlertTriangle, Copy, MessageSquarePlus } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, Paperclip, AlertTriangle, Copy, MessageSquarePlus, Check } from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
@@ -340,32 +340,63 @@ export type MessageToolbarProps = ComponentProps<"div"> & {
   onCopyConversation?: () => void;
 };
 
-export const MessageToolbar = ({ className, children, onReport, onCopy, onCopyConversation, ...props }: MessageToolbarProps) => (
-  <div className={cn("mt-6 flex w-full items-center justify-between gap-6", className)} {...props}>
-    <div className="flex items-center gap-2">
-      {children}
-      {onCopy && (
-        <MessageAction tooltip="Copy text" size="lg" onClick={onCopy} className="size-10 text-muted-foreground hover:text-neon">
-          <Copy size={20} />
-        </MessageAction>
-      )}
-      {onCopyConversation && (
-        <MessageAction tooltip="Copy conversation" size="lg" onClick={onCopyConversation} className="size-10 text-muted-foreground hover:text-neon">
-          <MessageSquarePlus size={20} />
+export const MessageToolbar = ({ className, children, onReport, onCopy, onCopyConversation, ...props }: MessageToolbarProps) => {
+  const [copied, setCopied] = useState(false);
+  const [convCopied, setConvCopied] = useState(false);
+
+  const handleCopy = useCallback(() => {
+    if (onCopy) {
+      onCopy();
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  }, [onCopy]);
+
+  const handleCopyConversation = useCallback(() => {
+    if (onCopyConversation) {
+      onCopyConversation();
+      setConvCopied(true);
+      setTimeout(() => setConvCopied(false), 2000);
+    }
+  }, [onCopyConversation]);
+
+  return (
+    <div className={cn("mt-6 flex w-full items-center justify-between gap-6", className)} {...props}>
+      <div className="flex items-center gap-2">
+        {children}
+        {onCopy && (
+          <MessageAction 
+            tooltip={copied ? "Copied!" : "Copy text"} 
+            size="lg" 
+            onClick={handleCopy} 
+            className={cn("size-10 text-muted-foreground transition-colors", copied ? "text-neon" : "hover:text-neon")}
+          >
+            {copied ? <Check size={20} /> : <Copy size={20} />}
+          </MessageAction>
+        )}
+        {onCopyConversation && (
+          <MessageAction 
+            tooltip={convCopied ? "Copied!" : "Copy conversation"} 
+            size="lg" 
+            onClick={handleCopyConversation} 
+            className={cn("size-10 text-muted-foreground transition-colors", convCopied ? "text-neon" : "hover:text-neon")}
+          >
+            {convCopied ? <Check size={20} /> : <MessageSquarePlus size={20} />}
+          </MessageAction>
+        )}
+      </div>
+      {onReport && (
+        <MessageAction
+          tooltip="Report response"
+          size="lg"
+          onClick={onReport}
+          className="size-10 text-muted-foreground hover:text-destructive"
+        >
+          <AlertTriangle size={20} />
         </MessageAction>
       )}
     </div>
-    {onReport && (
-      <MessageAction
-        tooltip="Report response"
-        size="lg"
-        onClick={onReport}
-        className="size-10 text-muted-foreground hover:text-destructive"
-      >
-        <AlertTriangle size={20} />
-      </MessageAction>
-    )}
-  </div>
-);
+  );
+};
 
 
