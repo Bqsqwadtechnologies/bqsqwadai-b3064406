@@ -72,7 +72,7 @@ import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";
 import { useReadAloud } from "@/hooks/use-read-aloud";
 import { useLive } from "@/lib/live/live-context";
-import { LiveWindow } from "@/components/live/LiveWindow";
+import { LiveAssistant } from "@/components/assistant/LiveAssistant";
 import { DeviceActionCard } from "@/components/device/DeviceActionCard";
 import { DeviceActionSequence } from "@/components/device/DeviceActionSequence";
 import { type DeviceIntent } from "@/lib/device/intents";
@@ -449,8 +449,9 @@ export function ChatWindow() {
       return;
     }
     setActiveMode(mode);
-    if (mode === "live-voice") {
-       void startLive();
+    if (mode === "live-voice" || mode === "live-camera") {
+      setActiveMode(mode);
+      return;
     }
   };
 
@@ -526,27 +527,15 @@ export function ChatWindow() {
               storageKey={`persona:${activeMode}`}
             />
           ) : activeMode === "live-voice" ? (
-             <div className="flex-1 flex flex-col items-center justify-center bg-black p-6 text-center">
-                <div className="size-48 rounded-full bg-neon/20 animate-pulse flex items-center justify-center">
-                  <Mic className="size-20 text-neon" />
-                </div>
-                <h2 className="mt-8 text-3xl font-bold">AI Live Voice</h2>
-                <p className="mt-4 text-silver max-w-md text-lg">Speak naturally with BQ Sqwad AI. Listening...</p>
-                <Button variant="outline" onClick={() => setActiveMode("general")} className="mt-8 rounded-full border-white/20">
-                  Switch to Text
-                </Button>
-             </div>
+            <LiveAssistant 
+              withCamera={false} 
+              onExit={() => setActiveMode("general")} 
+            />
           ) : activeMode === "live-camera" ? (
-             <div className="flex-1 flex flex-col items-center justify-center bg-black p-6 text-center">
-                <div className="size-48 rounded-2xl bg-neon/20 animate-pulse flex items-center justify-center">
-                  <Camera className="size-20 text-neon" />
-                </div>
-                <h2 className="mt-8 text-3xl font-bold">AI Live Camera</h2>
-                <p className="mt-4 text-silver max-w-md text-lg">Show the AI what you see. Analyzing video stream...</p>
-                <Button variant="outline" onClick={() => setActiveMode("general")} className="mt-8 rounded-full border-white/20">
-                  Switch to Text
-                </Button>
-             </div>
+            <LiveAssistant 
+              withCamera={true} 
+              onExit={() => setActiveMode("general")} 
+            />
           ) : (
             <>
           <Conversation className="flex-1 touch-pan-y pointer-events-auto">
