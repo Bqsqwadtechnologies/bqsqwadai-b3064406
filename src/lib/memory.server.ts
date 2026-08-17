@@ -23,6 +23,8 @@ export const MEMORY_CATEGORIES = [
   "instructions",
   "projects",
   "biography",
+  "user_correction",
+  "conversation_topic",
   "other",
 ] as const;
 export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number];
@@ -164,19 +166,25 @@ export async function memoryPrompt(ownerUid: string, enabled: boolean): Promise<
   if (!enabled) return "";
   const entries = await listMemories(ownerUid);
   if (!entries.length) return "";
+  
   const grouped = new Map<MemoryCategory, string[]>();
   for (const entry of entries.slice(0, 120)) {
     const list = grouped.get(entry.category) ?? [];
     list.push(`${entry.key}: ${entry.value}`);
     grouped.set(entry.category, list);
   }
+  
   const lines = [...grouped.entries()].map(
-    ([category, items]) => `${category}: ${items.join("; ")}`,
+    ([category, items]) => `${category.replace(/_/g, " ")}: ${items.join("; ")}`,
   );
+  
   return [
     "",
-    "Things this user has allowed you to remember about them (use them naturally, never recite the list):",
+    "--- CONVERSATION MEMORY ---",
+    "Things you have learned about this user (use naturally, never recite the list):",
     ...lines,
-    "If they share a new lasting detail, call rememberFact so it is kept. Never store passwords, card details or anything they ask you to forget.",
+    "Use these details to provide personalized, context-aware responses. If they share a new lasting detail, call rememberFact. If they correct you or share a preference, update the memory.",
+    "--- END MEMORY ---",
+    "",
   ].join("\n");
 }
