@@ -1594,7 +1594,7 @@ export async function settleChatReservation(
         config.metering,
         modelId,
       ),
-    creditsCharged: reservation.admin || reservation.freeEligible ? 0 : finalCost,
+    creditsCharged: finalCost,
     creditsBefore: reservation.balanceBefore,
     creditsAfter: (await getBalance(reservation.uid)).total,
     freeRequest: reservation.freeEligible,
