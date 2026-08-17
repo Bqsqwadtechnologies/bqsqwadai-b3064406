@@ -307,7 +307,7 @@ export function ChatWindow() {
   const submit = useCallback(
     (text: string) => {
       const value = text.trim();
-      if ((!value && files.length === 0) || isBusy || status === "streaming") return;
+      if ((!value && files.length === 0) || isBusy || (status as string) === "streaming") return;
       // Anonymous analytics only: counts and flags, never message content.
       if (messages.length === 0) trackEvent("chat_started", { surface: "chat" });
       trackEvent("message_sent", {
