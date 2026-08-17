@@ -854,7 +854,9 @@ export const Route = createFileRoute("/api/chat")({
                 webSearch: searchEnabled,
               });
               if (reservationId) {
-                await settleChatReservation(reservationId, chatCost, {
+                const { creditsForUsage, settleChatReservation } = await import("@/lib/credits.server");
+                const actualCost = creditsForUsage(usage, undefined, MODEL_ID);
+                await settleChatReservation(reservationId, actualCost, {
                   inputTokens: usage?.inputTokens ?? 0,
                   outputTokens: usage?.outputTokens ?? 0,
                   cachedInputTokens:
