@@ -161,7 +161,7 @@ function ChatItem({
         )}
       >
         <div className="flex flex-col gap-0.5 pr-8">
-          <span className="text-base font-semibold truncate leading-tight">{chat.title || "Untitled Chat"}</span>
+          <span className="text-lg font-bold truncate leading-tight">{chat.title || "Untitled Chat"}</span>
           <span className="text-xs text-muted-foreground truncate opacity-70">
             {chat.preview || "No messages yet"}
           </span>
