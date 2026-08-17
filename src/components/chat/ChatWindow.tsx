@@ -27,11 +27,13 @@ import {
   VolumeX,
   X,
   Zap,
+  Video,
   VideoOff,
   Wifi,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import {
   Conversation,
   ConversationContent,
@@ -247,7 +249,8 @@ export function ChatWindow() {
     },
   });
 
-  const { messages, sendMessage, setMessages, status, stop, isMuted, toggleMute, isCameraOn, toggleCamera } = chat;
+  const { messages, sendMessage, setMessages, status, stop } = chat;
+  const { isMuted, toggleMute, isCameraOn, toggleCamera } = useLive();
   
 
   // Account Isolation: Clear state and messages if the UID changes
