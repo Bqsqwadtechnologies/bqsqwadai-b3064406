@@ -18,6 +18,8 @@ import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { MemoryPanel } from "@/components/settings/MemoryPanel";
 import { DeviceActivityPanel } from "@/components/settings/DeviceActivityPanel";
 import { LatencyPanel } from "@/components/voice/LatencyPanel";
+import { AppearancePanel } from "@/components/settings/AppearancePanel";
+
 import {
   floatingCapability,
   promptInstall,
