@@ -1539,6 +1539,8 @@ export async function settleChatReservation(
   const balanceBefore = await getBalance(reservation.uid);
   let balance: CreditBalance = balanceBefore;
 
+  // 15 free daily requests logic: if the reservation was free, we don't adjust the balance here.
+  // The dailyUsage counter was already incremented at reservation time.
   if (!reservation.admin && !reservation.freeEligible) {
     // Reconcile against what was reserved: charge the shortfall, refund the
     // surplus. The extra charge is clamped to the available balance so a
