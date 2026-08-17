@@ -193,6 +193,14 @@ export function ChatWindow() {
     activeChatIdRef.current = chatId;
   }, [chatId]);
 
+  // Account Isolation: Clear state and messages if the UID changes
+  useEffect(() => {
+    if (profile?.uid) {
+      startNewChat();
+      void refreshChats();
+    }
+  }, [profile?.uid]);
+
   useEffect(() => {
     setAiAge(
       formatAiAge(getAiBirthday(profile?.createdAt ? new Date(profile.createdAt) : undefined)),
@@ -200,6 +208,7 @@ export function ChatWindow() {
   }, [profile?.createdAt]);
 
   const refreshChats = useCallback(async () => {
+    if (!profile?.uid) return;
     try {
       const token = await idToken();
       const { chats: list } = await listMyChats({ data: { idToken: token } });
@@ -209,11 +218,7 @@ export function ChatWindow() {
     } finally {
       setHistoryLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    void refreshChats();
-  }, [refreshChats]);
+  }, [profile?.uid]);
 
   const transport = useMemo(
     () =>
