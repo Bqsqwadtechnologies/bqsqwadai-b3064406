@@ -106,7 +106,9 @@ export function orchestrate(
   if (TASK_SIGNALS.test(text)) return { ...base, kind: "task", objective: text };
   
   // Research Mode detection.
-  if (RESEARCH_SIGNALS.test(text)) return { ...base, kind: "research", question: text };
+  if (RESEARCH_SIGNALS.test(text) || text.toLowerCase().includes("deep research")) {
+    return { ...base, kind: "research", question: text };
+  }
 
   // A call is only ever placed from a clear, complete request. Anything
   // borderline asks the user first instead of hijacking the conversation.
@@ -133,6 +135,11 @@ export function orchestrate(
   // Explicit route for Subject Intelligence / Learning search
   if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
     return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
+  }
+
+  // Intelligent fallback: if it looks like research or high complexity, mark it
+  if (text.length > 500 || /\b(analyze|compare|research|investigate|summarize)\b/i.test(text)) {
+    return { ...base, kind: "research", question: text };
   }
 
   return { ...base, kind: "model" };

@@ -211,12 +211,27 @@ export const Route = createFileRoute("/api/chat")({
           .join(" ")
           .trim();
 
-        // 1. Intent Classification (Pre-flight Intelligence)
-        // Detect specific intents like research, agent, or general knowledge early
-        // to set the best tier and system prompt behavior.
-        const isAutonomous = /\b(research and plan|autonomous agent|execute a plan|multi-step task)\b/i.test(routingText);
-        const isDeepResearch = deep === true || /\b(deep research|comprehensive analysis|detailed research)\b/i.test(routingText);
+        // 1. Intent Classification & Advanced Orchestration (Pre-flight Intelligence)
+        // We use the new orchestrator to determine the best execution plan.
+        const { planOrchestration } = await import("@/lib/orchestrator.server");
         const hasAttachments = (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
+        
+        const orchestrationPlan = await planOrchestration({
+          text: routingText,
+          hasFile: hasAttachments,
+          deep: deep === true || /\b(deep research|comprehensive analysis|detailed research)\b/i.test(routingText),
+          history: uiMessages.slice(-5).map(m => {
+            const parts = (m as any).parts;
+            if (Array.isArray(parts)) {
+              return parts.map(p => p.type === 'text' ? p.text : '').join(' ');
+            }
+            return '';
+          }).join("\n"),
+        });
+
+        const isAutonomous = /\b(research and plan|autonomous agent|execute a plan|multi-step task)\b/i.test(routingText);
+        const isDeepResearch = orchestrationPlan.tier === "research" || deep === true;
+
         // Cost protection: a single turn cannot push an unbounded context.
         if (routingText.length > MAX_ASSISTANT_INPUT_CHARS) {
           return new Response(
@@ -230,6 +245,7 @@ export const Route = createFileRoute("/api/chat")({
           text: routingText,
           deep: isDeepResearch,
           hasFile: hasAttachments,
+          tier: orchestrationPlan.tier,
           history: uiMessages.slice(-5).map(m => {
             const parts = (m as any).parts;
             if (Array.isArray(parts)) {

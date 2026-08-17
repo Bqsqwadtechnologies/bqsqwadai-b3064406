@@ -924,7 +924,7 @@ export function ChatWindow() {
                       }
                       return (
                         <Shimmer key={i}>
-                          {`Searching the web${
+                          {`🔎 Checking the latest information${
                             toolPart.input?.query ? ` for "${toolPart.input.query}"` : ""
                           }...`}
                         </Shimmer>
@@ -1035,7 +1035,7 @@ export function ChatWindow() {
                 <Shimmer>
                   {messages.length > 0 && messages[messages.length - 1].role === "user" && 
                    messages[messages.length - 1].parts?.some(p => p.type === "file") 
-                   ? "Analyzing content..." : "Thinking..."}
+                   ? "📄 Analyzing your content..." : "✨ Working on your answer..."}
                 </Shimmer>
               </MessageContent>
             </Message>
