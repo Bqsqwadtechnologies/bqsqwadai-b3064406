@@ -252,26 +252,14 @@ export function ChatWindow() {
         },
       );
     },
-  });
-
-  const { messages, sendMessage, setMessages, status, stop } = chat;
-  const reload = chat.reload.bind(chat);
-                const lastUser = [...messages].reverse().find((m) => m.role === "user");
-                if (lastUser) {
-                  const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
-                  if (textPart) void submit(textPart.text);
-                }
-              }
-            },
-          },
-        }
-      );
-    },
     onFinish: () => {
       void refreshCredits();
       void refreshChats();
     },
   });
+
+  const { messages, sendMessage, setMessages, status, stop } = chat;
+  const reload = chat.reload.bind(chat);
 
   const isBusy = status === "submitted" || status === "streaming";
   // Voice reads the answer out loud while it streams in (opt-in, remembered).
