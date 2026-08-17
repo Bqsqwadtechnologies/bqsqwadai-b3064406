@@ -270,12 +270,13 @@ export const MessageBranchPrevious = ({ children, ...props }: MessageBranchPrevi
       aria-label="Previous branch"
       disabled={totalBranches <= 1}
       onClick={goToPrevious}
-      size="icon-sm"
+      size="lg"
+
       type="button"
       variant="ghost"
       {...props}
     >
-      {children ?? <ChevronLeftIcon size={14} />}
+      {children ?? <ChevronLeftIcon size={20} />}
     </Button>
   );
 };
@@ -290,12 +291,12 @@ export const MessageBranchNext = ({ children, ...props }: MessageBranchNextProps
       aria-label="Next branch"
       disabled={totalBranches <= 1}
       onClick={goToNext}
-      size="icon-sm"
+      size="lg"
       type="button"
       variant="ghost"
       {...props}
     >
-      {children ?? <ChevronRightIcon size={14} />}
+      {children ?? <ChevronRightIcon size={20} />}
     </Button>
   );
 };
@@ -307,7 +308,7 @@ export const MessageBranchPage = ({ className, ...props }: MessageBranchPageProp
 
   return (
     <ButtonGroupText
-      className={cn("border-none bg-transparent text-muted-foreground shadow-none", className)}
+      className={cn("border-none bg-transparent text-muted-foreground shadow-none text-base font-bold", className)}
       {...props}
     >
       {currentBranch + 1} of {totalBranches}
