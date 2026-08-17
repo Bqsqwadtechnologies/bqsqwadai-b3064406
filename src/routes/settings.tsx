@@ -250,74 +250,88 @@ function SettingsContent() {
           </div>
 
 
-          <div className="panel space-y-4 p-6 lg:col-span-2">
-            <div>
-              <h2 className="text-sm font-semibold">AI voice</h2>
-              <p className="text-xs text-muted-foreground">
+          <div className="panel space-y-8 p-8 lg:col-span-2">
+            <div className="space-y-2">
+              <h2 className="text-2xl font-bold tracking-tight">AI Voice settings</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 Pick the voice BQ Sqwad AI speaks with in Live Voice, Live Camera and the Audio
                 Translator. Every voice is included on every plan — free accounts too. Tap play to
                 hear a preview.
               </p>
             </div>
             <VoicePicker value={voiceId} onChange={chooseVoice} lang="en" />
+
             {voicePrefs && (
-              <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                <label className="space-y-1.5 text-xs text-muted-foreground">
-                  Spoken language
+              <div className="grid gap-6 sm:grid-cols-3">
+                <div className="space-y-3">
+                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Spoken language</Label>
+
                   <select
                     value={voicePrefs.language}
                     onChange={(event) => changeVoicePrefs({ language: event.target.value })}
-                    className="w-full rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm text-foreground"
+                    className="h-12 w-full rounded-lg border border-border/60 bg-background/70 px-4 py-2 text-lg text-foreground"
                   >
+
                     {VOICE_LANGUAGES.map((option) => (
                       <option key={option.id} value={option.id}>
                         {option.label}
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="space-y-1.5 text-xs text-muted-foreground">
-                  Reply style
+                </div>
+                <div className="space-y-3">
+                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Reply style</Label>
+
                   <select
                     value={voicePrefs.style}
                     onChange={(event) =>
                       changeVoicePrefs({ style: event.target.value as ResponseStyle })
                     }
-                    className="w-full rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm text-foreground"
+                    className="h-12 w-full rounded-lg border border-border/60 bg-background/70 px-4 py-2 text-lg text-foreground"
                   >
+
                     {RESPONSE_STYLES.map((option) => (
                       <option key={option.id} value={option.id}>
                         {option.label}
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="space-y-1.5 text-xs text-muted-foreground">
-                  Speaking speed
+                </div>
+                <div className="space-y-3">
+                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Speaking speed</Label>
+
                   <select
                     value={voicePrefs.speed}
                     onChange={(event) =>
                       changeVoicePrefs({ speed: event.target.value as ResponseSpeed })
                     }
-                    className="w-full rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm text-foreground"
+                    className="h-12 w-full rounded-lg border border-border/60 bg-background/70 px-4 py-2 text-lg text-foreground"
                   >
+
                     {RESPONSE_SPEEDS.map((option) => (
                       <option key={option.id} value={option.id}>
                         {option.label}
                       </option>
                     ))}
                   </select>
-                </label>
+                </div>
               </div>
+
             )}
+            <div className="pt-2">
+              <LatencyPanel />
+            </div>
+
             {voicePrefs && (
-              <label className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+              <label className="mt-6 flex items-center gap-4 py-2">
                 <input
                   type="checkbox"
+                  className="size-6 rounded border-gray-300 text-primary focus:ring-primary"
+
                   checked={voicePrefs.captions}
                   onChange={(event) => changeVoicePrefs({ captions: event.target.checked })}
                 />
-                Show live captions of what the assistant says
+                <span className="text-lg font-semibold text-muted-foreground">Show live captions of what the assistant says</span>
               </label>
             )}
             {voicePrefs && (
