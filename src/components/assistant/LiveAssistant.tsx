@@ -338,12 +338,10 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
                    micOn={micOn}
                    voiceOn={voiceOn}
                    active={active}
-                   activeSession={active}
                    onToggleMic={() => voice.toggleMute()}
                    onToggleVoice={() => { setVoiceOn(!voiceOn); voice.interrupt(); }}
                    onEnd={end}
                    onStart={() => start(facing)}
-                   micSupported={micSupported}
                 />
             ) : (
                 <LiveCameraView 
