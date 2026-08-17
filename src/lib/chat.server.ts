@@ -263,13 +263,17 @@ export async function patchChat(
   patch: Partial<{ title: string; pinned: boolean; archived: boolean }>,
 ): Promise<void> {
   const existing = await adminGetDoc(`${COLLECTION}/${chatId}`);
-  if (!existing || existing.uid !== uid) throw new Error("Chat not found");
+  if (!existing || existing.uid !== uid) {
+    throw new Error("You do not have permission to modify this conversation.");
+  }
   await adminSetDoc(`${COLLECTION}/${chatId}`, { ...patch, updatedAt: new Date().toISOString() });
 }
 
 export async function removeChat(uid: string, chatId: string): Promise<void> {
   const existing = await adminGetDoc(`${COLLECTION}/${chatId}`);
-  if (!existing || existing.uid !== uid) return;
+  if (!existing || existing.uid !== uid) {
+    throw new Error("You do not have permission to delete this conversation.");
+  }
   await adminDeleteDoc(`${COLLECTION}/${chatId}`);
 }
 
