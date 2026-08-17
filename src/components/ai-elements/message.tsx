@@ -56,9 +56,9 @@ export const MessageContent = ({
 }: MessageContentProps) => (
   <div
     className={cn(
-      "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-xl sm:text-2xl leading-relaxed",
-      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-6 group-[.is-user]:py-4 group-[.is-user]:text-white shadow-lg",
-      "group-[.is-assistant]:bg-[var(--ai-bubble,transparent)] group-[.is-assistant]:text-white group-[.is-assistant]:px-1 group-[.is-assistant]:drop-shadow-sm",
+      "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-base leading-relaxed",
+      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:text-white shadow-lg",
+      "group-[.is-assistant]:bg-[var(--ai-bubble,transparent)] group-[.is-assistant]:text-white group-[.is-assistant]:px-0 to-zinc-100 group-[.is-assistant]:drop-shadow-sm",
       className,
     )}
 
@@ -338,7 +338,7 @@ const streamdownPlugins = { cjk, code, math, mermaid };
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
     <Streamdown
-      className={cn("size-full text-xl [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
+      className={cn("size-full text-base [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
       plugins={streamdownPlugins}
       {...props}
     />
