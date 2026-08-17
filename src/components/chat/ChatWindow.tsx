@@ -565,8 +565,6 @@ export function ChatWindow() {
   return (
     <div
       className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
-
-
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -1241,7 +1239,6 @@ export function ChatWindow() {
             e.target.value = "";
           }}
         />
-        </div>
       </div>
     </div>
   );
