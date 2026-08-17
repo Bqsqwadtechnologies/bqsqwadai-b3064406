@@ -86,14 +86,15 @@ export function VoicePicker({
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-4 sm:grid-cols-2">
       {cards.map((card) => {
         const selected = card.id === value;
         return (
           <div
             key={card.id}
             className={cn(
-              "flex items-start justify-between gap-3 rounded-xl border p-3 transition-colors",
+              "flex items-start justify-between gap-4 rounded-xl border p-5 transition-colors",
+
               selected ? "border-primary/60 bg-primary/5" : "border-border/60 hover:border-border",
               card.disabled && "opacity-50",
             )}
@@ -105,21 +106,24 @@ export function VoicePicker({
               aria-pressed={selected}
               onClick={() => onChange(card.id)}
             >
-              <p className="truncate text-sm font-medium">{card.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{card.blurb}</p>
-              <p className="mt-1 text-[11px] uppercase tracking-wide text-muted-foreground/70">
+              <p className="truncate text-lg font-bold">{card.name}</p>
+              <p className="truncate text-sm text-muted-foreground">{card.blurb}</p>
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
                 {card.meta}
               </p>
+
             </button>
             <Button
               type="button"
               variant="silver"
-              size="icon"
+              size="lg"
+              className="h-12 w-12 p-0"
+
               aria-label={`Preview the ${card.name} voice`}
               disabled={card.disabled}
               onClick={() => void preview(card.id, lang, sample)}
             >
-              {playing === card.id ? <Square className="size-4" /> : <Play className="size-4" />}
+              {playing === card.id ? <Square className="size-6" /> : <Play className="size-6" />}
             </Button>
           </div>
         );

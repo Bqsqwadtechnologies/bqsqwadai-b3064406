@@ -238,13 +238,14 @@ function SettingsContent() {
                 }}
               />
             </div>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Button asChild variant="silver" size="lg" className="h-12 px-6">
+            <div className="flex flex-wrap gap-4 pt-2">
+              <Button asChild variant="silver" size="xl" className="h-12 px-8 flex-1 sm:flex-none">
                 <Link to="/camera">Live camera</Link>
               </Button>
-              <Button asChild variant="silver" size="lg" className="h-12 px-6">
+              <Button asChild variant="silver" size="xl" className="h-12 px-8 flex-1 sm:flex-none">
                 <Link to="/voice">Live voice</Link>
               </Button>
+
             </div>
           </div>
 
@@ -320,7 +321,7 @@ function SettingsContent() {
               </label>
             )}
             {voicePrefs && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-6 grid gap-6 sm:grid-cols-2">
                 <Row
                   label="Fast Response Mode"
                   hint="The assistant answers the moment you stop speaking and starts talking on its first words instead of waiting for the full reply. Recommended."
