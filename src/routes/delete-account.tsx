@@ -14,12 +14,15 @@ export const Route = createFileRoute("/delete-account")({
     token: typeof search["token"] === "string" ? search["token"] : undefined,
   }),
   head: () => ({
-    meta: publicPageMeta({
-      title: "Delete your account & data — BQ Sqwad AI",
-      description:
-        "Request deletion of your BQ Sqwad AI account and associated personal data. Submit your account email, confirm by email, and we permanently delete your data within 30 days.",
-      path: "/delete-account",
-    }),
+    meta: [
+      { title: "Delete your account & data — BQ Sqwad AI" },
+      {
+        name: "description",
+        content:
+          "Request deletion of your BQ Sqwad AI account and associated personal data. Submit your account email, confirm by email, and we permanently delete your data within 30 days.",
+      },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
     links: [canonical("/delete-account")],
   }),
   component: DeleteAccount,

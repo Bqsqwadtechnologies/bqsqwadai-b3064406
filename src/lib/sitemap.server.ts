@@ -32,7 +32,6 @@ export async function generateSitemap() {
     { path: "/community-guidelines", changefreq: "yearly", priority: "0.3" },
     { path: "/ai-usage", changefreq: "yearly", priority: "0.3" },
     { path: "/copyright", changefreq: "yearly", priority: "0.3" },
-    { path: "/delete-account", changefreq: "yearly", priority: "0.2" },
   ];
 
   // Learning subjects
