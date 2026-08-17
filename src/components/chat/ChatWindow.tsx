@@ -182,6 +182,11 @@ export function ChatWindow() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
   const lastRequestIdRef = useRef<string | null>(null);
+  const activeChatIdRef = useRef<string>(chatId);
+
+  useEffect(() => {
+    activeChatIdRef.current = chatId;
+  }, [chatId]);
 
   useEffect(() => {
     setAiAge(
@@ -282,14 +287,17 @@ export function ChatWindow() {
   // unavailable. Runs only after streaming has finished so it never competes
   // with the response, and it does not re-list history (onFinish already does).
   useEffect(() => {
-    if (isBusy || messages.length === 0) return;
+    if (isBusy || messages.length === 0 || activeChatIdRef.current !== chatId) return;
     const snapshot = JSON.stringify(messages);
     if (savedRef.current === snapshot) return;
     savedRef.current = snapshot;
     void (async () => {
       try {
         const token = await idToken();
-        await saveMyChat({ data: { idToken: token, chatId, messagesJson: snapshot } });
+        // Strict guard: ensure we are still on the same chat before saving
+        if (activeChatIdRef.current === chatId) {
+          await saveMyChat({ data: { idToken: token, chatId, messagesJson: snapshot } });
+        }
       } catch {
         /* ignore */
       }
@@ -299,7 +307,7 @@ export function ChatWindow() {
   const submit = useCallback(
     (text: string) => {
       const value = text.trim();
-      if ((!value && files.length === 0) || isBusy) return;
+      if ((!value && files.length === 0) || isBusy || status === "streaming") return;
       // Anonymous analytics only: counts and flags, never message content.
       if (messages.length === 0) trackEvent("chat_started", { surface: "chat" });
       trackEvent("message_sent", {

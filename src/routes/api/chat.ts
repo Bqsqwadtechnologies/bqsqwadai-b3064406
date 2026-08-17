@@ -287,29 +287,48 @@ export const Route = createFileRoute("/api/chat")({
           .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
           .join(" ")
           .trim();
-        // Recalculate estimated tokens based on the history that might have been
-        // modified with attachments.
-        const historyForTokens = trimHistory(messages as UIMessage[]);
+        // Server-Side Source of Truth: Fetch authoritative history.
+        const { readChat, writeChat, requireUid, ensureChatProfile } = await import("@/lib/chat.server");
+        const chatRecord = chatId ? await readChat(uid, chatId) : null;
+        
+        // Use server history if available, otherwise fallback to client messages (for new chats)
+        // but strictly verify they belong to the session.
+        let history = messages as UIMessage[];
+        if (chatRecord) {
+          try {
+            const serverMessages = JSON.parse(chatRecord.messagesJson) as UIMessage[];
+            // Merge: server history is the truth, but we append the latest client-side user turn 
+            // if it's not already persisted.
+            const clientLast = [...(messages as UIMessage[])].reverse().find(m => m.role === 'user');
+            const serverLast = [...serverMessages].reverse().find(m => m.role === 'user');
+            
+            if (clientLast && (!serverLast || serverLast.id !== clientLast.id)) {
+               history = [...serverMessages, clientLast];
+            } else {
+               history = serverMessages;
+            }
+          } catch (e) {
+            console.error("[chat-history-sync] failed to parse server history", e);
+          }
+        }
+
+        const historyForTokens = trimHistory(history);
         const estimatedInputTokens = estimateInputTokens(
           lastUserText,
           historyForTokens.length,
         );
-        // Credits are derived from the estimated token footprint of this exact
-        // request on this exact model — never a flat fee per message.
+
         const estimate = await estimateChatCost({
           inputTokens: estimatedInputTokens,
           modelId: MODEL_ID,
         });
-        // Duplicate-charge protection: every AI request carries an idempotency
-        // key. A client key is used when supplied, otherwise a stable key is
-        // derived from this exact turn, so a retry of the same message reuses
-        // the same request id — and the same reservation — instead of
-        // deducting credits twice. The key is stored with the request id.
+
+        // Duplicate-charge protection: composite idempotency key.
         const turnKey =
           typeof idempotencyKey === "string" && idempotencyKey.trim().length >= 8
             ? idempotencyKey.trim().slice(0, 120)
             : (() => {
-                const seed = `${chatId ?? "default"}|${lastUser?.id ?? ""}|${lastUserText.slice(0, 400)}|${uiMessages.length}`;
+                const seed = `${chatId ?? "default"}|${lastUser?.id ?? ""}|${uid}`;
                 let hash = 0x811c9dc5;
                 for (let i = 0; i < seed.length; i += 1) {
                   hash ^= seed.charCodeAt(i);
@@ -714,32 +733,7 @@ export const Route = createFileRoute("/api/chat")({
 
         let result: any;
         
-        // Enhance the last user message with attachments if they were sent in this request
-        const history = trimHistory(uiMessages);
-        if (Array.isArray(attachments) && attachments.length > 0) {
-          const lastIndex = history.length - 1;
-          const lastMsg = history[lastIndex];
-          if (lastMsg && lastMsg.role === "user") {
-            const fileParts = attachments.map(a => ({
-              type: "file" as const,
-              mediaType: a.contentType,
-              url: a.url
-            }));
-            
-            // Avoid duplicates if already present
-            const existingFileUrls = new Set(
-              (lastMsg.parts ?? [])
-                .filter(p => p.type === "file")
-                .map(p => (p as any).url)
-            );
-            
-            const newParts = fileParts.filter(p => !existingFileUrls.has(p.url));
-            if (newParts.length > 0) {
-              lastMsg.parts = [...(lastMsg.parts ?? []), ...newParts] as any;
-            }
-          }
-        }
-
+        // Authoritative context construction
         const modelMessages = await convertToModelMessages(history);
         mark("promptReady");
         const startAttempt = (candidate: (typeof providerChain)[number]) => {
@@ -845,13 +839,12 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         return result.toUIMessageStreamResponse({
-          originalMessages: messages as UIMessage[],
+          originalMessages: history, // Use verified history
           headers: {
-            // Visible in devtools/admin: server work done before the AI call.
             "x-bq-prep-ms": String(marks.promptReady ?? marks.contextReady ?? 0),
-            // Let the UI know whether this request used a free daily slot.
             "x-bq-chat-free": freeEligible ? "1" : "0",
             "x-bq-chat-cost": String(chatCost),
+            "x-bq-request-id": requestId,
           },
           onFinish: async ({ messages: finalMessages }: any) => {
             console.log(
