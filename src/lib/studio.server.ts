@@ -855,7 +855,7 @@ export type VideoSegment = {
   operation: string;
   model: string;
   seconds: number;
-  provider?: "veo" | "kling" | "kyma" | "heygen";
+  provider?: "kling" | "kyma" | "heygen";
 };
 
 /**
