@@ -744,7 +744,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         streamRef.current?.getTracks().forEach((track) => track.stop());
         const dims = QUALITY_VIDEO[activeQuality];
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: withCamera
+          video: liveMode === "camera"
             ? { facingMode: mode, width: { ideal: dims.width }, height: { ideal: dims.height } }
             : false,
           audio: {
