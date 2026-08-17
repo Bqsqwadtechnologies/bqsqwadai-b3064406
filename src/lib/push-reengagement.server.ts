@@ -73,8 +73,8 @@ async function triggerInactivityNotification(uid: string, profile: Record<string
   }
 
   try {
-    const { sendPushToUser } = await import("./push.server");
-    const sent = await sendPushToUser(uid, {
+    const push = await import("./push.server");
+    const sent = await push.sendPushToUser(uid, {
       title: "BQ Sqwad AI",
       body: message,
       link: "https://bqsqwadai.com/dashboard",
