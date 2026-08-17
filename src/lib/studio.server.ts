@@ -1,15 +1,11 @@
 /**
  * AI Studio server engine: generation, file storage and history.
- *
- * Generated files are stored in the platform's managed object storage and are
- * served back through the app's own signed `/api/file/...` route, so previews
- * and downloads always resolve. A record of every generation is written to
- * Firestore so a signed-in user always sees their history.
  */
 import { generateText } from "ai";
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getPricing, newId, spendCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
+import { QUALITY_LABEL_MAP } from "./quality-pricing";
 import {
   buildDocx,
   buildPdf,
@@ -1029,7 +1025,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
 }
 
 export function qualityLabel(quality: string): string {
-  return quality;
+  return (QUALITY_LABEL_MAP as Record<string, string>)[quality] ?? quality;
 }
 
 /* -------------------------------------------------------------------------- */
