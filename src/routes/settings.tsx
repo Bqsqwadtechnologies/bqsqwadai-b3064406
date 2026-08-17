@@ -351,10 +351,13 @@ function SettingsContent() {
                 />
               </div>
             )}
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <div className="pt-2">
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed pt-2">
               Speaking another language? Your chosen voice does its best in that language, and new
               accounts start with the closest native-sounding voice automatically.
             </p>
+
 
             <LatencyPanel />
           </div>
