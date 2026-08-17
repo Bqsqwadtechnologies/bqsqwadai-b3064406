@@ -210,7 +210,7 @@ function SettingsContent() {
 
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-2xl font-bold tracking-tight">Voice, camera &amp; microphone</h2>
+            <h2 className="text-3xl font-bold tracking-tight">Voice, camera &amp; microphone</h2>
             <div className="space-y-4">
               <Row
                 label="Spoken replies (text-to-speech)"
@@ -400,7 +400,7 @@ function SettingsContent() {
           <div className="lg:col-span-2">
             <section className="panel space-y-8 p-8">
               <div className="space-y-2">
-                <h2 className="text-2xl font-bold tracking-tight">Appearance &amp; Theme</h2>
+                <h2 className="text-3xl font-bold tracking-tight">Appearance &amp; Theme</h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">Customize your BQ Sqwad AI experience with themes and wallpapers.</p>
               </div>
 

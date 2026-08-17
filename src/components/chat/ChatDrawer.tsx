@@ -156,8 +156,8 @@ function ChatItem({
         className={cn(
           "w-full px-3 py-3 rounded-xl text-left transition-all duration-200",
           active 
-            ? "bg-muted/30 border border-neon/30 text-neon" 
-            : "hover:bg-muted/10 text-silver hover:text-white"
+            ? "bg-muted/40 border border-neon/40 text-neon shadow-[0_0_15px_rgba(var(--neon-rgb),0.15)]" 
+            : "hover:bg-muted/20 text-silver hover:text-white"
         )}
       >
         <div className="flex flex-col gap-0.5 pr-8">

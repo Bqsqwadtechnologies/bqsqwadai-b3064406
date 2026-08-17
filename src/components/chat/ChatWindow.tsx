@@ -454,12 +454,12 @@ export function ChatWindow() {
       
       <header className="z-40 flex h-16 shrink-0 items-center justify-between border-b border-border/40 bg-black/60 px-4 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="lg:hidden">
-            <Menu className="size-6" />
+          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="lg:hidden h-12 w-12">
+            <Menu className="size-8" />
           </Button>
           <div className="flex items-center gap-2">
-             <LogoMark className="size-8" />
-             <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
+             <LogoMark className="size-10" />
+             <span className="hidden text-2xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
