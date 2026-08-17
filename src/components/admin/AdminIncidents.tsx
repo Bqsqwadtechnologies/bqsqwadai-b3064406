@@ -45,7 +45,7 @@ export function AdminIncidents() {
     refetchInterval: 30000, // Refresh every 30s
   });
 
-  const incidents = data?.incidents ?? [];
+  const incidents = (data as any) ?? [];
 
   const filteredIncidents = useMemo(() => {
     return incidents.filter((incident: any) => {
