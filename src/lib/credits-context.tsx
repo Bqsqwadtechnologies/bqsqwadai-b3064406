@@ -34,7 +34,7 @@ type CreditsState = {
   ensureFreeChat: () => boolean;
 };
 
-const CreditsContext = createContext<CreditsState | null>(null);
+export const CreditsContext = createContext<CreditsState | null>(null);
 
 /**
  * Upgrade prompts are never advertised up front (§1-§3): they appear only when

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useAuth } from "@/lib/auth-context";
-import { useCredits } from "@/lib/credits-context";
+import { AuthContext } from "@/lib/auth-context";
+import { CreditsContext } from "@/lib/credits-context";
 import { toast } from "sonner";
 import { 
   createRecognition, 
@@ -62,8 +62,8 @@ const DEFAULT_SETTINGS: LiveSettings = {
 };
 
 export function LiveProvider({ children }: { children: React.ReactNode }) {
-  const auth = useAuth();
-  const credits = useCredits();
+  const auth = useContext(AuthContext) || { user: null, profile: null, loading: false };
+  const credits = useContext(CreditsContext) || { ensureFreeChat: () => true };
   
   const profile = auth?.profile;
   const user = auth?.user;
@@ -82,6 +82,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const recognitionRef = useRef<any>(null);
   const speechStreamRef = useRef<ReturnType<typeof createSpeechStream> | null>(null);
   const meterCleanupRef = useRef<(() => void) | null>(null);
+
 
   const endLive = useCallback(() => {
     setStatus("idle");
@@ -197,7 +198,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           data: {
             text,
             requestId: orch.id,
-            history: transcript.map((t) => ({ role: t.role, content: t.text })),
+            history: transcript.map((t) => ({ role: t.role as any, content: t.text })),
             settings: {
               style: settings.style,
               language: settings.language,

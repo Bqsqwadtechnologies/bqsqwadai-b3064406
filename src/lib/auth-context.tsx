@@ -45,7 +45,7 @@ type AuthState = {
   signOut: () => Promise<void>;
 };
 
-const AuthContext = createContext<AuthState | null>(null);
+export const AuthContext = createContext<AuthState | null>(null);
 
 /** Never let a slow backend call hold the whole app on a loader. */
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

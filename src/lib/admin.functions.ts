@@ -35,10 +35,10 @@ export const adminGetOverview = createServerFn({ method: "POST" })
       stats,
       recent: userDocs.slice(0, 50).map((u: any) => ({
         uid: u.id,
-        fullName: u.fullName || u.displayName,
+        fullName: u.fullName || u.displayName || u.email?.split('@')[0] || 'User',
         email: u.email,
         subscriptionPlan: u.subscriptionPlan || 'free',
-        credits: u.credits || 0,
+        credits: Number(u.credits) || 0,
         suspended: !!u.suspended,
         onlineStatus: !!u.onlineStatus
       })),
