@@ -392,9 +392,15 @@ export async function recordSubscribedReferral(input: {
   const referrer = await getReferralProfile(referrerUid);
   if (!referrer || referrer.blocked) return;
 
+  // Idempotency: ensure we only count one subscription per referred user.
+  // We use a deterministic key based on the invitee UID for the counter update event.
+  const counterKey = `sub_count_${input.inviteeUid}`;
+  const alreadyCounted = await adminGetDoc(`referralEvents/${counterKey}`).catch(() => null);
+
   const planPoints = input.planId ? config.subscriptionPointsByPlan[input.planId] : undefined;
   const referrerPoints = planPoints ?? config.subscriptionPointsReferrer;
 
+  // Points are awarded per payment (renewals allowed), but counter increments only once.
   const first = await awardPoints({
     uid: referrerUid,
     points: referrerPoints,
@@ -402,6 +408,7 @@ export async function recordSubscribedReferral(input: {
     detail: input.planId ?? "",
     key: `sub_ref_${input.reference}`,
   });
+  
   await awardPoints({
     uid: input.inviteeUid,
     points: config.subscriptionPointsInvitee,
@@ -410,17 +417,33 @@ export async function recordSubscribedReferral(input: {
     key: `sub_inv_${input.reference}`,
   });
 
-  if (first) {
+  if (!alreadyCounted) {
+    // Increment the counter only for the very first subscription from this invitee.
+    await adminSetDoc(`referralEvents/${counterKey}`, {
+      uid: referrerUid,
+      inviteeUid: input.inviteeUid,
+      reason: "referral-subscription-first",
+      createdAt: new Date().toISOString(),
+    });
+
     await adminSetDoc(`referralProfiles/${referrerUid}`, {
       subscribedReferrals: referrer.subscribedReferrals + 1,
       updatedAt: new Date().toISOString(),
     });
+
     await notify(
       referrerUid,
       "Referral subscribed",
-      `You earned ${referrerPoints} referral points from a subscribed referral.`,
+      `You earned ${referrerPoints} referral points from a new subscribed referral!`,
     );
     await checkMilestone(referrerUid, config);
+  } else if (first) {
+    // Still notify for renewals if points were awarded.
+    await notify(
+      referrerUid,
+      "Referral renewal",
+      `You earned ${referrerPoints} referral points from a referral renewal.`,
+    );
   }
 }
 
@@ -496,7 +519,7 @@ export async function listLeaderboard(input: {
   const config = await getReferralConfig();
   const limit = Math.min(config.leaderboardSize, input.limit ?? config.leaderboardSize);
   const today = { d: periodKey("daily"), w: periodKey("weekly"), m: periodKey("monthly") };
-  const profiles = await allProfiles();
+  const profiles = await allProfiles(2000);
 
   const value = (p: ReferralProfile): number => {
     // A stale bucket from a previous period counts as zero until it is rolled.
@@ -1132,19 +1155,19 @@ export async function seedOfficialAccounts(actor: {
 }
 
 export async function adminStats() {
-  const [profiles, rewards] = await Promise.all([allProfiles(), listRewards({ limit: 500 })]);
+  const [profiles, rewards] = await Promise.all([allProfiles(2000), listRewards({ limit: 500 })]);
   const real = profiles.filter((p) => p.accountType === "USER");
   return {
     participants: real.length,
     officialAccounts: profiles.length - real.length,
-    totalReferrals: real.reduce((s, p) => s + p.referrals, 0),
-    subscribedReferrals: real.reduce((s, p) => s + p.subscribedReferrals, 0),
-    totalPoints: real.reduce((s, p) => s + p.points, 0),
+    totalReferrals: real.reduce((s: number, p: any) => s + p.referrals, 0),
+    subscribedReferrals: real.reduce((s: number, p: any) => s + p.subscribedReferrals, 0),
+    totalPoints: real.reduce((s: number, p: any) => s + p.points, 0),
     blocked: profiles.filter((p) => p.blocked).length,
     rewardsIssued: rewards.length,
     rewardsPending: rewards.filter((r) => r.status === "pending").length,
     cashOutstanding: rewards
-      .filter((r) => r.type === "cash" && r.status !== "paid" && r.status !== "reversed")
-      .reduce((s, r) => s + r.amount, 0),
+      .filter((r: any) => r.type === "cash" && r.status !== "paid" && r.status !== "reversed")
+      .reduce((s: number, r: any) => s + r.amount, 0),
   };
 }

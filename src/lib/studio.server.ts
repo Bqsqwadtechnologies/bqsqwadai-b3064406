@@ -1,22 +1,11 @@
 /**
  * AI Studio server engine: generation, file storage and history.
- *
- * Generated files are stored in the platform's managed object storage and are
- * served back through the app's own signed `/api/file/...` route, so previews
- * and downloads always resolve. A record of every generation is written to
- * Firestore so a signed-in user always sees their history.
  */
 import { generateText } from "ai";
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getPricing, newId, spendCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
-import {
-  planSegments,
-  pollVeoClip,
-  startVeoClip,
-  veoPreflight,
-  type VeoSegmentSpec,
-} from "@/lib/veo.server";
+
 import {
   buildDocx,
   buildPdf,
@@ -404,18 +393,11 @@ function geminiKey(): string {
 
 /** Kick off a Veo generation. Returns the long-running operation name. */
 export async function startVideoOperation(
-  prompt: string,
-  quality: VideoQuality,
-  attachments: StudioAttachment[] = [],
+  _prompt: string,
+  _quality: VideoQuality,
+  _attachments: StudioAttachment[] = [],
 ): Promise<string> {
-  const reference = imageAttachments(attachments)[0];
-  const { operation } = await startVeoClip({
-    prompt,
-    resolution: quality === "4k" ? "1080p" : "720p",
-    seconds: 8,
-    reference,
-  });
-  return operation;
+  throw new Error("Veo operation is retired.");
 }
 
 export type VideoOperationResult =
@@ -441,7 +423,7 @@ export async function pollVideoOperation(name: string): Promise<VideoOperationRe
     const result = await pollKlingClip(name);
     return result.status === "pending" ? { status: "pending" } : result;
   }
-  return pollVeoClip(name);
+  return { status: "failed", message: "Veo engine is retired." };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -850,41 +832,26 @@ export type EditVideoOperation =
   | "enhance-scene"
   | "auto-edit";
 
-export function videoEditInstruction(op: EditVideoOperation, detail: string): string {
-  switch (op) {
-    case "replace-background-text":
-      return `Recreate this scene as a smooth cinematic video, replacing the background with: ${detail}. Keep the main subject's appearance, pose and motion consistent with the reference frame.`;
-    case "replace-background-video":
-      return `Recreate this scene as a smooth cinematic video, placing the main subject from the reference frame in front of the background style shown, matched in lighting and perspective.`;
-    case "generate-background":
-      return `Generate a short cinematic video that continues naturally from the reference frame, rendering the background as: ${detail}.`;
-    case "remove-object":
-      return `Recreate this scene as a smooth cinematic video with the following removed and realistically filled in: ${detail}. Keep the rest of the scene and subject consistent with the reference frame.`;
-    case "enhance-scene":
-      return `Recreate this scene as a smooth, sharp, professionally graded cinematic video: improved lighting, colour and clarity, same subject and composition as the reference frame.`;
-    case "auto-edit":
-      return `Recreate this scene as a polished, professionally edited cinematic video with smooth camera motion, balanced colour grading and cinematic pacing, keeping the subject and composition from the reference frame. ${detail}`;
-    default:
-      return detail;
-  }
+/** @deprecated Veo instructions are retired. */
+export function videoEditInstruction(_operation: string, _detail: string): string {
+  throw new Error("Video editing engine is retired.");
 }
 
-/** Generalised Veo kickoff used by both video generation and video editing. */
+/** Generalised Veo kickoff (RETIRED). */
 export async function startVeoOperation(
-  prompt: string,
-  resolution: "720p" | "1080p",
-  reference?: StudioAttachment,
-  seconds = 8,
+  _prompt: string,
+  _resolution: "720p" | "1080p",
+  _reference?: StudioAttachment,
+  _seconds = 8,
 ): Promise<string> {
-  const { operation } = await startVeoClip({ prompt, resolution, seconds, reference });
-  return operation;
+  throw new Error("Veo operation is retired.");
 }
 
 export type VideoSegment = {
   operation: string;
   model: string;
   seconds: number;
-  provider?: "veo" | "kling" | "kyma" | "heygen";
+  provider?: "kling" | "kyma" | "heygen";
 };
 
 /**
@@ -928,164 +895,43 @@ export async function startPresenterSegments(input: {
 }
 
 /**
- * Start a video job for an approved BQ video model (the registry in
- * `video-models.ts` decides the engine). Kyma-backed models — including the
- * default "Kling 2.5 Pro" — go straight to Kyma; anything else falls back to
- * the existing Veo/Kling path, unchanged.
+ * Start a video job for an approved BQ video model.
+ * HeyGen handles every live render now. Legacy engines are retired.
  */
 export async function startVideoJobForModel(input: {
   model: import("@/lib/video-models").VideoModelConfig;
   prompt: string;
   seconds: number;
   reference?: StudioAttachment;
-  /** Every image the user attached, in the order they should appear as scenes. */
   references?: StudioAttachment[];
   uid?: string | null;
   quality?: QualityLevel;
-  /** Force (or explicitly skip) the presenter engine for this render. */
   presenter?: boolean | null;
   requestId?: string | null;
 }): Promise<VideoSegment[]> {
-  // Normal text-to-video is the default. The presenter/avatar engine only runs
-  // when the caller explicitly asked for it (Avatar/Presenter mode) — a plain
-  // AI video request is never silently routed into the presenter pipeline.
-  if (input.presenter === true) {
-    return startPresenterSegments({
-      prompt: input.prompt,
-      seconds: input.seconds,
-      resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
-      reference: input.reference,
-      ...(input.requestId ? { requestId: input.requestId } : {}),
-    });
-  }
-  if (input.model.provider === "kyma") {
-    const kyma = await import("@/lib/kyma.server");
-    // A model can be configured against an engine whose credentials are not
-    // installed. Rather than failing every render, fall through to the engine
-    // that *is* configured — the customer-facing model, price and duration are
-    // unchanged, only the internal renderer differs.
-    if (!kyma.kymaConfigured()) {
-      console.warn("[studio] primary video engine not configured — using the fallback engine");
-      return startVeoJob({
-        prompt: input.prompt,
-        resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
-        seconds: input.seconds,
-        reference: input.reference,
-        references: input.references,
-        uid: input.uid,
-        quality: input.quality,
-      });
-    }
-    const plan = kyma.planKymaSegments(input.model, input.prompt, input.seconds);
-    const segments: VideoSegment[] = [];
-    for (const [index, shot] of plan.entries()) {
-      const { operation, model } = await kyma.startKymaJob({
-        model: input.model,
-        prompt: shot.prompt,
-        seconds: shot.seconds,
-        reference: index === 0 ? input.reference : undefined,
-        uid: input.uid,
-      });
-      segments.push({ operation, model, seconds: shot.seconds, provider: "kyma" });
-    }
-    return segments;
-  }
-  return startVeoJob({
+  // Always use the presenter/avatar engine (HeyGen)
+  return startPresenterSegments({
     prompt: input.prompt,
-    resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
     seconds: input.seconds,
+    resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
     reference: input.reference,
-    references: input.references,
-    uid: input.uid,
-    quality: input.quality,
+    ...(input.requestId ? { requestId: input.requestId } : {}),
   });
 }
 
-/**
- * Start a full-length video job. Longer requests (9s, 15s, 30s, 60s) are split
- * into continuation shots the model can actually render, all validated before
- * the first request goes out.
- */
-export async function startVeoJob(input: {
-  prompt: string;
-  resolution: "720p" | "1080p";
-  seconds: number;
-  reference?: StudioAttachment;
-  references?: StudioAttachment[];
-  uid?: string | null;
-  quality?: QualityLevel;
-}): Promise<VideoSegment[]> {
-  const { providerOrder, getVideoProviderConfig } = await import("@/lib/video-provider.server");
-  const order = await providerOrder();
-  let lastError: unknown = null;
-  for (const provider of order) {
-    try {
-      if (provider === "kling") {
-        const config = await getVideoProviderConfig();
-        const kling = await import("@/lib/kling.server");
-        const plan = kling.planKlingSegments(input.prompt, input.seconds);
-        const segments: VideoSegment[] = [];
-        for (const [index, shot] of plan.entries()) {
-          const { operation, model } = await kling.startKlingClip({
-            prompt: shot.prompt,
-            seconds: shot.seconds,
-            quality: input.quality ?? (input.resolution === "1080p" ? "2k" : "hd"),
-            model: config.klingModel,
-            reference: index === 0 ? input.reference : undefined,
-            uid: input.uid,
-          });
-          segments.push({ operation, model, seconds: shot.seconds, provider: "kling" });
-        }
-        return segments;
-      }
-      return await startVeoSegments(input);
-    } catch (error) {
-      lastError = error;
-      console.error(`[studio] provider ${provider} could not start the video job`, error);
-    }
-  }
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Video generation is unavailable right now. Please try again shortly.");
+/** @deprecated Legacy Veo engine is retired. */
+export async function startVeoJob(_input: any): Promise<VideoSegment[]> {
+  throw new Error("Veo engine is retired.");
 }
 
-/** Veo-specific kickoff (kept intact — the original behaviour). */
-async function startVeoSegments(input: {
-  prompt: string;
-  resolution: "720p" | "1080p";
-  seconds: number;
-  reference?: StudioAttachment;
-  references?: StudioAttachment[];
-  uid?: string | null;
-}): Promise<VideoSegment[]> {
-  const { models } = await veoPreflight();
-  // Each attached image becomes its own scene; shots are spread across them so
-  // image 1 drives scene 1, image 2 scene 2 and so on.
-  const scenes = (input.references ?? (input.reference ? [input.reference] : [])).filter((a) =>
-    a.mimeType.startsWith("image/"),
-  );
-  const plan: VeoSegmentSpec[] = planSegments(input.prompt, input.seconds, {
-    sceneCount: Math.max(1, scenes.length),
-  });
-  const segments: VideoSegment[] = [];
-  for (const shot of plan) {
-    const scene = scenes[shot.sceneIndex] ?? scenes[0];
-    const { operation, model } = await startVeoClip({
-      prompt: shot.prompt,
-      resolution: input.resolution,
-      seconds: shot.seconds,
-      // Anchor each shot to the image that owns its scene (if any).
-      reference: scene,
-      models,
-      uid: input.uid,
-    });
-    segments.push({ operation, model, seconds: shot.seconds, provider: "veo" });
-  }
-  return segments;
+/** Veo-specific kickoff (RETIRED). */
+async function startVeoSegments(_input: any): Promise<VideoSegment[]> {
+  throw new Error("Veo engine is retired.");
 }
 
-export function veoResolution(quality: QualityLevel): "720p" | "1080p" {
-  return quality === "4k" || quality === "2k" ? "1080p" : "720p";
+/** @deprecated Veo resolution mapper is retired. */
+export function veoResolution(_quality: string): "720p" | "1080p" {
+  return "720p";
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1153,7 +999,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
           operation: String(s.operation),
           model: String(s.model ?? ""),
           seconds: Number(s.seconds) || 8,
-          provider: s.provider === "kling" ? ("kling" as const) : ("veo" as const),
+          provider: s.provider === "kling" ? ("kling" as const) : ("heygen" as const),
         }));
     }
   } catch {

@@ -22,8 +22,6 @@ import {
   saveVideoJob,
   settleVideoJob,
   slugify,
-  startVideoOperation,
-  startVeoJob,
   startVideoJobForModel,
   uploadGeneratedFile,
   writeCopy,
@@ -105,29 +103,25 @@ export async function runImageGeneration(input: {
 export async function runVideoStart(input: {
   idToken: string;
   prompt: string;
-  quality: VideoQuality;
-  attachments?: StudioAttachment[];
+  quality: string;
+  attachments?: any[];
 }): Promise<{ jobId: string; credits: number }> {
-  const uid = await requireUid(input.idToken);
-  const featureId = input.quality === "4k" ? "video-4k" : "video-hd";
-  const credits = await chargeFeature({
-    uid,
-    featureId,
-    fallback: input.quality === "4k" ? 250 : 120,
-    note: `Video generation (${input.quality.toUpperCase()})`,
+  const { runHeygenStart } = await import("@/lib/heygen-actions.server");
+  const { normaliseVideoQualityTier } = await import("@/lib/video-pricing");
+  const quality = normaliseVideoQualityTier(input.quality);
+  
+  // Map standard video quality to HeyGen quality
+  const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : "standard";
+  
+  const result = await runHeygenStart({
+    idToken: input.idToken,
+    typeId: "avatar-video", // Default to avatar video
+    quality: heygenQuality as any,
+    aspect: "landscape" as any,
+    text: input.prompt,
   });
-  const operation = await startVideoOperation(input.prompt, input.quality, input.attachments ?? []);
-  const jobId = newId();
-  await saveVideoJob(uid, {
-    id: jobId,
-    operation,
-    title: input.prompt,
-    quality: input.quality,
-    credits,
-    seconds: 8,
-    kind: "generate",
-  });
-  return { jobId, credits };
+
+  return { jobId: result.jobId, credits: result.estimatedCredits };
 }
 
 export async function runVideoCheck(input: {
@@ -141,53 +135,8 @@ export async function runVideoCheck(input: {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
-  const result = await pollVideoOperation(job.operation);
-  if (result.status !== "ready") return result;
-  // A "ready" operation can still hand back an unplayable file; verify before
-  // storing it or keeping the user's credits.
-  const { verifyMp4 } = await import("@/lib/video-verify.server");
-  const check = verifyMp4(result.bytes);
-  if (!check.ok) {
-    const { refundCredits } = await import("@/lib/credits.server");
-    await refundCredits({
-      uid,
-      credits: job.credits,
-      feature: `video-${job.quality}`,
-      reference: job.id,
-      note: `Video unplayable: ${check.reason}`.slice(0, 180),
-    }).catch(() => {});
-    const { recordIncident } = await import("@/lib/monitoring.server");
-    await recordIncident({
-      source: "video",
-      severity: "warning",
-      message: `Video generation finished but ${check.reason}`,
-      context: { jobId: job.id, quality: job.quality },
-      uid,
-    }).catch(() => undefined);
-    return {
-      status: "failed",
-      message: `The render finished but ${check.reason}. Your credits have been returned — please try again.`,
-    };
-  }
-  const fileName = `${slugify(job.title)}-${job.quality}.mp4`;
-  const { url } = await uploadGeneratedFile({
-    uid,
-    fileName,
-    contentType: "video/mp4",
-    bytes: result.bytes,
-  });
-  const record = await recordGeneration(uid, {
-    kind: "video",
-    title: job.title.slice(0, 90),
-    prompt: job.title,
-    url,
-    fileName,
-    contentType: "video/mp4",
-    sizeBytes: result.bytes.length,
-    credits: job.credits,
-    option: job.quality === "4k" ? "4K / Ultra" : "HD",
-  });
-  return { status: "ready", record };
+  const { runHeygenCheck } = await import("@/lib/heygen-actions.server");
+  return runHeygenCheck({ idToken: input.idToken, jobId: input.jobId });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -442,8 +391,6 @@ import {
   editImageBytes,
   generateMusicBytes,
   qualityLabel,
-  startVeoOperation,
-  veoResolution,
   videoEditInstruction,
   type EditImageOperation,
   type EditVideoOperation,
