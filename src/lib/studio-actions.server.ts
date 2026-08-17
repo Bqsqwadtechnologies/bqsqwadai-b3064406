@@ -139,6 +139,7 @@ export async function runVideoCheck(input: {
   if (!job) return { status: "failed", message: "That video job could not be found." };
   const { runHeygenCheck } = await import("@/lib/heygen-actions.server");
   return runHeygenCheck({ idToken: input.idToken, jobId: input.jobId });
+}
 
 /* -------------------------------------------------------------------------- */
 /* Music                                                                      */
