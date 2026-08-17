@@ -9,7 +9,7 @@ import { code } from "@streamdown/code";
 import { math } from "@streamdown/math";
 import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
-import { ChevronLeftIcon, ChevronRightIcon, Paperclip } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, Paperclip, AlertTriangle } from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
@@ -330,10 +330,23 @@ export const MessageResponse = memo(
 
 MessageResponse.displayName = "MessageResponse";
 
-export type MessageToolbarProps = ComponentProps<"div">;
+export type MessageToolbarProps = ComponentProps<"div"> & {
+  onReport?: () => void;
+};
 
-export const MessageToolbar = ({ className, children, ...props }: MessageToolbarProps) => (
+export const MessageToolbar = ({ className, children, onReport, ...props }: MessageToolbarProps) => (
   <div className={cn("mt-4 flex w-full items-center justify-between gap-4", className)} {...props}>
-    {children}
+    <div className="flex items-center gap-1">
+      {children}
+    </div>
+    {onReport && (
+      <MessageAction
+        tooltip="Report response"
+        onClick={onReport}
+        className="text-muted-foreground hover:text-destructive"
+      >
+        <AlertTriangle size={14} />
+      </MessageAction>
+    )}
   </div>
 );
