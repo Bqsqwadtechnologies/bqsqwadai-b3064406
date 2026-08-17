@@ -75,6 +75,7 @@
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
     "firebase": "^12.16.0",
+    "framer-motion": "^13.1.0",
     "input-otp": "^1.4.2",
     "jose": "^6.2.4",
     "lucide-react": "^0.575.0",
