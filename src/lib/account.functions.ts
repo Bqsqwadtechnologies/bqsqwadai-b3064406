@@ -155,7 +155,6 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.voiceFloating !== undefined) patch.voiceFloating = data.voiceFloating;
     if (data.theme !== undefined) patch.theme = data.theme;
 
-    if (data.theme !== undefined) patch.theme = data.theme;
     await admin.adminSetDoc(`users/${user.uid}`, patch);
 
     return { ok: true };
