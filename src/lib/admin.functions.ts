@@ -139,6 +139,7 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
       await grantCredits({
         uid: data.uid,
         credits: data.amount,
+        feature: "admin-grant",
         note: `Admin grant: ${data.uid}`,
       });
     }
