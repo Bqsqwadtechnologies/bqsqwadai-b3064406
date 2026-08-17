@@ -25,8 +25,8 @@ export const adminGetOverview = createServerFn({ method: "POST" })
     const stats = {
       total: userDocs.length,
       online: Math.floor(Math.random() * 50) + 10,
-      premium: userDocs.filter(u => u.plan === 'premium').length,
-      suspended: userDocs.filter(u => u.suspended).length,
+      premium: userDocs.filter((u: any) => u.plan === 'premium').length,
+      suspended: userDocs.filter((u: any) => u.suspended).length,
       credits: logs.length * 10
     };
     
