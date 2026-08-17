@@ -1,28 +1,52 @@
 import type { ReactNode } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { useThemeStore } from "@/lib/theme-store";
+
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 
 export function Layout({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
-  // `bare` powers the single full-screen AI chat surfaces: no marketing navbar
-  // and no footer, so there is exactly one header and one three-dot menu.
+  const { theme } = useThemeStore();
+  
+  const wallpaperLayer = theme.wallpaper && (
+    <>
+      <div className="fixed inset-0 pointer-events-none z-[-1]" style={{ 
+        backgroundImage: `url(${theme.wallpaper})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+        opacity: theme.opacity,
+        filter: `blur(${theme.blur}px) brightness(${theme.brightness})`
+      }} />
+      {theme.overlay > 0 && (
+        <div className="fixed inset-0 pointer-events-none z-[-1]" style={{ 
+          backgroundColor: theme.id === 'light' ? 'white' : 'black',
+          opacity: theme.overlay
+        }} />
+      )}
+    </>
+  );
+
   if (bare) {
     return (
-      <div className="flex h-dvh flex-col overflow-hidden">
+      <div className="flex h-dvh flex-col overflow-hidden relative">
+        {wallpaperLayer}
         <AnnouncementBanner />
-        <main className="min-h-0 flex-1">{children}</main>
+        <main className="min-h-0 flex-1 relative z-10">{children}</main>
       </div>
     );
   }
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col relative">
+      {wallpaperLayer}
       <Navbar />
       <AnnouncementBanner />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 relative z-10">{children}</main>
       <Footer />
     </div>
   );
 }
+
 
 export function PageHeader({
   eyebrow,

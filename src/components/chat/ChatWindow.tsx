@@ -1207,15 +1207,11 @@ export function ChatWindow() {
                     disabled={!input.trim() && files.length === 0 && !isBusy}
                   />
                 </div>
-        </div>
-
-        {/* Credits and free-usage tracking stay silent here by design —
-            the balance lives in Settings / Credits, never in the chatbox. */}
+              </div>
             </PromptInputFooter>
           </PromptInput>
         </div>
 
-        {/* Stationary launcher — the only thing under the composer */}
         <div className="mx-auto mt-2 w-full max-w-none">
           <button
             type="button"
@@ -1245,9 +1241,8 @@ export function ChatWindow() {
           }}
         />
       </div>
-        </div>
-      </div>
     </div>
   );
 }
+
 
