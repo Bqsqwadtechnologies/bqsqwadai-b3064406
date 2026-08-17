@@ -837,7 +837,7 @@ export type EditVideoOperation =
   | "auto-edit";
 
 /** @deprecated Veo instructions are retired. */
-export function videoEditInstruction(operation: string, detail: string): string {
+export function videoEditInstruction(_operation: string, _detail: string): string {
   throw new Error("Video editing engine is retired.");
 }
 
@@ -1029,6 +1029,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
 }
 
 export function qualityLabel(quality: string): string {
+  const { QUALITY_LABEL_MAP } = require("./quality-pricing");
   return (QUALITY_LABEL_MAP as Record<string, string>)[quality] ?? quality;
 }
 
