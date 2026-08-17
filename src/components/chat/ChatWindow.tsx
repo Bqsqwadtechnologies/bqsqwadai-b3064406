@@ -33,7 +33,7 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputFooter,
@@ -980,7 +980,7 @@ export function ChatWindow() {
                                     chatId,
                                     userId: profile?.uid,
                                     reason,
-                                    content: message.content || "",
+                                    content: (message as any).content || "",
                                   }),
                                 });
                                 if (res.ok) toast.success("Response reported. Thank you.");
