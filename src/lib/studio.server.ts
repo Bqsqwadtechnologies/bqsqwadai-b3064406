@@ -927,39 +927,6 @@ export async function startVideoJobForModel(input: {
 export async function startVeoJob(_input: any): Promise<VideoSegment[]> {
   throw new Error("Veo engine is retired.");
 }
-  const { providerOrder, getVideoProviderConfig } = await import("@/lib/video-provider.server");
-  const order = await providerOrder();
-  let lastError: unknown = null;
-  for (const provider of order) {
-    try {
-      if (provider === "kling") {
-        const config = await getVideoProviderConfig();
-        const kling = await import("@/lib/kling.server");
-        const plan = kling.planKlingSegments(input.prompt, input.seconds);
-        const segments: VideoSegment[] = [];
-        for (const [index, shot] of plan.entries()) {
-          const { operation, model } = await kling.startKlingClip({
-            prompt: shot.prompt,
-            seconds: shot.seconds,
-            quality: input.quality ?? (input.resolution === "1080p" ? "2k" : "hd"),
-            model: config.klingModel,
-            reference: index === 0 ? input.reference : undefined,
-            uid: input.uid,
-          });
-          segments.push({ operation, model, seconds: shot.seconds, provider: "kling" });
-        }
-        return segments;
-      }
-      return await startVeoSegments(input);
-    } catch (error) {
-      lastError = error;
-      console.error(`[studio] provider ${provider} could not start the video job`, error);
-    }
-  }
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Video generation is unavailable right now. Please try again shortly.");
-}
 
 /** Veo-specific kickoff (RETIRED). */
 async function startVeoSegments(_input: any): Promise<VideoSegment[]> {
