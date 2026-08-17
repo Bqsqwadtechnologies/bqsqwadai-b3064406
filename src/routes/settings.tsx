@@ -164,24 +164,26 @@ function SettingsContent() {
       <Section className="pt-10 pb-16">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="panel space-y-6 p-8">
-            <h2 className="text-2xl font-bold tracking-tight">Profile</h2>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="sname" className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Display name</Label>
-                <Input id="sname" value={fullName} onChange={(e) => setFullName(e.target.value)} className="text-lg h-12" />
+            <h2 className="text-3xl font-bold tracking-tight">Profile</h2>
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <Label htmlFor="sname" className="text-lg font-semibold text-muted-foreground tracking-wide">Display Name</Label>
+                <Input id="sname" value={fullName} onChange={(e) => setFullName(e.target.value)} className="text-xl h-14 px-5" />
+                <p className="text-base text-muted-foreground">The name BQ Sqwad AI will use to address you.</p>
               </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Email</Label>
-                <Input value={profile?.email ?? user?.email ?? ""} readOnly disabled className="text-lg h-12 bg-muted/20" />
+              <div className="space-y-3">
+                <Label className="text-lg font-semibold text-muted-foreground tracking-wide">Email</Label>
+                <Input value={profile?.email ?? user?.email ?? ""} readOnly disabled className="text-xl h-14 px-5 bg-muted/20" />
+                <p className="text-base text-muted-foreground">Your registered account email address.</p>
               </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">User ID</Label>
+              <div className="space-y-3">
+                <Label className="text-lg font-semibold text-muted-foreground tracking-wide">User ID</Label>
                 <div className="flex gap-2">
-                  <Input value={profile?.userId ?? "—"} readOnly disabled className="text-lg h-12 bg-muted/20" />
+                  <Input value={profile?.userId ?? "—"} readOnly disabled className="text-xl h-14 px-5 bg-muted/20 flex-1" />
                   <Button
                     variant="silver"
                     aria-label="Copy your User ID"
-                    className="h-12 px-5"
+                    className="h-14 px-6"
                     disabled={!profile?.userId}
                     onClick={async () => {
                       if (!profile?.userId) return;
@@ -189,20 +191,20 @@ function SettingsContent() {
                       toast.success("User ID copied.");
                     }}
                   >
-                    <Copy className="size-5" />
+                    <Copy className="size-6" />
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">Permanent unique identifier for your account data isolation.</p>
+                <p className="text-base text-muted-foreground">A permanent identifier for strict account data isolation.</p>
               </div>
             </div>
             <Button
               variant="hero"
-              className="w-full sm:w-auto h-12 px-8 text-base font-semibold"
+              className="w-full sm:w-auto h-14 px-10 text-lg font-bold"
               onClick={() => void save({ fullName: fullName.trim() })}
               disabled={saving}
             >
-              {saving && <Loader2 className="mr-2 size-5 animate-spin" />}
-              Save changes
+              {saving && <Loader2 className="mr-2 size-6 animate-spin" />}
+              Save Changes
             </Button>
           </div>
 
@@ -252,8 +254,8 @@ function SettingsContent() {
 
           <div className="panel space-y-8 p-8 lg:col-span-2">
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold tracking-tight">AI Voice settings</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
+              <h2 className="text-3xl font-bold tracking-tight">AI Voice Settings</h2>
+              <p className="text-lg text-muted-foreground leading-relaxed">
                 Pick the voice BQ Sqwad AI speaks with in Live Voice, Live Camera and the Audio
                 Translator. Every voice is included on every plan — free accounts too. Tap play to
                 hear a preview.
@@ -363,34 +365,35 @@ function SettingsContent() {
           </div>
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-2xl font-bold tracking-tight">Memory &amp; chat history</h2>
-            <Row
-              label="Let BQ Sqwad AI remember me"
-              hint="Stores facts you approve so answers feel personal."
-              checked={memory}
-              onChange={(v) => {
-                setMemory(v);
-                void save({ memoryEnabled: v });
-              }}
-            />
-
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="silver" size="xl" className="h-12 px-8">
-                <Link to="/chat">Open chat history</Link>
-              </Button>
-
-              <Button
-                variant="ghost"
-                size="xl"
-                className="h-12 px-6"
-
-                onClick={() => {
-                  localStorage.removeItem("bq.chat.cache");
-                  toast.success("Local chat cache cleared on this device.");
+            <h2 className="text-3xl font-bold tracking-tight">Memory & Chat History</h2>
+            <div className="space-y-6">
+              <Row
+                label="Personalized Memory"
+                hint="Let BQ Sqwad AI remember facts you approve so answers feel personal."
+                checked={memory}
+                onChange={(v) => {
+                  setMemory(v);
+                  void save({ memoryEnabled: v });
                 }}
-              >
-                Clear local chat cache
-              </Button>
+              />
+
+              <div className="flex flex-wrap gap-4 pt-4">
+                <Button asChild variant="silver" size="xl" className="h-14 px-8 text-lg">
+                  <Link to="/chat">Open Chat History</Link>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="xl"
+                  className="h-14 px-8 text-lg"
+                  onClick={() => {
+                    localStorage.removeItem("bq.chat.cache");
+                    toast.success("Local chat cache cleared.");
+                  }}
+                >
+                  Clear Local Cache
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -419,10 +422,9 @@ function SettingsContent() {
           </div>
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-2xl font-bold tracking-tight">About, products &amp; support</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Everything that used to sit under the chat now lives here, so the chat screen stays
-              clean.
+            <h2 className="text-3xl font-bold tracking-tight">Support & Information</h2>
+            <p className="text-lg text-muted-foreground leading-relaxed">
+              Access product information, features, and professional support options.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
