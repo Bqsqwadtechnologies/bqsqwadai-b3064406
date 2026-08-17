@@ -564,7 +564,8 @@ export function ChatWindow() {
 
   return (
     <div
-      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
+      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-background"
+
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -576,6 +577,23 @@ export function ChatWindow() {
         addFiles(e.dataTransfer.files);
       }}
     >
+      {theme.wallpaper && (
+        <div className="absolute inset-0 pointer-events-none z-0" style={{ 
+          backgroundImage: `url(${theme.wallpaper})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          opacity: theme.opacity,
+          filter: `blur(${theme.blur}px) brightness(${theme.brightness})`
+        }} />
+      )}
+      {theme.overlay > 0 && (
+        <div className="absolute inset-0 pointer-events-none z-0" style={{ 
+          backgroundColor: theme.id === 'light' ? 'white' : 'black',
+          opacity: theme.overlay
+        }} />
+      )}
+      <div className="relative z-10 flex h-full flex-col">
+
       {dragging && (
         <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-neon/60 bg-background/80 text-sm text-neon">
           Drop files to attach them
@@ -1227,6 +1245,9 @@ export function ChatWindow() {
           }}
         />
       </div>
+        </div>
+      </div>
     </div>
   );
 }
+
