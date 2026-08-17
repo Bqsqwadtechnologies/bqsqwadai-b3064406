@@ -398,17 +398,10 @@ function geminiKey(): string {
 /** Kick off a Veo generation. Returns the long-running operation name. */
 export async function startVideoOperation(
   prompt: string,
-  quality: VideoQuality,
-  attachments: StudioAttachment[] = [],
+  _quality: VideoQuality,
+  _attachments: StudioAttachment[] = [],
 ): Promise<string> {
-  const reference = imageAttachments(attachments)[0];
-  const { operation } = await startVeoClip({
-    prompt,
-    resolution: quality === "4k" ? "1080p" : "720p",
-    seconds: 8,
-    reference,
-  });
-  return operation;
+  throw new Error("Veo operation is retired.");
 }
 
 export type VideoOperationResult =
@@ -862,15 +855,14 @@ export function videoEditInstruction(op: EditVideoOperation, detail: string): st
   }
 }
 
-/** Generalised Veo kickoff used by both video generation and video editing. */
+/** Generalised Veo kickoff (RETIRED). */
 export async function startVeoOperation(
-  prompt: string,
-  resolution: "720p" | "1080p",
-  reference?: StudioAttachment,
-  seconds = 8,
+  _prompt: string,
+  _resolution: "720p" | "1080p",
+  _reference?: StudioAttachment,
+  _seconds = 8,
 ): Promise<string> {
-  const { operation } = await startVeoClip({ prompt, resolution, seconds, reference });
-  return operation;
+  throw new Error("Veo operation is retired.");
 }
 
 export type VideoSegment = {
