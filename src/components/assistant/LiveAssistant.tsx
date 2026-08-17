@@ -20,6 +20,8 @@ import {
   Volume2,
   VolumeX,
   ZoomIn,
+  Settings2,
+  LayoutDashboard
 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -65,6 +67,8 @@ import {
   writeLocalVoiceSettings,
   type VoiceSettings,
 } from "@/lib/voice-settings";
+import { LiveVoiceView } from "./LiveVoiceView";
+import { LiveCameraView } from "./LiveCameraView";
 
 type Mode = "describe" | "watch" | "read" | "identify" | "navigate" | "ask";
 type Status = "idle" | "listening" | "processing" | "speaking";
