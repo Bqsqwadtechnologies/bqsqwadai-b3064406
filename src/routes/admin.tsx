@@ -82,6 +82,9 @@ const AdminAudit = lazy(() =>
 const AdminMonitoring = lazy(() =>
   import("@/components/admin/AdminMonitoring").then((m) => ({ default: m.AdminMonitoring })),
 );
+const AdminIncidents = lazy(() =>
+  import("@/components/admin/AdminIncidents").then((m) => ({ default: m.AdminIncidents })),
+);
 const AdminSecurity = lazy(() =>
   import("@/components/admin/AdminSecurity").then((m) => ({ default: m.AdminSecurity })),
 );
