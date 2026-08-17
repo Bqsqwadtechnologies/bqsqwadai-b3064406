@@ -2,6 +2,12 @@ import { seedSubjects } from "@/lib/learning-taxonomy";
 
 const BASE_URL = "https://bqsqwadai.com";
 
+/**
+ * Production Sitemap Generator
+ * 
+ * Filters only for legitimate, publicly accessible, indexable pages.
+ * Excludes: /admin, /api, /dashboard, /settings, /profile, /chat, etc.
+ */
 export async function generateSitemap() {
   const entries: Array<{ path: string; changefreq?: string; priority?: string }> = [
     { path: "/", changefreq: "weekly", priority: "1.0" },
@@ -16,19 +22,17 @@ export async function generateSitemap() {
     { path: "/business", changefreq: "monthly", priority: "0.8" },
     { path: "/studio", changefreq: "monthly", priority: "0.8" },
     { path: "/animation", changefreq: "monthly", priority: "0.9" },
-    { path: "/credits", changefreq: "monthly", priority: "0.7" },
-    { path: "/referrals", changefreq: "daily", priority: "0.7" },
-    { path: "/lifematters", changefreq: "monthly", priority: "0.7" },
-    { path: "/truthguard", changefreq: "weekly", priority: "0.8" },
     { path: "/pricing", changefreq: "monthly", priority: "0.8" },
     { path: "/contact", changefreq: "monthly", priority: "0.7" },
+    { path: "/lifematters", changefreq: "monthly", priority: "0.7" },
+    { path: "/truthguard", changefreq: "weekly", priority: "0.8" },
     { path: "/privacy-policy", changefreq: "yearly", priority: "0.5" },
-    { path: "/delete-account", changefreq: "yearly", priority: "0.5" },
     { path: "/terms", changefreq: "yearly", priority: "0.3" },
     { path: "/refund-policy", changefreq: "yearly", priority: "0.3" },
     { path: "/community-guidelines", changefreq: "yearly", priority: "0.3" },
     { path: "/ai-usage", changefreq: "yearly", priority: "0.3" },
     { path: "/copyright", changefreq: "yearly", priority: "0.3" },
+    { path: "/delete-account", changefreq: "yearly", priority: "0.2" },
   ];
 
   // Learning subjects
@@ -58,4 +62,3 @@ export async function generateSitemap() {
 ${urls}
 </urlset>`;
 }
-
