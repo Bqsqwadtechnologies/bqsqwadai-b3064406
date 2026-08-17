@@ -18,6 +18,8 @@ import { LiveProvider } from "../lib/live/live-context";
 import { Toaster } from "../components/ui/sonner";
 import { InstallAppPrompt } from "../components/InstallAppPrompt";
 import { AndroidShell } from "../components/native/AndroidShell";
+import { ThemeManager } from "../components/theme/ThemeManager";
+
 
 function NotFoundComponent() {
   return (
@@ -331,7 +333,9 @@ function RootComponent() {
             ) : (
               <>
                 <Outlet />
+                <ThemeManager />
                 <Toaster />
+
                 <InstallAppPrompt />
                 <AndroidShell />
               </>
