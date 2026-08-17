@@ -836,10 +836,6 @@ export type EditVideoOperation =
   | "enhance-scene"
   | "auto-edit";
 
-export function videoEditInstruction(op: EditVideoOperation, detail: string): string {
-  switch (op) {
-    case "replace-background-text":
-      return `Recreate this scene as a smooth cinematic video, replacing the background with: ${detail}. Keep the main subject's appearance, pose and motion consistent with the reference frame.`;
 /** @deprecated Veo instructions are retired. */
 export function videoEditInstruction(operation: string, detail: string): string {
   return detail || operation;
