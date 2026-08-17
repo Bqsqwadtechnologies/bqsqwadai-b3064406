@@ -179,10 +179,15 @@ export async function searchWeb(query: string, limit = 5): Promise<SearchRespons
       const results = await provider.run();
       if (results.length) {
         // Source Quality Filter: Prioritize authoritative sources if results are returned
-        const authoritative = results.filter(r => 
-          /\.(gov|edu|org)$/.test(new URL(r.url).hostname) || 
-          /wikipedia\.org|reuters\.com|apnews\.com|bbc\.com|nytimes\.com|bloomberg\.com/.test(r.url)
-        );
+        const authoritative = results.filter(r => {
+          try {
+            const hostname = new URL(r.url).hostname;
+            return /\.(gov|edu|org)$/.test(hostname) || 
+                   /wikipedia\.org|reuters\.com|apnews\.com|bbc\.com|nytimes\.com|bloomberg\.com/.test(hostname);
+          } catch {
+            return false;
+          }
+        });
         const finalResults = authoritative.length > 0 ? [...authoritative, ...results].slice(0, limit) : results;
         return { results: finalResults, provider: provider.name, limited: false };
       }

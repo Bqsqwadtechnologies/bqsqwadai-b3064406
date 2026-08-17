@@ -230,7 +230,13 @@ export const Route = createFileRoute("/api/chat")({
           text: routingText,
           deep: isDeepResearch,
           hasFile: hasAttachments,
-          history: uiMessages.slice(-5).map(m => (m as any).content || "").join("\n"),
+          history: uiMessages.slice(-5).map(m => {
+            const parts = (m as any).parts;
+            if (Array.isArray(parts)) {
+              return parts.map(p => p.type === 'text' ? p.text : '').join(' ');
+            }
+            return '';
+          }).join("\n"),
         });
         const routingTier = selection.tier;
         const complexRequest = routingTier !== "normal";
