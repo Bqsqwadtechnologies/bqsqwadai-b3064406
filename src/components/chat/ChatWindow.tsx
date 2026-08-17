@@ -1201,23 +1201,27 @@ export function ChatWindow() {
             size="lg"
 
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
-              isCameraOn ? "bg-neon/20 text-white border-neon/50 shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
+              "h-12 rounded-full px-6 gap-3 text-base transition-all duration-200 backdrop-blur-md",
+              isCameraOn ? "bg-neon/30 text-white border-neon shadow-[0_0_20px_-5px_var(--neon)]" : "bg-white/10 text-white border border-white/5 hover:bg-white/20"
             )}
+
             onClick={toggleCamera}
           >
-            {isCameraOn ? <Video className="size-4 text-white" /> : <VideoOff className="size-4 text-white" />}
-            <span className="font-medium">Camera</span>
+            {isCameraOn ? <Video className="size-5 text-white" /> : <VideoOff className="size-5 text-white" />}
+            <span className="font-bold">Camera</span>
+
           </Button>
 
           <Button
             type="button"
             variant={dictation.state === "recording" ? "neon" : "ghost"}
-            size="sm"
+            size="lg"
+
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
-              dictation.state === "recording" ? "bg-neon/20 text-white border-neon shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
+              "h-12 rounded-full px-6 gap-3 text-base transition-all duration-200 backdrop-blur-md",
+              dictation.state === "recording" ? "bg-neon/30 text-white border-neon shadow-[0_0_20px_-5px_var(--neon)]" : "bg-white/10 text-white border border-white/5 hover:bg-white/20"
             )}
+
             onClick={() => {
               if (dictation.state === "recording") dictation.stop();
               else {
@@ -1226,29 +1230,34 @@ export function ChatWindow() {
               }
             }}
           >
-            {dictation.state === "recording" ? <MicOff className="size-4 text-white" /> : <Mic className="size-4 text-white" />}
-            <span className="font-medium">{dictation.state === "recording" ? "Stop Voice" : "Voice"}</span>
+            {dictation.state === "recording" ? <MicOff className="size-5 text-white" /> : <Mic className="size-5 text-white" />}
+            <span className="font-bold">{dictation.state === "recording" ? "Stop Voice" : "Voice"}</span>
+
           </Button>
 
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="h-9 rounded-full px-4 gap-2 text-sm bg-white/5 text-white hover:bg-white/10 backdrop-blur-md transition-all duration-200"
+            size="lg"
+            className="h-12 rounded-full px-6 gap-3 text-base bg-white/10 text-white border border-white/5 hover:bg-white/20 backdrop-blur-md transition-all duration-200"
+
             onClick={() => startLive()}
           >
-            <Wifi className="size-4 text-white" />
-            <span className="font-medium">Live Camera</span>
+            <Wifi className="size-5 text-white" />
+            <span className="font-bold">Live Camera</span>
+
           </Button>
 
           <Button
             type="button"
             variant={readAloud ? "neon" : "ghost"}
-            size="sm"
+            size="lg"
+
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
-              readAloud ? "bg-neon/20 text-white border-neon/50 shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
+              "h-12 rounded-full px-6 gap-3 text-base transition-all duration-200 backdrop-blur-md",
+              readAloud ? "bg-neon/30 text-white border-neon shadow-[0_0_20px_-5px_var(--neon)]" : "bg-white/10 text-white border border-white/5 hover:bg-white/20"
             )}
+
             onClick={toggleReadAloud}
           >
             {readAloud ? <Volume2 className="size-4 text-white" /> : <VolumeX className="size-4 text-white" />}
