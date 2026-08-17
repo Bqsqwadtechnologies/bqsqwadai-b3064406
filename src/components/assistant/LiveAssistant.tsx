@@ -197,6 +197,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   // TTS playback amplitude, used only to lip-sync the presenter avatar.
   const presenterLevelRef = useRef(0);
 
+  const [liveMode, setLiveMode] = useState<LiveMode>(withCamera ? "camera" : "voice");
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -228,6 +229,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
   // Small floating assistant: opt-in, and only ever entered by the user.
   const [minimized, setMinimized] = useState(false);
   const [askFloating, setAskFloating] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const {
     total: accountCredits,
