@@ -486,7 +486,7 @@ export function ChatWindow() {
 
         <div className="relative flex flex-1 flex-col overflow-hidden">
           <Conversation className="flex-1">
-            <ConversationContent className="mx-auto w-full max-w-none px-4 py-6 md:px-6">
+            <ConversationContent className="mx-auto w-full max-w-4xl px-4 py-4 md:px-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
                   <ModuleTiles />

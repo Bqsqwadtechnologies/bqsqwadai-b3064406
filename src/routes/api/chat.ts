@@ -344,8 +344,10 @@ export const Route = createFileRoute("/api/chat")({
           try {
             const serverMessages = JSON.parse(chatRecord.messagesJson) as UIMessage[];
             
-            // Deduplication Logic: Ensure we don't duplicate the latest user turn
-            // If the client's last message is already in server history (matched by ID or content/role), don't append.
+            // Client vs Server sync: The client state is usually more up-to-date with the intent.
+            // However, we must ensure we don't lose the server-side authoritative history
+            // for follow-up turns.
+            
             const clientLast = routingProbe;
             const serverLast = [...serverMessages].reverse().find(m => m.role === 'user');
             
@@ -354,10 +356,11 @@ export const Route = createFileRoute("/api/chat")({
               (JSON.stringify(clientLast.parts) === JSON.stringify(serverLast.parts))
             );
 
+            // Construct history from authoritative server records + current client turn
             if (clientLast && !isDuplicate) {
                history = [...serverMessages, clientLast];
             } else {
-               history = serverMessages;
+               history = serverMessages.length > 0 ? serverMessages : history;
             }
           } catch (e) {
             console.error("[chat-history-sync] failed to parse server history", e);

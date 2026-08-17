@@ -36,8 +36,8 @@ export type MessageProps = HTMLAttributes<HTMLDivElement> & {
 export const Message = ({ className, from, ...props }: MessageProps) => (
   <div
     className={cn(
-      "group flex w-full max-w-[95%] flex-col gap-2",
-      from === "user" ? "is-user ml-auto justify-end" : "is-assistant",
+      "group flex w-full flex-col gap-1.5",
+      from === "user" ? "is-user ml-auto justify-end items-end" : "is-assistant items-start",
       className,
     )}
     {...props}
@@ -56,12 +56,11 @@ export const MessageContent = ({
 }: MessageContentProps) => (
   <div
     className={cn(
-      "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-base leading-relaxed",
-      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:text-white shadow-lg",
-      "group-[.is-assistant]:bg-[var(--ai-bubble,transparent)] group-[.is-assistant]:text-white group-[.is-assistant]:px-0 to-zinc-100 group-[.is-assistant]:drop-shadow-sm",
+      "is-user:dark flex w-fit min-w-0 max-w-[92%] flex-col gap-1.5 overflow-hidden text-base leading-normal",
+      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-white shadow-md",
+      "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none",
       className,
     )}
-
     {...props}
   >
     {Array.isArray(attachments) && attachments.length > 0 && (
@@ -460,13 +459,13 @@ export const MessageToolbar = ({
   }, [onShare, content]);
 
   return (
-    <div className={cn("mt-4 flex w-full flex-wrap items-center gap-2 sm:gap-4 opacity-80 hover:opacity-100 transition-opacity", className)} {...props}>
+    <div className={cn("mt-1.5 flex w-full flex-wrap items-center gap-1.5 sm:gap-2 opacity-60 hover:opacity-100 transition-opacity", className)} {...props}>
       <div className="flex items-center gap-1 sm:gap-2">
         <MessageAction 
           tooltip={copied ? "Copied" : "Copy"} 
           size="icon-sm" 
           onClick={handleCopy} 
-          className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", copied && "text-neon")}
+          className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", copied && "text-neon")}
         >
           {copied ? <Check size={16} /> : <Copy size={16} />}
           <span className="hidden sm:inline">Copy</span>
@@ -477,7 +476,7 @@ export const MessageToolbar = ({
           size="icon-sm" 
           disabled={loadingFeedback}
           onClick={() => handleFeedback("like")} 
-          className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", feedback === "like" && "text-neon bg-white/5")}
+          className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", feedback === "like" && "text-neon bg-white/5")}
         >
           <ThumbsUp size={16} />
           <span className="hidden sm:inline">Like</span>
@@ -488,7 +487,7 @@ export const MessageToolbar = ({
           size="icon-sm" 
           disabled={loadingFeedback}
           onClick={() => handleFeedback("dislike")} 
-          className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", feedback === "dislike" && "text-destructive bg-white/5")}
+          className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", feedback === "dislike" && "text-destructive bg-white/5")}
         >
           <ThumbsDown size={16} />
           <span className="hidden sm:inline">Dislike</span>
@@ -499,7 +498,7 @@ export const MessageToolbar = ({
             tooltip={isSpeaking ? "Stop" : "Voice"} 
             size="icon-sm" 
             onClick={onVoice} 
-            className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", isSpeaking && "text-neon animate-pulse")}
+            className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", isSpeaking && "text-neon animate-pulse")}
           >
             {isSpeaking ? <Pause size={16} /> : <Volume2 size={16} />}
             <span className="hidden sm:inline">Voice</span>
@@ -511,7 +510,7 @@ export const MessageToolbar = ({
             tooltip="Text Action" 
             size="icon-sm" 
             onClick={onText} 
-            className="h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm"
+            className="h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs"
           >
             <FileText size={16} />
             <span className="hidden sm:inline">Text</span>
@@ -522,7 +521,7 @@ export const MessageToolbar = ({
           tooltip="Share" 
           size="icon-sm" 
           onClick={handleShare} 
-          className="h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm"
+          className="h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs"
         >
           <Share2 size={16} />
           <span className="hidden sm:inline">Share</span>
