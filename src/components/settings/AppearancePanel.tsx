@@ -3,6 +3,8 @@ import { useThemeStore, DEFAULT_THEME, type AppTheme } from '@/lib/theme-store';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { Input } from '@/components/ui/input';
+
 import { toast } from 'sonner';
 import { 
   Palette, 
@@ -15,8 +17,10 @@ import {
   Layout as LayoutIcon,
   Moon,
   Sun,
-  Monitor
+  Monitor,
+  X
 } from 'lucide-react';
+
 import { useAuth } from '@/lib/auth-context';
 import { getFirebaseAuth } from '@/lib/firebase';
 import { updateMyProfile } from '@/lib/account.functions';
