@@ -838,7 +838,7 @@ export type EditVideoOperation =
 
 /** @deprecated Veo instructions are retired. */
 export function videoEditInstruction(operation: string, detail: string): string {
-  return detail || operation;
+  throw new Error("Video editing engine is retired.");
 }
 
 /** Generalised Veo kickoff (RETIRED). */
@@ -899,93 +899,34 @@ export async function startPresenterSegments(input: {
 }
 
 /**
- * Start a video job for an approved BQ video model (the registry in
- * `video-models.ts` decides the engine). Kyma-backed models — including the
- * default "Kling 2.5 Pro" — go straight to Kyma; anything else falls back to
- * the existing Veo/Kling path, unchanged.
+ * Start a video job for an approved BQ video model.
+ * HeyGen handles every live render now. Legacy engines are retired.
  */
 export async function startVideoJobForModel(input: {
   model: import("@/lib/video-models").VideoModelConfig;
   prompt: string;
   seconds: number;
   reference?: StudioAttachment;
-  /** Every image the user attached, in the order they should appear as scenes. */
   references?: StudioAttachment[];
   uid?: string | null;
   quality?: QualityLevel;
-  /** Force (or explicitly skip) the presenter engine for this render. */
   presenter?: boolean | null;
   requestId?: string | null;
 }): Promise<VideoSegment[]> {
-  // Normal text-to-video is the default. The presenter/avatar engine only runs
-  // when the caller explicitly asked for it (Avatar/Presenter mode) — a plain
-  // AI video request is never silently routed into the presenter pipeline.
-  if (input.presenter === true) {
-    return startPresenterSegments({
-      prompt: input.prompt,
-      seconds: input.seconds,
-      resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
-      reference: input.reference,
-      ...(input.requestId ? { requestId: input.requestId } : {}),
-    });
-  }
-  if (input.model.provider === "kyma") {
-    const kyma = await import("@/lib/kyma.server");
-    // A model can be configured against an engine whose credentials are not
-    // installed. Rather than failing every render, fall through to the engine
-    // that *is* configured — the customer-facing model, price and duration are
-    // unchanged, only the internal renderer differs.
-    if (!kyma.kymaConfigured()) {
-      console.warn("[studio] primary video engine not configured — using the fallback engine");
-      return startVeoJob({
-        prompt: input.prompt,
-        resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
-        seconds: input.seconds,
-        reference: input.reference,
-        references: input.references,
-        uid: input.uid,
-        quality: input.quality,
-      });
-    }
-    const plan = kyma.planKymaSegments(input.model, input.prompt, input.seconds);
-    const segments: VideoSegment[] = [];
-    for (const [index, shot] of plan.entries()) {
-      const { operation, model } = await kyma.startKymaJob({
-        model: input.model,
-        prompt: shot.prompt,
-        seconds: shot.seconds,
-        reference: index === 0 ? input.reference : undefined,
-        uid: input.uid,
-      });
-      segments.push({ operation, model, seconds: shot.seconds, provider: "kyma" });
-    }
-    return segments;
-  }
-  return startVeoJob({
+  // Always use the presenter/avatar engine (HeyGen)
+  return startPresenterSegments({
     prompt: input.prompt,
-    resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
     seconds: input.seconds,
+    resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
     reference: input.reference,
-    references: input.references,
-    uid: input.uid,
-    quality: input.quality,
+    ...(input.requestId ? { requestId: input.requestId } : {}),
   });
 }
 
-/**
- * Start a full-length video job. Longer requests (9s, 15s, 30s, 60s) are split
- * into continuation shots the model can actually render, all validated before
- * the first request goes out.
- */
-export async function startVeoJob(input: {
-  prompt: string;
-  resolution: "720p" | "1080p";
-  seconds: number;
-  reference?: StudioAttachment;
-  references?: StudioAttachment[];
-  uid?: string | null;
-  quality?: QualityLevel;
-}): Promise<VideoSegment[]> {
+/** @deprecated Legacy Veo engine is retired. */
+export async function startVeoJob(_input: any): Promise<VideoSegment[]> {
+  throw new Error("Veo engine is retired.");
+}
   const { providerOrder, getVideoProviderConfig } = await import("@/lib/video-provider.server");
   const order = await providerOrder();
   let lastError: unknown = null;
@@ -1095,7 +1036,7 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
           operation: String(s.operation),
           model: String(s.model ?? ""),
           seconds: Number(s.seconds) || 8,
-          provider: s.provider === "kling" ? ("kling" as const) : ("veo" as const),
+          provider: s.provider === "kling" ? ("kling" as const) : ("heygen" as const),
         }));
     }
   } catch {
