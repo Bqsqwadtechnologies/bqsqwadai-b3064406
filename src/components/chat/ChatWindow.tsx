@@ -963,9 +963,40 @@ export function ChatWindow() {
                         })}
                     </div>
                   )}
+                  <MessageToolbar
+                    onReport={
+                      message.role === "assistant"
+                        ? () => {
+                            const reason = prompt("Why are you reporting this response?");
+                            if (!reason) return;
+                            void (async () => {
+                              try {
+                                const token = await idToken();
+                                const res = await fetch("/api/public/report", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    messageId: message.id,
+                                    chatId,
+                                    userId: profile?.uid,
+                                    reason,
+                                    content: message.content || "",
+                                  }),
+                                });
+                                if (res.ok) toast.success("Response reported. Thank you.");
+                                else toast.error("Could not report response.");
+                              } catch {
+                                toast.error("Could not report response.");
+                              }
+                            })();
+                          }
+                        : undefined
+                    }
+                  />
                 </MessageContent>
               </Message>
             ))
+
           )}
           {status === "submitted" && (
             <Message from="assistant">
