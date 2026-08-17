@@ -153,30 +153,30 @@ export function AppearancePanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex gap-2 p-1 bg-muted/40 rounded-xl w-fit">
+      <div className="flex flex-wrap gap-3 p-2 bg-muted/40 rounded-2xl w-fit">
         <Button 
           variant={activeTab === 'theme' ? 'hero' : 'ghost'} 
           size="xl" 
           onClick={() => setActiveTab('theme')}
-          className="h-12 px-6"
+          className="h-14 px-8 text-lg font-bold"
         >
-          <Palette className="mr-2 size-5" /> Themes
+          <Palette className="mr-3 size-6" /> Themes
         </Button>
         <Button 
           variant={activeTab === 'wallpaper' ? 'hero' : 'ghost'} 
           size="xl" 
           onClick={() => setActiveTab('wallpaper')}
-          className="h-12 px-6"
+          className="h-14 px-8 text-lg font-bold"
         >
-          <ImageIcon className="mr-2 size-5" /> Wallpapers
+          <ImageIcon className="mr-3 size-6" /> Wallpapers
         </Button>
         <Button 
           variant={activeTab === 'custom' ? 'hero' : 'ghost'} 
           size="xl" 
           onClick={() => setActiveTab('custom')}
-          className="h-12 px-6"
+          className="h-14 px-8 text-lg font-bold"
         >
-          <LayoutIcon className="mr-2 size-5" /> Customize
+          <LayoutIcon className="mr-3 size-6" /> Customize
         </Button>
       </div>
 

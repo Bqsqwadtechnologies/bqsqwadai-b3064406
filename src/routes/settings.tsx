@@ -522,8 +522,8 @@ function Row({
   return (
     <div className="flex items-start justify-between gap-6 py-2">
       <div className="space-y-1">
-        <p className="text-lg font-semibold leading-none">{label}</p>
-        <p className="text-sm text-muted-foreground leading-relaxed">{hint}</p>
+        <p className="text-xl font-bold leading-none">{label}</p>
+        <p className="text-base text-muted-foreground leading-relaxed">{hint}</p>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={label} className="scale-110" />
     </div>

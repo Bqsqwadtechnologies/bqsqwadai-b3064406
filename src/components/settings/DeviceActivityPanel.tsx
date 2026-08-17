@@ -88,12 +88,11 @@ export function DeviceActivityPanel() {
     <div className="panel space-y-6 p-8">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-3 text-2xl font-bold tracking-tight">
-            <Smartphone className="size-6 text-neon" /> Phone assistant
+          <h2 className="flex items-center gap-4 text-3xl font-bold tracking-tight">
+            <Smartphone className="size-8 text-neon" /> Phone Assistant
           </h2>
-          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            {device ? describeDevice(device) : "Checking this device…"} — what BQ Sqwad AI can
-            actually do here. Anything marked unavailable is blocked by the phone, not faked.
+          <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
+            {device ? describeDevice(device) : "Checking this device…"} — view verified device actions and phone permissions.
           </p>
 
         </div>

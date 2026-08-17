@@ -70,10 +70,10 @@ export function SubscriptionsPanel() {
   return (
     <div className="panel space-y-6 p-8">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <CreditCard className="size-6 text-neon" /> Payment &amp; Subscription
+        <h2 className="flex items-center gap-4 text-3xl font-bold tracking-tight">
+          <CreditCard className="size-8 text-neon" /> Payment & Subscriptions
         </h2>
-        {loading ? <Loader2 className="size-5 animate-spin text-muted-foreground" /> : null}
+        {loading ? <Loader2 className="size-6 animate-spin text-muted-foreground" /> : null}
       </div>
 
 
