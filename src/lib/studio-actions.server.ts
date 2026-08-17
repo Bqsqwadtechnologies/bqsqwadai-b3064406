@@ -22,7 +22,6 @@ import {
   saveVideoJob,
   settleVideoJob,
   slugify,
-  startVideoOperation,
   startVideoJobForModel,
   uploadGeneratedFile,
   writeCopy,
