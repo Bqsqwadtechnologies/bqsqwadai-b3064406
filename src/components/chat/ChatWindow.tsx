@@ -31,6 +31,7 @@ import {
   Video,
   VideoOff,
   Wifi,
+  AlertTriangle,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -234,12 +235,12 @@ export function ChatWindow() {
       }
       toast.error(message || "BQ Sqwad AI could not complete that request.");
     },
-    onFinish: (message) => {
-      // Validate that the finished message isn't empty
-      const content = message.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim();
+    onFinish: (result) => {
+      // result has message property in recent SDK versions
+      const message = (result as any).message;
+      const content = message?.parts?.map((p: any) => p.type === "text" ? (p as any).text : "").join("").trim();
       if (!content && status !== 'streaming') {
         console.warn("[chat] Received empty response onFinish");
-        // We don't toast here as the UI will show the Regenerate button if the last message is empty/failed
       }
       void refreshCredits();
       void refreshChats();
