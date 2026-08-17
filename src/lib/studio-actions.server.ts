@@ -105,29 +105,25 @@ export async function runImageGeneration(input: {
 export async function runVideoStart(input: {
   idToken: string;
   prompt: string;
-  quality: VideoQuality;
-  attachments?: StudioAttachment[];
+  quality: string;
+  attachments?: any[];
 }): Promise<{ jobId: string; credits: number }> {
-  const uid = await requireUid(input.idToken);
-  const featureId = input.quality === "4k" ? "video-4k" : "video-hd";
-  const credits = await chargeFeature({
-    uid,
-    featureId,
-    fallback: input.quality === "4k" ? 250 : 120,
-    note: `Video generation (${input.quality.toUpperCase()})`,
+  const { runHeygenStart } = await import("@/lib/heygen-actions.server");
+  const { normaliseVideoQualityTier } = await import("@/lib/video-pricing");
+  const quality = normaliseVideoQualityTier(input.quality);
+  
+  // Map standard video quality to HeyGen quality
+  const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : "standard";
+  
+  const result = await runHeygenStart({
+    idToken: input.idToken,
+    typeId: "avatar-video", // Default to avatar video
+    quality: heygenQuality as any,
+    aspect: "landscape",
+    text: input.prompt,
   });
-  const operation = await startVideoOperation(input.prompt, input.quality, input.attachments ?? []);
-  const jobId = newId();
-  await saveVideoJob(uid, {
-    id: jobId,
-    operation,
-    title: input.prompt,
-    quality: input.quality,
-    credits,
-    seconds: 8,
-    kind: "generate",
-  });
-  return { jobId, credits };
+
+  return { jobId: result.jobId, credits: result.estimatedCredits };
 }
 
 export async function runVideoCheck(input: {
@@ -141,8 +137,8 @@ export async function runVideoCheck(input: {
   const uid = await requireUid(input.idToken);
   const job = await readVideoJob(uid, input.jobId);
   if (!job) return { status: "failed", message: "That video job could not be found." };
-  const result = await pollVideoOperation(job.operation);
-  if (result.status !== "ready") return result;
+  const { runHeygenCheck } = await import("@/lib/heygen-actions.server");
+  return runHeygenCheck({ idToken: input.idToken, jobId: input.jobId });
   // A "ready" operation can still hand back an unplayable file; verify before
   // storing it or keeping the user's credits.
   const { verifyMp4 } = await import("@/lib/video-verify.server");

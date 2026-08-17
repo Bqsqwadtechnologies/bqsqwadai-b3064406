@@ -62,8 +62,12 @@ const DEFAULT_SETTINGS: LiveSettings = {
 };
 
 export function LiveProvider({ children }: { children: React.ReactNode }) {
-  const { profile, user } = useAuth();
-  const { ensureFreeChat } = useCredits();
+  const auth = useAuth();
+  const credits = useCredits();
+  
+  const profile = auth?.profile;
+  const user = auth?.user;
+  const ensureFreeChat = credits?.ensureFreeChat;
   
   const [status, setStatus] = useState<LiveStatus>("idle");
   const [session, setSession] = useState<LiveSession | null>(null);
@@ -112,7 +116,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     
-    if (!ensureFreeChat()) return;
+    if (ensureFreeChat && !ensureFreeChat()) return;
 
     try {
       setStatus("connecting");

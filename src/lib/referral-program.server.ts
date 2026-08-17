@@ -392,9 +392,15 @@ export async function recordSubscribedReferral(input: {
   const referrer = await getReferralProfile(referrerUid);
   if (!referrer || referrer.blocked) return;
 
+  // Idempotency: ensure we only count one subscription per referred user.
+  // We use a deterministic key based on the invitee UID for the counter update event.
+  const counterKey = `sub_count_${input.inviteeUid}`;
+  const alreadyCounted = await adminGetDoc(`referralEvents/${counterKey}`).catch(() => null);
+
   const planPoints = input.planId ? config.subscriptionPointsByPlan[input.planId] : undefined;
   const referrerPoints = planPoints ?? config.subscriptionPointsReferrer;
 
+  // Points are awarded per payment (renewals allowed), but counter increments only once.
   const first = await awardPoints({
     uid: referrerUid,
     points: referrerPoints,
@@ -402,6 +408,7 @@ export async function recordSubscribedReferral(input: {
     detail: input.planId ?? "",
     key: `sub_ref_${input.reference}`,
   });
+  
   await awardPoints({
     uid: input.inviteeUid,
     points: config.subscriptionPointsInvitee,
@@ -410,17 +417,33 @@ export async function recordSubscribedReferral(input: {
     key: `sub_inv_${input.reference}`,
   });
 
-  if (first) {
+  if (!alreadyCounted) {
+    // Increment the counter only for the very first subscription from this invitee.
+    await adminSetDoc(`referralEvents/${counterKey}`, {
+      uid: referrerUid,
+      inviteeUid: input.inviteeUid,
+      reason: "referral-subscription-first",
+      createdAt: new Date().toISOString(),
+    });
+
     await adminSetDoc(`referralProfiles/${referrerUid}`, {
       subscribedReferrals: referrer.subscribedReferrals + 1,
       updatedAt: new Date().toISOString(),
     });
+
     await notify(
       referrerUid,
       "Referral subscribed",
-      `You earned ${referrerPoints} referral points from a subscribed referral.`,
+      `You earned ${referrerPoints} referral points from a new subscribed referral!`,
     );
     await checkMilestone(referrerUid, config);
+  } else if (first) {
+    // Still notify for renewals if points were awarded.
+    await notify(
+      referrerUid,
+      "Referral renewal",
+      `You earned ${referrerPoints} referral points from a referral renewal.`,
+    );
   }
 }
 

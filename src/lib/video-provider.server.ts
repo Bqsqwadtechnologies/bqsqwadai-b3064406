@@ -79,8 +79,6 @@ export async function saveVideoProviderConfig(
 
 /** Ordered list of engines to attempt for a new job. */
 export async function providerOrder(): Promise<VideoProvider[]> {
-  // Only the Veo/Kyma path is active; the retired engine is never started,
-  // though existing in-flight jobs can still be polled.
-  await getVideoProviderConfig();
-  return ["veo"];
+  // HeyGen is the primary video provider.
+  return [];
 }
