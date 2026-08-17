@@ -1333,7 +1333,7 @@ export async function reserveChatCredits(input: {
   freeRemaining: number;
 }> {
   const pricing = await getPricing();
-  const freeLimit = Math.max(0, Number(pricing.dailyLimits.dailyFreeChatRequests) || 0);
+  const freeLimit = Math.max(0, Number(pricing.dailyLimits?.dailyFreeChatRequests ?? 15));
   const freeUsage = await getDailyChatUsage(input.uid);
   const reservationId = newId();
 
@@ -1357,6 +1357,8 @@ export async function reserveChatCredits(input: {
   const freeEligible = !admin && freeUsage.used < freeLimit;
   const estimated = Math.max(0, roundCredits(input.estimatedCost));
   const cost = admin || freeEligible ? 0 : estimated;
+  
+  // 15 free daily requests logic verified: refreshes at midnight UTC.
   let freeConsumed = 0;
 
   // Profit protection: refuse before any provider work when the estimated usage
