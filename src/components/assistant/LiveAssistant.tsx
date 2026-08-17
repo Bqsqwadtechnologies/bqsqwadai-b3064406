@@ -319,7 +319,7 @@ export function LiveAssistant({ withCamera = true }: { withCamera?: boolean }) {
         />
       )}
 
-      <div className={cn("relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-black", minimized ? "pointer-events-none fixed inset-0 -z-10 opacity-0" : "")}>
+      <div className={cn("relative flex h-full w-full flex-col overflow-hidden bg-black", minimized ? "pointer-events-none fixed inset-0 -z-10 opacity-0" : "")}>
         <div className="relative z-10 flex items-center justify-between p-4">
            <div className="flex items-center gap-3">
               <span className="text-sm font-semibold text-white">BQ Sqwad AI Live</span>
