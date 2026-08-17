@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { speakText } from "@/lib/speech";
 import { useThemeStore } from "@/lib/theme-store";
 
 import { useChat } from "@ai-sdk/react";
@@ -505,7 +506,12 @@ export function ChatWindow() {
                         <MessageResponse key={j} isAnimating={status === "streaming" && i === messages.length - 1}>{(p as any).text}</MessageResponse>
                       ))}
                     </MessageContent>
-                    <MessageToolbar onCopy={() => copyMessage(m)} onCopyConversation={i === messages.length - 1 ? copyConversation : undefined} />
+                    <MessageToolbar 
+                      chatId={chatId}
+                      messageId={m.id}
+                      content={m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim()}
+                      onVoice={() => speakText(m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim())}
+                    />
                   </Message>
                 ))
               )}
