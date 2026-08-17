@@ -344,10 +344,7 @@ export const Route = createFileRoute("/api/chat")({
           try {
             const serverMessages = JSON.parse(chatRecord.messagesJson) as UIMessage[];
             
-            // Client vs Server sync: The client state is usually more up-to-date with the intent.
-            // However, we must ensure we don't lose the server-side authoritative history
-            // for follow-up turns.
-            
+            // Client vs Server sync: Construct history from authoritative server records + current client turn
             const clientLast = routingProbe;
             const serverLast = [...serverMessages].reverse().find(m => m.role === 'user');
             
@@ -356,10 +353,11 @@ export const Route = createFileRoute("/api/chat")({
               (JSON.stringify(clientLast.parts) === JSON.stringify(serverLast.parts))
             );
 
-            // Construct history from authoritative server records + current client turn
             if (clientLast && !isDuplicate) {
                history = [...serverMessages, clientLast];
             } else {
+               // If client turn is a duplicate, we use the server's version of history
+               // This prevents state-loss when a user refreshes or retries
                history = serverMessages.length > 0 ? serverMessages : history;
             }
           } catch (e) {
