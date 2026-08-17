@@ -261,11 +261,12 @@ export function ChatWindow() {
       setChatId(freshId);
       activeChatIdRef.current = freshId;
       setInitialMessages([]);
+      setMessages([]);
       savedRef.current = "";
       
       void refreshChats();
     }
-  }, [profile?.uid]);
+  }, [profile?.uid, setMessages]);
 
   useEffect(() => {
     setAiAge(
