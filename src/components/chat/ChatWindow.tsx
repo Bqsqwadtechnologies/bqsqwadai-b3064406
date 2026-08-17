@@ -520,17 +520,17 @@ export function ChatWindow() {
                </PromptInput>
 
                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button variant="ghost" onClick={toggleCamera} className="h-10 rounded-full px-4 gap-2 bg-white/5 border border-white/10">
-                    {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />} Camera
+                  <Button variant="ghost" onClick={toggleCamera} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
+                    {isCameraOn ? <Video className="size-5" /> : <VideoOff className="size-5" />} Camera
                   </Button>
-                  <Button variant="ghost" onClick={() => dictation.state === 'recording' ? dictation.stop() : dictation.start()} className="h-10 rounded-full px-4 gap-2 bg-white/5 border border-white/10">
-                    {dictation.state === 'recording' ? <MicOff className="size-4" /> : <Mic className="size-4" />} Voice
+                  <Button variant="ghost" onClick={() => dictation.state === 'recording' ? dictation.stop() : dictation.start()} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
+                    {dictation.state === 'recording' ? <MicOff className="size-5" /> : <Mic className="size-5" />} Voice
                   </Button>
-                  <Button variant="ghost" onClick={() => startLive()} className="h-10 rounded-full px-4 gap-2 bg-white/5 border border-white/10">
-                    <Wifi className="size-4" /> Live Mode
+                  <Button variant="ghost" onClick={() => startLive()} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
+                    <Wifi className="size-5" /> Live Mode
                   </Button>
-                  <Button variant="ghost" onClick={toggleReadAloud} className="h-10 rounded-full px-4 gap-2 bg-white/5 border border-white/10">
-                    {readAloud ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />} AI Voice
+                  <Button variant="ghost" onClick={toggleReadAloud} className="h-12 rounded-full px-6 text-lg gap-3 bg-white/5 border border-white/10 hover:bg-white/10">
+                    {readAloud ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />} AI Voice
                   </Button>
                </div>
              </div>
