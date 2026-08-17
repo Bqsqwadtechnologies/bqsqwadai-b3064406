@@ -1260,18 +1260,19 @@ export function ChatWindow() {
 
             onClick={toggleReadAloud}
           >
-            {readAloud ? <Volume2 className="size-4 text-white" /> : <VolumeX className="size-4 text-white" />}
-            <span className="font-medium">AI Voice</span>
+            {readAloud ? <Volume2 className="size-5 text-white" /> : <VolumeX className="size-5 text-white" />}
+            <span className="font-bold">AI Voice</span>
+
           </Button>
 
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
               onClick={() => setExploreOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/10 backdrop-blur-md"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 text-sm font-bold text-white transition-all hover:bg-white/20 backdrop-blur-md"
               aria-expanded={exploreOpen}
             >
-              <Sparkle className="size-3.5 text-white" />
+              <Sparkle className="size-4 text-white" />
               {exploreOpen ? "Hide AI features" : "Explore"}
             </button>
           </div>
