@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/public/meta")({
         const { findChannelByVerifyToken } = await import("@/lib/business-workspace.server");
         const channel = await findChannelByVerifyToken(verify);
         if (!channel) return new Response("forbidden", { status: 403 });
-        return new Response(challenge, { headers: { "content-type": "text/plain" } });
+        return new Response(challenge, { headers: { "content-type": "text/plain", "X-Robots-Tag": "noindex" } });
       },
       POST: async ({ request }) => {
         const body = (await request.json().catch(() => null)) as MetaBody | null;
@@ -121,7 +121,7 @@ export const Route = createFileRoute("/api/public/meta")({
             });
           }
         }
-        return new Response("ok");
+        return new Response("ok", { headers: { "X-Robots-Tag": "noindex" } });
       },
     },
   },

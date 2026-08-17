@@ -52,7 +52,7 @@ export const Route = createFileRoute("/api/public/report")({
 
           return new Response(JSON.stringify({ ok: true, reportId }), {
             status: 200,
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Robots-Tag": "noindex" },
           });
         } catch (error) {
           console.error("[report-error]", error);

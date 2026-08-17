@@ -24,12 +24,12 @@ export const Route = createFileRoute('/api/public/webhook')({
             detail: 'A signed webhook arrived with an invalid signature.',
             ip: request.headers.get('cf-connecting-ip')
           }).catch(() => {});
-          return new Response('Invalid signature', { status: 401 })
+          return new Response('Invalid signature', { status: 401, headers: { 'X-Robots-Tag': 'noindex' } })
         }
 
         const payload = JSON.parse(body)
         // Handle verified events (e.g. external security alerts)
-        return new Response('ok')
+        return new Response('ok', { headers: { 'X-Robots-Tag': 'noindex' } })
       }
     }
   }
