@@ -9,10 +9,25 @@ import { code } from "@streamdown/code";
 import { math } from "@streamdown/math";
 import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
-import { ChevronLeftIcon, ChevronRightIcon, Paperclip, AlertTriangle, Copy, MessageSquarePlus, Check } from "lucide-react";
+import { 
+  ChevronLeftIcon, 
+  ChevronRightIcon, 
+  Paperclip, 
+  AlertTriangle, 
+  Copy, 
+  MessageSquarePlus, 
+  Check, 
+  ThumbsUp, 
+  ThumbsDown, 
+  Volume2, 
+  Pause,
+  Share2,
+  FileText
+} from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
+import { toast } from "sonner";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
   from: UIMessage["role"];
@@ -41,7 +56,7 @@ export const MessageContent = ({
 }: MessageContentProps) => (
   <div
     className={cn(
-      "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-lg sm:text-xl leading-relaxed",
+      "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-xl sm:text-2xl leading-relaxed",
       "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-6 group-[.is-user]:py-4 group-[.is-user]:text-white shadow-lg",
       "group-[.is-assistant]:bg-[var(--ai-bubble,transparent)] group-[.is-assistant]:text-white group-[.is-assistant]:px-1 group-[.is-assistant]:drop-shadow-sm",
       className,
@@ -323,7 +338,7 @@ const streamdownPlugins = { cjk, code, math, mermaid };
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
     <Streamdown
-      className={cn("size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
+      className={cn("size-full text-xl [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
       plugins={streamdownPlugins}
       {...props}
     />
@@ -335,66 +350,198 @@ export const MessageResponse = memo(
 MessageResponse.displayName = "MessageResponse";
 
 export type MessageToolbarProps = ComponentProps<"div"> & {
+  messageId?: string;
+  chatId?: string;
+  content?: string;
   onReport?: () => void;
   onCopy?: () => void;
-  onCopyConversation?: () => void;
+  onVoice?: () => void;
+  onText?: () => void;
+  isSpeaking?: boolean;
+  onShare?: () => void;
 };
 
-export const MessageToolbar = ({ className, children, onReport, onCopy, onCopyConversation, ...props }: MessageToolbarProps) => {
+export const MessageToolbar = ({ 
+  className, 
+  children, 
+  messageId,
+  chatId,
+  content,
+  onReport, 
+  onCopy, 
+  onVoice,
+  onText,
+  isSpeaking,
+  onShare,
+  ...props 
+}: MessageToolbarProps) => {
   const [copied, setCopied] = useState(false);
-  const [convCopied, setConvCopied] = useState(false);
+  const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
+  const [loadingFeedback, setLoadingFeedback] = useState(false);
+
+  useEffect(() => {
+    if (messageId) {
+      import("@/lib/feedback.functions").then(({ getMyMessageFeedback }) => {
+        import("@/lib/firebase").then(({ getFirebaseAuth }) => {
+          const auth = getFirebaseAuth();
+          if (auth.currentUser) {
+            auth.currentUser.getIdToken().then(idToken => {
+              getMyMessageFeedback({ data: { idToken, messageId } })
+                .then(res => {
+                  if (res?.type) setFeedback(res.type);
+                })
+                .catch(() => {});
+            });
+          }
+        });
+      });
+    }
+  }, [messageId]);
 
   const handleCopy = useCallback(() => {
     if (onCopy) {
       onCopy();
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    } else if (content) {
+      navigator.clipboard.writeText(content).then(() => {
+        setCopied(true);
+        toast.success("Copied to clipboard");
+        setTimeout(() => setCopied(false), 2000);
+      }).catch(() => toast.error("Unable to copy message."));
     }
-  }, [onCopy]);
+  }, [onCopy, content]);
 
-  const handleCopyConversation = useCallback(() => {
-    if (onCopyConversation) {
-      onCopyConversation();
-      setConvCopied(true);
-      setTimeout(() => setConvCopied(false), 2000);
+  const handleFeedback = useCallback(async (type: "like" | "dislike") => {
+    if (!messageId || !chatId || loadingFeedback) return;
+    
+    const nextType = feedback === type ? null : type;
+    setLoadingFeedback(true);
+    
+    try {
+      const { saveMyMessageFeedback } = await import("@/lib/feedback.functions");
+      const { getFirebaseAuth } = await import("@/lib/firebase");
+      const idToken = await getFirebaseAuth().currentUser?.getIdToken();
+      if (!idToken) throw new Error("Unauthorized");
+
+      await saveMyMessageFeedback({ 
+        data: { idToken, chatId, messageId, type: nextType } 
+      });
+      setFeedback(nextType);
+      if (nextType) toast.success(`Feedback recorded.`);
+    } catch (e) {
+      toast.error("Unable to submit feedback.");
+    } finally {
+      setLoadingFeedback(false);
     }
-  }, [onCopyConversation]);
+  }, [messageId, chatId, feedback, loadingFeedback]);
+
+  const handleShare = useCallback(async () => {
+    if (onShare) {
+      onShare();
+      return;
+    }
+    if (!content) return;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          text: content,
+        });
+      } catch (e) {
+        // User cancelled or failure
+      }
+    } else {
+      // Fallback
+      navigator.clipboard.writeText(content).then(() => {
+        toast.success("Link copied to clipboard");
+      }).catch(() => toast.error("Sharing is not supported on this device."));
+    }
+  }, [onShare, content]);
 
   return (
-    <div className={cn("mt-6 flex w-full items-center justify-between gap-6", className)} {...props}>
-      <div className="flex items-center gap-2">
-        {children}
-        {onCopy && (
+    <div className={cn("mt-4 flex w-full flex-wrap items-center gap-2 sm:gap-4 opacity-80 hover:opacity-100 transition-opacity", className)} {...props}>
+      <div className="flex items-center gap-1 sm:gap-2">
+        <MessageAction 
+          tooltip={copied ? "Copied" : "Copy"} 
+          size="icon-sm" 
+          onClick={handleCopy} 
+          className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", copied && "text-neon")}
+        >
+          {copied ? <Check size={16} /> : <Copy size={16} />}
+          <span className="hidden sm:inline">Copy</span>
+        </MessageAction>
+
+        <MessageAction 
+          tooltip="Like" 
+          size="icon-sm" 
+          disabled={loadingFeedback}
+          onClick={() => handleFeedback("like")} 
+          className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", feedback === "like" && "text-neon bg-white/5")}
+        >
+          <ThumbsUp size={16} />
+          <span className="hidden sm:inline">Like</span>
+        </MessageAction>
+
+        <MessageAction 
+          tooltip="Dislike" 
+          size="icon-sm" 
+          disabled={loadingFeedback}
+          onClick={() => handleFeedback("dislike")} 
+          className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", feedback === "dislike" && "text-destructive bg-white/5")}
+        >
+          <ThumbsDown size={16} />
+          <span className="hidden sm:inline">Dislike</span>
+        </MessageAction>
+
+        {(onVoice || content) && (
           <MessageAction 
-            tooltip={copied ? "Copied!" : "Copy text"} 
-            size="lg" 
-            onClick={handleCopy} 
-            className={cn("size-10 text-muted-foreground transition-colors", copied ? "text-neon" : "hover:text-neon")}
+            tooltip={isSpeaking ? "Stop" : "Voice"} 
+            size="icon-sm" 
+            onClick={onVoice} 
+            className={cn("h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm", isSpeaking && "text-neon animate-pulse")}
           >
-            {copied ? <Check size={20} /> : <Copy size={20} />}
+            {isSpeaking ? <Pause size={16} /> : <Volume2 size={16} />}
+            <span className="hidden sm:inline">Voice</span>
           </MessageAction>
         )}
-        {onCopyConversation && (
+
+        {onText && (
           <MessageAction 
-            tooltip={convCopied ? "Copied!" : "Copy conversation"} 
-            size="lg" 
-            onClick={handleCopyConversation} 
-            className={cn("size-10 text-muted-foreground transition-colors", convCopied ? "text-neon" : "hover:text-neon")}
+            tooltip="Text Action" 
+            size="icon-sm" 
+            onClick={onText} 
+            className="h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm"
           >
-            {convCopied ? <Check size={20} /> : <MessageSquarePlus size={20} />}
+            <FileText size={16} />
+            <span className="hidden sm:inline">Text</span>
+          </MessageAction>
+        )}
+
+        <MessageAction 
+          tooltip="Share" 
+          size="icon-sm" 
+          onClick={handleShare} 
+          className="h-9 px-3 text-muted-foreground hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm"
+        >
+          <Share2 size={16} />
+          <span className="hidden sm:inline">Share</span>
+        </MessageAction>
+      </div>
+
+      <div className="ml-auto flex items-center gap-2">
+        {children}
+        {onReport && (
+          <MessageAction
+            tooltip="Report"
+            size="icon-sm"
+            onClick={onReport}
+            className="h-9 w-9 text-muted-foreground hover:text-destructive"
+          >
+            <AlertTriangle size={16} />
           </MessageAction>
         )}
       </div>
-      {onReport && (
-        <MessageAction
-          tooltip="Report response"
-          size="lg"
-          onClick={onReport}
-          className="size-10 text-muted-foreground hover:text-destructive"
-        >
-          <AlertTriangle size={20} />
-        </MessageAction>
-      )}
     </div>
   );
 };

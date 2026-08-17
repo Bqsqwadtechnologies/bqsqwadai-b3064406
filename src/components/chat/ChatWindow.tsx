@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { speakText } from "@/lib/speech";
 import { useThemeStore } from "@/lib/theme-store";
 
 import { useChat } from "@ai-sdk/react";
@@ -453,12 +454,12 @@ export function ChatWindow() {
       
       <header className="z-40 flex h-16 shrink-0 items-center justify-between border-b border-border/40 bg-black/60 px-4 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="lg:hidden">
-            <Menu className="size-6" />
+          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="lg:hidden h-12 w-12">
+            <Menu className="size-8" />
           </Button>
           <div className="flex items-center gap-2">
-             <LogoMark className="size-8" />
-             <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
+             <LogoMark className="size-10" />
+             <span className="hidden text-2xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -505,7 +506,16 @@ export function ChatWindow() {
                         <MessageResponse key={j} isAnimating={status === "streaming" && i === messages.length - 1}>{(p as any).text}</MessageResponse>
                       ))}
                     </MessageContent>
-                    <MessageToolbar onCopy={() => copyMessage(m)} onCopyConversation={i === messages.length - 1 ? copyConversation : undefined} />
+                    <MessageToolbar 
+                      chatId={chatId}
+                      messageId={m.id}
+                      content={m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim()}
+                      onVoice={() => speakText(m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim())}
+                      onText={() => {
+                        toast.info("Opening in workspace...");
+                        navigate({ to: "/studio" });
+                      }}
+                    />
                   </Message>
                 ))
               )}
@@ -519,9 +529,9 @@ export function ChatWindow() {
                  <PromptInputTextarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} placeholder="Message BQ Sqwad AI..." className="min-h-[60px] text-lg" />
                  <PromptInputFooter>
                     <PromptInputTools>
-                      <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-5" /></Button>
+                      <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
                     </PromptInputTools>
-                    <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} />
+                    <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} className="h-10 w-10" />
                  </PromptInputFooter>
                </PromptInput>
 

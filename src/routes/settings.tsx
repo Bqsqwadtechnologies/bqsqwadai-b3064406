@@ -164,7 +164,7 @@ function SettingsContent() {
       <Section className="pt-10 pb-16">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight">Profile</h2>
+            <h2 className="text-3xl font-bold tracking-tight text-white">Profile</h2>
             <div className="space-y-6">
               <div className="space-y-3">
                 <Label htmlFor="sname" className="text-lg font-semibold text-muted-foreground tracking-wide">Display Name</Label>
@@ -210,7 +210,7 @@ function SettingsContent() {
 
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-2xl font-bold tracking-tight">Voice, camera &amp; microphone</h2>
+            <h2 className="text-3xl font-bold tracking-tight text-white">Voice, camera &amp; microphone</h2>
             <div className="space-y-4">
               <Row
                 label="Spoken replies (text-to-speech)"
@@ -365,7 +365,7 @@ function SettingsContent() {
           </div>
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight">Memory & Chat History</h2>
+            <h2 className="text-3xl font-bold tracking-tight text-white">Memory & Chat History</h2>
             <div className="space-y-6">
               <Row
                 label="Personalized Memory"
@@ -400,7 +400,7 @@ function SettingsContent() {
           <div className="lg:col-span-2">
             <section className="panel space-y-8 p-8">
               <div className="space-y-2">
-                <h2 className="text-2xl font-bold tracking-tight">Appearance &amp; Theme</h2>
+                <h2 className="text-3xl font-bold tracking-tight">Appearance &amp; Theme</h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">Customize your BQ Sqwad AI experience with themes and wallpapers.</p>
               </div>
 
@@ -422,7 +422,7 @@ function SettingsContent() {
           </div>
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight">Support & Information</h2>
+            <h2 className="text-3xl font-bold tracking-tight text-white">Support & Information</h2>
             <p className="text-lg text-muted-foreground leading-relaxed">
               Access product information, features, and professional support options.
             </p>
