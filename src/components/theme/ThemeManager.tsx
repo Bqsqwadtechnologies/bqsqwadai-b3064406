@@ -1,10 +1,20 @@
 import { useEffect } from 'react';
 import { useThemeStore } from '@/lib/theme-store';
+import { useAuth } from '@/lib/auth-context';
 
 export function ThemeManager() {
-  const { theme } = useThemeStore();
+  const { theme, setTheme } = useThemeStore();
+  const { profile } = useAuth();
+
+  // Sync profile theme to store on login
+  useEffect(() => {
+    if (profile?.theme) {
+      setTheme(profile.theme);
+    }
+  }, [profile?.uid, profile?.theme, setTheme]);
 
   useEffect(() => {
+
     const root = document.documentElement;
     
     // Set custom properties
@@ -17,13 +27,17 @@ export function ThemeManager() {
     // Add custom vars for chat bubbles
     root.style.setProperty('--user-bubble', theme.userBubble.startsWith('#') ? hexToOklch(theme.userBubble) : theme.userBubble);
     root.style.setProperty('--ai-bubble', theme.aiBubble.startsWith('#') ? hexToOklch(theme.aiBubble) : theme.aiBubble);
+    root.style.setProperty('--radius', theme.id === 'custom' ? '1rem' : '0.75rem');
     
     // Manage theme class for shadcn/Tailwind dark mode
     if (theme.id === 'light') {
       root.classList.remove('dark');
+      root.style.colorScheme = 'light';
     } else {
       root.classList.add('dark');
+      root.style.colorScheme = 'dark';
     }
+
 
     // Wallpaper logic
     const body = document.body;

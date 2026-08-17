@@ -34,7 +34,9 @@ export type UserProfile = {
   /** Selected AI voice id (see src/lib/voices.ts). */
   voiceId?: string;
   isAdmin?: boolean;
+  theme?: any;
 };
+
 
 type AuthState = {
   user: User | null;
