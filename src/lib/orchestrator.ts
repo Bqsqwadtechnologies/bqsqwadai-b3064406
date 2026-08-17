@@ -122,8 +122,10 @@ export function orchestrate(
       if (route.kind === "studio_video") return { ...base, kind: "video", text };
       if (route.kind === "studio_image") return { ...base, kind: "image", text, mode: "generate" };
     }
+    // High-priority routing for Learning, Advice, etc.
     return { ...base, kind: "route", route };
   }
+
 
   // Creative/Document intents (backup if route detection missed it)
   if (IMAGE_EDIT_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "edit" };
@@ -138,9 +140,10 @@ export function orchestrate(
   }
 
   // Intelligent fallback: if it looks like research or high complexity, mark it
-  if (text.length > 500 || /\b(analyze|compare|research|investigate|summarize)\b/i.test(text)) {
+  if (text.length > 500 || /\b(analyze|compare|research|investigate|summarize|detailed analysis)\b/i.test(text)) {
     return { ...base, kind: "research", question: text };
   }
+
 
   return { ...base, kind: "model" };
 }
