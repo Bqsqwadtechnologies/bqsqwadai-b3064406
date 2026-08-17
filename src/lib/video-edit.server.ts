@@ -15,14 +15,10 @@ import { getBalance, newId, refundCredits, spendCredits } from "@/lib/credits.se
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import {
   fileLink,
-  pollVideoOperation,
   recordGeneration,
   slugify,
-  startVeoOperation,
   storageAuthHeaders,
   storageObjectUrl,
-  veoResolution,
-  videoEditInstruction,
   type EditVideoOperation,
   type GenerationRecord,
   type StudioAttachment,
