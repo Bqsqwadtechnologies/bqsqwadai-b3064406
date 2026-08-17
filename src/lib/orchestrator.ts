@@ -125,7 +125,7 @@ export function orchestrate(
     // High-priority routing for Learning, Advice, etc.
     return { ...base, kind: "route", route };
   }
-  }
+
 
   // Explicit route for Subject Intelligence / Learning search
   if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
