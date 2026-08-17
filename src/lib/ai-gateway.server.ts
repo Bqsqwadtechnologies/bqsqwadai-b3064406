@@ -195,14 +195,12 @@ function openAiModel(tier: RoutingTier = "normal") {
   const modelId = openAiModelForTier(tier, config);
 
   return {
-    model: provider(modelId, {
-      // Hardened OpenAI configuration
-      structuredOutputs: true,
-    }),
+    model: provider(modelId),
     modelId,
     provider: "openai" as const,
   };
 }
+
 
 
 export type ResolvedChatModel =
