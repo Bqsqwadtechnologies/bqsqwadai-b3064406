@@ -334,6 +334,11 @@ export const Route = createFileRoute("/api/chat")({
         const isResearch = routingTier === "research";
         const isVision = selection.tier === "extreme" && (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0));
         
+        // Deep Research requires a dedicated tool chain or just a stronger model for now.
+        if (isResearch) {
+          MODEL_ID = selection.chain[0]?.modelId ?? MODEL_ID;
+        }
+        
         try {
           const res = await reserveChatCredits({
             uid,
