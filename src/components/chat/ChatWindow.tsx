@@ -1127,7 +1127,8 @@ export function ChatWindow() {
         {/* One wide container holds text, upload, voice, camera and send */}
         <div className="mx-auto w-full max-w-none">
           <PromptInput
-            className="w-full min-w-0 rounded-[28px] border-neon/25 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
+            className="w-full min-w-0 rounded-[32px] border-neon/30 p-2 shadow-[0_0_40px_-18px_var(--neon,theme(colors.sky.400))]"
+
             onSubmit={(_, event) => {
               event.preventDefault();
               submit(input);
@@ -1140,18 +1141,19 @@ export function ChatWindow() {
               placeholder="Message BQ Sqwad AI..."
               className="max-h-56 min-h-[60px] text-lg sm:min-h-[72px] sm:text-xl"
             />
-            <PromptInputFooter className="justify-between gap-1 py-1">
+            <PromptInputFooter className="justify-between gap-2 py-2">
               <PromptInputTools>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   aria-label="Upload photos, PDFs or other files"
                   title="Upload photos, PDFs or files"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-silver hover:text-white"
+                  className="size-10 text-silver hover:text-white"
+
                 >
-                  <Paperclip className="size-4" />
+                  <Paperclip className="size-5" />
                 </Button>
                 {dictation.state === "recording" && (
                    <DictationBar
@@ -1172,12 +1174,12 @@ export function ChatWindow() {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-sm"
+                      size="icon"
                       title="Retry"
                       onClick={() => void reload()}
                       className="text-silver hover:text-white"
                     >
-                      <RefreshCcw className="size-4" />
+                      <RefreshCcw className="size-5" />
                     </Button>
                   )}
                   <PromptInputSubmit
@@ -1192,11 +1194,12 @@ export function ChatWindow() {
         </div>
 
         {/* ACTIVE AI CONTROLS - Positioned directly underneath the message box */}
-        <div className="mx-auto mt-3 flex w-full max-w-none flex-wrap items-center gap-2 px-1 pb-3">
+        <div className="mx-auto mt-4 flex w-full max-w-none flex-wrap items-center gap-3 px-1 pb-4">
           <Button
             type="button"
             variant={isCameraOn ? "neon" : "ghost"}
-            size="sm"
+            size="lg"
+
             className={cn(
               "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
               isCameraOn ? "bg-neon/20 text-white border-neon/50 shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
