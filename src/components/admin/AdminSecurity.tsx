@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { 
-  adminGetSecurityStatus, 
+  getAdminSecurityStatus, 
   adminToggleLockdown, 
   adminToggleMaintenance 
 } from "@/lib/admin-security.functions";
@@ -42,7 +42,7 @@ export function AdminSecurity() {
       const user = getFirebaseAuth().currentUser;
       if (!user) return;
       const idToken = await user.getIdToken();
-      const res = await adminGetSecurityStatus({ data: { idToken } });
+      const res = await getAdminSecurityStatus({ data: { idToken } });
       setStatus(res);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to load security status");
