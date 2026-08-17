@@ -228,26 +228,34 @@ export function ChatWindow() {
     [aiAge, chatId, profile?.fullName],
   );
 
-  const { messages, sendMessage, setMessages, status, stop, error, reload } = useChat({
+  const chat = useChat({
     id: chatId,
     messages: initialMessages,
     transport,
     onError: (error) => {
       const message = error.message || "";
-      // Only a confirmed billing/allowance response opens the upgrade prompt.
-      // Provider, quota and network failures keep their own retry message.
       if (/\b(credit|credits|usage limit|allowance)\b/i.test(message)) {
         openUpgrade(message);
         return;
       }
       toast.error(
-        message ||
-          "BQ Sqwad AI could not complete that request. Please try again.",
+        message || "BQ Sqwad AI could not complete that request. Please try again.",
         {
           action: {
             label: "Retry",
             onClick: () => {
-              if (messages.length > 0) {
+              if (chat.messages.length > 0) {
+                void chat.reload();
+              }
+            },
+          },
+        },
+      );
+    },
+  });
+
+  const { messages, sendMessage, setMessages, status, stop } = chat;
+  const reload = chat.reload.bind(chat);
                 const lastUser = [...messages].reverse().find((m) => m.role === "user");
                 if (lastUser) {
                   const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
