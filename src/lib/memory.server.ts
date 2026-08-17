@@ -118,7 +118,7 @@ export async function saveMemory(
     }
   } else {
     const owned = await adminGetDoc(`aiMemories/${id}`);
-    if (!owned || owned.ownerUid !== ownerUid) throw new Error("That memory no longer exists.");
+    if (!owned || owned.ownerUid !== ownerUid) throw new Error("You do not have permission to modify this memory.");
   }
 
   const record = {
@@ -141,7 +141,7 @@ export async function saveMemory(
 
 export async function deleteMemory(ownerUid: string, id: string): Promise<void> {
   const row = await adminGetDoc(`aiMemories/${id}`);
-  if (!row || row.ownerUid !== ownerUid) return;
+  if (!row || row.ownerUid !== ownerUid) throw new Error("You do not have permission to delete this memory.");
   await adminDeleteDoc(`aiMemories/${id}`);
   void import("@/lib/chat-context.server").then(({ invalidateChatContext }) =>
     invalidateChatContext(ownerUid),
