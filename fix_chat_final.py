@@ -1,15 +1,28 @@
 with open('src/components/chat/ChatWindow.tsx', 'r') as f:
     lines = f.readlines()
 
-# Find the end of the file and work backwards
-# We want to keep up to line 1243 (the input closing)
-# Then add exactly enough divs to close the structure.
-# 566: <div (root)
-# 596: <div (z-10)
-# 659: <main (flex-1)
-# 662: <div (messages wrapper) - NO, wait.
+# We need to find where the main footer starts and where it ends.
+# 1073: <PromptInput ...
+# 1213: </PromptInput>
+# 1214: </div> (closes 1072 container)
 
-# Let's count properly from return start.
+# Then we have the Explore AI section:
+# 1216: <div (1216 container)
+# 1231: </div> (closes 1216 container)
+
+# Then the input:
+# 1233: <input ... />
+
+# Then we had:
+# 1244: </div>
+# 1245: </div>
+# 1246: </div>
+# 1247: </div>
+# 1248: </div>
+# 1249: );
+# 1250: }
+
+# Let's count divs from the top again, VERY carefully.
 return_start = -1
 for i, line in enumerate(lines):
     if 'return (' in line and i > 500:
@@ -17,24 +30,22 @@ for i, line in enumerate(lines):
         break
 
 if return_start != -1:
-    content = "".join(lines[return_start:1244]) # Up to input closing
-    open_tags = content.count('<div') + content.count('<header') + content.count('<main') + content.count('<footer')
-    close_tags = content.count('</div>') + content.count('</header>') + content.count('</main>') + content.count('</footer>')
+    content = "".join(lines[return_start:1244])
+    # Ignore self-closing tags and those in strings/comments if possible
+    # But since it's JSX, we should count <div and </div>
+    # Also <header </header, <main </main, <footer </footer, <Sheet, <PromptInput, <Conversation
     
-    # Self closing divs might be an issue.
-    # Let's count specifically tags that MUST be closed.
-    # Actually, a better way is to just look at the indentation and structure.
+    # Actually, a simpler way is to just look at line 596:
+    # 596: <div className="relative z-10 flex h-full flex-col">
+    # This div contains everything: header, main, and the bottom controls.
+    # The bottom controls start at 1045 or so (ConversationContent ends, then PromptInput starts).
     
-    # Let's just restore it to a known good state.
-    # The structure was:
-    # 566: <div (root)
-    #   581: wallpaper div (self-closing or handled)
-    #   590: overlay div (self-closing or handled)
-    #   596: <div (z-10)
-    #     605: <header> ... </header> (closed)
-    #     659: <main> ... </main> (closed? let's check)
-    #     1143: <footer (closed? let's check)
+    # 1244: </div> (closes z-10?)
+    # 1245: </div> (closes root?)
+    # 1246: );
+    # 1247: }
     
-    print(f"Checking main and footer closure...")
+    # If the build says 566 has no corresponding closing tag, it means we need ONE MORE </div>.
+    # We currently have 3 divs at the end (1244, 1245, 1246, 1247 - wait, let me look at 1244-1249 again).
 else:
     print("Return not found")
