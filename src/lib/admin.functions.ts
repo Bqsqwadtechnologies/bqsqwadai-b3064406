@@ -123,6 +123,26 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
     const { requirePermission } = await import("./admin-access.server");
     const perm: AdminPermission = data.action === "grantCredits" ? "billing.manage" : "users.manage";
     await requirePermission(data.idToken, perm);
+
+    const { adminSetDoc } = await import("./firebase-admin.server");
+    
+    if (data.action === "suspend") {
+      await adminSetDoc(`users/${data.uid}`, { suspended: true, updatedAt: new Date() });
+    } else if (data.action === "reactivate") {
+      await adminSetDoc(`users/${data.uid}`, { suspended: false, updatedAt: new Date() });
+    } else if (data.action === "makePremium") {
+      await adminSetDoc(`users/${data.uid}`, { plan: "premium", updatedAt: new Date() });
+    } else if (data.action === "makeFree") {
+      await adminSetDoc(`users/${data.uid}`, { plan: "free", updatedAt: new Date() });
+    } else if (data.action === "grantCredits" && data.amount) {
+      const { grantCredits } = await import("./credits.server");
+      await grantCredits({
+        uid: data.uid,
+        credits: data.amount,
+        note: `Admin grant: ${data.uid}`,
+      });
+    }
+
     return { success: true };
   });
 
