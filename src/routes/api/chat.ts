@@ -330,6 +330,7 @@ export const Route = createFileRoute("/api/chat")({
         let chatCost = estimate.credits;
         
         // Intent-based overrides
+        const isAgent = routingTier === "agent";
         const isResearch = routingTier === "research";
         const isVision = selection.tier === "extreme" && (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0));
         
