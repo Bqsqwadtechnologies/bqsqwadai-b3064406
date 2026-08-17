@@ -533,9 +533,7 @@ export const Route = createFileRoute("/api/chat")({
             parameters: z.object({
               query: z.string().describe("The search query.")
             }),
-            // The execute handler will not be called for built-in web_search if configured correctly,
-            // but we provide a fallback using the existing search logic if needed.
-            execute: async ({ query }) => {
+            execute: async ({ query }: { query: string }) => {
               const { searchWeb } = await import("@/lib/search.server");
               try {
                 return await searchWeb(query);
