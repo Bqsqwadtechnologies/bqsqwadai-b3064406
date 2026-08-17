@@ -23,6 +23,21 @@ const profileInput = z.object({
   /** Fast Response Mode and the opt-in floating assistant. */
   voiceFastMode: z.boolean().optional(),
   voiceFloating: z.boolean().optional(),
+  theme: z.object({
+    id: z.string().optional(),
+    background: z.string().optional(),
+    primary: z.string().optional(),
+    secondary: z.string().optional(),
+    bubble: z.string().optional(),
+    userBubble: z.string().optional(),
+    aiBubble: z.string().optional(),
+    button: z.string().optional(),
+    wallpaper: z.string().optional(),
+    opacity: z.number().optional(),
+    brightness: z.number().optional(),
+    blur: z.number().optional(),
+    overlay: z.number().optional(),
+  }).optional(),
 });
 
 function slugUsername(email: string, uid: string) {
@@ -138,7 +153,9 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.voiceBackground !== undefined) patch.voiceBackground = data.voiceBackground;
     if (data.voiceFastMode !== undefined) patch.voiceFastMode = data.voiceFastMode;
     if (data.voiceFloating !== undefined) patch.voiceFloating = data.voiceFloating;
+    if (data.theme !== undefined) patch.theme = data.theme;
     await admin.adminSetDoc(`users/${user.uid}`, patch);
+
     return { ok: true };
   });
 
