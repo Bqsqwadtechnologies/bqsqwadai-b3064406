@@ -476,15 +476,15 @@ export function ChatWindow() {
             <Menu className="size-8" />
           </Button>
           <div className="flex items-center gap-2">
-             <LogoMark className="size-10" />
-             <span className="hidden text-2xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
+             <LogoMark size="sm" />
+             <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
           </div>
         </div>
 
         <ModeSwitcher 
           activeMode={activeMode} 
           onModeChange={handleModeChange}
-          className="mx-4 hidden md:flex flex-1 max-w-2xl bg-transparent border-none" 
+          className="mx-4 hidden lg:flex flex-1 max-w-2xl bg-transparent border-none" 
         />
 
         <div className="flex items-center gap-2">
@@ -498,7 +498,7 @@ export function ChatWindow() {
         </div>
       </header>
 
-      <div className="md:hidden z-30">
+      <div className="lg:hidden z-30">
         <ModeSwitcher activeMode={activeMode} onModeChange={handleModeChange} />
       </div>
 
@@ -513,7 +513,7 @@ export function ChatWindow() {
           </SheetContent>
         </Sheet>
 
-        <div className="relative flex flex-1 flex-col overflow-hidden">
+        <div className="relative flex flex-1 flex-col overflow-hidden touch-none">
           {currentModeConfig?.isPersona ? (
             <PersonaChat
               persona={activeMode as any}
@@ -549,7 +549,7 @@ export function ChatWindow() {
              </div>
           ) : (
             <>
-          <Conversation className="flex-1 touch-pan-y">
+          <Conversation className="flex-1 touch-pan-y pointer-events-auto">
             <ConversationContent className="mx-auto w-full max-w-4xl px-4 py-4 md:px-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
