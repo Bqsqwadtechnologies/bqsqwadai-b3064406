@@ -856,12 +856,11 @@ export const Route = createFileRoute("/api/chat")({
             "x-bq-chat-cost": String(chatCost),
             "x-bq-request-id": requestId,
           },
-          onFinish: async ({ messages: finalMessages }: any) => {
+          onFinish: async ({ messages: finalMessages, usage }: any) => {
             console.log(
               `[chat-latency] complete=${Date.now() - t0} ttft=${marks.firstToken ?? -1}`,
             );
             try {
-              const usage = await result.usage;
               const { logUsage } = await import("@/lib/analytics.server");
               await logUsage({
                 uid,
@@ -879,8 +878,7 @@ export const Route = createFileRoute("/api/chat")({
                 await settleChatReservation(reservationId, chatCost, {
                   inputTokens: usage?.inputTokens ?? 0,
                   outputTokens: usage?.outputTokens ?? 0,
-                  cachedInputTokens:
-                    (usage as { cachedInputTokens?: number } | undefined)?.cachedInputTokens ?? 0,
+                  cachedInputTokens: usage?.cachedInputTokens ?? 0,
                   model: MODEL_ID,
                   provider: resolved.provider,
                   requestId,
