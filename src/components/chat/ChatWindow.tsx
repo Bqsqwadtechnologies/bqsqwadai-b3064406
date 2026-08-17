@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useThemeStore } from "@/lib/theme-store";
+
 import { useChat } from "@ai-sdk/react";
 import { trackEvent } from "@/lib/analytics";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -161,6 +163,8 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow() {
   const { profile } = useAuth();
+  const { theme } = useThemeStore();
+
   const { refresh: refreshCredits, ensureFreeChat, openUpgrade } = useCredits();
   const { startLive } = useLive();
   const navigate = useNavigate();
