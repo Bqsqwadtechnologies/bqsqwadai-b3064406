@@ -987,7 +987,7 @@ export const PromptInputTextarea = ({
 
   return (
     <InputGroupTextarea
-      className={cn("field-sizing-content text-base sm:text-lg", className)}
+      className={cn("field-sizing-content text-base sm:text-lg min-h-[56px] py-3.5 px-6 resize-none", className)}
       name="message"
       onCompositionEnd={handleCompositionEnd}
       onCompositionStart={handleCompositionStart}

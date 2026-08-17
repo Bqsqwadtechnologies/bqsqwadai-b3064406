@@ -1164,13 +1164,13 @@ export function ChatWindow() {
             variant={isCameraOn ? "neon" : "ghost"}
             size="sm"
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200",
-              isCameraOn ? "bg-neon/10 text-white" : "text-silver hover:bg-white/5 hover:text-white"
+              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
+              isCameraOn ? "bg-neon/20 text-white border-neon/50 shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
             )}
             onClick={toggleCamera}
           >
-            {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
-            Camera
+            {isCameraOn ? <Video className="size-4 text-white" /> : <VideoOff className="size-4 text-white" />}
+            <span className="font-medium">Camera</span>
           </Button>
 
           <Button
@@ -1178,8 +1178,8 @@ export function ChatWindow() {
             variant={dictation.state === "recording" ? "neon" : "ghost"}
             size="sm"
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200",
-              dictation.state === "recording" ? "bg-neon/10 text-white border-neon" : "text-silver hover:bg-white/5 hover:text-white"
+              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
+              dictation.state === "recording" ? "bg-neon/20 text-white border-neon shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
             )}
             onClick={() => {
               if (dictation.state === "recording") dictation.stop();
@@ -1189,19 +1189,19 @@ export function ChatWindow() {
               }
             }}
           >
-            {dictation.state === "recording" ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-            {dictation.state === "recording" ? "Stop Voice" : "Voice"}
+            {dictation.state === "recording" ? <MicOff className="size-4 text-white" /> : <Mic className="size-4 text-white" />}
+            <span className="font-medium">{dictation.state === "recording" ? "Stop Voice" : "Voice"}</span>
           </Button>
 
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-9 rounded-full px-4 gap-2 text-sm text-silver hover:bg-white/5 hover:text-white"
+            className="h-9 rounded-full px-4 gap-2 text-sm bg-white/5 text-white hover:bg-white/10 backdrop-blur-md transition-all duration-200"
             onClick={() => startLive()}
           >
-            <Wifi className="size-4" />
-            Live Camera
+            <Wifi className="size-4 text-white" />
+            <span className="font-medium">Live Camera</span>
           </Button>
 
           <Button
@@ -1209,23 +1209,23 @@ export function ChatWindow() {
             variant={readAloud ? "neon" : "ghost"}
             size="sm"
             className={cn(
-              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200",
-              readAloud ? "bg-neon/10 text-white" : "text-silver hover:bg-white/5 hover:text-white"
+              "h-9 rounded-full px-4 gap-2 text-sm transition-all duration-200 backdrop-blur-md",
+              readAloud ? "bg-neon/20 text-white border-neon/50 shadow-[0_0_15px_-5px_var(--neon)]" : "bg-white/5 text-white hover:bg-white/10"
             )}
             onClick={toggleReadAloud}
           >
-            {readAloud ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-            AI Voice
+            {readAloud ? <Volume2 className="size-4 text-white" /> : <VolumeX className="size-4 text-white" />}
+            <span className="font-medium">AI Voice</span>
           </Button>
 
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
               onClick={() => setExploreOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 text-xs text-silver transition-colors hover:text-white hover:border-white/20"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/10 backdrop-blur-md"
               aria-expanded={exploreOpen}
             >
-              <Sparkle className="size-3.5" />
+              <Sparkle className="size-3.5 text-white" />
               {exploreOpen ? "Hide AI features" : "Explore"}
             </button>
           </div>
