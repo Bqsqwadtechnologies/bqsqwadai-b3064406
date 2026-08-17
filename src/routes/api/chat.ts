@@ -309,7 +309,7 @@ export const Route = createFileRoute("/api/chat")({
             
             const isDuplicate = clientLast && serverLast && (
               clientLast.id === serverLast.id || 
-              (clientLast.content === serverLast.content && clientLast.createdAt === serverLast.createdAt)
+              (JSON.stringify(clientLast.parts) === JSON.stringify(serverLast.parts))
             );
 
             if (clientLast && !isDuplicate) {
@@ -339,7 +339,8 @@ export const Route = createFileRoute("/api/chat")({
             ? idempotencyKey.trim().slice(0, 120)
             : (() => {
                 // Stronger Idempotency Key: includes requestId if available, or a high-entropy hash of the turn
-                const seed = `${chatId ?? "new"}|${routingProbe?.id ?? routingProbe?.content?.slice(0, 50) ?? "empty"}|${uid}|${clientRequestId ?? ""}`;
+                const contentSeed = routingProbe?.parts ? JSON.stringify(routingProbe.parts).slice(0, 100) : "empty";
+                const seed = `${chatId ?? "new"}|${routingProbe?.id ?? contentSeed}|${uid}|${clientRequestId ?? ""}`;
                 let hash = 0x811c9dc5;
                 for (let i = 0; i < seed.length; i += 1) {
                   hash ^= seed.charCodeAt(i);
