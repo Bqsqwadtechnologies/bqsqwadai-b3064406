@@ -60,8 +60,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { AppMenu } from "@/components/AppMenu";
+import { AppMenu, transcript } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
+import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { ModuleTiles } from "@/components/chat/ModuleTiles";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { useDictation } from "@/hooks/use-dictation";

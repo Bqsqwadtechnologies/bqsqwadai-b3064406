@@ -26,11 +26,15 @@ export type ConversationActions = {
   onDelete: () => void;
 };
 
-function transcript(messages: UIMessage[]): string {
+export function transcript(messages: UIMessage[]): string {
   return messages
     .map((message) => {
       const text = message.parts
-        .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+        .map((part) => {
+          if (part.type === "text") return (part as { text: string }).text;
+          if (part.type === "file") return `[Attachment: ${(part as any).data?.name || "File"}]`;
+          return "";
+        })
         .join("")
         .trim();
       if (!text) return "";
@@ -114,98 +118,62 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuLabel>Products</DropdownMenuLabel>
-          <DropdownMenuItem asChild>
+          <DropdownMenuSeparator />
+          
+          <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">App Options</DropdownMenuLabel>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/settings" className="flex items-center gap-2">Settings</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/studio" className="flex items-center gap-2">Workspace</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/profile" className="flex items-center gap-2">Account</Link>
+          </DropdownMenuItem>
+          {user && (
+            <DropdownMenuItem asChild className="h-11 px-3 text-base">
+              <Link to="/settings" className="flex items-center gap-2">Memory</Link>
+            </DropdownMenuItem>
+          )}
+
+          <DropdownMenuSeparator />
+
+          <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Product Suites</DropdownMenuLabel>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/products">Product Hub</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/chat">General AI</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/business">Business</Link>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/business">Business AI</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/learning">Learning AI</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/companion">Loneliness AI</Link>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/companion">Companion AI</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/frontier">Frontier Lab (Experimental)</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/studio">AI Studio</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/animation">Animation</Link>
-          </DropdownMenuItem>
+          
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>BQ Sqwad AI</DropdownMenuLabel>
-          {user && (
-            <>
-              <DropdownMenuItem onSelect={() => setVoiceOpen(true)}>AI voice type</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
-                Password &amp; security
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/dashboard">Dashboard</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/profile">Profile</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/credits">Credits &amp; billing</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/referrals">Referral program</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/receipts">Usage receipts</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/subscribe">Subscriptions &amp; plans</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/truthguard">TruthGuard AI</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/lifematters">Life Mathis</Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem asChild>
-            <Link to="/settings">All settings</Link>
+
+          <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Help & Support</DropdownMenuLabel>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/about">About</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/translator">Audio translator</Link>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/contact">Support</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/about">About BQ Sqwad AI</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/features">Features</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/pricing">Pricing &amp; credits</Link>
-          </DropdownMenuItem>
+          
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link to="/contact">Help &amp; contact support</Link>
+          
+          <DropdownMenuItem disabled className="px-3 text-xs text-muted-foreground">
+            Version {APP_VERSION} · Stable
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/contact">Feedback / report a problem</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/privacy-policy">Privacy policy</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/terms">Terms of service</Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled>Version {APP_VERSION} · up to date</DropdownMenuItem>
+          
           {user && (
             <DropdownMenuItem
+              className="h-11 px-3 text-base text-destructive focus:text-destructive"
               onSelect={async () => {
                 await signOut();
                 await navigate({ to: "/login", replace: true });
