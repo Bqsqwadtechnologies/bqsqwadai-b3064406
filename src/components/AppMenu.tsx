@@ -49,7 +49,7 @@ export function transcript(messages: UIMessage[]): string {
  * On the chat surface it also carries the conversation controls (export,
  * share, clear, delete) so the chat area itself stays clean.
  */
-export function AppMenu({ conversation }: { conversation?: ConversationActions } = {}) {
+export function AppMenu({ conversation, onSignOut }: { conversation?: ConversationActions, onSignOut?: () => Promise<void> } = {}) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -175,8 +175,11 @@ export function AppMenu({ conversation }: { conversation?: ConversationActions }
             <DropdownMenuItem
               className="h-11 px-3 text-base text-destructive focus:text-destructive"
               onSelect={async () => {
-                await signOut();
-                await navigate({ to: "/login", replace: true });
+                if (onSignOut) await onSignOut();
+                else {
+                  await signOut();
+                  await navigate({ to: "/login", replace: true });
+                }
               }}
             >
               Sign out

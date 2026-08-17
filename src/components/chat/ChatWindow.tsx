@@ -167,7 +167,7 @@ async function idToken(): Promise<string> {
 }
 
 export function ChatWindow() {
-  const { profile } = useAuth();
+  const { profile, signOut } = useAuth();
   const { theme } = useThemeStore();
 
   const { refresh: refreshCredits, ensureFreeChat, openUpgrade } = useCredits();
@@ -462,7 +462,13 @@ export function ChatWindow() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <AppMenu conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} />
+          <AppMenu 
+            conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
+            onSignOut={async () => {
+              await signOut();
+              await navigate({ to: "/login", replace: true });
+            }}
+          />
         </div>
       </header>
 
