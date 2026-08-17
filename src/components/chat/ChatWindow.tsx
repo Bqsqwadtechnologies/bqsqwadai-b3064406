@@ -617,6 +617,7 @@ export function ChatWindow() {
       )}
       <div className="relative z-10 flex h-full flex-col">
 
+
       {dragging && (
         <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-neon/60 bg-background/80 text-sm text-neon">
           Drop files to attach them
