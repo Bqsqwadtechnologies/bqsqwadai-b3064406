@@ -397,7 +397,7 @@ function geminiKey(): string {
 
 /** Kick off a Veo generation. Returns the long-running operation name. */
 export async function startVideoOperation(
-  prompt: string,
+  _prompt: string,
   _quality: VideoQuality,
   _attachments: StudioAttachment[] = [],
 ): Promise<string> {
