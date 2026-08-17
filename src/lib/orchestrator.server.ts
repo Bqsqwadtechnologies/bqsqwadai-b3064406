@@ -42,11 +42,13 @@ export async function planOrchestration(input: {
   const steps: OrchestrationPlan["steps"] = [];
   let tier: RoutingTier = "normal";
 
+
   // 1. Freshness check: Does it need web search?
   const needsSearch = 
     input.deep || 
-    /\b(latest|current|today|now|news|price|weather|score|live|recent)\b/i.test(text) ||
-    /\b(who is|what is|how is)\b.*\b(right now|currently)\b/i.test(text);
+    /\b(latest|current|today|now|news|price|weather|score|live|recent|who is|what is|how is)\b/i.test(text) &&
+    /\b(right now|currently|at the moment|at this time|today|this week)\b/i.test(text);
+
 
   // 2. File/Image check
   if (input.hasFile) {

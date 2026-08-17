@@ -110,6 +110,7 @@ export function orchestrate(
     return { ...base, kind: "research", question: text };
   }
 
+
   // A call is only ever placed from a clear, complete request. Anything
   // borderline asks the user first instead of hijacking the conversation.
   const call = classifyCallRequest(text, { recentText: options.recentText });
@@ -122,7 +123,13 @@ export function orchestrate(
       if (route.kind === "studio_video") return { ...base, kind: "video", text };
       if (route.kind === "studio_image") return { ...base, kind: "image", text, mode: "generate" };
     }
+    // High-priority routing for Learning, Advice, etc.
     return { ...base, kind: "route", route };
+  }
+
+  // Explicit route for Subject Intelligence / Learning search
+  if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
+    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
   }
 
   // Creative/Document intents (backup if route detection missed it)
@@ -132,13 +139,8 @@ export function orchestrate(
   if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
   if (DOC_SIGNALS.test(text)) return { ...base, kind: "document", text };
 
-  // Explicit route for Subject Intelligence / Learning search
-  if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
-    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
-  }
-
   // Intelligent fallback: if it looks like research or high complexity, mark it
-  if (text.length > 500 || /\b(analyze|compare|research|investigate|summarize)\b/i.test(text)) {
+  if (text.length > 500 || /\b(analyze|compare|research|investigate|summarize|detailed analysis)\b/i.test(text)) {
     return { ...base, kind: "research", question: text };
   }
 

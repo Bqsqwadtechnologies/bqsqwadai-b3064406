@@ -17,17 +17,20 @@ import {
   type ProviderId,
 } from "@/lib/ai-health.server";
 
-export type ProviderCapability = 
-  | "text" 
-  | "vision" 
-  | "reasoning" 
-  | "coding" 
-  | "imageGeneration" 
-  | "imageEditing" 
-  | "video" 
-  | "audio" 
-  | "search" 
-  | "structuredOutput";
+export type ProviderCapability =
+  | "text"
+  | "vision"
+  | "reasoning"
+  | "coding"
+  | "imageGeneration"
+  | "imageEditing"
+  | "video"
+  | "audio"
+  | "search"
+  | "structuredOutput"
+  | "toolCalling"
+  | "streaming";
+
 
 export type ProviderManifest = {
   id: ProviderId;
@@ -36,22 +39,41 @@ export type ProviderManifest = {
 };
 
 export const PROVIDER_MANIFESTS: Record<ProviderId, ProviderManifest> = {
-  "openai": {
+  openai: {
     id: "openai",
     name: "OpenAI",
-    capabilities: ["text", "vision", "reasoning", "coding", "structuredOutput", "search"],
+    capabilities: [
+      "text",
+      "vision",
+      "reasoning",
+      "coding",
+      "structuredOutput",
+      "search",
+      "toolCalling",
+      "streaming",
+    ],
   },
   "lovable-gateway": {
     id: "lovable-gateway",
     name: "Lovable Gateway",
-    capabilities: ["text", "vision", "search"],
+    capabilities: ["text", "vision", "search", "streaming"],
   },
   "google-gemini": {
     id: "google-gemini",
     name: "Google Gemini",
-    capabilities: ["text", "vision", "reasoning", "coding", "search", "structuredOutput"],
+    capabilities: [
+      "text",
+      "vision",
+      "reasoning",
+      "coding",
+      "search",
+      "structuredOutput",
+      "toolCalling",
+      "streaming",
+    ],
   },
 };
+
 
 /**
  * Lovable AI Gateway provider.
@@ -164,20 +186,22 @@ function directGeminiModel() {
 function openAiModel(tier: RoutingTier = "normal") {
   const key = getOpenAiApiKey();
   if (!key) return null;
-  
+
   const provider = createOpenAI({
     apiKey: key,
   });
-  
+
   const config = aiModelConfigSync();
   const modelId = openAiModelForTier(tier, config);
-  
+
   return {
     model: provider(modelId),
     modelId,
     provider: "openai" as const,
   };
 }
+
+
 
 export type ResolvedChatModel =
   | NonNullable<ReturnType<typeof gatewayModel>>

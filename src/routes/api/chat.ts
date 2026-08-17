@@ -246,6 +246,7 @@ export const Route = createFileRoute("/api/chat")({
           deep: isDeepResearch,
           hasFile: hasAttachments,
           tier: orchestrationPlan.tier,
+          requirements: orchestrationPlan.steps.map(s => s.tool === 'search' ? 'search' : s.tool === 'vision' ? 'vision' : 'text') as any,
           history: uiMessages.slice(-5).map(m => {
             const parts = (m as any).parts;
             if (Array.isArray(parts)) {
@@ -254,6 +255,7 @@ export const Route = createFileRoute("/api/chat")({
             return '';
           }).join("\n"),
         });
+
         const routingTier = selection.tier;
         const complexRequest = routingTier !== "normal";
         const providerChain = selection.chain;
@@ -386,12 +388,22 @@ export const Route = createFileRoute("/api/chat")({
         const isAgent = routingTier === "agent";
         const isResearch = routingTier === "research";
         const isVision = selection.tier === "extreme" && (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0));
-        
+
         // Deep Research/Terra/Sol logic
         if (isResearch || selection.tier === "complex" || selection.tier === "extreme") {
           MODEL_ID = selection.chain[0]?.modelId ?? MODEL_ID;
           resolved = selection.chain[0] ?? resolved;
+          // Log tier upgrade
+          console.log(`[chat] Routing request to ${selection.tier} tier (${MODEL_ID}) based on orchestration plan.`);
+          // If we upgraded to extreme tier due to vision, ensure the cost reflects it.
+          const visionEstimate = await estimateChatCost({
+            inputTokens: estimatedInputTokens,
+            modelId: MODEL_ID,
+          });
+          chatCost = visionEstimate.credits;
         }
+
+
         
         try {
           const res = await reserveChatCredits({

@@ -287,6 +287,16 @@ export function round(value: number, precision = DEFAULT_METERING.precision): nu
  */
 export type RoutingTier = "normal" | "complex" | "extreme" | "agent" | "research";
 
+/** Capability match for a model/provider. */
+export type ModelCapability =
+  | "text"
+  | "vision"
+  | "reasoning"
+  | "coding"
+  | "search"
+  | "toolCalling"
+  | "streaming";
+
 export function openAiModelForTier(tier: RoutingTier, config: AiModelConfig = cache): string {
   if (tier === "extreme" || tier === "agent" || tier === "research") return config.openaiExtremeModel;
   if (tier === "complex") return config.openaiStrongModel;
@@ -297,6 +307,8 @@ const COMPLEX_SIGNALS =
   /\b(analys(e|is|ze)|architect|refactor|debug|optimi[sz]e|algorithm|derive|proof|prove|theorem|strategy|migration|benchmark|trade-?offs?|compare in detail|step by step|reason(ing)? through|research)\b/i;
 const EXTREME_SIGNALS =
   /\b(formal proof|mathematical proof|whole codebase|entire codebase|end-to-end architecture|threat model|security audit|legal analysis|research paper|dissertation|prove rigorously|multi-?step plan for|financial model)\b/i;
+
+const CODING_SIGNALS = /\b(code|typescript|python|react|component|function|bug|debug|refactor)\b/i;
 
 /**
  * Server-side complexity classifier. Deliberately conservative: everyday chat,
@@ -309,6 +321,7 @@ export function classifyRoutingTier(input: {
   deep?: boolean;
   hasFile?: boolean;
   history?: string;
+  requirements?: ModelCapability[];
 }): RoutingTier {
   const text = (input.text ?? "").trim();
   const context = (input.history ?? "").toLowerCase();
@@ -320,24 +333,28 @@ export function classifyRoutingTier(input: {
   }
 
   // Research Mode
-  if (input.deep === true || /\b(deep research|comprehensive analysis|detailed research)\b/i.test(text)) {
+  if (
+    input.deep === true ||
+    /\b(deep research|comprehensive analysis|detailed research)\b/i.test(text)
+  ) {
     return "research";
   }
 
   // Professional/Complex tasks
-  if (
-    EXTREME_SIGNALS.test(text) ||
-    /\b(analyze|benchmark|security audit)\b/i.test(text)
-  ) {
+  if (EXTREME_SIGNALS.test(text) || /\b(analyze|benchmark|security audit)\b/i.test(text)) {
     return "extreme";
   }
 
   // Vision/multimodal requires the extreme tier to ensure reliable processing.
-  if (input.hasFile === true) return "extreme";
+  if (input.hasFile === true || input.requirements?.includes("vision")) return "extreme";
+
+  // Coding intent detection
+  if (CODING_SIGNALS.test(text) && chars > 100) return "complex";
 
   if (chars > 6_000 || context.includes("complex reasoning")) return "complex";
   if (COMPLEX_SIGNALS.test(text) && chars > 240) return "complex";
-  
+
   return "normal";
 }
+
 
