@@ -58,7 +58,7 @@ export function ChatDrawer({
   return (
     <div className="flex h-full flex-col bg-black text-white">
       <div className="p-4 flex items-center justify-between">
-        <h2 className="text-xl font-bold tracking-tight">Chats</h2>
+        <h2 className="text-3xl font-bold tracking-tight">Chats</h2>
         {onClose && (
           <Button variant="ghost" size="icon" onClick={onClose} className="lg:hidden">
             <X className="size-5" />
@@ -70,7 +70,7 @@ export function ChatDrawer({
         <Button 
           onClick={onNew}
           variant="hero" 
-          className="w-full h-12 text-base font-bold flex items-center justify-center gap-2 mb-4"
+          className="w-full h-14 text-lg font-bold flex items-center justify-center gap-2 mb-4"
         >
           <MessageSquarePlus className="size-5" />
           New Chat
@@ -82,7 +82,7 @@ export function ChatDrawer({
             placeholder="Search chats..." 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-10 pl-9 bg-muted/20 border-border/40 text-base"
+            className="h-12 pl-10 bg-muted/20 border-border/40 text-lg"
           />
         </div>
       </div>

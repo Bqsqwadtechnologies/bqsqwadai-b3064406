@@ -422,7 +422,7 @@ function SettingsContent() {
           </div>
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight">Support & Information</h2>
+            <h2 className="text-3xl font-bold tracking-tight text-white">Support & Information</h2>
             <p className="text-lg text-muted-foreground leading-relaxed">
               Access product information, features, and professional support options.
             </p>
