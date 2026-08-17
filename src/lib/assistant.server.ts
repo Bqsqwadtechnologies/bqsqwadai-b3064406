@@ -23,8 +23,10 @@ import {
   noteProviderFailure,
   noteProviderSuccess,
   type ResolvedChatModel,
+  type ProviderCapability,
 } from "@/lib/ai-gateway.server";
 import { classifyRoutingTier, type RoutingTier } from "@/lib/ai-models.server";
+
 
 /** Internal request size class — used for routing, monitoring and analytics. */
 export type AssistantSizeClass = "short" | "normal" | "long" | "complex";
@@ -69,6 +71,8 @@ export async function selectAssistant(input: {
   /** Force a tier when the surface already knows the work is heavy. */
   tier?: RoutingTier;
   history?: string;
+  /** Explicit capability requirements (e.g. ['vision', 'streaming']). */
+  requirements?: ProviderCapability[];
 }): Promise<AssistantSelection> {
   await primeChatModels();
   const text = input.text ?? "";
@@ -79,15 +83,24 @@ export async function selectAssistant(input: {
       ...(input.deep === undefined ? {} : { deep: input.deep }),
       ...(input.hasFile === undefined ? {} : { hasFile: input.hasFile }),
       history: input.history,
+      requirements: input.requirements as any, // Cast to RoutingTier requirements if needed
     });
+
+  // Strict requirement: image-related queries must have vision capability.
+  const reqs: ProviderCapability[] = input.requirements ?? [];
+  if ((input.hasFile || /\b(image|picture|photo)\b/i.test(text)) && !reqs.includes("vision")) {
+    reqs.push("vision");
+  }
+
   return {
-    chain: resolveChatProviders({ tier }),
+    chain: resolveChatProviders({ tier, requirement: reqs[0] }), // Use first requirement for resolution
     tier,
     sizeClass: classifyAssistantSize(text.length, tier),
     expensive: text.length > EXPENSIVE_INPUT_CHARS,
     clamped: text.length > MAX_ASSISTANT_INPUT_CHARS,
   };
 }
+
 
 /** Clamp any single text input to the cost-protection limit. */
 export function clampAssistantInput(text: string, max = MAX_ASSISTANT_INPUT_CHARS): string {
@@ -110,7 +123,9 @@ export type AssistantRunOptions = {
   deep?: boolean;
   hasFile?: boolean;
   temperature?: number;
+  requirements?: ProviderCapability[];
   /** Set false for internal helper calls that should not appear in usage analytics. */
+
   analytics?: boolean;
 };
 
