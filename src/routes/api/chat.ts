@@ -393,7 +393,10 @@ export const Route = createFileRoute("/api/chat")({
         if (isResearch || selection.tier === "complex" || selection.tier === "extreme") {
           MODEL_ID = selection.chain[0]?.modelId ?? MODEL_ID;
           resolved = selection.chain[0] ?? resolved;
+          // Log tier upgrade
+          console.log(`[chat] Routing request to ${selection.tier} tier (${MODEL_ID}) based on orchestration plan.`);
         }
+
         
         try {
           const res = await reserveChatCredits({
