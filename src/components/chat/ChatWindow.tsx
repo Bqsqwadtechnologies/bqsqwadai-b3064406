@@ -1015,9 +1015,10 @@ export function ChatWindow() {
                             );
                           }
                           return (
-                            <div key={idx} className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-1.5 text-xs">
-                              <Paperclip className="size-3" />
-                              <span className="max-w-[120px] truncate">{p.filename || "Attached file"}</span>
+                            <div key={idx} className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-2 text-sm font-semibold">
+                              <Paperclip className="size-4" />
+                              <span className="max-w-[160px] truncate">{p.filename || "Attached file"}</span>
+
                             </div>
                           );
                         })}
