@@ -511,6 +511,10 @@ export function ChatWindow() {
                       messageId={m.id}
                       content={m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim()}
                       onVoice={() => speakText(m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim())}
+                      onText={() => {
+                        toast.info("Opening in workspace...");
+                        navigate({ to: "/studio" });
+                      }}
                     />
                   </Message>
                 ))
