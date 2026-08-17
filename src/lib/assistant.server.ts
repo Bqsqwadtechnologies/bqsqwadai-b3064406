@@ -35,7 +35,7 @@ export type AssistantSizeClass = "short" | "normal" | "long" | "complex";
  * the provider's real token usage a larger prompt always costs proportionally
  * more.
  */
-export const MAX_ASSISTANT_INPUT_CHARS = 48_000;
+export const MAX_ASSISTANT_INPUT_CHARS = 50_000;
 /** Requests above this are unusually expensive and worth warning about. */
 export const EXPENSIVE_INPUT_CHARS = 16_000;
 

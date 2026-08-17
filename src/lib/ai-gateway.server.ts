@@ -1,4 +1,4 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { createOpenAICompatible, createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 
 import {
@@ -163,32 +163,14 @@ function directGeminiModel() {
 function openAiModel(tier: RoutingTier = "normal") {
   const key = getOpenAiApiKey();
   if (!key) return null;
-  const provider = createOpenAICompatible({
-    name: "openai",
-    baseURL: "https://api.openai.com/v1",
+  
+  const provider = createOpenAI({
     apiKey: key,
-    fetch: async (input, init) => {
-      if (init?.body && typeof init.body === "string") {
-        try {
-          const body = JSON.parse(init.body) as Record<string, unknown>;
-          if (typeof body.model === "string" && body.model.startsWith("gpt-5")) {
-            // GPT-5/o1-series standardisation: map the new BQ Sqwad tier names
-            // to the provider's reasoning modes.
-            if (body.model.includes("luna")) body.reasoning_effort = "low";
-            else if (body.model.includes("terra")) body.reasoning_effort = "medium";
-            else if (body.model.includes("sol")) body.reasoning_effort = "high";
-
-            delete body.max_tokens;
-            delete body.temperature;
-            return fetch(input, { ...init, body: JSON.stringify(body) });
-          }
-        } catch {}
-      }
-      return fetch(input, init);
-    },
   });
+  
   const config = aiModelConfigSync();
   const modelId = openAiModelForTier(tier, config);
+  
   return {
     model: provider(modelId),
     modelId,
