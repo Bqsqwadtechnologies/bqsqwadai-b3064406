@@ -288,8 +288,13 @@ export const Route = createFileRoute("/api/chat")({
           if (chatId && typeof chatId === "string") {
             const chatRecord = await readChat(uid, chatId);
             if (!chatRecord) {
-              console.warn(`[security] unauthorized chat access attempt: uid=${uid} chatId=${chatId}`);
-              return new Response("You do not have permission to access this conversation.", { status: 403 });
+              // If it's a new conversation attempt (one user message), allow fallback to a new chat
+              if (uiMessages.length <= 1) {
+                console.info(`[auth] chatId mismatch for new conversation: uid=${uid} chatId=${chatId}. Falling back.`);
+              } else {
+                console.warn(`[security] unauthorized chat access attempt: uid=${uid} chatId=${chatId}`);
+                return new Response("You do not have permission to access this conversation.", { status: 403 });
+              }
             }
           }
         } catch (e) {

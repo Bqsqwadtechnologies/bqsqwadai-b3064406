@@ -144,9 +144,13 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
     // Unknown state → never block; the server is the source of truth.
     if (dailyChat === null) return true;
     if (dailyChat.limit <= 0) return true;
+    
+    // Check if free allowance is spent
     if (dailyChat.used < dailyChat.limit) return true;
-    // Free allowance is spent — paid credits (or a plan grant) keep chat open.
-    if (total === null || total > 0) return true;
+    
+    // Free allowance is spent — check if we have paid credits
+    // Use the most recent total; if null (loading), allow the server call to handle it
+    if (total === null || total > 0.001) return true;
     setReason("You've reached your free AI usage limit for today.");
     setOpen(true);
     return false;

@@ -196,10 +196,17 @@ export function ChatWindow() {
   // Account Isolation: Clear state and messages if the UID changes
   useEffect(() => {
     if (profile?.uid) {
-      startNewChat();
+      // Clear any previous user's chat ID and messages to prevent isolation errors
+      const freshId = newChatId();
+      setChatId(freshId);
+      activeChatIdRef.current = freshId;
+      setInitialMessages([]);
+      setMessages([]);
+      savedRef.current = "";
+      
       void refreshChats();
     }
-  }, [profile?.uid]);
+  }, [profile?.uid, setMessages]);
 
   useEffect(() => {
     setAiAge(
