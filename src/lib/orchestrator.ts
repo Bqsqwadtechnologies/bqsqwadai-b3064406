@@ -110,6 +110,7 @@ export function orchestrate(
     return { ...base, kind: "research", question: text };
   }
 
+
   // A call is only ever placed from a clear, complete request. Anything
   // borderline asks the user first instead of hijacking the conversation.
   const call = classifyCallRequest(text, { recentText: options.recentText });
