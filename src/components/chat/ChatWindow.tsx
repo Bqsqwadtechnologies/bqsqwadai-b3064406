@@ -183,6 +183,7 @@ export function ChatWindow() {
   const [renameValue, setRenameValue] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
@@ -641,7 +642,9 @@ export function ChatWindow() {
           <p className="truncate text-xs text-muted-foreground">
             {aiAge ? `Today I am ${aiAge}.` : "The AI that grows with you."}
           </p>
+          </div>
         </div>
+      </main>
         
         <div className="flex items-center gap-1.5 sm:gap-2">
           <Button
