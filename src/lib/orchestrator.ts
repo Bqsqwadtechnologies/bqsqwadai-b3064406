@@ -126,7 +126,6 @@ export function orchestrate(
     return { ...base, kind: "route", route };
   }
 
-
   // Explicit route for Subject Intelligence / Learning search
   if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
     return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
@@ -144,7 +143,6 @@ export function orchestrate(
     return { ...base, kind: "research", question: text };
   }
 
-
-
   return { ...base, kind: "model" };
 }
+
