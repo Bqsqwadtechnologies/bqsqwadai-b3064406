@@ -183,7 +183,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     async (text: string) => {
       if (!text.trim()) return;
 
-      const orch = orchestrate(text, "companion" as any);
+      const orch = orchestrate(text, "companion");
       setTranscript((prev) => [...prev, { role: "user", text }]);
       setStatus("thinking");
 
