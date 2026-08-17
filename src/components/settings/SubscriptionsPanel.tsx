@@ -91,7 +91,7 @@ export function SubscriptionsPanel() {
         </div>
       ) : null}
 
-      <p className="text-sm text-muted-foreground leading-relaxed">
+      <p className="text-lg text-muted-foreground leading-relaxed">
         Free trials are completely free — nothing is charged while a trial is running. A payment
         method is kept on file only so your plan can renew when the trial ends. Switch auto-renewal
         off or cancel before the trial end date and you will never be charged.
@@ -161,7 +161,7 @@ export function SubscriptionsPanel() {
                   <Badge variant="destructive">Payment failed — update your card</Badge>
                 ) : null}
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">
+              <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
                 {sub.amount > 0 ? money(sub.amount, sub.currency) : "—"} · {sub.cycle} ·{" "}
                 {sub.autoRenew ? "renews" : "ends"} {day(sub.renewsAt)}
               </p>
