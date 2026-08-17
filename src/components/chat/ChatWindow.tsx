@@ -31,6 +31,7 @@ import {
   Video,
   VideoOff,
   Wifi,
+  AlertTriangle,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -220,15 +221,27 @@ export function ChatWindow() {
     id: chatId,
     messages: initialMessages,
     transport,
+    experimental_throttle: 50, // Smoother UI updates for streaming
     onError: (error) => {
       const message = error.message || "";
       if (/\b(credit|credits|usage limit|allowance)\b/i.test(message)) {
         openUpgrade(message);
         return;
       }
+      // Detect potentially empty/invalid response errors
+      if (message.includes(" context lost") || !message) {
+         toast.error("Conversation context lost. Please try regenerating.");
+         return;
+      }
       toast.error(message || "BQ Sqwad AI could not complete that request.");
     },
-    onFinish: () => {
+    onFinish: (result) => {
+      // result has message property in recent SDK versions
+      const message = (result as any).message;
+      const content = message?.parts?.map((p: any) => p.type === "text" ? (p as any).text : "").join("").trim();
+      if (!content && status !== 'streaming') {
+        console.warn("[chat] Received empty response onFinish");
+      }
       void refreshCredits();
       void refreshChats();
     },
@@ -486,7 +499,7 @@ export function ChatWindow() {
 
         <div className="relative flex flex-1 flex-col overflow-hidden">
           <Conversation className="flex-1">
-            <ConversationContent className="mx-auto w-full max-w-none px-4 py-6 md:px-6">
+            <ConversationContent className="mx-auto w-full max-w-4xl px-4 py-4 md:px-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
                   <ModuleTiles />
@@ -499,25 +512,49 @@ export function ChatWindow() {
                   </div>
                 </ConversationEmptyState>
               ) : (
-                messages.map((m, i) => (
-                  <Message key={m.id} from={m.role}>
-                    <MessageContent attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}>
-                      {m.parts?.filter(p => p.type === "text").map((p, j) => (
-                        <MessageResponse key={j} isAnimating={status === "streaming" && i === messages.length - 1}>{(p as any).text}</MessageResponse>
-                      ))}
-                    </MessageContent>
-                    <MessageToolbar 
-                      chatId={chatId}
-                      messageId={m.id}
-                      content={m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim()}
-                      onVoice={() => speakText(m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim())}
-                      onText={() => {
-                        toast.info("Opening in workspace...");
-                        navigate({ to: "/studio" });
-                      }}
-                    />
-                  </Message>
-                ))
+                messages.map((m, i) => {
+                  const content = m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim();
+                  const isLast = i === messages.length - 1;
+                  const isEmptyAssistant = m.role === "assistant" && !content && !isBusy && !m.parts.some(p => p.type === 'tool-call');
+
+                  return (
+                    <Message key={m.id} from={m.role}>
+                      <MessageContent attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}>
+                        {m.parts?.filter(p => p.type === "text").map((p, j) => (
+                          <MessageResponse key={j} isAnimating={status === "streaming" && isLast}>{(p as any).text}</MessageResponse>
+                        ))}
+                        {isEmptyAssistant && (
+                          <div className="flex flex-col gap-3 py-2">
+                            <p className="text-muted-foreground italic flex items-center gap-2">
+                              <AlertTriangle className="size-4 text-destructive" />
+                              Unable to generate response.
+                            </p>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => reload()} 
+                              className="w-fit gap-2 border-neon/30 hover:bg-neon/10"
+                            >
+                              <RefreshCcw className="size-4" /> Regenerate
+                            </Button>
+                          </div>
+                        )}
+                      </MessageContent>
+                      {!isEmptyAssistant && (
+                        <MessageToolbar 
+                          chatId={chatId}
+                          messageId={m.id}
+                          content={content}
+                          onVoice={() => speakText(content)}
+                          onText={() => {
+                            toast.info("Opening in workspace...");
+                            navigate({ to: "/studio" });
+                          }}
+                        />
+                      )}
+                    </Message>
+                  );
+                })
               )}
             </ConversationContent>
             <ConversationScrollButton />

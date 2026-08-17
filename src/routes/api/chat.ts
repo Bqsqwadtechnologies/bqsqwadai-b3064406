@@ -344,8 +344,7 @@ export const Route = createFileRoute("/api/chat")({
           try {
             const serverMessages = JSON.parse(chatRecord.messagesJson) as UIMessage[];
             
-            // Deduplication Logic: Ensure we don't duplicate the latest user turn
-            // If the client's last message is already in server history (matched by ID or content/role), don't append.
+            // Client vs Server sync: Construct history from authoritative server records + current client turn
             const clientLast = routingProbe;
             const serverLast = [...serverMessages].reverse().find(m => m.role === 'user');
             
@@ -357,7 +356,9 @@ export const Route = createFileRoute("/api/chat")({
             if (clientLast && !isDuplicate) {
                history = [...serverMessages, clientLast];
             } else {
-               history = serverMessages;
+               // If client turn is a duplicate, we use the server's version of history
+               // This prevents state-loss when a user refreshes or retries
+               history = serverMessages.length > 0 ? serverMessages : history;
             }
           } catch (e) {
             console.error("[chat-history-sync] failed to parse server history", e);
@@ -790,7 +791,13 @@ export const Route = createFileRoute("/api/chat")({
         let result: any;
         
         // Authoritative context construction
-        const modelMessages = await convertToModelMessages(history);
+        const modelMessages = await convertToModelMessages(trimHistory(history));
+        
+        // Critical context validation: ensure history isn't just one orphan message if turns exist
+        if (history.length > 1 && modelMessages.length <= 1) {
+           console.warn(`[chat-history] significant context loss during conversion: original=${history.length} model=${modelMessages.length}`);
+        }
+
         mark("promptReady");
         const startAttempt = (candidate: (typeof providerChain)[number]) => {
           resolved = candidate;
