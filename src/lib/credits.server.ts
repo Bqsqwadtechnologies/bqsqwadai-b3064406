@@ -1486,9 +1486,6 @@ export async function releaseChatReservation(reservationId: string): Promise<Cre
 
 /**
  * Settle a reserved chat credit after the model responds.
- * Free daily requests were already consumed at reservation time, so this just
- * finalises the reservation. Paid reservations are adjusted for the difference
- * between estimated and actual cost.
  */
 export async function settleChatReservation(
   reservationId: string,
@@ -1513,29 +1510,31 @@ export async function settleChatReservation(
   }
 
   // Real usage wins: when the provider reported tokens, the charge is computed
-  // from them using the admin-configured metering rates. The estimate is only a
-  // fallback for providers that report nothing.
+  // from them using the admin-configured metering rates.
   const { creditsForUsage, getAiModelConfig, providerCostUsd } = await import(
     "@/lib/ai-models.server"
   );
   const config = await getAiModelConfig();
   const hasUsage = (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0;
   const modelId = usage.model ?? reservation.modelId;
-  let finalCost = Math.max(0, roundCredits(actualCost));
-  if (reservation.admin || reservation.freeEligible) {
-    finalCost = 0;
-  } else if (hasUsage) {
-    finalCost = roundCredits(
-      creditsForUsage(
-        {
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          cachedInputTokens: usage.cachedInputTokens,
-        },
-        config.metering,
-        modelId,
-      ),
-    );
+  
+  let finalCost = 0;
+  if (!reservation.admin && !reservation.freeEligible) {
+    if (hasUsage) {
+      finalCost = roundCredits(
+        creditsForUsage(
+          {
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            cachedInputTokens: usage.cachedInputTokens,
+          },
+          config.metering,
+          modelId,
+        ),
+      );
+    } else {
+      finalCost = Math.max(0, roundCredits(actualCost));
+    }
   }
   const balanceBefore = await getBalance(reservation.uid);
   let balance: CreditBalance = balanceBefore;
