@@ -13,7 +13,9 @@ import {
   AlertOctagon,
   Power,
   RefreshCcw,
-  Loader2
+  Loader2,
+  QrCode,
+  CheckCircle2
 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
@@ -179,6 +181,55 @@ export function AdminSecurity() {
             >
               {status?.maintenance ? "Disable Maintenance" : "Enable Maintenance Mode"}
             </Button>
+          </div>
+        </div>
+      </Section>
+
+      <Section>
+        <div className="panel p-6 space-y-6">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold flex items-center gap-2">
+              <Key className="size-5 text-neon" />
+              Two-Factor Authentication (MFA)
+            </h3>
+            <Badge variant={status?.mfaEnabled ? "default" : "outline"}>
+              {status?.mfaEnabled ? "ENROLLED" : "NOT ENROLLED"}
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Authenticator-based MFA adds a critical layer of security to your administrator account. 
+                We recommend using a hardware key or a trusted authenticator app like Google Authenticator.
+              </p>
+              
+              {!status?.mfaEnabled ? (
+                <Button variant="hero" className="w-full gap-2" onClick={() => toast.info("Passkey enrollment is the preferred MFA method.")}>
+                  <QrCode className="size-4" />
+                  Enroll Authenticator
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2 text-emerald-400 text-sm font-medium p-3 rounded bg-emerald-500/5 border border-emerald-500/10">
+                  <CheckCircle2 className="size-4" />
+                  Your account is protected by hardware/biometric MFA.
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-lg bg-white/5 p-4 border border-white/10 space-y-3">
+              <h4 className="text-xs font-black uppercase tracking-widest text-muted-foreground">MFA Status</h4>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Enrollment Date</span>
+                  <span className="font-mono">{status?.mfaEnrolledAt ? new Date(status.mfaEnrolledAt).toLocaleDateString() : "N/A"}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Method</span>
+                  <span>WebAuthn / Passkey</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </Section>
