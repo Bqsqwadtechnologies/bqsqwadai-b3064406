@@ -186,20 +186,24 @@ function directGeminiModel() {
 function openAiModel(tier: RoutingTier = "normal") {
   const key = getOpenAiApiKey();
   if (!key) return null;
-  
+
   const provider = createOpenAI({
     apiKey: key,
   });
-  
+
   const config = aiModelConfigSync();
   const modelId = openAiModelForTier(tier, config);
-  
+
   return {
-    model: provider(modelId),
+    model: provider(modelId, {
+      // Hardened OpenAI configuration
+      structuredOutputs: true,
+    }),
     modelId,
     provider: "openai" as const,
   };
 }
+
 
 export type ResolvedChatModel =
   | NonNullable<ReturnType<typeof gatewayModel>>

@@ -42,6 +42,7 @@ export async function planOrchestration(input: {
   const steps: OrchestrationPlan["steps"] = [];
   let tier: RoutingTier = "normal";
 
+
   // 1. Freshness check: Does it need web search?
   const needsSearch = 
     input.deep || 
