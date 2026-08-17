@@ -520,8 +520,13 @@ export function ChatWindow() {
       savedRef.current = JSON.stringify(loaded);
       setInitialMessages(Array.isArray(loaded) ? loaded : []);
       setChatId(id);
-    } catch {
-      toast.error("Could not open that conversation.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (msg.includes("permission") || msg.includes("403")) {
+        toast.error("You don't have permission to view this chat.");
+      } else {
+        toast.error("Could not open that conversation.");
+      }
     }
   };
 
