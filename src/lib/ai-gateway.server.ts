@@ -121,7 +121,10 @@ export type GatewayModelId =
   | "openai/gpt-5.6-sol"
   | "google/gemini-3.6-flash"
   | "google/gemini-exp-1206"
-  | "anthropic/claude-3-5-sonnet";
+  | "anthropic/claude-3-5-sonnet"
+  | "openai/dall-e-3"
+  | "openai/o1-mini"
+  | "openai/o1-preview";
 
 const GATEWAY_POOL: GatewayModelId[] = [
   "openai/gpt-5.6-luna",
@@ -130,6 +133,7 @@ const GATEWAY_POOL: GatewayModelId[] = [
   "google/gemini-3.6-flash",
   "google/gemini-exp-1206",
   "anthropic/claude-3-5-sonnet",
+  "openai/dall-e-3",
 ];
 
 function gatewayModel() {
@@ -168,7 +172,12 @@ function openAiModel(tier: RoutingTier = "normal") {
         try {
           const body = JSON.parse(init.body) as Record<string, unknown>;
           if (typeof body.model === "string" && body.model.startsWith("gpt-5")) {
-            body.reasoning_effort = "none";
+            // GPT-5/o1-series standardisation: map the new BQ Sqwad tier names
+            // to the provider's reasoning modes.
+            if (body.model.includes("luna")) body.reasoning_effort = "low";
+            else if (body.model.includes("terra")) body.reasoning_effort = "medium";
+            else if (body.model.includes("sol")) body.reasoning_effort = "high";
+
             delete body.max_tokens;
             delete body.temperature;
             return fetch(input, { ...init, body: JSON.stringify(body) });

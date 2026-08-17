@@ -39,9 +39,9 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     id: "bq-video-standard",
     displayName: "BQ Video Standard",
     provider: "kyma",
-    providerModel: "kling-2.5-pro",
+    providerModel: "avatar-video-v3",
     active: true,
-    creditPerSecond: 8,
+    creditPerSecond: 7,
     costType: "per_second",
     durations: [5, 10, 15, 20],
     providerDurations: [5, 10],
@@ -50,12 +50,11 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     imageToVideo: true,
     entitlement: null,
   },
-  // Future models — inactive until an administrator explicitly activates them.
   {
     id: "bq-video-1080p",
     displayName: "BQ Video 1080P",
     provider: "kyma",
-    providerModel: "kling-3-pro",
+    providerModel: "avatar-video-v3-1080p",
     active: true,
     creditPerSecond: 10,
     costType: "per_second",
@@ -70,7 +69,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     id: "bq-video-2k",
     displayName: "BQ Video 2K",
     provider: "kyma",
-    providerModel: "kling-3-pro-audio",
+    providerModel: "avatar-video-v3-2k",
     active: true,
     creditPerSecond: 13,
     costType: "per_second",
@@ -85,7 +84,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     id: "bq-video-4k",
     displayName: "BQ Video 4K",
     provider: "kyma",
-    providerModel: "veo-3-fast",
+    providerModel: "avatar-video-v3-4k",
     active: true,
     creditPerSecond: 16,
     costType: "per_second",
@@ -196,7 +195,7 @@ export const MAX_VIDEO_SECONDS = 60;
  * not from an admin override, not from a provider error message.
  */
 const PROVIDER_WORDS =
-  /\b(kling|cling|clip\s*\d(\.\d)?(\s*pro)?|kwai|kuaishou|heygen|hey\s?gen|veo|seedance|hailuo|minimax|kyma|runway|pika|luma|sora|google|openai|gemini)\b[^,·|]*/gi;
+  /\b(avatar|v3|kling|cling|clip\s*\d(\.\d)?(\s*pro)?|kwai|kuaishou|heygen|hey\s?gen|veo|seedance|hailuo|minimax|kyma|runway|pika|luma|sora|google|openai|gemini)\b[^,·|]*/gi;
 
 export function scrubProviderNames(value: string, fallback = "BQ Video"): string {
   const cleaned = value

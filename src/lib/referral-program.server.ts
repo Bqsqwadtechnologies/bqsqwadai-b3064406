@@ -185,7 +185,10 @@ export async function ensureReferralProfile(user: {
   picture?: string | null;
 }): Promise<ReferralProfile> {
   const existing = await adminGetDoc(`referralProfiles/${user.uid}`).catch(() => null);
-  if (existing?.code) return rollPeriods(mapProfile({ ...existing, uid: user.uid }));
+  if (existing?.code) {
+    const profile = mapProfile({ ...existing, uid: user.uid });
+    return rollPeriods(profile);
+  }
 
   const account = await adminGetDoc(`users/${user.uid}`).catch(() => null);
   let code = "";
@@ -282,6 +285,9 @@ export async function awardPoints(input: {
   const key = input.key.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 180);
   const existing = await adminGetDoc(`referralEvents/${key}`).catch(() => null);
   if (existing) return false;
+  // Verify user still exists before awarding points
+  const userCheck = await adminGetDoc(`users/${input.uid}`).catch(() => null);
+  if (!userCheck) return false;
 
   const profile = await getReferralProfile(input.uid);
   if (!profile || profile.blocked) return false;

@@ -99,7 +99,7 @@ export function AdminCredits() {
       return;
     }
     if (grantReason.trim().length < 4) {
-      toast.error("Every credit adjustment needs a reason.");
+      toast.error("Every credit adjustment needs a mandatory business reason.");
       return;
     }
     try {
@@ -181,7 +181,7 @@ export function AdminCredits() {
               <Input
                 value={grantReason}
                 onChange={(e) => setGrantReason(e.target.value)}
-                placeholder="Reason (required)"
+                placeholder="Business reason (mandatory)"
                 aria-label="Reason for the adjustment"
                 className="max-w-[260px]"
               />

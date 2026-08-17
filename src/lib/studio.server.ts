@@ -328,35 +328,26 @@ export async function generateImageBytes(
   quality: ImageQuality,
   attachments: StudioAttachment[] = [],
 ): Promise<Uint8Array> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("AI image generation is not configured.");
+  const { getOpenAiApiKey } = await import("@/lib/ai-gateway.server");
   const refs = imageAttachments(attachments).slice(0, 3);
   const instruction = `${prompt}\n\nRender this as a ${IMAGE_QUALITY[quality].hint}.${
     refs.length > 0
       ? "\n\nUse the attached image(s) as the base: apply the requested edit and keep the subject recognisable."
       : ""
   }`;
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+  const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    headers: {
+      authorization: `Bearer ${getOpenAiApiKey()}`,
+      "content-type": "application/json",
+    },
     body: JSON.stringify({
-      model: "google/gemini-3-pro-image",
-      messages: [
-        {
-          role: "user",
-          content:
-            refs.length > 0
-              ? [
-                  { type: "text", text: instruction },
-                  ...refs.map((file) => ({
-                    type: "image_url",
-                    image_url: { url: file.dataUrl },
-                  })),
-                ]
-              : instruction,
-        },
-      ],
-      modalities: ["image", "text"],
+      model: "dall-e-3",
+      prompt: instruction,
+      n: 1,
+      size: quality === "standard" ? "1024x1024" : "1792x1024",
+      quality: quality === "standard" ? "standard" : "hd",
+      response_format: "b64_json",
     }),
   });
   if (!res.ok) {

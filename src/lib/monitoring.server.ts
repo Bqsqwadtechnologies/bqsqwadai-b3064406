@@ -37,7 +37,8 @@ export type SecurityEventKind =
   | "admin.denied"
   | "payments.suspicious"
   | "credits.suspicious"
-  | "api.abuse";
+  | "api.abuse"
+  | "security.invalid_webhook";
 
 export type Incident = {
   id: string;
@@ -215,6 +216,7 @@ const SECURITY_RECOMMENDATION: Record<SecurityEventKind, string> = {
   "payments.suspicious": "Hold the order and verify the payment with the provider before crediting.",
   "credits.suspicious": "Inspect the immutable credit ledger for this account before adjusting.",
   "api.abuse": "Tighten the rate limit for this identity if the pattern repeats.",
+  "security.invalid_webhook": "Check the calling system and rotation of the webhook secret.",
 };
 
 export async function recordSecurityEvent(input: {

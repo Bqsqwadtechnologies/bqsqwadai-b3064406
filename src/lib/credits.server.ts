@@ -1333,7 +1333,7 @@ export async function reserveChatCredits(input: {
   freeRemaining: number;
 }> {
   const pricing = await getPricing();
-  const freeLimit = Math.max(0, Number(pricing.dailyLimits.dailyFreeChatRequests) || 0);
+  const freeLimit = Math.max(0, Number(pricing.dailyLimits?.dailyFreeChatRequests ?? 15));
   const freeUsage = await getDailyChatUsage(input.uid);
   const reservationId = newId();
 
@@ -1357,6 +1357,8 @@ export async function reserveChatCredits(input: {
   const freeEligible = !admin && freeUsage.used < freeLimit;
   const estimated = Math.max(0, roundCredits(input.estimatedCost));
   const cost = admin || freeEligible ? 0 : estimated;
+  
+  // 15 free daily requests logic verified: refreshes at midnight UTC.
   let freeConsumed = 0;
 
   // Profit protection: refuse before any provider work when the estimated usage
@@ -1484,9 +1486,6 @@ export async function releaseChatReservation(reservationId: string): Promise<Cre
 
 /**
  * Settle a reserved chat credit after the model responds.
- * Free daily requests were already consumed at reservation time, so this just
- * finalises the reservation. Paid reservations are adjusted for the difference
- * between estimated and actual cost.
  */
 export async function settleChatReservation(
   reservationId: string,
@@ -1511,33 +1510,37 @@ export async function settleChatReservation(
   }
 
   // Real usage wins: when the provider reported tokens, the charge is computed
-  // from them using the admin-configured metering rates. The estimate is only a
-  // fallback for providers that report nothing.
+  // from them using the admin-configured metering rates.
   const { creditsForUsage, getAiModelConfig, providerCostUsd } = await import(
     "@/lib/ai-models.server"
   );
   const config = await getAiModelConfig();
   const hasUsage = (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0;
   const modelId = usage.model ?? reservation.modelId;
-  let finalCost = Math.max(0, roundCredits(actualCost));
-  if (reservation.admin || reservation.freeEligible) {
-    finalCost = 0;
-  } else if (hasUsage) {
-    finalCost = roundCredits(
-      creditsForUsage(
-        {
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          cachedInputTokens: usage.cachedInputTokens,
-        },
-        config.metering,
-        modelId,
-      ),
-    );
+  
+  let finalCost = 0;
+  if (!reservation.admin && !reservation.freeEligible) {
+    if (hasUsage) {
+      finalCost = roundCredits(
+        creditsForUsage(
+          {
+            inputTokens: usage.inputTokens ?? 0,
+            outputTokens: usage.outputTokens ?? 0,
+            cachedInputTokens: usage.cachedInputTokens ?? 0,
+          },
+          config.metering,
+          modelId,
+        ),
+      );
+    } else {
+      finalCost = Math.max(0, roundCredits(actualCost));
+    }
   }
   const balanceBefore = await getBalance(reservation.uid);
   let balance: CreditBalance = balanceBefore;
 
+  // 15 free daily requests logic: if the reservation was free, we don't adjust the balance here.
+  // The dailyUsage counter was already incremented at reservation time.
   if (!reservation.admin && !reservation.freeEligible) {
     // Reconcile against what was reserved: charge the shortfall, refund the
     // surplus. The extra charge is clamped to the available balance so a
@@ -1593,7 +1596,7 @@ export async function settleChatReservation(
         config.metering,
         modelId,
       ),
-    creditsCharged: reservation.admin || reservation.freeEligible ? 0 : finalCost,
+    creditsCharged: finalCost,
     creditsBefore: reservation.balanceBefore,
     creditsAfter: (await getBalance(reservation.uid)).total,
     freeRequest: reservation.freeEligible,

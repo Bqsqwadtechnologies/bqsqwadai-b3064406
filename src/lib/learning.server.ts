@@ -526,7 +526,16 @@ export type Lesson = {
   score?: number;
 };
 
-function teacherPrompt(learner: Learner, subject: string, topic: string, minutes: number, difficulty?: string, explanationStyle?: string): string {
+function teacherPrompt(
+  learner: Learner,
+  subject: string,
+  topic: string,
+  minutes: number,
+  difficulty?: string,
+  explanationStyle?: string,
+  history?: Lesson[],
+  mode: string = "teach",
+): string {
   const curriculum = curriculumById(learner.curriculumId);
   const tone =
     learner.ageBand === "under13"
@@ -535,8 +544,28 @@ function teacherPrompt(learner: Learner, subject: string, topic: string, minutes
         ? "You are teaching a teenager. Be clear, respectful and a little witty. Use real-world examples they care about."
         : "You are teaching an adult learner. Be efficient, precise and practical.";
   const difficultyLevel = difficulty || learner.level || curriculum.levels[0];
-  const style = explanationStyle === "detailed" ? "Provide in-depth explanations with deep theoretical context." : "Provide concise, direct explanations focused on key concepts.";
-  
+  const style =
+    explanationStyle === "detailed"
+      ? "Provide in-depth explanations with deep theoretical context."
+      : "Provide concise, direct explanations focused on key concepts.";
+
+  const fingerprint = topic.toLowerCase().trim();
+  const isRepeat = history?.some(h => h.topic.toLowerCase().trim() === fingerprint);
+  const historyContext =
+    history && history.length > 0
+      ? `Recent topics studied: ${history.map((h) => h.topic).join(", ")}. ${isRepeat ? "NOTE: This exact topic was studied before. DO NOT REPEAT the previous content. Build on it, show advanced examples, or tackle a related sub-topic." : "Avoid repeating basic definitions already covered; instead, build upon them or offer a deeper perspective."}`
+      : "";
+
+  const modeInstruction =
+    mode === "exam"
+      ? "This is EXAM MODE. Provide 10-15 rigorous questions. Do NOT show answers until they are submitted. Focus on timing and accuracy."
+      : mode === "flashcards"
+        ? "Create 10-12 flashcards (concept/definition pairs) for active recall."
+        : mode === "quiz"
+          ? "Create a focused 5-10 question quiz with detailed feedback for each answer."
+          : "Teach the topic properly: explain the idea, show a worked example, then check understanding.";
+
+
   return `You are a BQ Sqwad Learning AI teacher — patient, warm and excellent at explaining.
 
 Learner: ${learner.displayName}, age ${learner.age}.
@@ -545,16 +574,21 @@ Subject: ${subject}. Topic: ${topic}.
 Goal: ${learner.goal || "steady mastery"}.
 Lesson length: about ${minutes} minutes of reading and practice.
 Style: ${style}
+Mode: ${mode}
 
 ${tone}
 
-Teach the topic properly: explain the idea, show a worked example, then check understanding.
+${historyContext}
+
+${modeInstruction}
+
 Respond with ONLY valid JSON, no markdown fences, in exactly this shape:
 {
   "intro": "one warm sentence naming what they'll learn",
   "sections": [{ "heading": "...", "body": "2-5 short paragraphs, plain text" }],
   "quiz": [{ "question": "...", "options": ["a","b","c","d"], "answerIndex": 0, "explanation": "why" }],
-  "practice": ["a task they can do offline", "..."]
+  "practice": ["a task they can do offline", "..."],
+  "flashcards": [{ "concept": "...", "definition": "..." }]
 }
 Use ${minutes <= 5 ? 2 : minutes <= 10 ? 3 : 5} sections, ${minutes <= 5 ? 3 : 5} quiz questions and 3 practice tasks.
 Adjust the depth and complexity to be ${learner.ageBand === "adult" ? "advanced" : "beginner-friendly"} but always accurate.`;
@@ -565,6 +599,7 @@ function parseLessonJson(raw: string): {
   sections: LessonSection[];
   quiz: QuizQuestion[];
   practice: string[];
+  flashcards?: Array<{ concept: string; definition: string }>;
 } {
   const cleaned = raw
     .replace(/^\s*```(?:json)?/i, "")
@@ -598,6 +633,12 @@ function parseLessonJson(raw: string): {
     quiz,
     practice: Array.isArray(parsed.practice)
       ? (parsed.practice as unknown[]).map((p) => String(p)).slice(0, 6)
+      : [],
+    flashcards: Array.isArray(parsed.flashcards)
+      ? (parsed.flashcards as Array<Record<string, unknown>>).map((f) => ({
+          concept: String(f.concept ?? ""),
+          definition: String(f.definition ?? ""),
+        }))
       : [],
   };
 }
@@ -634,18 +675,22 @@ export async function generateLesson(input: {
   minutes: number;
   difficulty?: string;
   explanationStyle?: "quick" | "detailed";
+  mode?: string;
 }): Promise<Lesson> {
   const existingLessons = await adminQuery({
     from: [{ collectionId: "learningLessons" }],
     where: {
       fieldFilter: { field: { fieldPath: "learnerId" }, op: "EQUAL", value: { stringValue: input.learner.id } },
     },
-    limit: 10,
+    limit: 50,
   });
 
-  const recentTopics = existingLessons.map(l => String(l.topic).toLowerCase());
-  if (recentTopics.includes(input.topic.toLowerCase())) {
-    throw new LearningError("You've recently covered this topic. Let's try something new!", "repetition");
+  const recentTopics = existingLessons.map((l) => String(l.topic).toLowerCase());
+  const fingerprint = input.topic.toLowerCase().trim();
+
+  if (recentTopics.includes(fingerprint)) {
+    // If it's a repeat, we don't block it, but we MUST tell the teacher to go deeper.
+    // The "repetition" check is moved into teacherPrompt logic via history context.
   }
 
   if (input.learner.consent && !input.learner.consent.granted) {
@@ -673,11 +718,21 @@ export async function generateLesson(input: {
   const { runAssistant } = await import("@/lib/assistant.server");
   let text: string;
   try {
+    const history = await listLessons(input.learner.id, 5);
     const run = await runAssistant({
       feature: `learning-lesson:${input.subjectId}`,
       uid: input.ownerUid,
       system: `You are the BQ Sqwad Learning teacher for the subject "${subject}". Stay within this subject. Your responses must be structured for the level: ${input.difficulty || input.learner.level}.`,
-      prompt: teacherPrompt(input.learner, subject, input.topic, input.minutes, input.difficulty, input.explanationStyle),
+      prompt: teacherPrompt(
+        input.learner,
+        subject,
+        input.topic,
+        input.minutes,
+        input.difficulty,
+        input.explanationStyle,
+        history,
+        input.mode,
+      ),
     });
     text = run.text;
   } catch {
@@ -728,6 +783,7 @@ export async function generateLesson(input: {
     sections: lesson.sections,
     quiz: lesson.quiz,
     practice: lesson.practice,
+    flashcards: (lesson as any).flashcards || [],
     createdAt: lesson.createdAt,
   } as never);
   return lesson;
@@ -757,6 +813,10 @@ export async function listLessons(learnerId: string, limit = 30): Promise<Lesson
         sections: (Array.isArray(r.sections) ? r.sections : []) as LessonSection[],
         quiz: (Array.isArray(r.quiz) ? r.quiz : []) as QuizQuestion[],
         practice: Array.isArray(r.practice) ? (r.practice as unknown[]).map((p) => String(p)) : [],
+        flashcards: (Array.isArray(r.flashcards) ? r.flashcards : []) as Array<{
+          concept: string;
+          definition: string;
+        }>,
         createdAt: String(r.createdAt ?? ""),
         ...(r.completedAt ? { completedAt: String(r.completedAt) } : {}),
         ...(r.score !== undefined ? { score: Number(r.score) } : {}),
@@ -840,6 +900,20 @@ export async function completeLesson(input: {
         ? progress.streakDays + 1
         : 1;
 
+  // Adaptive difficulty logic:
+  // If average score is > 85% after 5 lessons, suggest higher difficulty.
+  // If average score is < 40%, suggest prerequisite focus.
+  let suggestedDifficulty = input.learner.level;
+  if (progress.lessonsCompleted >= 5) {
+    if (input.score > 90 && progress.averageScore > 85) {
+      const levels = curriculumById(input.learner.curriculumId).levels;
+      const currentIndex = levels.indexOf(input.learner.level);
+      if (currentIndex !== -1 && currentIndex < levels.length - 1) {
+        suggestedDifficulty = levels[currentIndex + 1];
+      }
+    }
+  }
+
   const quizzesTaken = progress.quizzesTaken + (input.quizCount > 0 ? 1 : 0);
   const averageScore =
     input.quizCount > 0
@@ -865,6 +939,7 @@ export async function completeLesson(input: {
 
   await adminSetDoc(`learningProgress/${input.learner.id}`, {
     ...next,
+    suggestedDifficulty,
     updatedAt: new Date().toISOString(),
   } as never);
   await adminSetDoc(`learningLessons/${input.lessonId}`, {

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
+import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage, generateText, type LanguageModel } from "ai";
 import { z } from "zod";
 import {
   BQ_SYSTEM_PROMPT,
@@ -334,6 +334,12 @@ export const Route = createFileRoute("/api/chat")({
         const isResearch = routingTier === "research";
         const isVision = selection.tier === "extreme" && (routingProbe?.parts.some((p) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0));
         
+        // Deep Research/Terra/Sol logic
+        if (isResearch || selection.tier === "complex" || selection.tier === "extreme") {
+          MODEL_ID = selection.chain[0]?.modelId ?? MODEL_ID;
+          resolved = selection.chain[0] ?? resolved;
+        }
+        
         try {
           const res = await reserveChatCredits({
             uid,
@@ -399,6 +405,9 @@ export const Route = createFileRoute("/api/chat")({
             "markdown links. Never mention toggles, modes or settings; if search returns nothing useful,",
             "answer from your own knowledge and say the information may not be current.",
           ].join(" "),
+        );
+        context.push(
+          "You have a rememberFact tool. If the user shares personal details, preferences, or goals they want you to remember, call rememberFact. If they ask you to forget something, call deleteMemory."
         );
         context.push(
           [
