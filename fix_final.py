@@ -4,15 +4,16 @@ path = 'src/components/chat/ChatWindow.tsx'
 with open(path, 'r', encoding='utf-8') as f:
     lines = f.readlines()
 
-# Remove any trailing empty lines or lines with just whitespace/closing braces that might be extra
-while lines and (lines[-1].strip() in ['', '}', ');', '</div>'] or not lines[-1].strip()):
-    lines.pop()
+# Find where ChatWindow ends (the last ); before the next function or end of file)
+# The file structure should be:
+# imports
+# types
+# helper functions (SearchSources, etc)
+# ChatWindow component
+# export default ChatWindow (optional, usually not needed if it's export function ChatWindow)
 
-# Now re-add exactly what's needed to close ChatWindow
-lines.append('      </div>\n')
-lines.append('    </div>\n')
-lines.append('  );\n')
-lines.append('}\n')
+# Let's see what's after line 1245
+if len(lines) > 1245:
+    print(f"Content after line 1245: {lines[1245:]}")
 
-with open(path, 'w', encoding='utf-8') as f:
-    f.writelines(lines)
+# It's possible I have multiple copies of the file concatenated?
