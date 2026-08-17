@@ -343,8 +343,8 @@ function SettingsContent() {
             <LatencyPanel />
           </div>
 
-          <div className="panel space-y-5 p-6">
-            <h2 className="text-sm font-semibold">Memory &amp; chat history</h2>
+          <div className="panel space-y-6 p-8">
+            <h2 className="text-2xl font-bold tracking-tight">Memory &amp; chat history</h2>
             <Row
               label="Let BQ Sqwad AI remember me"
               hint="Stores facts you approve so answers feel personal."
@@ -354,13 +354,17 @@ function SettingsContent() {
                 void save({ memoryEnabled: v });
               }}
             />
+
             <div className="flex flex-wrap gap-2">
-              <Button asChild variant="silver" size="sm">
+              <Button asChild variant="silver" size="xl" className="h-12 px-8">
                 <Link to="/chat">Open chat history</Link>
               </Button>
+
               <Button
                 variant="ghost"
-                size="sm"
+                size="xl"
+                className="h-12 px-6"
+
                 onClick={() => {
                   localStorage.removeItem("bq.chat.cache");
                   toast.success("Local chat cache cleared on this device.");
@@ -372,11 +376,12 @@ function SettingsContent() {
           </div>
 
           <div className="lg:col-span-2">
-            <section className="panel space-y-6 p-6">
-              <div className="space-y-1">
-                <h2 className="text-sm font-semibold">Appearance & Theme</h2>
-                <p className="text-xs text-muted-foreground">Customize your BQ Sqwad AI experience with themes and wallpapers.</p>
+            <section className="panel space-y-8 p-8">
+              <div className="space-y-2">
+                <h2 className="text-2xl font-bold tracking-tight">Appearance &amp; Theme</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">Customize your BQ Sqwad AI experience with themes and wallpapers.</p>
               </div>
+
               <AppearancePanel />
             </section>
           </div>
