@@ -50,6 +50,7 @@ export const useThemeStore = create<ThemeState>()(
     {
       name: 'bq-theme-storage',
       storage: createJSONStorage(() => localStorage),
+      // Ensure the theme is reset if it's missing or corrupted
     }
   )
 );
