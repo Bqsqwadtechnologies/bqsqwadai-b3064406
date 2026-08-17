@@ -246,6 +246,7 @@ export const Route = createFileRoute("/api/chat")({
           deep: isDeepResearch,
           hasFile: hasAttachments,
           tier: orchestrationPlan.tier,
+          requirements: orchestrationPlan.steps.map(s => s.tool === 'search' ? 'search' : s.tool === 'vision' ? 'vision' : 'text') as any,
           history: uiMessages.slice(-5).map(m => {
             const parts = (m as any).parts;
             if (Array.isArray(parts)) {
@@ -254,6 +255,7 @@ export const Route = createFileRoute("/api/chat")({
             return '';
           }).join("\n"),
         });
+
         const routingTier = selection.tier;
         const complexRequest = routingTier !== "normal";
         const providerChain = selection.chain;
