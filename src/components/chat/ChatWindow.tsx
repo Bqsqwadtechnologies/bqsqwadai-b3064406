@@ -117,7 +117,7 @@ function SearchSources({ output }: { output: WebSearchOutput }) {
         <Globe className="size-3.5" />
         Live web search{output.query ? `: "${output.query}"` : ""}
         {output.provider ? (
-          <span className="text-muted-foreground">· {output.provider}</span>
+          <span className="text-muted-foreground">. {output.provider}</span>
         ) : null}
       </p>
       {results.length === 0 ? (
