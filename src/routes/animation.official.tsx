@@ -35,7 +35,7 @@ export const Route = createFileRoute("/animation/official")({
         content:
           "Administrator-only production environment for official BQ Sqwad characters, the Landly universe, vehicles and official episodes.",
       },
-      { name: "robots", content: "noindex" },
+      { name: "robots", content: "noindex, nofollow" },
       { property: "og:title", content: "BQ Sqwad Official Animation Studio" },
       {
         property: "og:description",

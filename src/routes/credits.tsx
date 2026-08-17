@@ -57,12 +57,14 @@ import { QUALITY_LABEL, QUALITY_LEVELS, cameraRate } from "@/lib/quality-pricing
 
 export const Route = createFileRoute("/credits")({
   head: () => ({
-    meta: publicPageMeta({
-      title: "AI Credit Pricing — Daily, Weekly, Monthly & Yearly | BQ Sqwad AI",
-      description:
-        "BQ Sqwad AI credit pricing: 100, 250, 500 and 1,000 credit subscriptions on daily, weekly, monthly and yearly cycles, with per-second video and camera rates.",
-      path: "/credits",
-    }),
+    meta: [
+      { name: "robots", content: "noindex, nofollow" },
+      { title: "AI Credit Pricing — BQ Sqwad AI" },
+      {
+        name: "description",
+        content: "BQ Sqwad AI credit pricing: subscriptions and per-second video/camera rates.",
+      },
+    ],
     links: [canonical("/credits")],
   }),
   component: CreditsPage,

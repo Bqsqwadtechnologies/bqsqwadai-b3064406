@@ -28,7 +28,7 @@ export const Route = createFileRoute("/learn/$subject")({
       return {
         meta: [
           { title: "Subject not found — BQ Sqwad Learning" },
-          { name: "robots", content: "noindex" },
+          { name: "robots", content: "noindex, nofollow" },
         ],
       };
     }

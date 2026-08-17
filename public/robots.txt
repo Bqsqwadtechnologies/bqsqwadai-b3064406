@@ -3,21 +3,43 @@ Allow: /
 
 # Private, account-specific and internal surfaces
 Disallow: /admin
+Disallow: /admin/
 Disallow: /api/
 Disallow: /dashboard
+Disallow: /dashboard/
 Disallow: /settings
+Disallow: /settings/
 Disallow: /profile
+Disallow: /profile/
 Disallow: /receipts
+Disallow: /receipts/
 Disallow: /subscribe
+Disallow: /subscribe/
 Disallow: /device
+Disallow: /device/
 Disallow: /chat
+Disallow: /chat/
 Disallow: /camera
+Disallow: /camera/
 Disallow: /voice
+Disallow: /voice/
 Disallow: /translator
+Disallow: /translator/
 Disallow: /frontier
+Disallow: /frontier/
 Disallow: /login
+Disallow: /login/
 Disallow: /signup
-Disallow: /animation/official
+Disallow: /signup/
 Disallow: /ref/
+Disallow: /referrals
+Disallow: /referrals/
+Disallow: /delete-account
+Disallow: /delete-account/
+
+# Allow crawling of assets
+Allow: /assets/
+Allow: /sw.js
+Allow: /manifest.webmanifest
 
 Sitemap: https://bqsqwadai.com/sitemap.xml

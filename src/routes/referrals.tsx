@@ -32,20 +32,12 @@ import { REFERRAL_TERMS, type PeriodType } from "@/lib/referral-program";
 export const Route = createFileRoute("/referrals")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Referral program — earn with BQ Sqwad AI" },
       {
         name: "description",
-        content:
-          "Invite people to BQ Sqwad AI, earn referral points for every verified join and subscription, climb the daily, weekly and monthly leaderboards and collect rewards.",
+        content: "Invite people to BQ Sqwad AI, earn referral points, climb leaderboards and collect rewards.",
       },
-      { property: "og:title", content: "Referral program — earn with BQ Sqwad AI" },
-      {
-        property: "og:description",
-        content:
-          "Your referral code, points, level, leaderboard rank, tasks and rewards in one dashboard.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ReferralsPage,

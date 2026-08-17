@@ -288,6 +288,7 @@ export const Route = createFileRoute("/api/chat")({
           if (chatId && typeof chatId === "string") {
             const chatRecord = await readChat(uid, chatId);
             if (!chatRecord) {
+              console.warn(`[security] unauthorized chat access attempt: uid=${uid} chatId=${chatId}`);
               return new Response("You do not have permission to access this conversation.", { status: 403 });
             }
           }

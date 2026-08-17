@@ -32,14 +32,14 @@ export async function generateSitemap() {
     { path: "/community-guidelines", changefreq: "yearly", priority: "0.3" },
     { path: "/ai-usage", changefreq: "yearly", priority: "0.3" },
     { path: "/copyright", changefreq: "yearly", priority: "0.3" },
-    { path: "/delete-account", changefreq: "yearly", priority: "0.2" },
   ];
 
   // Learning subjects
   // Only include subjects from the seed catalogue that are genuinely indexable
   // We prioritize Core Foundations (tier 1) and Major Academic Fields (tier 2).
   const subjects = seedSubjects();
-  const publicSubjects = subjects.filter(s => s.importance_tier <= 2);
+  // Include subjects from importance tiers 1 and 2 that are verified to exist
+  const publicSubjects = subjects.filter(s => s.importance_tier <= 2 && s.subject_id);
   
   for (const subject of publicSubjects) {
     entries.push({
