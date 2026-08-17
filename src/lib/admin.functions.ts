@@ -19,16 +19,17 @@ export const adminGetOverview = createServerFn({ method: "POST" })
     const [payments, logs, userDocs, announcements] = await Promise.all([
       listPayments(100),
       listUsageLogs(100),
-      adminQuery({ from: [{ collectionId: "users" }] }),
-      listAnnouncements()
+      adminQuery({ from: [{ collectionId: "users" }], limit: 2000 }),
+      listAnnouncements(),
     ]);
 
     const stats = {
       total: userDocs.length,
       online: userDocs.filter((u: any) => u.onlineStatus).length,
-      premium: userDocs.filter((u: any) => u.subscriptionPlan === 'premium').length,
+      premium: userDocs.filter((u: any) => u.subscriptionPlan === "premium" || u.plan === "premium")
+        .length,
       suspended: userDocs.filter((u: any) => u.suspended).length,
-      credits: userDocs.reduce((sum: number, u: any) => sum + (Number(u.credits) || 0), 0)
+      credits: userDocs.reduce((sum: number, u: any) => sum + (Number(u.credits) || 0), 0),
     };
     
     return {
@@ -57,11 +58,11 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     const { listPayments, listUsageLogs, listErrorLogs, listAnnouncements } = await import("./analytics.server");
     const { adminQuery } = await import("./firebase-admin.server");
     const [payments, logs, errors, userDocs, announcements] = await Promise.all([
-      listPayments(1000),
+      listPayments(2000),
       listUsageLogs(2000),
-      listErrorLogs(100),
-      adminQuery({ from: [{ collectionId: "users" }] }),
-      listAnnouncements()
+      listErrorLogs(500),
+      adminQuery({ from: [{ collectionId: "users" }], limit: 2000 }),
+      listAnnouncements(),
     ]);
 
     const totalRevenue = payments.reduce((sum: number, p: any) => sum + p.amount, 0);
@@ -169,12 +170,17 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
     } else if (data.action === "makeFree") {
       await adminSetDoc(`users/${data.uid}`, { plan: "free", updatedAt: new Date() });
     } else if (data.action === "grantCredits" && data.amount) {
-      const { grantCredits } = await import("./credits.server");
+      const { grantCredits, LEDGER_TYPES } = await import("./credits.server");
+      const { getFirebaseAuth } = await import("./firebase");
+      const current = getFirebaseAuth().currentUser;
+
       await grantCredits({
         uid: data.uid,
         credits: data.amount,
         feature: "admin-grant",
-        note: `Admin grant: ${data.uid}`,
+        reason: "Administrative manual grant from Control Center",
+        adminUid: current?.uid || "system",
+        note: `Admin grant to user ${data.uid}`,
       });
     }
 
