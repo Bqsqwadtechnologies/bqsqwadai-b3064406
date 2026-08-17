@@ -17,6 +17,7 @@ import {
   Paperclip,
   Pencil,
   Pin,
+  RefreshCcw,
   Search,
   Sparkle,
   Trash2,
