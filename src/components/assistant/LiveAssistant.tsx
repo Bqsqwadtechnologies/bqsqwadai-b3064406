@@ -104,12 +104,14 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const activeRef = useRef(false);
   const videoTrackRef = useRef<MediaStreamTrack | null>(null);
   const aiPausedRef = useRef(false);
+  const voiceSettingsRef = useRef<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const qualityRef = useRef<QualityLevel>("standard");
   const motionRef = useRef(0);
   const pendingUpgradeRef = useRef<QualityLevel | null>(null);
   const lastAskedAtRef = useRef(0);
   const switchingRef = useRef(false);
   const presenterLevelRef = useRef(0);
+  const internalVoiceSettingsRef = useRef<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
 
   const [liveMode, setLiveMode] = useState<LiveMode>(withCamera ? "camera" : "voice");
   const [active, setActive] = useState(false);
@@ -117,6 +119,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [voiceOn, setVoiceOn] = useState(true);
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
+  voiceSettingsRef.current = voiceSettings;
   const [level, setLevel] = useState(0);
   const [credits, setCredits] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -134,6 +137,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [minimized, setMinimized] = useState(false);
   const [askFloating, setAskFloating] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [activeVoiceOption, setActiveVoiceOption] = useState<string>(DEFAULT_VOICE_SETTINGS.voiceId);
   const [isLiveActive, setIsLiveActive] = useState(false);
 
   useEffect(() => {
@@ -144,7 +148,9 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
 
   useEffect(() => {
     setMicSupported(typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia));
-    setVoiceSettings(readLocalVoiceSettings());
+    const initial = readLocalVoiceSettings();
+    setVoiceSettings(initial);
+    internalVoiceSettingsRef.current = initial;
   }, []);
 
   const captureFrame = useCallback((): string | null => {
@@ -310,6 +316,9 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   }, [liveMode, flushBilling, voice, stopEverything, onExit]);
 
   const orbState: OrbState = !active ? "idle" : voice.state === "error" ? "error" : status === "processing" ? "thinking" : status === "speaking" ? "speaking" : micOn ? "listening" : "idle";
+
+  const activeVoice = voiceById(voiceSettings.voiceId);
+  const avatarMode = presenterMode === "female" ? "female" : presenterMode === "male" ? "male" : presenterMode;
 
   return (
     <>
