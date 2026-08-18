@@ -472,7 +472,7 @@ export function ChatWindow() {
       <header className="z-40 flex h-14 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
         <div className="flex h-full items-center gap-0 px-4">
           <div className="flex shrink-0 items-center">
-            <LogoLink showText={false} />
+            <LogoLink showText={false} size="md" />
           </div>
 
           <ModeSwitcher 

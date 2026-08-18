@@ -28,10 +28,16 @@ export function LogoMark({
   );
 }
 
-export function LogoLink({ showText = true }: { showText?: boolean }) {
+export function LogoLink({
+  showText = true,
+  size = "sm",
+}: {
+  showText?: boolean;
+  size?: keyof typeof sizes;
+}) {
   return (
     <Link to="/" className="flex items-center gap-2.5">
-      <LogoMark size="sm" />
+      <LogoMark size={size} />
       {showText && (
         <span className="font-display text-base font-bold tracking-tight sm:text-lg">
           BQ <span className="text-gradient">Sqwad AI</span>
