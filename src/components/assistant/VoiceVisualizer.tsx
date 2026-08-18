@@ -128,5 +128,4 @@ export function VoiceVisualizer({ state, level, className }: VoiceVisualizerProp
       </motion.div>
     </div>
   );
-  );
 }
