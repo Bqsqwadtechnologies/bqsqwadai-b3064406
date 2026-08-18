@@ -32,11 +32,10 @@ function StudioPage() {
           <PublicOverview
             eyebrow="AI Studio"
             title="Create images, video, music and documents"
-            description="One creative studio for AI image generation, short video, avatar presenter video, original music, PDFs, resumes and Word files."
+            description="One creative studio for AI image generation, video, original music, PDFs, resumes and Word files."
             items={[
               { h: "AI image generation", p: "Describe what you want and get a downloadable image, at standard, HD or 4K." },
-              { h: "AI video generation", p: "Turn a prompt or a script into a short video, billed per second of output." },
-              { h: "Avatar presenter video", p: "A presenter speaks your script with a synchronised voice track, in landscape, portrait or square." },
+              { h: "AI video generation", p: "Turn a prompt or a script into a professional video, powered by HeyGen." },
               { h: "Music and documents", p: "Generate original music tracks, plus PDFs, resumes and Word documents you can download." },
             ]}
             note="Studio generation runs on your credit balance. Create a free account to start, then add credits when you need them."
@@ -48,7 +47,7 @@ function StudioPage() {
           <PageHeader
             eyebrow="AI Studio"
             title="Create anything"
-            description="Images, short videos, original music, PDFs, resumes and Word files — generated securely on our servers and saved to your history."
+            description="Images, professional videos, original music, PDFs, resumes and Word files — generated securely on our servers and saved to your history."
           />
         </Section>
         <LazyPanel>
