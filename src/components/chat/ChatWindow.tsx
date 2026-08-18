@@ -508,7 +508,6 @@ export function ChatWindow() {
       </header>
 
       <div className="lg:hidden z-30">
-        <ModeSwitcher activeMode={activeMode} onModeChange={handleModeChange} />
       </div>
 
       <main className="relative z-10 flex flex-1 overflow-hidden">
