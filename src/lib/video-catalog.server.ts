@@ -29,7 +29,10 @@ function sanitizeDurations(value: unknown, fallback: number[]): number[] {
 
 function mergeModel(base: VideoModelConfig, patch: Partial<VideoModelConfig>): VideoModelConfig {
   const provider: VideoProviderId =
-    patch.provider === "kyma" || patch.provider === "veo" || patch.provider === "kling"
+    patch.provider === "heygen" ||
+    patch.provider === "kyma" ||
+    patch.provider === "veo" ||
+    patch.provider === "kling"
       ? patch.provider
       : base.provider;
   const rate = Number(patch.creditPerSecond);
@@ -74,8 +77,17 @@ export async function getVideoModels(force = false): Promise<VideoModelConfig[]>
   } catch {
     /* never block a render on a config read — defaults are authoritative */
   }
+  value = enforceHeygenOnly(value);
   cache = { value, at: Date.now() };
   return value;
+}
+
+/**
+ * Legacy engines are retired: HeyGen renders every clip, so a stored override
+ * can never re-activate a Veo/Kling/Kyma entry.
+ */
+function enforceHeygenOnly(models: VideoModelConfig[]): VideoModelConfig[] {
+  return models.map((m) => (m.provider === "heygen" ? m : { ...m, active: false }));
 }
 
 /** Resolve a browser-supplied BQ model id to an approved ACTIVE model. */
@@ -109,7 +121,9 @@ export async function saveVideoModel(
   patch: Partial<VideoModelConfig> & { id: string },
 ): Promise<VideoModelConfig[]> {
   const current = await getVideoModels(true);
-  const next = current.map((model) => (model.id === patch.id ? mergeModel(model, patch) : model));
+  const next = enforceHeygenOnly(
+    current.map((model) => (model.id === patch.id ? mergeModel(model, patch) : model)),
+  );
   await adminSetDoc("config/videoModels", {
     json: JSON.stringify(next),
     updatedAt: new Date().toISOString(),

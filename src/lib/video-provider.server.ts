@@ -7,7 +7,7 @@
  */
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 
-export type VideoProvider = "veo" | "kling";
+export type VideoProvider = "heygen";
 export type ProviderPreference = "auto" | VideoProvider;
 
 export type VideoProviderConfig = {
@@ -26,7 +26,7 @@ export type VideoProviderConfig = {
 };
 
 export const DEFAULT_VIDEO_PROVIDER_CONFIG: VideoProviderConfig = {
-  preference: "veo",
+  preference: "heygen",
   // Retired from the active pipeline — HeyGen (avatar/agent video) and the
   // Veo/Kyma path handle every live render now.
   klingEnabled: false,
@@ -45,8 +45,7 @@ export async function getVideoProviderConfig(force = false): Promise<VideoProvid
     const doc = await adminGetDoc("config/videoProvider");
     if (doc) {
       value = {
-        preference:
-          doc.preference === "veo" || doc.preference === "kling" ? doc.preference : "auto",
+        preference: doc.preference === "heygen" ? "heygen" : "auto",
         // Ignore any legacy stored value: this engine is retired.
         klingEnabled: false,
         klingModel: String(doc.klingModel ?? DEFAULT_VIDEO_PROVIDER_CONFIG.klingModel),
@@ -79,8 +78,7 @@ export async function saveVideoProviderConfig(
 
 /** Ordered list of engines to attempt for a new job. */
 export async function providerOrder(): Promise<VideoProvider[]> {
-  // HeyGen is the primary video provider, but we allow Veo as an engine option
-  // in the Video Studio via model selection.
-  return ["veo"];
+  // HeyGen is the only active video provider.
+  return ["heygen"];
 }
 

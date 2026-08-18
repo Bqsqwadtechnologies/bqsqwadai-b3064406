@@ -202,7 +202,7 @@ export const saveVideoProviderAdmin = createServerFn({ method: "POST" })
     z
       .object({
         idToken: z.string().min(20),
-        preference: z.enum(["auto", "veo", "kling"]).optional(),
+        preference: z.enum(["auto", "heygen"]).optional(),
         klingEnabled: z.boolean().optional(),
         klingModel: z.string().trim().max(60).optional(),
         fallback: z.boolean().optional(),
@@ -237,7 +237,7 @@ export const saveVideoModelAdmin = createServerFn({ method: "POST" })
         idToken: z.string().min(20),
         id: z.string().trim().min(2).max(60),
         displayName: z.string().trim().min(1).max(80).optional(),
-        provider: z.enum(["kyma", "veo", "kling"]).optional(),
+        provider: z.enum(["heygen"]).optional(),
         providerModel: z.string().trim().min(1).max(80).optional(),
         active: z.boolean().optional(),
         creditPerSecond: z.number().positive().max(500).optional(),
