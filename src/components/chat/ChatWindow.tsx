@@ -63,7 +63,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AppMenu, transcript } from "@/components/AppMenu";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark, LogoLink } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { ModeSwitcher } from "@/components/chat/ModeSwitcher";
 import { AI_MODES, type AiMode } from "@/lib/modes";
