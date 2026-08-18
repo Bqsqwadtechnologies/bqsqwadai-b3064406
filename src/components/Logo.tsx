@@ -28,7 +28,7 @@ export function LogoMark({
   );
 }
 
-export function LogoLink({ showText = true }: { showText?: boolean }) {
+export function LogoLink({ showText = false }: { showText?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-2.5">
       <LogoMark size="sm" />
