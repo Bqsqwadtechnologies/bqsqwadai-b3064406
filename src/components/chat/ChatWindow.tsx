@@ -66,6 +66,8 @@ import { AppMenu, transcript } from "@/components/AppMenu";
 import { LogoMark, LogoLink } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { ModeSwitcher } from "@/components/chat/ModeSwitcher";
+import { AttachmentTray } from "@/components/chat/AttachmentTray";
+import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { AI_MODES, type AiMode } from "@/lib/modes";
 import { PersonaChat } from "@/components/chat/PersonaChat";
 import { DictationBar } from "@/components/chat/DictationBar";
@@ -155,15 +157,6 @@ function SearchSources({ output }: { output: WebSearchOutput }) {
   );
 }
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-    reader.readAsDataURL(file);
-  });
-}
-
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
   if (!current) throw new Error("You are signed out.");
@@ -191,8 +184,16 @@ export function ChatWindow() {
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
+  const {
+    attachments,
+    add: addFiles,
+    remove: removeAttachment,
+    retry: retryAttachment,
+    clear: clearAttachments,
+    uploading: attachmentsUploading,
+    readyParts,
+  } = useComposerAttachments();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
