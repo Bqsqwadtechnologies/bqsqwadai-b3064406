@@ -131,6 +131,8 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
   const historyRef = useRef<VoiceTurn[]>([]);
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const streamRef = useRef<MediaStream | null>(null);
   const ownsStreamRef = useRef(false);
@@ -247,7 +249,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
 
       const trace = startTurnTrace({
         fastMode: fastModeRef.current,
-        language: settings.language,
+        language: settingsRef.current.language,
       });
 
       try {
@@ -264,7 +266,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           form.append("file", payload.audio, "turn.wav");
           // Never force a language the provider may not support: forcing is
           // what silently translates Pidgin/Igbo/Yoruba speech into English.
-          const lang = recognitionLanguage(settings.language);
+          const lang = recognitionLanguage(settingsRef.current.language);
           if (lang) form.append("language", lang);
           const res = await fetch("/api/transcribe", { method: "POST", body: form });
           const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
@@ -294,9 +296,9 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           if (optionsRef.current.voiceOut !== false) {
             setEngineState("ai_speaking");
             const stream = createSpeechStream({
-              voiceId: settings.voiceId,
-              lang: settings.language,
-              rate: speedRate(settings.speed),
+              voiceId: settingsRef.current.voiceId,
+              lang: settingsRef.current.language,
+              rate: speedRate(settingsRef.current.speed),
               ...(optionsRef.current.onSpeechLevel
                 ? { onLevel: optionsRef.current.onSpeechLevel }
                 : {}),
@@ -340,8 +342,8 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
             idToken,
             question: spoken,
             history: historyRef.current.slice(-10),
-            style: settings.style,
-            language: settings.language,
+            style: settingsRef.current.style,
+            language: settingsRef.current.language,
             ...(imageDataUrl ? { imageDataUrl } : {}),
           }),
           signal: controller.signal,
@@ -363,9 +365,9 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         const voiceOut = optionsRef.current.voiceOut !== false;
         const stream = voiceOut
           ? createSpeechStream({
-              voiceId: settings.voiceId,
-              lang: settings.language,
-              rate: speedRate(settings.speed),
+              voiceId: settingsRef.current.voiceId,
+              lang: settingsRef.current.language,
+              rate: speedRate(settingsRef.current.speed),
               ...(optionsRef.current.onSpeechLevel
                 ? { onLevel: optionsRef.current.onSpeechLevel }
                 : {}),
