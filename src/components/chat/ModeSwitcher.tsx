@@ -24,7 +24,7 @@ export function ModeSwitcher({ activeMode, onModeChange, className }: ModeSwitch
 
   return (
     <div className={cn("w-full bg-transparent overflow-hidden", className)}>
-      <ScrollArea className="w-full whitespace-nowrap" hideScrollBar>
+      <ScrollArea className="w-full whitespace-nowrap">
         <div className="flex w-max items-center gap-1 py-2 px-2">
           {AI_MODES.map((mode) => {
             const Icon = mode.icon;
