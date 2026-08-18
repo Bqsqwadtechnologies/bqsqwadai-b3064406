@@ -116,6 +116,22 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     entitlement: null,
   },
   {
+    id: "bq-video-kling-1",
+    displayName: "BQ Video Cinematic (Kling)",
+    provider: "kling",
+    providerModel: "kling-v2-1",
+    active: true,
+    creditPerSecond: 13,
+    costType: "per_second",
+    durations: [5, 10],
+    providerDurations: [5, 10],
+    resolution: "1080p",
+    audio: true,
+    imageToVideo: true,
+    entitlement: null,
+  },
+
+  {
     id: "bq-video-seedance-2-fast",
     displayName: "BQ Video Swift",
     provider: "kyma",
