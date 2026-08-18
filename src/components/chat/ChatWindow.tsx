@@ -446,15 +446,11 @@ export function ChatWindow() {
 
   const handleModeChange = (mode: AiMode) => {
     const config = AI_MODES.find(m => m.id === mode);
-    if (config?.to && !config.isPersona) {
+    if (config?.to) {
       void navigate({ to: config.to });
       return;
     }
     setActiveMode(mode);
-    if (mode === "live-voice" || mode === "live-camera") {
-      setActiveMode(mode);
-      return;
-    }
   };
 
   const currentModeConfig = AI_MODES.find(m => m.id === activeMode);
@@ -476,7 +472,7 @@ export function ChatWindow() {
       <header className="z-40 flex h-14 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
         <div className="flex h-full items-center gap-0 px-4">
           <div className="flex shrink-0 items-center">
-            <LogoLink showText={true} />
+            <LogoLink showText={false} />
           </div>
 
           <ModeSwitcher 
