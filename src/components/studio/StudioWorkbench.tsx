@@ -153,6 +153,7 @@ function AttachBar({
   onChange: (next: Attachment[]) => void;
   disabled?: boolean;
 }) {
+  const { total: creditTotal } = useCredits();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const config = ACCEPT[tool];
 
