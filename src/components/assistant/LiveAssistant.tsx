@@ -46,6 +46,7 @@ import { useVoiceEngine, type VoiceEngineState } from "@/hooks/use-voice-engine"
 import {
   DEFAULT_VOICE_SETTINGS,
   readLocalVoiceSettings,
+  VOICE_LANGUAGES,
   type VoiceSettings,
   voiceById,
   writeLocalVoiceSettings,
@@ -366,6 +367,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
       )}
 
       <div className={cn("relative flex h-full w-full flex-col overflow-hidden bg-black", minimized ? "pointer-events-none fixed inset-0 -z-10 opacity-0" : "")}>
+        {liveMode !== "camera" && (
         <div className="relative z-10 flex items-center justify-between p-4">
            <div className="flex items-center gap-3">
               <span className="text-sm font-semibold text-white">BQ Sqwad AI Live</span>
@@ -375,9 +377,10 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
              <Settings2 className="size-5" />
            </Button>
         </div>
+        )}
 
         <div className="flex-1 relative flex flex-col items-center justify-center">
-            {active && (
+            {active && liveMode !== "camera" && (
               <div className="absolute top-0 left-0 right-0 p-4 z-20 pointer-events-none">
                  <div className="max-w-md mx-auto bg-black/40 backdrop-blur-md rounded-2xl border border-white/5 p-3 text-center">
                     <p className="text-white/60 text-xs uppercase tracking-widest font-bold">
@@ -415,11 +418,15 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                    onFlip={() => void start(facing === "user" ? "environment" : "user")}
                    onPresenterChange={handlePresenterChange}
                    getLevel={() => presenterLevelRef.current}
+                   onOpenSettings={() => setShowSettings(true)}
+                   onSendText={(text) => voice.sendText(text)}
+                   micOn={micOn}
+                   onToggleMic={() => voice.toggleMute()}
                 />
             )}
         </div>
 
-        <div className="p-6 flex justify-center gap-4 bg-gradient-to-t from-black via-black/80 to-transparent">
+        <div className={cn("flex justify-center gap-4 bg-gradient-to-t from-black via-black/80 to-transparent", liveMode === "camera" ? "p-2" : "p-6")}>
              <Button 
                 variant={liveMode === "voice" ? "hero" : "ghost"}
                 className="rounded-full w-24"
@@ -445,7 +452,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
             exit={{ opacity: 0, y: 20 }}
             className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
           >
-            <div className="w-full max-w-md bg-zinc-900 rounded-3xl border border-white/10 p-6 shadow-2xl">
+            <div className="w-full max-w-md max-h-[85vh] overflow-y-auto bg-zinc-900 rounded-3xl border border-white/10 p-6 shadow-2xl">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-xl font-bold text-white">Live Settings</h3>
                 <Button variant="ghost" size="icon" onClick={() => setShowSettings(false)} className="rounded-full text-white/70">
@@ -501,6 +508,68 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                 </div>
                 
                 {liveMode === "camera" && (
+                   <>
+                   <div className="space-y-2">
+                     <label className="text-sm font-medium text-white/60">Camera</label>
+                     <div className="grid grid-cols-2 gap-2">
+                       {([
+                         { id: "environment" as const, label: "Back camera" },
+                         { id: "user" as const, label: "Front camera" },
+                       ]).map((option) => (
+                         <button
+                           key={option.id}
+                           onClick={() => {
+                             setFacing(option.id);
+                             if (active) void start(option.id);
+                           }}
+                           className={cn(
+                             "rounded-xl border p-3 text-xs font-bold transition-all",
+                             facing === option.id
+                               ? "border-white bg-white text-black"
+                               : "border-white/5 bg-white/5 text-white/60 hover:bg-white/10",
+                           )}
+                         >
+                           {option.label}
+                         </button>
+                       ))}
+                     </div>
+                   </div>
+
+                   <div className="space-y-2">
+                     <label className="text-sm font-medium text-white/60">Microphone</label>
+                     <div className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 p-3">
+                       <span className="font-medium text-white">Listening</span>
+                       <Button
+                         variant={micOn ? "hero" : "ghost"}
+                         size="sm"
+                         className="rounded-full"
+                         onClick={() => voice.toggleMute()}
+                       >
+                         {micOn ? "On" : "Muted"}
+                       </Button>
+                     </div>
+                   </div>
+
+                   <div className="space-y-2">
+                     <label className="text-sm font-medium text-white/60" htmlFor="live-language">Language</label>
+                     <select
+                       id="live-language"
+                       value={voiceSettings.language}
+                       onChange={(event) => {
+                         const language = event.target.value;
+                         writeLocalVoiceSettings({ language });
+                         setVoiceSettings((prev) => ({ ...prev, language }));
+                       }}
+                       className="w-full rounded-xl border border-white/5 bg-white/5 p-3 text-sm font-medium text-white focus:outline-none"
+                     >
+                       {VOICE_LANGUAGES.map((option) => (
+                         <option key={option.id} value={option.id} className="bg-zinc-900">
+                           {option.label}
+                         </option>
+                       ))}
+                     </select>
+                   </div>
+
                    <div className="space-y-2">
                      <label className="text-sm font-medium text-white/60">Resolution</label>
                      <div className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
@@ -508,6 +577,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                        <span className="text-neon text-xs font-bold uppercase">{quality.toUpperCase()}</span>
                      </div>
                    </div>
+                   </>
                 )}
               </div>
 
