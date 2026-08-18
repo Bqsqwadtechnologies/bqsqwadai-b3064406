@@ -647,7 +647,14 @@ export function ChatWindow() {
         </div>
       </main>
 
-      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/*,application/pdf,text/plain"
+        className="hidden"
+        onChange={e => { addFiles(e.target.files); e.target.value = ""; }}
+      />
     </div>
   );
 }
