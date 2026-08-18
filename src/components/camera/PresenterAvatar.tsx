@@ -2,8 +2,13 @@ import { useEffect, useRef } from "react";
 import { Bot } from "lucide-react";
 import robotMale from "@/assets/live-robot-male.png";
 import robotFemale from "@/assets/live-robot-female.png";
+import charEP from "@/assets/character-ep.png";
+import charZiking from "@/assets/character-ziking.png";
+import charStar from "@/assets/character-star.png";
+import charGoodshina from "@/assets/character-goodshina.png";
+import charElla from "@/assets/character-ella.png";
 
-export type PresenterMode = "camera" | "female" | "male" | "robot" | "custom";
+export type PresenterMode = "camera" | "female" | "male" | "robot" | "custom" | "ep" | "ziking" | "star" | "goodshina" | "ella";
 
 /**
  * Client-side animated avatar overlay used when a "Presenter" mode other than
@@ -50,15 +55,28 @@ export function PresenterAvatar({
   }, [active, getLevel]);
 
   const bg =
-    mode === "female"
+    mode === "female" || mode === "ella" || mode === "star" || mode === "goodshina"
       ? "bg-[radial-gradient(circle_at_50%_35%,hsl(320_80%_60%/0.35),transparent_65%)]"
-      : mode === "male"
+      : mode === "male" || mode === "ziking" || mode === "ep"
         ? "bg-[radial-gradient(circle_at_50%_35%,hsl(210_80%_55%/0.35),transparent_65%)]"
         : mode === "robot"
           ? "bg-[radial-gradient(circle_at_50%_35%,hsl(160_84%_50%/0.35),transparent_65%)]"
           : "bg-[radial-gradient(circle_at_50%_35%,hsl(var(--neon)/0.3),transparent_65%)]";
 
-  const robotSrc = mode === "female" ? robotFemale : mode === "male" ? robotMale : null;
+  const getRobotSrc = () => {
+    switch (mode) {
+      case "female": return robotFemale;
+      case "male": return robotMale;
+      case "ep": return charEP;
+      case "ziking": return charZiking;
+      case "star": return charStar;
+      case "goodshina": return charGoodshina;
+      case "ella": return charElla;
+      default: return null;
+    }
+  };
+
+  const robotSrc = getRobotSrc();
 
   return (
     <div className={`absolute inset-0 grid place-items-center ${bg}`} aria-hidden="true">

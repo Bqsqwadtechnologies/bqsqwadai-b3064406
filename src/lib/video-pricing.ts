@@ -16,10 +16,10 @@ export const VIDEO_QUALITY_TIER_IDS: VideoQualityTier[] = ["standard", "hd", "2k
 
 /** Credits charged for every second of generated video, per quality tier. */
 export const VIDEO_QUALITY_RATES: Record<VideoQualityTier, number> = {
-  standard: 8,
-  hd: 9,
-  "2k": 10,
-  "4k": 13,
+  standard: 7,
+  hd: 10,
+  "2k": 13,
+  "4k": 16,
 };
 
 export const VIDEO_QUALITY_TIER_LABEL: Record<VideoQualityTier, string> = {
@@ -44,7 +44,7 @@ export const VIDEO_MAX_GENERATION_SECONDS = 60;
 
 /** Every duration BQ may offer, in seconds — filtered by the backend maximum. */
 const ALL_DURATION_CHOICES = [
-  5, 10, 20, 30, 40, 60, 300, 600, 1_200, 1_800, 2_400, 3_600,
+  5, 10, 15, 20, 30, 45, 60,
 ];
 
 /** Durations the customer may select right now (always ≤ the backend maximum). */
