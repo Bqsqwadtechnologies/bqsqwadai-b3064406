@@ -31,9 +31,9 @@ export function LiveCameraView({
   return (
     <div className="relative flex flex-1 flex-col items-center justify-between p-6 overflow-hidden">
       {/* Top Section */}
-      <div className="flex w-full items-center justify-between z-20">
+      <div className="flex w-full items-center justify-between z-20 px-2 sm:px-4">
         <div className="flex flex-col">
-          <h2 className="text-xl font-bold text-white tracking-tight">Live Camera</h2>
+          <h2 className="text-xl font-bold text-white tracking-tight sm:text-2xl">Live Camera</h2>
           <div className="flex items-center gap-2 mt-1">
             <span className={cn(
               "size-2 rounded-full",
@@ -45,14 +45,24 @@ export function LiveCameraView({
           </div>
         </div>
         
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={onEnd}
-          className="rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
-        >
-          <X className="size-5" />
-        </Button>
+        <div className="flex items-center gap-2">
+           <Button
+             variant="ghost"
+             size="icon"
+             className="rounded-full bg-white/5 text-white/70 hover:bg-white/10"
+             onClick={() => {/* Settings logic will be handled in parent */}}
+           >
+             <Settings className="size-5" />
+           </Button>
+           <Button 
+             variant="ghost" 
+             size="icon" 
+             onClick={onEnd}
+             className="rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
+           >
+             <X className="size-5" />
+           </Button>
+        </div>
       </div>
 
       {/* Center View Area */}
