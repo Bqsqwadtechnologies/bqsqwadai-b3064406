@@ -16,7 +16,7 @@ export const Route = createFileRoute("/studio")({
     meta: publicPageMeta({
       title: "AI Studio — Images, Video, Music & Documents | BQ Sqwad AI",
       description:
-        "Generate images, short videos, avatar presenter video, music tracks, PDFs, resumes and Word documents with BQ Sqwad AI Studio.",
+        "Generate images, videos, music tracks, PDFs, resumes and Word documents with BQ Sqwad AI Studio.",
       path: "/studio",
     }),
     links: [canonical("/studio")],
