@@ -46,7 +46,7 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
     if (!pricing.camera.enabled) throw new Error("Live Camera is temporarily disabled.");
     const balance = await getBalance(uid);
     const plan = balance.plan;
-    if (balance.total < 1) {
+    if (balance.total < 0.001) {
       throw new Error(
         "You are out of credits. Live Camera is billed per second — top up in the Credit Store to continue.",
       );
@@ -249,7 +249,7 @@ export const assessCameraQuality = createServerFn({ method: "POST" })
 
     const perSecond = cameraRate(pricing.quality, target);
     const balance = await credits.getBalance(uid);
-    if (balance.total < perSecond * policy.minSecondsAffordable) {
+    if (balance.total < perSecond) {
       return {
         ...none,
         reasons: assessment.reasons,

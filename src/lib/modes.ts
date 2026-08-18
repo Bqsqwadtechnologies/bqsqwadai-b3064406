@@ -8,6 +8,7 @@ import {
   GraduationCap, 
   Heart,
   FlaskConical,
+  Sparkles,
   type LucideIcon
 } from "lucide-react";
 
@@ -31,7 +32,7 @@ export interface ModeConfig {
 }
 
 export const AI_MODES: ModeConfig[] = [
-  { id: "general", label: "General AI", icon: Bot },
+  { id: "general", label: "General AI", icon: Sparkles },
   { id: "live-voice", label: "AI Live Voice", icon: Mic },
   { id: "live-camera", label: "AI Live Camera", icon: Camera },
   { id: "business", label: "Business", icon: Briefcase, to: "/business" },

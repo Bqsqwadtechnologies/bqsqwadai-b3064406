@@ -236,7 +236,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
         toast.error("Not supported.");
         return;
       }
-      if (liveMode === "camera" && !ensureCredits(1)) return;
+      if (liveMode === "camera" && !ensureCredits(0.1)) return;
       setStarting(true);
       try {
         const current = getFirebaseAuth().currentUser;

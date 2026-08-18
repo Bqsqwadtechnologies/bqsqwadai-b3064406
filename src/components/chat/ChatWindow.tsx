@@ -471,36 +471,43 @@ export function ChatWindow() {
         }} />
       )}
       
-      <header className="z-40 flex h-16 shrink-0 items-center justify-between border-b border-border/40 bg-black/60 px-4 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="lg:hidden h-12 w-12">
-            <Menu className="size-8" />
-          </Button>
+      <header className="z-40 flex h-16 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
+        <div className="flex h-14 items-center gap-2 px-4">
           <div className="flex items-center gap-2">
-             <LogoMark size="sm" />
-             <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
+            <LogoMark size="sm" />
+            <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
           </div>
-        </div>
-
-        <ModeSwitcher 
-          activeMode={activeMode} 
-          onModeChange={handleModeChange}
-          className="mx-4 hidden lg:flex flex-1 max-w-2xl bg-transparent border-none" 
-        />
-
-        <div className="flex items-center gap-2">
-          <AppMenu 
-            conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
-            onSignOut={async () => {
-              await signOut();
-              await navigate({ to: "/login", replace: true });
-            }}
+          
+          <div className="mx-2 h-6 w-px bg-white/10" />
+          
+          <ModeSwitcher 
+            activeMode={activeMode} 
+            onModeChange={handleModeChange}
+            className="border-none bg-transparent" 
           />
+          
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 lg:hidden"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <Menu className="size-6 text-muted-foreground" />
+            </Button>
+            
+            <AppMenu 
+              conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
+              onSignOut={async () => {
+                await signOut();
+                await navigate({ to: "/login", replace: true });
+              }}
+            />
+          </div>
         </div>
       </header>
 
       <div className="lg:hidden z-30">
-        <ModeSwitcher activeMode={activeMode} onModeChange={handleModeChange} />
       </div>
 
       <main className="relative z-10 flex flex-1 overflow-hidden">
