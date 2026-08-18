@@ -141,12 +141,21 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [minimized, setMinimized] = useState(false);
   const [askFloating, setAskFloating] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [activeVoiceOption, setActiveVoiceOption] = useState<string>(DEFAULT_VOICE_SETTINGS.voiceId);
   const [isLiveActive, setIsLiveActive] = useState(false);
 
   useEffect(() => {
     setIsLiveActive(active);
   }, [active]);
+
+  // Sync settings when modified elsewhere (e.g. Settings page)
+  useEffect(() => {
+    const handleStorage = () => {
+      const latest = readLocalVoiceSettings();
+      setVoiceSettings(latest);
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const { ensureCredits, openUpgrade, refresh: refreshCredits } = useCredits();
 
@@ -154,7 +163,6 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     setMicSupported(typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia));
     const initial = readLocalVoiceSettings();
     setVoiceSettings(initial);
-    internalVoiceSettingsRef.current = initial;
   }, []);
 
   const captureFrame = useCallback((): string | null => {
