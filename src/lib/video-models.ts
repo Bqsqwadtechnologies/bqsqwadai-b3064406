@@ -7,7 +7,7 @@
  * (see `video-catalog.server.ts`). Never hardcode a video price anywhere else.
  */
 
-export type VideoProviderId = "kyma" | "veo" | "kling";
+export type VideoProviderId = "heygen" | "kyma" | "veo" | "kling";
 
 export type VideoModelConfig = {
   /** BQ-facing model id — the only id the browser ever sends. */
@@ -38,9 +38,9 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-standard",
     displayName: "BQ Video Standard",
-    provider: "kyma",
+    provider: "heygen",
     providerModel: "avatar-video-v3",
-    active: false,
+    active: true,
 
     creditPerSecond: 7,
     costType: "per_second",
@@ -54,9 +54,9 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-1080p",
     displayName: "BQ Video 1080P",
-    provider: "kyma",
+    provider: "heygen",
     providerModel: "avatar-video-v3-1080p",
-    active: false,
+    active: true,
 
     creditPerSecond: 10,
     costType: "per_second",
@@ -70,9 +70,9 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-2k",
     displayName: "BQ Video 2K",
-    provider: "kyma",
+    provider: "heygen",
     providerModel: "avatar-video-v3-2k",
-    active: false,
+    active: true,
 
     creditPerSecond: 13,
     costType: "per_second",
@@ -86,9 +86,9 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-4k",
     displayName: "BQ Video 4K",
-    provider: "kyma",
+    provider: "heygen",
     providerModel: "avatar-video-v3-4k",
-    active: false,
+    active: true,
 
     creditPerSecond: 16,
     costType: "per_second",
@@ -104,7 +104,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video Cinematic",
     provider: "veo",
     providerModel: "veo-3.1-fast",
-    active: true,
+    active: false,
 
     creditPerSecond: 13,
     costType: "per_second",
@@ -120,7 +120,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video Cinematic (Kling)",
     provider: "kling",
     providerModel: "kling-v2-1",
-    active: true,
+    active: false,
     creditPerSecond: 13,
     costType: "per_second",
     durations: [5, 10],
@@ -211,7 +211,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video Cinematic Lite",
     provider: "veo",
     providerModel: "veo-3.1-lite",
-    active: true,
+    active: false,
     creditPerSecond: 10,
     costType: "per_second",
     durations: [8, 15],
@@ -226,7 +226,7 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video Cinematic Pro",
     provider: "veo",
     providerModel: "veo-3.1",
-    active: true,
+    active: false,
     creditPerSecond: 16,
     costType: "per_second",
     durations: [8, 15, 30],
