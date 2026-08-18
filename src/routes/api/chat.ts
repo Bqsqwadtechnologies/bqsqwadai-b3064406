@@ -796,6 +796,46 @@ export const Route = createFileRoute("/api/chat")({
               }
             },
           }),
+          generateVideo: tool({
+            description:
+              "Generate a professional video or animation using HeyGen. Call this for any video/movie/clip request.",
+            inputSchema: z.object({
+              prompt: z.string().min(3).describe("A detailed cinematic brief for the video."),
+              quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
+              presenter: z
+                .boolean()
+                .default(true)
+                .describe("Whether to include a talking AI presenter/avatar."),
+            }),
+            execute: async ({
+              prompt,
+              quality,
+              presenter,
+            }: {
+              prompt: string;
+              quality: "standard" | "hd" | "2k" | "4k";
+              presenter: boolean;
+            }) => {
+              try {
+                const { runVideoStart } = await import("@/lib/studio-actions.server");
+                const result = await runVideoStart({
+                  idToken: idToken as string,
+                  prompt,
+                  quality,
+                  presenter,
+                });
+                return {
+                  jobId: result.jobId,
+                  credits: result.credits,
+                  quality,
+                  status: "started",
+                };
+              } catch (error) {
+                const message = error instanceof Error ? error.message : "Video generation failed.";
+                return { error: message };
+              }
+            },
+          }),
         };
 
         let result: any;
