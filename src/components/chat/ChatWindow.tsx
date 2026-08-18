@@ -534,14 +534,9 @@ export function ChatWindow() {
               placeholder={`Message ${currentModeConfig.label}...`}
               storageKey={`persona:${activeMode}`}
             />
-          ) : activeMode === "live-voice" ? (
+          ) : activeMode === "live-voice" || activeMode === "live-camera" ? (
             <LiveAssistant 
-              withCamera={false} 
-              onExit={() => setActiveMode("general")} 
-            />
-          ) : activeMode === "live-camera" ? (
-            <LiveAssistant 
-              withCamera={true} 
+              withCamera={activeMode === "live-camera"} 
               onExit={() => setActiveMode("general")} 
             />
           ) : (
