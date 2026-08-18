@@ -324,11 +324,15 @@ export function ChatWindow() {
   const submit = useCallback(
     (text: string) => {
       const value = text.trim();
-      if ((!value && files.length === 0) || isBusy) return;
+      if ((!value && attachments.length === 0) || isBusy) return;
+      if (attachmentsUploading) {
+        toast.info("Please wait for the upload to finish.");
+        return;
+      }
       if (!ensureFreeChat()) return;
       
       const recentText = messages.slice(-4).flatMap(m => (m.parts ?? []).map(p => p.type === "text" ? (p as any).text : "")).join(" ");
-      const plan = orchestrate(value, "chat", { hasAttachments: files.length > 0, recentText });
+      const plan = orchestrate(value, "chat", { hasAttachments: attachments.length > 0, recentText });
       
       if (plan.kind !== "model" && plan.kind !== "device") {
         // Only device intents are handled outside the normal model path now.
@@ -340,29 +344,22 @@ export function ChatWindow() {
 
 
       setInput("");
-      const attached = files;
-      setFiles([]);
+      const fileParts = readyParts();
+      clearAttachments();
       
       const messageId = `u_${Date.now().toString(36)}`;
       const turnKey = `turn_${chatId}_${messageId}`;
 
-      if (attached.length === 0) {
+      if (fileParts.length === 0) {
         void sendMessage({ text: value }, { body: { idempotencyKey: turnKey, requestId: plan.id } });
       } else {
-        void (async () => {
-          try {
-            const fileParts = await Promise.all(attached.map(async file => ({
-              name: file.name,
-              contentType: file.type || "application/octet-stream",
-              url: await readAsDataUrl(file),
-              size: file.size,
-            })));
-            await sendMessage({ text: value || "Analyze this." }, { body: { attachments: fileParts, idempotencyKey: turnKey, requestId: plan.id } });
-          } catch (e) { toast.error("Attachment failed."); }
-        })();
+        void sendMessage(
+          { text: value || "Analyze this." },
+          { body: { attachments: fileParts, idempotencyKey: turnKey, requestId: plan.id } },
+        );
       }
     },
-    [files, isBusy, messages, sendMessage, ensureFreeChat, chatId]
+    [attachments.length, attachmentsUploading, readyParts, clearAttachments, isBusy, messages, sendMessage, ensureFreeChat, chatId]
   );
 
   const dictation = useDictation({
@@ -433,17 +430,6 @@ export function ChatWindow() {
     savedRef.current = "";
     setHistoryOpen(false);
   }, [setMessages]);
-
-  const addFiles = useCallback((incoming: FileList | null) => {
-    if (!incoming || incoming.length === 0) return;
-    const accepted: File[] = [];
-    for (const file of Array.from(incoming)) {
-      if (file.size > 20 * 1024 * 1024) { toast.error(`${file.name} is > 20MB.`); continue; }
-      accepted.push(file);
-    }
-    if (accepted.length === 0) return;
-    setFiles((prev) => [...prev, ...accepted].slice(0, 10));
-  }, []);
 
   const handleModeChange = (mode: AiMode) => {
     const config = AI_MODES.find(m => m.id === mode);
