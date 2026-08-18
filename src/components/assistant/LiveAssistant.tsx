@@ -366,6 +366,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
       )}
 
       <div className={cn("relative flex h-full w-full flex-col overflow-hidden bg-black", minimized ? "pointer-events-none fixed inset-0 -z-10 opacity-0" : "")}>
+        {liveMode !== "camera" && (
         <div className="relative z-10 flex items-center justify-between p-4">
            <div className="flex items-center gap-3">
               <span className="text-sm font-semibold text-white">BQ Sqwad AI Live</span>
@@ -375,9 +376,10 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
              <Settings2 className="size-5" />
            </Button>
         </div>
+        )}
 
         <div className="flex-1 relative flex flex-col items-center justify-center">
-            {active && (
+            {active && liveMode !== "camera" && (
               <div className="absolute top-0 left-0 right-0 p-4 z-20 pointer-events-none">
                  <div className="max-w-md mx-auto bg-black/40 backdrop-blur-md rounded-2xl border border-white/5 p-3 text-center">
                     <p className="text-white/60 text-xs uppercase tracking-widest font-bold">
@@ -415,11 +417,15 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                    onFlip={() => void start(facing === "user" ? "environment" : "user")}
                    onPresenterChange={handlePresenterChange}
                    getLevel={() => presenterLevelRef.current}
+                   onOpenSettings={() => setShowSettings(true)}
+                   onSendText={(text) => voice.sendText(text)}
+                   micOn={micOn}
+                   onToggleMic={() => voice.toggleMute()}
                 />
             )}
         </div>
 
-        <div className="p-6 flex justify-center gap-4 bg-gradient-to-t from-black via-black/80 to-transparent">
+        <div className={cn("flex justify-center gap-4 bg-gradient-to-t from-black via-black/80 to-transparent", liveMode === "camera" ? "p-2" : "p-6")}>
              <Button 
                 variant={liveMode === "voice" ? "hero" : "ghost"}
                 className="rounded-full w-24"
