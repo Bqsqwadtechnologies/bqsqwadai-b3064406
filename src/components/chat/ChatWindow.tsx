@@ -329,12 +329,14 @@ export function ChatWindow() {
       const recentText = messages.slice(-4).flatMap(m => (m.parts ?? []).map(p => p.type === "text" ? (p as any).text : "")).join(" ");
       const plan = orchestrate(value, "chat", { hasAttachments: files.length > 0, recentText });
       
-      if (plan.kind !== "model") {
+      if (plan.kind !== "model" && plan.kind !== "device") {
+        // Only device intents are handled outside the normal model path now.
+        // Creative, research, and task intents fall through to use model tools.
         setInput("");
-        // Handling non-model plans (simplified for brevity)
         toast.info("Processing " + plan.kind);
         return;
       }
+
 
       setInput("");
       const attached = files;

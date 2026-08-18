@@ -102,13 +102,9 @@ export function orchestrate(
   const intents = parseDeviceSequence(text);
   if (intents.length > 0) return { ...base, kind: "device", intents };
 
-  // Task/Agent Mode detection.
-  if (TASK_SIGNALS.test(text)) return { ...base, kind: "task", objective: text };
-  
-  // Research Mode detection.
-  if (RESEARCH_SIGNALS.test(text) || text.toLowerCase().includes("deep research")) {
-    return { ...base, kind: "research", question: text };
-  }
+  // Task/Agent and Research intents are now handled by the model with tools 
+  // to avoid "swallowing" messages into a client-side toast.
+
 
 
   // A call is only ever placed from a clear, complete request. Anything
@@ -132,17 +128,8 @@ export function orchestrate(
     return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
   }
 
-  // Creative/Document intents (backup if route detection missed it)
-  if (IMAGE_EDIT_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "edit" };
-  if (IMAGE_GEN_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "generate" };
-  if (CARTOON_SIGNALS.test(text)) return { ...base, kind: "cartoon", text };
-  if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
-  if (DOC_SIGNALS.test(text)) return { ...base, kind: "document", text };
+  // Creative/Document intents are now handled by the model with tools.
 
-  // Intelligent fallback: if it looks like research or high complexity, mark it
-  if (text.length > 500 || /\b(analyze|compare|research|investigate|summarize|detailed analysis)\b/i.test(text)) {
-    return { ...base, kind: "research", question: text };
-  }
 
   return { ...base, kind: "model" };
 }

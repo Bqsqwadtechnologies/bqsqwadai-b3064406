@@ -157,7 +157,7 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requirePermission } = await import("./admin-access.server");
     const perm: AdminPermission = data.action === "grantCredits" ? "billing.manage" : "users.manage";
-    await requirePermission(data.idToken, perm);
+    const identity = await requirePermission(data.idToken, perm);
 
     const { adminSetDoc } = await import("./firebase-admin.server");
     
@@ -166,26 +166,26 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
     } else if (data.action === "reactivate") {
       await adminSetDoc(`users/${data.uid}`, { suspended: false, updatedAt: new Date() });
     } else if (data.action === "makePremium") {
-      await adminSetDoc(`users/${data.uid}`, { plan: "premium", updatedAt: new Date() });
+      await adminSetDoc(`users/${data.uid}`, { subscriptionPlan: "premium", updatedAt: new Date() });
     } else if (data.action === "makeFree") {
-      await adminSetDoc(`users/${data.uid}`, { plan: "free", updatedAt: new Date() });
+      await adminSetDoc(`users/${data.uid}`, { subscriptionPlan: "free", updatedAt: new Date() });
     } else if (data.action === "grantCredits" && data.amount) {
-      const { grantCredits, LEDGER_TYPES } = await import("./credits.server");
-      const { getFirebaseAuth } = await import("./firebase");
-      const current = getFirebaseAuth().currentUser;
+      const { grantCredits } = await import("./credits.server");
 
       await grantCredits({
         uid: data.uid,
         credits: data.amount,
         feature: "admin-grant",
         reason: "Administrative manual grant from Control Center",
-        adminUid: current?.uid || "system",
+        adminUid: identity.uid,
+        adminEmail: identity.email,
         note: `Admin grant to user ${data.uid}`,
       });
     }
 
     return { success: true };
   });
+
 
 export const listActiveAnnouncements = createServerFn({ method: "GET" })
   .handler(async () => {

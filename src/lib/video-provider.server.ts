@@ -79,6 +79,8 @@ export async function saveVideoProviderConfig(
 
 /** Ordered list of engines to attempt for a new job. */
 export async function providerOrder(): Promise<VideoProvider[]> {
-  // HeyGen is the primary video provider.
-  return [];
+  // HeyGen is the primary video provider, but we allow Veo as an engine option
+  // in the Video Studio via model selection.
+  return ["veo"];
 }
+

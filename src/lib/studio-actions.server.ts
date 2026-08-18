@@ -115,11 +115,14 @@ export async function runVideoStart(input: {
   
   const result = await runHeygenStart({
     idToken: input.idToken,
-    typeId: "avatar-video", // Default to avatar video
+    typeId: "avatar-iii", // Standard presenter
     quality: heygenQuality as any,
     aspect: "landscape" as any,
     text: input.prompt,
+    // Ensure we respect the presenter flag: normal text-to-video should be scriptless if false
+    ...(input.presenter === false ? { typeId: "video-agent" } : {}),
   });
+
 
   return { jobId: result.jobId, credits: result.estimatedCredits };
 }
