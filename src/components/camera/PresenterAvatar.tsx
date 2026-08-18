@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
-import { Bot, User } from "lucide-react";
+import { Bot } from "lucide-react";
+import robotMale from "@/assets/live-robot-male.png";
+import robotFemale from "@/assets/live-robot-female.png";
 
 export type PresenterMode = "camera" | "female" | "male" | "robot" | "custom";
 
@@ -56,30 +58,37 @@ export function PresenterAvatar({
           ? "bg-[radial-gradient(circle_at_50%_35%,hsl(160_84%_50%/0.35),transparent_65%)]"
           : "bg-[radial-gradient(circle_at_50%_35%,hsl(var(--neon)/0.3),transparent_65%)]";
 
+  const robotSrc = mode === "female" ? robotFemale : mode === "male" ? robotMale : null;
+
   return (
     <div className={`absolute inset-0 grid place-items-center ${bg}`} aria-hidden="true">
       <div
         ref={ringRef}
-        className="relative flex size-40 items-center justify-center rounded-full border border-border/60 bg-background/70 backdrop-blur-md transition-transform duration-75 sm:size-56"
+        className="relative flex size-full max-h-full max-w-full items-center justify-center overflow-hidden rounded-[inherit] transition-transform duration-75"
       >
         {mode === "custom" && customImageUrl ? (
           <img
             src={customImageUrl}
             alt="Custom presenter avatar"
-            className="size-full rounded-full object-cover"
+            className="size-full object-cover"
           />
-        ) : mode === "robot" ? (
-          <Bot className="size-16 text-neon sm:size-24" />
+        ) : robotSrc ? (
+          <img
+            src={robotSrc}
+            alt={mode === "female" ? "Female AI robot character" : "Male AI robot character"}
+            loading="lazy"
+            width={816}
+            height={816}
+            className="size-full object-contain drop-shadow-[0_0_25px_rgba(255,255,255,0.25)]"
+          />
         ) : (
-          <User
-            className={`size-16 sm:size-24 ${mode === "female" ? "text-pink-400" : "text-sky-400"}`}
-          />
+          <Bot className="size-16 text-neon sm:size-24" />
         )}
         {/* "mouth" bar that grows with TTS amplitude — a simple lip-sync cue,
             not a real viseme/phoneme animation. */}
         <div
           ref={mouthRef}
-          className="absolute bottom-6 h-1 w-8 rounded-full bg-foreground/70 transition-[height,border-radius] duration-75 sm:bottom-8"
+          className="absolute bottom-3 h-1 w-8 rounded-full bg-foreground/70 transition-[height,border-radius] duration-75"
         />
       </div>
     </div>
