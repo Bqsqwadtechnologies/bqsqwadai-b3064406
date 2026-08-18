@@ -132,6 +132,11 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [minimized, setMinimized] = useState(false);
   const [askFloating, setAskFloating] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [isLiveActive, setIsLiveActive] = useState(false);
+
+  useEffect(() => {
+    setIsLiveActive(active);
+  }, [active]);
 
   const { ensureCredits, openUpgrade, refresh: refreshCredits } = useCredits();
 
@@ -331,7 +336,19 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
            </Button>
         </div>
 
-        <div className="flex-1 relative flex items-center justify-center">
+        <div className="flex-1 relative flex flex-col items-center justify-center">
+            {active && (
+              <div className="absolute top-0 left-0 right-0 p-4 z-20 pointer-events-none">
+                 <div className="max-w-md mx-auto bg-black/40 backdrop-blur-md rounded-2xl border border-white/5 p-3 text-center">
+                    <p className="text-white/60 text-xs uppercase tracking-widest font-bold">
+                       {status === "listening" ? "Assistant is listening..." : 
+                        status === "processing" ? "Assistant is thinking..." :
+                        status === "speaking" ? "Assistant is speaking..." : "Live Session Active"}
+                    </p>
+                 </div>
+              </div>
+            )}
+
             {liveMode === "voice" ? (
                 <LiveVoiceView 
                    state={orbState === "thinking" ? "processing" : (orbState === "error" ? "idle" : orbState)} 
