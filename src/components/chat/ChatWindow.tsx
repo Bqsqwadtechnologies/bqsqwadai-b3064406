@@ -476,7 +476,7 @@ export function ChatWindow() {
       <header className="z-40 flex h-14 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
         <div className="flex h-full items-center gap-0 px-4">
           <div className="flex shrink-0 items-center">
-            <LogoLink showText={false} />
+            <LogoLink showText={true} />
           </div>
 
           <ModeSwitcher 
@@ -534,14 +534,9 @@ export function ChatWindow() {
               placeholder={`Message ${currentModeConfig.label}...`}
               storageKey={`persona:${activeMode}`}
             />
-          ) : activeMode === "live-voice" ? (
+          ) : activeMode === "live-voice" || activeMode === "live-camera" ? (
             <LiveAssistant 
-              withCamera={false} 
-              onExit={() => setActiveMode("general")} 
-            />
-          ) : activeMode === "live-camera" ? (
-            <LiveAssistant 
-              withCamera={true} 
+              withCamera={activeMode === "live-camera"} 
               onExit={() => setActiveMode("general")} 
             />
           ) : (
@@ -616,14 +611,27 @@ export function ChatWindow() {
                       <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
                     </PromptInputTools>
                     <div className="flex items-center gap-2">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className={cn("h-10 w-10", dictation.state === 'recording' && "text-destructive animate-pulse")} 
-                        onClick={() => dictation.state === 'recording' ? dictation.stop() : dictation.start()}
-                      >
-                        {dictation.state === 'recording' ? <MicOff className="size-6" /> : <Mic className="size-6" />}
-                      </Button>
+                      {dictation.state === 'idle' ? (
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-10 w-10" 
+                          onClick={() => dictation.start()}
+                        >
+                          <Mic className="size-6" />
+                        </Button>
+                      ) : (
+                        <DictationBar 
+                          state={dictation.state}
+                          level={dictation.level}
+                          seconds={dictation.seconds}
+                          language={dictation.language}
+                          onLanguageChange={dictation.setLanguage}
+                          onStop={dictation.stop}
+                          onTranscribe={dictation.transcribe}
+                          onDiscard={dictation.discard}
+                        />
+                      )}
                       <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} className="h-10 w-10" />
                     </div>
                  </PromptInputFooter>
