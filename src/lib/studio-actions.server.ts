@@ -545,6 +545,11 @@ export async function runVideoGenerate(input: {
   const credits = videoGenerationCost(quality, seconds, liveVideo.rates);
 
   const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   if (balance.total < credits) {
     throw new Error(
       `Insufficient credits — this generation requires ${credits} credits, but you have ${balance.total} credits.`,
