@@ -56,7 +56,7 @@ export const MessageContent = ({
 }: MessageContentProps) => (
   <div
     className={cn(
-      "is-user:dark flex w-fit min-w-0 max-w-[92%] flex-col gap-1.5 overflow-hidden text-base leading-normal",
+      "is-user:dark flex w-fit min-w-0 max-w-[85%] flex-col gap-1.5 overflow-hidden break-words [overflow-wrap:anywhere] text-base leading-normal",
       "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-white shadow-md",
       "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none",
       className,
@@ -337,7 +337,10 @@ const streamdownPlugins = { cjk, code, math, mermaid };
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
     <Streamdown
-      className={cn("size-full text-base [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
+      className={cn(
+        "size-full min-w-0 break-words text-base [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+        className,
+      )}
       plugins={streamdownPlugins}
       {...props}
     />

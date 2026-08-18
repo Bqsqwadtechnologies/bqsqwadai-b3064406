@@ -66,6 +66,8 @@ import { AppMenu, transcript } from "@/components/AppMenu";
 import { LogoMark, LogoLink } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { ModeSwitcher } from "@/components/chat/ModeSwitcher";
+import { AttachmentTray } from "@/components/chat/AttachmentTray";
+import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { AI_MODES, type AiMode } from "@/lib/modes";
 import { PersonaChat } from "@/components/chat/PersonaChat";
 import { DictationBar } from "@/components/chat/DictationBar";
@@ -155,15 +157,6 @@ function SearchSources({ output }: { output: WebSearchOutput }) {
   );
 }
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-    reader.readAsDataURL(file);
-  });
-}
-
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
   if (!current) throw new Error("You are signed out.");
@@ -191,8 +184,16 @@ export function ChatWindow() {
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
+  const {
+    attachments,
+    add: addFiles,
+    remove: removeAttachment,
+    retry: retryAttachment,
+    clear: clearAttachments,
+    uploading: attachmentsUploading,
+    readyParts,
+  } = useComposerAttachments();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRef = useRef<string>("");
@@ -323,11 +324,15 @@ export function ChatWindow() {
   const submit = useCallback(
     (text: string) => {
       const value = text.trim();
-      if ((!value && files.length === 0) || isBusy) return;
+      if ((!value && attachments.length === 0) || isBusy) return;
+      if (attachmentsUploading) {
+        toast.info("Please wait for the upload to finish.");
+        return;
+      }
       if (!ensureFreeChat()) return;
       
       const recentText = messages.slice(-4).flatMap(m => (m.parts ?? []).map(p => p.type === "text" ? (p as any).text : "")).join(" ");
-      const plan = orchestrate(value, "chat", { hasAttachments: files.length > 0, recentText });
+      const plan = orchestrate(value, "chat", { hasAttachments: attachments.length > 0, recentText });
       
       if (plan.kind !== "model" && plan.kind !== "device") {
         // Only device intents are handled outside the normal model path now.
@@ -339,29 +344,22 @@ export function ChatWindow() {
 
 
       setInput("");
-      const attached = files;
-      setFiles([]);
+      const fileParts = readyParts();
+      clearAttachments();
       
       const messageId = `u_${Date.now().toString(36)}`;
       const turnKey = `turn_${chatId}_${messageId}`;
 
-      if (attached.length === 0) {
+      if (fileParts.length === 0) {
         void sendMessage({ text: value }, { body: { idempotencyKey: turnKey, requestId: plan.id } });
       } else {
-        void (async () => {
-          try {
-            const fileParts = await Promise.all(attached.map(async file => ({
-              name: file.name,
-              contentType: file.type || "application/octet-stream",
-              url: await readAsDataUrl(file),
-              size: file.size,
-            })));
-            await sendMessage({ text: value || "Analyze this." }, { body: { attachments: fileParts, idempotencyKey: turnKey, requestId: plan.id } });
-          } catch (e) { toast.error("Attachment failed."); }
-        })();
+        void sendMessage(
+          { text: value || "Analyze this." },
+          { body: { attachments: fileParts, idempotencyKey: turnKey, requestId: plan.id } },
+        );
       }
     },
-    [files, isBusy, messages, sendMessage, ensureFreeChat, chatId]
+    [attachments.length, attachmentsUploading, readyParts, clearAttachments, isBusy, messages, sendMessage, ensureFreeChat, chatId]
   );
 
   const dictation = useDictation({
@@ -432,17 +430,6 @@ export function ChatWindow() {
     savedRef.current = "";
     setHistoryOpen(false);
   }, [setMessages]);
-
-  const addFiles = useCallback((incoming: FileList | null) => {
-    if (!incoming || incoming.length === 0) return;
-    const accepted: File[] = [];
-    for (const file of Array.from(incoming)) {
-      if (file.size > 20 * 1024 * 1024) { toast.error(`${file.name} is > 20MB.`); continue; }
-      accepted.push(file);
-    }
-    if (accepted.length === 0) return;
-    setFiles((prev) => [...prev, ...accepted].slice(0, 10));
-  }, []);
 
   const handleModeChange = (mode: AiMode) => {
     const config = AI_MODES.find(m => m.id === mode);
@@ -539,8 +526,8 @@ export function ChatWindow() {
             </div>
           ) : (
             <>
-          <Conversation className="flex-1 touch-pan-y pointer-events-auto">
-            <ConversationContent className="mx-auto w-full max-w-4xl px-4 py-4 md:px-6">
+          <Conversation className="flex-1 touch-pan-y pointer-events-auto overflow-x-hidden">
+            <ConversationContent className="mx-auto w-full max-w-3xl gap-6 overflow-x-hidden px-3 py-4 sm:px-4 md:px-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
                   <div className="mt-8 grid gap-2 sm:grid-cols-2">
@@ -602,8 +589,20 @@ export function ChatWindow() {
 
           <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent pb-8 pt-12 px-4 md:px-6">
              <div className="mx-auto w-full max-w-4xl">
-               <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[32px] border-neon/30 bg-black/40 backdrop-blur-md">
-                 <PromptInputTextarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} placeholder="Message BQ Sqwad AI..." className="min-h-[60px] text-lg" />
+               <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md">
+                 <AttachmentTray
+                   attachments={attachments}
+                   onRemove={removeAttachment}
+                   onRetry={retryAttachment}
+                 />
+                 <PromptInputTextarea
+                   ref={textareaRef}
+                   value={input}
+                   onChange={e => setInput(e.target.value)}
+                   placeholder="Message BQ Sqwad AI..."
+                   rows={1}
+                   className="min-h-[52px] max-h-[168px] overflow-y-auto break-words px-4 py-3 text-base sm:text-base"
+                 />
                  <PromptInputFooter>
                     <PromptInputTools>
                       <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
@@ -630,7 +629,14 @@ export function ChatWindow() {
                           onDiscard={dictation.discard}
                         />
                       )}
-                      <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} className="h-10 w-10" />
+                      <PromptInputSubmit
+                        status={status}
+                        disabled={
+                          attachmentsUploading ||
+                          (!input.trim() && attachments.length === 0 && !isBusy)
+                        }
+                        className="h-10 w-10"
+                      />
                     </div>
                  </PromptInputFooter>
                </PromptInput>
@@ -641,7 +647,14 @@ export function ChatWindow() {
         </div>
       </main>
 
-      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/*,application/pdf,text/plain"
+        className="hidden"
+        onChange={e => { addFiles(e.target.files); e.target.value = ""; }}
+      />
     </div>
   );
 }
