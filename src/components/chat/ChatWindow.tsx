@@ -526,8 +526,8 @@ export function ChatWindow() {
             </div>
           ) : (
             <>
-          <Conversation className="flex-1 touch-pan-y pointer-events-auto">
-            <ConversationContent className="mx-auto w-full max-w-4xl px-4 py-4 md:px-6">
+          <Conversation className="flex-1 touch-pan-y pointer-events-auto overflow-x-hidden">
+            <ConversationContent className="mx-auto w-full max-w-3xl gap-6 overflow-x-hidden px-3 py-4 sm:px-4 md:px-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
                   <div className="mt-8 grid gap-2 sm:grid-cols-2">
@@ -589,8 +589,20 @@ export function ChatWindow() {
 
           <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent pb-8 pt-12 px-4 md:px-6">
              <div className="mx-auto w-full max-w-4xl">
-               <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[32px] border-neon/30 bg-black/40 backdrop-blur-md">
-                 <PromptInputTextarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} placeholder="Message BQ Sqwad AI..." className="min-h-[60px] text-lg" />
+               <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md">
+                 <AttachmentTray
+                   attachments={attachments}
+                   onRemove={removeAttachment}
+                   onRetry={retryAttachment}
+                 />
+                 <PromptInputTextarea
+                   ref={textareaRef}
+                   value={input}
+                   onChange={e => setInput(e.target.value)}
+                   placeholder="Message BQ Sqwad AI..."
+                   rows={1}
+                   className="min-h-[52px] max-h-[168px] overflow-y-auto break-words px-4 py-3 text-base sm:text-base"
+                 />
                  <PromptInputFooter>
                     <PromptInputTools>
                       <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
@@ -617,7 +629,14 @@ export function ChatWindow() {
                           onDiscard={dictation.discard}
                         />
                       )}
-                      <PromptInputSubmit status={status} disabled={!input.trim() && files.length === 0 && !isBusy} className="h-10 w-10" />
+                      <PromptInputSubmit
+                        status={status}
+                        disabled={
+                          attachmentsUploading ||
+                          (!input.trim() && attachments.length === 0 && !isBusy)
+                        }
+                        className="h-10 w-10"
+                      />
                     </div>
                  </PromptInputFooter>
                </PromptInput>
