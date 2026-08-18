@@ -63,7 +63,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AppMenu, transcript } from "@/components/AppMenu";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark, LogoLink } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { ModeSwitcher } from "@/components/chat/ModeSwitcher";
 import { AI_MODES, type AiMode } from "@/lib/modes";
@@ -329,12 +329,14 @@ export function ChatWindow() {
       const recentText = messages.slice(-4).flatMap(m => (m.parts ?? []).map(p => p.type === "text" ? (p as any).text : "")).join(" ");
       const plan = orchestrate(value, "chat", { hasAttachments: files.length > 0, recentText });
       
-      if (plan.kind !== "model") {
+      if (plan.kind !== "model" && plan.kind !== "device") {
+        // Only device intents are handled outside the normal model path now.
+        // Creative, research, and task intents fall through to use model tools.
         setInput("");
-        // Handling non-model plans (simplified for brevity)
         toast.info("Processing " + plan.kind);
         return;
       }
+
 
       setInput("");
       const attached = files;
@@ -474,17 +476,18 @@ export function ChatWindow() {
       <header className="z-40 flex h-16 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
         <div className="flex h-14 items-center gap-2 px-4">
           <div className="flex items-center gap-2">
-            <LogoMark size="sm" />
-            <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
+            <LogoLink />
           </div>
+
           
           <div className="mx-2 h-6 w-px bg-white/10" />
           
           <ModeSwitcher 
             activeMode={activeMode} 
             onModeChange={handleModeChange}
-            className="border-none bg-transparent" 
+            className="flex-1 border-none bg-transparent" 
           />
+
           
           <div className="ml-auto flex items-center gap-2">
             <Button

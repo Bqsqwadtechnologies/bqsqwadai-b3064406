@@ -168,15 +168,29 @@ export async function rewardVerifiedInvitee(inviteeUid: string): Promise<void> {
 }
 
 /** Extra reward when the invitee completes their first paid order. Idempotent. */
-export async function rewardFirstPayment(inviteeUid: string): Promise<void> {
+export async function rewardFirstPayment(inviteeUid: string, reference: string = "initial"): Promise<void> {
   const pricing = await getPricing();
   if (!pricing.referrals.enabled || pricing.referrals.firstPaymentCredits <= 0) return;
+  
   const row = await rowForInvitee(inviteeUid);
-  if (!row || row.status === "paid") return;
+  if (!row) return;
+
+  // Ensure we only reward once per invitee for their "first" payment.
+  // We use a deterministic event key to prevent ballooning on renewals.
+  const rewardKey = `ref_pay_reward_${inviteeUid}`;
+  const alreadyRewarded = await adminGetDoc(`referralEvents/${rewardKey}`).catch(() => null);
+  if (alreadyRewarded || row.status === "paid") return;
+
+  await adminSetDoc(`referralEvents/${rewardKey}`, {
+    uid: row.referrerUid,
+    inviteeUid,
+    reference,
+    createdAt: new Date().toISOString(),
+  });
 
   await adminSetDoc(`referrals/${row.id}`, {
     status: "paid",
-    creditsAwarded: row.creditsAwarded + pricing.referrals.firstPaymentCredits,
+    creditsAwarded: (row.creditsAwarded || 0) + pricing.referrals.firstPaymentCredits,
     updatedAt: new Date().toISOString(),
   });
   await grantCredits({
@@ -186,6 +200,7 @@ export async function rewardFirstPayment(inviteeUid: string): Promise<void> {
     note: `Referral reward — ${row.inviteeEmail || row.inviteeUid} made their first purchase`,
   });
 }
+
 
 export async function listReferralsFor(referrerUid: string, limit = 200): Promise<ReferralRow[]> {
   const rows = await adminQuery({

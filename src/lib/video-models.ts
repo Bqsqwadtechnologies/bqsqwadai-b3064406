@@ -40,7 +40,8 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video Standard",
     provider: "kyma",
     providerModel: "avatar-video-v3",
-    active: true,
+    active: false,
+
     creditPerSecond: 7,
     costType: "per_second",
     durations: [5, 10, 15, 20],
@@ -55,7 +56,8 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video 1080P",
     provider: "kyma",
     providerModel: "avatar-video-v3-1080p",
-    active: true,
+    active: false,
+
     creditPerSecond: 10,
     costType: "per_second",
     durations: [5, 10],
@@ -70,7 +72,8 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video 2K",
     provider: "kyma",
     providerModel: "avatar-video-v3-2k",
-    active: true,
+    active: false,
+
     creditPerSecond: 13,
     costType: "per_second",
     durations: [5, 10],
@@ -85,7 +88,8 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     displayName: "BQ Video 4K",
     provider: "kyma",
     providerModel: "avatar-video-v3-4k",
-    active: true,
+    active: false,
+
     creditPerSecond: 16,
     costType: "per_second",
     durations: [8],
@@ -98,9 +102,10 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-veo-3",
     displayName: "BQ Video Cinematic",
-    provider: "kyma",
-    providerModel: "veo-3",
-    active: false,
+    provider: "veo",
+    providerModel: "veo-3.1-fast",
+    active: true,
+
     creditPerSecond: 13,
     costType: "per_second",
     durations: [8],
@@ -110,6 +115,22 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     imageToVideo: true,
     entitlement: null,
   },
+  {
+    id: "bq-video-kling-1",
+    displayName: "BQ Video Cinematic (Kling)",
+    provider: "kling",
+    providerModel: "kling-v2-1",
+    active: true,
+    creditPerSecond: 13,
+    costType: "per_second",
+    durations: [5, 10],
+    providerDurations: [5, 10],
+    resolution: "1080p",
+    audio: true,
+    imageToVideo: true,
+    entitlement: null,
+  },
+
   {
     id: "bq-video-seedance-2-fast",
     displayName: "BQ Video Swift",
@@ -185,7 +206,38 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
     imageToVideo: true,
     entitlement: null,
   },
+  {
+    id: "bq-video-veo-3-lite",
+    displayName: "BQ Video Cinematic Lite",
+    provider: "veo",
+    providerModel: "veo-3.1-lite",
+    active: true,
+    creditPerSecond: 10,
+    costType: "per_second",
+    durations: [8, 15],
+    providerDurations: [8],
+    resolution: "1080p",
+    audio: true,
+    imageToVideo: true,
+    entitlement: null,
+  },
+  {
+    id: "bq-video-veo-3-pro",
+    displayName: "BQ Video Cinematic Pro",
+    provider: "veo",
+    providerModel: "veo-3.1",
+    active: true,
+    creditPerSecond: 16,
+    costType: "per_second",
+    durations: [8, 15, 30],
+    providerDurations: [8],
+    resolution: "4K",
+    audio: true,
+    imageToVideo: true,
+    entitlement: null,
+  },
 ];
+
 
 /** Hard safety ceiling regardless of admin configuration. */
 export const MAX_VIDEO_SECONDS = 60;

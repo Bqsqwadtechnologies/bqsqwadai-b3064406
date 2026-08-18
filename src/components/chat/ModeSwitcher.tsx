@@ -23,9 +23,10 @@ export function ModeSwitcher({ activeMode, onModeChange, className }: ModeSwitch
   }, [activeMode]);
 
   return (
-    <div className={cn("w-full bg-black/40 border-b border-white/5", className)}>
+    <div className={cn("w-full bg-transparent overflow-hidden", className)}>
       <ScrollArea className="w-full whitespace-nowrap">
-        <div className="flex w-max items-center gap-1 p-2 px-3">
+        <div className="flex w-max items-center gap-1.5 p-2 px-3">
+
           {AI_MODES.map((mode) => {
             const Icon = mode.icon;
             const isActive = activeMode === mode.id;
