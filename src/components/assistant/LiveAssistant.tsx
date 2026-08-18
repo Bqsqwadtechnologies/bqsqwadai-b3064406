@@ -452,7 +452,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
             exit={{ opacity: 0, y: 20 }}
             className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
           >
-            <div className="w-full max-w-md bg-zinc-900 rounded-3xl border border-white/10 p-6 shadow-2xl">
+            <div className="w-full max-w-md max-h-[85vh] overflow-y-auto bg-zinc-900 rounded-3xl border border-white/10 p-6 shadow-2xl">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-xl font-bold text-white">Live Settings</h3>
                 <Button variant="ghost" size="icon" onClick={() => setShowSettings(false)} className="rounded-full text-white/70">
