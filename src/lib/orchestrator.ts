@@ -102,8 +102,9 @@ export function orchestrate(
   const intents = parseDeviceSequence(text);
   if (intents.length > 0) return { ...base, kind: "device", intents };
 
-  // Task/Agent and Research intents are now handled by the model with tools 
-  // to avoid "swallowing" messages into a client-side toast.
+  // Complex intents (research, task, analysis) now flow through to the AI model
+  // to ensure prompts aren't "swallowed" into client-side toasts.
+
 
 
 

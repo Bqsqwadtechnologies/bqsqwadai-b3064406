@@ -435,7 +435,8 @@ export async function recordSubscribedReferral(input: {
     await adminSetDoc(`referralProfiles/${referrerUid}`, {
       subscribedReferrals: (referrer.subscribedReferrals || 0) + 1,
       updatedAt: new Date().toISOString(),
-    });
+    }, { merge: true });
+
 
     await notify(
       referrerUid,
