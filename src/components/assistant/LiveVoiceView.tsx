@@ -57,7 +57,8 @@ export function LiveVoiceView({
       <div className="relative flex flex-1 items-center justify-center w-full">
         <VoiceVisualizer 
           state={active ? state : "idle"} 
-          level={level} 
+          level={level}
+          className="scale-110 sm:scale-125"
         />
         
         {!active && (

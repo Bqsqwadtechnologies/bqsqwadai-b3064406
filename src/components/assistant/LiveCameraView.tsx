@@ -1,4 +1,4 @@
-import { Camera, CameraOff, RefreshCw, X, User, UserCheck } from "lucide-react";
+import { Camera, CameraOff, RefreshCw, X, User, UserCheck, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
@@ -65,8 +65,8 @@ export function LiveCameraView({
         </div>
       </div>
 
-      {/* Center View Area */}
-      <div className="relative flex-1 w-full max-w-4xl mx-auto my-4 rounded-3xl overflow-hidden bg-black/40 border border-white/10 shadow-2xl z-10">
+      {/* Center View Area - Cinematic Wide Screen */}
+      <div className="relative flex-1 w-full max-w-5xl mx-auto my-4 rounded-3xl overflow-hidden bg-black/40 border border-white/10 shadow-2xl z-10 aspect-video sm:aspect-auto">
         {presenterMode === "camera" ? (
           <div className="relative w-full h-full">
             <video
