@@ -23,7 +23,7 @@ async function token() {
 
 const PREFERENCES = [
   { id: "auto" as const, label: "Auto (recommended)" },
-  { id: "veo" as const, label: "BQ video engine" },
+  { id: "heygen" as const, label: "BQ video engine" },
 ];
 
 export function AdminVideoProviders() {
