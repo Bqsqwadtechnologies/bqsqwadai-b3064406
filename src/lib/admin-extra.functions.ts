@@ -162,14 +162,12 @@ export const getVideoProviderAdmin = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken);
     const providers = await import("./video-provider.server");
-    const kling = await import("./kling.server");
-    const kyma = await import("./kyma.server");
+    const heygen = await import("./heygen.server");
     const catalog = await import("./video-catalog.server");
     const analytics = await import("./analytics.server");
-    const [config, status, kymaState, models, usage, errors] = await Promise.all([
+    const heygenReady = heygen.heygenConfigured();
+    const [config, models, usage, errors] = await Promise.all([
       providers.getVideoProviderConfig(true),
-      kling.klingStatus(),
-      kyma.kymaStatus(),
       catalog.getVideoModels(true),
       analytics.listUsageLogs(500),
       analytics.listErrorLogs(120),
@@ -180,12 +178,16 @@ export const getVideoProviderAdmin = createServerFn({ method: "POST" })
     return {
       config,
       models,
-      kling: { configured: status.configured, ok: status.ok, message: status.message },
-      kyma: { configured: kymaState.configured, ok: kymaState.ok, message: kymaState.message },
+      kyma: {
+        configured: heygenReady,
+        ok: heygenReady,
+        message: heygenReady
+          ? "Video engine connected."
+          : "Video engine is not configured yet.",
+      },
       usage: {
         total: videoUsage.length,
-        kling: videoUsage.filter((u) => u.feature === "video-kling").length,
-        kyma: videoUsage.filter((u) => u.feature === "video-kyma").length,
+        kyma: videoUsage.filter((u) => u.feature.startsWith("video-")).length,
         byModel: Object.entries(byModel)
           .map(([model, count]) => ({ model, count }))
           .sort((a, b) => b.count - a.count)
