@@ -446,15 +446,11 @@ export function ChatWindow() {
 
   const handleModeChange = (mode: AiMode) => {
     const config = AI_MODES.find(m => m.id === mode);
-    if (config?.to && !config.isPersona) {
+    if (config?.to) {
       void navigate({ to: config.to });
       return;
     }
     setActiveMode(mode);
-    if (mode === "live-voice" || mode === "live-camera") {
-      setActiveMode(mode);
-      return;
-    }
   };
 
   const currentModeConfig = AI_MODES.find(m => m.id === activeMode);
