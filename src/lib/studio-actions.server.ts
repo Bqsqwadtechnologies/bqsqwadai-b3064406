@@ -451,6 +451,13 @@ export async function runImageEdit(input: {
   backgroundImage?: StudioAttachment;
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  const attachmentsCount = 1 + (input.backgroundImage ? 1 : 0);
+  if (attachmentsCount > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const pricing = await getPricing();
   const credits = imageEditCost(pricing.quality, input.quality);
   await spendCredits({
