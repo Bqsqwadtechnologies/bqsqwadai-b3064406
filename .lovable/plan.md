@@ -1,39 +1,42 @@
-# BQ Sqwad AI — Critical Restoration + Advanced Live AI Fix
+# Plan: BQ Sqwad AI — AI Live Voice & Live Camera Performance Upgrade
 
-Restore canonical separation between Live Voice and Live Camera, repair the header branding, and ensure unified credit/admin access.
+Upgrade the AI Live Voice and AI Live Camera features with improved accuracy, lower latency, and a professional multimodal UI, while preserving the existing core engine.
 
-## Proposed Changes
+## User-facing changes
 
-### 1. Header & Navigation Restoration
-- **Main Logo Restoration**: Place `LogoLink` at the top-left of `ChatWindow.tsx`.
-- **Mode Switcher Refinement**: Update `ModeSwitcher.tsx` to align beside the logo. Use professional icons (Mic, Camera, Bot) for modes.
-- **Horizontal Stability**: Ensure only the mode bar scrolls horizontally; main chat remains vertical only.
+- **Improved Voice Accuracy**: The assistant will hear you more clearly, including support for Nigerian Pidgin, Chinese, and other languages with automatic detection.
+- **Faster Responses**: Optimized AI pipeline for near-instant replies after you finish speaking.
+- **New Professional Visualization**: The old red waveform is replaced by a soft, glowing AI orb that responds to your actual voice level in real-time.
+- **Natural Interruption**: You can naturally speak over the AI to change the subject or stop its response.
+- **Automatic Transcription**: No more manual buttons — just speak and the AI understands.
+- **Cinematic Live Camera**: A new wide-screen layout for Live Camera with integrated settings for camera and microphone selection.
+- **Focused Interaction**: The text chat box automatically minimizes during live voice sessions to give you a full-screen immersive experience.
 
-### 2. Live AI Separation
-- **Explicit Mode Handling**: Update `LiveAssistant.tsx` to strictly respect `withCamera` prop. If `withCamera={false}`, it is a pure Voice experience (no camera initialization, no camera UI).
-- **Route Sync**: Update `/voice` and `/camera` routes to use `LiveAssistant` with the correct props.
-- **Visual Distinction**:
-    - **Live Voice**: Pure audio focus, circular visualizer, status indicators (Listening/Thinking/Speaking).
-    - **Live Camera**: Video preview focus, vision processing status, camera controls.
+## Technical details
 
-### 3. Credit & Admin Security
-- **Unified Credit Engine**: Ensure all modes check the same Firestore balance (Permanent + Subscription).
-- **Admin Bypass**: Harden server-side checks in `credits.server.ts` to grant unrestricted access to authorized admin UIDs.
-- **Zero-Trust Logic**: Credits and admin status are verified via Firebase ID tokens in every sensitive operation.
+- **Voice Engine (`use-voice-engine.ts`)**:
+  - Enforce "Fast Response Mode" (480ms endpointing) for all live sessions.
+  - Refine Voice Activity Detection (VAD) thresholds (`SPEECH_MARGIN`, `SPEECH_FLOOR`) for better background noise rejection.
+  - Optimize `runTurn` to parallelize authentication, vision frame capture, and transcription.
+  - Implement robust barge-in detection with adaptive noise floor monitoring.
+- **Intelligence (`voice-turn.ts`)**:
+  - Ensure the system authoritative routing defaults to the `GPT-5.6 Luna` model for low-latency multimodal reasoning.
+  - Update system prompts to emphasize natural, concise, spoken-friendly responses without markdown or emojis.
+- **Visualization (`VoiceVisualizer.tsx`)**:
+  - Remove legacy bar-based visualization.
+  - Implement a `framer-motion` based organic orb with:
+    - **Listening**: Soft emerald pulse scaling with real-time mic amplitude.
+    - **Processing**: Amber "thinking" shimmer/rotation.
+    - **Speaking**: Neon-blue ripple synchronized with TTS playback level.
+- **UI/UX Architecture**:
+  - **`LiveAssistant.tsx`**: Coordinate state between voice engine and visualizer; remove legacy red waveform references.
+  - **`LiveCameraView.tsx`**: Refactor layout to `aspect-video` for cinematic feel; add `CameraSettingsOverlay` for local device control.
+  - **`ChatWindow.tsx`**: Add `isLiveActive` context check to hide `PromptInput` when the live assistant is in use.
+- **STT Pipeline (`transcribe.ts`)**:
+  - Confirm OpenAI Whisper endpoint is configured for automatic language detection to support Pidgin/Multilingual inputs.
 
-## Technical Details
-
-### Frontend
-- **`src/components/chat/ChatWindow.tsx`**: Reintroduce `LogoLink` in the header.
-- **`src/components/assistant/LiveAssistant.tsx`**: Add guards to prevent camera access in voice-only mode.
-- **`src/lib/modes.ts`**: Verify icons for "live-voice" and "live-camera".
-
-### Backend
-- **`src/lib/credits.server.ts`**:
-    - Update `isAdminProfile` to use a more robust check (email, UID, and `isAdmin` flag).
-    - Ensure `getBalance` correctly returns `ADMIN_CREDITS` for admins.
-- **`src/lib/vision.functions.ts`**: Ensure frame analysis honors admin bypass.
-
-### Routes
-- **`src/routes/voice.tsx`**: Force `withCamera={false}`.
-- **`src/routes/camera.tsx`**: Force `withCamera={true}`.
+## Constraints & Preservation
+- **DO NOT** rebuild the voice engine; improve the existing one.
+- **DO NOT** modify General AI, Video Generator, or Admin Dashboard.
+- **DO NOT** expose API keys in the frontend.
+- **DO NOT** change the BQ Sqwad AI logo.
