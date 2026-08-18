@@ -476,9 +476,9 @@ export function ChatWindow() {
       <header className="z-40 flex h-16 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
         <div className="flex h-14 items-center gap-2 px-4">
           <div className="flex items-center gap-2">
-            <LogoMark size="sm" />
-            <span className="hidden text-xl font-bold tracking-tight text-white sm:inline">BQ Sqwad AI</span>
+            <LogoLink />
           </div>
+
           
           <div className="mx-2 h-6 w-px bg-white/10" />
           
