@@ -30,9 +30,7 @@ function sanitizeDurations(value: unknown, fallback: number[]): number[] {
 function mergeModel(base: VideoModelConfig, patch: Partial<VideoModelConfig>): VideoModelConfig {
   const provider: VideoProviderId =
     patch.provider === "heygen" ||
-    patch.provider === "kyma" ||
-    patch.provider === "veo" ||
-    patch.provider === "kling"
+    patch.provider === "kyma"
       ? patch.provider
       : base.provider;
   const rate = Number(patch.creditPerSecond);

@@ -204,7 +204,7 @@ export const saveVideoProviderAdmin = createServerFn({ method: "POST" })
     z
       .object({
         idToken: z.string().min(20),
-        preference: z.enum(["auto", "heygen"]).optional(),
+        preference: z.enum(["heygen"]).optional(),
         klingEnabled: z.boolean().optional(),
         klingModel: z.string().trim().max(60).optional(),
         fallback: z.boolean().optional(),
