@@ -77,6 +77,7 @@ export async function getVideoModels(force = false): Promise<VideoModelConfig[]>
   } catch {
     /* never block a render on a config read — defaults are authoritative */
   }
+  value = enforceHeygenOnly(value);
   cache = { value, at: Date.now() };
   return value;
 }
@@ -120,7 +121,9 @@ export async function saveVideoModel(
   patch: Partial<VideoModelConfig> & { id: string },
 ): Promise<VideoModelConfig[]> {
   const current = await getVideoModels(true);
-  const next = current.map((model) => (model.id === patch.id ? mergeModel(model, patch) : model));
+  const next = enforceHeygenOnly(
+    current.map((model) => (model.id === patch.id ? mergeModel(model, patch) : model)),
+  );
   await adminSetDoc("config/videoModels", {
     json: JSON.stringify(next),
     updatedAt: new Date().toISOString(),
