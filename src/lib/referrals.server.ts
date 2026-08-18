@@ -190,7 +190,7 @@ export async function rewardFirstPayment(inviteeUid: string, reference: string =
 
   await adminSetDoc(`referrals/${row.id}`, {
     status: "paid",
-    creditsAwarded: row.creditsAwarded + pricing.referrals.firstPaymentCredits,
+    creditsAwarded: (row.creditsAwarded || 0) + pricing.referrals.firstPaymentCredits,
     updatedAt: new Date().toISOString(),
   });
   await grantCredits({

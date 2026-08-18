@@ -433,7 +433,7 @@ export async function recordSubscribedReferral(input: {
     });
 
     await adminSetDoc(`referralProfiles/${referrerUid}`, {
-      subscribedReferrals: referrer.subscribedReferrals + 1,
+      subscribedReferrals: (referrer.subscribedReferrals || 0) + 1,
       updatedAt: new Date().toISOString(),
     });
 
