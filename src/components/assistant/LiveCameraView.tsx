@@ -14,6 +14,7 @@ interface LiveCameraViewProps {
   onEnd: () => void;
   onFlip: () => void;
   onPresenterChange: (mode: PresenterMode) => void;
+  getLevel: () => number;
 }
 
 export function LiveCameraView({
@@ -27,6 +28,7 @@ export function LiveCameraView({
   onEnd,
   onFlip,
   onPresenterChange,
+  getLevel,
 }: LiveCameraViewProps) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-between p-6 overflow-hidden">
@@ -105,7 +107,7 @@ export function LiveCameraView({
           <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-white/5 to-transparent">
              <PresenterAvatar 
                 mode={presenterMode} 
-                getLevel={() => 0} // Subtle idle movement
+                getLevel={getLevel}
                 active={active}
                 customImageUrl={customAvatarUrl}
              />

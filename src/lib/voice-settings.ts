@@ -153,6 +153,8 @@ export function writeLocalVoiceSettings(patch: Partial<VoiceSettings>) {
   if (patch.background !== undefined) ls.setItem(KEYS.background, patch.background ? "1" : "0");
   if (patch.fastMode !== undefined) ls.setItem(KEYS.fastMode, patch.fastMode ? "1" : "0");
   if (patch.floating !== undefined) ls.setItem(KEYS.floating, patch.floating ? "1" : "0");
+  // Dispatch a storage event so other components (like LiveAssistant) can react instantly.
+  window.dispatchEvent(new Event("storage"));
 }
 
 /**
