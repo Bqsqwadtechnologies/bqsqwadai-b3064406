@@ -15,11 +15,11 @@ const attachments = z
       mimeType: z.string().trim().min(3).max(120),
       dataUrl: z
         .string()
-        .max(14_000_000)
+        .max(20_000_000)
         .refine((v) => v.startsWith("data:"), "Unsupported file"),
     }),
   )
-  .max(4)
+  .max(100) // Increased to allow dynamic limit based on credits
   .default([]);
 
 /** Video accepts up to 10 scene images, one per scene of the sequence. */

@@ -69,6 +69,14 @@ export async function runImageGeneration(input: {
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const tier = IMAGE_QUALITY[input.quality];
+  const balance = await getBalance(uid);
+
+  // Enforce upload limit based on credits (1 upload per 20 credits minimum, or use daily limits)
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: tier.featureId,
@@ -107,7 +115,7 @@ export async function runVideoStart(input: {
   attachments?: any[];
   presenter?: boolean;
 }): Promise<{ jobId: string; credits: number }> {
-
+  const uid = await requireUid(input.idToken);
   const { runHeygenStart } = await import("@/lib/heygen-actions.server");
   const { normaliseVideoQualityTier } = await import("@/lib/video-pricing");
   const quality = normaliseVideoQualityTier(input.quality);
@@ -115,6 +123,12 @@ export async function runVideoStart(input: {
   // Map standard video quality to HeyGen quality
   const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : "standard";
   
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const result = await runHeygenStart({
     idToken: input.idToken,
     typeId: "avatar-iii", // Standard presenter
@@ -154,6 +168,12 @@ export async function runMusicGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: "music",
@@ -200,6 +220,12 @@ export async function runPdfGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: "pdf",
@@ -258,6 +284,12 @@ export async function runResumeGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: "resume",
@@ -310,6 +342,12 @@ export async function runDocumentGeneration(input: {
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const spec = DOC_FORMATS[input.format];
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: input.format === "pdf" ? "pdf" : "social-post",
@@ -368,6 +406,8 @@ export async function runPrices(): Promise<Record<string, number>> {
     ["pdf", 25],
     ["resume", 20],
     ["social-post", 10],
+    ["logo", 20],
+    ["banner", 20],
   ];
   const out: Record<string, number> = {};
   for (const [id, fallback] of entries) {
@@ -411,6 +451,13 @@ export async function runImageEdit(input: {
   backgroundImage?: StudioAttachment;
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  const attachmentsCount = 1 + (input.backgroundImage ? 1 : 0);
+  if (attachmentsCount > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const pricing = await getPricing();
   const credits = imageEditCost(pricing.quality, input.quality);
   await spendCredits({
@@ -505,6 +552,11 @@ export async function runVideoGenerate(input: {
   const credits = videoGenerationCost(quality, seconds, liveVideo.rates);
 
   const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   if (balance.total < credits) {
     throw new Error(
       `Insufficient credits — this generation requires ${credits} credits, but you have ${balance.total} credits.`,
