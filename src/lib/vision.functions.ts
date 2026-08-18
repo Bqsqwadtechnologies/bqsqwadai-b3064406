@@ -249,7 +249,7 @@ export const assessCameraQuality = createServerFn({ method: "POST" })
 
     const perSecond = cameraRate(pricing.quality, target);
     const balance = await credits.getBalance(uid);
-    if (balance.total < perSecond * policy.minSecondsAffordable) {
+    if (balance.total < perSecond) {
       return {
         ...none,
         reasons: assessment.reasons,
