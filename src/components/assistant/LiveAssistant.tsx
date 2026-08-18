@@ -394,6 +394,75 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
              </Button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showSettings && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          >
+            <div className="w-full max-w-md bg-zinc-900 rounded-3xl border border-white/10 p-6 shadow-2xl">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-bold text-white">Live Settings</h3>
+                <Button variant="ghost" size="icon" onClick={() => setShowSettings(false)} className="rounded-full text-white/70">
+                  <X className="size-5" />
+                </Button>
+              </div>
+
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-white/60">Voice Output</label>
+                  <div className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5">
+                    <span className="text-white font-medium">Spoken Answers</span>
+                    <Button 
+                       variant={voiceOn ? "hero" : "ghost"} 
+                       size="sm"
+                       onClick={() => setVoiceOn(!voiceOn)}
+                       className="rounded-full"
+                    >
+                      {voiceOn ? "Enabled" : "Disabled"}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-white/60">Intelligence</label>
+                  <div className="p-3 bg-white/5 rounded-xl border border-white/5">
+                    <span className="text-white font-medium">ChatGPT Luna (v5.6)</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-white/60">Performance</label>
+                  <div className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
+                    <span className="text-white font-medium">Fast Response Mode</span>
+                    <span className="text-emerald-400 text-xs font-bold uppercase">Active</span>
+                  </div>
+                </div>
+                
+                {liveMode === "camera" && (
+                   <div className="space-y-2">
+                     <label className="text-sm font-medium text-white/60">Resolution</label>
+                     <div className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
+                       <span className="text-white font-medium">Adaptive Quality</span>
+                       <span className="text-neon text-xs font-bold uppercase">{quality.toUpperCase()}</span>
+                     </div>
+                   </div>
+                )}
+              </div>
+
+              <Button 
+                className="w-full mt-8 rounded-full py-6 text-lg font-bold"
+                onClick={() => setShowSettings(false)}
+              >
+                Close Settings
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };
