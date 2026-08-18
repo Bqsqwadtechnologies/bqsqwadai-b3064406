@@ -7,7 +7,7 @@
  * (see `video-catalog.server.ts`). Never hardcode a video price anywhere else.
  */
 
-export type VideoProviderId = "heygen" | "kyma" | "veo" | "kling";
+export type VideoProviderId = "heygen" | "kyma";
 
 export type VideoModelConfig = {
   /** BQ-facing model id — the only id the browser ever sends. */
@@ -102,8 +102,8 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-veo-3",
     displayName: "BQ Video Cinematic",
-    provider: "veo",
-    providerModel: "veo-3.1-fast",
+    provider: "heygen",
+    providerModel: "avatar-video-v3-cinematic",
     active: false,
 
     creditPerSecond: 13,
@@ -117,9 +117,9 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   },
   {
     id: "bq-video-kling-1",
-    displayName: "BQ Video Cinematic (Kling)",
-    provider: "kling",
-    providerModel: "kling-v2-1",
+    displayName: "BQ Video Cinematic (Ultra)",
+    provider: "heygen",
+    providerModel: "avatar-video-v3-ultra",
     active: false,
     creditPerSecond: 13,
     costType: "per_second",
@@ -209,8 +209,8 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-veo-3-lite",
     displayName: "BQ Video Cinematic Lite",
-    provider: "veo",
-    providerModel: "veo-3.1-lite",
+    provider: "heygen",
+    providerModel: "avatar-video-v3-lite",
     active: false,
     creditPerSecond: 10,
     costType: "per_second",
@@ -224,8 +224,8 @@ export const DEFAULT_VIDEO_MODELS: VideoModelConfig[] = [
   {
     id: "bq-video-veo-3-pro",
     displayName: "BQ Video Cinematic Pro",
-    provider: "veo",
-    providerModel: "veo-3.1",
+    provider: "heygen",
+    providerModel: "avatar-video-v3-pro",
     active: false,
     creditPerSecond: 16,
     costType: "per_second",
