@@ -29,10 +29,9 @@ import {
   type Generation,
 } from "@/components/studio/studio-shared";
 import { StudioConfirmDialog } from "@/components/studio/StudioConfirmDialog";
-import { AvatarVideoPanel } from "@/components/studio/AvatarVideoPanel";
 import { VideoEditPanel } from "@/components/studio/VideoEditPanel";
 
-type Mode = "generate" | "avatar" | "edit";
+type Mode = "generate" | "edit";
 
 /** Active render jobs survive reloads and app switches. */
 const ACTIVE_JOB_KEY = "bq.studio.videoJob";
@@ -240,7 +239,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        {(["generate", "avatar", "edit"] as Mode[]).map((m) => (
+        {(["generate", "edit"] as Mode[]).map((m) => (
           <button
             key={m}
             type="button"
@@ -251,14 +250,10 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           >
             {m === "generate"
               ? "AI video (text to video)"
-              : m === "avatar"
-                ? "Avatar & presenter video"
-                : "Edit an existing video"}
+              : "Edit an existing video"}
           </button>
         ))}
       </div>
-
-      {mode === "avatar" && <AvatarVideoPanel onGenerated={onGenerated} />}
 
       {mode === "edit" && <VideoEditPanel onGenerated={onGenerated} />}
 
@@ -267,8 +262,7 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           <div className="space-y-1">
             <h3 className="text-base font-semibold">AI Video Generator</h3>
             <p className="text-xs text-muted-foreground">
-              Create videos from text, images and creative prompts. No presenter photo needed — for
-              a talking presenter, switch to Avatar &amp; presenter video.
+              Create professional videos from text, images and creative prompts.
             </p>
           </div>
           <div className="space-y-2">

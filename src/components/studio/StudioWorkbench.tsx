@@ -95,7 +95,7 @@ const TOOLS: Array<{ id: ToolId; label: string; icon: typeof ImageIcon; blurb: s
     icon: Wand2,
     blurb: "Remove/replace backgrounds, enhance, edit objects",
   },
-  { id: "video", label: "Video", icon: Film, blurb: "Short AI video clips in HD or 4K" },
+  { id: "video", label: "Video", icon: Film, blurb: "Professional AI videos in HD or 4K" },
   { id: "music", label: "Music", icon: Music, blurb: "Original instrumental tracks" },
   { id: "pdf", label: "PDF", icon: FileText, blurb: "Documents from a brief or template" },
   { id: "resume", label: "Resume", icon: UserRound, blurb: "Formatted, downloadable CV" },
