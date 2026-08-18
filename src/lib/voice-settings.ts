@@ -6,7 +6,8 @@
  * visitors keep it on this device only. Nothing in the app may pick a voice,
  * language, style or speed of its own — every feature reads from here.
  */
-import { DEFAULT_VOICE_ID, voiceById } from "./voices";
+import { DEFAULT_VOICE_ID, voiceById as getVoiceById } from "./voices";
+export { voiceById } from "./voices";
 import { setPreferredVoice } from "./speech";
 
 export type ResponseStyle = "concise" | "balanced" | "detailed" | "friendly" | "professional";
