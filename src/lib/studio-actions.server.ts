@@ -123,6 +123,12 @@ export async function runVideoStart(input: {
   // Map standard video quality to HeyGen quality
   const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : "standard";
   
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const result = await runHeygenStart({
     idToken: input.idToken,
     typeId: "avatar-iii", // Standard presenter
@@ -162,6 +168,12 @@ export async function runMusicGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: "music",
@@ -208,6 +220,12 @@ export async function runPdfGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: "pdf",
@@ -266,6 +284,12 @@ export async function runResumeGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: "resume",
@@ -318,6 +342,12 @@ export async function runDocumentGeneration(input: {
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const spec = DOC_FORMATS[input.format];
+  const balance = await getBalance(uid);
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: input.format === "pdf" ? "pdf" : "social-post",
