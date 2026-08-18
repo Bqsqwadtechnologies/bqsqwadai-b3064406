@@ -13,7 +13,7 @@ Restore and enhance the Live Talking Avatar system using BQ Sqwad character asse
 ## Proposed Changes
 
 ### AI Live & Avatars
-- **Talking Avatar Engine**: Update `PresenterAvatar.tsx` to support the five BQ Sqwad characters.
+- **Talking Avatar Engine**: Update `PresenterAvatar.tsx` to support the five BQ Sqwad characters (EP, Ziking, Star, Goodshina, Ella).
 - **Lip-Sync Restoration**: Implement audio-reactive mouth movement and subtle idle animations (breathing, eye movement) driven by the `use-voice-engine.ts` hook.
 - **State Indicators**: Add clear visual feedback for "Listening", "Thinking", and "Speaking" states on the avatar overlay.
 - **Character Sync**: Ensure voice selection (male/female) automatically matches the selected character's gender.
