@@ -45,7 +45,6 @@ const SHORT_END_SILENCE_MS = 1600;
 /** Fast Response Mode: 480ms endpointing for near-instant replies. */
 const FAST_END_SILENCE_MS = 480;
 const FAST_SHORT_END_SILENCE_MS = 720;
-const FAST_SHORT_END_SILENCE_MS = 720;
 const MAX_UTTERANCE_MS = 45_000;
 /** Speech must clear the adaptive noise floor by this margin. */
 /** Lowered thresholds for more sensitive/accurate speech detection in quiet environments. */
