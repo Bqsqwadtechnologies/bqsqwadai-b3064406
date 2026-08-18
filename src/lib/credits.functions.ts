@@ -305,9 +305,9 @@ export const setLiveCameraQuality = createServerFn({ method: "POST" })
     const perSecond = cameraRate(pricing.quality, quality);
 
     const balance = await credits.getBalance(user.uid);
-    if (balance.total < perSecond * 5) {
+    if (balance.total < perSecond) {
       throw new Error(
-        `You need at least ${Math.ceil(perSecond * 5)} credits to run the camera at that quality.`,
+        `You need more credits to run the camera at that quality.`,
       );
     }
 
