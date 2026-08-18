@@ -508,6 +508,16 @@ export const Route = createFileRoute("/api/chat")({
         );
         context.push(
           [
+            "You have a generateVideo tool. Whenever the user asks you to create, generate, or animate a",
+            "video, clip, movie, or animation, call generateVideo. This uses HeyGen for professional results.",
+            "If they want a specific BQ character (Star, Ella, EP, Goodshina, Ziking), ensure the prompt",
+            "describes them clearly. Video generation is a paid feature in the AI Studio; never promise",
+            "it for free. After the tool returns, reply with one short sentence; the video job is tracked",
+            "automatically in the Studio.",
+          ].join(" "),
+        );
+        context.push(
+          [
             "You have a deviceAction tool for phone/device requests: torch/flashlight, screen",
             "brightness, phone calls, text messages, contacts, current location, maps, nearby places,",
             "directions, opening the camera or system settings, opening another app (Facebook,",
