@@ -376,6 +376,8 @@ export async function runPrices(): Promise<Record<string, number>> {
     ["pdf", 25],
     ["resume", 20],
     ["social-post", 10],
+    ["logo", 20],
+    ["banner", 20],
   ];
   const out: Record<string, number> = {};
   for (const [id, fallback] of entries) {
