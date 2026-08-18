@@ -1,4 +1,4 @@
-import { Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeX, X, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VoiceVisualizer } from "./VoiceVisualizer";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ interface LiveVoiceViewProps {
   onToggleVoice: () => void;
   onEnd: () => void;
   onStart: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function LiveVoiceView({
@@ -25,6 +26,7 @@ export function LiveVoiceView({
   onToggleVoice,
   onEnd,
   onStart,
+  onOpenSettings,
 }: LiveVoiceViewProps) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-between p-6 overflow-hidden">
@@ -43,14 +45,24 @@ export function LiveVoiceView({
           </div>
         </div>
         
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={onEnd}
-          className="rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
-        >
-          <X className="size-5" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onOpenSettings}
+            className="rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            <Settings className="size-5" />
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={onEnd}
+            className="rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            <X className="size-5" />
+          </Button>
+        </div>
       </div>
 
       {/* Center Section: Visualizer */}

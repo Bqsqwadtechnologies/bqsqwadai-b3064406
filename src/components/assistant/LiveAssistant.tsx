@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { trackEvent } from "@/lib/analytics";
 import {
   Camera,
@@ -331,7 +332,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
               <span className="text-sm font-semibold text-white">BQ Sqwad AI Live</span>
               <div className={cn("size-2 rounded-full", active ? "bg-emerald-500 animate-pulse" : "bg-white/30")} />
            </div>
-           <Button variant="ghost" size="icon" className="text-white" onClick={() => setShowSettings(!showSettings)}>
+           <Button variant="ghost" size="icon" className="text-white/40 hover:text-white" onClick={() => setShowSettings(true)}>
              <Settings2 className="size-5" />
            </Button>
         </div>
@@ -357,10 +358,11 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                    voiceOn={voiceOn}
                    active={active}
                    onToggleMic={() => voice.toggleMute()}
-                   onToggleVoice={() => { setVoiceOn(!voiceOn); voice.interrupt(); }}
-                   onEnd={end}
-                   onStart={() => start(facing)}
-                />
+                    onToggleVoice={() => { setVoiceOn(!voiceOn); voice.interrupt(); }}
+                    onEnd={end}
+                    onStart={() => start(facing)}
+                    onOpenSettings={() => setShowSettings(true)}
+                 />
             ) : (
                 <LiveCameraView 
                    videoRef={videoRef}
