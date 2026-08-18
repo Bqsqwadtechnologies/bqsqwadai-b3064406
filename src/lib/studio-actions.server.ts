@@ -69,6 +69,16 @@ export async function runImageGeneration(input: {
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const tier = IMAGE_QUALITY[input.quality];
+  const pricing = await getPricing();
+  const balance = await getBalance(uid);
+  const cost = IMAGE_QUALITY[input.quality].fallback;
+
+  // Enforce upload limit based on credits (1 upload per 20 credits minimum, or use daily limits)
+  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
+  if ((input.attachments?.length ?? 0) > allowedUploads) {
+    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
+  }
+
   const credits = await chargeFeature({
     uid,
     featureId: tier.featureId,

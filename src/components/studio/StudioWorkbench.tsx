@@ -52,8 +52,8 @@ type ToolId = "image" | "image-edit" | "video" | "music" | "pdf" | "resume" | "d
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
-const MAX_FILES = 4;
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_FILES = 100; // Increased to allow dynamic limit
+const MAX_BYTES = 20 * 1024 * 1024; // Increased to 20MB to match composer
 
 /** What each tool can usefully take as an attachment. */
 const ACCEPT: Record<ToolId, { accept: string; hint: string }> = {
@@ -159,9 +159,11 @@ function AttachBar({
   const add = async (list: FileList | null) => {
     if (!list || list.length === 0) return;
     const picked: Attachment[] = [];
+    const allowed = Math.max(1, Math.floor((creditTotal ?? 0) / 20));
+
     for (const file of Array.from(list)) {
-      if (files.length + picked.length >= MAX_FILES) {
-        toast.error(`You can attach up to ${MAX_FILES} files.`);
+      if (files.length + picked.length >= allowed) {
+        toast.error(`Credit balance limit: you can attach up to ${allowed} files.`);
         break;
       }
       if (file.size > MAX_BYTES) {
@@ -184,12 +186,14 @@ function AttachBar({
           type="button"
           size="sm"
           variant="secondary"
-          disabled={disabled || files.length >= MAX_FILES}
+          disabled={disabled || files.length >= Math.max(1, Math.floor((creditTotal ?? 0) / 20))}
           onClick={() => inputRef.current?.click()}
         >
           <Plus className="mr-1.5 size-4" /> Add file
         </Button>
-        <span className="text-xs text-muted-foreground">{config.hint}</span>
+        <span className="text-xs text-muted-foreground">
+          {files.length} / {Math.max(1, Math.floor((creditTotal ?? 0) / 20))} allowed
+        </span>
         <input
           ref={inputRef}
           type="file"

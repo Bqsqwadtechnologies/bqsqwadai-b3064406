@@ -329,7 +329,7 @@ export async function generateImageBytes(
   attachments: StudioAttachment[] = [],
 ): Promise<Uint8Array> {
   const { getOpenAiApiKey } = await import("@/lib/ai-gateway.server");
-  const refs = imageAttachments(attachments).slice(0, 3);
+  const refs = imageAttachments(attachments);
   const instruction = `${prompt}\n\nRender this as a ${IMAGE_QUALITY[quality].hint}.${
     refs.length > 0
       ? "\n\nUse the attached image(s) as the base: apply the requested edit and keep the subject recognisable."
@@ -344,7 +344,7 @@ export async function generateImageBytes(
     body: JSON.stringify({
       model: "dall-e-3",
       prompt: instruction,
-      n: 1,
+      n: 1, // DALL-E 3 only supports n=1 currently
       size: quality === "standard" ? "1024x1024" : "1792x1024",
       quality: quality === "standard" ? "standard" : "hd",
       response_format: "b64_json",
