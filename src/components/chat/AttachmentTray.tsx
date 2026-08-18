@@ -1,0 +1,75 @@
+import { FileText, RefreshCcw, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { ComposerAttachment } from "@/hooks/use-composer-attachments";
+
+type Props = {
+  attachments: ComposerAttachment[];
+  onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+  className?: string;
+};
+
+const formatSize = (bytes: number) =>
+  bytes > 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+export function AttachmentTray({ attachments, onRemove, onRetry, className }: Props) {
+  if (attachments.length === 0) return null;
+
+  return (
+    <div className={cn("flex w-full flex-wrap gap-2 px-3 pt-3", className)}>
+      {attachments.map((a) => (
+        <div
+          key={a.id}
+          className={cn(
+            "relative flex w-[190px] max-w-full items-center gap-2 rounded-xl border bg-white/5 p-2",
+            a.status === "error" ? "border-destructive/60" : "border-white/10",
+          )}
+        >
+          <div className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-black/60">
+            {a.previewUrl ? (
+              <img src={a.previewUrl} alt={a.name} className="size-full object-cover" />
+            ) : (
+              <div className="flex size-full items-center justify-center text-muted-foreground">
+                <FileText className="size-4" />
+              </div>
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-medium text-white">{a.name}</p>
+            {a.status === "uploading" ? (
+              <>
+                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-neon transition-[width] duration-200 ease-out"
+                    style={{ width: `${a.progress}%` }}
+                  />
+                </div>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">Uploading {a.progress}%</p>
+              </>
+            ) : a.status === "error" ? (
+              <button
+                type="button"
+                onClick={() => onRetry(a.id)}
+                className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-destructive"
+              >
+                <RefreshCcw className="size-3" /> Retry
+              </button>
+            ) : (
+              <p className="mt-0.5 text-[10px] text-muted-foreground">Ready . {formatSize(a.size)}</p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            aria-label={`Remove ${a.name}`}
+            onClick={() => onRemove(a.id)}
+            className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border border-white/20 bg-black text-muted-foreground hover:text-white"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
