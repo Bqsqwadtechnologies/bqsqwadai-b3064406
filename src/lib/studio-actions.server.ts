@@ -115,7 +115,7 @@ export async function runVideoStart(input: {
   attachments?: any[];
   presenter?: boolean;
 }): Promise<{ jobId: string; credits: number }> {
-
+  const uid = await requireUid(input.idToken);
   const { runHeygenStart } = await import("@/lib/heygen-actions.server");
   const { normaliseVideoQualityTier } = await import("@/lib/video-pricing");
   const quality = normaliseVideoQualityTier(input.quality);
