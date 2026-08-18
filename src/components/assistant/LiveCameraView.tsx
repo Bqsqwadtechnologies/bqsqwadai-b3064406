@@ -151,6 +151,11 @@ export function LiveCameraView({
         <div className="mx-auto flex max-w-2xl items-center gap-1 rounded-2xl border border-white/10 bg-black/40 p-1 backdrop-blur-xl">
           {[
             { id: "camera", label: "Camera", icon: Camera },
+            { id: "ep", label: "EP", icon: User },
+            { id: "ziking", label: "Ziking", icon: User },
+            { id: "star", label: "Star", icon: UserCheck },
+            { id: "goodshina", label: "Goodshina", icon: UserCheck },
+            { id: "ella", label: "Ella", icon: UserCheck },
             { id: "male", label: "Male AI", icon: User },
             { id: "female", label: "Female AI", icon: UserCheck },
           ].map((mode) => (

@@ -341,10 +341,10 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const handlePresenterChange = (mode: PresenterMode) => {
     setPresenterMode(mode);
     // §7: Synchronize voice with avatar gender
-    if (mode === "female") {
+    if (mode === "female" || mode === "ella" || mode === "star" || mode === "goodshina") {
       const femaleVoice = VOICE_OPTIONS.find(v => v.gender === "female");
       if (femaleVoice) handleVoiceChange(femaleVoice.id);
-    } else if (mode === "male") {
+    } else if (mode === "male" || mode === "ziking" || mode === "ep") {
       const maleVoice = VOICE_OPTIONS.find(v => v.gender === "male");
       if (maleVoice) handleVoiceChange(maleVoice.id);
     }
