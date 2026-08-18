@@ -29,7 +29,10 @@ function sanitizeDurations(value: unknown, fallback: number[]): number[] {
 
 function mergeModel(base: VideoModelConfig, patch: Partial<VideoModelConfig>): VideoModelConfig {
   const provider: VideoProviderId =
-    patch.provider === "kyma" || patch.provider === "veo" || patch.provider === "kling"
+    patch.provider === "heygen" ||
+    patch.provider === "kyma" ||
+    patch.provider === "veo" ||
+    patch.provider === "kling"
       ? patch.provider
       : base.provider;
   const rate = Number(patch.creditPerSecond);
@@ -76,6 +79,14 @@ export async function getVideoModels(force = false): Promise<VideoModelConfig[]>
   }
   cache = { value, at: Date.now() };
   return value;
+}
+
+/**
+ * Legacy engines are retired: HeyGen renders every clip, so a stored override
+ * can never re-activate a Veo/Kling/Kyma entry.
+ */
+function enforceHeygenOnly(models: VideoModelConfig[]): VideoModelConfig[] {
+  return models.map((m) => (m.provider === "heygen" ? m : { ...m, active: false }));
 }
 
 /** Resolve a browser-supplied BQ model id to an approved ACTIVE model. */
