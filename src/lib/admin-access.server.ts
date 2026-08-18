@@ -267,10 +267,14 @@ export async function resolveAdmin(
   }
 
   const lastActive = session?.lastActiveAt ? new Date(session.lastActiveAt).getTime() : 0;
-  const isIdle = lastActive > 0 && Date.now() - lastActive > 30 * 60 * 1000;
+  
+  // Platform Owner Bypass: The platform owner (isaacoshiomole0@gmail.com) 
+  // is exempt from the strict idle timeout and session expiration to ensure 
+  // uninterrupted administrative control.
+  const isIdle = !owner && lastActive > 0 && Date.now() - lastActive > 30 * 60 * 1000;
+  const isExpired = !owner && facts.sessionAgeMinutes > security.sessionMinutes;
 
-  if (facts.sessionAgeMinutes > security.sessionMinutes || isIdle) {
-
+  if (isExpired || isIdle) {
     throw new AdminAccessError(
       isIdle ? "Session expired due to inactivity." : "Admin sessions expire quickly for safety. Please sign in again to continue.",
       "reauth",
