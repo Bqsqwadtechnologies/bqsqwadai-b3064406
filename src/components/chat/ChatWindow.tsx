@@ -473,20 +473,18 @@ export function ChatWindow() {
         }} />
       )}
       
-      <header className="z-40 flex h-16 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
-        <div className="flex h-14 items-center gap-2 px-4">
-          <div className="flex items-center gap-2">
-            <LogoLink />
+      <header className="z-40 flex h-14 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
+        <div className="flex h-full items-center gap-0 px-4">
+          <div className="flex shrink-0 items-center">
+            <LogoLink showText={false} />
           </div>
 
-          
-          <div className="mx-2 h-6 w-px bg-white/10" />
-          
           <ModeSwitcher 
             activeMode={activeMode} 
             onModeChange={handleModeChange}
-            className="flex-1 border-none bg-transparent" 
+            className="flex-1 overflow-hidden" 
           />
+
 
           
           <div className="ml-auto flex items-center gap-2">
@@ -524,7 +522,7 @@ export function ChatWindow() {
           </SheetContent>
         </Sheet>
 
-        <div className="relative flex flex-1 flex-col overflow-hidden touch-none">
+        <div className="relative flex flex-1 flex-col overflow-hidden">
           {currentModeConfig?.isPersona ? (
             <PersonaChat
               persona={activeMode as any}
