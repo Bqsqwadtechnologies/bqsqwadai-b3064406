@@ -485,8 +485,9 @@ export function ChatWindow() {
           <ModeSwitcher 
             activeMode={activeMode} 
             onModeChange={handleModeChange}
-            className="border-none bg-transparent" 
+            className="flex-1 border-none bg-transparent" 
           />
+
           
           <div className="ml-auto flex items-center gap-2">
             <Button
