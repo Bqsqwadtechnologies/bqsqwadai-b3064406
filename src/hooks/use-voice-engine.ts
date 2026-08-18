@@ -42,17 +42,14 @@ const END_SILENCE_MS = 1150;
 /** A very short utterance gets extra grace so "hello…" is not cut in half. */
 const SHORT_UTTERANCE_MS = 1200;
 const SHORT_END_SILENCE_MS = 1600;
-/**
- * Fast Response Mode endpointing: a natural in-sentence pause is ~300ms, so
- * 480ms of silence is enough to know the turn ended while still allowing a
- * breath. This is the single biggest source of perceived latency.
- */
+/** Fast Response Mode: 480ms endpointing for near-instant replies. */
 const FAST_END_SILENCE_MS = 480;
 const FAST_SHORT_END_SILENCE_MS = 720;
 const MAX_UTTERANCE_MS = 45_000;
 /** Speech must clear the adaptive noise floor by this margin. */
-const SPEECH_MARGIN = 2.6;
-const SPEECH_FLOOR = 0.016;
+/** Lowered thresholds for more sensitive/accurate speech detection in quiet environments. */
+const SPEECH_MARGIN = 2.2;
+const SPEECH_FLOOR = 0.012;
 /** While the AI speaks, only clearly louder, sustained input counts (echo guard). */
 const BARGE_FLOOR = 0.1;
 const BARGE_FRAMES = 4;
@@ -158,8 +155,8 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
   const turnSeqRef = useRef(0);
   const replyAbortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
-  const fastModeRef = useRef(options.fastMode ?? settings.fastMode ?? true);
-  fastModeRef.current = options.fastMode ?? settings.fastMode ?? true;
+  const fastModeRef = useRef(true);
+  fastModeRef.current = true;
 
   const setEngineState = useCallback((next: VoiceEngineState) => {
     stateRef.current = next;

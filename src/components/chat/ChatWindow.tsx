@@ -531,10 +531,12 @@ export function ChatWindow() {
               storageKey={`persona:${activeMode}`}
             />
           ) : activeMode === "live-voice" || activeMode === "live-camera" ? (
-            <LiveAssistant 
-              withCamera={activeMode === "live-camera"} 
-              onExit={() => setActiveMode("general")} 
-            />
+            <div className="absolute inset-0 z-50 bg-black">
+              <LiveAssistant 
+                withCamera={activeMode === "live-camera"} 
+                onExit={() => setActiveMode("general")} 
+              />
+            </div>
           ) : (
             <>
           <Conversation className="flex-1 touch-pan-y pointer-events-auto">

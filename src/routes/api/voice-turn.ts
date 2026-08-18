@@ -111,7 +111,7 @@ export const Route = createFileRoute("/api/voice-turn")({
           BQ_SYSTEM_PROMPT,
           `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
           STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced,
-          `LANGUAGE: Detect the language, dialect, and register the user just spoke in. Respond EXACTLY in that same language—including Nigerian English, Nigerian Pidgin, Igbo, Yoruba, Hausa, French, Spanish, or a mix of them. Never "correct" their dialect or switch to English unless explicitly asked. Your response must preserve their specific cultural and regional tone.${
+          `LANGUAGE: Detect the language, dialect, and register the user just spoke in. Respond EXACTLY in that same language—including Nigerian English, Nigerian Pidgin, Igbo, Yoruba, Hausa, French, Spanish, Chinese, or a mix of them. Never "correct" their dialect or switch to English unless explicitly asked. Your response must preserve their specific cultural and regional tone.${
             parsed.language && parsed.language !== "auto"
               ? ` Their preferred language setting is ${parsed.language}, but what they actually spoke is the authoritative source for your response language.`
               : ""
