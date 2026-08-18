@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Settings2,
   X,
+  User2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,10 @@ import {
   DEFAULT_VOICE_SETTINGS,
   readLocalVoiceSettings,
   type VoiceSettings,
+  voiceById,
+  writeLocalVoiceSettings,
 } from "@/lib/voice-settings";
+import { VOICE_OPTIONS } from "@/lib/voices";
 import { LiveVoiceView } from "./LiveVoiceView";
 import { LiveCameraView } from "./LiveCameraView";
 import { cn } from "@/lib/utils";
@@ -104,12 +108,14 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const activeRef = useRef(false);
   const videoTrackRef = useRef<MediaStreamTrack | null>(null);
   const aiPausedRef = useRef(false);
+  const voiceSettingsRef = useRef<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const qualityRef = useRef<QualityLevel>("standard");
   const motionRef = useRef(0);
   const pendingUpgradeRef = useRef<QualityLevel | null>(null);
   const lastAskedAtRef = useRef(0);
   const switchingRef = useRef(false);
   const presenterLevelRef = useRef(0);
+  const internalVoiceSettingsRef = useRef<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
 
   const [liveMode, setLiveMode] = useState<LiveMode>(withCamera ? "camera" : "voice");
   const [active, setActive] = useState(false);
@@ -117,6 +123,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [voiceOn, setVoiceOn] = useState(true);
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
+  voiceSettingsRef.current = voiceSettings;
   const [level, setLevel] = useState(0);
   const [credits, setCredits] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -140,11 +147,22 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     setIsLiveActive(active);
   }, [active]);
 
+  // Sync settings when modified elsewhere (e.g. Settings page)
+  useEffect(() => {
+    const handleStorage = () => {
+      const latest = readLocalVoiceSettings();
+      setVoiceSettings(latest);
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
   const { ensureCredits, openUpgrade, refresh: refreshCredits } = useCredits();
 
   useEffect(() => {
     setMicSupported(typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia));
-    setVoiceSettings(readLocalVoiceSettings());
+    const initial = readLocalVoiceSettings();
+    setVoiceSettings(initial);
   }, []);
 
   const captureFrame = useCallback((): string | null => {
@@ -311,6 +329,26 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
 
   const orbState: OrbState = !active ? "idle" : voice.state === "error" ? "error" : status === "processing" ? "thinking" : status === "speaking" ? "speaking" : micOn ? "listening" : "idle";
 
+  const activeVoice = voiceById(voiceSettings.voiceId);
+  const avatarMode = presenterMode === "female" ? "female" : presenterMode === "male" ? "male" : presenterMode;
+
+  const handleVoiceChange = (id: string) => {
+    writeLocalVoiceSettings({ voiceId: id });
+    setVoiceSettings(prev => ({ ...prev, voiceId: id }));
+  };
+
+  const handlePresenterChange = (mode: PresenterMode) => {
+    setPresenterMode(mode);
+    // §7: Synchronize voice with avatar gender
+    if (mode === "female") {
+      const femaleVoice = VOICE_OPTIONS.find(v => v.gender === "female");
+      if (femaleVoice) handleVoiceChange(femaleVoice.id);
+    } else if (mode === "male") {
+      const maleVoice = VOICE_OPTIONS.find(v => v.gender === "male");
+      if (maleVoice) handleVoiceChange(maleVoice.id);
+    }
+  };
+
   return (
     <>
       {minimized && (
@@ -370,12 +408,13 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                    active={active}
                    starting={starting}
                    facing={facing}
-                   presenterMode={presenterMode}
+                   presenterMode={avatarMode}
                    customAvatarUrl={customAvatarUrl}
                    onStart={() => start(facing)}
                    onEnd={end}
                    onFlip={() => void start(facing === "user" ? "environment" : "user")}
-                   onPresenterChange={setPresenterMode}
+                   onPresenterChange={handlePresenterChange}
+                   getLevel={() => presenterLevelRef.current}
                 />
             )}
         </div>
@@ -431,17 +470,33 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-white/60">Intelligence</label>
-                  <div className="p-3 bg-white/5 rounded-xl border border-white/5">
-                    <span className="text-white font-medium">ChatGPT Luna (v5.6)</span>
+                  <label className="text-sm font-medium text-white/60">Voice Selection</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {VOICE_OPTIONS.map((v) => (
+                      <button
+                        key={v.id}
+                        onClick={() => handleVoiceChange(v.id)}
+                        className={cn(
+                          "flex items-center gap-2 p-2 rounded-xl border transition-all text-left",
+                          voiceSettings.voiceId === v.id
+                            ? "bg-white text-black border-white"
+                            : "bg-white/5 text-white/60 border-white/5 hover:bg-white/10"
+                        )}
+                      >
+                        <User2 className="size-4 shrink-0" />
+                        <div className="overflow-hidden">
+                          <p className="text-xs font-bold truncate">{v.name}</p>
+                          <p className="text-[10px] opacity-60 truncate">{v.gender}</p>
+                        </div>
+                      </button>
+                    ))}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-white/60">Performance</label>
-                  <div className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
-                    <span className="text-white font-medium">Fast Response Mode</span>
-                    <span className="text-emerald-400 text-xs font-bold uppercase">Active</span>
+                  <label className="text-sm font-medium text-white/60">Intelligence</label>
+                  <div className="p-3 bg-white/5 rounded-xl border border-white/5">
+                    <span className="text-white font-medium">ChatGPT Luna (v5.6)</span>
                   </div>
                 </div>
                 

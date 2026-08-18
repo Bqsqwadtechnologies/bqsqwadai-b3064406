@@ -6,7 +6,8 @@
  * visitors keep it on this device only. Nothing in the app may pick a voice,
  * language, style or speed of its own — every feature reads from here.
  */
-import { DEFAULT_VOICE_ID, voiceById } from "./voices";
+import { DEFAULT_VOICE_ID, voiceById as getVoiceById } from "./voices";
+export { voiceById } from "./voices";
 import { setPreferredVoice } from "./speech";
 
 export type ResponseStyle = "concise" | "balanced" | "detailed" | "friendly" | "professional";
@@ -127,7 +128,7 @@ export function readLocalVoiceSettings(): VoiceSettings {
   const speed = ls.getItem(KEYS.speed);
   const language = ls.getItem(KEYS.language);
   return {
-    voiceId: voiceById(storedVoice) ? storedVoice! : DEFAULT_VOICE_SETTINGS.voiceId,
+    voiceId: getVoiceById(storedVoice) ? storedVoice! : DEFAULT_VOICE_SETTINGS.voiceId,
     language: isLanguage(language) ? language : DEFAULT_VOICE_SETTINGS.language,
     style: isStyle(style) ? style : DEFAULT_VOICE_SETTINGS.style,
     speed: isSpeed(speed) ? speed : DEFAULT_VOICE_SETTINGS.speed,
@@ -141,7 +142,7 @@ export function readLocalVoiceSettings(): VoiceSettings {
 export function writeLocalVoiceSettings(patch: Partial<VoiceSettings>) {
   if (typeof window === "undefined") return;
   const ls = window.localStorage;
-  if (patch.voiceId && voiceById(patch.voiceId)) {
+  if (patch.voiceId && getVoiceById(patch.voiceId)) {
     ls.setItem(KEYS.voiceId, patch.voiceId);
     setPreferredVoice(patch.voiceId);
   }
@@ -152,6 +153,8 @@ export function writeLocalVoiceSettings(patch: Partial<VoiceSettings>) {
   if (patch.background !== undefined) ls.setItem(KEYS.background, patch.background ? "1" : "0");
   if (patch.fastMode !== undefined) ls.setItem(KEYS.fastMode, patch.fastMode ? "1" : "0");
   if (patch.floating !== undefined) ls.setItem(KEYS.floating, patch.floating ? "1" : "0");
+  // Dispatch a storage event so other components (like LiveAssistant) can react instantly.
+  window.dispatchEvent(new Event("storage"));
 }
 
 /**
@@ -164,7 +167,7 @@ export function resolveVoiceSettings(
 ): VoiceSettings {
   const local = readLocalVoiceSettings();
   const merged: VoiceSettings = {
-    voiceId: voiceById(profile?.voiceId as string) ? (profile!.voiceId as string) : local.voiceId,
+    voiceId: getVoiceById(profile?.voiceId as string) ? (profile!.voiceId as string) : local.voiceId,
     language: isLanguage(profile?.voiceLanguage) ? (profile!.voiceLanguage as string) : local.language,
     style: isStyle(profile?.voiceStyle) ? (profile!.voiceStyle as ResponseStyle) : local.style,
     speed: isSpeed(profile?.voiceSpeed) ? (profile!.voiceSpeed as ResponseSpeed) : local.speed,
