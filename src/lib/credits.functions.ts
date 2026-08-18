@@ -173,7 +173,7 @@ export const startLiveCameraSession = createServerFn({ method: "POST" })
 
     const balance = await credits.getBalance(user.uid);
     const perSecond = cameraRate(pricing.quality, quality);
-    if (balance.total < Math.ceil(perSecond)) {
+    if (balance.total < perSecond) {
       throw new Error("You need credits to start Live Camera. Visit the Credit Store to top up.");
     }
 
