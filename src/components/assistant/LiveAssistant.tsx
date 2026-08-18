@@ -507,6 +507,68 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                 </div>
                 
                 {liveMode === "camera" && (
+                   <>
+                   <div className="space-y-2">
+                     <label className="text-sm font-medium text-white/60">Camera</label>
+                     <div className="grid grid-cols-2 gap-2">
+                       {([
+                         { id: "environment" as const, label: "Back camera" },
+                         { id: "user" as const, label: "Front camera" },
+                       ]).map((option) => (
+                         <button
+                           key={option.id}
+                           onClick={() => {
+                             setFacing(option.id);
+                             if (active) void start(option.id);
+                           }}
+                           className={cn(
+                             "rounded-xl border p-3 text-xs font-bold transition-all",
+                             facing === option.id
+                               ? "border-white bg-white text-black"
+                               : "border-white/5 bg-white/5 text-white/60 hover:bg-white/10",
+                           )}
+                         >
+                           {option.label}
+                         </button>
+                       ))}
+                     </div>
+                   </div>
+
+                   <div className="space-y-2">
+                     <label className="text-sm font-medium text-white/60">Microphone</label>
+                     <div className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 p-3">
+                       <span className="font-medium text-white">Listening</span>
+                       <Button
+                         variant={micOn ? "hero" : "ghost"}
+                         size="sm"
+                         className="rounded-full"
+                         onClick={() => voice.toggleMute()}
+                       >
+                         {micOn ? "On" : "Muted"}
+                       </Button>
+                     </div>
+                   </div>
+
+                   <div className="space-y-2">
+                     <label className="text-sm font-medium text-white/60" htmlFor="live-language">Language</label>
+                     <select
+                       id="live-language"
+                       value={voiceSettings.language}
+                       onChange={(event) => {
+                         const language = event.target.value;
+                         writeLocalVoiceSettings({ language });
+                         setVoiceSettings((prev) => ({ ...prev, language }));
+                       }}
+                       className="w-full rounded-xl border border-white/5 bg-white/5 p-3 text-sm font-medium text-white focus:outline-none"
+                     >
+                       {VOICE_LANGUAGES.map((option) => (
+                         <option key={option.id} value={option.id} className="bg-zinc-900">
+                           {option.label}
+                         </option>
+                       ))}
+                     </select>
+                   </div>
+
                    <div className="space-y-2">
                      <label className="text-sm font-medium text-white/60">Resolution</label>
                      <div className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
@@ -514,6 +576,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                        <span className="text-neon text-xs font-bold uppercase">{quality.toUpperCase()}</span>
                      </div>
                    </div>
+                   </>
                 )}
               </div>
 
