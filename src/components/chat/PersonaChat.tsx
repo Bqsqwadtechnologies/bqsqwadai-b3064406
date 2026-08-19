@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
-import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera, PlusIcon, MoreVertical } from "lucide-react";
+import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera, PlusIcon, MoreVertical, Menu } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import {
   Conversation,
@@ -84,6 +85,7 @@ export function PersonaChat({
   voice?: boolean;
 }) {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [featuresOpen, setFeaturesOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<AiMode>("general");
@@ -106,11 +108,12 @@ export function PersonaChat({
       if (!container) return;
 
       const offset = window.innerHeight - viewport.height;
-      if (container) {
-        container.style.bottom = offset > 0 ? `${offset}px` : '0px';
-        container.style.paddingBottom = offset > 0 ? '12px' : 'calc(12px + env(safe-area-inset-bottom))';
-        container.style.position = offset > 0 ? 'fixed' : 'sticky';
-      }
+      // Use env(safe-area-inset-bottom) as a base, then add the viewport offset
+      
+      // Remove large gap: Use minimal padding when keyboard is open
+      container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
+      container.style.position = offset > 0 ? 'fixed' : 'sticky';
+      container.style.bottom = offset > 0 ? `${offset}px` : '0';
     };
 
     window.visualViewport.addEventListener('resize', handleViewportChange);
@@ -300,19 +303,15 @@ export function PersonaChat({
               <p className="truncate text-[11px] text-muted-foreground font-bold uppercase tracking-wider">{subtitle}</p>
             </div>
           </div>
-          <div className="ml-auto flex items-center gap-1">
-             <button
-              type="button"
-              onClick={toggleRemember}
-              className={`rounded-full border px-2.5 py-1 text-[10px] transition-colors ${
-                remember
-                  ? "border-neon/40 bg-neon/10 text-foreground"
-                  : "border-border/60 text-muted-foreground"
-              }`}
-              title="Memory control"
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 text-silver hover:text-white"
+              onClick={() => navigate({ to: "/chat" })}
             >
-              Mem {remember ? "on" : "off"}
-            </button>
+              <MessageSquarePlus className="size-6" />
+            </Button>
             <AppMenu
               conversation={{
                 messages,
@@ -321,7 +320,7 @@ export function PersonaChat({
                 onClear: clearAll,
                 onDelete: clearAll,
               }}
-              triggerIcon={<MoreVertical className="size-5 text-silver" />}
+              triggerIcon={<Menu className="size-6 text-silver" />}
             />
           </div>
         </div>
@@ -333,7 +332,7 @@ export function PersonaChat({
         </div>
       ) : null}
 
-      <Conversation className="min-h-0 flex-1 pb-[180px]">
+      <Conversation className="min-h-0 flex-1">
         <ConversationContent className="mx-auto w-full max-w-none px-1 sm:px-4">
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]" />
@@ -400,22 +399,18 @@ export function PersonaChat({
       </Conversation>
 
       <div 
-        className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/95 to-transparent px-3 pt-4 sm:px-4 md:px-6" 
+        className="z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" 
         style={{ 
           paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
-          position: 'sticky',
-          bottom: 0,
-          left: 0,
-          right: 0
+          position: "sticky",
+          bottom: "0"
         }}
         id="persona-composer-container"
       >
-         <div className="mx-auto w-full max-w-4xl">
-
-
+         <div className="mx-auto w-full max-w-5xl">
            <PromptInput
              className={cn(
-               "mx-auto w-full max-w-none rounded-[28px] border-neon/25 transition-all duration-300",
+               "mx-auto w-full max-w-none rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300",
                (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
              )}
              onSubmit={(_, event) => {
@@ -424,7 +419,7 @@ export function PersonaChat({
              }}
            >
              {(dictation.state as string) === 'recording' ? (
-               <div className="flex w-full items-center p-2">
+               <div className="flex w-full items-center p-3">
                  <DictationBar
                    state={dictation.state}
                    level={dictation.level}
@@ -432,6 +427,8 @@ export function PersonaChat({
                    language={dictation.language}
                    onLanguageChange={dictation.setLanguage}
                    onStop={dictation.stop}
+                   onTranscribe={dictation.transcribe}
+                   onDiscard={dictation.discard}
                  />
                </div>
              ) : (
@@ -441,17 +438,17 @@ export function PersonaChat({
                    value={input}
                    onChange={(e) => setInput(e.target.value)}
                    placeholder={placeholder}
-                   className="max-h-40 min-h-[52px] px-4 py-3 text-base"
+                   className="min-h-[56px] max-h-[240px] px-5 py-4 text-base font-medium text-white placeholder:text-silver/60"
                  />
                  <PromptInputFooter className="flex items-center justify-between px-3 pb-3">
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-2">
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        className="h-10 w-10 text-silver hover:text-white" 
+                        className="h-12 w-12 text-silver hover:text-white" 
                         onClick={() => setFeaturesOpen(true)}
                       >
-                        <PlusIcon className="size-6" />
+                        <PlusIcon className="size-7" />
                       </Button>
                       {voice && (
                         <Button
@@ -461,20 +458,20 @@ export function PersonaChat({
                           title="Voice note"
                           onClick={() => void dictation.start()}
                           disabled={dictation.state === "transcribing"}
-                          className={cn("h-10 w-10 text-silver hover:text-white", (dictation.state as string) === "recording" && "text-destructive")}
+                          className={cn("h-12 w-12 text-silver hover:text-white", (dictation.state as string) === "recording" && "text-destructive")}
                         >
-                          <Mic className="size-6" />
+                          <Mic className="size-7" />
                         </Button>
                       )}
                       <button
                         type="button"
                         onClick={() => setSpeakReplies(!speakReplies)}
-                        className={`flex size-9 items-center justify-center rounded-xl transition-colors ${
+                        className={`flex size-11 items-center justify-center rounded-xl transition-colors ${
                           speakReplies ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-white/5"
                         }`}
                         title={speakReplies ? "Stop reading" : "Read aloud"}
                       >
-                        {speakReplies ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+                        {speakReplies ? <Volume2 className="size-6" /> : <VolumeX className="size-6" />}
                       </button>
                     </div>
                     {(dictation.state as string) !== 'idle' && (dictation.state as string) !== 'recording' && (
@@ -495,7 +492,7 @@ export function PersonaChat({
                       status={status}
                       onClick={isBusy ? () => void stop() : undefined}
                       disabled={!input.trim() && !isBusy}
-                      className="h-10 w-10"
+                      className="h-12 w-12 rounded-full"
                     />
                  </PromptInputFooter>
                </>

@@ -27,7 +27,7 @@ function ChatPage() {
   return (
     <Layout bare>
       <h1 className="sr-only">Chat with BQ Sqwad AI</h1>
-      <ChatWindow />
+      <ChatWindow chatId="default" />
     </Layout>
   );
 }

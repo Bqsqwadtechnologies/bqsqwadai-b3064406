@@ -1,5 +1,4 @@
 "use client";
-
 import { useCallback, useState } from "react";
 import { 
   Search, 
@@ -10,6 +9,7 @@ import {
   Trash2,
   X
 } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -34,6 +34,8 @@ interface ChatDrawerProps {
   onDelete: (id: string) => void;
   onClose?: () => void;
   loading?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function ChatDrawer({ 
@@ -43,7 +45,9 @@ export function ChatDrawer({
   onNew, 
   onDelete, 
   onClose,
-  loading 
+  loading,
+  open,
+  onOpenChange
 }: ChatDrawerProps) {
   const [search, setSearch] = useState("");
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
@@ -65,19 +69,21 @@ export function ChatDrawer({
   const recent = filtered.filter(c => !c.pinned && !c.archived);
 
   return (
-    <div 
-      className="flex h-full flex-col bg-black text-white touch-pan-y"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      <div className="p-4 flex items-center justify-between">
-        <h2 className="text-4xl font-black tracking-tighter">Chats</h2>
-        {onClose && (
-          <Button variant="ghost" size="icon" onClick={onClose} className="lg:hidden">
-            <X className="size-5" />
-          </Button>
-        )}
-      </div>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="left" className="w-[85vw] sm:w-[350px] p-0 border-r border-white/5 bg-black">
+        <div 
+          className="flex h-full flex-col text-white touch-pan-y"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div className="p-4 flex items-center justify-between">
+            <SheetHeader className="text-left">
+              <SheetTitle className="text-4xl font-black tracking-tighter text-white">Chats</SheetTitle>
+            </SheetHeader>
+            <Button variant="ghost" size="icon" onClick={() => onOpenChange?.(false)} className="lg:hidden">
+              <X className="size-5" />
+            </Button>
+          </div>
 
       <div className="px-4 pb-4">
         <Button 
@@ -147,7 +153,9 @@ export function ChatDrawer({
           </div>
         </div>
       </ScrollArea>
-    </div>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
