@@ -1,21 +1,15 @@
 // BQ Sqwad AI Production Service Worker
-// Version: 1.0.1 (Force Update)
+// Version: 1.0.2 (Production Hardening)
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
-const CACHE_STATIC = "bq-sqwad-ai-static-v1.0.1";
-const CACHE_OFFLINE = "bq-sqwad-ai-offline-v1.0.1";
+const CACHE_STATIC = "bq-sqwad-ai-static-v1.0.2";
+const CACHE_OFFLINE = "bq-sqwad-ai-offline-v1.0.2";
 const OFFLINE_URL = "/offline.html";
 
 // Force immediate activation and control
-self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
-  }
-});
-
-self.addEventListener('install', (event) => {
-  console.log('[ServiceWorker] Installing version 1.0.1');
+self.addEventListener("install", (event) => {
+  console.log('[ServiceWorker] Installing version 1.0.2');
   event.waitUntil(
     caches.open(CACHE_OFFLINE)
       .then((cache) => {
