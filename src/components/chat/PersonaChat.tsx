@@ -302,7 +302,7 @@ export function PersonaChat({
           <div className="flex min-w-0 shrink-0 items-center ml-2">
             <LogoMark size="sm" />
             <div className="ml-3 min-w-0">
-              <h2 className="truncate text-base font-black leading-tight sm:text-lg">
+              <h2 className="truncate font-display text-lg font-black tracking-tight text-white uppercase sm:text-xl">
                 BQ <span className="text-gradient">Sqwad AI</span>
               </h2>
               <p className="truncate text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/70">
