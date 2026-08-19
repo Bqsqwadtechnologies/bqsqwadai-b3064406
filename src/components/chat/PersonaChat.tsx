@@ -40,6 +40,7 @@ import { type DeviceIntent } from "@/lib/device/intents";
 import { RequestRouteCard } from "@/components/routing/RequestRouteCard";
 import { type RequestRoute } from "@/lib/request-routing";
 import { orchestrate } from "@/lib/orchestrator";
+import { cn } from "@/lib/utils";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
