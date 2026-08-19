@@ -30,14 +30,14 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
 
   if (bare) {
     return (
-      <div className="flex min-h-dvh flex-col relative overflow-y-auto">
+      <div className="flex min-h-dvh flex-col relative overflow-y-visible">
         {wallpaperLayer}
         <main className="min-h-0 flex-1 relative z-10">{children}</main>
       </div>
     );
   }
   return (
-    <div className="flex min-h-screen flex-col relative">
+    <div className="flex min-h-screen flex-col relative overflow-y-visible">
       {wallpaperLayer}
       <Navbar />
       <AnnouncementBanner />

@@ -279,9 +279,11 @@ const CATEGORIES: Category[] = [
 
 function AdminPage() {
   return (
-    <Layout>
+    <Layout bare>
       <RequireAuth requireAdmin>
-        <AdminControlCenter />
+        <div className="flex min-h-dvh flex-col overflow-y-auto">
+          <AdminControlCenter />
+        </div>
       </RequireAuth>
     </Layout>
   );
