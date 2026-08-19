@@ -53,10 +53,7 @@ export const updateAppConfig = createServerFn({ method: "POST" })
       actorEmail: identity.email,
       action: "admin.app_config_update",
       target: "config/appConfig",
-      summary: "Updated application configuration",
-      before: current,
-      after: next,
-      role: identity.role as AdminRole,
+      metadata: { before: current, after: next, summary: "Updated application configuration" },
     });
     return next;
   });
