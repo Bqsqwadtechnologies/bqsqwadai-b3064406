@@ -49,7 +49,7 @@ export function transcript(messages: UIMessage[]): string {
  * On the chat surface it also carries the conversation controls (export,
  * share, clear, delete) so the chat area itself stays clean.
  */
-export function AppMenu({ conversation, onSignOut }: { conversation?: ConversationActions, onSignOut?: () => Promise<void> } = {}) {
+export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation?: ConversationActions, onSignOut?: () => Promise<void>, triggerIcon?: React.ReactNode } = {}) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [voiceOpen, setVoiceOpen] = useState(false);
