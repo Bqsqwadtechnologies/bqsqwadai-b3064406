@@ -1,0 +1,126 @@
+import {
+  Sparkles,
+  Mic,
+  Camera,
+  Heart,
+  GraduationCap,
+  Briefcase,
+  Wand2,
+  Clapperboard,
+  Film,
+  Languages,
+  Smartphone,
+  ShieldCheck,
+  Compass,
+  FlaskConical,
+  type LucideIcon,
+} from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import type { AiMode } from "@/lib/modes";
+
+type FeatureItem = {
+  key: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  /** In-place chat mode (no navigation, no reload). */
+  mode?: AiMode;
+  /** Existing route for heavier, standalone features. */
+  to?: string;
+};
+
+/** Only features that genuinely exist in this application. */
+export const AI_FEATURES: FeatureItem[] = [
+  { key: "general", label: "AI Chat", description: "General assistant", icon: Sparkles, mode: "general" },
+  { key: "live-voice", label: "AI Live Voice", description: "Talk in real time", icon: Mic, mode: "live-voice" },
+  { key: "live-camera", label: "AI Live Camera", description: "Real camera + AI vision", icon: Camera, mode: "live-camera" },
+  { key: "companion", label: "AI Companions", description: "Companion conversations", icon: Heart, to: "/companion" },
+  { key: "lifematters", label: "Life Mathis", description: "Life guidance persona", icon: Compass, to: "/lifematters" },
+  { key: "learning", label: "AI Learning", description: "Tutoring and subjects", icon: GraduationCap, to: "/learning" },
+  { key: "business", label: "AI Business", description: "Business assistant", icon: Briefcase, to: "/business" },
+  { key: "studio", label: "AI Studio", description: "Images, music, video tools", icon: Wand2, to: "/studio" },
+  { key: "video", label: "Video Generation", description: "AI video generator", icon: Clapperboard, to: "/ai-video-generator" },
+  { key: "animation", label: "Animation", description: "Cartoon animation studio", icon: Film, to: "/animation" },
+  { key: "translator", label: "AI Translator", description: "Speech and text translation", icon: Languages, to: "/translator" },
+  { key: "device", label: "Device Actions", description: "Phone assistant actions", icon: Smartphone, to: "/device" },
+  { key: "truthguard", label: "TruthGuard", description: "Fact and claim checking", icon: ShieldCheck, to: "/truthguard" },
+  { key: "frontier", label: "Frontier Lab", description: "Experimental AI", icon: FlaskConical, to: "/frontier" },
+];
+
+export function FeatureMenu({
+  open,
+  onOpenChange,
+  activeMode,
+  onSelectMode,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  activeMode: AiMode;
+  onSelectMode: (mode: AiMode) => void;
+}) {
+  const navigate = useNavigate();
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="flex w-[88%] flex-col gap-0 border-l border-white/10 bg-black p-0 sm:max-w-sm"
+      >
+        <SheetHeader className="border-b border-white/10 px-5 py-4 text-left">
+          <SheetTitle className="text-xs font-bold uppercase tracking-[0.2em] text-white/70">
+            AI Features
+          </SheetTitle>
+        </SheetHeader>
+        <nav
+          className="flex-1 overflow-y-auto px-3 py-3"
+          style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
+          aria-label="AI features"
+        >
+          <ul className="flex flex-col gap-1">
+            {AI_FEATURES.map((f) => {
+              const Icon = f.icon;
+              const isActive = Boolean(f.mode) && f.mode === activeMode;
+              return (
+                <li key={f.key}>
+                  <button
+                    type="button"
+                    aria-current={isActive ? "true" : undefined}
+                    onClick={() => {
+                      onOpenChange(false);
+                      if (f.mode) onSelectMode(f.mode);
+                      else if (f.to) void navigate({ to: f.to });
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors",
+                      "min-h-12 active:scale-[0.99]",
+                      isActive
+                        ? "border border-neon/40 bg-neon/10 text-foreground"
+                        : "border border-transparent text-foreground hover:bg-white/5",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "grid size-9 shrink-0 place-items-center rounded-lg",
+                        isActive ? "bg-neon/20 text-neon" : "bg-white/5 text-silver",
+                      )}
+                    >
+                      <Icon className="size-5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{f.label}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {f.description}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </SheetContent>
+    </Sheet>
+  );
+}
