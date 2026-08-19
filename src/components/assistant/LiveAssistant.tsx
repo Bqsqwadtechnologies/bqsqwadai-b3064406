@@ -336,17 +336,27 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const handleVoiceChange = (id: string) => {
     writeLocalVoiceSettings({ voiceId: id });
     setVoiceSettings(prev => ({ ...prev, voiceId: id }));
+    // Ensure the voice engine and global speech module are updated immediately
+    import("@/lib/speech").then(({ setPreferredVoice }) => {
+      setPreferredVoice(id);
+    });
   };
 
   const handlePresenterChange = (mode: PresenterMode) => {
     setPresenterMode(mode);
-    // §7: Synchronize voice with avatar gender
+    // §7: Synchronize voice with avatar gender and LOCK it
+    let targetVoiceId = voiceSettings.voiceId;
+    
     if (mode === "female" || mode === "ella" || mode === "star" || mode === "goodshina") {
-      const femaleVoice = VOICE_OPTIONS.find(v => v.gender === "female");
-      if (femaleVoice) handleVoiceChange(femaleVoice.id);
+      const femaleVoice = VOICE_OPTIONS.find(v => v.gender === "female" && (mode === "female" || v.id.toLowerCase().includes(mode)));
+      targetVoiceId = femaleVoice?.id || VOICE_OPTIONS.find(v => v.gender === "female")?.id || targetVoiceId;
     } else if (mode === "male" || mode === "ziking" || mode === "ep") {
-      const maleVoice = VOICE_OPTIONS.find(v => v.gender === "male");
-      if (maleVoice) handleVoiceChange(maleVoice.id);
+      const maleVoice = VOICE_OPTIONS.find(v => v.gender === "male" && (mode === "male" || v.id.toLowerCase().includes(mode)));
+      targetVoiceId = maleVoice?.id || VOICE_OPTIONS.find(v => v.gender === "male")?.id || targetVoiceId;
+    }
+
+    if (targetVoiceId !== voiceSettings.voiceId) {
+      handleVoiceChange(targetVoiceId);
     }
   };
 
