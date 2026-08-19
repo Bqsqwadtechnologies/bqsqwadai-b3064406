@@ -806,12 +806,10 @@ export const PromptInput = ({
       }
 
       try {
-        // Convert blob URLs to data URLs asynchronously
         const convertedFiles: FileUIPart[] = await Promise.all(
           files.map(async ({ id: _id, ...item }) => {
             if (item.url?.startsWith("blob:")) {
               const dataUrl = await convertBlobUrlToDataUrl(item.url);
-              // If conversion failed, keep the original blob URL
               return {
                 ...item,
                 url: dataUrl ?? item.url,
@@ -862,7 +860,9 @@ export const PromptInput = ({
         type="file"
       />
       <form className={cn("w-full", className)} onSubmit={handleSubmit} ref={formRef} {...props}>
-        <InputGroup className="overflow-hidden border-2 border-neon/40 focus-within:border-neon focus-within:ring-1 focus-within:ring-neon/20 shadow-[0_0_20px_-12px_rgba(59,130,246,0.3)] bg-black/40 backdrop-blur-sm">{children}</InputGroup>
+        <InputGroup className="overflow-hidden border-2 border-neon/40 focus-within:border-neon focus-within:ring-1 focus-within:ring-neon/20 shadow-[0_0_20px_-12px_rgba(59,130,246,0.3)] bg-black/40 backdrop-blur-sm">
+          {children}
+        </InputGroup>
       </form>
     </>
   );
@@ -918,17 +918,20 @@ export const PromptInputTextarea = ({
           return;
         }
         e.preventDefault();
+        
+        // Custom logic for auto-submit
+        const formElement = e.currentTarget.closest("form");
+        if (!formElement) return;
 
         // Check if the submit button is disabled before submitting
-        const { form } = e.currentTarget;
-        const submitButton = form?.querySelector(
+        const submitButton = formElement.querySelector(
           'button[type="submit"]',
         ) as HTMLButtonElement | null;
         if (submitButton?.disabled) {
           return;
         }
 
-        form?.requestSubmit();
+        formElement.requestSubmit();
       }
 
       // Remove last attachment when Backspace is pressed and textarea is empty

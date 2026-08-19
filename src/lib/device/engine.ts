@@ -56,13 +56,12 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
       };
     }
   }
+
+  // Web fallback using the MediaStreamTrack constraints
   try {
     if (!on) {
       if (!torchStream) {
-        return {
-          status: "EXECUTED",
-          message: "The torch is already off — nothing to turn off.",
-        };
+        return { status: "EXECUTED", message: "The torch is already off." };
       }
       const track = torchStream.getVideoTracks()[0] as TorchTrack | undefined;
       if (track) {
@@ -70,9 +69,7 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
           await track.applyConstraints({
             advanced: [{ torch: false } as unknown as MediaTrackConstraintSet],
           });
-        } catch {
-          /* stopping the track below switches the LED off anyway */
-        }
+        } catch { /* LED off on track stop */ }
       }
       torchStream.getTracks().forEach((t) => t.stop());
       torchStream = null;
@@ -85,18 +82,21 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
         video: { facingMode: "environment" },
       });
     }
+
     const track = torchStream.getVideoTracks()[0] as TorchTrack | undefined;
     if (!track) throw new Error("No camera track available.");
+    
+    // Check for torch capability
     const caps = track.getCapabilities?.() as unknown as { torch?: boolean } | undefined;
     if (!caps || caps.torch !== true) {
       torchStream.getTracks().forEach((t) => t.stop());
       torchStream = null;
       return {
         status: "NOT_SUPPORTED",
-        message:
-          "This device's camera does not expose torch control to the app. You can switch the torch on from your phone's quick settings.",
+        message: "This device's camera does not expose torch control to the browser. Please use your phone's quick settings.",
       };
     }
+
     await track.applyConstraints({
       advanced: [{ torch: true } as unknown as MediaTrackConstraintSet],
     });
@@ -112,16 +112,12 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
       recordPermission("camera", "denied");
       return {
         status: "REQUIRES_PERMISSION",
-        message:
-          "Camera permission is needed to control the torch. Allow camera access and ask me again.",
+        message: "Camera permission is needed for torch control. Allow camera access and ask again.",
       };
     }
     return {
       status: "FAILED",
-      message:
-        error instanceof Error
-          ? `The torch could not be changed: ${error.message}`
-          : "The torch could not be changed.",
+      message: "The torch could not be switched on. Check if another app is using the camera.",
     };
   }
 }

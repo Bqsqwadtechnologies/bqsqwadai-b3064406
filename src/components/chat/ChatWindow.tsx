@@ -45,7 +45,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const dictation = useDictation({
     manual: true,
     autoTranscribe: true,
-    silenceThresholdMs: 1500,
+    silenceThresholdMs: 1200,
     onTranscribed: (text) => {
       setInput((prev) => (prev ? `${prev} ${text}` : text));
       textareaRef.current?.focus();
@@ -67,13 +67,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       const offset = window.innerHeight - height;
       
       // Pin to bottom of visual viewport (directly above keyboard)
-      // If offset is near zero, reset to normal position
-      if (offset < 20) {
-        container.style.transform = 'translateY(0)';
-        container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
-      } else {
+      // On mobile, offset > 0 means keyboard is likely open
+      if (offset > 40) {
         container.style.transform = `translateY(-${offset}px)`;
-        container.style.paddingBottom = '8px';
+        container.style.paddingBottom = '4px';
+      } else {
+        container.style.transform = 'translateY(0)';
+        container.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
       }
     };
 
@@ -213,7 +213,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5" id="chat-composer-container">
+      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5 pb-[env(safe-area-inset-bottom)]" id="chat-composer-container">
           <div className="relative mx-auto w-full max-w-4xl">
             {/* CROSS / FEATURES BUTTON anchored to composer top */}
             <div className="absolute -top-14 right-2 sm:right-4">
@@ -238,7 +238,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <div className="flex w-full flex-col">
                 <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
                 
-                <div className="grid grid-cols-[auto_1fr_auto] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
+                <div className="grid grid-cols-[48px_1fr_48px] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
                   {/* LEFT CONTROLS - Fixed space */}
                   <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
                     <Button 

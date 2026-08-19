@@ -32,7 +32,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     Promise.all([
       // Claim clients immediately so PWABuilder sees it as controlling the page
-      self.clients.claim(),
+      self.clients.claim().then(() => {
+        console.log('[ServiceWorker] Clients claimed');
+      }),
       // Cleanup old caches
       caches.keys().then((cacheNames) => {
         return Promise.all(

@@ -113,12 +113,12 @@ export function PersonaChat({
       
       // Pin to bottom of visual viewport
       // If offset is near zero, reset to normal position
-      if (offset < 20) {
-        container.style.transform = 'translateY(0)';
-        container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
-      } else {
+      if (offset > 40) {
         container.style.transform = `translateY(-${offset}px)`;
-        container.style.paddingBottom = '8px';
+        container.style.paddingBottom = '4px';
+      } else {
+        container.style.transform = 'translateY(0)';
+        container.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
       }
     };
 
@@ -450,10 +450,10 @@ export function PersonaChat({
               }}
             >
               <div className="flex w-full flex-col">
-                <div className="grid grid-cols-[auto_1fr_auto_auto] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
+                <div className="grid grid-cols-[48px_1fr_48px_48px] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
                   {/* LEFT CONTROLS - Fixed space */}
-                  {voice && (
-                    <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
+                  <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
+                    {voice && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -463,12 +463,12 @@ export function PersonaChat({
                           "h-12 w-12 text-silver hover:text-white transition-colors",
                           (dictation.state as string) === "recording" && "text-destructive"
                         )}
-                        onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
+                        onClick={() => (dictation.state === "recording" ? dictation.stop() : dictation.start())}
                       >
                         <Mic className="size-7" />
                       </Button>
-                    </div>
-                  )}
+                    )}
+                  </div>
 
                   <div className="relative flex items-center w-full overflow-hidden self-stretch">
                     {(dictation.state as string) === 'recording' ? (
@@ -507,7 +507,7 @@ export function PersonaChat({
                       onClick={() => setSpeakReplies(!speakReplies)}
                       className={cn(
                         "flex size-11 items-center justify-center rounded-xl transition-colors",
-                        speakReplies ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-white/5"
+                        speakReplies ? "text-primary bg-primary/10" : "text-muted-foreground hover:bg-white/5"
                       )}
                       title={speakReplies ? "Stop reading" : "Read aloud"}
                     >
