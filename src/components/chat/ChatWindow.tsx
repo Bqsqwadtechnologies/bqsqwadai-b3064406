@@ -111,12 +111,8 @@ type ChatSummary = {
   archived: boolean;
 };
 
-const SUGGESTIONS = [
-  "How old are you today?",
-  "Plan my day in 5 steps",
-  "Explain photosynthesis simply",
-  "Translate 'good morning' to Japanese",
-];
+const SUGGESTIONS = [];
+
 
 const newChatId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
