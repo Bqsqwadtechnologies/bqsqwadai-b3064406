@@ -152,8 +152,8 @@ export function AdminOverview() {
           {cards.map(({ label, value, icon: Icon }) => (
             <div key={label} className="panel p-6">
               <Icon className="mb-3 size-5 text-neon" />
-              <p className="font-display text-2xl font-bold">{value}</p>
-              <p className="mt-1 text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
+              <p className="font-display text-3xl font-black text-white">{value}</p>
+              <p className="mt-1 text-[11px] font-extrabold tracking-[0.15em] text-muted-foreground uppercase">{label}</p>
             </div>
           ))}
         </div>
@@ -163,8 +163,8 @@ export function AdminOverview() {
           {activityCards.map(({ label, value, icon: Icon }) => (
             <div key={label} className="panel p-6">
               <Icon className="mb-3 size-5 text-neon" />
-              <p className="font-display text-2xl font-bold">{value}</p>
-              <p className="mt-1 text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
+              <p className="font-display text-3xl font-black text-white">{value}</p>
+              <p className="mt-1 text-[11px] font-extrabold tracking-[0.15em] text-muted-foreground uppercase">{label}</p>
             </div>
           ))}
         </div>
@@ -230,7 +230,7 @@ export function AdminOverview() {
             <p className="font-display text-2xl font-bold">
               {analytics?.revenue.currency ?? "USD"} {(analytics?.revenue.total ?? 0).toFixed(2)}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground uppercase">Lifetime revenue</p>
+            <p className="mt-1 text-[11px] font-extrabold tracking-[0.15em] text-muted-foreground uppercase">Lifetime revenue</p>
           </div>
           <div className="panel p-6">
             <DollarSign className="mb-3 size-5 text-neon" />

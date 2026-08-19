@@ -272,6 +272,7 @@ function CreditStore() {
           label="BQ Credits"
           value={formatCredits(balance.total)}
           accent
+          className="text-white"
         />
         <StatCard
           icon={BadgeCheck}

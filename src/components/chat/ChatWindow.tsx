@@ -441,7 +441,7 @@ export function ChatWindow() {
                     })
                   )}
                 </ConversationContent>
-                <ConversationScrollButton />
+                <ConversationScrollButton className="bg-black/80 border border-white/20 text-white" />
               </Conversation>
 
               <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/95 to-transparent px-3 pt-4 sm:px-4 md:px-6 transition-[padding] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }} id="chat-composer-container">
