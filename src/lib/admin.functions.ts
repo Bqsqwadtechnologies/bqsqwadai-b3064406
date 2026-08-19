@@ -131,16 +131,15 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
   .inputValidator(z.object({ 
     idToken: z.string(), 
     uid: z.string(), 
-    action: z.string(), 
+    action: z.enum(["suspend", "reactivate", "makePremium", "makeFree", "grantCredits"]), 
     amount: z.number().optional() 
   }))
   .handler(async ({ data }) => {
+    // Authoritative Permission Check: re-verifies identity and role from Firestore on every call.
+    const identity = await requirePermission(data.idToken, "users.manage");
     const admin = await import("./firebase-admin.server");
-    const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin) throw new Error("Unauthorized");
     
     const patch: Record<string, any> = {};
-    const identity = await requirePermission(data.idToken, "users.manage");
 
     if (data.action === "suspend") {
       patch.suspended = true;
@@ -152,8 +151,20 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
     }
     if (data.action === "makePremium") patch.subscriptionPlan = "premium";
     if (data.action === "makeFree") patch.subscriptionPlan = "free";
-    
-    await admin.adminSetDoc(`users/${data.uid}`, patch);
+
+    if (data.action === "grantCredits" && typeof data.amount === "number") {
+       const { grantCredits } = await import("./credits.server");
+       await grantCredits({
+         uid: data.uid,
+         credits: data.amount,
+         feature: "admin-grant",
+         reason: "Manual administrator grant",
+         adminUid: identity.uid,
+         adminEmail: identity.email,
+       });
+    } else {
+       await admin.adminSetDoc(`users/${data.uid}`, patch);
+    }
 
     const { logAudit } = await import("./audit.server");
     await logAudit({
@@ -161,9 +172,8 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
       actorEmail: identity.email,
       action: `admin.user_${data.action}`,
       target: `users/${data.uid}`,
-      metadata: { action: data.action, uid: data.uid },
+      metadata: { action: data.action, uid: data.uid, amount: data.amount },
     });
 
     return { success: true };
-
   });

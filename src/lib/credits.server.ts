@@ -9,6 +9,7 @@
  *  - dailyUsage/{uid}_{date}   free daily allowance counters
  *  - cameraSessions/{id}       live camera sessions and credits spent
  */
+import { z } from "zod";
 import {
   adminDeleteDoc,
   adminGetDoc,
@@ -215,6 +216,31 @@ function readBalance(profile: UserDoc | null): CreditBalance {
 export async function getBalance(uid: string): Promise<CreditBalance> {
   const profile = await adminGetDoc(`users/${uid}`);
   return readBalance(profile);
+}
+
+/**
+ * Authoritatively deduct credits for a feature, ensuring the user has a
+ * sufficient balance first.
+ *
+ * This is the ONLY way a client-triggered AI operation should move credits.
+ */
+export async function verifyCredits(input: {
+  uid: string;
+  feature: string;
+  credits: number;
+  note: string;
+  requestId?: string;
+}): Promise<{ success: boolean; balanceAfter: number }> {
+  // Authoritative balance check and deduction before starting any AI operation.
+  // Validation lives inside spendCredits.
+  const result = await spendCredits({
+    uid: input.uid,
+    feature: input.feature,
+    credits: input.credits,
+    note: input.note,
+    requestId: input.requestId,
+  });
+  return { success: true, balanceAfter: result.total };
 }
 
 /**

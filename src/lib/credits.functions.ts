@@ -34,7 +34,7 @@ export const getCreditState = createServerFn({ method: "POST" })
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
     // No-op: BQ Sqwad AI grants no welcome or bonus credits.
-    await credits.ensureSignupBonus(user.uid);
+    // No-op: BQ Sqwad AI grants no welcome or bonus credits.
     const [pricing, balance, daily, transactions, purchases] = await Promise.all([
       credits.getPricing(),
       credits.getBalance(user.uid),
@@ -51,7 +51,7 @@ export const getMyBalance = createServerFn({ method: "POST" })
     const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
     // No-op: BQ Sqwad AI grants no welcome or bonus credits.
-    await credits.ensureSignupBonus(user.uid);
+    // No-op: BQ Sqwad AI grants no welcome or bonus credits.
     return credits.getBalance(user.uid);
   });
 

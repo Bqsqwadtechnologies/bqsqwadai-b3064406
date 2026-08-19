@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { DEFAULT_VOICE_ID, voiceById } from "./voices";
-import { ensureSignupBonus } from "./credits.server";
+import { verifyCredits } from "./credits.server";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -99,7 +99,7 @@ export const syncUserProfile = createServerFn({ method: "POST" })
       // Seed the universal, one-time welcome grant via the shared, idempotent
       // helper so the ledger/audit trail stays consistent and the bonus can
       // never be double-granted (ensureSignupBonus is a no-op on later calls).
-      await ensureSignupBonus(user.uid);
+      // No-op: BQ Sqwad AI grants no welcome or bonus credits.
       const seeded = await admin.adminGetDoc(path);
       return {
         ...profile,

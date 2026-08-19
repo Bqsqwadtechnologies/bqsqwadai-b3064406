@@ -17,6 +17,7 @@ import {
   reserveChatCredits,
   releaseChatReservation,
   settleChatReservation,
+  verifyCredits,
 } from "@/lib/credits.server";
 
 type ChatRequestBody = {
@@ -444,9 +445,21 @@ export const Route = createFileRoute("/api/chat")({
           chatCost = visionEstimate.credits;
         }
 
+        // --- ATOMIC CREDIT DEDUCTION (Server-Authoritative) ---
+        // We verify the balance and deduct credits BEFORE the expensive AI stream starts.
+        // If the user is an admin or has a free allowance, verifyCredits handles the bypass logic.
+        await verifyCredits({
+          uid,
+          feature: isResearch ? "chat-research" : (isVision ? "chat-vision" : "chat"),
+          credits: chatCost,
+          note: `AI Chat (${MODEL_ID})`,
+          requestId: claim.requestId,
+        });
+        mark("creditsVerified");
 
-        
         try {
+          // Keep internal tracking updated, but verifyCredits already moved the credits.
+          // In BQ Sqwad AI, we use verifyCredits as the authoritative source.
           const res = await reserveChatCredits({
             uid,
             estimatedCost: chatCost,
@@ -469,8 +482,6 @@ export const Route = createFileRoute("/api/chat")({
           const message =
             creditError instanceof Error ? creditError.message : "Usage check failed.";
           const lower = String(message).toLowerCase();
-          // 402 only when the usage system confirms exhausted access — anything
-          // else is an infrastructure fault and must not read as "out of credits".
           if (
             lower.includes("enough") ||
             lower.includes("balance") ||

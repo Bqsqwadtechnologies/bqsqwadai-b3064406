@@ -3,7 +3,7 @@
  */
 import { generateText } from "ai";
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
-import { getPricing, newId, spendCredits } from "@/lib/credits.server";
+import { getPricing, newId, spendCredits, verifyCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 
 import {
@@ -263,13 +263,20 @@ export async function chargeFeature(input: {
   featureId: string;
   fallback: number;
   note: string;
+  requestId?: string;
 }): Promise<number> {
   const credits = await featureCredits(input.featureId, input.fallback);
-  await spendCredits({
+  const { enforceRateLimit } = await import("@/lib/guard.server");
+  // Rate limit generations: 20 per minute for images, 10 per minute for video/music/other.
+  const limit = input.featureId.startsWith("image") ? 20 : 10;
+  await enforceRateLimit(`studio-${input.featureId}`, input.uid, limit, 60_000);
+
+  await verifyCredits({
     uid: input.uid,
     feature: input.featureId,
     credits,
     note: input.note,
+    requestId: input.requestId,
   });
   return credits;
 }
