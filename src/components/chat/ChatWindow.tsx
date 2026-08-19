@@ -138,10 +138,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <Conversation className="flex-1">
         <ConversationContent>
           {messages.length === 0 && (
-            <ConversationEmptyState
-              title="Welcome to BQ Sqwad AI"
-              description="How can I help you today?"
-            />
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]">
+              <div className="mb-6 flex animate-float items-center justify-center">
+                <LogoMark size="xl" />
+              </div>
+              <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
+                BQ <span className="text-gradient">Sqwad AI</span>
+              </h1>
+              <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base">
+                Your intelligent professional AI is ready to assist.
+              </p>
+            </div>
           )}
           {messages.map((m) => {
             const text = m.parts?.map(p => p.type === 'text' ? (p as any).text : '').join('').trim();

@@ -342,7 +342,17 @@ export function PersonaChat({
       <Conversation className="min-h-0 flex-1">
         <ConversationContent className="mx-auto w-full max-w-none px-1 sm:px-4">
           {messages.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]" />
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]">
+              <div className="mb-6 flex animate-float items-center justify-center">
+                <LogoMark size="xl" />
+              </div>
+              <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
+                BQ <span className="text-gradient">Sqwad AI</span>
+              </h1>
+              <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base">
+                {emptyDescription}
+              </p>
+            </div>
           ) : (
 
             messages.map((message, index) => {
