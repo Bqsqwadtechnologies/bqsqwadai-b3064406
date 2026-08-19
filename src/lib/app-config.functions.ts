@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { adminGetDoc, adminSetDoc, logAudit } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { logAudit } from "@/lib/audit.server";
 import { requirePermission } from "@/lib/admin-access.server";
+import { type AdminRole } from "@/lib/admin-roles";
 
 export type AppConfig = {
   name: string;
@@ -54,7 +56,7 @@ export const updateAppConfig = createServerFn({ method: "POST" })
       summary: "Updated application configuration",
       before: current,
       after: next,
-      role: identity.role,
+      role: identity.role as AdminRole,
     });
     return next;
   });

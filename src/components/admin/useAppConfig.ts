@@ -13,12 +13,12 @@ export function useAppConfig() {
 
   const query = useQuery({
     queryKey: ["appConfig", idToken],
-    queryFn: () => idToken ? getAppConfig({ idToken }) : null,
+    queryFn: () => idToken ? getAppConfig({ data: { idToken } }) : null,
     enabled: !!idToken,
   });
 
   const mutation = useMutation({
-    mutationFn: (config: any) => idToken ? updateAppConfig({ idToken, config }) : Promise.reject("No token"),
+    mutationFn: (config: any) => idToken ? updateAppConfig({ data: { idToken, config } }) : Promise.reject("No token"),
     onSuccess: () => query.refetch(),
   });
 
