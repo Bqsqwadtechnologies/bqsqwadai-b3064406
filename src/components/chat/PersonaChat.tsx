@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
-import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera, PlusIcon, MoreVertical, Menu } from "lucide-react";
+import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera, PlusIcon, MoreVertical, Menu, Loader2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import {
@@ -112,12 +112,13 @@ export function PersonaChat({
       const offset = window.innerHeight - height;
       
       // Pin to bottom of visual viewport
-      container.style.transform = `translateY(-${offset}px)`;
-      
-      if (offset > 0) {
-        container.style.paddingBottom = '8px';
-      } else {
+      // If offset is near zero, reset to normal position
+      if (offset < 20) {
+        container.style.transform = 'translateY(0)';
         container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
+      } else {
+        container.style.transform = `translateY(-${offset}px)`;
+        container.style.paddingBottom = '8px';
       }
     };
 
@@ -227,6 +228,8 @@ export function PersonaChat({
 
   const dictation = useDictation({
     manual: true,
+    autoTranscribe: true,
+    silenceThresholdMs: 1500,
     onTranscribed: (text) => {
       setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
       textareaRef.current?.focus();
@@ -422,7 +425,7 @@ export function PersonaChat({
         className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5" 
         id="persona-composer-container"
       >
-         <div className="relative mx-auto w-full max-w-6xl">
+         <div className="relative mx-auto w-full max-w-4xl">
             {/* CROSS / FEATURES BUTTON anchored to composer top */}
             <div id="persona-features-btn" className="absolute -top-14 right-2 sm:right-4">
               <Button 
@@ -447,45 +450,38 @@ export function PersonaChat({
               }}
             >
               <div className="flex w-full flex-col">
-                <div className="flex items-center w-full px-2">
-                  {/* MIC on LEFT */}
+                <div className="grid grid-cols-[auto_1fr_auto_auto] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
+                  {/* LEFT CONTROLS - Fixed space */}
                   {voice && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      title="Voice note"
-                      onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
-                      disabled={dictation.state === "transcribing"}
-                      className={cn(
-                        "h-12 w-12 shrink-0 text-silver hover:text-white transition-colors",
-                        (dictation.state as string) === "recording" && "text-destructive"
-                      )}
-                    >
-                      <Mic className="size-7" />
-                    </Button>
+                    <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title="Voice note"
+                        className={cn(
+                          "h-12 w-12 text-silver hover:text-white transition-colors",
+                          (dictation.state as string) === "recording" && "text-destructive"
+                        )}
+                        onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
+                      >
+                        <Mic className="size-7" />
+                      </Button>
+                    </div>
                   )}
 
-                  <div className="flex-1 relative flex items-center min-h-[64px]">
+                  <div className="relative flex items-center w-full overflow-hidden self-stretch">
                     {(dictation.state as string) === 'recording' ? (
-                      <div className="flex w-full items-center px-2">
-                        <VoiceVisualizer level={dictation.level} active={true} className="h-10" />
+                      <div className="flex w-full items-center px-2 min-h-[64px] bg-black/40 rounded-2xl">
+                        <VoiceVisualizer level={dictation.level} active={true} className="h-10 flex-1" />
                         <div className="ml-2 text-xs font-bold text-destructive/80 tabular-nums w-12">
                           {Math.floor(dictation.seconds / 60)}:{(dictation.seconds % 60).toString().padStart(2, '0')}
                         </div>
                       </div>
-                    ) : (dictation.state as string) === 'recorded' || (dictation.state as string) === 'transcribing' ? (
-                      <div className="flex w-full items-center p-1">
-                        <DictationBar
-                          state={dictation.state}
-                          level={dictation.level}
-                          seconds={dictation.seconds}
-                          language={dictation.language}
-                          onLanguageChange={dictation.setLanguage}
-                          onStop={dictation.stop}
-                          onTranscribe={dictation.transcribe}
-                          onDiscard={dictation.discard}
-                        />
+                    ) : (dictation.state as string) === 'transcribing' ? (
+                      <div className="flex w-full items-center px-2 gap-2 text-silver/60 animate-pulse min-h-[64px] bg-black/40 rounded-2xl">
+                        <Loader2 className="size-4 animate-spin" />
+                        <span className="text-sm font-medium">Processing speech...</span>
                       </div>
                     ) : (
                       <PromptInputTextarea
@@ -493,7 +489,7 @@ export function PersonaChat({
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={placeholder}
-                        className="w-full bg-transparent px-2 py-4 text-[1.125rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed max-h-[200px] overflow-y-auto scrollbar-hide"
+                        className="w-full bg-transparent px-2 py-4 text-[1.125rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed max-h-[200px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
@@ -505,25 +501,29 @@ export function PersonaChat({
                   </div>
 
                   {/* READ ALOUD TOGGLE */}
-                  <button
-                    type="button"
-                    onClick={() => setSpeakReplies(!speakReplies)}
-                    className={cn(
-                      "flex size-11 items-center justify-center rounded-xl transition-colors shrink-0 mx-1",
-                      speakReplies ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-white/5"
-                    )}
-                    title={speakReplies ? "Stop reading" : "Read aloud"}
-                  >
-                    {speakReplies ? <Volume2 className="size-6" /> : <VolumeX className="size-6" />}
-                  </button>
+                  <div className="flex items-center justify-center shrink-0 self-end pb-1 w-12">
+                    <button
+                      type="button"
+                      onClick={() => setSpeakReplies(!speakReplies)}
+                      className={cn(
+                        "flex size-11 items-center justify-center rounded-xl transition-colors",
+                        speakReplies ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-white/5"
+                      )}
+                      title={speakReplies ? "Stop reading" : "Read aloud"}
+                    >
+                      {speakReplies ? <Volume2 className="size-6" /> : <VolumeX className="size-6" />}
+                    </button>
+                  </div>
 
-                  {/* SEND on RIGHT */}
-                  <PromptInputSubmit
-                    status={status}
-                    onClick={isBusy ? () => void stop() : undefined}
-                    disabled={!input.trim() && !isBusy && (dictation.state === 'idle' || dictation.state === 'error')}
-                    className="h-12 w-12 shrink-0 rounded-full"
-                  />
+                  {/* SEND on RIGHT - Reserved space */}
+                  <div className="flex items-center justify-center shrink-0 self-end pb-1 w-12">
+                    <PromptInputSubmit
+                      status={status}
+                      onClick={isBusy ? () => void stop() : undefined}
+                      disabled={!input.trim() && !isBusy && (dictation.state === 'idle' || dictation.state === 'error')}
+                      className="h-12 w-12 rounded-full"
+                    />
+                  </div>
                 </div>
               </div>
             </PromptInput>

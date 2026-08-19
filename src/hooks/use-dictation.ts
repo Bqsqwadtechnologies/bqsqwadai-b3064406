@@ -84,11 +84,23 @@ export interface UseDictationOptions {
    * Manual workflow (main chat): recording only ends when the user taps stop,
    * and the clip is transcribed only when they ask for it — never automatically
    * on silence, and never auto-sent.
+   * NOTE: We are now upgrading the "manual" chat to support auto-transcription
+   * while keeping it editable.
    */
   manual?: boolean;
+  /** If true, transcribes automatically after silence is detected. */
+  autoTranscribe?: boolean;
+  /** How long to wait for silence before transcribing. */
+  silenceThresholdMs?: number;
 }
 
-export function useDictation({ onTranscribed, onError, manual = false }: UseDictationOptions) {
+export function useDictation({ 
+  onTranscribed, 
+  onError, 
+  manual = false,
+  autoTranscribe = true,
+  silenceThresholdMs = SILENCE_MS 
+}: UseDictationOptions) {
   const [state, setState] = useState<DictationState>("idle");
   const [level, setLevel] = useState(0);
   const [seconds, setSeconds] = useState(0);
@@ -195,7 +207,7 @@ export function useDictation({ onTranscribed, onError, manual = false }: UseDict
         return;
       }
 
-      if (manual) {
+      if (manual && !autoTranscribe) {
         // Hold the clip: the user decides when to convert it to text.
         pendingWavRef.current = wav;
         setState("recorded");
@@ -318,11 +330,10 @@ export function useDictation({ onTranscribed, onError, manual = false }: UseDict
         if (rms >= SPEECH_RMS_THRESHOLD) {
           spokeRef.current = true;
           silenceStartRef.current = null;
-        } else if (spokeRef.current && !manual) {
-          // Auto-stop on silence is only for hands-free surfaces; the main chat
-          // records until the user taps stop.
+        } else if (spokeRef.current && (autoTranscribe || !manual)) {
+          // Auto-stop on silence if autoTranscribe is enabled (even in manual mode)
           if (silenceStartRef.current === null) silenceStartRef.current = now;
-          else if (now - silenceStartRef.current >= SILENCE_MS) {
+          else if (now - silenceStartRef.current >= silenceThresholdMs) {
             void finish(false);
             return;
           }

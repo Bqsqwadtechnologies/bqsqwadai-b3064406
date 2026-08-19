@@ -7,7 +7,7 @@ import { DictationBar } from "@/components/chat/DictationBar";
 import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit, PromptInputFooter } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { Plus, Paperclip, Mic, Menu, MessageSquarePlus } from "lucide-react";
+import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useAuth } from "@/lib/auth-context";
@@ -44,6 +44,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   const dictation = useDictation({
     manual: true,
+    autoTranscribe: true,
+    silenceThresholdMs: 1500,
     onTranscribed: (text) => {
       setInput((prev) => (prev ? `${prev} ${text}` : text));
       textareaRef.current?.focus();
@@ -65,13 +67,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       const offset = window.innerHeight - height;
       
       // Pin to bottom of visual viewport (directly above keyboard)
-      container.style.transform = `translateY(-${offset}px)`;
-      
-      // Adjust padding based on whether keyboard is open
-      if (offset > 0) {
-        container.style.paddingBottom = '8px';
-      } else {
+      // If offset is near zero, reset to normal position
+      if (offset < 20) {
+        container.style.transform = 'translateY(0)';
         container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
+      } else {
+        container.style.transform = `translateY(-${offset}px)`;
+        container.style.paddingBottom = '8px';
       }
     };
 
@@ -188,7 +190,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       </Conversation>
 
       <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5" id="chat-composer-container">
-          <div className="relative mx-auto w-full max-w-6xl">
+          <div className="relative mx-auto w-full max-w-4xl">
             {/* CROSS / FEATURES BUTTON anchored to composer top */}
             <div className="absolute -top-14 right-2 sm:right-4">
               <Button 
@@ -212,41 +214,45 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <div className="flex w-full flex-col">
                 <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
                 
-                <div className="flex items-center w-full px-2 py-1">
-                  {/* MIC on LEFT */}
-                  <Button 
-                    type="button" 
-                    variant="ghost" 
-                    size="icon" 
-                    className={cn(
-                      "h-12 w-12 shrink-0 text-silver hover:text-white transition-colors",
-                      (dictation.state as string) === "recording" && "text-destructive"
-                    )} 
-                    onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
-                  >
-                    <Mic className="size-7" />
-                  </Button>
+                <div className="grid grid-cols-[auto_1fr_auto] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
+                  {/* LEFT CONTROLS - Fixed space */}
+                  <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="icon" 
+                      className={cn(
+                        "h-12 w-12 text-silver hover:text-white transition-colors",
+                        (dictation.state as string) === "recording" && "text-destructive"
+                      )} 
+                      onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
+                    >
+                      <Mic className="size-7" />
+                    </Button>
+                    
+                    {/* File Upload visible only when idle */}
+                    {(dictation.state as string) === 'idle' && (
+                      <>
+                        <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
+                        <Button type="button" variant="ghost" size="icon" className="h-12 w-12 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
+                          <Paperclip className="size-7" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
 
-                  <div className="flex-1 relative flex items-center min-h-[64px]">
+                  <div className="relative flex items-center w-full overflow-hidden self-stretch">
                     {(dictation.state as string) === 'recording' ? (
-                      <div className="flex w-full items-center px-2">
-                        <VoiceVisualizer level={dictation.level} active={true} className="h-10" />
+                      <div className="flex w-full items-center px-2 min-h-[64px] bg-black/40 rounded-2xl">
+                        <VoiceVisualizer level={dictation.level} active={true} className="h-10 flex-1" />
                         <div className="ml-2 text-xs font-bold text-destructive/80 tabular-nums w-12">
                           {Math.floor(dictation.seconds / 60)}:{ (dictation.seconds % 60).toString().padStart(2, '0') }
                         </div>
                       </div>
-                    ) : (dictation.state as string) === 'recorded' || (dictation.state as string) === 'transcribing' ? (
-                      <div className="flex w-full items-center p-1">
-                        <DictationBar 
-                          state={dictation.state}
-                          level={dictation.level}
-                          seconds={dictation.seconds}
-                          language={dictation.language}
-                          onLanguageChange={dictation.setLanguage}
-                          onStop={dictation.stop}
-                          onTranscribe={dictation.transcribe}
-                          onDiscard={dictation.discard}
-                        />
+                    ) : (dictation.state as string) === 'transcribing' ? (
+                      <div className="flex w-full items-center px-2 gap-2 text-silver/60 animate-pulse min-h-[64px] bg-black/40 rounded-2xl">
+                        <Loader2 className="size-4 animate-spin" />
+                        <span className="text-sm font-medium">Processing speech...</span>
                       </div>
                     ) : (
                       <PromptInputTextarea
@@ -258,7 +264,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                         }}
                         onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
                         placeholder="Message BQ Sqwad AI..."
-                        className="w-full bg-transparent px-2 py-4 text-[1.125rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed max-h-[200px] overflow-y-auto scrollbar-hide"
+                        className="w-full bg-transparent px-2 py-4 text-[1.125rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed max-h-[200px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
@@ -269,25 +275,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     )}
                   </div>
 
-                  {/* SEND on RIGHT */}
-                  {input.trim() || readyParts().length > 0 ? (
-                    <PromptInputSubmit className="h-12 w-12 shrink-0 rounded-full" />
-                  ) : (
-                    <div className="h-12 w-12 shrink-0" /> // Spacer when no content
-                  )}
+                  {/* RIGHT CONTROLS - Fixed space */}
+                  <div className="flex items-center justify-center shrink-0 self-end pb-1 w-12">
+                    {input.trim() || readyParts().length > 0 ? (
+                      <PromptInputSubmit className="h-12 w-12 rounded-full" />
+                    ) : (
+                      <div className="h-12 w-12" /> // Fixed spacer
+                    )}
+                  </div>
                 </div>
-
-                {/* Optional Footer for File Upload in non-recording state */}
-                {(dictation.state as string) === 'idle' && (
-                  <PromptInputFooter className="flex items-center justify-between px-3 pb-1">
-                    <div className="flex items-center gap-2">
-                      <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
-                      <Button type="button" variant="ghost" size="icon" className="h-12 w-12 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
-                        <Paperclip className="size-7" />
-                      </Button>
-                    </div>
-                  </PromptInputFooter>
-                )}
               </div>
             </PromptInput>
           </div>
