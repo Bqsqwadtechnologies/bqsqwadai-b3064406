@@ -527,8 +527,17 @@ export function ChatWindow() {
         onSelectMode={handleModeChange}
       />
 
-      <div className="lg:hidden z-30">
-      </div>
+      <ChatDrawer 
+        open={historyOpen} 
+        onOpenChange={setHistoryOpen} 
+        chats={chats} 
+        loading={historyLoading}
+        activeId={chatId}
+        onSelect={selectChat}
+        onDelete={deleteChat}
+        onNewChat={createNewChat}
+      />
+
 
       <main className="relative z-10 flex flex-1 overflow-hidden">
         <aside className="hidden w-72 shrink-0 border-r border-border/40 bg-black/40 lg:block">
