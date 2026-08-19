@@ -1,54 +1,45 @@
-# Production Repair and Upgrade Plan: BQ Sqwad AI
+# Centralizing AI Capabilities: Chat-First Intelligent Workspace
 
-## 1. Chat-First Entry
-- Update `src/routes/index.tsx` to automatically redirect authenticated users to `/chat` (already partially present, will ensure it's robust and fast).
-- Update `src/routes/dashboard.tsx` (if it exists) or any welcome screens to redirect to `/chat`.
+This plan reorganizes BQ Sqwad AI to make the main chatbot the central entry point for all general-purpose AI tasks (Image, Document, PDF, Resume), while focusing Studio on high-end video and visual production.
 
-## 2. Global Header Rework
-- Standardize `src/components/chat/ChatWindow.tsx` header:
-  - Left: Logo only (remove "BQ Sqwad AI" text if present).
-  - Right: `[X / + AI Features]` and `[⋮ Settings]`.
-- Remove horizontal mode switchers from the header.
+## 1. Central Intelligence Router (`src/lib/orchestrator.ts`)
+- Upgrade intent recognition to handle:
+  - **Image Gen/Edit**: Detect "generate image", "edit photo", "remove background".
+  - **Document/PDF**: Detect "summarize PDF", "analyze document", "read file".
+  - **Resume**: Detect "create CV", "improve resume".
+  - **Caption**: Detect "write Instagram caption".
+- Ensure router considers attachments (e.g., Image + "remove background" = Image Edit).
 
-## 3. AI Features Menu (X/+)
-- Overhaul `src/components/chat/FeatureMenu.tsx`:
-  - Organize into categories: **AI** (General, Companions, Learning, Math, Business), **LIVE** (Voice, Camera), **STUDIO** (Image, Video, Documents, etc.).
-  - Ensure all existing features are mapped.
-  - Implement instant, reload-free switching (mode-based for chat/voice/camera, route-based for standalone apps).
+## 2. Integrated Chat Capabilities (`src/routes/api/chat.ts`)
+- Add **AI Tools** to the streaming chat handler:
+  - `generateImage`: Calls `runImageGeneration` from Studio backend.
+  - `editImage`: Calls `runImageEdit` from Studio backend.
+  - `analyzeDocument`: Handles PDF/Document text extraction and analysis.
+  - `createResume`: Generates professional CVs using existing resume logic.
+- Ensure tool results (images, docs, text) are rendered directly in the conversation.
 
-## 4. Settings Menu (⋮)
-- Update `src/components/AppMenu.tsx` to contain:
-  - **Account/Profile**: Profile, Settings, Memory, Security.
-  - **Financial**: Balance, Pricing, Subscription.
-  - **Information**: About, Terms, Privacy, Help.
-  - **Control**: Log Out.
-- Integrate the real credit balance from `useCredits()` hook.
+## 3. UI Refinement (`src/components/chat/ChatWindow.tsx`)
+- **Header Standard**: Logo only on left, `[X/+]` and `[⋮]` on right.
+- **X/Plus Menu**: Reorganize into logical categories:
+  - **CHAT**: General AI.
+  - **CREATE**: Image Gen, Image Edit, Captions.
+  - **DOCS**: Document AI, PDF AI, Resume AI.
+  - **LIVE**: Voice, Camera.
+  - **STUDIO**: Video Gen, Video Edit, Animation.
+- **Composer Improvements**: Ensure attachments are visible and clearly linked to the current request.
 
-## 5. AI Avatar System (Live Mode)
-- **Admin Management**: Create `src/routes/admin.avatars.tsx` (or integrate into `admin.tsx`) for admin-only avatar uploads (EP, Ziking, Star, Goodshina, Ella).
-- **Data Model**: Update Supabase schema if needed for an `avatars` table (id, name, gender, imageUrl, voiceConfig).
-- **Selection UI**: Create a character selector in `LiveAssistant.tsx` (or `LiveCameraView.tsx`) with Male/Female categories.
-- **Identity Sync**: Ensure selecting a character locks the correct gender-synced voice.
+## 4. Studio Focused Workspace (`src/routes/studio.tsx`)
+- Simplify Studio navigation:
+  - Keep: Video Generation, Video Editing, Animation, Captions.
+  - Move to Chat: PDF, Resume, Document, General Image Gen.
+- Maintain shared backend services so Image Editing and Captions are available in both Chat and Studio.
 
-## 6. Live Modes (Voice & Camera)
-- Maintain `LiveAssistant.tsx` as the core engine.
-- Ensure **AI Live Camera** is full-screen with front/rear switch and avatar overlay.
-- Ensure **AI Live Voice** remains a distinct multimodal interaction mode.
+## 5. PWA & Mobile Stabilization
+- Fix Android 15 edge-to-edge issues and safe area handling.
+- Verify Service Worker registration at the root scope for full PWA functionality.
 
-## 7. Upload & UI Refinement
-- **Upload Progress**: Fix `useComposerAttachments` or `ChatWindow.tsx` to show explicit percentage-based progress.
-- **Message UI**: Enforce natural wrapping and max-width in `message.tsx`.
-- **Copy Action**: Ensure the `onCopy` handler in `ChatWindow.tsx` is fully functional.
-
-## 8. PWA & Android 15 Repair
-- **Service Worker**: Debug `public/sw.js` and `src/routes/__root.tsx` registration. Ensure it activates and controls the page.
-- **Edge-to-Edge**: Update CSS and layouts to use `env(safe-area-inset-*)` and modern viewport units.
-- **Responsiveness**: Ensure no orientation locks; test on tablets and foldables.
-
-## Technical Details
-- **Tech Stack**: TanStack Start v1, Supabase (backend), Tailwind CSS v4.
-- **Auth**: Firebase/Supabase (project uses both, will verify primary).
-- **Credits**: Authority in `src/lib/credits.server.ts`.
-- **AI**: Orchestration via `src/lib/orchestrator.ts`.
-- **Admin**: `has_role(auth.uid(), 'admin')` check for avatar management.
+## Technical Requirements
+- Reuse all existing Firebase, Supabase, and AI Gateway configurations.
+- Maintain strict credit tracking: each tool call in chat must deduct the correct feature-specific credits.
+- Ensure failed AI operations auto-refund reserved credits.
 
