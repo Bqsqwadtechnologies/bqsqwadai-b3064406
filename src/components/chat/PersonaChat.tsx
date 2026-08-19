@@ -105,15 +105,17 @@ export function PersonaChat({
       if (!viewport) return;
       
       const container = document.getElementById('persona-composer-container');
+      const featuresBtn = document.getElementById('persona-features-btn');
       if (!container) return;
 
       const offset = window.innerHeight - viewport.height;
-      // Use env(safe-area-inset-bottom) as a base, then add the viewport offset
       
-      // Remove large gap: Use minimal padding when keyboard is open
+      // Update container
       container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
       container.style.position = offset > 0 ? 'fixed' : 'sticky';
       container.style.bottom = offset > 0 ? `${offset}px` : '0';
+
+      // Update features button if needed (usually absolute positioning relative to container handles it)
     };
 
     window.visualViewport.addEventListener('resize', handleViewportChange);
