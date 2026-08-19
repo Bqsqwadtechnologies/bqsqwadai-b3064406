@@ -440,8 +440,8 @@ export function PersonaChat({
 
             <PromptInput
               className={cn(
-                "mx-auto w-full max-w-none rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300",
-                (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+                "mx-auto w-full max-w-none rounded-[32px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10",
+                (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
               )}
               onSubmit={(_, event) => {
                 event.preventDefault();
@@ -495,7 +495,7 @@ export function PersonaChat({
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={placeholder}
-                        className="w-full bg-transparent px-4 py-4 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
+                        className="w-full bg-transparent px-4 py-5 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
