@@ -1195,7 +1195,7 @@ export const Route = createFileRoute("/api/chat")({
             );
             
             // Return a clear, user-friendly message that useChat can render in the error UI
-            return message || "Something went wrong. Your message is preserved, please try again.";
+            return "Something went wrong while generating your response. Please try again.";
           },
         });
       },

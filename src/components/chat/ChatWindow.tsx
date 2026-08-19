@@ -201,7 +201,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           {error && (
             <div className="mx-auto my-4 w-full max-w-md rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-center">
               <p className="text-sm font-medium text-destructive">
-                {error.message || "Failed to reach AI. Please try again."}
+                "Something went wrong while generating your response. Please try again."
               </p>
               <Button 
                 variant="outline" 
