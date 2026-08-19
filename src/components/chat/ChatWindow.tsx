@@ -4,6 +4,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { AttachmentTray } from "@/components/chat/AttachmentTray";
 import { DictationBar } from "@/components/chat/DictationBar";
+import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit, PromptInputFooter } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { Plus, Paperclip, Mic, Menu, MessageSquarePlus } from "lucide-react";
