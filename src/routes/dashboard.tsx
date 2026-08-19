@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Cake, Coins, Crown, MessageSquare } from "lucide-react";
+import { useEffect } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Cake, Coins, Crown, MessageSquare, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/Layout";
 import { LogoMark } from "@/components/Logo";
@@ -26,10 +27,17 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function Dashboard() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    void navigate({ to: "/chat", replace: true });
+  }, [navigate]);
+
   return (
-    <Layout>
+    <Layout bare>
       <RequireAuth>
-        <DashboardContent />
+        <div className="flex h-dvh items-center justify-center">
+          <Loader2 className="size-8 animate-spin text-neon/40" />
+        </div>
       </RequireAuth>
     </Layout>
   );

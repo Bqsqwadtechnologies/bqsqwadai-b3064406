@@ -10,7 +10,7 @@ import { firebaseAuthErrorMessage } from "@/lib/firebase";
 function FullScreenLoader() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
-      <Loader2 className="size-6 animate-spin text-neon" />
+      <Loader2 className="size-8 animate-spin text-neon/40" />
     </div>
   );
 }

@@ -325,25 +325,9 @@ export function PersonaChat({
       <Conversation className="min-h-0 flex-1 pb-[180px]">
         <ConversationContent className="mx-auto w-full max-w-none px-1 sm:px-4">
           {messages.length === 0 ? (
-            <ConversationEmptyState
-              icon={<LogoMark size="md" className="animate-float" />}
-              title={emptyTitle}
-              description={emptyDescription}
-            >
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => submit(s)}
-                    className="rounded-full border border-neon/30 bg-neon/5 px-4 py-2 text-xs text-silver transition-colors hover:bg-neon/15"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </ConversationEmptyState>
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]" />
           ) : (
+
             messages.map((message, index) => {
               const text = message.parts
                 .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))

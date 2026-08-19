@@ -36,7 +36,7 @@ function Login() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) void navigate({ to: isAdmin ? "/admin" : "/dashboard", replace: true });
+    if (user) void navigate({ to: isAdmin ? "/admin" : "/chat", replace: true });
   }, [user, isAdmin, navigate]);
 
   const handleLogin = async (event: React.FormEvent) => {
@@ -48,7 +48,8 @@ function Login() {
       trackEvent("login", { method: "email" });
       toast.success("Welcome back!");
       // The auth effect above routes admins to /admin once the role resolves.
-      await navigate({ to: "/dashboard" });
+      await navigate({ to: "/chat" });
+
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));
     } finally {
@@ -62,7 +63,7 @@ function Login() {
     try {
       await signInWithPopup(getFirebaseAuth(), googleProvider());
       trackEvent("login", { method: "google" });
-      await navigate({ to: "/dashboard" });
+      await navigate({ to: "/chat" });
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));
     } finally {

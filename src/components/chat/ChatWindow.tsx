@@ -111,12 +111,8 @@ type ChatSummary = {
   archived: boolean;
 };
 
-const SUGGESTIONS = [
-  "How old are you today?",
-  "Plan my day in 5 steps",
-  "Explain photosynthesis simply",
-  "Translate 'good morning' to Japanese",
-];
+const SUGGESTIONS: string[] = [];
+
 
 const newChatId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
@@ -580,8 +576,9 @@ export function ChatWindow() {
               persona={activeMode as any}
               title={currentModeConfig.label}
               subtitle="Specialized AI Assistant"
-              emptyTitle={`Meet ${currentModeConfig.label}`}
-              emptyDescription={`Your ${currentModeConfig.label} is here to help.`}
+              emptyTitle=""
+              emptyDescription=""
+
               suggestions={SUGGESTIONS}
               placeholder={`Message ${currentModeConfig.label}...`}
               storageKey={`persona:${activeMode}`}
@@ -598,16 +595,9 @@ export function ChatWindow() {
           <Conversation className="flex-1 touch-pan-y pointer-events-auto overflow-x-hidden pb-[180px]">
             <ConversationContent className="mx-auto w-full max-w-3xl gap-6 overflow-x-hidden px-3 py-4 sm:px-4 md:px-6">
               {messages.length === 0 ? (
-                <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
-                  <div className="mt-8 grid gap-2 sm:grid-cols-2">
-                    {SUGGESTIONS.map(s => (
-                      <button key={s} onClick={() => submit(s)} className="rounded-xl border border-border/40 bg-card/40 p-4 text-left font-medium hover:border-neon/50 hover:bg-neon/5 transition-colors">
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                </ConversationEmptyState>
+                <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]" />
               ) : (
+
                 messages.map((m, i) => {
                   const content = m.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim();
                   const isLast = i === messages.length - 1;
