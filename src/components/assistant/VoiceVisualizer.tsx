@@ -89,7 +89,7 @@ export function VoiceVisualizer({ state, level, className }: VoiceVisualizerProp
                 animate={{ opacity: [0.3, 0.6, 0.3] }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 3, repeat: Infinity }}
-                className="size-4 rounded-full bg-white/20"
+                className="size-6 rounded-full bg-white/20"
               />
             )}
             
@@ -99,7 +99,7 @@ export function VoiceVisualizer({ state, level, className }: VoiceVisualizerProp
                 initial={{ scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1 + level * 0.5, opacity: 1 }}
                 exit={{ scale: 1.5, opacity: 0 }}
-                className="size-6 rounded-full bg-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.8)]"
+                className="size-8 rounded-full bg-emerald-400 shadow-[0_0_25px_rgba(52,211,153,0.8)]"
               />
             )}
 
@@ -110,7 +110,7 @@ export function VoiceVisualizer({ state, level, className }: VoiceVisualizerProp
                 animate={{ scale: [0.8, 1, 0.8], opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 1.5, repeat: Infinity }}
-                className="size-5 rounded-full bg-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.8)]"
+                className="size-7 rounded-full bg-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.8)]"
               />
             )}
 
@@ -120,7 +120,7 @@ export function VoiceVisualizer({ state, level, className }: VoiceVisualizerProp
                 initial={{ scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1 + level * 0.3, opacity: 1 }}
                 exit={{ scale: 1.2, opacity: 0 }}
-                className="size-6 rounded-full bg-neon shadow-[0_0_20px_rgba(var(--neon-rgb),0.8)]"
+                className="size-8 rounded-full bg-neon shadow-[0_0_25px_rgba(var(--neon-rgb),0.8)]"
               />
             )}
           </AnimatePresence>

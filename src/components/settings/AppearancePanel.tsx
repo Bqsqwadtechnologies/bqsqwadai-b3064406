@@ -190,13 +190,13 @@ export function AppearancePanel() {
                 setTheme(preset.theme);
                 saveToCloud(preset.theme);
               }}
-              className={`p-4 rounded-2xl border transition text-left relative group ${
-                theme.id === preset.id ? 'border-neon ring-1 ring-neon/50' : 'border-border/60 hover:border-neon/40'
+              className={`p-6 rounded-2xl border-2 transition text-left relative group ${
+                theme.id === preset.id ? 'border-neon ring-2 ring-neon/20' : 'border-white/10 hover:border-neon/40'
               }`}
               style={{ background: preset.theme.background, color: preset.theme.id === 'light' ? '#000' : '#fff' }}
             >
-              <preset.icon className="size-5 mb-2" />
-              <p className="text-sm font-bold">{preset.name}</p>
+              <preset.icon className="size-6 mb-3" />
+              <p className="text-base font-black uppercase tracking-tight">{preset.name}</p>
               {theme.id === preset.id && (
                 <div className="absolute top-2 right-2 bg-neon rounded-full p-0.5">
                   <Check className="size-3 text-black" />
@@ -265,52 +265,52 @@ export function AppearancePanel() {
               </h3>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <Label className="text-base font-bold uppercase tracking-wider text-white">Opacity</Label>
-                    <span className="text-base text-muted-foreground">{Math.round(theme.opacity * 100)}%</span>
-
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-lg font-black uppercase tracking-[0.1em] text-white">Opacity</Label>
+                    <span className="text-lg font-black text-white/60 tabular-nums">{Math.round(theme.opacity * 100)}%</span>
                   </div>
                   <Slider 
                     value={[theme.opacity]} 
                     min={0} max={1} step={0.01} 
                     onValueChange={([v]) => setTheme({ opacity: v })} 
+                    className="py-4"
                   />
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wider">Blur</Label>
-                    <span className="text-xs text-muted-foreground">{theme.blur}px</span>
-
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-lg font-black uppercase tracking-[0.1em] text-white">Blur</Label>
+                    <span className="text-lg font-black text-white/60 tabular-nums">{theme.blur}px</span>
                   </div>
                   <Slider 
                     value={[theme.blur]} 
                     min={0} max={20} step={1} 
                     onValueChange={([v]) => setTheme({ blur: v })} 
+                    className="py-4"
                   />
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wider">Brightness</Label>
-                    <span className="text-xs text-muted-foreground">{Math.round(theme.brightness * 100)}%</span>
-
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-lg font-black uppercase tracking-[0.1em] text-white">Brightness</Label>
+                    <span className="text-lg font-black text-white/60 tabular-nums">{Math.round(theme.brightness * 100)}%</span>
                   </div>
                   <Slider 
                     value={[theme.brightness]} 
                     min={0.1} max={2} step={0.01} 
                     onValueChange={([v]) => setTheme({ brightness: v })} 
+                    className="py-4"
                   />
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wider">Overlay</Label>
-                    <span className="text-xs text-muted-foreground">{Math.round(theme.overlay * 100)}%</span>
-
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-lg font-black uppercase tracking-[0.1em] text-white">Overlay</Label>
+                    <span className="text-lg font-black text-white/60 tabular-nums">{Math.round(theme.overlay * 100)}%</span>
                   </div>
                   <Slider 
                     value={[theme.overlay]} 
                     min={0} max={1} step={0.01} 
                     onValueChange={([v]) => setTheme({ overlay: v })} 
+                    className="py-4"
                   />
                 </div>
               </div>

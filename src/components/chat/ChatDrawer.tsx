@@ -175,10 +175,10 @@ function ChatItem({
       <button
         onClick={onClick}
         className={cn(
-          "w-full px-3 py-3 rounded-xl text-left transition-all duration-200",
+          "w-full px-4 py-4 rounded-2xl text-left transition-all duration-200 border-2 border-transparent mb-2",
           active 
-            ? "bg-muted/40 border border-neon/40 text-neon shadow-[0_0_15px_rgba(var(--neon-rgb),0.15)]" 
-            : "hover:bg-muted/20 text-silver hover:text-white"
+            ? "bg-muted/40 border-neon/50 text-neon shadow-[0_0_20px_rgba(var(--neon-rgb),0.2)]" 
+            : "hover:bg-muted/20 text-silver hover:text-white hover:border-white/10"
         )}
       >
         <div className="flex flex-col gap-0.5 pr-8">

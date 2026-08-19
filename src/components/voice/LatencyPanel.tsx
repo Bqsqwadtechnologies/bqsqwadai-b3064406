@@ -19,26 +19,26 @@ export function LatencyPanel() {
   const avg = averages(traces);
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border/60 bg-background/60 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-bold">Voice response timings</h3>
-        <Button variant="ghost" size="xl" onClick={clearVoiceLatency} disabled={!traces.length} className="h-10 px-4">
+    <div className="space-y-6 rounded-3xl border-2 border-white/10 bg-white/5 p-6 backdrop-blur-xl">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h3 className="text-2xl font-black text-white tracking-tight uppercase">Response Timings</h3>
+        <Button variant="ghost" size="xl" onClick={clearVoiceLatency} disabled={!traces.length} className="h-12 px-6 bg-white/10 text-white hover:bg-white/20 rounded-xl font-black uppercase text-sm tracking-widest">
           Clear
         </Button>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 text-center text-sm">
-        <div className="rounded-xl border border-border/50 p-2">
-          <p className="text-muted-foreground">To transcript</p>
-          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.transcription)}</p>
+      <div className="grid grid-cols-3 gap-4 text-center">
+        <div className="rounded-2xl border-2 border-white/5 bg-white/5 p-4 transition-colors hover:border-white/10">
+          <p className="text-xs font-black text-white/50 uppercase tracking-widest">Transcript</p>
+          <p className="mt-2 font-black tabular-nums text-2xl text-white">{ms(avg.transcription)}</p>
         </div>
-        <div className="rounded-xl border border-border/50 p-2">
-          <p className="text-muted-foreground">To first word</p>
-          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.firstToken)}</p>
+        <div className="rounded-2xl border-2 border-white/5 bg-white/5 p-4 transition-colors hover:border-white/10">
+          <p className="text-xs font-black text-white/50 uppercase tracking-widest">First Word</p>
+          <p className="mt-2 font-black tabular-nums text-2xl text-white">{ms(avg.firstToken)}</p>
         </div>
-        <div className="rounded-xl border border-border/50 p-2">
-          <p className="text-muted-foreground">To first audio</p>
-          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.firstAudio)}</p>
+        <div className="rounded-2xl border-2 border-white/5 bg-white/5 p-4 transition-colors hover:border-white/10">
+          <p className="text-xs font-black text-white/50 uppercase tracking-widest">Audio Start</p>
+          <p className="mt-2 font-black tabular-nums text-2xl text-white">{ms(avg.firstAudio)}</p>
         </div>
       </div>
       {traces.length ? (

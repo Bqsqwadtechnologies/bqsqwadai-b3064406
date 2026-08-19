@@ -91,7 +91,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="More options" className="h-11 w-11 text-silver hover:text-foreground">
+          <Button variant="ghost" size="icon" aria-label="More options" className="h-12 w-12 text-silver hover:text-foreground">
             {triggerIcon || <MoreVertical className="size-5" />}
           </Button>
         </DropdownMenuTrigger>
@@ -119,7 +119,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
             </>
           )}
 
-          <DropdownMenuLabel className="px-3 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-white/80">App Options</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">App Options</DropdownMenuLabel>
           
           {isAdmin && (
             <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon">
@@ -150,7 +150,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuLabel className="px-3 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-white/80">Help & Support</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">Help & Support</DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/about">About</Link>
           </DropdownMenuItem>

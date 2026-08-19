@@ -62,13 +62,13 @@ export function PageHeader({
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_-20%,color-mix(in_oklab,var(--primary)_28%,transparent),transparent)]" />
       <div className="animate-rise relative mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20">
         {eyebrow && (
-          <span className="mb-4 inline-block rounded-full border border-neon/40 px-3 py-1 text-xs tracking-widest text-neon uppercase">
+          <span className="mb-6 inline-block rounded-full border border-neon/60 px-4 py-1.5 text-[0.8rem] font-black tracking-[0.2em] text-neon uppercase bg-neon/10">
             {eyebrow}
           </span>
         )}
-        <h1 className="text-3xl font-bold sm:text-5xl">{title}</h1>
+        <h1 className="text-4xl font-black sm:text-6xl tracking-tight text-white mb-6 leading-tight">{title}</h1>
         {description && (
-          <p className="mx-auto mt-4 max-w-2xl text-sm text-muted-foreground sm:text-base">
+          <p className="mx-auto max-w-2xl text-lg font-medium text-white/90 sm:text-xl leading-relaxed">
             {description}
           </p>
         )}

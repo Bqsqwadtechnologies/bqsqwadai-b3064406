@@ -56,9 +56,9 @@ export const MessageContent = ({
 }: MessageContentProps) => (
   <div
     className={cn(
-      "is-user:dark flex w-fit min-w-0 max-w-[85%] flex-col gap-2 overflow-hidden break-words [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap text-[1.0625rem] leading-relaxed",
-      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:text-white shadow-md group-[.is-user]:brightness-110",
-      "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white/95 group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none",
+      "is-user:dark flex w-fit min-w-0 max-w-[85%] flex-col gap-2 overflow-hidden break-words [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap text-[1.125rem] leading-relaxed",
+      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-5 group-[.is-user]:py-3 group-[.is-user]:text-white shadow-lg group-[.is-user]:brightness-110",
+      "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none group-[.is-assistant]:font-medium",
       className,
     )}
     {...props}
@@ -468,31 +468,31 @@ export const MessageToolbar = ({
           tooltip={copied ? "Copied" : "Copy"} 
           size="icon-sm" 
           onClick={handleCopy} 
-          className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", copied && "text-neon")}
+          className={cn("h-9 min-w-[36px] px-3 text-silver hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm font-bold", copied && "text-neon")}
         >
-          {copied ? <Check size={16} /> : <Copy size={16} />}
+          {copied ? <Check size={18} /> : <Copy size={18} />}
           <span className="hidden sm:inline">Copy</span>
         </MessageAction>
-
+ 
         <MessageAction 
           tooltip="Like" 
           size="icon-sm" 
           disabled={loadingFeedback}
           onClick={() => handleFeedback("like")} 
-          className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", feedback === "like" && "text-neon bg-white/5")}
+          className={cn("h-9 min-w-[36px] px-3 text-silver hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm font-bold", feedback === "like" && "text-neon bg-white/5")}
         >
-          <ThumbsUp size={16} />
+          <ThumbsUp size={18} />
           <span className="hidden sm:inline">Like</span>
         </MessageAction>
-
+ 
         <MessageAction 
           tooltip="Dislike" 
           size="icon-sm" 
           disabled={loadingFeedback}
           onClick={() => handleFeedback("dislike")} 
-          className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", feedback === "dislike" && "text-destructive bg-white/5")}
+          className={cn("h-9 min-w-[36px] px-3 text-silver hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm font-bold", feedback === "dislike" && "text-destructive bg-white/5")}
         >
-          <ThumbsDown size={16} />
+          <ThumbsDown size={18} />
           <span className="hidden sm:inline">Dislike</span>
         </MessageAction>
 

@@ -303,7 +303,7 @@ export function PersonaChat({
             <LogoMark size="sm" className="mr-2" />
             <div className="min-w-0">
               <h2 className="truncate text-base font-black leading-tight">{title}</h2>
-              <p className="truncate text-[11px] text-muted-foreground font-bold uppercase tracking-wider">{subtitle}</p>
+              <p className="truncate text-xs text-white font-black uppercase tracking-[0.15em] opacity-90">{subtitle}</p>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
@@ -481,7 +481,7 @@ export function PersonaChat({
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={placeholder}
-                        className="w-full bg-transparent px-3 py-4 text-base font-medium text-white placeholder:text-silver/60 resize-none border-none focus:ring-0"
+                        className="w-full bg-transparent px-4 py-4 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();

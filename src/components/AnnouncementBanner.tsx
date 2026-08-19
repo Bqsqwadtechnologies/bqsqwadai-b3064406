@@ -41,22 +41,22 @@ export function AnnouncementBanner() {
       {visible.map((a) => (
         <div
           key={a.id}
-          className={`mx-auto flex max-w-6xl items-start gap-3 rounded-xl border p-3 text-sm ${
+          className={`mx-auto flex max-w-6xl items-start gap-4 rounded-xl border-2 p-4 text-base ${
             TONE[a.level] ?? TONE.info
           }`}
         >
-          <Megaphone className="mt-0.5 size-4 shrink-0 text-neon" />
-          <div className="flex-1">
-            <p className="font-medium">{a.title}</p>
-            <p className="text-xs text-muted-foreground">{a.body}</p>
+          <Megaphone className="mt-1 size-6 shrink-0 text-neon" />
+          <div className="flex-1 space-y-1">
+            <p className="font-black text-lg text-white">{a.title}</p>
+            <p className="text-base font-medium text-white/90">{a.body}</p>
           </div>
           <button
             type="button"
             aria-label="Dismiss announcement"
-            className="text-muted-foreground hover:text-foreground"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition-colors"
             onClick={() => dismiss(a.id)}
           >
-            <X className="size-4" />
+            <X className="size-6" />
           </button>
         </div>
       ))}

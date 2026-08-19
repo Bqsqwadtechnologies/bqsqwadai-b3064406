@@ -94,26 +94,26 @@ body {
 :root {
   --radius: 1rem;
   --background: oklch(0 0 0);
-  --foreground: oklch(0.98 0.005 255);
-  --surface: oklch(0.18 0.008 265);
-  --card: oklch(0.19 0.009 265);
-  --card-foreground: oklch(0.98 0.005 255);
-  --popover: oklch(0.18 0.008 265);
-  --popover-foreground: oklch(0.98 0.005 255);
-  --primary: oklch(0.65 0.21 258);
+  --foreground: oklch(0.99 0.005 255); /* Brighter for contrast */
+  --surface: oklch(0.22 0.008 265); /* Slightly lighter for separation */
+  --card: oklch(0.23 0.009 265);
+  --card-foreground: oklch(0.99 0.005 255);
+  --popover: oklch(0.22 0.008 265);
+  --popover-foreground: oklch(0.99 0.005 255);
+  --primary: oklch(0.7 0.21 258); /* Brighter */
   --primary-foreground: oklch(0.99 0.005 255);
-  --neon: oklch(0.78 0.17 235);
-  --silver: oklch(0.88 0.012 250);
-  --secondary: oklch(0.26 0.03 262);
-  --secondary-foreground: oklch(0.97 0.006 255);
-  --muted: oklch(0.24 0.028 262);
-  --muted-foreground: oklch(0.85 0.02 258);
-  --accent: oklch(0.28 0.055 255);
-  --accent-foreground: oklch(0.97 0.005 255);
-  --destructive: oklch(0.62 0.22 25);
-  --destructive-foreground: oklch(0.98 0.005 255);
-  --border: oklch(0.99 0 0 / 10%);
-  --input: oklch(0.99 0 0 / 14%);
+  --neon: oklch(0.82 0.17 235); /* Brighter */
+  --silver: oklch(0.92 0.012 250); /* Brighter */
+  --secondary: oklch(0.3 0.03 262);
+  --secondary-foreground: oklch(0.98 0.006 255);
+  --muted: oklch(0.28 0.028 262);
+  --muted-foreground: oklch(0.88 0.02 258); /* Brighter for accessibility */
+  --accent: oklch(0.32 0.055 255);
+  --accent-foreground: oklch(0.98 0.005 255);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(0.99 0.005 255);
+  --border: oklch(0.99 0 0 / 18%); /* More visible */
+  --input: oklch(0.99 0 0 / 22%); /* More visible */
   --ring: oklch(0.62 0.21 258);
   --chart-1: oklch(0.62 0.21 258);
   --chart-2: oklch(0.75 0.17 235);
