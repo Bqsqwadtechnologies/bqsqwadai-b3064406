@@ -41,11 +41,11 @@ const TARGET_SAMPLE_RATE = 16000;
 const END_SILENCE_MS = 480; // Optimized for fast response
 
 /** A very short utterance gets extra grace so "hello…" is not cut in half. */
-const SHORT_UTTERANCE_MS = 1200;
-const SHORT_END_SILENCE_MS = 1600;
+const SHORT_UTTERANCE_MS = 600;
+const SHORT_END_SILENCE_MS = 800;
 /** Fast Response Mode: 480ms endpointing for near-instant replies. */
 const FAST_END_SILENCE_MS = 480;
-const FAST_SHORT_END_SILENCE_MS = 680;
+const FAST_SHORT_END_SILENCE_MS = 600;
 const MAX_UTTERANCE_MS = 45_000;
 /** Speech must clear the adaptive noise floor by this margin. */
 /** Lowered thresholds for more sensitive/accurate speech detection in quiet environments. */
