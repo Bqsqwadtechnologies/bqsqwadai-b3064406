@@ -131,7 +131,9 @@ export function ChatWindow() {
       const container = document.getElementById('chat-composer-container');
       if (!container) return;
       const offset = window.innerHeight - viewport.height;
+      // Use env(safe-area-inset-bottom) as a base, then add the viewport offset
       container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+      container.style.paddingBottom = offset > 0 ? '12px' : 'calc(12px + env(safe-area-inset-bottom))';
       container.style.position = offset > 0 ? 'fixed' : 'sticky';
     };
     window.visualViewport.addEventListener('resize', handleViewportChange);
@@ -426,11 +428,12 @@ export function ChatWindow() {
                               messageId={m.id}
                               content={content}
                               onVoice={() => speakText(content)}
-                              onText={() => {
+                              onText={m.role === "assistant" ? () => {
                                 toast.info("Opening in workspace...");
                                 navigate({ to: "/studio" });
-                              }}
+                              } : undefined}
                               onCopy={() => copyMessage(m)}
+                              className={m.role === "user" ? "justify-end" : ""}
                             />
                           )}
                         </Message>
@@ -441,7 +444,7 @@ export function ChatWindow() {
                 <ConversationScrollButton />
               </Conversation>
 
-              <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6 transition-[padding] duration-200" id="chat-composer-container">
+              <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/95 to-transparent px-3 pt-4 sm:px-4 md:px-6 transition-[padding] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }} id="chat-composer-container">
                 <div className="mx-auto w-full max-w-4xl">
                   <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className={cn("rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md transition-all duration-300", (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20")}>
                     {(dictation.state as string) === 'recording' ? (

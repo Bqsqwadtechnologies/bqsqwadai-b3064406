@@ -57,8 +57,8 @@ export const MessageContent = ({
   <div
     className={cn(
       "is-user:dark flex w-fit min-w-0 max-w-[85%] flex-col gap-1.5 overflow-hidden break-words [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap text-base leading-normal",
-      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-white shadow-md",
-      "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none",
+      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-white shadow-md group-[.is-user]:brightness-125",
+      "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none group-[.is-assistant]:brightness-110",
       className,
     )}
     {...props}
@@ -338,7 +338,7 @@ export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
     <Streamdown
       className={cn(
-        "size-full min-w-0 break-words text-base [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+        "size-full min-w-0 break-words text-base text-white/95 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className,
       )}
       plugins={streamdownPlugins}
@@ -462,13 +462,13 @@ export const MessageToolbar = ({
   }, [onShare, content]);
 
   return (
-    <div className={cn("mt-1.5 flex w-full flex-wrap items-center gap-1.5 sm:gap-2 opacity-60 hover:opacity-100 transition-opacity", className)} {...props}>
+    <div className={cn("mt-1.5 flex w-full flex-wrap items-center gap-1.5 sm:gap-2 opacity-100", className)} {...props}>
       <div className="flex items-center gap-1 sm:gap-2">
         <MessageAction 
           tooltip={copied ? "Copied" : "Copy"} 
           size="icon-sm" 
           onClick={handleCopy} 
-          className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", copied && "text-neon")}
+          className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", copied && "text-neon")}
         >
           {copied ? <Check size={16} /> : <Copy size={16} />}
           <span className="hidden sm:inline">Copy</span>
@@ -479,7 +479,7 @@ export const MessageToolbar = ({
           size="icon-sm" 
           disabled={loadingFeedback}
           onClick={() => handleFeedback("like")} 
-          className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", feedback === "like" && "text-neon bg-white/5")}
+          className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", feedback === "like" && "text-neon bg-white/5")}
         >
           <ThumbsUp size={16} />
           <span className="hidden sm:inline">Like</span>
@@ -490,7 +490,7 @@ export const MessageToolbar = ({
           size="icon-sm" 
           disabled={loadingFeedback}
           onClick={() => handleFeedback("dislike")} 
-          className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", feedback === "dislike" && "text-destructive bg-white/5")}
+          className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", feedback === "dislike" && "text-destructive bg-white/5")}
         >
           <ThumbsDown size={16} />
           <span className="hidden sm:inline">Dislike</span>
@@ -501,7 +501,7 @@ export const MessageToolbar = ({
             tooltip={isSpeaking ? "Stop" : "Voice"} 
             size="icon-sm" 
             onClick={onVoice} 
-            className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", isSpeaking && "text-neon animate-pulse")}
+            className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", isSpeaking && "text-neon animate-pulse")}
           >
             {isSpeaking ? <Pause size={16} /> : <Volume2 size={16} />}
             <span className="hidden sm:inline">Voice</span>
@@ -513,7 +513,7 @@ export const MessageToolbar = ({
             tooltip="Text Action" 
             size="icon-sm" 
             onClick={onText} 
-            className="h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs"
+            className="h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium"
           >
             <FileText size={16} />
             <span className="hidden sm:inline">Text</span>
@@ -524,7 +524,7 @@ export const MessageToolbar = ({
           tooltip="Share" 
           size="icon-sm" 
           onClick={handleShare} 
-          className="h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs"
+          className="h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium"
         >
           <Share2 size={16} />
           <span className="hidden sm:inline">Share</span>
@@ -538,7 +538,7 @@ export const MessageToolbar = ({
             tooltip="Report"
             size="icon-sm"
             onClick={onReport}
-            className="h-9 w-9 text-muted-foreground hover:text-destructive"
+            className="h-9 w-9 text-silver hover:text-destructive font-medium"
           >
             <AlertTriangle size={16} />
           </MessageAction>

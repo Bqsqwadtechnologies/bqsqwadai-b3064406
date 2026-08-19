@@ -16,7 +16,7 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputFooter,
@@ -108,6 +108,7 @@ export function PersonaChat({
       const offset = window.innerHeight - viewport.height;
       if (container) {
         container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+        container.style.paddingBottom = offset > 0 ? '12px' : 'calc(12px + env(safe-area-inset-bottom))';
         container.style.position = offset > 0 ? 'fixed' : 'sticky';
       }
     };
@@ -222,6 +223,15 @@ export function PersonaChat({
       textareaRef.current?.focus();
     },
   });
+
+  const copyMessage = useCallback(async (msg: UIMessage) => {
+    const text = msg.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Copied to clipboard.");
+    } catch { toast.error("Copy failed."); }
+  }, []);
 
   const clearAll = useCallback(() => {
     setMessages([]);
@@ -366,6 +376,14 @@ export function PersonaChat({
                     )}
                     {showFooter ? <div className="mt-2">{renderAssistantFooter(text)}</div> : null}
                   </MessageContent>
+                  <MessageToolbar 
+                    chatId={persona}
+                    messageId={message.id}
+                    content={text}
+                    onVoice={voice ? () => createSpeechStream({ voiceId: profile?.voiceId }).push(text) : undefined}
+                    onCopy={() => copyMessage(message)}
+                    className={message.role === "user" ? "justify-end" : ""}
+                  />
                 </Message>
               );
             })
@@ -382,10 +400,10 @@ export function PersonaChat({
       </Conversation>
 
       <div 
-        className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6" 
+        className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/95 to-transparent px-3 pt-4 sm:px-4 md:px-6" 
         style={{ 
-          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-          position: 'fixed',
+          paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
+          position: 'sticky',
           bottom: 0,
           left: 0,
           right: 0
