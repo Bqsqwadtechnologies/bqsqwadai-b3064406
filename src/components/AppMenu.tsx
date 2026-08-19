@@ -91,8 +91,8 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="More options">
-            <MoreVertical className="size-5" />
+          <Button variant="ghost" size="icon" aria-label="More options" className="h-11 w-11 text-silver hover:text-foreground">
+            {triggerIcon || <MoreVertical className="size-5" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
