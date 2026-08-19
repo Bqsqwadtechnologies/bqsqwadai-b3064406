@@ -223,26 +223,6 @@ function RootComponent() {
           
           console.log("Service Worker registered successfully with scope:", registration.scope);
           
-          // Ensure it updates when possible
-          registration.addEventListener("updatefound", () => {
-            const newWorker = registration.installing;
-            if (newWorker) {
-              newWorker.addEventListener("statechange", () => {
-                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-                  console.log("New Service Worker content is available; please refresh.");
-                }
-              });
-            }
-          });
-        } catch (error) {
-          console.error("Service Worker registration failed:", error);
-        }
-      };
-
-      // Register immediately, don't wait for load event which might not fire in SPA transitions
-      register();
-    }
-  }, []);
           // Runtime check for Service Worker response headers (Content-Type and Cache-Control)
           try {
             const swResponse = await fetch("/sw.js", { method: "HEAD", cache: "no-store" });
@@ -251,20 +231,10 @@ function RootComponent() {
 
             if (!contentType?.includes("application/javascript") && !contentType?.includes("text/javascript")) {
               console.warn(`[PWA] Service Worker has incorrect Content-Type: ${contentType}`);
-              void import("@/lib/monitoring.functions").then(({ reportClientError }) =>
-                reportClientError({
-                  data: { 
-                    message: `Service Worker MIME type mismatch: ${contentType}`, 
-                    route: "/sw.js", 
-                    kind: "pwa_config" 
-                  },
-                }).catch(() => undefined)
-              );
             }
 
             if (cacheControl && !cacheControl.includes("no-cache") && !cacheControl.includes("max-age=0")) {
               console.warn(`[PWA] Service Worker might be cached by browser: ${cacheControl}`);
-              // This is a common issue that prevents updates.
             }
           } catch (e) {
             // Ignore fetch errors during registration check
@@ -272,7 +242,6 @@ function RootComponent() {
         } catch (err) {
           console.error("Service Worker registration failed:", err);
         }
-
       };
 
       if (document.readyState === "complete") {
