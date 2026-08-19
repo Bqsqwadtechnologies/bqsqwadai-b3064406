@@ -52,7 +52,7 @@ export function ModuleTiles() {
     {
       key: "studio" as const,
       title: "AI Studio",
-      blurb: "Generate images, video, music, PDFs, resumes and documents.",
+      blurb: "Professional AI video generation, video editing, animation and visual production.",
       icon: Wand2,
       to: "/studio" as const,
       state: { unlocked: true, label: "Open" },
