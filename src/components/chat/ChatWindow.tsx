@@ -433,6 +433,12 @@ export function ChatWindow() {
   }, [setMessages]);
 
   const handleModeChange = (mode: AiMode) => {
+    // Live Voice and Live Camera stay inside this shell: switching them must
+    // not reload the app, drop the session or reset the conversation.
+    if (mode === "general" || mode === "live-voice" || mode === "live-camera") {
+      setActiveMode(mode);
+      return;
+    }
     const config = AI_MODES.find(m => m.id === mode);
     if (config?.to) {
       void navigate({ to: config.to });
@@ -602,7 +608,10 @@ export function ChatWindow() {
             <ConversationScrollButton />
           </Conversation>
 
-          <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent pb-8 pt-12 px-4 md:px-6">
+          <div
+            className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-8 sm:px-4 md:px-6"
+            style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+          >
              <div className="mx-auto w-full max-w-4xl">
                <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md">
                  <AttachmentTray
