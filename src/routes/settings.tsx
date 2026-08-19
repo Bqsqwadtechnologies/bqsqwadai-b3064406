@@ -170,17 +170,17 @@ function SettingsContent() {
             <h2 className="text-4xl font-black tracking-tight text-white mb-2">Profile</h2>
             <div className="space-y-6">
               <div className="space-y-3">
-                <Label htmlFor="sname" className="text-lg font-semibold text-muted-foreground tracking-wide">Display Name</Label>
+                <Label htmlFor="sname" className="text-xl font-bold text-white tracking-tight">Display Name</Label>
                 <Input id="sname" value={fullName} onChange={(e) => setFullName(e.target.value)} className="text-xl h-14 px-5" />
                 <p className="text-base text-muted-foreground">The name BQ Sqwad AI will use to address you.</p>
               </div>
               <div className="space-y-3">
-                <Label className="text-lg font-semibold text-muted-foreground tracking-wide">Email</Label>
+                <Label className="text-xl font-bold text-white tracking-tight">Email</Label>
                 <Input value={profile?.email ?? user?.email ?? ""} readOnly disabled className="text-xl h-14 px-5 bg-muted/20" />
                 <p className="text-base text-muted-foreground">Your registered account email address.</p>
               </div>
               <div className="space-y-3">
-                <Label className="text-lg font-semibold text-muted-foreground tracking-wide">User ID</Label>
+                <Label className="text-xl font-bold text-white tracking-tight">User ID</Label>
                 <div className="flex gap-2">
                   <Input value={profile?.userId ?? "—"} readOnly disabled className="text-xl h-14 px-5 bg-muted/20 flex-1" />
                   <Button
@@ -216,8 +216,8 @@ function SettingsContent() {
             <h2 className="text-4xl font-black tracking-tight text-white mb-2">Voice, camera & microphone</h2>
             <div className="space-y-4">
               <Row
-                label="Spoken replies (text-to-speech)"
-                hint="The assistant reads answers out loud."
+                label={<span className="text-xl font-bold text-white">Spoken replies (text-to-speech)</span>}
+                hint={<span className="text-base text-muted-foreground font-medium">The assistant reads answers out loud.</span>}
                 checked={voice}
                 onChange={(v) => {
                   setVoice(v);
@@ -269,7 +269,7 @@ function SettingsContent() {
             {voicePrefs && (
               <div className="grid gap-6 sm:grid-cols-3">
                 <div className="space-y-3">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Spoken language</Label>
+                  <Label className="text-sm font-black uppercase tracking-[0.2em] text-white/60">Spoken language</Label>
 
                   <select
                     value={voicePrefs.language}
@@ -303,7 +303,7 @@ function SettingsContent() {
                   </select>
                 </div>
                 <div className="space-y-3">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Speaking speed</Label>
+                  <Label className="text-sm font-black uppercase tracking-[0.2em] text-white/60">Speaking speed</Label>
 
                   <select
                     value={voicePrefs.speed}
@@ -336,7 +336,7 @@ function SettingsContent() {
                   checked={voicePrefs.captions}
                   onChange={(event) => changeVoicePrefs({ captions: event.target.checked })}
                 />
-                <span className="text-lg font-semibold text-muted-foreground">Show live captions of what the assistant says</span>
+                <span className="text-lg font-bold text-white">Show live captions of what the assistant says</span>
               </label>
             )}
             {voicePrefs && (
