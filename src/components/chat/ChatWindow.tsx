@@ -721,7 +721,7 @@ export function ChatWindow() {
                           </Button>
                         </div>
                         
-                        {dictation.state !== 'idle' && dictation.state !== 'recording' && (
+                        {(dictation.state as string) !== 'idle' && (dictation.state as string) !== 'recording' && (
                           <div className="absolute left-0 right-0 bottom-full mb-2 px-3">
                             <DictationBar 
                               state={dictation.state}

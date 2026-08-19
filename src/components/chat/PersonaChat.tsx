@@ -442,7 +442,7 @@ export function PersonaChat({
                           title="Voice note"
                           onClick={() => void dictation.start()}
                           disabled={dictation.state === "transcribing"}
-                          className={cn("h-10 w-10 text-silver hover:text-white", dictation.state === "recording" && "text-destructive")}
+                          className={cn("h-10 w-10 text-silver hover:text-white", (dictation.state as string) === "recording" && "text-destructive")}
                         >
                           <Mic className="size-6" />
                         </Button>
