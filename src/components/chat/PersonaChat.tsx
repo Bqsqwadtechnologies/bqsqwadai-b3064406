@@ -401,9 +401,11 @@ export function PersonaChat({
       </Conversation>
 
       <div 
-        className="sticky bottom-0 z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" 
+        className="z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" 
         style={{ 
-          paddingBottom: "calc(12px + env(safe-area-inset-bottom))"
+          paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
+          position: "sticky",
+          bottom: "0"
         }}
         id="persona-composer-container"
       >
