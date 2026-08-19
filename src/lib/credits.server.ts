@@ -231,6 +231,8 @@ export async function verifyCredits(input: {
   note: string;
   requestId?: string;
 }): Promise<{ success: boolean; balanceAfter: number }> {
+  // Authoritative balance check and deduction before starting any AI operation.
+  // Validation lives inside spendCredits.
   const result = await spendCredits({
     uid: input.uid,
     feature: input.feature,

@@ -5,7 +5,7 @@ import {
   adminSetDoc,
   verifyIdToken,
 } from "@/lib/firebase-admin.server";
-import { ensureSignupBonus } from "@/lib/credits.server";
+import { verifyCredits } from "@/lib/credits.server";
 
 
 export type ChatSummary = {
@@ -56,7 +56,7 @@ export async function ensureChatProfile(idToken: string): Promise<void> {
   const path = `users/${user.uid}`;
   const existing = await adminGetDoc(path);
   if (existing) {
-    await ensureSignupBonus(user.uid);
+    // No-op: BQ Sqwad AI grants no welcome or bonus credits.
     return;
   }
 
@@ -78,7 +78,7 @@ export async function ensureChatProfile(idToken: string): Promise<void> {
     credits: 0,
     memoryEnabled: false,
   });
-  await ensureSignupBonus(user.uid);
+  // No-op: BQ Sqwad AI grants no welcome or bonus credits.
 }
 
 
