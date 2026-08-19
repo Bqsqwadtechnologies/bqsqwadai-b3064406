@@ -1,4 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
+import fs from 'fs';
+import path from 'path';
 
 /**
  * Ensures sw.js is served with the correct Content-Type (application/javascript)
@@ -8,16 +10,25 @@ export const Route = createFileRoute('/api/public/sw')({
   server: {
     handlers: {
       GET: async () => {
-        const sw = await fetch(new URL('../../../../public/sw.js', import.meta.url));
-        const body = await sw.text();
-        
-        return new Response(body, {
-          headers: {
-            'Content-Type': 'application/javascript; charset=utf-8',
-            'Service-Worker-Allowed': '/',
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-          },
-        });
+        try {
+          // Use absolute path in the worker virtual filesystem
+          const swPath = path.resolve(process.cwd(), 'public/sw.js');
+          const body = fs.readFileSync(swPath, 'utf8');
+          
+          return new Response(body, {
+            headers: {
+              'Content-Type': 'application/javascript; charset=utf-8',
+              'Service-Worker-Allowed': '/',
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+            },
+          });
+        } catch (error) {
+          console.error('[sw-api] Failed to read sw.js:', error);
+          return new Response('console.error("Service worker file not found");', {
+            status: 404,
+            headers: { 'Content-Type': 'application/javascript' }
+          });
+        }
       },
     },
   },
