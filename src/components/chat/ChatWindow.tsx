@@ -128,7 +128,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       </header>
 
       <Conversation className="flex-1">
-        <ConversationContent>
+        <ConversationContent messages={messages}>
           {messages.length === 0 && (
             <ConversationEmptyState
               title="Welcome to BQ Sqwad AI"
