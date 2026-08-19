@@ -215,15 +215,17 @@ export const Route = createFileRoute("/api/chat")({
         // Warm the admin-managed model configuration, then build the chain. A
         // deep/research request is allowed to use the stronger configured model;
         // ordinary conversations stay on the cost-efficient default.
-        const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS } =
+        const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS, clampAssistantInput } =
           await import("@/lib/assistant.server");
         const uiMessages = messages as UIMessage[];
         const reversedHistory = [...uiMessages].reverse();
         const routingProbe = reversedHistory.find((m) => m.role === "user");
-        let routingText = (routingProbe?.parts ?? [])
-          .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
-          .join(" ")
-          .trim();
+        let routingText = clampAssistantInput(
+          (routingProbe?.parts ?? [])
+            .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+            .join(" ")
+            .trim()
+        );
 
         // 1. Intent Classification & Advanced Orchestration (Pre-flight Intelligence)
         // We use the new orchestrator to determine the best execution plan.
