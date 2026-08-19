@@ -241,9 +241,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         onOpenChange={setFeaturesOpen}
         activeMode="general"
         onSelectMode={(mode) => {
-          if (mode === 'voice') navigate({ to: '/voice' });
-          if (mode === 'camera') navigate({ to: '/camera' });
-          if (mode === 'screen') navigate({ to: '/screen' });
+          if (mode === 'live-voice') navigate({ to: '/voice' });
+          if (mode === 'live-camera') navigate({ to: '/camera' });
         }}
       />
     </div>
