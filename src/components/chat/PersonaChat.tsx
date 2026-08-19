@@ -186,7 +186,7 @@ export function PersonaChat({
       setInput("");
 
       const orch = orchestrate(value, "companion");
-      const messageId = `u_${Date.now().toString(36)}`;
+      const messageId = `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       const turnKey = `turn_${persona}_${messageId}`;
 
       void sendMessage({ text: value }, { body: { idempotencyKey: turnKey, requestId: orch.id } });

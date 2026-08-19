@@ -385,7 +385,7 @@ export function ChatWindow() {
       const fileParts = readyParts();
       clearAttachments();
       
-      const messageId = `u_${Date.now().toString(36)}`;
+      const messageId = `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       const turnKey = `turn_${chatId}_${messageId}`;
 
       if (fileParts.length === 0) {

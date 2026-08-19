@@ -554,21 +554,37 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                      <label className="text-sm font-medium text-white/60" htmlFor="live-language">Language</label>
                      <select
                        id="live-language"
-                       value={voiceSettings.language}
-                       onChange={(event) => {
-                         const language = event.target.value;
-                         writeLocalVoiceSettings({ language });
-                         setVoiceSettings((prev) => ({ ...prev, language }));
-                       }}
-                       className="w-full rounded-xl border border-white/5 bg-white/5 p-3 text-sm font-medium text-white focus:outline-none"
-                     >
-                       {VOICE_LANGUAGES.map((option) => (
-                         <option key={option.id} value={option.id} className="bg-zinc-900">
-                           {option.label}
-                         </option>
-                       ))}
-                     </select>
-                   </div>
+                        value={voiceSettings.voiceId}
+                        onChange={(event) => {
+                          const voiceId = event.target.value;
+                          writeLocalVoiceSettings({ voiceId });
+                          setVoiceSettings((prev) => ({ ...prev, voiceId }));
+                          
+                          // Also sync to profile if authenticated
+                          const auth = getFirebaseAuth();
+                          if (auth.currentUser) {
+                            import("@/lib/account.functions").then(({ updateMyProfile, idToken }) => {
+                              idToken().then(token => {
+                                updateMyProfile({ data: { idToken: token, voiceId } });
+                              });
+                            });
+                          }
+                        }}
+                        className="w-full rounded-xl border border-white/5 bg-white/5 p-3 text-sm font-medium text-white focus:outline-none"
+                      >
+                        {VOICE_OPTIONS.map((option) => (
+                          <option key={option.id} value={option.id} className="bg-zinc-900">
+                            {option.name} ({option.accent})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium text-white/60" htmlFor="live-language">Language</label>
+                      <select
+                        id="live-language"
+                        value={voiceSettings.language}
 
                    <div className="space-y-2">
                      <label className="text-sm font-medium text-white/60">Resolution</label>
