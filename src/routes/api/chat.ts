@@ -399,6 +399,7 @@ export const Route = createFileRoute("/api/chat")({
               })();
 
         const { claimAiRequest } = await import("@/lib/credits.server");
+        const { claimAiRequest } = await import("@/lib/credits.server");
         const claim = await claimAiRequest({
           key: turnKey,
           uid,
