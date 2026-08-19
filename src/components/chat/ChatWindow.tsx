@@ -234,6 +234,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         onNew={() => navigate({ to: "/chat" })}
         onDelete={() => {}}
         onClose={() => setHistoryOpen(false)}
+      />
       <FeatureMenu
         open={featuresOpen}
         onOpenChange={setFeaturesOpen}
