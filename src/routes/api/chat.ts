@@ -172,7 +172,13 @@ export const Route = createFileRoute("/api/chat")({
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
-        
+
+        // --- IDEMPOTENCY GUARD ---
+        // Robust duplicate prevention: if this requestId or idempotencyKey has already
+        // been processed for this user, return a 409 Conflict so the client knows
+        // to stop spinning and wait for the original response.
+        const idempotencySeed = idempotencyKey || clientRequestId || (messages.length > 0 ? JSON.stringify(messages[messages.length - 1]) : "empty");
+
         // Multimodal Integrity: Attach raw data to the last user message if present in the body.
         // The AI SDK's convertToModelMessages will then see these as image/file parts.
         if (attachments && attachments.length > 0) {
@@ -391,13 +397,20 @@ export const Route = createFileRoute("/api/chat")({
                 }
                 return `turn_${hash.toString(36)}_${t0.toString(36)}`;
               })();
-        const { claimAiRequest, linkAiRequestReservation } = await import("@/lib/credits.server");
+
+        const { claimAiRequest } = await import("@/lib/credits.server");
         const claim = await claimAiRequest({
           key: turnKey,
           uid,
           feature: "chat",
           requestId: typeof clientRequestId === "string" && clientRequestId ? clientRequestId : crypto.randomUUID(),
         });
+
+        // 409 Conflict if this exact request is already being processed.
+        if (claim.replay) {
+           return new Response("This request is already being processed.", { status: 409 });
+        }
+
         const requestId = claim.requestId;
         let reservationId: string | null = null;
         let freeEligible = false;
@@ -435,6 +448,7 @@ export const Route = createFileRoute("/api/chat")({
           freeEligible = res.freeEligible;
           chatCost = res.cost;
           if (!claim.reservationId) {
+            const { linkAiRequestReservation } = await import("@/lib/credits.server");
             void linkAiRequestReservation({
               key: turnKey,
               uid,
