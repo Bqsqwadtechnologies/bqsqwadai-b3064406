@@ -37,7 +37,7 @@ export type AssistantSizeClass = "short" | "normal" | "long" | "complex";
  * the provider's real token usage a larger prompt always costs proportionally
  * more.
  */
-export const MAX_ASSISTANT_INPUT_CHARS = 50_000;
+export const MAX_ASSISTANT_INPUT_CHARS = 100_000;
 /** Requests above this are unusually expensive and worth warning about. */
 export const EXPENSIVE_INPUT_CHARS = 16_000;
 
@@ -106,7 +106,9 @@ export async function selectAssistant(input: {
 /** Clamp any single text input to the cost-protection limit. */
 export function clampAssistantInput(text: string, max = MAX_ASSISTANT_INPUT_CHARS): string {
   if (text.length <= max) return text;
-  return `${text.slice(0, max)}\n\n[Input truncated by BQ Sqwad AI to keep this request within safe limits.]`;
+  // Keep the start and end of the message to preserve context if possible
+  const keep = Math.floor(max / 2);
+  return `${text.slice(0, keep)}\n\n[... Input truncated by BQ Sqwad AI to keep this request within safe limits ...]\n\n${text.slice(-keep)}`;
 }
 
 export type AssistantRunOptions = {
