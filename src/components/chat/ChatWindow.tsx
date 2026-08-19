@@ -664,10 +664,10 @@ export function ChatWindow() {
                  onSubmit={(_, e) => { e.preventDefault(); submit(input); }} 
                  className={cn(
                    "rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md transition-all duration-300",
-                   dictation.state === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+                   (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
                  )}
                >
-                 {dictation.state === 'recording' ? (
+                 {(dictation.state as string) === 'recording' ? (
                    <div className="flex w-full items-center p-2">
                      <DictationBar 
                        state={dictation.state}
