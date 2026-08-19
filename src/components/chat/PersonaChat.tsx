@@ -83,6 +83,8 @@ export function PersonaChat({
 }) {
   const { profile } = useAuth();
   const [input, setInput] = useState("");
+  const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [activeMode, setActiveMode] = useState<AiMode>("general");
   const [remember, setRemember] = useState(true);
   const [restored, setRestored] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
@@ -449,6 +451,20 @@ export function PersonaChat({
           </PromptInputFooter>
         </PromptInput>
       </div>
+
+      <FeatureMenu
+        open={featuresOpen}
+        onOpenChange={setFeaturesOpen}
+        activeMode={activeMode}
+        onSelectMode={(mode) => {
+          setActiveMode(mode);
+          // Standard switching logic from ChatWindow can be ported here or 
+          // handled via a shared hook/navigation if needed.
+          // For now, allow navigation to external routes.
+          const config = AI_MODES.find(m => m.id === mode);
+          if (config?.to) window.location.href = config.to;
+        }}
+      />
     </div>
   );
 }
