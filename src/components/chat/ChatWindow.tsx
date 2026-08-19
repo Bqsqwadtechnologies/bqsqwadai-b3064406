@@ -234,6 +234,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         onNew={() => navigate({ to: "/chat" })}
         onDelete={() => {}}
         onClose={() => setHistoryOpen(false)}
+      <FeatureMenu
+        open={featuresOpen}
+        onOpenChange={setFeaturesOpen}
+        activeMode="general"
+        onSelectMode={(mode) => {
+          if (mode === 'voice') navigate({ to: '/voice' });
+          if (mode === 'camera') navigate({ to: '/camera' });
+          if (mode === 'screen') navigate({ to: '/screen' });
+        }}
       />
     </div>
   );
