@@ -50,7 +50,7 @@ export function transcript(messages: UIMessage[]): string {
  * share, clear, delete) so the chat area itself stays clean.
  */
 export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation?: ConversationActions, onSignOut?: () => Promise<void>, triggerIcon?: React.ReactNode } = {}) {
-  const { user, signOut } = useAuth();
+  const { user, profile, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -96,7 +96,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
-          {conversation && (
+          {conversation && user && (
             <>
               <DropdownMenuLabel>Conversation</DropdownMenuLabel>
               <DropdownMenuItem disabled>Model · {conversation.modelLabel}</DropdownMenuItem>
@@ -118,22 +118,34 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuSeparator />
-          
+
           <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">App Options</DropdownMenuLabel>
+          
+          {isAdmin && (
+            <DropdownMenuItem asChild className="h-11 px-3 text-base text-neon focus:text-neon">
+              <Link to="/admin" className="flex items-center gap-2">Admin Dashboard</Link>
+            </DropdownMenuItem>
+          )}
+
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/settings" className="flex items-center gap-2">Settings</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/profile" className="flex items-center gap-2">Account</Link>
-          </DropdownMenuItem>
+          
           {user && (
-            <DropdownMenuItem asChild className="h-11 px-3 text-base">
-              <Link to="/settings" className="flex items-center gap-2">Memory</Link>
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuItem asChild className="h-11 px-3 text-base">
+                <Link to="/profile" className="flex items-center gap-2">Account</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="h-11 px-3 text-base">
+                <Link to="/settings" className="flex items-center gap-2">Memory</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="h-11 px-3 text-base">
+                <Link to="/credits" className="flex items-center gap-2">Balance & Credits</Link>
+              </DropdownMenuItem>
+            </>
           )}
 
           <DropdownMenuSeparator />
@@ -158,18 +170,22 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
             Version {APP_VERSION} · Stable
           </DropdownMenuItem>
           
-          {user && (
+          {user ? (
             <DropdownMenuItem
               className="h-11 px-3 text-base text-destructive focus:text-destructive"
               onSelect={async () => {
                 if (onSignOut) await onSignOut();
                 else {
                   await signOut();
-                  await navigate({ to: "/login", replace: true });
+                  await navigate({ to: "/chat", replace: true });
                 }
               }}
             >
               Sign out
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem asChild className="h-11 px-3 text-base text-neon focus:text-neon">
+              <Link to="/login">Sign in</Link>
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
