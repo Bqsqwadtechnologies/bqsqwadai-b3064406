@@ -450,11 +450,10 @@ export function PersonaChat({
               }}
             >
               <div className="flex w-full flex-col">
-                <div className="grid grid-cols-[48px_1fr_48px] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
+                <div className="grid grid-cols-[48px_1fr_48px_48px] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
                   {/* LEFT CONTROLS - Fixed space */}
                   <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
                     {voice && (
-                    <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
                       <Button
                         type="button"
                         variant="ghost"
@@ -464,12 +463,12 @@ export function PersonaChat({
                           "h-12 w-12 text-silver hover:text-white transition-colors",
                           (dictation.state as string) === "recording" && "text-destructive"
                         )}
-                        onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
+                        onClick={() => (dictation.state === "recording" ? dictation.stop() : dictation.start())}
                       >
                         <Mic className="size-7" />
                       </Button>
-                    </div>
-                  )}
+                    )}
+                  </div>
 
                   <div className="relative flex items-center w-full overflow-hidden self-stretch">
                     {(dictation.state as string) === 'recording' ? (
