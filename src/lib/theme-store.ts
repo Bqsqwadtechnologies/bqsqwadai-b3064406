@@ -49,7 +49,7 @@ export const useThemeStore = create<ThemeState>()(
     }),
     {
       name: 'bq-theme-storage',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => (typeof window !== 'undefined' ? localStorage : (null as any))),
       // Account isolation: The store is cleared on logout by AuthProvider
       // via localStorage.clear(), ensuring User A's theme doesn't leak to B.
     }
