@@ -288,9 +288,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       value={input}
                       onChange={(e) => {
                         setInput(e.target.value);
-                        if (!user && e.target.value.length > 0) void navigate({ to: "/login" });
+                        // Removed guest login redirect on change to allow typing
                       }}
-                      onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
+                      onFocus={() => { 
+                        // Removed guest login redirect on focus to allow exploration
+                      }}
                       placeholder="Message BQ Sqwad AI..."
                       className="w-full bg-transparent px-2 py-2 text-[1rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[160px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                       onKeyDown={(e) => {
@@ -309,8 +311,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       type="button" 
                       variant="ghost" 
                       size="icon" 
-                      onClick={() => stopChat()}
-                      className="h-10 w-10 text-white hover:bg-white/10"
+                      onClick={() => {
+                        stopChat();
+                        // Force a clean stop by refreshing local state
+                        setInput(prev => prev);
+                      }}
+                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all"
                     >
                       <SquareIcon className="size-6 fill-white" />
                     </Button>

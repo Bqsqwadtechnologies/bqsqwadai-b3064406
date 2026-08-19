@@ -54,9 +54,8 @@ export async function planOrchestration(input: {
     /\b(right now|currently|at the moment|at this time|today|this week)\b/i.test(text));
 
   // 2. File/Image check
-  // ONLY trigger specialized tool steps if there is an actual file attachment,
-  // or if the text is a high-confidence generation command.
-  if (input.hasFile || isImageGen || isImageEdit) {
+  // ONLY trigger specialized tool steps if there is an actual file attachment.
+  if (input.hasFile) {
     if (isImageGen) {
        steps.push({ tool: "model", input: { prompt: input.text }, description: "Generating image..." });
        tier = "complex";

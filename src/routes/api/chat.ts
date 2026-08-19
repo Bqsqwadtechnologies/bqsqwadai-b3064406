@@ -425,9 +425,11 @@ export const Route = createFileRoute("/api/chat")({
           requestId: typeof clientRequestId === "string" && clientRequestId ? clientRequestId : crypto.randomUUID(),
         });
 
-        // 409 Conflict if this exact request is already being processed.
+        // Idempotency: If this is a replay, return a success status that allows the client to poll/wait
+        // instead of a 409 error that might break the UI.
         if (claim.replay) {
-           return new Response("This request is already being processed.", { status: 409 });
+          // Returning 202 Accepted tells the client the request is already in progress.
+          return new Response("Processing...", { status: 202 });
         }
 
         const requestId = claim.requestId;

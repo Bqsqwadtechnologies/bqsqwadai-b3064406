@@ -82,58 +82,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // Restore session: Progressively load profile data in background.
+      // Set loading false IMMEDIATELY to prevent blocking app startup.
       setLoading(false);
       
-      try {
-        const idToken = await next.getIdToken();
-        const synced = (await withTimeout(
-          syncUserProfile({
-            data: {
-              idToken,
-              fullName: next.displayName ?? undefined,
-              photoURL: next.photoURL ?? undefined,
-            },
-          }),
-          10000,
-        )) as UserProfile;
-        
-        // Strict Account Isolation: Ensure the profile matches the authenticated UID.
-        if (synced && synced.uid === next.uid) {
-          setProfile(synced);
-        } else {
-          console.error("Profile UID mismatch. Isolation breach prevented.");
-          setProfile(null);
-        }
-
-        const pending = readPendingReferral();
-        if (pending) {
-          try {
-            const result = await claimReferral({ data: { idToken, code: pending } });
-            if (result.linked || result.reason !== "unknown-code") clearPendingReferral();
-          } catch (error) {
-            console.error("Referral attribution failed", error);
+      // Perform sync in background without blocking the UI
+      void (async () => {
+        try {
+          const idToken = await next.getIdToken();
+          const synced = (await withTimeout(
+            syncUserProfile({
+              data: {
+                idToken,
+                fullName: next.displayName ?? undefined,
+                photoURL: next.photoURL ?? undefined,
+              },
+            }),
+            10000,
+          )) as UserProfile;
+          
+          // Strict Account Isolation: Ensure the profile matches the authenticated UID.
+          if (synced && synced.uid === next.uid) {
+            setProfile(synced);
+          } else {
+            console.error("Profile UID mismatch. Isolation breach prevented.");
+            setProfile(null);
           }
+
+          const pending = readPendingReferral();
+          if (pending) {
+            try {
+              const result = await claimReferral({ data: { idToken, code: pending } });
+              if (result.linked || result.reason !== "unknown-code") clearPendingReferral();
+            } catch (error) {
+              console.error("Referral attribution failed", error);
+            }
+          }
+        } catch (error) {
+          console.error("Failed to sync profile", error);
+          // Session Restoration Fallback: If the backend sync times out or fails, 
+          // we use the authenticated user object to avoid locking the user out.
+          setProfile({
+            uid: next.uid,
+            fullName: next.displayName ?? undefined,
+            email: next.email ?? undefined,
+            emailVerified: next.emailVerified,
+            profilePhoto: next.photoURL ?? undefined,
+            createdAt: next.metadata.creationTime
+              ? new Date(next.metadata.creationTime).toISOString()
+              : new Date().toISOString(),
+            subscriptionPlan: "free",
+            credits: 0,
+          });
         }
-      } catch (error) {
-        console.error("Failed to sync profile", error);
-        // Session Restoration Fallback: If the backend sync times out or fails, 
-        // we use the authenticated user object to avoid locking the user out,
-        // but we flag that it's a minimal profile.
-        setProfile({
-          uid: next.uid,
-          fullName: next.displayName ?? undefined,
-          email: next.email ?? undefined,
-          emailVerified: next.emailVerified,
-          profilePhoto: next.photoURL ?? undefined,
-          createdAt: next.metadata.creationTime
-            ? new Date(next.metadata.creationTime).toISOString()
-            : new Date().toISOString(),
-          subscriptionPlan: "free",
-          credits: 0,
-        });
-      } finally {
-        setLoading(false);
-      }
+      })();
     });
     return unsub;
   }, []);
