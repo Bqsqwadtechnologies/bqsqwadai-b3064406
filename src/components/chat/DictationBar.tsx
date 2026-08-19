@@ -1,4 +1,4 @@
-import { Check, Loader2, Square, Trash2 } from "lucide-react";
+import { Check, Loader2, Square, Trash2, X } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -7,6 +7,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { DictationState } from "@/hooks/use-dictation";
+import { VoiceVisualizer } from "./VoiceVisualizer";
+import { Button } from "@/components/ui/button";
 
 const LANGUAGES: Array<{ value: string; label: string }> = [
   { value: "auto", label: "Auto-detect" },
@@ -42,9 +44,7 @@ export function DictationBar({
   language: string;
   onLanguageChange: (value: string) => void;
   onStop: () => void;
-  /** Manual mode only: convert the finished recording into editable text. */
   onTranscribe?: () => void;
-  /** Manual mode only: throw the finished recording away. */
   onDiscard?: () => void;
 }) {
   if (state === "idle") {
@@ -70,74 +70,77 @@ export function DictationBar({
 
   if (state === "transcribing") {
     return (
-      <span className="inline-flex items-center gap-2 rounded-full bg-neon/10 px-4 py-2 text-sm font-semibold text-neon">
-        <Loader2 className="size-3 animate-spin" />
-        Transcribing…
-      </span>
+      <div className="flex w-full items-center justify-center gap-3 py-3">
+        <Loader2 className="size-5 animate-spin text-neon" />
+        <span className="text-sm font-medium text-silver">Transcribing your voice...</span>
+      </div>
     );
   }
 
   if (state === "recorded") {
     return (
-      <span className="inline-flex items-center gap-2 rounded-full bg-neon/10 px-2 py-2 text-sm text-neon">
-        <span className="px-1 tabular-nums">Recorded {formatTime(seconds)}</span>
-        <button
-          type="button"
-          onClick={onTranscribe}
-          aria-label="Convert recording to text"
-          title="Convert to text"
-          className="inline-flex items-center gap-2 rounded-full bg-neon/15 px-3 py-1 font-bold"
-        >
-          <Check className="size-3" />
-          Convert to text
-        </button>
-        <button
-          type="button"
-          onClick={onDiscard}
-          aria-label="Discard recording"
-          title="Discard recording"
-          className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
-        >
-          <Trash2 className="size-3" />
-        </button>
-      </span>
+      <div className="flex w-full items-center justify-between gap-4 px-4 py-2 bg-white/5 rounded-2xl animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 items-center rounded-full bg-neon/10 px-3 text-xs font-bold text-neon tabular-nums">
+            {formatTime(seconds)}
+          </div>
+          <span className="text-sm text-silver">Voice note ready</span>
+        </div>
+        
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onDiscard}
+            className="h-9 px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="mr-2 size-4" />
+            Discard
+          </Button>
+          <Button
+            type="button"
+            onClick={onTranscribe}
+            className="h-9 gap-2 rounded-full bg-neon px-4 font-bold text-black hover:bg-neon/90"
+          >
+            <Check className="size-4" />
+            Convert to text
+          </Button>
+        </div>
+      </div>
     );
   }
 
   if (state === "error") {
     return (
-      <span className="inline-flex items-center gap-2 rounded-full bg-destructive/10 px-4 py-2 text-sm font-semibold text-destructive">
-        Couldn't transcribe
-      </span>
+      <div className="flex w-full items-center justify-center gap-3 py-3 text-destructive">
+        <X className="size-5" />
+        <span className="text-sm font-medium">Couldn't transcribe audio.</span>
+        <Button variant="ghost" size="sm" onClick={onDiscard} className="h-8 text-xs underline">Dismiss</Button>
+      </div>
     );
   }
 
-  // recording
-  const bars = 5;
-  const activeBars = Math.max(1, Math.round(level * bars));
+  // recording state
   return (
-    <button
-      type="button"
-      onClick={onStop}
-      aria-label="Stop recording"
-      title="Stop recording"
-      className="inline-flex items-center gap-3 rounded-full bg-destructive/10 px-4 py-2 text-sm font-bold text-destructive"
-    >
-      <Square className="size-3.5 fill-current" />
-      <span className="flex items-end gap-0.5">
-        {Array.from({ length: bars }).map((_, i) => (
-          <span
-            key={i}
-            className="w-1 rounded-full bg-current transition-all"
-            style={{
-              height: i < activeBars ? `${8 + i * 3}px` : "4px",
-              opacity: i < activeBars ? 1 : 0.35,
-            }}
-          />
+    <div className="flex w-full items-center gap-4 px-2 py-1 animate-in fade-in duration-300">
+      <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-xs font-bold text-destructive tabular-nums">
+        {formatTime(seconds)}
+      </div>
+      
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden">
+        <VoiceVisualizer level={level} active={state === "recording"} className="h-10" />
+      </div>
 
-        ))}
-      </span>
-      <span className="tabular-nums">{formatTime(seconds)}</span>
-    </button>
+      <Button
+        type="button"
+        onClick={onStop}
+        size="icon"
+        className="h-12 w-12 shrink-0 rounded-full bg-destructive shadow-lg shadow-destructive/20 hover:bg-destructive/90 animate-pulse"
+      >
+        <Square className="size-5 fill-current" />
+      </Button>
+    </div>
   );
 }
+

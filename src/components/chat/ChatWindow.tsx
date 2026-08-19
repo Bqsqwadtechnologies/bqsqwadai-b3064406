@@ -660,76 +660,96 @@ export function ChatWindow() {
             id="chat-composer-container"
           >
              <div className="mx-auto w-full max-w-4xl">
-
-
-               <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md">
-                 <AttachmentTray
-                   attachments={attachments}
-                   onRemove={removeAttachment}
-                   onRetry={retryAttachment}
-                 />
-                 <PromptInputTextarea
-                   ref={textareaRef}
-                   value={input}
-                   onChange={e => setInput(e.target.value)}
-                   placeholder="Message BQ Sqwad AI..."
-                   rows={1}
-                   className="min-h-[52px] max-h-[168px] overflow-y-auto break-words px-4 py-3 text-base sm:text-base"
-                 />
-                 <PromptInputFooter className="flex items-center justify-between px-3 pb-3">
-                    <div className="flex items-center gap-1">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-10 w-10 text-silver hover:text-white" 
-                        onClick={() => setFeaturesOpen(true)}
-                      >
-                        <Plus className="size-6" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-10 w-10 text-silver hover:text-white" 
-                        onClick={() => fileInputRef.current?.click()}
-                      >
-                        <Paperclip className="size-6" />
-                      </Button>
-                      {dictation.state === 'idle' ? (
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-10 w-10 text-silver hover:text-white" 
-                          onClick={() => dictation.start()}
-                        >
-                          <Mic className="size-6" />
-                        </Button>
-                      ) : null}
-                    </div>
-                    {dictation.state !== 'idle' && (
-                      <div className="absolute left-0 right-0 bottom-full mb-2 px-3">
-                          <DictationBar 
-                            state={dictation.state}
-                            level={dictation.level}
-                            seconds={dictation.seconds}
-                            language={dictation.language}
-                            onLanguageChange={dictation.setLanguage}
-                            onStop={dictation.stop}
-                            onTranscribe={dictation.transcribe}
-                            onDiscard={dictation.discard}
-                          />
+               <PromptInput 
+                 onSubmit={(_, e) => { e.preventDefault(); submit(input); }} 
+                 className={cn(
+                   "rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md transition-all duration-300",
+                   (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+                 )}
+               >
+                 {(dictation.state as string) === 'recording' ? (
+                   <div className="flex w-full items-center p-2">
+                     <DictationBar 
+                       state={dictation.state}
+                       level={dictation.level}
+                       seconds={dictation.seconds}
+                       language={dictation.language}
+                       onLanguageChange={dictation.setLanguage}
+                       onStop={dictation.stop}
+                     />
+                   </div>
+                 ) : (
+                   <>
+                     <AttachmentTray
+                       attachments={attachments}
+                       onRemove={removeAttachment}
+                       onRetry={retryAttachment}
+                     />
+                     <PromptInputTextarea
+                       ref={textareaRef}
+                       value={input}
+                       onChange={e => setInput(e.target.value)}
+                       placeholder="Message BQ Sqwad AI..."
+                       rows={1}
+                       className="min-h-[52px] max-h-[168px] overflow-y-auto break-words px-4 py-3 text-base sm:text-base"
+                     />
+                     <PromptInputFooter className="flex items-center justify-between px-3 pb-3">
+                        <div className="flex items-center gap-1">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-10 w-10 text-silver hover:text-white" 
+                            onClick={() => setFeaturesOpen(true)}
+                          >
+                            <Plus className="size-6" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-10 w-10 text-silver hover:text-white" 
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <Paperclip className="size-6" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-10 w-10 text-silver hover:text-white" 
+                            onClick={() => dictation.start()}
+                          >
+                            <Mic className="size-6" />
+                          </Button>
                         </div>
-                      )}
-                    <PromptInputSubmit
-                      status={status}
-                      disabled={
-                        attachmentsUploading ||
-                        (!input.trim() && attachments.length === 0 && !isBusy)
-                      }
-                      className="h-10 w-10"
-                    />
-                 </PromptInputFooter>
+                        
+                        {(dictation.state as string) !== 'idle' && (dictation.state as string) !== 'recording' && (
+                          <div className="absolute left-0 right-0 bottom-full mb-2 px-3">
+                            <DictationBar 
+                              state={dictation.state}
+                              level={dictation.level}
+                              seconds={dictation.seconds}
+                              language={dictation.language}
+                              onLanguageChange={dictation.setLanguage}
+                              onStop={dictation.stop}
+                              onTranscribe={dictation.transcribe}
+                              onDiscard={dictation.discard}
+                            />
+                          </div>
+                        )}
+
+                        <PromptInputSubmit
+                          status={status}
+                          disabled={
+                            attachmentsUploading ||
+                            (!input.trim() && attachments.length === 0 && !isBusy)
+                          }
+                          className="h-10 w-10"
+                        />
+                     </PromptInputFooter>
+                   </>
+                 )}
                </PromptInput>
              </div>
+
           </div>
           </>
           )}
