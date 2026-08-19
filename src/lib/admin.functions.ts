@@ -37,30 +37,20 @@ export const getAdminOverview = createServerFn({ method: "POST" })
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
 
-    const [users, announcements, usage] = await Promise.all([
+    const [users, announcements] = await Promise.all([
       admin.adminListDocs("users"),
       admin.adminListDocs("announcements"),
-      admin.adminListDocs("usage_logs"),
     ]);
 
     return {
       stats: {
         total: users.length,
-        totalUsers: users.length,
-        activeToday: users.filter(u => u.lastLogin && new Date(u.lastLogin).toDateString() === new Date().toDateString()).length,
-        premium: users.filter(u => u.subscriptionPlan !== "free").length,
-        premiumUsers: users.filter(u => u.subscriptionPlan !== "free").length,
         online: users.filter(u => u.onlineStatus).length,
+        premium: users.filter(u => u.subscriptionPlan !== "free").length,
         suspended: users.filter(u => u.suspended).length,
         credits: users.reduce((acc, u) => acc + (Number(u.credits) || 0), 0),
       },
-      activity: usage.slice(0, 10),
-      usageByDay: [],
-      tokens: { input: 0, output: 0, total: 0 },
-      byFeature: [],
-      revenue: { daily: 0, weekly: 0, monthly: 0, total: 0 },
       announcements: announcements,
-      errors: [],
       recent: users.slice(0, 5),
     };
   });
@@ -71,13 +61,29 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
+    
+    // Minimal mock to fix UI errors
     return { 
-      metrics: [],
-      activity: [],
+      activity: {
+        activeToday: 0,
+        activeWeek: 0,
+        signupsToday: 0,
+        requests: 0,
+        webSearches: 0,
+      },
       usageByDay: [],
       tokens: { input: 0, output: 0, total: 0 },
       byFeature: [],
-      revenue: { daily: 0, weekly: 0, monthly: 0, total: 0 },
+      revenue: { 
+        currency: "USD",
+        total: 0,
+        daily: 0,
+        weekly: 0,
+        monthly: 0,
+        last30d: 0,
+        transactions: 0,
+        recent: []
+      },
       announcements: [],
       errors: [],
       recent: []
@@ -85,15 +91,21 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
   });
 
 export const adminCreateAnnouncement = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ idToken: z.string(), body: z.object({ title: z.string(), content: z.string() }) }))
+  .inputValidator(z.object({ 
+    idToken: z.string(), 
+    title: z.string(), 
+    body: z.string(), 
+    level: z.string().optional() 
+  }))
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
     await admin.adminSetDoc(`announcements/${Date.now()}`, { 
-      title: data.body.title, 
-      content: data.body.content, 
+      title: data.title, 
+      content: data.body, 
       active: true,
+      level: data.level || "info",
       createdAt: new Date().toISOString()
     });
     return { success: true };
@@ -114,11 +126,23 @@ export const adminManageAnnouncement = createServerFn({ method: "POST" })
   });
 
 export const adminUpdateUser = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ idToken: z.string(), uid: z.string(), patch: z.record(z.any()) }))
+  .inputValidator(z.object({ 
+    idToken: z.string(), 
+    uid: z.string(), 
+    action: z.string(), 
+    amount: z.number().optional() 
+  }))
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
-    await admin.adminSetDoc(`users/${data.uid}`, data.patch);
+    
+    const patch: Record<string, any> = {};
+    if (data.action === "suspend") patch.suspended = true;
+    if (data.action === "reactivate") patch.suspended = false;
+    if (data.action === "makePremium") patch.subscriptionPlan = "premium";
+    if (data.action === "makeFree") patch.subscriptionPlan = "free";
+    
+    await admin.adminSetDoc(`users/${data.uid}`, patch);
     return { success: true };
   });
