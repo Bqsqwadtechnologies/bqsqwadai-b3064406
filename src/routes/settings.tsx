@@ -285,7 +285,7 @@ function SettingsContent() {
                   </select>
                 </div>
                 <div className="space-y-3">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Reply style</Label>
+                  <Label className="text-sm font-black uppercase tracking-[0.2em] text-white/60">Reply style</Label>
 
                   <select
                     value={voicePrefs.style}
@@ -535,16 +535,16 @@ function Row({
   checked,
   onChange,
 }: {
-  label: string;
-  hint: string;
+  label: string | React.ReactNode;
+  hint: string | React.ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
   return (
     <div className="flex items-start justify-between gap-6 py-2">
       <div className="space-y-1">
-        <p className="text-2xl font-bold leading-tight text-white">{label}</p>
-        <p className="text-lg text-muted-foreground leading-relaxed">{hint}</p>
+        <div className="text-2xl font-bold leading-tight text-white">{label}</div>
+        <div className="text-lg text-muted-foreground leading-relaxed">{hint}</div>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={label} className="scale-110" />
     </div>
