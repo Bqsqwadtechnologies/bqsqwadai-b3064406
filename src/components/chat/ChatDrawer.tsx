@@ -34,6 +34,8 @@ interface ChatDrawerProps {
   onDelete: (id: string) => void;
   onClose?: () => void;
   loading?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function ChatDrawer({ 
@@ -43,7 +45,9 @@ export function ChatDrawer({
   onNew, 
   onDelete, 
   onClose,
-  loading 
+  loading,
+  open,
+  onOpenChange
 }: ChatDrawerProps) {
   const [search, setSearch] = useState("");
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
