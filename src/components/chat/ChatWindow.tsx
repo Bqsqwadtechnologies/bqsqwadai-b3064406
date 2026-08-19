@@ -109,16 +109,16 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">
-      <header className="flex h-14 items-center justify-between border-b border-white/5 bg-black/50 px-4 backdrop-blur-md">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)}>
-            <Menu className="size-5" />
+      <header className="flex h-16 items-center justify-between border-b border-white/10 bg-black/60 px-4 backdrop-blur-md">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="h-12 w-12 text-silver hover:text-white">
+            <Menu className="size-6" />
           </Button>
-          <LogoMark className="h-6" />
+          <LogoMark className="h-7" />
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })}>
-            <MessageSquarePlus className="size-5" />
+          <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })} className="h-12 w-12 text-silver hover:text-white">
+            <MessageSquarePlus className="size-6" />
           </Button>
           <AppMenu conversation={{
             messages,
