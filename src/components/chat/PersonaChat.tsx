@@ -31,6 +31,7 @@ import { AI_MODES, type AiMode } from "@/lib/modes";
 import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
+import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { useDictation } from "@/hooks/use-dictation";
 import { cancelSpeech, createSpeechStream } from "@/lib/speech";
 import { SpeechControls } from "@/components/voice/SpeechControls";
