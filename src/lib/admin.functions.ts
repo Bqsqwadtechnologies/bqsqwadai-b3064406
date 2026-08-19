@@ -45,9 +45,14 @@ export const getAdminOverview = createServerFn({ method: "POST" })
 
     return {
       stats: {
+        total: users.length,
         totalUsers: users.length,
         activeToday: users.filter(u => u.lastLogin && new Date(u.lastLogin).toDateString() === new Date().toDateString()).length,
+        premium: users.filter(u => u.subscriptionPlan !== "free").length,
         premiumUsers: users.filter(u => u.subscriptionPlan !== "free").length,
+        online: users.filter(u => u.onlineStatus).length,
+        suspended: users.filter(u => u.suspended).length,
+        credits: users.reduce((acc, u) => acc + (Number(u.credits) || 0), 0),
       },
       activity: usage.slice(0, 10),
       usageByDay: [],
@@ -66,18 +71,28 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
-    return { metrics: [] };
+    return { 
+      metrics: [],
+      activity: [],
+      usageByDay: [],
+      tokens: { input: 0, output: 0, total: 0 },
+      byFeature: [],
+      revenue: { daily: 0, weekly: 0, monthly: 0, total: 0 },
+      announcements: [],
+      errors: [],
+      recent: []
+    };
   });
 
 export const adminCreateAnnouncement = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ idToken: z.string(), title: z.string(), content: z.string() }))
+  .inputValidator(z.object({ idToken: z.string(), body: z.object({ title: z.string(), content: z.string() }) }))
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
     await admin.adminSetDoc(`announcements/${Date.now()}`, { 
-      title: data.title, 
-      content: data.content, 
+      title: data.body.title, 
+      content: data.body.content, 
       active: true,
       createdAt: new Date().toISOString()
     });
@@ -85,21 +100,25 @@ export const adminCreateAnnouncement = createServerFn({ method: "POST" })
   });
 
 export const adminManageAnnouncement = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ idToken: z.string(), id: z.string(), active: z.boolean() }))
+  .inputValidator(z.object({ idToken: z.string(), id: z.string(), action: z.enum(["activate", "deactivate", "delete"]) }))
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
-    await admin.adminSetDoc(`announcements/${data.id}`, { active: data.active });
+    if (data.action === "delete") {
+      await admin.adminDeleteDoc(`announcements/${data.id}`);
+    } else {
+      await admin.adminSetDoc(`announcements/${data.id}`, { active: data.action === "activate" });
+    }
     return { success: true };
   });
 
 export const adminUpdateUser = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ idToken: z.string(), targetUid: z.string(), patch: z.record(z.any()) }))
+  .inputValidator(z.object({ idToken: z.string(), uid: z.string(), patch: z.record(z.any()) }))
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
     if (!user.isAdmin) throw new Error("Unauthorized");
-    await admin.adminSetDoc(`users/${data.targetUid}`, data.patch);
+    await admin.adminSetDoc(`users/${data.uid}`, data.patch);
     return { success: true };
   });
