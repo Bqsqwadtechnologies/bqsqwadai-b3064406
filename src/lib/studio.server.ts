@@ -266,6 +266,11 @@ export async function chargeFeature(input: {
   requestId?: string;
 }): Promise<number> {
   const credits = await featureCredits(input.featureId, input.fallback);
+  const { enforceRateLimit } = await import("@/lib/guard.server");
+  // Rate limit generations: 20 per minute for images, 10 per minute for video/music/other.
+  const limit = input.featureId.startsWith("image") ? 20 : 10;
+  await enforceRateLimit(`studio-${input.featureId}`, input.uid, limit, 60_000);
+
   await verifyCredits({
     uid: input.uid,
     feature: input.featureId,

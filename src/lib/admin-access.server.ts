@@ -275,6 +275,14 @@ export async function resolveAdmin(
   const isExpired = !owner && facts.sessionAgeMinutes > security.sessionMinutes;
 
   if (isExpired || isIdle) {
+    // Revoke the session document if it's expired or idle
+    if (session) {
+      await adminSetDoc(`adminSessions/${user.uid}`, { 
+        expired: true, 
+        expiredAt: new Date().toISOString(),
+        reason: isIdle ? "idle" : "age"
+      }, true);
+    }
     throw new AdminAccessError(
       isIdle ? "Session expired due to inactivity." : "Admin sessions expire quickly for safety. Please sign in again to continue.",
       "reauth",
@@ -342,6 +350,17 @@ export async function requirePermission(
 ): Promise<AdminIdentity> {
   const security = await getAdminSecurity();
   const identity = await resolveAdmin(idToken, ip);
+
+  // Authoritative server-side check: Ensure the role actually grants this permission
+  // regardless of what the token claims.
+  const { ROLE_PERMISSIONS } = await import("./admin-roles");
+  const allowed = ROLE_PERMISSIONS[identity.role]?.includes(permission);
+  if (!allowed && identity.role !== "super_admin") {
+     throw new AdminAccessError(
+      `Your admin role (${identity.role}) is not permitted to perform the "${permission}" action.`,
+      "forbidden",
+    );
+  }
 
   // EMERGENCY LOCKDOWN ENFORCEMENT
   if (security.lockdownEnabled && identity.role !== "super_admin") {
