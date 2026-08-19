@@ -263,13 +263,15 @@ export async function chargeFeature(input: {
   featureId: string;
   fallback: number;
   note: string;
+  requestId?: string;
 }): Promise<number> {
   const credits = await featureCredits(input.featureId, input.fallback);
-  await spendCredits({
+  await verifyCredits({
     uid: input.uid,
     feature: input.featureId,
     credits,
     note: input.note,
+    requestId: input.requestId,
   });
   return credits;
 }
