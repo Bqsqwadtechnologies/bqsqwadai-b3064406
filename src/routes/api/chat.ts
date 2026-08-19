@@ -17,6 +17,7 @@ import {
   reserveChatCredits,
   releaseChatReservation,
   settleChatReservation,
+  verifyCredits,
 } from "@/lib/credits.server";
 
 type ChatRequestBody = {
@@ -419,6 +420,17 @@ export const Route = createFileRoute("/api/chat")({
         if (claim.replay) {
            return new Response("This request is already being processed.", { status: 409 });
         }
+
+        // Server-Side Credit Enforcement: authoritative balance check and deduction
+        // before starting the streaming AI operation.
+        await verifyCredits({
+          uid,
+          feature: isDeepResearch ? "chat-deep" : "chat",
+          credits: estimate.credits,
+          note: `AI Chat (${MODEL_ID})`,
+          requestId: claim.requestId,
+        });
+        mark("creditsVerified");
 
         const requestId = claim.requestId;
         let reservationId: string | null = null;

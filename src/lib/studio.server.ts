@@ -3,7 +3,7 @@
  */
 import { generateText } from "ai";
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
-import { getPricing, newId, spendCredits } from "@/lib/credits.server";
+import { getPricing, newId, spendCredits, verifyCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 
 import {
