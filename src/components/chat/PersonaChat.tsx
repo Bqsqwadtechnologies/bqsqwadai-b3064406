@@ -84,6 +84,7 @@ export function PersonaChat({
   voice?: boolean;
 }) {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [featuresOpen, setFeaturesOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<AiMode>("general");
