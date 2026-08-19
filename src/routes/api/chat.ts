@@ -421,17 +421,6 @@ export const Route = createFileRoute("/api/chat")({
            return new Response("This request is already being processed.", { status: 409 });
         }
 
-        // Server-Side Credit Enforcement: authoritative balance check and deduction
-        // before starting the streaming AI operation.
-        await verifyCredits({
-          uid,
-          feature: isDeepResearch ? "chat-deep" : "chat",
-          credits: estimate.credits,
-          note: `AI Chat (${MODEL_ID})`,
-          requestId: claim.requestId,
-        });
-        mark("creditsVerified");
-
         const requestId = claim.requestId;
         let reservationId: string | null = null;
         let freeEligible = false;
@@ -468,9 +457,9 @@ export const Route = createFileRoute("/api/chat")({
         });
         mark("creditsVerified");
 
-
-        
         try {
+          // Keep internal tracking updated, but verifyCredits already moved the credits.
+          // In BQ Sqwad AI, we use verifyCredits as the authoritative source.
           const res = await reserveChatCredits({
             uid,
             estimatedCost: chatCost,
@@ -493,8 +482,6 @@ export const Route = createFileRoute("/api/chat")({
           const message =
             creditError instanceof Error ? creditError.message : "Usage check failed.";
           const lower = String(message).toLowerCase();
-          // 402 only when the usage system confirms exhausted access — anything
-          // else is an infrastructure fault and must not read as "out of credits".
           if (
             lower.includes("enough") ||
             lower.includes("balance") ||
