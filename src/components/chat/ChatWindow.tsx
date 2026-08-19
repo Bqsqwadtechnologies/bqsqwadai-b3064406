@@ -89,17 +89,8 @@ export function ChatWindow() {
   const { profile, user, signOut } = useAuth();
   const { theme } = useThemeStore();
   const { refresh: refreshCredits, ensureFreeChat, openUpgrade } = useCredits();
-  const navigate = useNavigate();
-
-  const reload = useCallback(() => {
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
-    if (lastUser) {
-      const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
-      if (textPart) void sendMessage({ text: textPart.text });
-    }
-  }, [messages, sendMessage]);
-
   const [chats, setChats] = useState<ChatSummary[]>([]);
+
 
   const [chatId, setChatId] = useState(() => newChatId());
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
