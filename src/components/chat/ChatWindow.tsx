@@ -114,7 +114,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="h-12 w-12 text-silver hover:text-white">
             <Menu className="size-6" />
           </Button>
-          <LogoMark className="h-7" />
+          <div className="flex items-center gap-3">
+            <LogoMark size="sm" className="h-8 w-8" />
+            <span className="font-display text-lg font-black tracking-tight text-white uppercase">
+              BQ <span className="text-gradient">Sqwad AI</span>
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })} className="h-12 w-12 text-silver hover:text-white">
@@ -169,15 +174,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <div className="z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))", position: "sticky", bottom: "0" }} id="chat-composer-container">
           <div className="relative mx-auto w-full max-w-5xl">
             {/* CROSS / FEATURES BUTTON at TOP-RIGHT */}
-            <div className="absolute -top-14 right-0">
+            <div className="absolute -top-16 right-0">
               <Button 
                 type="button" 
                 variant="ghost" 
                 size="icon" 
-                className="h-12 w-12 rounded-full border border-white/10 bg-black/40 text-silver hover:bg-white/5 hover:text-white backdrop-blur-sm" 
+                className="h-14 w-14 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
                 onClick={() => setFeaturesOpen(true)}
               >
-                <Plus className="size-7" />
+                <Plus className="size-8" strokeWidth={3} />
               </Button>
             </div>
 

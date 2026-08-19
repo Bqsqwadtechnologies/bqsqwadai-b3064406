@@ -81,8 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Restore session: Always start with a professional loading state.
-      setLoading(true);
+      // Restore session: Progressively load profile data in background.
+      setLoading(false);
       
       try {
         const idToken = await next.getIdToken();
