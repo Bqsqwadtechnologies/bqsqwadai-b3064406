@@ -173,7 +173,7 @@ export function ChatWindow() {
     },
   });
 
-  const { messages, sendMessage, setMessages, status, stop } = chat;
+  const { messages, sendMessage, setMessages, status, stop, reload } = chat;
   const isBusy = status === "submitted" || status === "streaming";
 
   useEffect(() => {
