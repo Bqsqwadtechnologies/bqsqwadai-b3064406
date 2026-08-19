@@ -23,7 +23,7 @@ import {
   RefreshCcw,
   Search,
   Sparkle,
-  Trash2,
+  Trash,
   Volume2,
   VolumeX,
   X,

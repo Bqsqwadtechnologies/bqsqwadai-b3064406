@@ -125,7 +125,7 @@ export function AppMenu({ conversation, onSignOut }: { conversation?: Conversati
             <Link to="/settings" className="flex items-center gap-2">Settings</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/studio" className="flex items-center gap-2">Workspace</Link>
+            <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/profile" className="flex items-center gap-2">Account</Link>

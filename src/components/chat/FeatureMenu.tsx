@@ -37,7 +37,7 @@ export const AI_FEATURES: FeatureItem[] = [
   { key: "live-voice", label: "AI Live Voice", description: "Talk in real time", icon: Mic, mode: "live-voice" },
   { key: "live-camera", label: "AI Live Camera", description: "Real camera + AI vision", icon: Camera, mode: "live-camera" },
   { key: "companion", label: "AI Companions", description: "Companion conversations", icon: Heart, to: "/companion" },
-  { key: "lifematters", label: "Life Mathis", description: "Life guidance persona", icon: Compass, to: "/lifematters" },
+  { key: "lifematters", label: "Life Matters", description: "Life guidance persona", icon: Compass, to: "/lifematters" },
   { key: "learning", label: "AI Learning", description: "Tutoring and subjects", icon: GraduationCap, to: "/learning" },
   { key: "business", label: "AI Business", description: "Business assistant", icon: Briefcase, to: "/business" },
   { key: "studio", label: "AI Studio", description: "Images, music, video tools", icon: Wand2, to: "/studio" },
