@@ -920,21 +920,18 @@ export const PromptInputTextarea = ({
         e.preventDefault();
         
         // Custom logic for auto-submit
-        const form = e.currentTarget.closest("form");
-        if (form) {
-          form.requestSubmit();
-        }
+        const formElement = e.currentTarget.closest("form");
+        if (!formElement) return;
 
         // Check if the submit button is disabled before submitting
-        const { form } = e.currentTarget;
-        const submitButton = form?.querySelector(
+        const submitButton = formElement.querySelector(
           'button[type="submit"]',
         ) as HTMLButtonElement | null;
         if (submitButton?.disabled) {
           return;
         }
 
-        form?.requestSubmit();
+        formElement.requestSubmit();
       }
 
       // Remove last attachment when Backspace is pressed and textarea is empty
