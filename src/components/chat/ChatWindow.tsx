@@ -79,7 +79,8 @@ const SUGGESTIONS: string[] = [];
 const newChatId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
 async function idToken(): Promise<string> {
-  const current = getFirebaseAuth().currentUser;
+  const auth = getFirebaseAuth();
+  const current = auth.currentUser;
   if (!current) throw new Error("You are signed out.");
   return current.getIdToken();
 }
@@ -88,9 +89,18 @@ export function ChatWindow() {
   const { profile, user, signOut } = useAuth();
   const { theme } = useThemeStore();
   const { refresh: refreshCredits, ensureFreeChat, openUpgrade } = useCredits();
-  const { startLive } = useLive();
   const navigate = useNavigate();
+
+  const reload = useCallback(() => {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (lastUser) {
+      const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
+      if (textPart) void sendMessage({ text: textPart.text });
+    }
+  }, [messages, sendMessage]);
+
   const [chats, setChats] = useState<ChatSummary[]>([]);
+
   const [chatId, setChatId] = useState(() => newChatId());
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
   const [aiAge, setAiAge] = useState("");
