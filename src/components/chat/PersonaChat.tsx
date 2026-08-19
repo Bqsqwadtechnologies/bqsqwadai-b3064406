@@ -419,7 +419,7 @@ export function PersonaChat({
       </Conversation>
 
       <div 
-        className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0" 
+        className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5" 
         id="persona-composer-container"
       >
          <div className="relative mx-auto w-full max-w-6xl">

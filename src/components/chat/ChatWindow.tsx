@@ -187,7 +187,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0" id="chat-composer-container">
+      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5" id="chat-composer-container">
           <div className="relative mx-auto w-full max-w-6xl">
             {/* CROSS / FEATURES BUTTON anchored to composer top */}
             <div className="absolute -top-14 right-2 sm:right-4">
@@ -212,7 +212,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <div className="flex w-full flex-col">
                 <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
                 
-                <div className="flex items-center w-full px-2">
+                <div className="flex items-center w-full px-2 py-1">
                   {/* MIC on LEFT */}
                   <Button 
                     type="button" 
@@ -279,7 +279,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
                 {/* Optional Footer for File Upload in non-recording state */}
                 {(dictation.state as string) === 'idle' && (
-                  <PromptInputFooter className="flex items-center justify-between px-3 pb-3">
+                  <PromptInputFooter className="flex items-center justify-between px-3 pb-1">
                     <div className="flex items-center gap-2">
                       <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
                       <Button type="button" variant="ghost" size="icon" className="h-12 w-12 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
