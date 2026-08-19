@@ -216,8 +216,9 @@ function RootComponent() {
             await reg.unregister();
           }
 
-          // Register the Service Worker from the public API endpoint to guarantee MIME type
-          const registration = await navigator.serviceWorker.register("/api/public/sw", {
+          // Register the Service Worker directly from /sw.js
+          // The production server should be configured to serve this as application/javascript
+          const registration = await navigator.serviceWorker.register("/sw.js", {
             scope: "/",
             updateViaCache: "none",
           });
