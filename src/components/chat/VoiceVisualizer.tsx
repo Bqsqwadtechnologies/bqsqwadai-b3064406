@@ -8,12 +8,14 @@ interface VoiceVisualizerProps {
 }
 
 export function VoiceVisualizer({ level, active, className }: VoiceVisualizerProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const animationRef = useRef<number>(null);
   const levelRef = useRef(level);
-  const offsetRef = useRef(0);
+  
+  // Use 15 bars for a clean modern look
+  const barCount = 15;
+  const barsRef = useRef<HTMLDivElement[]>([]);
 
-  // Update level ref for the animation loop
   useEffect(() => {
     levelRef.current = level;
   }, [level]);
@@ -21,50 +23,36 @@ export function VoiceVisualizer({ level, active, className }: VoiceVisualizerPro
   useEffect(() => {
     if (!active) {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      // Reset bar heights
+      barsRef.current.forEach(bar => {
+        if (bar) bar.style.height = '4px';
+      });
       return;
     }
 
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
     const render = () => {
-      const width = canvas.width;
-      const height = canvas.height;
-      const dpr = window.devicePixelRatio || 1;
-
-      ctx.clearRect(0, 0, width, height);
+      // Smooth out the level changes
+      const currentLevel = levelRef.current;
       
-      // Speed of horizontal movement
-      offsetRef.current -= 2; 
-      if (offsetRef.current < -width) offsetRef.current = 0;
-
-      const centerY = height / 2;
-      const amplitude = Math.max(2, levelRef.current * (height / 2.5));
-      
-      ctx.beginPath();
-      ctx.strokeStyle = "#00FF99"; // Neon green matching the theme
-      ctx.lineWidth = 2 * dpr;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      // Draw wave moving from right to left (simulated by offset)
-      for (let x = 0; x <= width; x += 2) {
-        // Create a wave pattern that feels "live"
-        const angle = (x + offsetRef.current) * 0.05;
-        const y = centerY + Math.sin(angle) * amplitude * Math.sin(angle * 0.3);
+      barsRef.current.forEach((bar, i) => {
+        if (!bar) return;
         
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      
-      ctx.stroke();
-
-      // Add a subtle glow effect
-      ctx.shadowBlur = 10 * dpr;
-      ctx.shadowColor = "rgba(0, 255, 153, 0.5)";
+        // Create some variation between bars for a more natural feel
+        // Bars in the middle react more strongly to the audio level
+        const centerOffset = Math.abs(i - (barCount - 1) / 2) / ((barCount - 1) / 2);
+        const sensitivity = 1 - centerOffset * 0.5;
+        
+        // Base height + reactive height based on real audio amplitude
+        // Adding a small random jitter for "organic" feel
+        const randomJitter = (Math.random() - 0.5) * 0.1;
+        const targetHeight = 4 + (currentLevel + randomJitter) * 36 * sensitivity;
+        
+        // Smooth transition using simple linear interpolation (lerp)
+        const currentHeight = parseFloat(bar.style.height || '4');
+        const nextHeight = currentHeight + (targetHeight - currentHeight) * 0.3;
+        
+        bar.style.height = `${Math.max(4, nextHeight)}px`;
+      });
       
       animationRef.current = requestAnimationFrame(render);
     };
@@ -77,13 +65,18 @@ export function VoiceVisualizer({ level, active, className }: VoiceVisualizerPro
   }, [active]);
 
   return (
-    <div className={cn("relative w-full overflow-hidden h-12 flex items-center", className)}>
-      <canvas
-        ref={canvasRef}
-        width={400}
-        height={48}
-        className="w-full h-full opacity-80"
-      />
+    <div 
+      ref={containerRef}
+      className={cn("flex items-center justify-center gap-[3px] h-12 w-full", className)}
+    >
+      {Array.from({ length: barCount }).map((_, i) => (
+        <div
+          key={i}
+          ref={el => { if (el) barsRef.current[i] = el; }}
+          className="w-[3px] bg-neon rounded-full transition-all duration-75 ease-out shadow-[0_0_8px_rgba(var(--neon-rgb),0.3)]"
+          style={{ height: '4px' }}
+        />
+      ))}
     </div>
   );
 }
