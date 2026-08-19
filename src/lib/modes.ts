@@ -37,7 +37,7 @@ export const AI_MODES: ModeConfig[] = [
   { id: "live-camera", label: "Live Camera", icon: Camera, to: "/camera" },
   { id: "business", label: "Business", icon: Briefcase, to: "/business" },
   { id: "studio", label: "Studio", icon: Wand2, to: "/studio" },
-  { id: "lifematters", label: "Life Mathis", icon: Compass, to: "/lifematters", isPersona: true },
+  { id: "lifematters", label: "AI Life Mathis", icon: Compass, to: "/lifematters", isPersona: true },
   { id: "learning", label: "Learning", icon: GraduationCap, to: "/learning" },
   { id: "companion", label: "Loneliness AI", icon: Heart, to: "/companion", isPersona: true },
   { id: "frontier", label: "Frontier Lab", icon: FlaskConical, to: "/frontier", isPersona: true },

@@ -22,17 +22,17 @@ import {
 export const Route = createFileRoute("/lifematters")({
   head: () => ({
     meta: [
-      { title: "Life Mathis — Think clearly about real life | BQ Sqwad AI" },
+      { title: "AI Life Mathis — Think clearly about real life | BQ Sqwad AI" },
       {
         name: "description",
         content:
-          "Life Mathis helps you think through real decisions: relationships, family, career, money, purpose and difficult questions — with structured guidance grounded in a curated wisdom library.",
+          "AI Life Mathis helps you think through real decisions: relationships, family, career, money, purpose and difficult questions — with structured guidance grounded in a curated wisdom library.",
       },
-      { property: "og:title", content: "Life Mathis — Think clearly about real life" },
+      { property: "og:title", content: "AI Life Mathis — Think clearly about real life" },
       {
         property: "og:description",
         content:
-          "Bring a real situation. Get options, risks, trade-offs and a clear next step from BQ Sqwad AI's Life Mathis engine.",
+          "Bring a real situation. Get options, risks, trade-offs and a clear next step from BQ Sqwad AI's AI Life Mathis engine.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://bqsqwadai.com/lifematters" },
@@ -268,11 +268,11 @@ function LifeMattersPage() {
   if (user && home && home.enabled !== false && !showPlans) {
     return (
       <Layout bare>
-        <h1 className="sr-only">Life Mathis</h1>
+        <h1 className="sr-only">AI Life Mathis</h1>
         <PersonaChat
           persona="lifematters"
           voice
-          title="Life Mathis"
+          title="AI Life Mathis"
           subtitle={allowance}
           emptyTitle="What is really going on?"
           emptyDescription="Describe the situation in your own words. You will get the picture, your options, the risks and trade-offs, and a clear next step."
@@ -312,7 +312,7 @@ function LifeMattersPage() {
   return (
     <Layout>
       <PageHeader
-        eyebrow="Life Mathis"
+        eyebrow="AI Life Mathis"
         title="Think clearly about real life"
         description={PRODUCT.description}
       />

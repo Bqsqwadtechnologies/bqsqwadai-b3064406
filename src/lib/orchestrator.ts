@@ -125,9 +125,9 @@ export function orchestrate(
     return { ...base, kind: "route", route };
   }
 
-  // Explicit route for Subject Intelligence / Learning search
-  if (text.toLowerCase().includes("subject") && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search"))) {
-    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
+  // Explicit route for AI Life Mathis / Subject Intelligence
+  if ((text.toLowerCase().includes("mathis") || text.toLowerCase().includes("subject")) && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search") || text.toLowerCase().includes("solve"))) {
+    return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad AI Life Mathis intelligence engine." } };
   }
 
   // Integrated AI Workspace intents
