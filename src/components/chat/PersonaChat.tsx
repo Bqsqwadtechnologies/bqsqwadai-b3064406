@@ -397,14 +397,14 @@ export function PersonaChat({
            <PromptInput
              className={cn(
                "mx-auto w-full max-w-none rounded-[28px] border-neon/25 transition-all duration-300",
-               dictation.state === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+               (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
              )}
              onSubmit={(_, event) => {
                event.preventDefault();
                submit(input);
              }}
            >
-             {dictation.state === 'recording' ? (
+             {(dictation.state as string) === 'recording' ? (
                <div className="flex w-full items-center p-2">
                  <DictationBar
                    state={dictation.state}
