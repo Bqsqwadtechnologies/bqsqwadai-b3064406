@@ -54,26 +54,30 @@ export async function planOrchestration(input: {
     /\b(right now|currently|at the moment|at this time|today|this week)\b/i.test(text));
 
   // 2. File/Image check
-  if (input.hasFile || isImageGen || isImageEdit || isDoc) {
+  // ONLY trigger specialized tool steps if there is an actual file attachment,
+  // or if the text is a high-confidence generation command.
+  if (input.hasFile || isImageGen || isImageEdit) {
     if (isImageGen) {
        steps.push({ tool: "model", input: { prompt: input.text }, description: "Generating image..." });
        tier = "complex";
     } else if (isImageEdit) {
        steps.push({ tool: "vision", input: { text: input.text }, description: "Editing image..." });
        tier = "extreme";
-    } else if (isResume) {
-       steps.push({ tool: "file", input: { text: input.text }, description: "Processing resume..." });
-       tier = "extreme";
-    } else if (isDoc) {
-       steps.push({ tool: "file", input: { text: input.text }, description: "Analyzing document..." });
-       tier = "extreme";
     } else if (input.hasFile) {
-      steps.push({
-        tool: input.text.includes("image") || input.text.includes("picture") ? "vision" : "file",
-        input: { text: input.text },
-        description: "Analyzing your content..."
-      });
-      tier = "extreme";
+      if (isResume) {
+         steps.push({ tool: "file", input: { text: input.text }, description: "Processing resume..." });
+         tier = "extreme";
+      } else if (isDoc) {
+         steps.push({ tool: "file", input: { text: input.text }, description: "Analyzing document..." });
+         tier = "extreme";
+      } else {
+        steps.push({
+          tool: input.text.includes("image") || input.text.includes("picture") ? "vision" : "file",
+          input: { text: input.text },
+          description: "Analyzing your content..."
+        });
+        tier = "extreme";
+      }
     }
   }
 
