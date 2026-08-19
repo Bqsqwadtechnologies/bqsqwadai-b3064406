@@ -32,13 +32,13 @@ export function LatencyPanel() {
           <p className="text-xs font-black text-white/50 uppercase tracking-widest">Transcript</p>
           <p className="mt-2 font-black tabular-nums text-2xl text-white">{ms(avg.transcription)}</p>
         </div>
-        <div className="rounded-xl border border-border/50 p-2">
-          <p className="text-muted-foreground">To first word</p>
-          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.firstToken)}</p>
+        <div className="rounded-2xl border-2 border-white/5 bg-white/5 p-4 transition-colors hover:border-white/10">
+          <p className="text-xs font-black text-white/50 uppercase tracking-widest">First Word</p>
+          <p className="mt-2 font-black tabular-nums text-2xl text-white">{ms(avg.firstToken)}</p>
         </div>
-        <div className="rounded-xl border border-border/50 p-2">
-          <p className="text-muted-foreground">To first audio</p>
-          <p className="mt-1 font-bold tabular-nums text-lg">{ms(avg.firstAudio)}</p>
+        <div className="rounded-2xl border-2 border-white/5 bg-white/5 p-4 transition-colors hover:border-white/10">
+          <p className="text-xs font-black text-white/50 uppercase tracking-widest">Audio Start</p>
+          <p className="mt-2 font-black tabular-nums text-2xl text-white">{ms(avg.firstAudio)}</p>
         </div>
       </div>
       {traces.length ? (
