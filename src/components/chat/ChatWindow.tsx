@@ -205,6 +205,7 @@ export function ChatWindow() {
   } = useComposerAttachments();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerContainerRef = useRef<HTMLDivElement>(null);
   const savedRef = useRef<string>("");
   const lastRequestIdRef = useRef<string | null>(null);
   const activeChatIdRef = useRef<string>(chatId);
@@ -212,6 +213,34 @@ export function ChatWindow() {
   useEffect(() => {
     activeChatIdRef.current = chatId;
   }, [chatId]);
+
+  useEffect(() => {
+    if (!window.visualViewport) return;
+
+    const handleViewportChange = () => {
+      const viewport = window.visualViewport;
+      if (!viewport) return;
+      
+      const container = document.getElementById('chat-composer-container');
+      if (!container) return;
+
+      const offset = window.innerHeight - viewport.height;
+      if (offset > 0) {
+        // Keyboard is likely open
+        container.style.bottom = `${offset}px`;
+      } else {
+        container.style.bottom = '0px';
+      }
+    };
+
+    window.visualViewport.addEventListener('resize', handleViewportChange);
+    window.visualViewport.addEventListener('scroll', handleViewportChange);
+
+    return () => {
+      window.visualViewport?.removeEventListener('resize', handleViewportChange);
+      window.visualViewport?.removeEventListener('scroll', handleViewportChange);
+    };
+  }, []);
 
   const transport = useMemo(
     () =>
@@ -476,31 +505,29 @@ export function ChatWindow() {
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="New chat"
-            className="h-11 w-11"
-            onClick={createNewChat}
-          >
-            <MessageSquarePlus className="size-6 text-silver" />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Chat history"
-            className="h-11 w-11"
-            onClick={() => setHistoryOpen(true)}
-          >
-            <Menu className="size-6 text-silver" />
-          </Button>
-
           <div className="flex min-w-0 shrink-0 items-center ml-2">
             <LogoLink showText={false} size="md" />
           </div>
 
           <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="New chat"
+              className="h-11 w-11"
+              onClick={createNewChat}
+            >
+              <MessageSquarePlus className="size-6 text-silver" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Chat history"
+              className="h-11 w-11"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <Menu className="size-6 text-silver" />
+            </Button>
             <AppMenu 
               triggerIcon={<MoreVertical className="size-6 text-silver" />} 
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
@@ -619,8 +646,15 @@ export function ChatWindow() {
           </Conversation>
 
           <div
-            className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6"
-            style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+            className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6 transition-[padding] duration-200"
+            style={{ 
+              paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+              position: 'fixed',
+              bottom: 0,
+              left: 0,
+              right: 0
+            }}
+            id="chat-composer-container"
           >
              <div className="mx-auto w-full max-w-4xl">
                {/* Horizontal Tool Bar */}
@@ -665,8 +699,8 @@ export function ChatWindow() {
                    rows={1}
                    className="min-h-[52px] max-h-[168px] overflow-y-auto break-words px-4 py-3 text-base sm:text-base"
                  />
-                 <PromptInputFooter>
-                    <PromptInputTools>
+                 <PromptInputFooter className="flex items-center justify-between px-3 pb-3">
+                    <div className="flex items-center gap-1">
                       <Button 
                         variant="ghost" 
                         size="icon" 
@@ -675,39 +709,46 @@ export function ChatWindow() {
                       >
                         <Plus className="size-6" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
-                    </PromptInputTools>
-                    <div className="flex items-center gap-2">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-10 w-10 text-silver hover:text-white" 
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Paperclip className="size-6" />
+                      </Button>
                       {dictation.state === 'idle' ? (
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-10 w-10" 
+                          className="h-10 w-10 text-silver hover:text-white" 
                           onClick={() => dictation.start()}
                         >
                           <Mic className="size-6" />
                         </Button>
                       ) : (
-                        <DictationBar 
-                          state={dictation.state}
-                          level={dictation.level}
-                          seconds={dictation.seconds}
-                          language={dictation.language}
-                          onLanguageChange={dictation.setLanguage}
-                          onStop={dictation.stop}
-                          onTranscribe={dictation.transcribe}
-                          onDiscard={dictation.discard}
-                        />
+                        <div className="absolute left-0 right-0 bottom-full mb-2 px-3">
+                          <DictationBar 
+                            state={dictation.state}
+                            level={dictation.level}
+                            seconds={dictation.seconds}
+                            language={dictation.language}
+                            onLanguageChange={dictation.setLanguage}
+                            onStop={dictation.stop}
+                            onTranscribe={dictation.transcribe}
+                            onDiscard={dictation.discard}
+                          />
+                        </div>
                       )}
-                      <PromptInputSubmit
-                        status={status}
-                        disabled={
-                          attachmentsUploading ||
-                          (!input.trim() && attachments.length === 0 && !isBusy)
-                        }
-                        className="h-10 w-10"
-                      />
                     </div>
+                    <PromptInputSubmit
+                      status={status}
+                      disabled={
+                        attachmentsUploading ||
+                        (!input.trim() && attachments.length === 0 && !isBusy)
+                      }
+                      className="h-10 w-10"
+                    />
                  </PromptInputFooter>
                </PromptInput>
              </div>
