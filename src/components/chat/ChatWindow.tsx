@@ -612,7 +612,9 @@ export function ChatWindow() {
                             toast.info("Opening in workspace...");
                             navigate({ to: "/studio" });
                           }}
+                          onCopy={() => copyMessage(m)}
                         />
+
                       )}
                     </Message>
                   );
