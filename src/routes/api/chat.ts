@@ -1127,9 +1127,15 @@ export const Route = createFileRoute("/api/chat")({
                 if (improveAiEnabled) {
                   try {
                     const { processForAiImprovement } = await import("@/lib/privacy-filter.server");
-                    // Process in background to avoid delaying response.
-                    // Redaction and anonymization happen inside the filter.
-                    void processForAiImprovement(uid, lastUserText, fullResponse);
+                    // Extract the text content from the last assistant message
+                    const lastAiTurn = [...(finalMessages ?? [])].reverse().find(m => m.role === 'assistant');
+                    const aiText = lastAiTurn?.content ?? "";
+                    
+                    if (aiText) {
+                      // Process in background to avoid delaying response.
+                      // Redaction and anonymization happen inside the filter.
+                      void processForAiImprovement(uid, lastUserText, aiText);
+                    }
                   } catch (e) {
                     console.error("[privacy-pipeline] failed to process interaction", e);
                   }
