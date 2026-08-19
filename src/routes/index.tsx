@@ -115,13 +115,13 @@ function Home() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
 
-  // Signed-in users land straight in chat — no dashboard, no landing detour.
+  // Always land in chat. Authenticated users land in their active workspace;
+  // guests land in the public chat view.
   useEffect(() => {
     if (!loading) {
       void navigate({ to: "/chat", replace: true });
     }
   }, [loading, navigate]);
-
 
   return null;
 }
