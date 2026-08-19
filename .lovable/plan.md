@@ -1,34 +1,54 @@
-# Plan: BQ Sqwad AI Live Talking Avatars & Performance Restoration
+# Production Repair and Upgrade Plan: BQ Sqwad AI
 
-Restore and enhance the Live Talking Avatar system using BQ Sqwad character assets with real-time audio-driven lip-sync and optimized video generation.
+## 1. Chat-First Entry
+- Update `src/routes/index.tsx` to automatically redirect authenticated users to `/chat` (already partially present, will ensure it's robust and fast).
+- Update `src/routes/dashboard.tsx` (if it exists) or any welcome screens to redirect to `/chat`.
 
-## User Review Required
+## 2. Global Header Rework
+- Standardize `src/components/chat/ChatWindow.tsx` header:
+  - Left: Logo only (remove "BQ Sqwad AI" text if present).
+  - Right: `[X / + AI Features]` and `[⋮ Settings]`.
+- Remove horizontal mode switchers from the header.
 
-> [!IMPORTANT]
-> The talking avatar system will use high-fidelity image-based animation. While this provides excellent real-time responsiveness, it is an approximation of lip-sync. For full cinematic talking videos, use the HeyGen Studio.
+## 3. AI Features Menu (X/+)
+- Overhaul `src/components/chat/FeatureMenu.tsx`:
+  - Organize into categories: **AI** (General, Companions, Learning, Math, Business), **LIVE** (Voice, Camera), **STUDIO** (Image, Video, Documents, etc.).
+  - Ensure all existing features are mapped.
+  - Implement instant, reload-free switching (mode-based for chat/voice/camera, route-based for standalone apps).
 
-- **Avatar Selection**: Will you be providing the source image paths for EP, Ziking, Star, Goodshina, and Ella, or should I use placeholders from the existing asset structure?
-- **Live Mode Layout**: The avatar will appear as an overlay in Live Camera mode. Is the current bottom-right positioning acceptable?
+## 4. Settings Menu (⋮)
+- Update `src/components/AppMenu.tsx` to contain:
+  - **Account/Profile**: Profile, Settings, Memory, Security.
+  - **Financial**: Balance, Pricing, Subscription.
+  - **Information**: About, Terms, Privacy, Help.
+  - **Control**: Log Out.
+- Integrate the real credit balance from `useCredits()` hook.
 
-## Proposed Changes
+## 5. AI Avatar System (Live Mode)
+- **Admin Management**: Create `src/routes/admin.avatars.tsx` (or integrate into `admin.tsx`) for admin-only avatar uploads (EP, Ziking, Star, Goodshina, Ella).
+- **Data Model**: Update Supabase schema if needed for an `avatars` table (id, name, gender, imageUrl, voiceConfig).
+- **Selection UI**: Create a character selector in `LiveAssistant.tsx` (or `LiveCameraView.tsx`) with Male/Female categories.
+- **Identity Sync**: Ensure selecting a character locks the correct gender-synced voice.
 
-### AI Live & Avatars
-- **Talking Avatar Engine**: Update `PresenterAvatar.tsx` to support the five BQ Sqwad characters (EP, Ziking, Star, Goodshina, Ella).
-- **Lip-Sync Restoration**: Implement audio-reactive mouth movement and subtle idle animations (breathing, eye movement) driven by the `use-voice-engine.ts` hook.
-- **State Indicators**: Add clear visual feedback for "Listening", "Thinking", and "Speaking" states on the avatar overlay.
-- **Character Sync**: Ensure voice selection (male/female) automatically matches the selected character's gender.
+## 6. Live Modes (Voice & Camera)
+- Maintain `LiveAssistant.tsx` as the core engine.
+- Ensure **AI Live Camera** is full-screen with front/rear switch and avatar overlay.
+- Ensure **AI Live Voice** remains a distinct multimodal interaction mode.
 
-### Studio & Video Generator
-- **HeyGen Optimization**: Lock HeyGen as the sole video provider. Ensure the "Video Agent" and "Avatar III" models are correctly routed in `heygen.server.ts`.
-- **Quality Tiers**: Update all UI and server-side pricing to reflect the approved tiers: STANDARD (7), 1080P (10), 2K (13), 4K (16) credits per second.
-- **Upload Scaling**: Remove the 4-file cap; scale allowed uploads dynamically (1 file per 20 credits in balance, up to 100).
+## 7. Upload & UI Refinement
+- **Upload Progress**: Fix `useComposerAttachments` or `ChatWindow.tsx` to show explicit percentage-based progress.
+- **Message UI**: Enforce natural wrapping and max-width in `message.tsx`.
+- **Copy Action**: Ensure the `onCopy` handler in `ChatWindow.tsx` is fully functional.
 
-### Performance & Security
-- **Ultra-Fast Voice**: Verify VAD (Voice Activity Detection) is tuned to ~480ms for instant "barge-in" support.
-- **Credit Hardening**: Ensure mandatory reasoning for all admin-initiated credit adjustments is enforced in the ledger.
+## 8. PWA & Android 15 Repair
+- **Service Worker**: Debug `public/sw.js` and `src/routes/__root.tsx` registration. Ensure it activates and controls the page.
+- **Edge-to-Edge**: Update CSS and layouts to use `env(safe-area-inset-*)` and modern viewport units.
+- **Responsiveness**: Ensure no orientation locks; test on tablets and foldables.
 
 ## Technical Details
+- **Tech Stack**: TanStack Start v1, Supabase (backend), Tailwind CSS v4.
+- **Auth**: Firebase/Supabase (project uses both, will verify primary).
+- **Credits**: Authority in `src/lib/credits.server.ts`.
+- **AI**: Orchestration via `src/lib/orchestrator.ts`.
+- **Admin**: `has_role(auth.uid(), 'admin')` check for avatar management.
 
-- **Animation**: Using `requestAnimationFrame` to sample the `AudioContext` amplitude from the voice engine at ~60fps for smooth mouth scaling.
-- **Storage**: BQ character assets should be stored in `src/assets/` to ensure they are bundled correctly.
-- **Server Functions**: All credit calculations and HeyGen API calls remain server-authoritative in `src/lib/heygen-actions.server.ts`.
