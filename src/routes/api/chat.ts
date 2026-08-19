@@ -185,7 +185,10 @@ export const Route = createFileRoute("/api/chat")({
         // to stop spinning and wait for the original response.
         const idempotencyKeyRaw = typeof idempotencyKey === 'string' ? idempotencyKey : '';
         const clientRequestIdRaw = typeof clientRequestId === 'string' ? clientRequestId : '';
-        const idempotencySeed = idempotencyKeyRaw || clientRequestIdRaw || (messages.length > 0 ? JSON.stringify(messages[messages.length - 1]) : "empty");
+        
+        // A unique hash for the current conversation state and user input
+        const messagePayload = messages.length > 0 ? JSON.stringify(messages[messages.length - 1].parts) : "empty";
+        const idempotencySeed = clientRequestIdRaw || idempotencyKeyRaw || `${chatId}_${messagePayload}_${Date.now()}`;
 
         // Multimodal Integrity: Attach raw data to the last user message if present in the body.
         // The AI SDK's convertToModelMessages will then see these as image/file parts.
