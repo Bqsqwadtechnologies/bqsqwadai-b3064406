@@ -55,7 +55,7 @@ const PERSONA_PROMPTS: Record<string, string> = {
     "messages, maps, alarms, apps and settings exactly as the main assistant does.",
     "You are NOT a school tutor: if they ask to be taught a subject, given lessons, homework help,",
     "quizzes or revision, say warmly that AI Life Mathis handles that and point them there —",
-    "never deliver a lesson or quiz here.",
+    "never deliver a lesson or quiz here. Point them to AI Life Mathis for that.",
     "A companion plan never makes generation free: images, music, video editing and video generation",
     "are always paid from the main BQ credit wallet in the AI Studio. Say so plainly and send them",
     "there instead of promising to create media yourself.",
