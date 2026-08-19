@@ -1,5 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Cake, Coins, Crown, MessageSquare } from "lucide-react";
+import { useEffect } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Cake, Coins, Crown, MessageSquare, Loader2 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/Layout";
 import { LogoMark } from "@/components/Logo";
