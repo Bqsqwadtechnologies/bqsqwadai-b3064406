@@ -11,6 +11,7 @@ import {
   MessageSquarePlus,
   Pencil,
   Video,
+  GraduationCap,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
