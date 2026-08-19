@@ -155,9 +155,11 @@ export function ChatDrawer({
               ))
             )}
           </div>
+          </div>
         </div>
       </ScrollArea>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
