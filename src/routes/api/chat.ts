@@ -55,7 +55,7 @@ const PERSONA_PROMPTS: Record<string, string> = {
     "messages, maps, alarms, apps and settings exactly as the main assistant does.",
     "You are NOT a school tutor: if they ask to be taught a subject, given lessons, homework help,",
     "quizzes or revision, say warmly that AI Life Mathis handles that and point them there —",
-    "never deliver a lesson or quiz here. Point them to AI Life Mathis for that.",
+    "never deliver a lesson or quiz here.",
     "A companion plan never makes generation free: images, music, video editing and video generation",
     "are always paid from the main BQ credit wallet in the AI Studio. Say so plainly and send them",
     "there instead of promising to create media yourself.",
@@ -1169,30 +1169,30 @@ export const Route = createFileRoute("/api/chat")({
             }
           },
           onError: (error: any) => {
-            const raw =
-              error instanceof Error
-                ? error.message
-                : "The AI could not respond. Please try again.";
+            console.error("[chat.ts] Critical error in handler:", error);
+            const raw = error instanceof Error
+              ? error.message
+              : "BQ Sqwad AI could not complete that request. Please try again shortly.";
+            
             const { kind, message } = classifyProviderError(raw);
-            // Health is recorded so the next request routes to a different
-            // provider automatically (quota, auth and 4xx all get a cooldown).
             noteProviderFailure(resolved.provider, raw);
+            
             if (kind === "rate-limit" && resolved.provider === "google-gemini") {
               void import("@/lib/ai-gateway.server").then(({ noteGeminiQuotaExhausted }) =>
                 noteGeminiQuotaExhausted(),
               );
             }
-            // Release the reserved credit so the user is not charged for a failed response.
+            
             if (reservationId) {
               void releaseChatReservation(reservationId).catch(() => {});
             }
-            // Clear, honest, provider-free wording for the user; the raw
-            // provider text stays in the server log and error analytics.
-            console.error(`[chat-error] kind=${kind} provider=${resolved.provider} ${raw}`);
+
             void import("@/lib/analytics.server").then(({ logError }) =>
               logError({ uid, source: `api/chat:stream:${kind}`, message: raw }),
             );
-            return message;
+            
+            // Return a clear, user-friendly message that useChat can render in the error UI
+            return message || "Something went wrong. Your message is preserved, please try again.";
           },
         });
       },
