@@ -499,6 +499,14 @@ export function ChatWindow() {
             <Button
               variant="ghost"
               size="icon"
+              className="h-11 w-11"
+              onClick={() => setFeaturesOpen(true)}
+            >
+              <X className="size-6 text-silver" />
+            </Button>
+            <AppMenu triggerIcon={<MoreVertical className="size-6 text-silver" />} />
+          </div>
+              size="icon"
               aria-label="AI features"
               aria-expanded={featuresOpen}
               className="h-11 w-11 text-silver hover:text-foreground"
