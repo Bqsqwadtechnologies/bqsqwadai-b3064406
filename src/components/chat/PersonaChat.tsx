@@ -332,7 +332,7 @@ export function PersonaChat({
         </div>
       ) : null}
 
-      <Conversation className="min-h-0 flex-1 pb-[180px]">
+      <Conversation className="min-h-0 flex-1">
         <ConversationContent className="mx-auto w-full max-w-none px-1 sm:px-4">
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]" />
