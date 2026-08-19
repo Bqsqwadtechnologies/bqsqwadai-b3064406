@@ -501,7 +501,7 @@ export const MessageToolbar = ({
             tooltip={isSpeaking ? "Stop" : "Voice"} 
             size="icon-sm" 
             onClick={onVoice} 
-            className={cn("h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs", isSpeaking && "text-neon animate-pulse")}
+            className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", isSpeaking && "text-neon animate-pulse")}
           >
             {isSpeaking ? <Pause size={16} /> : <Volume2 size={16} />}
             <span className="hidden sm:inline">Voice</span>
@@ -513,7 +513,7 @@ export const MessageToolbar = ({
             tooltip="Text Action" 
             size="icon-sm" 
             onClick={onText} 
-            className="h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs"
+            className="h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium"
           >
             <FileText size={16} />
             <span className="hidden sm:inline">Text</span>
@@ -524,7 +524,7 @@ export const MessageToolbar = ({
           tooltip="Share" 
           size="icon-sm" 
           onClick={handleShare} 
-          className="h-7 px-2 text-muted-foreground hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs"
+          className="h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium"
         >
           <Share2 size={16} />
           <span className="hidden sm:inline">Share</span>
@@ -538,7 +538,7 @@ export const MessageToolbar = ({
             tooltip="Report"
             size="icon-sm"
             onClick={onReport}
-            className="h-9 w-9 text-muted-foreground hover:text-destructive"
+            className="h-9 w-9 text-silver hover:text-destructive font-medium"
           >
             <AlertTriangle size={16} />
           </MessageAction>
