@@ -181,8 +181,8 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[9rem_1fr]">
-        <div className="space-y-1.5">
-          <Label htmlFor="memory-category" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="space-y-2.5">
+          <Label htmlFor="memory-category" className="text-lg font-black uppercase tracking-[0.15em] text-white">
             Category
           </Label>
 
@@ -200,8 +200,8 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
           </select>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="memory-key" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="space-y-2.5">
+            <Label htmlFor="memory-key" className="text-lg font-black uppercase tracking-[0.15em] text-white">
               Label
             </Label>
 
@@ -213,8 +213,8 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
 
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="memory-value" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="space-y-2.5">
+            <Label htmlFor="memory-value" className="text-lg font-black uppercase tracking-[0.15em] text-white">
               Detail
             </Label>
 
