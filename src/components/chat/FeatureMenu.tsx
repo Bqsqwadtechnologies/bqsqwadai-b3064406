@@ -32,9 +32,6 @@ type FeatureItem = {
 
 /** Only features that genuinely exist in this application. */
 export const AI_FEATURES: (FeatureItem & { category: string })[] = [
-  // CHAT
-  { key: "general", label: "General AI", description: "Central intelligent assistant", icon: Sparkles, mode: "general", category: "CHAT" },
-  
   // LIVE
   { key: "live-voice", label: "AI Live Voice", description: "Real-time multimodal speech", icon: Mic, mode: "live-voice", category: "LIVE" },
   { key: "live-camera", label: "AI Live Camera", description: "Real-time vision assistant", icon: Camera, mode: "live-camera", category: "LIVE" },
