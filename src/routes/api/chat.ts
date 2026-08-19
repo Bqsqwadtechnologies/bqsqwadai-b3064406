@@ -854,45 +854,6 @@ export const Route = createFileRoute("/api/chat")({
                 return { error: String(error) };
               }
             }
-          }),
-                const file = attachments[0]!;
-                const { runDocumentGeneration } = await import("@/lib/studio-actions.server");
-                const record = await runDocumentGeneration({
-                  idToken: idToken as string,
-                  title: `Analysis of ${file.name}`,
-                  content: instruction,
-                  format: format as any,
-                  instructions: instruction,
-                  expand: true,
-                  attachments: [{ name: file.name, mimeType: file.contentType, dataUrl: file.url }]
-                });
-                return { url: record.url, summary: "Analysis complete.", credits: record.credits };
-              } catch (error) {
-                return { error: error instanceof Error ? error.message : "Document analysis failed." };
-              }
-            }
-          }),
-          createResume: tool({
-            description: "Create or improve a professional CV/Resume.",
-            inputSchema: z.object({
-              fullName: z.string(),
-              polish: z.boolean().default(true),
-            }),
-            execute: async ({ fullName, polish }: any) => {
-              try {
-                const { runResumeGeneration } = await import("@/lib/studio-actions.server");
-                const record = await runResumeGeneration({
-                  idToken: idToken as string,
-                  fullName,
-                  polish,
-                  attachments: attachments?.map(a => ({ name: a.name, mimeType: a.contentType, dataUrl: a.url }))
-                });
-                return { url: record.url, name: record.title, credits: record.credits };
-              } catch (error) {
-                return { error: error instanceof Error ? error.message : "Resume generation failed." };
-              }
-            }
-          }),
           rememberFact: tool({
             description:
               "Store one lasting detail about the user (name, family, work, preference, goal) so it is remembered in future conversations. Only call this when memory is enabled and the detail is clearly worth keeping.",
