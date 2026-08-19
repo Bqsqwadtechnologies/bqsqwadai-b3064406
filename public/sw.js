@@ -3,21 +3,34 @@
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
-const CACHE_STATIC = "bq-sqwad-ai-static-v1.0.2";
-const CACHE_OFFLINE = "bq-sqwad-ai-offline-v1.0.2";
+const CACHE_VERSION = "1.0.3";
+const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
+const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
+
+// Assets to precache for offline support
+const PRECACHE_ASSETS = [
+  "/",
+  "/chat",
+  "/offline.html",
+  "/manifest.webmanifest",
+  "/favicon.png",
+  "/icon-192.png",
+  "/icon-512.png"
+];
 
 // Force immediate activation and control
 self.addEventListener("install", (event) => {
-  console.log('[ServiceWorker] Installing version 1.0.2');
+  console.log('[ServiceWorker] Installing version', CACHE_VERSION);
   event.waitUntil(
-    caches.open(CACHE_OFFLINE)
-      .then((cache) => {
-        return cache.add(OFFLINE_URL).catch(err => {
-          console.warn('[ServiceWorker] Failed to cache offline page during install:', err);
-        });
-      })
-      .then(() => self.skipWaiting())
+    Promise.all([
+      caches.open(CACHE_STATIC).then((cache) => cache.addAll(PRECACHE_ASSETS)),
+      caches.open(CACHE_OFFLINE).then((cache) => cache.add(OFFLINE_URL))
+    ])
+    .then(() => self.skipWaiting())
+    .catch(err => {
+      console.error('[ServiceWorker] Precache failed:', err);
+    })
   );
 });
 
