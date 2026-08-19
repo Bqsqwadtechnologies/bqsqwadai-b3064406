@@ -40,8 +40,9 @@ export function RequireAuth({
     if (!loading && !user) void navigate({ to: "/login", replace: true });
   }, [loading, user, navigate]);
 
-  if (loading || (user && !profile && !profileTimedOut)) return <FullScreenLoader />;
-  if (!user) return <FullScreenLoader />;
+  if (loading) return null;
+  if (user && !profile && !profileTimedOut) return null;
+  if (!user) return null;
 
   if (requireVerified && !user.emailVerified) {
     return (

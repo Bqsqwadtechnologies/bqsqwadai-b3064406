@@ -114,7 +114,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="h-12 w-12 text-silver hover:text-white">
             <Menu className="size-6" />
           </Button>
-          <LogoMark className="h-7" />
+          <div className="flex items-center gap-3">
+            <LogoMark size="sm" />
+            <span className="font-display text-lg font-black tracking-tight text-white uppercase sm:text-xl">
+              BQ <span className="text-gradient">Sqwad AI</span>
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })} className="h-12 w-12 text-silver hover:text-white">
@@ -133,10 +138,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <Conversation className="flex-1">
         <ConversationContent>
           {messages.length === 0 && (
-            <ConversationEmptyState
-              title="Welcome to BQ Sqwad AI"
-              description="How can I help you today?"
-            />
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]">
+              <div className="mb-6 flex animate-float items-center justify-center">
+                <LogoMark size="xl" />
+              </div>
+              <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
+                BQ <span className="text-gradient">Sqwad AI</span>
+              </h1>
+              <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base">
+                Your intelligent professional AI is ready to assist.
+              </p>
+            </div>
           )}
           {messages.map((m) => {
             const text = m.parts?.map(p => p.type === 'text' ? (p as any).text : '').join('').trim();
@@ -169,23 +181,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <div className="z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))", position: "sticky", bottom: "0" }} id="chat-composer-container">
           <div className="relative mx-auto w-full max-w-5xl">
             {/* CROSS / FEATURES BUTTON at TOP-RIGHT */}
-            <div className="absolute -top-14 right-0">
+            <div className="absolute -top-16 right-0">
               <Button 
                 type="button" 
                 variant="ghost" 
                 size="icon" 
-                className="h-12 w-12 rounded-full border border-white/10 bg-black/40 text-silver hover:bg-white/5 hover:text-white backdrop-blur-sm" 
+                className="h-14 w-14 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
                 onClick={() => setFeaturesOpen(true)}
               >
-                <Plus className="size-7" />
+                <Plus className="size-8" strokeWidth={3} />
               </Button>
             </div>
 
             <PromptInput 
               onSubmit={(_, e) => { e.preventDefault(); submit(input); }} 
               className={cn(
-                "rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300", 
-                (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+                "rounded-[32px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10", 
+                (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
               )}
             >
               <div className="flex w-full flex-col">
@@ -206,7 +218,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <Mic className="size-7" />
                   </Button>
 
-                  <div className="flex-1 relative flex items-center min-h-[56px]">
+                  <div className="flex-1 relative flex items-center min-h-[64px]">
                     {(dictation.state as string) === 'recording' ? (
                       <div className="flex w-full items-center px-2">
                         <VoiceVisualizer level={dictation.level} active={true} className="h-10" />
@@ -237,7 +249,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                         }}
                         onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
                         placeholder="Message BQ Sqwad AI..."
-                        className="w-full bg-transparent px-4 py-4 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
+                        className="w-full bg-transparent px-4 py-5 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();

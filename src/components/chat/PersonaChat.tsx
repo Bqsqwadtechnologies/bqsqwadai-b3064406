@@ -300,10 +300,14 @@ export function PersonaChat({
         <AnnouncementBanner />
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
           <div className="flex min-w-0 shrink-0 items-center ml-2">
-            <LogoMark size="sm" className="mr-2" />
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-black leading-tight">{title}</h2>
-              <p className="truncate text-xs text-white font-black uppercase tracking-[0.15em] opacity-90">{subtitle}</p>
+            <LogoMark size="sm" />
+            <div className="ml-3 min-w-0">
+              <h2 className="truncate font-display text-lg font-black tracking-tight text-white uppercase sm:text-xl">
+                BQ <span className="text-gradient">Sqwad AI</span>
+              </h2>
+              <p className="truncate text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/70">
+                {subtitle}
+              </p>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
@@ -338,7 +342,17 @@ export function PersonaChat({
       <Conversation className="min-h-0 flex-1">
         <ConversationContent className="mx-auto w-full max-w-none px-1 sm:px-4">
           {messages.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]" />
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]">
+              <div className="mb-6 flex animate-float items-center justify-center">
+                <LogoMark size="xl" />
+              </div>
+              <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
+                BQ <span className="text-gradient">Sqwad AI</span>
+              </h1>
+              <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base">
+                {emptyDescription}
+              </p>
+            </div>
           ) : (
 
             messages.map((message, index) => {
@@ -412,22 +426,22 @@ export function PersonaChat({
       >
          <div className="relative mx-auto w-full max-w-5xl">
             {/* CROSS / FEATURES BUTTON at TOP-RIGHT */}
-            <div id="persona-features-btn" className="absolute -top-14 right-0">
+            <div id="persona-features-btn" className="absolute -top-16 right-0">
               <Button 
                 type="button" 
                 variant="ghost" 
                 size="icon" 
-                className="h-12 w-12 rounded-full border border-white/10 bg-black/40 text-silver hover:bg-white/5 hover:text-white backdrop-blur-sm" 
+                className="h-14 w-14 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
                 onClick={() => setFeaturesOpen(true)}
               >
-                <PlusIcon className="size-7" />
+                <PlusIcon className="size-8" strokeWidth={3} />
               </Button>
             </div>
 
             <PromptInput
               className={cn(
-                "mx-auto w-full max-w-none rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300",
-                (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+                "mx-auto w-full max-w-none rounded-[32px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10",
+                (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
               )}
               onSubmit={(_, event) => {
                 event.preventDefault();
@@ -454,7 +468,7 @@ export function PersonaChat({
                     </Button>
                   )}
 
-                  <div className="flex-1 relative flex items-center min-h-[56px]">
+                  <div className="flex-1 relative flex items-center min-h-[64px]">
                     {(dictation.state as string) === 'recording' ? (
                       <div className="flex w-full items-center px-2">
                         <VoiceVisualizer level={dictation.level} active={true} className="h-10" />
@@ -481,7 +495,7 @@ export function PersonaChat({
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={placeholder}
-                        className="w-full bg-transparent px-4 py-4 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
+                        className="w-full bg-transparent px-4 py-5 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
