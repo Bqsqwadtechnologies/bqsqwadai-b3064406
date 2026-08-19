@@ -12,6 +12,7 @@ import {
   Pencil,
   Video,
   GraduationCap,
+  Compass,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
