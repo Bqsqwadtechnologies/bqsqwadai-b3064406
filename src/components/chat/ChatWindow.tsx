@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, type UIMessage } from "ai";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { AttachmentTray } from "@/components/chat/AttachmentTray";
 import { DictationBar } from "@/components/chat/DictationBar";
@@ -12,7 +12,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useDictation } from "@/hooks/use-dictation";
-import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
+import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageToolbar } from "@/components/ai-elements/message";
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
@@ -33,6 +33,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   
   const {
     attachments,
+    add: addFiles,
     remove: removeAttachment,
     retry: retryAttachment,
     readyParts,
@@ -40,7 +41,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   const dictation = useDictation({
     manual: true,
-    onTranscribed: (text) => setInput((prev) => (prev ? `${prev} ${text}` : text)),
+    onTranscribed: (text) => {
+      setInput((prev) => (prev ? `${prev} ${text}` : text));
+      textareaRef.current?.focus();
+    },
   });
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -82,20 +86,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName],
   );
 
-  const { messages, append, isLoading, stop: stopChat } = useChat({
+  const { messages, setMessages, sendMessage, status, stop: stopChat } = useChat({
     id: chatId,
     transport,
   });
 
-  const submit = (val: string) => {
-    if (!val.trim() && readyParts().length === 0) return;
+  const isBusy = status === "submitted" || status === "streaming";
+
+  const submit = useCallback((val: string) => {
+    const text = val.trim();
+    if (!text && readyParts().length === 0) return;
     if (!user) {
       void navigate({ to: "/login" });
       return;
     }
-    void append({ content: val, experimental_attachments: readyParts() });
+    void sendMessage({ text }, { experimental_attachments: readyParts() });
     setInput("");
-  };
+  }, [user, sendMessage, readyParts, navigate]);
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">
@@ -110,25 +117,42 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })}>
             <MessageSquarePlus className="size-5" />
           </Button>
-          <AppMenu />
+          <AppMenu conversation={{
+            messages,
+            title: "General Chat",
+            modelLabel: "BQ Sqwad AI",
+            onClear: () => setMessages([]),
+            onDelete: () => setMessages([]),
+          }} />
         </div>
       </header>
 
       <Conversation className="flex-1">
-        <ConversationContent messages={messages} isLoading={isLoading}>
+        <ConversationContent>
           {messages.length === 0 && (
             <ConversationEmptyState
               title="Welcome to BQ Sqwad AI"
               description="How can I help you today?"
             />
           )}
-          {messages.map((m, i) => (
-            <Message key={m.id} role={m.role}>
-              <MessageContent content={m.content} role={m.role} />
-              <MessageToolbar message={m} />
+          {messages.map((m) => (
+            <Message key={m.id} from={m.role}>
+              <MessageContent 
+                attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
+              >
+                {m.parts?.map((part, i) => 
+                  part.type === 'text' ? (part as { text: string }).text : null
+                ).filter(Boolean).join('\n')}
+              </MessageContent>
+              <MessageToolbar 
+                messageId={m.id} 
+                chatId={chatId} 
+                content={m.parts?.filter(p => p.type === 'text').map(p => (p as any).text).join('')}
+              />
             </Message>
           ))}
         </ConversationContent>
+        <ConversationScrollButton />
       </Conversation>
 
       <div className="sticky bottom-0 z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }} id="chat-composer-container">
@@ -154,7 +178,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => setFeaturesOpen(true)}>
                     <Plus className="size-7" />
                   </Button>
-                  <input type="file" ref={fileInputRef} className="hidden" multiple />
+                  <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
                   <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
                     <Paperclip className="size-7" />
                   </Button>
@@ -189,7 +213,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         </div>
       </div>
 
-      <ChatDrawer open={historyOpen} onOpenChange={setHistoryOpen} />
+      <ChatDrawer 
+        chats={[]} 
+        activeId={chatId} 
+        onSelect={(id) => navigate({ to: `/chat`, search: { id } })} 
+        onNew={() => navigate({ to: "/chat" })} 
+        onDelete={() => {}} 
+        onClose={() => setHistoryOpen(false)}
+      />
     </div>
   );
 }
