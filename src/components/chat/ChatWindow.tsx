@@ -131,6 +131,7 @@ export function ChatWindow() {
       if (!container) return;
       const offset = window.innerHeight - viewport.height;
       container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+      container.style.position = offset > 0 ? 'fixed' : 'sticky';
     };
     window.visualViewport.addEventListener('resize', handleViewportChange);
     window.visualViewport.addEventListener('scroll', handleViewportChange);
@@ -324,7 +325,7 @@ export function ChatWindow() {
   const currentModeConfig = AI_MODES.find(m => m.id === activeMode);
 
   return (
-    <div className={cn("relative flex h-screen w-full flex-col overflow-hidden bg-black", theme.wallpaper ? "bg-transparent" : "bg-black")}>
+    <div className={cn("relative flex h-dvh w-full flex-col overflow-hidden bg-black", theme.wallpaper ? "bg-transparent" : "bg-black")}>
       {theme.wallpaper && (
         <div className="absolute inset-0 pointer-events-none z-0" style={{ 
           backgroundImage: `url(${theme.wallpaper})`,

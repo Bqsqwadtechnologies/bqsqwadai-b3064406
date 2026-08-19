@@ -105,10 +105,9 @@ export function PersonaChat({
       if (!container) return;
 
       const offset = window.innerHeight - viewport.height;
-      if (offset > 0) {
-        container.style.bottom = `${offset}px`;
-      } else {
-        container.style.bottom = '0px';
+      if (container) {
+        container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+        container.style.position = offset > 0 ? 'fixed' : 'sticky';
       }
     };
 
