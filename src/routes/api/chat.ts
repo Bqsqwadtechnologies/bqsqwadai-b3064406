@@ -177,7 +177,9 @@ export const Route = createFileRoute("/api/chat")({
         // Robust duplicate prevention: if this requestId or idempotencyKey has already
         // been processed for this user, return a 409 Conflict so the client knows
         // to stop spinning and wait for the original response.
-        const idempotencySeed = idempotencyKey || clientRequestId || (messages.length > 0 ? JSON.stringify(messages[messages.length - 1]) : "empty");
+        const idempotencyKeyRaw = typeof idempotencyKey === 'string' ? idempotencyKey : '';
+        const clientRequestIdRaw = typeof clientRequestId === 'string' ? clientRequestId : '';
+        const idempotencySeed = idempotencyKeyRaw || clientRequestIdRaw || (messages.length > 0 ? JSON.stringify(messages[messages.length - 1]) : "empty");
 
         // Multimodal Integrity: Attach raw data to the last user message if present in the body.
         // The AI SDK's convertToModelMessages will then see these as image/file parts.

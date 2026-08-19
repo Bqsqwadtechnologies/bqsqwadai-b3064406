@@ -141,7 +141,28 @@ export function PersonaChat({
   const { messages, setMessages, sendMessage, status, stop } = useChat({
     id: persona,
     transport,
-    onError: (error) => toast.error(error.message || "Something went wrong. Please try again."),
+    onError: (error) => {
+      toast.error(
+        <div className="flex flex-col gap-2">
+          <span>{error.message || "Something went wrong. Please try again."}</span>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="w-fit h-7 text-[10px] border-white/20 hover:bg-white/10"
+            onClick={() => {
+              const lastUser = [...messages].reverse().find((m) => m.role === "user");
+              if (lastUser) {
+                const textPart = lastUser.parts?.find((p) => p.type === "text") as { text: string } | undefined;
+                if (textPart) void sendMessage({ text: textPart.text });
+              }
+            }}
+          >
+            Retry
+          </Button>
+        </div>,
+        { duration: 5000 }
+      );
+    },
   });
 
   const isBusy = status === "submitted" || status === "streaming";

@@ -274,7 +274,20 @@ export function ChatWindow() {
          toast.error("Conversation context lost. Please try regenerating.");
          return;
       }
-      toast.error(message || "BQ Sqwad AI could not complete that request.");
+      toast.error(
+        <div className="flex flex-col gap-2">
+          <span>{message || "BQ Sqwad AI could not complete that request."}</span>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="w-fit h-7 text-[10px] border-white/20 hover:bg-white/10"
+            onClick={() => reload()}
+          >
+            Retry
+          </Button>
+        </div>,
+        { duration: 5000 }
+      );
     },
     onFinish: (result) => {
       // result has message property in recent SDK versions
