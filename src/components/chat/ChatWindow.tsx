@@ -182,39 +182,43 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             ) : (
               <div className="flex w-full flex-col">
                 <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
-                <div className="flex items-end gap-3 p-3">
-                  <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => setFeaturesOpen(true)}>
-                    <Plus className="size-7" />
-                  </Button>
-                  <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
-                  <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
-                    <Paperclip className="size-7" />
-                  </Button>
-                  <PromptInputTextarea
-                    ref={textareaRef}
-                    value={input}
-                    onChange={(e) => {
-                      setInput(e.target.value);
-                      if (!user && e.target.value.length > 0) void navigate({ to: "/login" });
-                    }}
-                    onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
-                    placeholder="Message BQ Sqwad AI..."
-                    className="min-h-[56px] max-h-[240px] flex-1 resize-none bg-transparent py-4 text-base font-medium text-white placeholder:text-silver/60 ring-0 focus-visible:ring-0"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        submit(input);
-                      }
-                    }}
-                  />
-                  {input.trim() || readyParts().length > 0 ? (
-                    <PromptInputSubmit className="h-12 w-12 shrink-0 rounded-full bg-neon text-black hover:bg-neon/90" />
-                  ) : (
-                    <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => dictation.start()}>
-                      <Mic className="size-7" />
+                <PromptInputTextarea
+                  ref={textareaRef}
+                  value={input}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    if (!user && e.target.value.length > 0) void navigate({ to: "/login" });
+                  }}
+                  onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
+                  placeholder="Message BQ Sqwad AI..."
+                  className="min-h-[56px] max-h-[240px] px-5 py-4 text-base font-medium text-white placeholder:text-silver/60"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      submit(input);
+                    }
+                  }}
+                />
+                <PromptInputFooter className="flex items-center justify-between px-3 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="ghost" size="icon" className="h-12 w-12 text-silver hover:text-white" onClick={() => setFeaturesOpen(true)}>
+                      <Plus className="size-7" />
                     </Button>
-                  )}
-                </div>
+                    <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
+                    <Button type="button" variant="ghost" size="icon" className="h-12 w-12 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
+                      <Paperclip className="size-7" />
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!input.trim() && readyParts().length === 0 ? (
+                      <Button type="button" variant="ghost" size="icon" className="h-12 w-12 text-silver hover:text-white" onClick={() => dictation.start()}>
+                        <Mic className="size-7" />
+                      </Button>
+                    ) : (
+                      <PromptInputSubmit className="h-12 w-12 rounded-full" />
+                    )}
+                  </div>
+                </PromptInputFooter>
               </div>
             )}
           </PromptInput>
