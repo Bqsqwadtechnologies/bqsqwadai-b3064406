@@ -76,12 +76,12 @@ export function parseDeviceSequence(input: string): DeviceIntent[] {
 
 const TASK_SIGNALS = /\b(research and (plan|summarize)|multi-step task|execute a plan|autonomous agent|research this topic|compare the options|deep analysis|investigate)\b/i;
 const RESEARCH_SIGNALS = /\b(deep research|comprehensive analysis|detailed research|find all information about|detect contradictions in|identify uncertainty in|search multiple sources)\b/i;
-const IMAGE_GEN_SIGNALS = /\b(generate|create|draw|paint|make|design|illustrate)\b.{0,20}\b(image|picture|photo|logo|illustration|graphic|art)\b/i;
-const IMAGE_EDIT_SIGNALS = /\b(edit|change|remove|add|replace|touch up|enhance|upscale|brighter|sharper|background)\b.{0,20}\b(image|picture|photo|background|object)\b/i;
-const VIDEO_SIGNALS = /\b(generate|create|make|produce|render|animate)\b.{0,20}\b(video|clip|movie)\b/i;
+const IMAGE_GEN_SIGNALS = /\b(generate|create|draw|paint|make|design|illustrate|wallpaper)\b.{0,20}\b(image|picture|photo|logo|illustration|graphic|art|wallpaper)\b/i;
+const IMAGE_EDIT_SIGNALS = /\b(edit|change|remove|add|replace|touch up|enhance|upscale|brighter|sharper|background|sharpen|retouch)\b.{0,20}\b(image|picture|photo|background|object|subject)\b/i;
+const VIDEO_SIGNALS = /\b(generate|create|make|produce|render|animate)\b.{0,20}\b(video|clip|movie|film)\b/i;
 const CARTOON_SIGNALS = /\b(produce|make|create|generate|animate|storyboard)\b.{0,20}\b(cartoon|animation|episode|storyboard|mission)\b/i;
-const DOC_SIGNALS = /\b(summarize|analyze|read|extract|inspect|explain|translate|improve|rewrite)\b.{0,20}\b(pdf|document|file|docx|csv|spreadsheet|xlsx|resume|cv)\b/i;
-const CAPTION_SIGNALS = /\b(caption|instagram|tiktok|social media|write a caption)\b/i;
+const DOC_SIGNALS = /\b(summarize|analyze|read|extract|inspect|explain|translate|improve|rewrite|check|proofread)\b.{0,20}\b(pdf|document|file|docx|csv|spreadsheet|xlsx|resume|cv|text|md|markdown)\b/i;
+const CAPTION_SIGNALS = /\b(caption|instagram|tiktok|social media|write a caption|hashtags|post text)\b/i;
 
 export function orchestrate(
   input: string,

@@ -44,6 +44,10 @@ export const AI_FEATURES: (FeatureItem & { category: string })[] = [
   { key: "pdf-ai", label: "PDF AI", description: "Chat with and summarize PDFs", icon: FileSearch, mode: "general", category: "DOCUMENTS" },
   { key: "resume", label: "Resume AI", description: "Create and improve professional CVs", icon: Briefcase, mode: "general", category: "DOCUMENTS" },
 
+  // LEARNING
+  { key: "math", label: "AI Math", description: "Step-by-step math solver", icon: GraduationCap, mode: "general", category: "LEARNING" },
+  { key: "learning", label: "Learning", description: "Subject intelligence engine", icon: GraduationCap, to: "/learning", category: "LEARNING" },
+
   // LIVE
   { key: "live-voice", label: "AI Live Voice", description: "Real-time multimodal speech", icon: Mic, mode: "live-voice", category: "LIVE" },
   { key: "live-camera", label: "AI Live Camera", description: "Real-time vision assistant", icon: Camera, mode: "live-camera", category: "LIVE" },
