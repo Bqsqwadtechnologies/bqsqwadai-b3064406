@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
-import { Mic, Volume2, VolumeX } from "lucide-react";
+import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera } from "lucide-react";
 import {
   Conversation,
   ConversationContent,
@@ -24,6 +24,8 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { AppMenu } from "@/components/AppMenu";
+import { FeatureMenu } from "@/components/chat/FeatureMenu";
+import { AI_MODES, type AiMode } from "@/lib/modes";
 import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
