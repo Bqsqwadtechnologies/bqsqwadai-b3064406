@@ -77,10 +77,11 @@ export function parseDeviceSequence(input: string): DeviceIntent[] {
 const TASK_SIGNALS = /\b(research and (plan|summarize)|multi-step task|execute a plan|autonomous agent|research this topic|compare the options|deep analysis|investigate)\b/i;
 const RESEARCH_SIGNALS = /\b(deep research|comprehensive analysis|detailed research|find all information about|detect contradictions in|identify uncertainty in|search multiple sources)\b/i;
 const IMAGE_GEN_SIGNALS = /\b(generate|create|draw|paint|make|design|illustrate)\b.{0,20}\b(image|picture|photo|logo|illustration|graphic|art)\b/i;
-const IMAGE_EDIT_SIGNALS = /\b(edit|change|remove|add|replace|touch up|enhance|upscale)\b.{0,20}\b(image|picture|photo|background|object)\b/i;
+const IMAGE_EDIT_SIGNALS = /\b(edit|change|remove|add|replace|touch up|enhance|upscale|brighter|sharper|background)\b.{0,20}\b(image|picture|photo|background|object)\b/i;
 const VIDEO_SIGNALS = /\b(generate|create|make|produce|render|animate)\b.{0,20}\b(video|clip|movie)\b/i;
 const CARTOON_SIGNALS = /\b(produce|make|create|generate|animate|storyboard)\b.{0,20}\b(cartoon|animation|episode|storyboard|mission)\b/i;
-const DOC_SIGNALS = /\b(summarize|analyze|read|extract|inspect)\b.{0,20}\b(pdf|document|file|docx|csv|spreadsheet|xlsx)\b/i;
+const DOC_SIGNALS = /\b(summarize|analyze|read|extract|inspect|explain|translate|improve|rewrite)\b.{0,20}\b(pdf|document|file|docx|csv|spreadsheet|xlsx|resume|cv)\b/i;
+const CAPTION_SIGNALS = /\b(caption|instagram|tiktok|social media|write a caption)\b/i;
 
 export function orchestrate(
   input: string,
@@ -129,8 +130,19 @@ export function orchestrate(
     return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad Learning subject intelligence engine." } };
   }
 
-  // Creative/Document intents are now handled by the model with tools.
-
+  // Integrated AI Workspace intents
+  const lower = text.toLowerCase();
+  
+  if (IMAGE_GEN_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "generate" };
+  if (IMAGE_EDIT_SIGNALS.test(text) || (options.hasAttachments && /background|object|remove|change|edit/.test(lower))) {
+    return { ...base, kind: "image", text, mode: "edit" };
+  }
+  if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
+  if (CARTOON_SIGNALS.test(text)) return { ...base, kind: "cartoon", text };
+  if (DOC_SIGNALS.test(text) || (options.hasAttachments && /summarize|analyze|explain|read/.test(lower))) {
+    return { ...base, kind: "document", text };
+  }
+  if (CAPTION_SIGNALS.test(text)) return { ...base, kind: "task", objective: "Generate captions for the provided content." };
 
   return { ...base, kind: "model" };
 }

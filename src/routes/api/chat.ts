@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage, generateText, type LanguageModel } from "ai";
+import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage, generateText, type LanguageModel, type CoreTool } from "ai";
 import { z } from "zod";
 import {
   BQ_SYSTEM_PROMPT,
