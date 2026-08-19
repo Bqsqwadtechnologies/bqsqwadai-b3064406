@@ -9,6 +9,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
 import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera, PlusIcon, MoreVertical } from "lucide-react";
+import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import {
   Conversation,
   ConversationContent,
@@ -280,6 +281,7 @@ export function PersonaChat({
   return (
     <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-black">
       <header className="z-40 flex shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <AnnouncementBanner />
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
           <div className="flex min-w-0 shrink-0 items-center ml-2">
             <LogoMark size="sm" className="mr-2" />
