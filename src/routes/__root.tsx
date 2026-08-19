@@ -213,9 +213,7 @@ function RootComponent() {
           // Unregister any legacy workers that might conflict with the root scope
           const existing = await navigator.serviceWorker.getRegistrations();
           for (const reg of existing) {
-            if (reg.scope !== window.location.origin + "/") {
-              await reg.unregister();
-            }
+            await reg.unregister();
           }
 
           const registration = await navigator.serviceWorker.register("/sw.js", {
@@ -236,6 +234,15 @@ function RootComponent() {
               });
             }
           });
+        } catch (error) {
+          console.error("Service Worker registration failed:", error);
+        }
+      };
+
+      // Register immediately, don't wait for load event which might not fire in SPA transitions
+      register();
+    }
+  }, []);
           // Runtime check for Service Worker response headers (Content-Type and Cache-Control)
           try {
             const swResponse = await fetch("/sw.js", { method: "HEAD", cache: "no-store" });
