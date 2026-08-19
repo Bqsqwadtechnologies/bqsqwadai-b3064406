@@ -56,7 +56,7 @@ export function AdminBranding() {
         <div className="flex flex-col md:flex-row gap-8 items-start">
           <div className="space-y-4 flex-1">
             <div className="space-y-2">
-              <Label>Current App Logo</Label>
+              <Label className="text-base font-bold text-white">Current App Logo</Label>
               <div className="h-40 w-full bg-black/50 border border-border/50 rounded-lg flex items-center justify-center p-4">
                 {config?.logoUrl ? (
                   <img src={config.logoUrl} alt="App Logo" className="max-h-full max-w-full object-contain" />

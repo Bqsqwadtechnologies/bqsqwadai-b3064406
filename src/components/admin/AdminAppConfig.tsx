@@ -53,16 +53,17 @@ export function AdminAppConfig() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="app-name">App Name</Label>
+          <Label htmlFor="app-name" className="text-base font-bold text-white">App Name</Label>
           <Input 
             id="app-name"
             value={form.name} 
             onChange={e => setForm({...form, name: e.target.value})} 
+            className="h-12 text-base border-white/20 bg-black/40 focus:border-neon/60"
           />
         </div>
         
         <div className="space-y-2">
-          <Label htmlFor="short-desc">Short Description</Label>
+          <Label htmlFor="short-desc" className="text-base font-bold text-white">Short Description</Label>
           <Input 
             id="short-desc"
             value={form.shortDescription} 
@@ -71,18 +72,19 @@ export function AdminAppConfig() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="full-desc">Full Description</Label>
+          <Label htmlFor="full-desc" className="text-base font-bold text-white">Full Description</Label>
           <Textarea 
             id="full-desc"
             value={form.fullDescription} 
             onChange={e => setForm({...form, fullDescription: e.target.value})} 
             rows={4}
+            className="text-base border-white/20 bg-black/40 focus:border-neon/60"
           />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="logo-url">Logo URL</Label>
+            <Label htmlFor="logo-url" className="text-base font-bold text-white">Logo URL</Label>
             <div className="flex gap-2">
               <Input 
                 id="logo-url"
@@ -94,7 +96,7 @@ export function AdminAppConfig() {
           </div>
           
           <div className="space-y-2">
-            <Label htmlFor="favicon-url">Favicon URL</Label>
+            <Label htmlFor="favicon-url" className="text-base font-bold text-white">Favicon URL</Label>
             <div className="flex gap-2">
               <Input 
                 id="favicon-url"
