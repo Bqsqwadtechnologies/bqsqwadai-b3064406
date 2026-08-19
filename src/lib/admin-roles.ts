@@ -32,6 +32,7 @@ export const ADMIN_PERMISSIONS = [
   "audit.read",
   "system.lockdown",
   "system.maintenance",
+  "system.manage",
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
@@ -61,6 +62,7 @@ export const PERMISSION_LABEL: Record<AdminPermission, string> = {
   "audit.read": "Read the immutable audit log",
   "system.lockdown": "Activate / deactivate emergency lockdown",
   "system.maintenance": "Toggle maintenance mode",
+  "system.manage": "Manage branding and global application configuration",
 };
 
 export const ADMIN_ROLES = [
@@ -93,6 +95,7 @@ export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
 export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
   super_admin: [...ADMIN_PERMISSIONS],
   platform_admin: [
+    "system.manage",
     "users.read",
     "users.manage",
     "billing.read",
