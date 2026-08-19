@@ -224,6 +224,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <ChatDrawer 
         open={historyOpen}
         onOpenChange={setHistoryOpen}
-    </div>
+      />
   );
 }
