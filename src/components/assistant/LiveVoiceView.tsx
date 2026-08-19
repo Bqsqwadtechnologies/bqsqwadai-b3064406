@@ -33,34 +33,34 @@ export function LiveVoiceView({
       {/* Top Section: Title & Status */}
       <div className="flex w-full items-center justify-between z-10">
         <div className="flex flex-col">
-          <h2 className="text-xl font-bold text-white tracking-tight">Live Voice</h2>
-          <div className="flex items-center gap-2 mt-1">
+          <h2 className="text-3xl font-black text-white tracking-tight leading-none uppercase">Live Voice</h2>
+          <div className="flex items-center gap-2.5 mt-2">
             <span className={cn(
-              "size-2 rounded-full",
-              active ? (state === "listening" || state === "speaking" ? "bg-emerald-400 animate-pulse" : "bg-emerald-400") : "bg-white/20"
+              "size-3 rounded-full",
+              active ? (state === "listening" || state === "speaking" ? "bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.5)]" : "bg-emerald-400") : "bg-white/20"
             )} />
-            <span className="text-xs font-medium text-white/50 uppercase tracking-widest">
+            <span className="text-sm font-black text-white uppercase tracking-[0.2em]">
               {active ? state : "Disconnected"}
             </span>
           </div>
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
             onClick={onOpenSettings}
-            className="rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
+            className="size-12 rounded-full bg-white/10 text-white hover:bg-white/20 transition-all active:scale-90"
           >
-            <Settings className="size-5" />
+            <Settings className="size-6" />
           </Button>
           <Button 
             variant="ghost" 
             size="icon" 
             onClick={onEnd}
-            className="rounded-full bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
+            className="size-12 rounded-full bg-red-500/20 text-red-500 hover:bg-red-500/30 hover:text-red-400 transition-all active:scale-90"
           >
-            <X className="size-5" />
+            <X className="size-6" />
           </Button>
         </div>
       </div>

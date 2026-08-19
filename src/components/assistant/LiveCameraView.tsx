@@ -76,29 +76,31 @@ export function LiveCameraView({
       )}
 
       {/* Top bar */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent p-4 pt-[env(safe-area-inset-top,1rem)]">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <h2 className="truncate text-base font-bold tracking-tight text-white sm:text-xl">AI Live Camera</h2>
-          <span className={cn("size-2 shrink-0 rounded-full", active ? "bg-emerald-400 animate-pulse" : "bg-white/25")} />
+      <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-4 bg-gradient-to-b from-black via-black/60 to-transparent p-6 pt-[calc(env(safe-area-inset-top,1.5rem)+0.5rem)]">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center gap-2.5">
+            <h2 className="truncate text-2xl font-black tracking-tight text-white uppercase">AI Live Camera</h2>
+            <span className={cn("size-3 shrink-0 rounded-full", active ? "bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.5)]" : "bg-white/25")} />
+          </div>
+          {active && <span className="text-xs font-black text-white/60 uppercase tracking-[0.2em] mt-1">Session Active</span>}
         </div>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           aria-label="Live Camera settings"
-          className="shrink-0 gap-2 rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20"
+          className="size-12 shrink-0 rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20 active:scale-90 transition-all"
           onClick={onOpenSettings}
         >
-          <Settings className="size-4" />
-          <span className="hidden sm:inline">Settings</span>
+          <Settings className="size-6" />
         </Button>
         <Button
           variant="ghost"
           size="icon"
           aria-label="End session"
           onClick={onEnd}
-          className="shrink-0 rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20"
+          className="size-12 shrink-0 rounded-full bg-red-500/20 text-red-500 backdrop-blur-md hover:bg-red-500/30 hover:text-red-400 active:scale-90 transition-all"
         >
-          <X className="size-5" />
+          <X className="size-6" />
         </Button>
       </div>
 
