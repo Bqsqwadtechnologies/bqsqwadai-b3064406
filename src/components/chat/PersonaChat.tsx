@@ -387,34 +387,7 @@ export function PersonaChat({
         id="persona-composer-container"
       >
          <div className="mx-auto w-full max-w-4xl">
-           {/* Horizontal Tool Bar */}
-           <div className="mb-2 flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-             {[
-               { id: 'general', label: 'General', icon: Sparkles },
-               { id: 'image', label: 'Image', icon: Wand2 },
-               { id: 'edit', label: 'Edit', icon: Pencil },
-               { id: 'caption', label: 'Caption', icon: MessageSquarePlus },
-               { id: 'pdf', label: 'PDF', icon: FileSearch },
-               { id: 'doc', label: 'Document', icon: FileText },
-               { id: 'resume', label: 'Resume', icon: Briefcase },
-             ].map((tool) => (
-               <button
-                 key={tool.id}
-                 onClick={() => {
-                   if (tool.id === 'general') {
-                     window.location.href = '/chat';
-                   } else {
-                     setInput(prev => `${prev ? prev + ' ' : ''}${tool.label} `);
-                     textareaRef.current?.focus();
-                   }
-                 }}
-                 className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-silver transition-colors hover:border-neon/40 hover:bg-neon/10 hover:text-white"
-               >
-                 <tool.icon className="size-3.5" />
-                 {tool.label}
-               </button>
-             ))}
-           </div>
+
 
            <PromptInput
              className="mx-auto w-full max-w-none rounded-[28px] border-neon/25"
