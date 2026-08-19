@@ -115,8 +115,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <Menu className="size-6" />
           </Button>
           <div className="flex items-center gap-3">
-            <LogoMark size="sm" className="h-8 w-8" />
-            <span className="font-display text-lg font-black tracking-tight text-white uppercase">
+            <LogoMark size="sm" />
+            <span className="font-display text-lg font-black tracking-tight text-white uppercase sm:text-xl">
               BQ <span className="text-gradient">Sqwad AI</span>
             </span>
           </div>
@@ -211,7 +211,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <Mic className="size-7" />
                   </Button>
 
-                  <div className="flex-1 relative flex items-center min-h-[56px]">
+                  <div className="flex-1 relative flex items-center min-h-[64px]">
                     {(dictation.state as string) === 'recording' ? (
                       <div className="flex w-full items-center px-2">
                         <VoiceVisualizer level={dictation.level} active={true} className="h-10" />
