@@ -87,7 +87,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName],
   );
 
-  const { messages, setMessages, sendMessage, status, stop: stopChat, append } = useChat({
+  const { messages, setMessages, sendMessage, status, stop: stopChat } = useChat({
     id: chatId,
     transport,
   });
