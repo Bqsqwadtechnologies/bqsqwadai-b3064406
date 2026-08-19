@@ -726,8 +726,10 @@ export function ChatWindow() {
                         >
                           <Mic className="size-6" />
                         </Button>
-                      ) : (
-                        <div className="absolute left-0 right-0 bottom-full mb-2 px-3">
+                      ) : null}
+                    </div>
+                    {dictation.state !== 'idle' && (
+                      <div className="absolute left-0 right-0 bottom-full mb-2 px-3">
                           <DictationBar 
                             state={dictation.state}
                             level={dictation.level}
