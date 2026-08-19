@@ -474,14 +474,24 @@ export function ChatWindow() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label="New chat"
+            className="h-11 w-11"
+            onClick={createNewChat}
+          >
+            <MessageSquarePlus className="size-6 text-silver" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="Chat history"
-            className="h-11 w-11 lg:hidden"
+            className="h-11 w-11"
             onClick={() => setHistoryOpen(true)}
           >
             <Menu className="size-6 text-silver" />
           </Button>
 
-          <div className="flex min-w-0 shrink-0 items-center">
+          <div className="flex min-w-0 shrink-0 items-center ml-2">
             <LogoLink showText={false} size="md" />
           </div>
 
@@ -499,6 +509,7 @@ export function ChatWindow() {
 
             <AppMenu 
               triggerIcon={<MoreVertical className="size-6" />}
+
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
 
               onSignOut={async () => {
