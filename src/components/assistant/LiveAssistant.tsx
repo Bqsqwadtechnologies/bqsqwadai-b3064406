@@ -514,7 +514,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-white/60">Intelligence</label>
                   <div className="p-3 bg-white/5 rounded-xl border border-white/5">
-                    <span className="text-white font-medium">ChatGPT Luna (v5.6)</span>
+                    <span className="text-white font-medium">Standard Reasoning</span>
                   </div>
                 </div>
                 
