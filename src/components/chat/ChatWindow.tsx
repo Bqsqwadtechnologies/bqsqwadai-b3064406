@@ -164,7 +164,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="sticky bottom-0 z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }} id="chat-composer-container">
+      <div className="z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))", position: "sticky", bottom: "0" }} id="chat-composer-container">
         <div className="mx-auto w-full max-w-5xl">
           <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className={cn("rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300", (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20")}>
             {(dictation.state as string) === 'recording' || (dictation.state as string) === 'recorded' ? (
