@@ -19,8 +19,8 @@ body {
   overscroll-behavior-y: auto;
   min-height: 100dvh;
   width: 100vw;
+  overflow-y: auto !important;
   overflow-x: hidden;
-  overflow-y: auto;
 }
 
 #root {
