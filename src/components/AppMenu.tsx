@@ -119,7 +119,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
             </>
           )}
 
-          <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">App Options</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-white/80">App Options</DropdownMenuLabel>
           
           {isAdmin && (
             <DropdownMenuItem asChild className="h-11 px-3 text-base text-neon focus:text-neon">
