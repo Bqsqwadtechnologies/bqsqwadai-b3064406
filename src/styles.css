@@ -16,10 +16,11 @@ body {
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
   background-color: #000000;
-  overscroll-behavior-y: none;
-  height: 100dvh;
+  overscroll-behavior-y: auto;
+  min-height: 100dvh;
   width: 100vw;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 #root {
