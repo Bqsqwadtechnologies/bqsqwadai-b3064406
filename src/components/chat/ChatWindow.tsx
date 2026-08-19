@@ -61,14 +61,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       const container = document.getElementById('chat-composer-container');
       if (!container) return;
       
-      const offset = window.innerHeight - viewport.height;
-      container.style.bottom = offset > 0 ? `${offset}px` : '0px';
-      container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
-      container.style.position = offset > 0 ? 'fixed' : 'sticky';
+      const height = viewport.height;
+      const offset = window.innerHeight - height;
+      
+      // Pin to bottom of visual viewport (directly above keyboard)
+      container.style.transform = `translateY(-${offset}px)`;
+      
+      // Adjust padding based on whether keyboard is open
+      if (offset > 0) {
+        container.style.paddingBottom = '8px';
+      } else {
+        container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
+      }
     };
 
     viewport.addEventListener('resize', handleViewportChange);
     viewport.addEventListener('scroll', handleViewportChange);
+    handleViewportChange();
 
     return () => {
       viewport.removeEventListener('resize', handleViewportChange);
@@ -178,25 +187,25 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))", position: "sticky", bottom: "0" }} id="chat-composer-container">
-          <div className="relative mx-auto w-full max-w-5xl">
-            {/* CROSS / FEATURES BUTTON at TOP-RIGHT */}
-            <div className="absolute -top-16 right-0">
+      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0" id="chat-composer-container">
+          <div className="relative mx-auto w-full max-w-6xl">
+            {/* CROSS / FEATURES BUTTON anchored to composer top */}
+            <div className="absolute -top-14 right-2 sm:right-4">
               <Button 
                 type="button" 
                 variant="ghost" 
                 size="icon" 
-                className="h-14 w-14 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
+                className="h-12 w-12 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
                 onClick={() => setFeaturesOpen(true)}
               >
-                <Plus className="size-8" strokeWidth={3} />
+                <Plus className="size-7" strokeWidth={3} />
               </Button>
             </div>
 
             <PromptInput 
               onSubmit={(_, e) => { e.preventDefault(); submit(input); }} 
               className={cn(
-                "rounded-[32px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10", 
+                "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full", 
                 (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
               )}
             >
@@ -249,7 +258,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                         }}
                         onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
                         placeholder="Message BQ Sqwad AI..."
-                        className="w-full bg-transparent px-4 py-5 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
+                        className="w-full bg-transparent px-2 py-4 text-[1.125rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed max-h-[200px] overflow-y-auto scrollbar-hide"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
