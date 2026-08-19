@@ -527,16 +527,6 @@ export function ChatWindow() {
         onSelectMode={handleModeChange}
       />
 
-      <ChatDrawer 
-        open={historyOpen} 
-        onOpenChange={setHistoryOpen} 
-        chats={chats} 
-        loading={historyLoading}
-        activeId={chatId}
-        onSelect={selectChat}
-        onDelete={deleteChat}
-        onNewChat={createNewChat}
-      />
 
 
       <main className="relative z-10 flex flex-1 overflow-hidden">
