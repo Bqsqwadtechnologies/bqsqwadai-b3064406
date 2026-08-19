@@ -83,7 +83,6 @@ export async function selectAssistant(input: {
       ...(input.deep === undefined ? {} : { deep: input.deep }),
       ...(input.hasFile === undefined ? {} : { hasFile: input.hasFile }),
       history: input.history,
-      requirements: input.requirements as any, // Cast to RoutingTier requirements if needed
     });
 
   // Strict requirement: vision queries must have vision capability.
