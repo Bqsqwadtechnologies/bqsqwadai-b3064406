@@ -49,7 +49,7 @@ export function transcript(messages: UIMessage[]): string {
  * On the chat surface it also carries the conversation controls (export,
  * share, clear, delete) so the chat area itself stays clean.
  */
-export function AppMenu({ conversation, onSignOut }: { conversation?: ConversationActions, onSignOut?: () => Promise<void> } = {}) {
+export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation?: ConversationActions, onSignOut?: () => Promise<void>, triggerIcon?: React.ReactNode } = {}) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -91,8 +91,8 @@ export function AppMenu({ conversation, onSignOut }: { conversation?: Conversati
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="More options">
-            <MoreVertical className="size-5" />
+          <Button variant="ghost" size="icon" aria-label="More options" className="h-11 w-11 text-silver hover:text-foreground">
+            {triggerIcon || <MoreVertical className="size-5" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
@@ -125,7 +125,7 @@ export function AppMenu({ conversation, onSignOut }: { conversation?: Conversati
             <Link to="/settings" className="flex items-center gap-2">Settings</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/studio" className="flex items-center gap-2">Workspace</Link>
+            <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/profile" className="flex items-center gap-2">Account</Link>

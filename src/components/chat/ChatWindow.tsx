@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { speakText } from "@/lib/speech";
 import { useThemeStore } from "@/lib/theme-store";
 
@@ -15,6 +15,7 @@ import {
   Languages,
   Menu,
   MessageSquarePlus,
+  Moon,
   Mic,
   MicOff,
   Paperclip,
@@ -23,7 +24,7 @@ import {
   RefreshCcw,
   Search,
   Sparkle,
-  Trash2,
+  Trash,
   Volume2,
   VolumeX,
   X,
@@ -32,6 +33,8 @@ import {
   VideoOff,
   Wifi,
   AlertTriangle,
+  LayoutGrid,
+  MoreVertical,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -471,14 +474,24 @@ export function ChatWindow() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label="New chat"
+            className="h-11 w-11"
+            onClick={createNewChat}
+          >
+            <MessageSquarePlus className="size-6 text-silver" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="Chat history"
-            className="h-11 w-11 lg:hidden"
+            className="h-11 w-11"
             onClick={() => setHistoryOpen(true)}
           >
             <Menu className="size-6 text-silver" />
           </Button>
 
-          <div className="flex min-w-0 shrink-0 items-center">
+          <div className="flex min-w-0 shrink-0 items-center ml-2">
             <LogoLink showText={false} size="md" />
           </div>
 
@@ -491,10 +504,11 @@ export function ChatWindow() {
               className="h-11 w-11 text-silver hover:text-foreground"
               onClick={() => setFeaturesOpen(true)}
             >
-              <X className="size-6" />
+              <LayoutGrid className="size-6" />
             </Button>
 
             <AppMenu 
+              triggerIcon={<MoreVertical className="size-6" />}
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
               onSignOut={async () => {
                 await signOut();
@@ -505,6 +519,7 @@ export function ChatWindow() {
         </div>
       </header>
 
+
       <FeatureMenu
         open={featuresOpen}
         onOpenChange={setFeaturesOpen}
@@ -512,8 +527,7 @@ export function ChatWindow() {
         onSelectMode={handleModeChange}
       />
 
-      <div className="lg:hidden z-30">
-      </div>
+
 
       <main className="relative z-10 flex flex-1 overflow-hidden">
         <aside className="hidden w-72 shrink-0 border-r border-border/40 bg-black/40 lg:block">
@@ -598,7 +612,9 @@ export function ChatWindow() {
                             toast.info("Opening in workspace...");
                             navigate({ to: "/studio" });
                           }}
+                          onCopy={() => copyMessage(m)}
                         />
+
                       )}
                     </Message>
                   );
