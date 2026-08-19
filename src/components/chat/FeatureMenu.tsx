@@ -11,6 +11,7 @@ import {
   MessageSquarePlus,
   Pencil,
   Video,
+  GraduationCap,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -34,24 +35,18 @@ export const AI_FEATURES: (FeatureItem & { category: string })[] = [
   // CHAT
   { key: "general", label: "General AI", description: "Central intelligent assistant", icon: Sparkles, mode: "general", category: "CHAT" },
   
-  // CREATE
-  { key: "image-gen", label: "Generate Image", description: "Create images from text", icon: Wand2, mode: "general", category: "CREATE" },
-  { key: "image-edit", label: "Image Editing", description: "Edit, enhance, remove background", icon: Pencil, mode: "general", category: "CREATE" },
-  { key: "caption", label: "AI Captions", description: "Write social media captions", icon: MessageSquarePlus, mode: "general", category: "CREATE" },
-
-  // DOCUMENTS
-  { key: "doc-ai", label: "Document AI", description: "Analyze and summarize files", icon: FileText, mode: "general", category: "DOCUMENTS" },
-  { key: "pdf-ai", label: "PDF AI", description: "Chat with and summarize PDFs", icon: FileSearch, mode: "general", category: "DOCUMENTS" },
-  { key: "resume", label: "Resume AI", description: "Create and improve professional CVs", icon: Briefcase, mode: "general", category: "DOCUMENTS" },
-
   // LIVE
   { key: "live-voice", label: "AI Live Voice", description: "Real-time multimodal speech", icon: Mic, mode: "live-voice", category: "LIVE" },
   { key: "live-camera", label: "AI Live Camera", description: "Real-time vision assistant", icon: Camera, mode: "live-camera", category: "LIVE" },
 
+  // SPECIALIZED
+  { key: "business", label: "AI Business", description: "Strategic enterprise intelligence", icon: Briefcase, to: "/business", category: "SPECIALIZED" },
+  { key: "math", label: "AI Math", description: "Step-by-step math solver", icon: GraduationCap, mode: "general", category: "SPECIALIZED" },
+  { key: "learning", label: "AI Learning", description: "Subject intelligence engine", icon: GraduationCap, to: "/learning", category: "SPECIALIZED" },
+  { key: "companions", label: "AI Companions", description: "Relatable persona assistants", icon: MessageSquarePlus, to: "/companions", category: "SPECIALIZED" },
+
   // STUDIO
-  { key: "video", label: "Video Generation", description: "Professional text-to-video", icon: Clapperboard, to: "/ai-video-generator", category: "STUDIO" },
-  { key: "video-edit", label: "Video Editing", description: "Visual effects and production", icon: Video, to: "/studio", category: "STUDIO" },
-  { key: "animation", label: "Animation", description: "Cartoon animation studio", icon: Film, to: "/animation", category: "STUDIO" },
+  { key: "studio", label: "Studio", description: "Professional video and FX", icon: Clapperboard, to: "/studio", category: "STUDIO" },
 ];
 
 export function FeatureMenu({

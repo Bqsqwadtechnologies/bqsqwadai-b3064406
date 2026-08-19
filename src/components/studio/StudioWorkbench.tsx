@@ -48,7 +48,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "video" | "image-edit" | "music" | "animation";
+type ToolId = "video" | "image-edit" | "animation";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
@@ -78,7 +78,6 @@ const TOOLS: Array<{ id: ToolId; label: string; icon: any; blurb: string }> = [
   { id: "video", label: "Video", icon: Film, blurb: "Professional AI videos in HD or 4K" },
   { id: "image-edit", label: "Visual FX", icon: Wand2, blurb: "Visual editing and production FX" },
   { id: "animation", label: "Animation", icon: Film, blurb: "Landly animation studio" },
-  { id: "music", label: "Music", icon: Music, blurb: "Original tracks and scores" },
 ];
 
 async function idToken(): Promise<string> {
@@ -231,7 +230,6 @@ export function StudioWorkbench() {
 
         {tool === "video" && <VideoStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
-        {tool === "music" && <MusicStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "animation" && (
            <div className="py-12 text-center">
              <Film className="mx-auto size-12 text-muted-foreground opacity-20 mb-4" />

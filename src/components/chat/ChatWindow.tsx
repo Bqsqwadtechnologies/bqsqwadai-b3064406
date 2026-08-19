@@ -29,12 +29,17 @@ import {
   VolumeX,
   X,
   Zap,
+  Plus,
   Video,
   VideoOff,
   Wifi,
   AlertTriangle,
   LayoutGrid,
   MoreVertical,
+  Wand2,
+  FileSearch,
+  FileText,
+  Briefcase,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -496,14 +501,6 @@ export function ChatWindow() {
           </div>
 
           <div className="ml-auto flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11"
-              onClick={() => setFeaturesOpen(true)}
-            >
-              <X className="size-6 text-silver" />
-            </Button>
             <AppMenu 
               triggerIcon={<MoreVertical className="size-6 text-silver" />} 
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
@@ -622,10 +619,38 @@ export function ChatWindow() {
           </Conversation>
 
           <div
-            className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-8 sm:px-4 md:px-6"
+            className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6"
             style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
           >
              <div className="mx-auto w-full max-w-4xl">
+               {/* Horizontal Tool Bar */}
+               <div className="mb-2 flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                 {[
+                   { id: 'general', label: 'General', icon: Sparkle },
+                   { id: 'image', label: 'Image', icon: Wand2 },
+                   { id: 'edit', label: 'Edit', icon: Pencil },
+                   { id: 'caption', label: 'Caption', icon: MessageSquarePlus },
+                   { id: 'pdf', label: 'PDF', icon: FileSearch },
+                   { id: 'doc', label: 'Document', icon: FileText },
+                   { id: 'resume', label: 'Resume', icon: Briefcase },
+                 ].map((tool) => (
+                   <button
+                     key={tool.id}
+                     onClick={() => {
+                       if (tool.id === 'general') setActiveMode('general');
+                       else {
+                         setInput(prev => `${prev ? prev + ' ' : ''}${tool.label} `);
+                         textareaRef.current?.focus();
+                       }
+                     }}
+                     className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-silver transition-colors hover:border-neon/40 hover:bg-neon/10 hover:text-white"
+                   >
+                     <tool.icon className="size-3.5" />
+                     {tool.label}
+                   </button>
+                 ))}
+               </div>
+
                <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md">
                  <AttachmentTray
                    attachments={attachments}
@@ -642,6 +667,14 @@ export function ChatWindow() {
                  />
                  <PromptInputFooter>
                     <PromptInputTools>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-10 w-10 text-silver hover:text-white" 
+                        onClick={() => setFeaturesOpen(true)}
+                      >
+                        <Plus className="size-6" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-6" /></Button>
                     </PromptInputTools>
                     <div className="flex items-center gap-2">
