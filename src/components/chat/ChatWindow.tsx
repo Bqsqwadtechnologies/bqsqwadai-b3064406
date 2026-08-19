@@ -493,11 +493,13 @@ export function ChatWindow() {
               className="h-11 w-11 text-silver hover:text-foreground"
               onClick={() => setFeaturesOpen(true)}
             >
-              <X className="size-6" />
+              <LayoutGrid className="size-6" />
             </Button>
 
             <AppMenu 
+              triggerIcon={<MoreVertical className="size-6" />}
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
+
               onSignOut={async () => {
                 await signOut();
                 await navigate({ to: "/login", replace: true });
