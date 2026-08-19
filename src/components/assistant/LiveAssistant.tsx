@@ -482,7 +482,18 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                     {VOICE_OPTIONS.map((v) => (
                       <button
                         key={v.id}
-                        onClick={() => handleVoiceChange(v.id)}
+                        onClick={() => {
+                          handleVoiceChange(v.id);
+                          // Sync to profile if authenticated
+                          const auth = getFirebaseAuth();
+                          if (auth.currentUser) {
+                            import("@/lib/account.functions").then(({ updateMyProfile, idToken }) => {
+                              idToken().then(token => {
+                                updateMyProfile({ data: { idToken: token, voiceId: v.id } });
+                              });
+                            });
+                          }
+                        }}
                         className={cn(
                           "flex items-center gap-2 p-2 rounded-xl border transition-all text-left",
                           voiceSettings.voiceId === v.id
