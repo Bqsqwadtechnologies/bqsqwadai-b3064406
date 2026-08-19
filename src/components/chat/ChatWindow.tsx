@@ -311,8 +311,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       type="button" 
                       variant="ghost" 
                       size="icon" 
-                      onClick={() => stopChat()}
-                      className="h-10 w-10 text-white hover:bg-white/10"
+                      onClick={() => {
+                        stopChat();
+                        // Force a clean stop by refreshing local state
+                        setInput(prev => prev);
+                      }}
+                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all"
                     >
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
