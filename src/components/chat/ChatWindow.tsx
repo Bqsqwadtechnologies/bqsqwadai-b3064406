@@ -18,6 +18,7 @@ import { Message, MessageContent, MessageToolbar } from "@/components/ai-element
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
+import { FeatureMenu } from "@/components/chat/FeatureMenu";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
