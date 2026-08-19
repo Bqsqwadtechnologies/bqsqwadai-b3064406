@@ -84,6 +84,7 @@ function SettingsContent() {
   const [voice, setVoice] = useState(true);
   const [autoListen, setAutoListen] = useState(true);
   const [notifications, setNotifications] = useState(true);
+  const [improveAi, setImproveAi] = useState(false);
   const [voiceId, setVoiceId] = useState(DEFAULT_VOICE_ID);
   const [voicePrefs, setVoicePrefs] = useState<VoiceSettings | null>(null);
   const [saving, setSaving] = useState(false);
@@ -91,6 +92,7 @@ function SettingsContent() {
   useEffect(() => {
     setFullName(profile?.fullName ?? "");
     setMemory(profile?.memoryEnabled === true);
+    setImproveAi(profile?.improveAiEnabled === true);
     // The account voice wins; new accounts inherit whatever this device used.
     setVoiceId(voiceById(profile?.voiceId)?.id ?? readLocalVoice());
     // One authoritative voice configuration: the account wins, this device is
@@ -131,6 +133,7 @@ function SettingsContent() {
   const save = async (patch: {
     fullName?: string;
     memoryEnabled?: boolean;
+    improveAiEnabled?: boolean;
     voiceId?: string;
     voiceLanguage?: string;
     voiceStyle?: ResponseStyle;
@@ -394,6 +397,24 @@ function SettingsContent() {
                   Clear Local Cache
                 </Button>
               </div>
+            </div>
+          </div>
+          
+          <div className="panel space-y-6 p-8">
+            <h2 className="text-3xl font-bold tracking-tight text-white">Privacy & Data</h2>
+            <div className="space-y-6">
+              <Row
+                label="Improve BQ Sqwad AI"
+                hint="Help improve future AI responses by allowing eligible, privacy-filtered conversation data to be used for AI improvement. Personally identifying information is redacted before processing."
+                checked={improveAi}
+                onChange={(v) => {
+                  setImproveAi(v);
+                  void save({ improveAiEnabled: v });
+                }}
+              />
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                When enabled, your eligible conversations enter an intermediate pipeline where names, emails, and sensitive data are redacted before anonymized data is used for model improvement. You can request deletion of contributed data by contacting support.
+              </p>
             </div>
           </div>
 

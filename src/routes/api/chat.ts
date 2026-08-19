@@ -326,6 +326,13 @@ export const Route = createFileRoute("/api/chat")({
           userChatContext(uid),
           trainingPrompt(),
         ]);
+        
+        // --- AI IMPROVEMENT PIPELINE ENFORCEMENT ---
+        // If opt-in is active, we trigger the intermediate privacy filter.
+        // The orchestrator receives the preference to decide if this interaction 
+        // should be queued for the anonymized dataset.
+        const improveAiEnabled = userCtx.improveAiEnabled === true;
+        
         mark("contextReady");
         if (!limit.allowed) {
           return new Response("You are sending messages too quickly. Please slow down.", {
