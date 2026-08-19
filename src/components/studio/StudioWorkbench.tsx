@@ -290,7 +290,7 @@ function ResultPreview({ item }: { item: Generation }) {
 
 export function StudioWorkbench() {
   const { refresh: refreshCredits, total: creditTotal, openUpgrade } = useCredits();
-  const [tool, setTool] = useState<ToolId>("image");
+  const [tool, setTool] = useState<ToolId>("video");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<Generation | null>(null);
