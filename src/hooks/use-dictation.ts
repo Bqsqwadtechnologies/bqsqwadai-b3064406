@@ -333,7 +333,7 @@ export function useDictation({
         } else if (spokeRef.current && (autoTranscribe || !manual)) {
           // Auto-stop on silence if autoTranscribe is enabled (even in manual mode)
           if (silenceStartRef.current === null) silenceStartRef.current = now;
-          else if (now - silenceStartRef.current >= silenceThresholdMs) {
+          else if (now - silenceStartRef.current >= 1200) {
             void finish(false);
             return;
           }

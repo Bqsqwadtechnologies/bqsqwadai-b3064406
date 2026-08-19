@@ -215,7 +215,7 @@ export const Route = createFileRoute("/api/chat")({
         const uiMessages = messages as UIMessage[];
         const reversedHistory = [...uiMessages].reverse();
         const routingProbe = reversedHistory.find((m) => m.role === "user");
-        const routingText = (routingProbe?.parts ?? [])
+        let routingText = (routingProbe?.parts ?? [])
           .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
           .join(" ")
           .trim();
