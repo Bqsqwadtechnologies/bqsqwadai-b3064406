@@ -15,6 +15,7 @@ import {
   Languages,
   Menu,
   MessageSquarePlus,
+  Moon,
   Mic,
   MicOff,
   Paperclip,
