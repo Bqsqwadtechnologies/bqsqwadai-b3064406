@@ -3,9 +3,9 @@ import logo from "@/assets/bq-logo.png";
 import { cn } from "@/lib/utils";
 
 const sizes = {
-  sm: "h-9 w-9 sm:h-10 sm:w-10",
-  md: "h-12 w-12 sm:h-14 sm:w-14",
-  lg: "h-16 w-16 sm:h-20 sm:w-20 md:h-24 md:w-24",
+  sm: "h-12 w-12 sm:h-14 sm:w-14",
+  md: "h-16 w-16 sm:h-20 sm:w-20",
+  lg: "h-24 w-24 sm:h-32 sm:w-32 md:h-36 md:w-36",
 };
 
 export function LogoMark({

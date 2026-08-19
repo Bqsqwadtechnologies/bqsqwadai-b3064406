@@ -16,7 +16,9 @@ import {
   Gauge,
   GraduationCap,
   LayoutDashboard,
+  Palette,
   Search,
+  Settings,
   ShieldCheck,
   Sparkles,
   Users,
@@ -88,6 +90,15 @@ const AdminIncidents = lazy(() =>
 const AdminSecurity = lazy(() =>
   import("@/components/admin/AdminSecurity").then((m) => ({ default: m.AdminSecurity })),
 );
+const AdminBranding = lazy(() =>
+  import("@/components/admin/AdminBranding").then((m) => ({ default: m.AdminBranding })),
+);
+const AdminAppConfig = lazy(() =>
+  import("@/components/admin/AdminAppConfig").then((m) => ({ default: m.AdminAppConfig })),
+);
+const AdminAssistant = lazy(() =>
+  import("@/components/admin/AdminAssistant").then((m) => ({ default: m.AdminAssistant })),
+);
 
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
@@ -126,7 +137,26 @@ const CATEGORIES: Category[] = [
     label: "Overview",
     icon: LayoutDashboard,
     keywords: ["users", "online", "stats", "analytics", "revenue", "announcement", "errors"],
-    render: () => <AdminOverview />,
+    render: () => (
+      <>
+        <AdminAssistant />
+        <AdminOverview />
+      </>
+    ),
+  },
+  {
+    id: "branding",
+    label: "Branding",
+    icon: Palette,
+    keywords: ["logo", "identity", "visuals", "colors", "favicon", "branding"],
+    render: () => <AdminBranding />,
+  },
+  {
+    id: "config",
+    label: "App Config",
+    icon: Settings,
+    keywords: ["name", "description", "features", "settings", "global"],
+    render: () => <AdminAppConfig />,
   },
   {
     id: "monetization",

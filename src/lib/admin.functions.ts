@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { verifyIdToken } from "@/lib/firebase-admin.server";
+import { requirePermission } from "@/lib/admin-access.server";
+
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -138,11 +140,30 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
     if (!user.isAdmin) throw new Error("Unauthorized");
     
     const patch: Record<string, any> = {};
-    if (data.action === "suspend") patch.suspended = true;
-    if (data.action === "reactivate") patch.suspended = false;
+    const identity = await requirePermission(data.idToken, "users.manage");
+
+    if (data.action === "suspend") {
+      patch.suspended = true;
+      patch.accountStatus = "suspended";
+    }
+    if (data.action === "reactivate") {
+      patch.suspended = false;
+      patch.accountStatus = "active";
+    }
     if (data.action === "makePremium") patch.subscriptionPlan = "premium";
     if (data.action === "makeFree") patch.subscriptionPlan = "free";
     
     await admin.adminSetDoc(`users/${data.uid}`, patch);
+
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: identity.uid,
+      actorEmail: identity.email,
+      action: `admin.user_${data.action}`,
+      target: `users/${data.uid}`,
+      metadata: { action: data.action, uid: data.uid },
+    });
+
     return { success: true };
+
   });

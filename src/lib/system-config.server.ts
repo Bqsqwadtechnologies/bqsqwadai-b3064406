@@ -51,7 +51,18 @@ export async function getAnimationRate(): Promise<number> {
   return (await getGenerationPricing()).animation.creditsPerSecond;
 }
 
+export type BrandingConfig = {
+  name: string;
+  shortDescription: string;
+  fullDescription: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+  updatedAt: string | null;
+};
+
 export type PublicConfiguration = {
+  /** Branding and identity settings. */
+  branding: BrandingConfig;
   /** Credit costs of every active generator. */
   generation: GenerationPricing;
   currency: string;
@@ -69,10 +80,41 @@ export type PublicConfiguration = {
   /** Per-operation feature credit costs that are enabled. */
   features: { id: string; label: string; credits: number; category: string }[];
   /** Feature availability the public app may honour (server still enforces). */
-  features_enabled: { animation: boolean; camera: boolean };
+  features_enabled: {
+    animation: boolean;
+    camera: boolean;
+    voice: boolean;
+    search: boolean;
+    vision: boolean;
+    document: boolean;
+  };
   dailyFreeChatRequests: number;
   updatedAt: string | null;
 };
+
+const DEFAULT_BRANDING: BrandingConfig = {
+  name: "BQ Sqwad AI",
+  shortDescription: "Your intelligent personal AI assistant.",
+  fullDescription: "BQ Sqwad AI helps you learn, create, communicate and organize your life.",
+  logoUrl: null,
+  faviconUrl: null,
+  updatedAt: null,
+};
+
+export async function getBranding(force = false): Promise<BrandingConfig> {
+  const { adminGetDoc } = await import("./firebase-admin.server");
+  const doc = await adminGetDoc("config/branding").catch(() => null);
+  if (!doc) return DEFAULT_BRANDING;
+  return {
+    name: String(doc.name || DEFAULT_BRANDING.name),
+    shortDescription: String(doc.shortDescription || DEFAULT_BRANDING.shortDescription),
+    fullDescription: String(doc.fullDescription || DEFAULT_BRANDING.fullDescription),
+    logoUrl: doc.logoUrl ? String(doc.logoUrl) : null,
+    faviconUrl: doc.faviconUrl ? String(doc.faviconUrl) : null,
+    updatedAt: doc.updatedAt ? String(doc.updatedAt) : null,
+  };
+}
+
 
 /**
  * Everything the public application is allowed to know. Deliberately excludes
@@ -80,12 +122,14 @@ export type PublicConfiguration = {
  * admin-only configuration.
  */
 export async function getPublicConfiguration(): Promise<PublicConfiguration> {
-  const [pricing, animation] = await Promise.all([
+  const [pricing, animation, branding] = await Promise.all([
     getPricing(),
     getAnimationConfig().catch(() => null),
+    getBranding(),
   ]);
   const generation = await getGenerationPricing();
   return {
+    branding,
     generation,
     currency: pricing.currency,
     subscriptions: (pricing.subscriptions ?? [])
@@ -106,6 +150,10 @@ export async function getPublicConfiguration(): Promise<PublicConfiguration> {
     features_enabled: {
       animation: animation ? animation.enabled : true,
       camera: pricing.camera?.enabled !== false,
+      voice: (pricing as any).features_enabled?.voice !== false,
+      search: (pricing as any).features_enabled?.search !== false,
+      vision: (pricing as any).features_enabled?.vision !== false,
+      document: (pricing as any).features_enabled?.document !== false,
     },
     dailyFreeChatRequests: pricing.dailyLimits?.dailyFreeChatRequests ?? 15,
     updatedAt: pricing.updatedAt ?? null,
@@ -114,12 +162,14 @@ export async function getPublicConfiguration(): Promise<PublicConfiguration> {
 
 /** Admin view: the public configuration plus the editable raw values. */
 export async function getAdminConfiguration() {
-  const [pricing, animation, generation] = await Promise.all([
+  const [pricing, animation, generation, branding] = await Promise.all([
     getPricing(true),
     getAnimationConfig().catch(() => null),
     getGenerationPricing(true),
+    getBranding(true),
   ]);
   return {
+    branding,
     generation,
     animationStudio: animation ?? { enabled: true, mode: "demo" as const },
     currency: pricing.currency,
@@ -129,6 +179,7 @@ export async function getAdminConfiguration() {
     defaults: DEFAULT_GENERATION_PRICING,
   };
 }
+
 
 export type GenerationPricingPatch = {
   video?: Partial<GenerationPricing["video"]>;
