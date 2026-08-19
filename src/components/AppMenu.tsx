@@ -164,6 +164,12 @@ export function AppMenu({ conversation, onSignOut }: { conversation?: Conversati
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/contact">Support</Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/terms">Terms &amp; Conditions</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/privacy-policy">Privacy Policy</Link>
+          </DropdownMenuItem>
           
           <DropdownMenuSeparator />
           
