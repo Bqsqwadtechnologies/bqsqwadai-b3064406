@@ -228,8 +228,8 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
 
   throw new Error(
     lastErrorKind === "rate-limit"
-      ? "This AI model is temporarily at capacity. Please try again in a few moments."
-      : "BQ Sqwad AI could not complete that request. Please try again shortly."
+      ? "Something went wrong while generating your response. Please try again."
+      : "Something went wrong while generating your response. Please try again."
   );
 }
 
