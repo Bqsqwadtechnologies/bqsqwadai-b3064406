@@ -3,21 +3,34 @@
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
-const CACHE_STATIC = "bq-sqwad-ai-static-v1.0.2";
-const CACHE_OFFLINE = "bq-sqwad-ai-offline-v1.0.2";
+const CACHE_VERSION = "1.0.3";
+const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
+const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
+
+// Assets to precache for offline support
+const PRECACHE_ASSETS = [
+  "/",
+  "/chat",
+  "/offline.html",
+  "/manifest.webmanifest",
+  "/favicon.png",
+  "/icon-192.png",
+  "/icon-512.png"
+];
 
 // Force immediate activation and control
 self.addEventListener("install", (event) => {
-  console.log('[ServiceWorker] Installing version 1.0.2');
+  console.log('[ServiceWorker] Installing version', CACHE_VERSION);
   event.waitUntil(
-    caches.open(CACHE_OFFLINE)
-      .then((cache) => {
-        return cache.add(OFFLINE_URL).catch(err => {
-          console.warn('[ServiceWorker] Failed to cache offline page during install:', err);
-        });
-      })
-      .then(() => self.skipWaiting())
+    Promise.all([
+      caches.open(CACHE_STATIC).then((cache) => cache.addAll(PRECACHE_ASSETS)),
+      caches.open(CACHE_OFFLINE).then((cache) => cache.add(OFFLINE_URL))
+    ])
+    .then(() => self.skipWaiting())
+    .catch(err => {
+      console.error('[ServiceWorker] Precache failed:', err);
+    })
   );
 });
 
@@ -46,6 +59,7 @@ if (workbox && workbox.navigationPreload && workbox.navigationPreload.isSupporte
 }
 
 self.addEventListener('fetch', (event) => {
+  // Navigation: Network-first, fallback to offline page
   if (event.request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
@@ -53,13 +67,16 @@ self.addEventListener('fetch', (event) => {
         if (preloadResp) return preloadResp;
         return await fetch(event.request);
       } catch (error) {
-        console.log('[ServiceWorker] Network request failed, serving offline page');
-        const cache = await caches.open(CACHE_OFFLINE);
-        const cachedResp = await cache.match(OFFLINE_URL);
+        console.log('[ServiceWorker] Navigation failed, serving offline content');
+        const cache = await caches.open(CACHE_STATIC);
+        const match = await cache.match('/');
+        if (match) return match;
+        
+        const offlineCache = await caches.open(CACHE_OFFLINE);
+        const cachedResp = await offlineCache.match(OFFLINE_URL);
         return cachedResp || new Response("Offline. Please check your connection.", {
           status: 503,
-          statusText: "Service Unavailable",
-          headers: new Headers({ "Content-Type": "text/plain" })
+          headers: { "Content-Type": "text/plain" }
         });
       }
     })());
@@ -72,7 +89,28 @@ self.addEventListener('fetch', (event) => {
   const isPaystack = url.hostname.includes('paystack');
   const isAiGateway = url.pathname.includes('chat') || url.pathname.includes('generate') || url.pathname.includes('studio');
   
+  // Skip caching for sensitive/real-time APIs
   if (isPrivateApi || isFirebase || isAiGateway || isPaystack) {
     return;
+  }
+
+  // Static Assets: Stale-While-Revalidate
+  if (
+    event.request.destination === 'style' ||
+    event.request.destination === 'script' ||
+    event.request.destination === 'image' ||
+    event.request.destination === 'font'
+  ) {
+    event.respondWith(
+      caches.open(CACHE_STATIC).then((cache) => {
+        return cache.match(event.request).then((response) => {
+          const fetchPromise = fetch(event.request).then((networkResponse) => {
+            cache.put(event.request, networkResponse.clone());
+            return networkResponse;
+          });
+          return response || fetchPromise;
+        });
+      })
+    );
   }
 });

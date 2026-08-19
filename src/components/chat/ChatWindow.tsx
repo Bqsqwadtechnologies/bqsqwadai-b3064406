@@ -213,6 +213,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Button>
             </div>
           )}
+          {/* Edge-to-edge spacer to ensure last message clears the navigation bar */}
+          <div className="h-[env(safe-area-inset-bottom,20px)] w-full" />
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
