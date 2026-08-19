@@ -31,12 +31,14 @@ export function LogoMark({
 export function LogoLink({
   showText = true,
   size = "sm",
+  className,
 }: {
   showText?: boolean;
   size?: keyof typeof sizes;
+  className?: string;
 }) {
   return (
-    <Link to="/" className="flex items-center gap-2.5">
+    <Link to="/" className={cn("flex items-center gap-2.5", className)}>
       <LogoMark size={size} />
       {showText && (
         <span className="font-display text-base font-bold tracking-tight sm:text-lg">

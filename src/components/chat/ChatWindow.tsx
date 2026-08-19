@@ -339,7 +339,7 @@ export function ChatWindow() {
       <header className="z-40 flex shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
           <div className="flex min-w-0 shrink-0 items-center ml-2">
-            <LogoLink showText={false} size="md" />
+            <LogoLink showText={false} size="sm" className="h-10 w-10 sm:h-12 sm:w-12" />
           </div>
 
           <div className="ml-auto flex items-center gap-1">
