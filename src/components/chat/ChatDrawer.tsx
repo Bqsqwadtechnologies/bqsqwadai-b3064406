@@ -69,15 +69,21 @@ export function ChatDrawer({
   const recent = filtered.filter(c => !c.pinned && !c.archived);
 
   return (
-    <div 
-      className="flex h-full flex-col bg-black text-white touch-pan-y"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      <div className="p-4 flex items-center justify-between">
-        <h2 className="text-4xl font-black tracking-tighter">Chats</h2>
-        {onClose && (
-          <Button variant="ghost" size="icon" onClick={onClose} className="lg:hidden">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="left" className="w-[85vw] sm:w-[350px] p-0 border-r border-white/5 bg-black">
+        <div 
+          className="flex h-full flex-col text-white touch-pan-y"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div className="p-4 flex items-center justify-between">
+            <SheetHeader className="text-left">
+              <SheetTitle className="text-4xl font-black tracking-tighter text-white">Chats</SheetTitle>
+            </SheetHeader>
+            <Button variant="ghost" size="icon" onClick={() => onOpenChange?.(false)} className="lg:hidden">
+              <X className="size-5" />
+            </Button>
+          </div>
             <X className="size-5" />
           </Button>
         )}
