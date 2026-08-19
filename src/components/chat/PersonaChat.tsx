@@ -450,10 +450,10 @@ export function PersonaChat({
               }}
             >
               <div className="flex w-full flex-col">
-                <div className="grid grid-cols-[auto_1fr_auto_auto] items-center w-full px-2 py-1 gap-1">
-                  {/* MIC on LEFT - Reserved space */}
+                <div className="grid grid-cols-[auto_1fr_auto_auto] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
+                  {/* LEFT CONTROLS - Fixed space */}
                   {voice && (
-                    <div className="flex h-12 w-12 items-center justify-center shrink-0">
+                    <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0">
                       <Button
                         type="button"
                         variant="ghost"
@@ -470,16 +470,16 @@ export function PersonaChat({
                     </div>
                   )}
 
-                  <div className="relative flex items-center min-h-[64px] w-full overflow-hidden">
+                  <div className="relative flex items-center w-full overflow-hidden self-stretch">
                     {(dictation.state as string) === 'recording' ? (
-                      <div className="flex w-full items-center px-2">
+                      <div className="flex w-full items-center px-2 min-h-[64px]">
                         <VoiceVisualizer level={dictation.level} active={true} className="h-10 flex-1" />
                         <div className="ml-2 text-xs font-bold text-destructive/80 tabular-nums w-12">
                           {Math.floor(dictation.seconds / 60)}:{(dictation.seconds % 60).toString().padStart(2, '0')}
                         </div>
                       </div>
                     ) : (dictation.state as string) === 'transcribing' ? (
-                      <div className="flex w-full items-center px-2 gap-2 text-silver/60 animate-pulse">
+                      <div className="flex w-full items-center px-2 gap-2 text-silver/60 animate-pulse min-h-[64px]">
                         <Loader2 className="size-4 animate-spin" />
                         <span className="text-sm font-medium">Processing speech...</span>
                       </div>
@@ -501,7 +501,7 @@ export function PersonaChat({
                   </div>
 
                   {/* READ ALOUD TOGGLE */}
-                  <div className="flex h-12 w-12 items-center justify-center shrink-0">
+                  <div className="flex items-center justify-center shrink-0 self-end pb-1">
                     <button
                       type="button"
                       onClick={() => setSpeakReplies(!speakReplies)}
@@ -516,7 +516,7 @@ export function PersonaChat({
                   </div>
 
                   {/* SEND on RIGHT - Reserved space */}
-                  <div className="flex h-12 w-12 items-center justify-center shrink-0">
+                  <div className="flex items-center justify-center shrink-0 self-end pb-1">
                     <PromptInputSubmit
                       status={status}
                       onClick={isBusy ? () => void stop() : undefined}
