@@ -136,7 +136,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             />
           )}
           {messages.map((m) => (
-            <Message key={m.id} from={m.role}>
+            <Message key={m.id} role={m.role}>
               <MessageContent 
                 attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
               >
@@ -145,9 +145,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 ).filter(Boolean).join('\n')}
               </MessageContent>
               <MessageToolbar 
-                messageId={m.id} 
-                chatId={chatId} 
-                content={m.parts?.filter(p => p.type === 'text').map(p => (p as any).text).join('')}
+                message={m}
               />
             </Message>
           ))}
