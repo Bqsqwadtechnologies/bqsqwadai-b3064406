@@ -84,10 +84,6 @@ export function ChatDrawer({
               <X className="size-5" />
             </Button>
           </div>
-            <X className="size-5" />
-          </Button>
-        )}
-      </div>
 
       <div className="px-4 pb-4">
         <Button 
