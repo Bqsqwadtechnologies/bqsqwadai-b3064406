@@ -499,16 +499,13 @@ export function ChatWindow() {
             <Button
               variant="ghost"
               size="icon"
-              aria-label="AI features"
-              aria-expanded={featuresOpen}
-              className="h-11 w-11 text-silver hover:text-foreground"
+              className="h-11 w-11"
               onClick={() => setFeaturesOpen(true)}
             >
-              <LayoutGrid className="size-6" />
+              <X className="size-6 text-silver" />
             </Button>
-
             <AppMenu 
-              triggerIcon={<MoreVertical className="size-6" />}
+              triggerIcon={<MoreVertical className="size-6 text-silver" />} 
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
               onSignOut={async () => {
                 await signOut();

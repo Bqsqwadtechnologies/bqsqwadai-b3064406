@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
-import { Mic, Volume2, VolumeX } from "lucide-react";
+import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera } from "lucide-react";
 import {
   Conversation,
   ConversationContent,
@@ -24,6 +24,8 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { AppMenu } from "@/components/AppMenu";
+import { FeatureMenu } from "@/components/chat/FeatureMenu";
+import { AI_MODES, type AiMode } from "@/lib/modes";
 import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
@@ -81,6 +83,8 @@ export function PersonaChat({
 }) {
   const { profile } = useAuth();
   const [input, setInput] = useState("");
+  const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [activeMode, setActiveMode] = useState<AiMode>("general");
   const [remember, setRemember] = useState(true);
   const [restored, setRestored] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
@@ -151,148 +155,99 @@ export function PersonaChat({
     (text: string) => {
       const value = text.trim();
       if (!value || isBusy) return;
-      // The companion shares the ONE orchestration layer: phone commands run on
-      // the device, and Learning / Studio / Advice requests go to the product
-      // that owns them (with their own access and the main credit wallet).
-      const plan =
-        persona === "companion"
-          ? orchestrate(value, "companion", {
-              recentText: messages
-                .slice(-4)
-                .flatMap((m) =>
-                  (m.parts ?? []).map((part) =>
-                    part.type === "text" ? (part as { text: string }).text : "",
-                  ),
-                )
-                .join(" "),
-            })
-          : ({ kind: "model" } as const);
-      if (plan.kind !== "model") {
-        setInput("");
-        let part: any;
-        
-        if (plan.kind === "device") {
-          part = { type: "data-deviceAction", data: { intents: plan.intents } };
-        } else if (plan.kind === "clarify") {
-          part = { type: "text", text: plan.question };
-        } else if (plan.kind === "task") {
-          void sendMessage({ text: `[Autonomous Objective]: ${plan.objective}` });
-          return;
-        } else if (plan.kind === "research") {
-          void sendMessage({ text: plan.question, deep: true } as any);
-          return;
-        } else {
-          part = { type: "data-requestRoute", data: { route: (plan as any).route } };
-        }
-
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `u_${Date.now().toString(36)}`,
-            role: "user",
-            parts: [{ type: "text", text: value }],
-          } as UIMessage,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: "assistant",
-            parts: [part] as unknown as UIMessage["parts"],
-          } as UIMessage,
-        ]);
-        textareaRef.current?.focus();
-        return;
-      }
       setInput("");
-      void sendMessage({ text: value });
-      textareaRef.current?.focus();
+
+      const orch = orchestrate(value, "companion");
+      const messageId = `u_${Date.now().toString(36)}`;
+      const turnKey = `turn_${persona}_${messageId}`;
+
+      void sendMessage({ text: value }, { body: { idempotencyKey: turnKey, requestId: orch.id } });
     },
-    [isBusy, messages, persona, sendMessage, setMessages],
+    [isBusy, persona, sendMessage],
   );
 
-  // Voice note input: record, transcribe on the existing secure endpoint, send.
   const dictation = useDictation({
-    onTranscribed: (text) => submit(text),
-    onError: (message) => toast.error(message),
+    manual: true,
+    onTranscribed: (text) => {
+      setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+      textareaRef.current?.focus();
+    },
   });
-
-  // Spoken replies: the voice starts on the first words and keeps speaking as
-  // the answer streams in — it never waits for the response to finish.
-  const lastAssistant = useMemo(() => {
-    const last = [...messages].reverse().find((m) => m.role === "assistant");
-    if (!last) return null;
-    const text = last.parts
-      .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
-      .join("\n")
-      .trim();
-    return text ? { id: last.id, text } : null;
-  }, [messages]);
-
-  useEffect(() => {
-    if (!voice || !speakReplies || !lastAssistant) return;
-    if (spokenRef.current !== lastAssistant.id) {
-      spokenRef.current = lastAssistant.id;
-      spokenTextRef.current = "";
-      speechStreamRef.current = createSpeechStream();
-    }
-    const stream = speechStreamRef.current;
-    if (!stream) return;
-    if (lastAssistant.text.length > spokenTextRef.current.length) {
-      stream.push(lastAssistant.text.slice(spokenTextRef.current.length));
-      spokenTextRef.current = lastAssistant.text;
-    }
-    if (status !== "streaming") {
-      stream.end();
-      speechStreamRef.current = null;
-    }
-  }, [voice, speakReplies, status, lastAssistant]);
-
-  useEffect(() => () => cancelSpeech(), []);
 
   const clearAll = useCallback(() => {
     setMessages([]);
-    if (typeof window !== "undefined") window.localStorage.removeItem(storageKey);
+    window.localStorage.removeItem(storageKey);
+    toast.success("Conversation cleared.");
   }, [setMessages, storageKey]);
 
   const toggleRemember = () => {
     const next = !remember;
     setRemember(next);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(`${storageKey}:remember`, next ? "on" : "off");
-      if (!next) window.localStorage.removeItem(storageKey);
-    }
+    window.localStorage.setItem(`${storageKey}:remember`, next ? "on" : "off");
+    if (!next) window.localStorage.removeItem(storageKey);
   };
 
+  // --- auto-speech -----------------------------------------------------------
+
+  const isSpeaking = status === "streaming";
+  useEffect(() => {
+    if (!speakReplies) {
+      if (speechStreamRef.current) {
+        cancelSpeech();
+        speechStreamRef.current = null;
+      }
+      return;
+    }
+
+    if (!isSpeaking) {
+      if (speechStreamRef.current) {
+        speechStreamRef.current.end();
+        speechStreamRef.current = null;
+      }
+      spokenRef.current = "";
+      spokenTextRef.current = "";
+      return;
+    }
+
+    const last = [...messages].reverse().find((m) => m.role === "assistant");
+    const fullText = last?.parts
+      .map((p) => (p.type === "text" ? (p as any).text : ""))
+      .join("")
+      .trim();
+
+    if (!fullText || fullText === spokenTextRef.current) return;
+    spokenTextRef.current = fullText;
+
+    if (!speechStreamRef.current) {
+      speechStreamRef.current = createSpeechStream({ voiceId: profile?.voiceId });
+    }
+
+    const newChunk = fullText.slice(spokenRef.current.length);
+    if (newChunk) {
+      speechStreamRef.current.push(newChunk);
+      spokenRef.current = fullText;
+    }
+  }, [messages, isSpeaking, speakReplies, profile?.voiceId]);
+
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <LogoMark size="sm" />
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-black">
+      <header className="z-10 flex shrink-0 items-center justify-between border-b border-border/60 bg-black/60 px-4 py-3 backdrop-blur-xl">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 -ml-2 text-silver"
+            onClick={() => setFeaturesOpen(true)}
+          >
+            <Sparkles className="size-5" />
+          </Button>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{title}</p>
-            <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+            <h2 className="truncate text-base font-bold leading-tight">{title}</h2>
+            <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex items-center gap-2">
           {headerExtra}
-          {voice && <SpeechControls />}
-          {voice && (
-            <button
-              type="button"
-              onClick={() => {
-                const next = !speakReplies;
-                setSpeakReplies(next);
-                if (!next) cancelSpeech();
-              }}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
-                speakReplies
-                  ? "border-neon/40 bg-neon/10 text-foreground"
-                  : "border-border/60 text-muted-foreground"
-              }`}
-              title="Read replies aloud"
-            >
-              {speakReplies ? <Volume2 className="size-3" /> : <VolumeX className="size-3" />}
-              Voice {speakReplies ? "on" : "off"}
-            </button>
-          )}
           <button
             type="button"
             onClick={toggleRemember}
@@ -413,8 +368,8 @@ export function PersonaChat({
             className="max-h-40 min-h-[44px] text-base"
           />
           <PromptInputFooter className="justify-end py-1">
-            {voice && (
-              <div className="mr-auto flex items-center gap-1">
+            <div className="mr-auto flex items-center gap-1">
+              {voice && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -429,15 +384,28 @@ export function PersonaChat({
                 >
                   <Mic className="size-4" />
                 </Button>
-                <DictationBar
-                  state={dictation.state}
-                  level={dictation.level}
-                  seconds={dictation.seconds}
-                  language={dictation.language}
-                  onLanguageChange={dictation.setLanguage}
-                  onStop={dictation.stop}
-                />
-              </div>
+              )}
+              {speakReplies && <SpeechControls />}
+              <button
+                type="button"
+                onClick={() => setSpeakReplies(!speakReplies)}
+                className={`flex size-9 items-center justify-center rounded-xl transition-colors ${
+                  speakReplies ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-white/5"
+                }`}
+                title={speakReplies ? "Stop reading replies out loud" : "Read replies out loud"}
+              >
+                {speakReplies ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+              </button>
+            </div>
+            {voice && (
+              <DictationBar
+                state={dictation.state}
+                level={dictation.level}
+                seconds={dictation.seconds}
+                language={dictation.language}
+                onLanguageChange={dictation.setLanguage}
+                onStop={dictation.stop}
+              />
             )}
             <PromptInputSubmit
               status={status}
@@ -447,6 +415,17 @@ export function PersonaChat({
           </PromptInputFooter>
         </PromptInput>
       </div>
+
+      <FeatureMenu
+        open={featuresOpen}
+        onOpenChange={setFeaturesOpen}
+        activeMode={activeMode}
+        onSelectMode={(mode) => {
+          setActiveMode(mode);
+          const config = AI_MODES.find(m => m.id === mode);
+          if (config?.to) window.location.href = config.to;
+        }}
+      />
     </div>
   );
 }

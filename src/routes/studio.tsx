@@ -14,9 +14,9 @@ const StudioWorkbench = lazy(() =>
 export const Route = createFileRoute("/studio")({
   head: () => ({
     meta: publicPageMeta({
-      title: "AI Studio — Images, Video, Music & Documents | BQ Sqwad AI",
+      title: "AI Studio — Professional Video & Visual Production | BQ Sqwad AI",
       description:
-        "Generate images, videos, music tracks, PDFs, resumes and Word documents with BQ Sqwad AI Studio.",
+        "Professional AI video generation, video editing, animation and visual production with BQ Sqwad AI Studio.",
       path: "/studio",
     }),
     links: [canonical("/studio")],
@@ -31,12 +31,11 @@ function StudioPage() {
         fallback={
           <PublicOverview
             eyebrow="AI Studio"
-            title="Create images, video, music and documents"
-            description="One creative studio for AI image generation, video, original music, PDFs, resumes and Word files."
+            title="Professional Video & Visual Production"
+            description="High-end AI video generation, video editing and animation studio."
             items={[
-              { h: "AI image generation", p: "Describe what you want and get a downloadable image, at standard, HD or 4K." },
               { h: "AI video generation", p: "Turn a prompt or a script into a professional video, powered by HeyGen." },
-              { h: "Music and documents", p: "Generate original music tracks, plus PDFs, resumes and Word documents you can download." },
+              { h: "Video & Visual Editing", p: "Professional video editing, animation and captioning for visual production." },
             ]}
             note="Studio generation runs on your credit balance. Create a free account to start, then add credits when you need them."
             primary={{ to: "/ai-video-generator", label: "About AI video generation" }}
@@ -46,8 +45,8 @@ function StudioPage() {
         <Section className="pb-0">
           <PageHeader
             eyebrow="AI Studio"
-            title="Create anything"
-            description="Images, professional videos, original music, PDFs, resumes and Word files — generated securely on our servers and saved to your history."
+            title="Professional Visual Studio"
+            description="High-end AI video generation, video editing, animation and captioning — generated securely on our servers and saved to your history."
           />
         </Section>
         <LazyPanel>

@@ -117,7 +117,9 @@ function Home() {
 
   // Signed-in users land straight in chat — no dashboard, no landing detour.
   useEffect(() => {
-    if (!loading && user) void navigate({ to: "/chat", replace: true });
+    if (!loading && user) {
+      void navigate({ to: "/chat", replace: true });
+    }
   }, [loading, user, navigate]);
 
   return (

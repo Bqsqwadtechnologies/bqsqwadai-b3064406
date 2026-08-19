@@ -744,6 +744,83 @@ export const Route = createFileRoute("/api/chat")({
               }
             },
           }),
+          editImage: tool({
+            description: "Edit an uploaded image (remove background, replace background, enhance, remove object). Must have an image attachment.",
+            inputSchema: z.object({
+              operation: z.enum([
+                "remove-background",
+                "replace-background-text",
+                "enhance",
+                "remove-object",
+              ]),
+              detail: z.string().describe("Instructions for the edit."),
+              quality: z.enum(["standard", "hd"]).default("standard"),
+            }),
+            execute: async ({ operation, detail, quality }: any) => {
+              try {
+                if (!attachments || attachments.length === 0) throw new Error("Please upload an image first.");
+                const image = attachments[0]!;
+                const { runImageEdit } = await import("@/lib/studio-actions.server");
+                const record = await runImageEdit({
+                  idToken: idToken as string,
+                  operation,
+                  detail,
+                  quality: quality as any,
+                  image: { name: image.name, mimeType: image.contentType, dataUrl: image.url },
+                });
+                return { url: record.url, operation, credits: record.credits };
+              } catch (error) {
+                return { error: error instanceof Error ? error.message : "Image edit failed." };
+              }
+            }
+          }),
+          analyzeDocument: tool({
+            description: "Analyze, summarize or extract information from an uploaded PDF or document.",
+            inputSchema: z.object({
+              instruction: z.string().describe("What to do with the document (summarize, analyze, etc.)."),
+              format: z.enum(["pdf", "docx", "txt", "md"]).default("pdf"),
+            }),
+            execute: async ({ instruction, format }: any) => {
+              try {
+                if (!attachments || attachments.length === 0) throw new Error("Please upload a document first.");
+                const file = attachments[0]!;
+                const { runDocumentGeneration } = await import("@/lib/studio-actions.server");
+                const record = await runDocumentGeneration({
+                  idToken: idToken as string,
+                  title: `Analysis of ${file.name}`,
+                  content: instruction,
+                  format: format as any,
+                  instructions: instruction,
+                  expand: true,
+                  attachments: [{ name: file.name, mimeType: file.contentType, dataUrl: file.url }]
+                });
+                return { url: record.url, summary: "Analysis complete.", credits: record.credits };
+              } catch (error) {
+                return { error: error instanceof Error ? error.message : "Document analysis failed." };
+              }
+            }
+          }),
+          createResume: tool({
+            description: "Create or improve a professional CV/Resume.",
+            inputSchema: z.object({
+              fullName: z.string(),
+              polish: z.boolean().default(true),
+            }),
+            execute: async ({ fullName, polish }: any) => {
+              try {
+                const { runResumeGeneration } = await import("@/lib/studio-actions.server");
+                const record = await runResumeGeneration({
+                  idToken: idToken as string,
+                  fullName,
+                  polish,
+                  attachments: attachments?.map(a => ({ name: a.name, mimeType: a.contentType, dataUrl: a.url }))
+                });
+                return { url: record.url, name: record.title, credits: record.credits };
+              } catch (error) {
+                return { error: error instanceof Error ? error.message : "Resume generation failed." };
+              }
+            }
+          }),
           rememberFact: tool({
             description:
               "Store one lasting detail about the user (name, family, work, preference, goal) so it is remembered in future conversations. Only call this when memory is enabled and the detail is clearly worth keeping.",
