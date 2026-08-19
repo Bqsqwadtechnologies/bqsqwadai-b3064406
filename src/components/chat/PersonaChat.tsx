@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
-import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera, PlusIcon, MoreVertical, Menu } from "lucide-react";
+import { Mic, Volume2, VolumeX, Sparkles, Wand2, Pencil, MessageSquarePlus, FileText, FileSearch, Briefcase, Clapperboard, Video, Film, Camera, PlusIcon, MoreVertical, Menu, Loader2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import {
@@ -112,12 +112,13 @@ export function PersonaChat({
       const offset = window.innerHeight - height;
       
       // Pin to bottom of visual viewport
-      container.style.transform = `translateY(-${offset}px)`;
-      
-      if (offset > 0) {
-        container.style.paddingBottom = '8px';
-      } else {
+      // If offset is near zero, reset to normal position
+      if (offset < 20) {
+        container.style.transform = 'translateY(0)';
         container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
+      } else {
+        container.style.transform = `translateY(-${offset}px)`;
+        container.style.paddingBottom = '8px';
       }
     };
 
@@ -227,6 +228,8 @@ export function PersonaChat({
 
   const dictation = useDictation({
     manual: true,
+    autoTranscribe: true,
+    silenceThresholdMs: 1500,
     onTranscribed: (text) => {
       setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
       textareaRef.current?.focus();
@@ -422,7 +425,7 @@ export function PersonaChat({
         className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5" 
         id="persona-composer-container"
       >
-         <div className="relative mx-auto w-full max-w-6xl">
+         <div className="relative mx-auto w-full max-w-4xl">
             {/* CROSS / FEATURES BUTTON anchored to composer top */}
             <div id="persona-features-btn" className="absolute -top-14 right-2 sm:right-4">
               <Button 
