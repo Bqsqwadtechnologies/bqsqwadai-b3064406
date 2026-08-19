@@ -122,12 +122,14 @@ export async function getBranding(force = false): Promise<BrandingConfig> {
  * admin-only configuration.
  */
 export async function getPublicConfiguration(): Promise<PublicConfiguration> {
-  const [pricing, animation] = await Promise.all([
+  const [pricing, animation, branding] = await Promise.all([
     getPricing(),
     getAnimationConfig().catch(() => null),
+    getBranding(),
   ]);
   const generation = await getGenerationPricing();
   return {
+    branding,
     generation,
     currency: pricing.currency,
     subscriptions: (pricing.subscriptions ?? [])
@@ -148,6 +150,10 @@ export async function getPublicConfiguration(): Promise<PublicConfiguration> {
     features_enabled: {
       animation: animation ? animation.enabled : true,
       camera: pricing.camera?.enabled !== false,
+      voice: pricing.features_enabled?.voice !== false,
+      search: pricing.features_enabled?.search !== false,
+      vision: pricing.features_enabled?.vision !== false,
+      document: pricing.features_enabled?.document !== false,
     },
     dailyFreeChatRequests: pricing.dailyLimits?.dailyFreeChatRequests ?? 15,
     updatedAt: pricing.updatedAt ?? null,
@@ -156,12 +162,14 @@ export async function getPublicConfiguration(): Promise<PublicConfiguration> {
 
 /** Admin view: the public configuration plus the editable raw values. */
 export async function getAdminConfiguration() {
-  const [pricing, animation, generation] = await Promise.all([
+  const [pricing, animation, generation, branding] = await Promise.all([
     getPricing(true),
     getAnimationConfig().catch(() => null),
     getGenerationPricing(true),
+    getBranding(true),
   ]);
   return {
+    branding,
     generation,
     animationStudio: animation ?? { enabled: true, mode: "demo" as const },
     currency: pricing.currency,
@@ -171,6 +179,7 @@ export async function getAdminConfiguration() {
     defaults: DEFAULT_GENERATION_PRICING,
   };
 }
+
 
 export type GenerationPricingPatch = {
   video?: Partial<GenerationPricing["video"]>;
