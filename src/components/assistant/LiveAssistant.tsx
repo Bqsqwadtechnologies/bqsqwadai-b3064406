@@ -487,9 +487,9 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                           // Sync to profile if authenticated
                           const auth = getFirebaseAuth();
                           if (auth.currentUser) {
-                            import("@/lib/account.functions").then(({ updateMyProfile, idToken }) => {
-                              idToken().then(token => {
-                                updateMyProfile({ data: { idToken: token, voiceId: v.id } });
+                            auth.currentUser.getIdToken().then(token => {
+                              import("@/lib/account.functions").then(({ updateMyProfile }) => {
+                                void updateMyProfile({ data: { idToken: token, voiceId: v.id } });
                               });
                             });
                           }
