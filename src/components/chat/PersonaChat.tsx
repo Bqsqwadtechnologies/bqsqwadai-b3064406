@@ -94,6 +94,33 @@ export function PersonaChat({
   const spokenTextRef = useRef<string>("");
   const speechStreamRef = useRef<ReturnType<typeof createSpeechStream> | null>(null);
 
+  useEffect(() => {
+    if (!window.visualViewport) return;
+
+    const handleViewportChange = () => {
+      const viewport = window.visualViewport;
+      if (!viewport) return;
+      
+      const container = document.getElementById('persona-composer-container');
+      if (!container) return;
+
+      const offset = window.innerHeight - viewport.height;
+      if (offset > 0) {
+        container.style.bottom = `${offset}px`;
+      } else {
+        container.style.bottom = '0px';
+      }
+    };
+
+    window.visualViewport.addEventListener('resize', handleViewportChange);
+    window.visualViewport.addEventListener('scroll', handleViewportChange);
+
+    return () => {
+      window.visualViewport?.removeEventListener('resize', handleViewportChange);
+      window.visualViewport?.removeEventListener('scroll', handleViewportChange);
+    };
+  }, []);
+
   const extrasKey = JSON.stringify(bodyExtras ?? {});
   const transport = useMemo(
     () =>
@@ -348,7 +375,17 @@ export function PersonaChat({
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+      <div 
+        className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6" 
+        style={{ 
+          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0
+        }}
+        id="persona-composer-container"
+      >
          <div className="mx-auto w-full max-w-4xl">
            {/* Horizontal Tool Bar */}
            <div className="mb-2 flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
