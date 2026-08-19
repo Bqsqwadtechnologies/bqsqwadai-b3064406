@@ -428,11 +428,12 @@ export function ChatWindow() {
                               messageId={m.id}
                               content={content}
                               onVoice={() => speakText(content)}
-                              onText={() => {
+                              onText={m.role === "assistant" ? () => {
                                 toast.info("Opening in workspace...");
                                 navigate({ to: "/studio" });
-                              }}
+                              } : undefined}
                               onCopy={() => copyMessage(m)}
+                              className={m.role === "user" ? "justify-end" : ""}
                             />
                           )}
                         </Message>
