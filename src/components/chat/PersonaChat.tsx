@@ -481,7 +481,7 @@ export function PersonaChat({
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={placeholder}
-                        className="w-full bg-transparent px-3 py-4 text-base font-medium text-white placeholder:text-silver/60 resize-none border-none focus:ring-0"
+                        className="w-full bg-transparent px-4 py-4 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
