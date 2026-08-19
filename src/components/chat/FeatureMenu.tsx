@@ -67,7 +67,7 @@ export function FeatureMenu({
         className="flex w-[88%] flex-col gap-0 border-l border-white/10 bg-black p-0 sm:max-w-sm"
       >
         <SheetHeader className="border-b border-white/10 px-5 py-4 text-left">
-          <SheetTitle className="text-xs font-bold uppercase tracking-[0.2em] text-white/70">
+          <SheetTitle className="text-xs font-black uppercase tracking-[0.25em] text-white/90">
             AI Features
           </SheetTitle>
         </SheetHeader>
@@ -79,7 +79,7 @@ export function FeatureMenu({
           <ul className="flex flex-col gap-1">
             {Array.from(new Set(AI_FEATURES.map((f) => f.category))).map((cat) => (
               <div key={cat} className="mb-4">
-                <h4 className="px-3 mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">
+                <h4 className="px-3 mb-2 text-[11px] font-black uppercase tracking-[0.25em] text-white/50">
                   {cat}
                 </h4>
                 <ul className="flex flex-col gap-1">
@@ -113,8 +113,8 @@ export function FeatureMenu({
                             <Icon className="size-5" />
                           </span>
                           <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold">{f.label}</span>
-                            <span className="block truncate text-xs text-muted-foreground">
+                            <span className="block truncate text-base font-bold">{f.label}</span>
+                            <span className="block truncate text-sm text-muted-foreground font-medium">
                               {f.description}
                             </span>
                           </span>

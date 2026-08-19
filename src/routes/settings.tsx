@@ -167,20 +167,20 @@ function SettingsContent() {
       <Section className="pt-10 pb-16">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight text-white">Profile</h2>
+            <h2 className="text-4xl font-black tracking-tight text-white mb-2">Profile</h2>
             <div className="space-y-6">
               <div className="space-y-3">
-                <Label htmlFor="sname" className="text-lg font-semibold text-muted-foreground tracking-wide">Display Name</Label>
+                <Label htmlFor="sname" className="text-xl font-bold text-white tracking-tight">Display Name</Label>
                 <Input id="sname" value={fullName} onChange={(e) => setFullName(e.target.value)} className="text-xl h-14 px-5" />
                 <p className="text-base text-muted-foreground">The name BQ Sqwad AI will use to address you.</p>
               </div>
               <div className="space-y-3">
-                <Label className="text-lg font-semibold text-muted-foreground tracking-wide">Email</Label>
+                <Label className="text-xl font-bold text-white tracking-tight">Email</Label>
                 <Input value={profile?.email ?? user?.email ?? ""} readOnly disabled className="text-xl h-14 px-5 bg-muted/20" />
                 <p className="text-base text-muted-foreground">Your registered account email address.</p>
               </div>
               <div className="space-y-3">
-                <Label className="text-lg font-semibold text-muted-foreground tracking-wide">User ID</Label>
+                <Label className="text-xl font-bold text-white tracking-tight">User ID</Label>
                 <div className="flex gap-2">
                   <Input value={profile?.userId ?? "—"} readOnly disabled className="text-xl h-14 px-5 bg-muted/20 flex-1" />
                   <Button
@@ -213,11 +213,11 @@ function SettingsContent() {
 
 
           <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight text-white">Voice, camera &amp; microphone</h2>
+            <h2 className="text-4xl font-black tracking-tight text-white mb-2">Voice, camera & microphone</h2>
             <div className="space-y-4">
               <Row
-                label="Spoken replies (text-to-speech)"
-                hint="The assistant reads answers out loud."
+                label={<span className="text-xl font-bold text-white">Spoken replies (text-to-speech)</span>}
+                hint={<span className="text-base text-muted-foreground font-medium">The assistant reads answers out loud.</span>}
                 checked={voice}
                 onChange={(v) => {
                   setVoice(v);
@@ -257,7 +257,7 @@ function SettingsContent() {
 
           <div className="panel space-y-8 p-8 lg:col-span-2">
             <div className="space-y-2">
-              <h2 className="text-3xl font-bold tracking-tight">AI Voice Settings</h2>
+              <h2 className="text-4xl font-black tracking-tight">AI Voice Settings</h2>
               <p className="text-lg text-muted-foreground leading-relaxed">
                 Pick the voice BQ Sqwad AI speaks with in Live Voice, Live Camera and the Audio
                 Translator. Every voice is included on every plan — free accounts too. Tap play to
@@ -269,7 +269,7 @@ function SettingsContent() {
             {voicePrefs && (
               <div className="grid gap-6 sm:grid-cols-3">
                 <div className="space-y-3">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Spoken language</Label>
+                  <Label className="text-sm font-black uppercase tracking-[0.2em] text-white/60">Spoken language</Label>
 
                   <select
                     value={voicePrefs.language}
@@ -285,7 +285,7 @@ function SettingsContent() {
                   </select>
                 </div>
                 <div className="space-y-3">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Reply style</Label>
+                  <Label className="text-sm font-black uppercase tracking-[0.2em] text-white/60">Reply style</Label>
 
                   <select
                     value={voicePrefs.style}
@@ -303,7 +303,7 @@ function SettingsContent() {
                   </select>
                 </div>
                 <div className="space-y-3">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Speaking speed</Label>
+                  <Label className="text-sm font-black uppercase tracking-[0.2em] text-white/60">Speaking speed</Label>
 
                   <select
                     value={voicePrefs.speed}
@@ -336,7 +336,7 @@ function SettingsContent() {
                   checked={voicePrefs.captions}
                   onChange={(event) => changeVoicePrefs({ captions: event.target.checked })}
                 />
-                <span className="text-lg font-semibold text-muted-foreground">Show live captions of what the assistant says</span>
+                <span className="text-lg font-bold text-white">Show live captions of what the assistant says</span>
               </label>
             )}
             {voicePrefs && (
@@ -535,18 +535,18 @@ function Row({
   checked,
   onChange,
 }: {
-  label: string;
-  hint: string;
+  label: string | React.ReactNode;
+  hint: string | React.ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
   return (
     <div className="flex items-start justify-between gap-6 py-2">
       <div className="space-y-1">
-        <p className="text-2xl font-bold leading-tight text-white">{label}</p>
-        <p className="text-lg text-muted-foreground leading-relaxed">{hint}</p>
+        <div className="text-2xl font-bold leading-tight text-white">{label}</div>
+        <div className="text-lg text-muted-foreground leading-relaxed">{hint}</div>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} className="scale-110" />
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={typeof label === 'string' ? label : undefined} className="scale-110" />
     </div>
   );
 

@@ -71,7 +71,7 @@ export function ChatDrawer({
       onTouchEnd={handleTouchEnd}
     >
       <div className="p-4 flex items-center justify-between">
-        <h2 className="text-3xl font-bold tracking-tight">Chats</h2>
+        <h2 className="text-4xl font-black tracking-tighter">Chats</h2>
         {onClose && (
           <Button variant="ghost" size="icon" onClick={onClose} className="lg:hidden">
             <X className="size-5" />
@@ -174,8 +174,8 @@ function ChatItem({
         )}
       >
         <div className="flex flex-col gap-0.5 pr-8">
-          <span className="text-lg font-bold truncate leading-tight">{chat.title || "Untitled Chat"}</span>
-          <span className="text-sm text-muted-foreground truncate opacity-80 leading-normal">
+          <span className="text-xl font-bold truncate leading-tight">{chat.title || "Untitled Chat"}</span>
+          <span className="text-base text-muted-foreground truncate opacity-90 leading-normal">
             {chat.preview || "No messages yet"}
           </span>
         </div>

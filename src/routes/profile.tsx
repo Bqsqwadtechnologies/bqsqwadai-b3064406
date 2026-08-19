@@ -225,9 +225,9 @@ function ProfileContent() {
 
           <div className="space-y-6">
             <div className="panel space-y-5 p-7">
-              <h2 className="text-sm font-semibold">Account details</h2>
+              <h2 className="text-xl font-black uppercase tracking-[0.15em] text-white/80">Account details</h2>
               <div className="space-y-2">
-                <Label htmlFor="pname">Display name</Label>
+                <Label htmlFor="pname" className="text-base font-bold text-white">Display name</Label>
                 <Input id="pname" value={fullName} onChange={(e) => setFullName(e.target.value)} />
               </div>
               <div className="space-y-2">
@@ -250,7 +250,7 @@ function ProfileContent() {
             </div>
 
             <div className="panel space-y-5 p-7">
-              <h2 className="text-sm font-semibold">Password</h2>
+              <h2 className="text-xl font-black uppercase tracking-[0.15em] text-white/80">Password</h2>
               <div className="space-y-2">
                 <Label htmlFor="pnew">New password</Label>
                 <Input
@@ -273,7 +273,7 @@ function ProfileContent() {
             </div>
 
             <div className="panel p-7">
-              <h2 className="text-sm font-semibold">Permissions</h2>
+              <h2 className="text-xl font-black uppercase tracking-[0.15em] text-white/80">Permissions</h2>
               <div className="mt-4 divide-y divide-border">
                 <div className="flex items-center justify-between gap-4 py-4">
                   <div>

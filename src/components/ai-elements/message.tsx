@@ -56,9 +56,9 @@ export const MessageContent = ({
 }: MessageContentProps) => (
   <div
     className={cn(
-      "is-user:dark flex w-fit min-w-0 max-w-[85%] flex-col gap-1.5 overflow-hidden break-words [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap text-base leading-normal",
-      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-white shadow-md group-[.is-user]:brightness-125",
-      "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none group-[.is-assistant]:brightness-110",
+      "is-user:dark flex w-fit min-w-0 max-w-[85%] flex-col gap-2 overflow-hidden break-words [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap text-[1.0625rem] leading-relaxed",
+      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--user-bubble,var(--secondary))] group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:text-white shadow-md group-[.is-user]:brightness-110",
+      "group-[.is-assistant]:bg-transparent group-[.is-assistant]:text-white/95 group-[.is-assistant]:px-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-none",
       className,
     )}
     {...props}

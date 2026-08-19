@@ -296,8 +296,8 @@ export function PersonaChat({
           <div className="flex min-w-0 shrink-0 items-center ml-2">
             <LogoMark size="sm" className="mr-2" />
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-bold leading-tight">{title}</h2>
-              <p className="truncate text-[10px] text-muted-foreground">{subtitle}</p>
+              <h2 className="truncate text-base font-black leading-tight">{title}</h2>
+              <p className="truncate text-[11px] text-muted-foreground font-bold uppercase tracking-wider">{subtitle}</p>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-1">
@@ -354,7 +354,7 @@ export function PersonaChat({
                   <MessageContent>
                     {message.parts.map((part, i) =>
                       part.type === "text" ? (
-                        <MessageResponse key={i}>{(part as { text: string }).text}</MessageResponse>
+                        <MessageResponse key={i} className="text-[1.0625rem] leading-relaxed text-white/95">{(part as { text: string }).text}</MessageResponse>
                       ) : part.type === "data-deviceAction" ? (
                         (() => {
                           const data = (
