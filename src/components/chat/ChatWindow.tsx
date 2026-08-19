@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { speakText } from "@/lib/speech";
 import { useThemeStore } from "@/lib/theme-store";
 import { useChat } from "@ai-sdk/react";
@@ -131,6 +132,7 @@ export function ChatWindow() {
       if (!container) return;
       const offset = window.innerHeight - viewport.height;
       container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+      container.style.position = offset > 0 ? 'fixed' : 'sticky';
     };
     window.visualViewport.addEventListener('resize', handleViewportChange);
     window.visualViewport.addEventListener('scroll', handleViewportChange);
@@ -324,7 +326,7 @@ export function ChatWindow() {
   const currentModeConfig = AI_MODES.find(m => m.id === activeMode);
 
   return (
-    <div className={cn("relative flex h-screen w-full flex-col overflow-hidden bg-black", theme.wallpaper ? "bg-transparent" : "bg-black")}>
+    <div className={cn("relative flex h-dvh w-full flex-col overflow-hidden bg-black", theme.wallpaper ? "bg-transparent" : "bg-black")}>
       {theme.wallpaper && (
         <div className="absolute inset-0 pointer-events-none z-0" style={{ 
           backgroundImage: `url(${theme.wallpaper})`,
@@ -336,9 +338,10 @@ export function ChatWindow() {
       )}
       
       <header className="z-40 flex shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <AnnouncementBanner />
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
           <div className="flex min-w-0 shrink-0 items-center ml-2">
-            <LogoLink showText={false} size="md" />
+            <LogoLink showText={false} size="sm" className="h-10 w-10 sm:h-12 sm:w-12" />
           </div>
 
           <div className="ml-auto flex items-center gap-1">
@@ -438,7 +441,7 @@ export function ChatWindow() {
                 <ConversationScrollButton />
               </Conversation>
 
-              <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6 transition-[padding] duration-200 fixed bottom-0 left-0 right-0" id="chat-composer-container">
+              <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6 transition-[padding] duration-200" id="chat-composer-container">
                 <div className="mx-auto w-full max-w-4xl">
                   <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className={cn("rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md transition-all duration-300", (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20")}>
                     {(dictation.state as string) === 'recording' ? (

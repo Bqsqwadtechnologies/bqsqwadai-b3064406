@@ -17,6 +17,14 @@ body {
   padding-right: var(--safe-right);
   background-color: #000000;
   overscroll-behavior-y: none;
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+#root {
+  height: 100%;
+  width: 100%;
 }
 
 @custom-variant dark (&:is(.dark *));

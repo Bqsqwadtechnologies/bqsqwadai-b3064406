@@ -112,16 +112,12 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { user, loading } = useAuth();
   const navigate = useNavigate();
 
-  // Always land in chat. Authenticated users land in their active workspace;
-  // guests land in the public chat view.
+  // Instant redirect to chat. No delays, no logos, no intro screens.
   useEffect(() => {
-    if (!loading) {
-      void navigate({ to: "/chat", replace: true });
-    }
-  }, [loading, navigate]);
+    void navigate({ to: "/chat", replace: true });
+  }, [navigate]);
 
   return null;
 }
