@@ -224,6 +224,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <ChatDrawer 
         open={historyOpen}
         onOpenChange={setHistoryOpen}
+        chats={[]}
+        activeId={chatId}
+        onSelect={(id) => navigate({ to: `/chat`, search: { id } })}
+        onNew={() => navigate({ to: "/chat" })}
+        onDelete={() => {}}
+        onClose={() => setHistoryOpen(false)}
       />
     </div>
   );
