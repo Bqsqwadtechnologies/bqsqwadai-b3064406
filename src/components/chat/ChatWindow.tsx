@@ -100,7 +100,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       void navigate({ to: "/login" });
       return;
     }
-    void sendMessage({ text }, { experimental_attachments: readyParts() });
+    void sendMessage({ text }, { attachments: readyParts() } as any);
     setInput("");
   }, [user, sendMessage, readyParts, navigate]);
 
