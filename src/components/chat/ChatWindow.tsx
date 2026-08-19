@@ -130,17 +130,14 @@ export function ChatWindow() {
       if (!viewport) return;
       const container = document.getElementById('chat-composer-container');
       if (!container) return;
+      
       const offset = window.innerHeight - viewport.height;
-      // Use env(safe-area-inset-bottom) as a base, then add the viewport offset
+      // When keyboard is open, offset > 0
+      // We want to sit immediately above the keyboard
       container.style.bottom = offset > 0 ? `${offset}px` : '0px';
-      container.style.paddingBottom = offset > 0 ? '12px' : 'calc(12px + env(safe-area-inset-bottom))';
+      // Remove large gap: Use minimal padding when keyboard is open
+      container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
       container.style.position = offset > 0 ? 'fixed' : 'sticky';
-    };
-    window.visualViewport.addEventListener('resize', handleViewportChange);
-    window.visualViewport.addEventListener('scroll', handleViewportChange);
-    return () => {
-      window.visualViewport?.removeEventListener('resize', handleViewportChange);
-      window.visualViewport?.removeEventListener('scroll', handleViewportChange);
     };
   }, []);
 
