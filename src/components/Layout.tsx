@@ -37,7 +37,7 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
     );
   }
   return (
-    <div className="flex min-h-screen flex-col relative">
+    <div className="flex min-h-screen flex-col relative overflow-y-auto">
       {wallpaperLayer}
       <Navbar />
       <AnnouncementBanner />

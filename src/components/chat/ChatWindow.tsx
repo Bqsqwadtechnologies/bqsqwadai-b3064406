@@ -155,7 +155,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 BQ <span className="text-gradient">Sqwad AI</span>
               </h1>
               <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base">
-                Your intelligent professional AI is ready to assist.
+                How can I help you today?
               </p>
             </div>
           )}
