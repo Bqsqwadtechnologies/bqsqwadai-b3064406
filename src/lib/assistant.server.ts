@@ -86,9 +86,10 @@ export async function selectAssistant(input: {
       requirements: input.requirements as any, // Cast to RoutingTier requirements if needed
     });
 
-  // Strict requirement: image-related queries must have vision capability.
+  // Strict requirement: vision queries must have vision capability.
   const reqs: ProviderCapability[] = input.requirements ?? [];
-  if ((input.hasFile || /\b(image|picture|photo)\b/i.test(text)) && !reqs.includes("vision")) {
+  const visionSignals = /\b(image|picture|photo|video|camera|see|look|what is this|describe|vision)\b/i;
+  if ((input.hasFile || visionSignals.test(text)) && !reqs.includes("vision")) {
     reqs.push("vision");
   }
 
