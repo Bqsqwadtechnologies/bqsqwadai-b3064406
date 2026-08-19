@@ -9,6 +9,7 @@
  *  - dailyUsage/{uid}_{date}   free daily allowance counters
  *  - cameraSessions/{id}       live camera sessions and credits spent
  */
+import { z } from "zod";
 import {
   adminDeleteDoc,
   adminGetDoc,
