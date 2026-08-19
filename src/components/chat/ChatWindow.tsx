@@ -196,8 +196,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <PromptInput 
               onSubmit={(_, e) => { e.preventDefault(); submit(input); }} 
               className={cn(
-                "rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300", 
-                (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+                "rounded-[32px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10", 
+                (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
               )}
             >
               <div className="flex w-full flex-col">

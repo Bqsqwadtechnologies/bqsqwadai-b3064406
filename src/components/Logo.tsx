@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 const sizes = {
   sm: "h-9 w-9",
   md: "h-16 w-16 sm:h-20 sm:w-20",
-   lg: "h-24 w-24 sm:h-32 sm:w-32 md:h-36 md:w-36",
+  lg: "h-24 w-24 sm:h-32 sm:w-32 md:h-36 md:w-36",
   xl: "h-28 w-28 sm:h-40 sm:w-40",
 };
 
@@ -23,7 +23,7 @@ export function LogoMark({
       width={384}
       height={384}
       decoding="async"
-      fetchPriority={size === "lg" ? "high" : "low"}
+      fetchPriority={size === "lg" || size === "xl" ? "high" : "low"}
       className={cn("glow-logo object-contain", sizes[size], className)}
     />
   );
