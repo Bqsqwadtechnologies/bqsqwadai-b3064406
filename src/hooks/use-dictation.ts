@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type DictationState = "idle" | "recording" | "recorded" | "transcribing" | "error";
 
 const TARGET_SAMPLE_RATE = 16000;
-const SILENCE_MS = 1800; // auto-stop after this much continuous silence following speech
+const SILENCE_MS = 1200; // auto-stop after this much continuous silence following speech
 const MAX_DURATION_MS = 120_000; // hard cap
 const SPEECH_RMS_THRESHOLD = 0.015; // above this = considered speech
 const MIN_WAV_BYTES = 2048;
