@@ -29,7 +29,10 @@ function Dashboard() {
   return (
     <Layout>
       <RequireAuth>
-        <DashboardContent />
+        <div className="flex h-dvh items-center justify-center">
+          <Loader2 className="size-8 animate-spin text-neon/40" />
+        </div>
+
       </RequireAuth>
     </Layout>
   );

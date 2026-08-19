@@ -45,7 +45,7 @@ function SignUp() {
   const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
-    if (user) void navigate({ to: "/dashboard", replace: true });
+    if (user) void navigate({ to: "/chat", replace: true });
   }, [user, navigate]);
 
   useEffect(() => {
@@ -107,7 +107,8 @@ function SignUp() {
       
       trackEvent("sign_up", { method: "email" });
       toast.success("Welcome to BQ Sqwad AI!");
-      await navigate({ to: "/dashboard" });
+      await navigate({ to: "/chat" });
+
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));
     } finally {
@@ -121,7 +122,7 @@ function SignUp() {
     try {
       await signInWithPopup(getFirebaseAuth(), googleProvider());
       trackEvent("sign_up", { method: "google" });
-      await navigate({ to: "/dashboard" });
+      await navigate({ to: "/chat" });
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));
     } finally {
