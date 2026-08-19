@@ -100,6 +100,10 @@ const AdminAssistant = lazy(() =>
   import("@/components/admin/AdminAssistant").then((m) => ({ default: m.AdminAssistant })),
 );
 
+const AdminAiImprovement = lazy(() =>
+  import("@/components/admin/AdminAiImprovement").then((m) => ({ default: m.AdminAiImprovement })),
+);
+
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
     // Note: Use RequireAuth for route protection in the component.
@@ -205,8 +209,13 @@ const CATEGORIES: Category[] = [
     id: "ai",
     label: "AI services",
     icon: Bot,
-    keywords: ["models", "providers", "openai", "gateway", "luna", "terra", "sol", "fallback"],
-    render: () => <AdminAiProviders />,
+    keywords: ["models", "providers", "openai", "gateway", "luna", "terra", "sol", "fallback", "improvement", "privacy"],
+    render: () => (
+      <>
+        <AdminAiProviders />
+        <AdminAiImprovement />
+      </>
+    ),
   },
   {
     id: "content",

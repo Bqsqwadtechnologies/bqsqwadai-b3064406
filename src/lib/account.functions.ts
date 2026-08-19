@@ -14,6 +14,7 @@ const profileInput = z.object({
   memoryEnabled: z.boolean().optional(),
   /** Selected AI voice id from the shared voice catalogue. */
   voiceId: z.string().trim().max(40).optional(),
+  improveAiEnabled: z.boolean().optional(),
   /** Voice engine preferences, shared by Live Voice, Live Camera and Settings. */
   voiceLanguage: z.string().trim().max(20).optional(),
   voiceStyle: z.enum(["concise", "balanced", "detailed", "friendly", "professional"]).optional(),
@@ -91,6 +92,7 @@ export const syncUserProfile = createServerFn({ method: "POST" })
         role: user.isAdmin ? "admin" : "user",
         credits: 0,
         memoryEnabled: false,
+        improveAiEnabled: false,
         voiceId: DEFAULT_VOICE_ID,
       };
       await admin.adminSetDoc(path, profile, false);
@@ -144,6 +146,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.country !== undefined) patch.country = data.country;
     if (data.photoURL !== undefined) patch.profilePhoto = data.photoURL;
     if (data.memoryEnabled !== undefined) patch.memoryEnabled = data.memoryEnabled;
+    if (data.improveAiEnabled !== undefined) patch.improveAiEnabled = data.improveAiEnabled;
     // Only accept a voice that exists in the catalogue.
     if (data.voiceId !== undefined && voiceById(data.voiceId)) patch.voiceId = data.voiceId;
     if (data.voiceLanguage !== undefined) patch.voiceLanguage = data.voiceLanguage;

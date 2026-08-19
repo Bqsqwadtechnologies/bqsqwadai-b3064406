@@ -326,6 +326,13 @@ export const Route = createFileRoute("/api/chat")({
           userChatContext(uid),
           trainingPrompt(),
         ]);
+        
+        // --- AI IMPROVEMENT PIPELINE ENFORCEMENT ---
+        // If opt-in is active, we trigger the intermediate privacy filter.
+        // The orchestrator receives the preference to decide if this interaction 
+        // should be queued for the anonymized dataset.
+        const improveAiEnabled = userCtx.improveAiEnabled === true;
+        
         mark("contextReady");
         if (!limit.allowed) {
           return new Response("You are sending messages too quickly. Please slow down.", {
@@ -1114,7 +1121,25 @@ export const Route = createFileRoute("/api/chat")({
                   requestId,
                   status: "completed",
                 });
-              }
+                }
+                
+                // --- AI IMPROVEMENT PIPELINE ENFORCEMENT ---
+                if (improveAiEnabled) {
+                  try {
+                    const { processForAiImprovement } = await import("@/lib/privacy-filter.server");
+                    // Extract the text content from the last assistant message
+                    const lastAiTurn = [...(finalMessages ?? [])].reverse().find(m => m.role === 'assistant');
+                    const aiText = lastAiTurn?.content ?? "";
+                    
+                    if (aiText) {
+                      // Process in background to avoid delaying response.
+                      // Redaction and anonymization happen inside the filter.
+                      void processForAiImprovement(uid, lastUserText, aiText);
+                    }
+                  } catch (e) {
+                    console.error("[privacy-pipeline] failed to process interaction", e);
+                  }
+                }
             } catch (error) {
               console.error("Failed to log usage or settle reservation", error);
             }

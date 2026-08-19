@@ -31,6 +31,7 @@ export type UserProfile = {
   role?: string;
   credits?: number;
   memoryEnabled?: boolean;
+  improveAiEnabled?: boolean;
   /** Selected AI voice id (see src/lib/voices.ts). */
   voiceId?: string;
   isAdmin?: boolean;

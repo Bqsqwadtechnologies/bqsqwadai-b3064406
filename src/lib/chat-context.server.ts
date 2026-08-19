@@ -10,21 +10,24 @@
 import { adminGetDoc } from "@/lib/firebase-admin.server";
 import { memoryPrompt } from "@/lib/memory.server";
 
-export type UserChatContext = { memoryEnabled: boolean; memory: string };
+export type UserChatContext = { memoryEnabled: boolean; improveAiEnabled: boolean; memory: string };
 
 const cache = new Map<string, UserChatContext & { at: number }>();
 const TTL = 30_000;
 
 export async function userChatContext(uid: string): Promise<UserChatContext> {
   const hit = cache.get(uid);
-  if (hit && Date.now() - hit.at < TTL) return { memoryEnabled: hit.memoryEnabled, memory: hit.memory };
+  if (hit && Date.now() - hit.at < TTL) return { memoryEnabled: hit.memoryEnabled, improveAiEnabled: hit.improveAiEnabled, memory: hit.memory };
 
   let memoryEnabled = false;
+  let improveAiEnabled = false;
   try {
     const profile = await adminGetDoc(`users/${uid}`);
     memoryEnabled = profile?.memoryEnabled === true;
+    improveAiEnabled = profile?.improveAiEnabled === true;
   } catch {
     memoryEnabled = false;
+    improveAiEnabled = false;
   }
   let memory = "";
   if (memoryEnabled) {
@@ -35,8 +38,8 @@ export async function userChatContext(uid: string): Promise<UserChatContext> {
     }
   }
   if (cache.size > 2_000) cache.clear();
-  cache.set(uid, { memoryEnabled, memory, at: Date.now() });
-  return { memoryEnabled, memory };
+  cache.set(uid, { memoryEnabled, improveAiEnabled, memory, at: Date.now() });
+  return { memoryEnabled, improveAiEnabled, memory };
 }
 
 /** Drop the cached slice for one user (after a memory write or settings change). */
