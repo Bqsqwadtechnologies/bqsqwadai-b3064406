@@ -509,9 +509,7 @@ export function ChatWindow() {
 
             <AppMenu 
               triggerIcon={<MoreVertical className="size-6" />}
-
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
-
               onSignOut={async () => {
                 await signOut();
                 await navigate({ to: "/login", replace: true });
@@ -520,6 +518,7 @@ export function ChatWindow() {
           </div>
         </div>
       </header>
+
 
       <FeatureMenu
         open={featuresOpen}
