@@ -67,13 +67,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       const offset = window.innerHeight - height;
       
       // Pin to bottom of visual viewport (directly above keyboard)
-      // If offset is near zero, reset to normal position
-      if (offset < 20) {
-        container.style.transform = 'translateY(0)';
-        container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
-      } else {
+      // On mobile, offset > 0 means keyboard is likely open
+      if (offset > 40) {
         container.style.transform = `translateY(-${offset}px)`;
-        container.style.paddingBottom = '8px';
+        container.style.paddingBottom = '4px';
+      } else {
+        container.style.transform = 'translateY(0)';
+        container.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
       }
     };
 

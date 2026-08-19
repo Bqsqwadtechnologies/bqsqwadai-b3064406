@@ -243,8 +243,9 @@ export const Route = createFileRoute("/api/chat")({
 
         // Cost protection: a single turn cannot push an unbounded context.
         if (routingText.length > MAX_ASSISTANT_INPUT_CHARS) {
-          // Instead of returning 413, we truncate or handle gracefully to avoid "Processing..." hang
-          console.warn("[chat] input exceeds MAX_ASSISTANT_INPUT_CHARS, truncating for model safety");
+          // Handle long inputs gracefully: truncate to model limits instead of hard error
+          routingText = routingText.slice(0, MAX_ASSISTANT_INPUT_CHARS);
+          console.warn("[chat] input truncated for model safety");
         }
         // Central assistant router: NORMAL -> cheapest model, COMPLEX -> stronger
         // model, EXTREME -> maximum model. Server-side only, never exposed.
