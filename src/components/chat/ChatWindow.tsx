@@ -65,7 +65,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { AppMenu, transcript } from "@/components/AppMenu";
 import { LogoMark, LogoLink } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
-import { ModeSwitcher } from "@/components/chat/ModeSwitcher";
+import { FeatureMenu } from "@/components/chat/FeatureMenu";
 import { AttachmentTray } from "@/components/chat/AttachmentTray";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { AI_MODES, type AiMode } from "@/lib/modes";
@@ -184,6 +184,7 @@ export function ChatWindow() {
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
+  const [featuresOpen, setFeaturesOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const {
     attachments,
@@ -432,6 +433,12 @@ export function ChatWindow() {
   }, [setMessages]);
 
   const handleModeChange = (mode: AiMode) => {
+    // Live Voice and Live Camera stay inside this shell: switching them must
+    // not reload the app, drop the session or reset the conversation.
+    if (mode === "general" || mode === "live-voice" || mode === "live-camera") {
+      setActiveMode(mode);
+      return;
+    }
     const config = AI_MODES.find(m => m.id === mode);
     if (config?.to) {
       void navigate({ to: config.to });
@@ -456,30 +463,37 @@ export function ChatWindow() {
         }} />
       )}
       
-      <header className="z-40 flex h-16 shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl">
-        <div className="flex h-full items-center gap-0 px-4">
-          <div className="flex shrink-0 items-center">
+      <header
+        className="z-40 flex shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      >
+        <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Chat history"
+            className="h-11 w-11 lg:hidden"
+            onClick={() => setHistoryOpen(true)}
+          >
+            <Menu className="size-6 text-silver" />
+          </Button>
+
+          <div className="flex min-w-0 shrink-0 items-center">
             <LogoLink showText={false} size="md" />
           </div>
 
-          <ModeSwitcher 
-            activeMode={activeMode} 
-            onModeChange={handleModeChange}
-            className="flex-1 overflow-hidden" 
-          />
-
-
-          
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1">
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 lg:hidden"
-              onClick={() => setHistoryOpen(true)}
+              aria-label="AI features"
+              aria-expanded={featuresOpen}
+              className="h-11 w-11 text-silver hover:text-foreground"
+              onClick={() => setFeaturesOpen(true)}
             >
-              <Menu className="size-6 text-muted-foreground" />
+              <X className="size-6" />
             </Button>
-            
+
             <AppMenu 
               conversation={messages.length > 0 ? { messages, title: chatId, modelLabel: "Luna 5.6", onClear: () => setMessages([]), onDelete: () => deleteChat(chatId) } : undefined} 
               onSignOut={async () => {
@@ -490,6 +504,13 @@ export function ChatWindow() {
           </div>
         </div>
       </header>
+
+      <FeatureMenu
+        open={featuresOpen}
+        onOpenChange={setFeaturesOpen}
+        activeMode={activeMode}
+        onSelectMode={handleModeChange}
+      />
 
       <div className="lg:hidden z-30">
       </div>
@@ -587,7 +608,10 @@ export function ChatWindow() {
             <ConversationScrollButton />
           </Conversation>
 
-          <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent pb-8 pt-12 px-4 md:px-6">
+          <div
+            className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-8 sm:px-4 md:px-6"
+            style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+          >
              <div className="mx-auto w-full max-w-4xl">
                <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className="rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md">
                  <AttachmentTray

@@ -1,4 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@/lib/auth-context";
 import { Cake, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -110,6 +112,14 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+
+  // Signed-in users land straight in chat — no dashboard, no landing detour.
+  useEffect(() => {
+    if (!loading && user) void navigate({ to: "/chat", replace: true });
+  }, [loading, user, navigate]);
+
   return (
     <Layout>
       <section className="relative overflow-hidden">
