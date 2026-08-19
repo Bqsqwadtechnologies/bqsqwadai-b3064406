@@ -129,6 +129,9 @@ export function DictationBar({
       </div>
       
       <div className="relative flex flex-1 items-center justify-center overflow-hidden">
+        {/* We keep the visualizer here for DictationBar's own layout consistency, 
+            but in the new composer layout we use VoiceVisualizer directly 
+            to ensure the Mic button stays on the left. */}
         <VoiceVisualizer level={level} active={state === "recording"} className="h-10" />
       </div>
 
