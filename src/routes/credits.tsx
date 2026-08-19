@@ -20,6 +20,7 @@ import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { PublicGate } from "@/components/PublicGate";
 import { PublicOverview } from "@/components/PublicOverview";
+import { cn } from "@/lib/utils";
 import { canonical, publicPageMeta } from "@/lib/seo";
 import { formatMoney } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
@@ -272,7 +273,7 @@ function CreditStore() {
           label="BQ Credits"
           value={formatCredits(balance.total)}
           accent
-          className="text-white"
+          
         />
         <StatCard
           icon={BadgeCheck}
@@ -609,14 +610,16 @@ function StatCard({
   label,
   value,
   accent,
+  className,
 }: {
   icon: typeof Coins;
   label: string;
   value: string;
   accent?: boolean;
+  className?: string;
 }) {
   return (
-    <div className={`panel flex items-center gap-3 p-4 ${accent ? "glow-logo" : ""}`}>
+    <div className={cn("panel flex items-center gap-3 p-4", accent && "glow-logo", className)}>
       <Icon className="size-5 text-neon" />
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
