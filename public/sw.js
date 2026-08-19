@@ -1,9 +1,9 @@
 // BQ Sqwad AI Production Service Worker
-// Version: 1.0.2 (Production Hardening)
+// Version: 1.0.4 (Production Hardening)
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
-const CACHE_VERSION = "1.0.3";
+const CACHE_VERSION = "1.0.4";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
