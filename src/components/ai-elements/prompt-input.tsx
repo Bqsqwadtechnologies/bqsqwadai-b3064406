@@ -918,6 +918,12 @@ export const PromptInputTextarea = ({
           return;
         }
         e.preventDefault();
+        
+        // Custom logic for auto-submit
+        const form = e.currentTarget.closest("form");
+        if (form) {
+          form.requestSubmit();
+        }
 
         // Check if the submit button is disabled before submitting
         const { form } = e.currentTarget;

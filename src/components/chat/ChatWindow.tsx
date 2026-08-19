@@ -45,7 +45,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const dictation = useDictation({
     manual: true,
     autoTranscribe: true,
-    silenceThresholdMs: 1500,
+    silenceThresholdMs: 1200,
     onTranscribed: (text) => {
       setInput((prev) => (prev ? `${prev} ${text}` : text));
       textareaRef.current?.focus();
