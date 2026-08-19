@@ -82,7 +82,7 @@ export function RequireAuth({
           This area is restricted to the BQ Sqwad administrator account.
         </p>
         <Button asChild variant="silver" className="mt-6">
-          <Link to="/dashboard">Back to dashboard</Link>
+          <Link to="/chat">Back to chat</Link>
         </Button>
       </div>
     );

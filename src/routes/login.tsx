@@ -36,7 +36,7 @@ function Login() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) void navigate({ to: isAdmin ? "/admin" : "/chat", replace: true });
+    if (user) void navigate({ to: "/chat", replace: true });
   }, [user, isAdmin, navigate]);
 
   const handleLogin = async (event: React.FormEvent) => {
