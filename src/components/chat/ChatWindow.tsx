@@ -1,24 +1,36 @@
-import { useEffect, useState, useRef, useMemo } from "react";
-import { useChat, DefaultChatTransport } from "@ai-sdk/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { AttachmentTray } from "@/components/chat/AttachmentTray";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { Plus, Paperclip, Mic } from "lucide-react";
+import { Plus, Paperclip, Mic, Menu, MessageSquarePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from "@/lib/auth-context";
 import { useNavigate } from "@tanstack/react-router";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { useDictation } from "@/hooks/use-dictation";
+import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
+import { Message, MessageContent, MessageToolbar } from "@/components/ai-elements/message";
+import { AppMenu } from "@/components/AppMenu";
+import { LogoMark } from "@/components/Logo";
+import { ChatDrawer } from "@/components/chat/ChatDrawer";
 
-// This is a partial mock of ChatWindow to illustrate the structure
+async function idToken(): Promise<string> {
+  const current = getFirebaseAuth().currentUser;
+  if (!current) throw new Error("You are signed out.");
+  return current.getIdToken();
+}
+
 export function ChatWindow({ chatId }: { chatId: string }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
+  
   const {
     attachments,
     remove: removeAttachment,
@@ -26,17 +38,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     readyParts,
   } = useComposerAttachments();
 
-  const dictation = {
-    state: 'idle',
-    level: 0,
-    seconds: 0,
-    language: 'en',
-    setLanguage: () => {},
-    start: () => {},
-    stop: () => {},
-    transcribe: () => {},
-    discard: () => {},
-  };
+  const dictation = useDictation({
+    manual: true,
+    onTranscribed: (text) => setInput((prev) => (prev ? `${prev} ${text}` : text)),
+  });
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!window.visualViewport) return;
@@ -61,39 +69,127 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     };
   }, []);
 
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: async () => ({
+          chatId,
+          userName: profile?.fullName ?? "",
+          idToken: await idToken().catch(() => ""),
+        }),
+      }),
+    [chatId, profile?.fullName],
+  );
+
+  const { messages, append, isLoading, stop: stopChat } = useChat({
+    id: chatId,
+    transport,
+  });
+
+  const submit = (val: string) => {
+    if (!val.trim() && readyParts().length === 0) return;
+    if (!user) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    void append({ content: val, experimental_attachments: readyParts() });
+    setInput("");
+  };
+
   return (
-    <div className="flex flex-col h-dvh bg-black">
-      <div className="flex-1 overflow-y-auto">
-        {/* Messages */}
-      </div>
+    <div className="flex h-dvh flex-col bg-black text-white">
+      <header className="flex h-14 items-center justify-between border-b border-white/5 bg-black/50 px-4 backdrop-blur-md">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)}>
+            <Menu className="size-5" />
+          </Button>
+          <LogoMark className="h-6" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })}>
+            <MessageSquarePlus className="size-5" />
+          </Button>
+          <AppMenu />
+        </div>
+      </header>
+
+      <Conversation className="flex-1">
+        <ConversationContent messages={messages} isLoading={isLoading}>
+          {messages.length === 0 && (
+            <ConversationEmptyState
+              title="Welcome to BQ Sqwad AI"
+              description="How can I help you today?"
+            />
+          )}
+          {messages.map((m, i) => (
+            <Message key={m.id} role={m.role}>
+              <MessageContent content={m.content} role={m.role} />
+              <MessageToolbar message={m} />
+            </Message>
+          ))}
+        </ConversationContent>
+      </Conversation>
 
       <div className="sticky bottom-0 z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }} id="chat-composer-container">
         <div className="mx-auto w-full max-w-5xl">
-          <PromptInput onSubmit={() => {}} className={cn("rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300")}>
-            <div className="flex w-full flex-col">
-              <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
-              <div className="flex items-end gap-3 p-3">
-                <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => setFeaturesOpen(true)}>
-                  <Plus className="size-7" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
-                  <Paperclip className="size-7" />
-                </Button>
-                <PromptInputTextarea
-                  ref={textareaRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Message BQ Sqwad AI..."
-                  className="min-h-[56px] max-h-[240px] flex-1 resize-none bg-transparent py-4 text-base font-medium text-white placeholder:text-silver/60 ring-0 focus-visible:ring-0"
+          <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className={cn("rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300", (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20")}>
+            {(dictation.state as string) === 'recording' || (dictation.state as string) === 'recorded' ? (
+              <div className="flex w-full items-center p-3">
+                <DictationBar 
+                  state={dictation.state}
+                  level={dictation.level}
+                  seconds={dictation.seconds}
+                  language={dictation.language}
+                  onLanguageChange={dictation.setLanguage}
+                  onStop={dictation.stop}
+                  onTranscribe={dictation.transcribe}
+                  onDiscard={dictation.discard}
                 />
-                <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => dictation.start()}>
-                  <Mic className="size-7" />
-                </Button>
               </div>
-            </div>
+            ) : (
+              <div className="flex w-full flex-col">
+                <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
+                <div className="flex items-end gap-3 p-3">
+                  <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => setFeaturesOpen(true)}>
+                    <Plus className="size-7" />
+                  </Button>
+                  <input type="file" ref={fileInputRef} className="hidden" multiple />
+                  <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
+                    <Paperclip className="size-7" />
+                  </Button>
+                  <PromptInputTextarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      if (!user && e.target.value.length > 0) void navigate({ to: "/login" });
+                    }}
+                    onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
+                    placeholder="Message BQ Sqwad AI..."
+                    className="min-h-[56px] max-h-[240px] flex-1 resize-none bg-transparent py-4 text-base font-medium text-white placeholder:text-silver/60 ring-0 focus-visible:ring-0"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        submit(input);
+                      }
+                    }}
+                  />
+                  {input.trim() || readyParts().length > 0 ? (
+                    <PromptInputSubmit className="h-12 w-12 shrink-0 rounded-full bg-neon text-black hover:bg-neon/90" />
+                  ) : (
+                    <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => dictation.start()}>
+                      <Mic className="size-7" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
           </PromptInput>
         </div>
       </div>
+
+      <ChatDrawer open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>
   );
 }
