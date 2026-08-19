@@ -582,7 +582,7 @@ export function ChatWindow() {
             </div>
           ) : (
             <>
-          <Conversation className="flex-1 touch-pan-y pointer-events-auto overflow-x-hidden">
+          <Conversation className="flex-1 touch-pan-y pointer-events-auto overflow-x-hidden pb-[180px]">
             <ConversationContent className="mx-auto w-full max-w-3xl gap-6 overflow-x-hidden px-3 py-4 sm:px-4 md:px-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState title="How can I help you today?" description="Ask me anything, or try one of the suggestions below.">
