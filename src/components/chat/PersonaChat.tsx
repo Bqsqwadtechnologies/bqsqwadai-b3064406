@@ -106,11 +106,11 @@ export function PersonaChat({
       if (!container) return;
 
       const offset = window.innerHeight - viewport.height;
-      if (container) {
-        container.style.bottom = offset > 0 ? `${offset}px` : '0px';
-        container.style.paddingBottom = offset > 0 ? '12px' : 'calc(12px + env(safe-area-inset-bottom))';
-        container.style.position = offset > 0 ? 'fixed' : 'sticky';
-      }
+      // Use env(safe-area-inset-bottom) as a base, then add the viewport offset
+      container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+      // Remove large gap: Use minimal padding when keyboard is open
+      container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
+      container.style.position = offset > 0 ? 'fixed' : 'sticky';
     };
 
     window.visualViewport.addEventListener('resize', handleViewportChange);

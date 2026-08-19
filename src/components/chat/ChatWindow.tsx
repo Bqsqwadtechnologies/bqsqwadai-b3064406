@@ -441,11 +441,11 @@ export function ChatWindow() {
                 <ConversationScrollButton className="bg-black/80 border border-white/20 text-white" />
               </Conversation>
 
-              <div className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/95 to-transparent px-3 pt-4 sm:px-4 md:px-6 transition-[padding] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }} id="chat-composer-container">
-                <div className="mx-auto w-full max-w-4xl">
-                  <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className={cn("rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md transition-all duration-300", (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20")}>
+              <div className="sticky bottom-0 z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }} id="chat-composer-container">
+                <div className="mx-auto w-full max-w-5xl">
+                  <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className={cn("rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300", (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20")}>
                     {(dictation.state as string) === 'recording' ? (
-                    <div className="flex w-full items-center p-2">
+                    <div className="flex w-full items-center p-3">
                       <DictationBar 
                         state={dictation.state}
                         level={dictation.level}
@@ -460,12 +460,12 @@ export function ChatWindow() {
                     ) : (
                       <div className="flex w-full flex-col">
                         <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
-                        <div className="flex items-end gap-2 p-2">
-                          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-silver hover:text-white" onClick={() => setFeaturesOpen(true)}>
-                            <Plus className="size-5" />
+                        <div className="flex items-end gap-3 p-3">
+                          <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => setFeaturesOpen(true)}>
+                            <Plus className="size-7" />
                           </Button>
-                          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
-                            <Paperclip className="size-5" />
+                          <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
+                            <Paperclip className="size-7" />
                           </Button>
                           <PromptInputTextarea
                             ref={textareaRef}
@@ -476,7 +476,7 @@ export function ChatWindow() {
                             }}
                             onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
                             placeholder="Message BQ Sqwad AI..."
-                            className="min-h-[44px] max-h-[200px] flex-1 resize-none bg-transparent py-2.5 text-sm ring-0 focus-visible:ring-0"
+                            className="min-h-[56px] max-h-[240px] flex-1 resize-none bg-transparent py-4 text-base font-medium text-white placeholder:text-silver/60 ring-0 focus-visible:ring-0"
                             onKeyDown={(e) => {
                               if (e.key === "Enter" && !e.shiftKey) {
                                 e.preventDefault();
@@ -485,10 +485,10 @@ export function ChatWindow() {
                             }}
                           />
                           {input.trim() || readyParts().length > 0 ? (
-                            <PromptInputSubmit className="h-10 w-10 shrink-0 rounded-full bg-neon text-black hover:bg-neon/90" />
+                            <PromptInputSubmit className="h-12 w-12 shrink-0 rounded-full bg-neon text-black hover:bg-neon/90" />
                           ) : (
-                            <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-silver hover:text-white" onClick={() => dictation.start()}>
-                              <Mic className="size-5" />
+                            <Button type="button" variant="ghost" size="icon" className="h-12 w-12 shrink-0 text-silver hover:text-white" onClick={() => dictation.start()}>
+                              <Mic className="size-7" />
                             </Button>
                           )}
                         </div>
