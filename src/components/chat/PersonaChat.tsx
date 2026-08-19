@@ -450,9 +450,10 @@ export function PersonaChat({
               }}
             >
               <div className="flex w-full flex-col">
-                <div className="grid grid-cols-[auto_1fr_auto_auto] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
+                <div className="grid grid-cols-[48px_1fr_48px] items-center w-full px-2 py-2 gap-1 min-h-[64px]">
                   {/* LEFT CONTROLS - Fixed space */}
-                  {voice && (
+                  <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
+                    {voice && (
                     <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
                       <Button
                         type="button"
