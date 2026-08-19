@@ -73,7 +73,11 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (inFlight.current) return inFlight.current;
-    setLoading(true);
+    
+    // Set loading false immediately if it was the initial load
+    // so the UI doesn't hang.
+    setLoading(false);
+    
     const run = (async () => {
       try {
         const idToken = await current.getIdToken();
@@ -86,7 +90,6 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       } catch {
         /* non-fatal — the store page still shows the real balance */
       } finally {
-        setLoading(false);
         inFlight.current = null;
       }
     })();

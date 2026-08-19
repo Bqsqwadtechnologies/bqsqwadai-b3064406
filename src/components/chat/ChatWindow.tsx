@@ -288,9 +288,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       value={input}
                       onChange={(e) => {
                         setInput(e.target.value);
-                        if (!user && e.target.value.length > 0) void navigate({ to: "/login" });
+                        // Removed guest login redirect on change to allow typing
                       }}
-                      onFocus={() => { if (!user) void navigate({ to: "/login" }); }}
+                      onFocus={() => { 
+                        // Removed guest login redirect on focus to allow exploration
+                      }}
                       placeholder="Message BQ Sqwad AI..."
                       className="w-full bg-transparent px-2 py-2 text-[1rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[160px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                       onKeyDown={(e) => {
