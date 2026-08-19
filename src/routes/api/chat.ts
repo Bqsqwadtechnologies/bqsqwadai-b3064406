@@ -768,21 +768,93 @@ export const Route = createFileRoute("/api/chat")({
                   quality: quality as any,
                   image: { name: image.name, mimeType: image.contentType, dataUrl: image.url },
                 });
-                return { url: record.url, operation, credits: record.credits };
+                return {
+                  url: record.url,
+                  fileName: record.fileName,
+                  credits: record.credits,
+                  operation
+                };
               } catch (error) {
-                return { error: error instanceof Error ? error.message : "Image edit failed." };
+                return { error: String(error) };
+              }
+            },
+          }),
+          analyzeDocument: tool({
+            description: "Read, summarize, or answer questions about an uploaded PDF, document, or file. Use when the user asks about an attachment.",
+            inputSchema: z.object({
+              question: z.string().describe("What to do with the document (summarize, find names, etc.).")
+            }),
+            execute: async ({ question }) => {
+              try {
+                if (!attachments || attachments.length === 0) throw new Error("Please upload a document first.");
+                const { readAttachments } = await import("@/lib/studio.server");
+                const content = await readAttachments(attachments.map(a => ({
+                  name: a.name,
+                  mimeType: a.contentType,
+                  dataUrl: a.url
+                })), question);
+                return { content, fileName: attachments[0].name };
+              } catch (error) {
+                return { error: String(error) };
               }
             }
           }),
-          analyzeDocument: tool({
-            description: "Analyze, summarize or extract information from an uploaded PDF or document.",
+          createResume: tool({
+            description: "Create or improve a professional CV/resume based on user details or an uploaded file.",
             inputSchema: z.object({
-              instruction: z.string().describe("What to do with the document (summarize, analyze, etc.)."),
-              format: z.enum(["pdf", "docx", "txt", "md"]).default("pdf"),
+              fullName: z.string(),
+              headline: z.string().optional(),
+              summary: z.string().optional(),
+              experience: z.string().optional(),
+              education: z.string().optional(),
+              skills: z.string().optional(),
+              polish: z.boolean().default(true),
             }),
-            execute: async ({ instruction, format }: any) => {
+            execute: async (input) => {
               try {
-                if (!attachments || attachments.length === 0) throw new Error("Please upload a document first.");
+                const { runResumeGeneration } = await import("@/lib/studio-actions.server");
+                const record = await runResumeGeneration({
+                  idToken: idToken as string,
+                  ...input,
+                  attachments: attachments?.map(a => ({
+                    name: a.name,
+                    mimeType: a.contentType,
+                    dataUrl: a.url
+                  }))
+                });
+                return { url: record.url, fileName: record.fileName, credits: record.credits };
+              } catch (error) {
+                return { error: String(error) };
+              }
+            }
+          }),
+          createDocument: tool({
+            description: "Generate a professional document (PDF, Word, TXT) from a prompt or brief.",
+            inputSchema: z.object({
+              title: z.string(),
+              content: z.string(),
+              format: z.enum(["pdf", "docx", "txt", "md", "csv"]).default("pdf"),
+              instructions: z.string().optional(),
+            }),
+            execute: async (input) => {
+              try {
+                const { runDocumentGeneration } = await import("@/lib/studio-actions.server");
+                const record = await runDocumentGeneration({
+                  idToken: idToken as string,
+                  ...input,
+                  expand: true,
+                  attachments: attachments?.map(a => ({
+                    name: a.name,
+                    mimeType: a.contentType,
+                    dataUrl: a.url
+                  }))
+                });
+                return { url: record.url, fileName: record.fileName, credits: record.credits };
+              } catch (error) {
+                return { error: String(error) };
+              }
+            }
+          }),
                 const file = attachments[0]!;
                 const { runDocumentGeneration } = await import("@/lib/studio-actions.server");
                 const record = await runDocumentGeneration({
