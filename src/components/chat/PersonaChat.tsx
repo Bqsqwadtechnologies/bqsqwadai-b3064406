@@ -300,10 +300,14 @@ export function PersonaChat({
         <AnnouncementBanner />
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
           <div className="flex min-w-0 shrink-0 items-center ml-2">
-            <LogoMark size="sm" className="mr-2" />
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-black leading-tight">{title}</h2>
-              <p className="truncate text-xs text-white font-black uppercase tracking-[0.15em] opacity-90">{subtitle}</p>
+            <LogoMark size="sm" />
+            <div className="ml-3 min-w-0">
+              <h2 className="truncate text-base font-black leading-tight sm:text-lg">
+                BQ <span className="text-gradient">Sqwad AI</span>
+              </h2>
+              <p className="truncate text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/70">
+                {subtitle}
+              </p>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
@@ -412,15 +416,15 @@ export function PersonaChat({
       >
          <div className="relative mx-auto w-full max-w-5xl">
             {/* CROSS / FEATURES BUTTON at TOP-RIGHT */}
-            <div id="persona-features-btn" className="absolute -top-14 right-0">
+            <div id="persona-features-btn" className="absolute -top-16 right-0">
               <Button 
                 type="button" 
                 variant="ghost" 
                 size="icon" 
-                className="h-12 w-12 rounded-full border border-white/10 bg-black/40 text-silver hover:bg-white/5 hover:text-white backdrop-blur-sm" 
+                className="h-14 w-14 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
                 onClick={() => setFeaturesOpen(true)}
               >
-                <PlusIcon className="size-7" />
+                <PlusIcon className="size-8" strokeWidth={3} />
               </Button>
             </div>
 
@@ -454,7 +458,7 @@ export function PersonaChat({
                     </Button>
                   )}
 
-                  <div className="flex-1 relative flex items-center min-h-[56px]">
+                  <div className="flex-1 relative flex items-center min-h-[64px]">
                     {(dictation.state as string) === 'recording' ? (
                       <div className="flex w-full items-center px-2">
                         <VoiceVisualizer level={dictation.level} active={true} className="h-10" />
