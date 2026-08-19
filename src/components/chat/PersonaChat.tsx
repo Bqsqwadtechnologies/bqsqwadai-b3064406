@@ -16,7 +16,7 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputFooter,
@@ -224,6 +224,15 @@ export function PersonaChat({
     },
   });
 
+  const copyMessage = useCallback(async (msg: UIMessage) => {
+    const text = msg.parts.map(p => p.type === "text" ? (p as any).text : "").join("").trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Copied to clipboard.");
+    } catch { toast.error("Copy failed."); }
+  }, []);
+
   const clearAll = useCallback(() => {
     setMessages([]);
     window.localStorage.removeItem(storageKey);
@@ -367,6 +376,14 @@ export function PersonaChat({
                     )}
                     {showFooter ? <div className="mt-2">{renderAssistantFooter(text)}</div> : null}
                   </MessageContent>
+                  <MessageToolbar 
+                    chatId={persona}
+                    messageId={message.id}
+                    content={text}
+                    onVoice={voice ? () => createSpeechStream({ voiceId: profile?.voiceId }).push(text) : undefined}
+                    onCopy={() => copyMessage(message)}
+                    className={message.role === "user" ? "justify-end" : ""}
+                  />
                 </Message>
               );
             })
