@@ -49,7 +49,7 @@ export function LiveCameraView({
   };
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black">
+    <div className="absolute inset-0 overflow-hidden bg-black flex flex-col items-center justify-center">
       {/* REAL camera — full screen, primary visual */}
       <video
         ref={videoRef}
@@ -57,7 +57,7 @@ export function LiveCameraView({
         playsInline
         muted
         className={cn(
-          "absolute inset-0 h-full w-full object-cover transition-opacity duration-500",
+          "absolute inset-0 h-[100dvh] w-full object-cover transition-opacity duration-500 pointer-events-none",
           active ? "opacity-100" : "opacity-0",
         )}
         style={{ transform: facing === "user" ? "scaleX(-1)" : "none" }}
@@ -76,7 +76,7 @@ export function LiveCameraView({
       )}
 
       {/* Top bar */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent p-4">
+      <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent p-4 pt-[env(safe-area-inset-top,1rem)]">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <h2 className="truncate text-base font-bold tracking-tight text-white sm:text-xl">AI Live Camera</h2>
           <span className={cn("size-2 shrink-0 rounded-full", active ? "bg-emerald-400 animate-pulse" : "bg-white/25")} />
@@ -147,7 +147,7 @@ export function LiveCameraView({
       )}
 
       {/* Bottom: character selector + text input */}
-      <div className="absolute inset-x-0 bottom-0 z-30 space-y-3 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 sm:p-4">
+      <div className="absolute inset-x-0 bottom-0 z-30 space-y-3 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] sm:p-4 sm:pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
         <div className="mx-auto flex max-w-2xl items-center gap-1 rounded-2xl border border-white/10 bg-black/40 p-1 backdrop-blur-xl">
           {[
             { id: "camera", label: "Camera", icon: Camera },

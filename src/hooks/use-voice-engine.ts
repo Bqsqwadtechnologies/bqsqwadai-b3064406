@@ -44,15 +44,15 @@ const SHORT_UTTERANCE_MS = 1200;
 const SHORT_END_SILENCE_MS = 1600;
 /** Fast Response Mode: 480ms endpointing for near-instant replies. */
 const FAST_END_SILENCE_MS = 480;
-const FAST_SHORT_END_SILENCE_MS = 720;
+const FAST_SHORT_END_SILENCE_MS = 680;
 const MAX_UTTERANCE_MS = 45_000;
 /** Speech must clear the adaptive noise floor by this margin. */
 /** Lowered thresholds for more sensitive/accurate speech detection in quiet environments. */
-const SPEECH_MARGIN = 2.2;
-const SPEECH_FLOOR = 0.012;
+const SPEECH_MARGIN = 2.4;
+const SPEECH_FLOOR = 0.01;
 /** While the AI speaks, only clearly louder, sustained input counts (echo guard). */
-const BARGE_FLOOR = 0.1;
-const BARGE_FRAMES = 4;
+const BARGE_FLOOR = 0.08;
+const BARGE_FRAMES = 5;
 /** Frames of level above the speech threshold before a turn is considered started. */
 const SPEECH_FRAMES = 2;
 /** Rolling pre-roll kept while not capturing, so an interruption keeps its first words. */
@@ -216,6 +216,10 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
     replyAbortRef.current = null;
     cancelSpeech();
     busyRef.current = false;
+    
+    // Clear level meter immediately
+    if (optionsRef.current.onSpeechLevel) optionsRef.current.onSpeechLevel(0);
+    
     if (!idRef.current) return;
     if (wasSpeaking) setEngineState("interrupted");
     // Keep whatever the mic already heard: the pre-roll seeds the new utterance.
