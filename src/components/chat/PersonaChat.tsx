@@ -108,6 +108,7 @@ export function PersonaChat({
       const offset = window.innerHeight - viewport.height;
       if (container) {
         container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+        container.style.paddingBottom = offset > 0 ? '12px' : 'calc(12px + env(safe-area-inset-bottom))';
         container.style.position = offset > 0 ? 'fixed' : 'sticky';
       }
     };
@@ -382,10 +383,10 @@ export function PersonaChat({
       </Conversation>
 
       <div 
-        className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/90 to-transparent px-3 pt-4 sm:px-4 md:px-6" 
+        className="sticky bottom-0 z-30 w-full bg-gradient-to-t from-black via-black/95 to-transparent px-3 pt-4 sm:px-4 md:px-6" 
         style={{ 
-          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-          position: 'fixed',
+          paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
+          position: 'sticky',
           bottom: 0,
           left: 0,
           right: 0
