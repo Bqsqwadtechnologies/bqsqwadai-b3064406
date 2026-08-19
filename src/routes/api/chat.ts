@@ -1121,7 +1121,19 @@ export const Route = createFileRoute("/api/chat")({
                   requestId,
                   status: "completed",
                 });
-              }
+                }
+                
+                // --- AI IMPROVEMENT PIPELINE ENFORCEMENT ---
+                if (improveAiEnabled) {
+                  try {
+                    const { processForAiImprovement } = await import("@/lib/privacy-filter.server");
+                    // Process in background to avoid delaying response.
+                    // Redaction and anonymization happen inside the filter.
+                    void processForAiImprovement(uid, lastUserText, fullResponse);
+                  } catch (e) {
+                    console.error("[privacy-pipeline] failed to process interaction", e);
+                  }
+                }
             } catch (error) {
               console.error("Failed to log usage or settle reservation", error);
             }
