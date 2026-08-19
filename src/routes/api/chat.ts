@@ -456,6 +456,18 @@ export const Route = createFileRoute("/api/chat")({
           chatCost = visionEstimate.credits;
         }
 
+        // --- ATOMIC CREDIT DEDUCTION (Server-Authoritative) ---
+        // We verify the balance and deduct credits BEFORE the expensive AI stream starts.
+        // If the user is an admin or has a free allowance, verifyCredits handles the bypass logic.
+        await verifyCredits({
+          uid,
+          feature: isResearch ? "chat-research" : (isVision ? "chat-vision" : "chat"),
+          credits: chatCost,
+          note: `AI Chat (${MODEL_ID})`,
+          requestId: claim.requestId,
+        });
+        mark("creditsVerified");
+
 
         
         try {
