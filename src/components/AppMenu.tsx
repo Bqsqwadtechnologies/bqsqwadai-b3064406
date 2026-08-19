@@ -138,31 +138,18 @@ export function AppMenu({ conversation, onSignOut }: { conversation?: Conversati
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">Product Suites</DropdownMenuLabel>
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/products">Product Hub</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/chat">General AI</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/business">Business AI</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/learning">Learning AI</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/companion">Companion AI</Link>
-          </DropdownMenuItem>
-          
-          <DropdownMenuSeparator />
-
           <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">Help & Support</DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/about">About</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/contact">Support</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/terms">Terms &amp; Conditions</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/privacy-policy">Privacy Policy</Link>
           </DropdownMenuItem>
           
           <DropdownMenuSeparator />
