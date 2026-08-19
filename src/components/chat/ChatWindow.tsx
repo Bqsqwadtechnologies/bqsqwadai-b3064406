@@ -100,9 +100,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName],
   );
 
-  const { messages, setMessages, sendMessage, status, stop: stopChat } = useChat({
+  const { messages, setMessages, sendMessage, status, stop: stopChat, error } = useChat({
     id: chatId,
     transport,
+    onFinish: () => {
+      // Clear dictation state if it was waiting for transcription
+      if (dictation.state === 'transcribing') {
+        dictation.cancel();
+      }
+    },
+    onError: (err) => {
+      console.error("[ChatWindow] useChat error:", err);
+    }
   });
 
   const isBusy = status === "submitted" || status === "streaming";
@@ -178,12 +187,27 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
-          {status === "submitted" && (
+          {(status === "submitted" || status === "streaming") && messages[messages.length - 1]?.role !== 'assistant' && (
             <Message from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
               </MessageContent>
             </Message>
+          )}
+          {error && (
+            <div className="mx-auto my-4 w-full max-w-md rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-center">
+              <p className="text-sm font-medium text-destructive">
+                {error.message || "Failed to reach AI. Please try again."}
+              </p>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="mt-2"
+                onClick={() => submit(input)}
+              >
+                Retry
+              </Button>
+            </div>
           )}
         </ConversationContent>
         <ConversationScrollButton />

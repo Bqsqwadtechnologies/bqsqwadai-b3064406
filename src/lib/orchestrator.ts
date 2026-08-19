@@ -144,5 +144,7 @@ export function orchestrate(
   }
   if (CAPTION_SIGNALS.test(text)) return { ...base, kind: "task", objective: "Generate captions for the provided content." };
 
+  // Fallback: if no specific intent matches, always route to model.
+  // Never drop a message.
   return { ...base, kind: "model" };
 }
