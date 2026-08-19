@@ -79,7 +79,7 @@ export function LiveCameraView({
       <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-4 bg-gradient-to-b from-black via-black/60 to-transparent p-6 pt-[calc(env(safe-area-inset-top,1.5rem)+0.5rem)]">
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2.5">
-            <h2 className="truncate text-2xl font-black tracking-tight text-white uppercase">AI Live Camera</h2>
+            <h2 className="truncate text-2xl font-black tracking-tight text-white uppercase">BQ Sqwad AI Live Camera</h2>
             <span className={cn("size-3 shrink-0 rounded-full", active ? "bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.5)]" : "bg-white/25")} />
           </div>
           {active && <span className="text-xs font-black text-white/60 uppercase tracking-[0.2em] mt-1">Session Active</span>}

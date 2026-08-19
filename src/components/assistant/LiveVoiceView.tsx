@@ -33,7 +33,7 @@ export function LiveVoiceView({
       {/* Top Section: Title & Status */}
       <div className="flex w-full items-center justify-between z-10">
         <div className="flex flex-col">
-          <h2 className="text-3xl font-black text-white tracking-tight leading-none uppercase">Live Voice</h2>
+          <h2 className="text-3xl font-black text-white tracking-tight leading-none uppercase">BQ Sqwad AI Voice</h2>
           <div className="flex items-center gap-2.5 mt-2">
             <span className={cn(
               "size-3 rounded-full",

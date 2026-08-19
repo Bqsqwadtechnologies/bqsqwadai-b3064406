@@ -126,7 +126,8 @@ export function orchestrate(
   }
 
   // Explicit route for AI Life Mathis / Subject Intelligence
-  if ((text.toLowerCase().includes("mathis") || text.toLowerCase().includes("subject") || text.toLowerCase().includes("life")) && (text.toLowerCase().includes("find") || text.toLowerCase().includes("search") || text.toLowerCase().includes("solve") || text.toLowerCase().includes("help"))) {
+  const learningSignals = /\b(mathis|math|mathematics|solve|equation|calculus|algebra|geometry|physics|chemistry|biology|science|subject|lesson|tutor|homework)\b/i;
+  if (learningSignals.test(text)) {
     return { ...base, kind: "route", route: { kind: "learning", reason: "Accessing the BQ Sqwad AI Life Mathis intelligence engine." } };
   }
 

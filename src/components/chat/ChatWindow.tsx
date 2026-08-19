@@ -123,6 +123,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       void navigate({ to: "/login" });
       return;
     }
+    
+    // Optimistically add user message if using a hook that handles it
+    // The ai-sdk's useChat handles optimistic updates automatically when using sendMessage
     void sendMessage({ text }, { attachments: readyParts() } as any);
     setInput("");
   }, [user, sendMessage, readyParts, navigate]);
@@ -330,6 +333,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         onSelectMode={(mode) => {
           if (mode === 'live-voice') navigate({ to: '/voice' });
           if (mode === 'live-camera') navigate({ to: '/camera' });
+          if (mode === 'lifematters') navigate({ to: '/lifematters' });
+          if (mode === 'companion') navigate({ to: '/companion' });
         }}
       />
     </div>

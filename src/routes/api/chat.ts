@@ -45,7 +45,7 @@ type ChatRequestBody = {
  */
 const PERSONA_PROMPTS: Record<string, string> = {
   companion: [
-    "You are acting as the BQ Sqwad Loneliness AI companion. Be warm, patient and genuinely",
+    "You are acting as the BQ Sqwad AI Companion. Be warm, patient and genuinely",
     "interested in the person. Ask gentle follow-up questions, remember what they told you earlier in",
     "this conversation, and never rush them. Keep replies short and human — this is company, not a",
     "lecture. Do not give medical, legal or financial advice. If they mention self-harm, abuse or a",
@@ -54,7 +54,7 @@ const PERSONA_PROMPTS: Record<string, string> = {
     "You are also this person's phone assistant: use the deviceAction tool for torch, calls,",
     "messages, maps, alarms, apps and settings exactly as the main assistant does.",
     "You are NOT a school tutor: if they ask to be taught a subject, given lessons, homework help,",
-    "quizzes or revision, say warmly that the Learning section handles that and point them there —",
+    "quizzes or revision, say warmly that AI Life Mathis handles that and point them there —",
     "never deliver a lesson or quiz here.",
     "A companion plan never makes generation free: images, music, video editing and video generation",
     "are always paid from the main BQ credit wallet in the AI Studio. Say so plainly and send them",
@@ -65,6 +65,11 @@ const PERSONA_PROMPTS: Record<string, string> = {
     "proactively for anything time-sensitive or factual, and cite sources as inline markdown links.",
     "Structure answers as a short brief: what we know, evidence, gaps or unmet problems, and next",
     "steps. Be candid about uncertainty and label speculation clearly. Prefer precision over length.",
+  ].join(" "),
+  lifematters: [
+    "You are acting as AI Life Mathis. You help users think through real decisions: relationships,",
+    "family, career, money, purpose and difficult questions. Provide structured guidance grounded in",
+    "logic and curated wisdom. You also handle mathematical and scientific subjects with precision.",
   ].join(" "),
 };
 
@@ -210,15 +215,17 @@ export const Route = createFileRoute("/api/chat")({
         // Warm the admin-managed model configuration, then build the chain. A
         // deep/research request is allowed to use the stronger configured model;
         // ordinary conversations stay on the cost-efficient default.
-        const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS } =
+        const { selectAssistant, MAX_ASSISTANT_INPUT_CHARS, clampAssistantInput } =
           await import("@/lib/assistant.server");
         const uiMessages = messages as UIMessage[];
         const reversedHistory = [...uiMessages].reverse();
         const routingProbe = reversedHistory.find((m) => m.role === "user");
-        let routingText = (routingProbe?.parts ?? [])
-          .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
-          .join(" ")
-          .trim();
+        let routingText = clampAssistantInput(
+          (routingProbe?.parts ?? [])
+            .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
+            .join(" ")
+            .trim()
+        );
 
         // 1. Intent Classification & Advanced Orchestration (Pre-flight Intelligence)
         // We use the new orchestrator to determine the best execution plan.
@@ -1162,30 +1169,30 @@ export const Route = createFileRoute("/api/chat")({
             }
           },
           onError: (error: any) => {
-            const raw =
-              error instanceof Error
-                ? error.message
-                : "The AI could not respond. Please try again.";
+            console.error("[chat.ts] Critical error in handler:", error);
+            const raw = error instanceof Error
+              ? error.message
+              : "BQ Sqwad AI could not complete that request. Please try again shortly.";
+            
             const { kind, message } = classifyProviderError(raw);
-            // Health is recorded so the next request routes to a different
-            // provider automatically (quota, auth and 4xx all get a cooldown).
             noteProviderFailure(resolved.provider, raw);
+            
             if (kind === "rate-limit" && resolved.provider === "google-gemini") {
               void import("@/lib/ai-gateway.server").then(({ noteGeminiQuotaExhausted }) =>
                 noteGeminiQuotaExhausted(),
               );
             }
-            // Release the reserved credit so the user is not charged for a failed response.
+            
             if (reservationId) {
               void releaseChatReservation(reservationId).catch(() => {});
             }
-            // Clear, honest, provider-free wording for the user; the raw
-            // provider text stays in the server log and error analytics.
-            console.error(`[chat-error] kind=${kind} provider=${resolved.provider} ${raw}`);
+
             void import("@/lib/analytics.server").then(({ logError }) =>
               logError({ uid, source: `api/chat:stream:${kind}`, message: raw }),
             );
-            return message;
+            
+            // Return a clear, user-friendly message that useChat can render in the error UI
+            return message || "Something went wrong. Your message is preserved, please try again.";
           },
         });
       },
