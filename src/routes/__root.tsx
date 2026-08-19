@@ -222,6 +222,22 @@ function RootComponent() {
             scope: "/",
             updateViaCache: "none",
           });
+
+          // Force activation of new workers
+          if (registration.waiting) {
+            registration.waiting.postMessage({ type: "SKIP_WAITING" });
+          }
+
+          registration.addEventListener("updatefound", () => {
+            const newWorker = registration.installing;
+            if (newWorker) {
+              newWorker.addEventListener("statechange", () => {
+                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  newWorker.postMessage({ type: "SKIP_WAITING" });
+                }
+              });
+            }
+          });
           
           console.log("Service Worker registered successfully with scope:", registration.scope);
           

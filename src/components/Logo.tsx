@@ -24,7 +24,7 @@ export function LogoMark({
       height={384}
       decoding="async"
       fetchPriority={size === "lg" || size === "xl" ? "high" : "low"}
-      className={cn("glow-logo object-contain", sizes[size], className)}
+      className={cn("glow-logo shrink-0 object-contain", sizes[size], className)}
     />
   );
 }
