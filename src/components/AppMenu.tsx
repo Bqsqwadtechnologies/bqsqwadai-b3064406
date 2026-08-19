@@ -122,27 +122,27 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
           <DropdownMenuLabel className="px-3 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-white/80">App Options</DropdownMenuLabel>
           
           {isAdmin && (
-            <DropdownMenuItem asChild className="h-11 px-3 text-base text-neon focus:text-neon">
+            <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon">
               <Link to="/admin" className="flex items-center gap-2">Admin Dashboard</Link>
             </DropdownMenuItem>
           )}
 
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+          <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
             <Link to="/settings" className="flex items-center gap-2">Settings</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-base">
+          <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
             <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
           </DropdownMenuItem>
           
           {user && (
             <>
-              <DropdownMenuItem asChild className="h-11 px-3 text-base">
+              <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
                 <Link to="/profile" className="flex items-center gap-2">Account</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-11 px-3 text-base">
+              <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
                 <Link to="/settings" className="flex items-center gap-2">Memory</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-11 px-3 text-base">
+              <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
                 <Link to="/credits" className="flex items-center gap-2">Balance & Credits</Link>
               </DropdownMenuItem>
             </>
@@ -150,7 +150,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuLabel className="px-3 py-2 text-sm font-bold uppercase tracking-widest text-white/70">Help & Support</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-white/80">Help & Support</DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/about">About</Link>
           </DropdownMenuItem>
@@ -172,7 +172,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
           
           {user ? (
             <DropdownMenuItem
-              className="h-11 px-3 text-base text-destructive focus:text-destructive"
+              className="h-11 px-3 text-[1.0625rem] font-semibold text-destructive focus:text-destructive"
               onSelect={async () => {
                 if (onSignOut) await onSignOut();
                 else {
@@ -184,7 +184,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
               Sign out
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem asChild className="h-11 px-3 text-base text-neon focus:text-neon">
+            <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon">
               <Link to="/login">Sign in</Link>
             </DropdownMenuItem>
           )}
