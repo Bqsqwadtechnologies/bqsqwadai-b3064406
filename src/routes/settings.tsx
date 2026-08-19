@@ -546,7 +546,7 @@ function Row({
         <div className="text-2xl font-bold leading-tight text-white">{label}</div>
         <div className="text-lg text-muted-foreground leading-relaxed">{hint}</div>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} className="scale-110" />
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={typeof label === 'string' ? label : undefined} className="scale-110" />
     </div>
   );
 
