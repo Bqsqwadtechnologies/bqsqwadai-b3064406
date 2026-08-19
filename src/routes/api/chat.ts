@@ -854,6 +854,7 @@ export const Route = createFileRoute("/api/chat")({
                 return { error: String(error) };
               }
             }
+          }),
           rememberFact: tool({
             description:
               "Store one lasting detail about the user (name, family, work, preference, goal) so it is remembered in future conversations. Only call this when memory is enabled and the detail is clearly worth keeping.",
