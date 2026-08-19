@@ -32,6 +32,8 @@ import {
   VideoOff,
   Wifi,
   AlertTriangle,
+  LayoutGrid,
+  MoreVertical,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
