@@ -671,6 +671,92 @@ export function ChatWindow() {
                    <div className="flex w-full items-center p-2">
                      <DictationBar 
                        state={dictation.state}
+                       onCancel={dictation.cancel}
+                       onStop={dictation.stop}
+                       onSend={(text) => submit(text)}
+                     />
+                   </div>
+                 ) : (
+                   <>
+                     <div className="flex w-full flex-col">
+                       <AttachmentTray 
+                         attachments={attachments} 
+                         onRemove={removeAttachment} 
+                         onRetry={retryAttachment} 
+                       />
+                       <div className="flex items-end gap-2 p-2">
+                         <Button
+                           type="button"
+                           variant="ghost"
+                           size="icon"
+                           className="h-10 w-10 shrink-0 text-silver hover:text-white"
+                           onClick={() => setFeaturesOpen(true)}
+                         >
+                           <Plus className="size-5" />
+                         </Button>
+                         
+                         <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-10 w-10 shrink-0 text-silver hover:text-white"
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <Paperclip className="size-5" />
+                            <input
+                              type="file"
+                              ref={fileInputRef}
+                              className="hidden"
+                              multiple
+                              onChange={(e) => {
+                                if (e.target.files) addFiles(e.target.files);
+                                e.target.value = "";
+                              }}
+                            />
+                          </Button>
+
+                         <PromptInputTextarea
+                           ref={textareaRef}
+                           value={input}
+                           onChange={(e) => {
+                             setInput(e.target.value);
+                             if (!user && e.target.value.length > 0) {
+                               void navigate({ to: "/login" });
+                             }
+                           }}
+                           onFocus={() => {
+                             if (!user) void navigate({ to: "/login" });
+                           }}
+                           placeholder="Message BQ Sqwad AI..."
+                           className="min-h-[44px] max-h-[200px] flex-1 resize-none bg-transparent py-2.5 text-sm ring-0 focus-visible:ring-0"
+                           onKeyDown={(e) => {
+                             if (e.key === "Enter" && !e.shiftKey) {
+                               e.preventDefault();
+                               submit(input);
+                             }
+                           }}
+                         />
+                         
+                         {input.trim() || readyParts.length > 0 ? (
+                           <PromptInputSubmit 
+                             className="h-10 w-10 shrink-0 rounded-full bg-neon text-black hover:bg-neon/90"
+                           />
+                         ) : (
+                           <Button
+                             type="button"
+                             variant="ghost"
+                             size="icon"
+                             className="h-10 w-10 shrink-0 text-silver hover:text-white"
+                             onClick={() => dictation.start()}
+                           >
+                             <Mic className="size-5" />
+                           </Button>
+                         )}
+                       </div>
+                     </div>
+                   </>
+                 )}
+               </PromptInput>
                        level={dictation.level}
                        seconds={dictation.seconds}
                        language={dictation.language}
