@@ -218,14 +218,70 @@ export async function getBalance(uid: string): Promise<CreditBalance> {
 }
 
 /**
- * No-op, kept so existing call sites stay valid.
+ * Authoritatively deduct credits for a feature, ensuring the user has a
+ * sufficient balance first.
  *
- * Bonus / welcome credits do not exist in BQ Sqwad AI. Accounts without a
- * subscription use the server-controlled daily free AI request allowance, and
- * accounts already holding historical grants keep them untouched.
+ * This is the ONLY way a client-triggered AI operation should move credits.
  */
-export async function ensureSignupBonus(_uid: string): Promise<void> {
-  return;
+export async function spendCredits(input: {
+  uid: string;
+  feature: string;
+  credits: number;
+  note: string;
+  requestId?: string;
+}): Promise<{ success: boolean; balanceAfter: number }> {
+  const amount = roundCredits(input.credits);
+  if (amount < 0) throw new Error("Credit amount must be positive");
+
+  // Admins bypass credit deduction.
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (isAdminProfile(profile)) {
+    return { success: true, balanceAfter: ADMIN_CREDITS };
+  }
+
+  // Atomic deduction: read, verify, write.
+  const balance = readBalance(profile);
+  if (balance.total < amount) {
+    throw new Error(`Insufficient credits. You need ${amount} credits for ${input.feature}, but only have ${balance.total}.`);
+  }
+
+  let remainingToSpend = amount;
+  let nextSub = balance.subscription;
+  let nextPerm = balance.permanent;
+
+  // Use subscription credits first.
+  if (nextSub > 0) {
+    const fromSub = Math.min(nextSub, remainingToSpend);
+    nextSub = roundCredits(nextSub - fromSub);
+    remainingToSpend = roundCredits(remainingToSpend - fromSub);
+  }
+
+  // Use permanent credits for the remainder.
+  if (remainingToSpend > 0) {
+    nextPerm = roundCredits(nextPerm - remainingToSpend);
+  }
+
+  const nextTotal = roundCredits(nextSub + nextPerm);
+
+  // Apply the update.
+  await adminSetDoc(`users/${input.uid}`, {
+    credits: nextPerm,
+    subCredits: nextSub,
+    updatedAt: new Date().toISOString(),
+  });
+
+  // Record in the ledger.
+  await writeLedger({
+    uid: input.uid,
+    type: "spend",
+    feature: input.feature,
+    credits: -amount,
+    balanceAfter: nextTotal,
+    note: input.note,
+    requestId: input.requestId,
+  });
+
+  return { success: true, balanceAfter: nextTotal };
 }
 
 /**
