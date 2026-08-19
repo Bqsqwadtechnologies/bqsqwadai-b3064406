@@ -150,7 +150,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 content={m.parts?.filter(p => p.type === 'text').map(p => (p as any).text).join('')}
               />
             </Message>
-          ))}
+          {status === "submitted" && (
+            <Message from="assistant">
+              <MessageContent>
+                <Shimmer>Thinking...</Shimmer>
+              </MessageContent>
+            </Message>
+          )}
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
