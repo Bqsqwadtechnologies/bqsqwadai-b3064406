@@ -107,7 +107,7 @@ export function PersonaChat({
 
       const offset = window.innerHeight - viewport.height;
       // Use env(safe-area-inset-bottom) as a base, then add the viewport offset
-      container.style.bottom = offset > 0 ? `${offset}px` : '0px';
+      
       // Remove large gap: Use minimal padding when keyboard is open
       container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
       container.style.position = offset > 0 ? 'fixed' : 'sticky';
