@@ -31,6 +31,7 @@ import { AI_MODES, type AiMode } from "@/lib/modes";
 import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
+import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { useDictation } from "@/hooks/use-dictation";
 import { cancelSpeech, createSpeechStream } from "@/lib/speech";
 import { SpeechControls } from "@/components/voice/SpeechControls";
@@ -105,15 +106,17 @@ export function PersonaChat({
       if (!viewport) return;
       
       const container = document.getElementById('persona-composer-container');
+      const featuresBtn = document.getElementById('persona-features-btn');
       if (!container) return;
 
       const offset = window.innerHeight - viewport.height;
-      // Use env(safe-area-inset-bottom) as a base, then add the viewport offset
       
-      // Remove large gap: Use minimal padding when keyboard is open
+      // Update container
       container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
       container.style.position = offset > 0 ? 'fixed' : 'sticky';
       container.style.bottom = offset > 0 ? `${offset}px` : '0';
+
+      // Update features button if needed (usually absolute positioning relative to container handles it)
     };
 
     window.visualViewport.addEventListener('resize', handleViewportChange);
@@ -407,75 +410,60 @@ export function PersonaChat({
         }}
         id="persona-composer-container"
       >
-         <div className="mx-auto w-full max-w-5xl">
-           <PromptInput
-             className={cn(
-               "mx-auto w-full max-w-none rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300",
-               (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
-             )}
-             onSubmit={(_, event) => {
-               event.preventDefault();
-               submit(input);
-             }}
-           >
-             {(dictation.state as string) === 'recording' ? (
-               <div className="flex w-full items-center p-3">
-                 <DictationBar
-                   state={dictation.state}
-                   level={dictation.level}
-                   seconds={dictation.seconds}
-                   language={dictation.language}
-                   onLanguageChange={dictation.setLanguage}
-                   onStop={dictation.stop}
-                   onTranscribe={dictation.transcribe}
-                   onDiscard={dictation.discard}
-                 />
-               </div>
-             ) : (
-               <>
-                 <PromptInputTextarea
-                   ref={textareaRef}
-                   value={input}
-                   onChange={(e) => setInput(e.target.value)}
-                   placeholder={placeholder}
-                   className="min-h-[56px] max-h-[240px] px-5 py-4 text-base font-medium text-white placeholder:text-silver/60"
-                 />
-                 <PromptInputFooter className="flex items-center justify-between px-3 pb-3">
-                    <div className="flex items-center gap-2">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-12 w-12 text-silver hover:text-white" 
-                        onClick={() => setFeaturesOpen(true)}
-                      >
-                        <PlusIcon className="size-7" />
-                      </Button>
-                      {voice && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          title="Voice note"
-                          onClick={() => void dictation.start()}
-                          disabled={dictation.state === "transcribing"}
-                          className={cn("h-12 w-12 text-silver hover:text-white", (dictation.state as string) === "recording" && "text-destructive")}
-                        >
-                          <Mic className="size-7" />
-                        </Button>
+         <div className="relative mx-auto w-full max-w-5xl">
+            {/* CROSS / FEATURES BUTTON at TOP-RIGHT */}
+            <div id="persona-features-btn" className="absolute -top-14 right-0">
+              <Button 
+                type="button" 
+                variant="ghost" 
+                size="icon" 
+                className="h-12 w-12 rounded-full border border-white/10 bg-black/40 text-silver hover:bg-white/5 hover:text-white backdrop-blur-sm" 
+                onClick={() => setFeaturesOpen(true)}
+              >
+                <PlusIcon className="size-7" />
+              </Button>
+            </div>
+
+            <PromptInput
+              className={cn(
+                "mx-auto w-full max-w-none rounded-[32px] border-2 border-neon/40 bg-black shadow-lg transition-all duration-300",
+                (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20"
+              )}
+              onSubmit={(_, event) => {
+                event.preventDefault();
+                submit(input);
+              }}
+            >
+              <div className="flex w-full flex-col">
+                <div className="flex items-center w-full px-2">
+                  {/* MIC on LEFT */}
+                  {voice && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title="Voice note"
+                      onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
+                      disabled={dictation.state === "transcribing"}
+                      className={cn(
+                        "h-12 w-12 shrink-0 text-silver hover:text-white transition-colors",
+                        (dictation.state as string) === "recording" && "text-destructive"
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setSpeakReplies(!speakReplies)}
-                        className={`flex size-11 items-center justify-center rounded-xl transition-colors ${
-                          speakReplies ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-white/5"
-                        }`}
-                        title={speakReplies ? "Stop reading" : "Read aloud"}
-                      >
-                        {speakReplies ? <Volume2 className="size-6" /> : <VolumeX className="size-6" />}
-                      </button>
-                    </div>
-                    {(dictation.state as string) !== 'idle' && (dictation.state as string) !== 'recording' && (
-                      <div className="absolute left-0 right-0 bottom-full mb-2 px-3">
+                    >
+                      <Mic className="size-7" />
+                    </Button>
+                  )}
+
+                  <div className="flex-1 relative flex items-center min-h-[56px]">
+                    {(dictation.state as string) === 'recording' ? (
+                      <div className="flex w-full items-center px-2">
+                        <VoiceVisualizer level={dictation.level} active={true} className="h-10" />
+                        <div className="ml-2 text-xs font-bold text-destructive/80 tabular-nums w-12">
+                          {Math.floor(dictation.seconds / 60)}:{(dictation.seconds % 60).toString().padStart(2, '0')}
+                        </div>
+                      </div>
+                    ) : (dictation.state as string) === 'recorded' || (dictation.state as string) === 'transcribing' ? (
+                      <div className="flex w-full items-center p-1">
                         <DictationBar
                           state={dictation.state}
                           level={dictation.level}
@@ -487,18 +475,47 @@ export function PersonaChat({
                           onDiscard={dictation.discard}
                         />
                       </div>
+                    ) : (
+                      <PromptInputTextarea
+                        ref={textareaRef}
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder={placeholder}
+                        className="w-full bg-transparent px-3 py-4 text-base font-medium text-white placeholder:text-silver/60 resize-none border-none focus:ring-0"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            submit(input);
+                          }
+                        }}
+                      />
                     )}
-                    <PromptInputSubmit
-                      status={status}
-                      onClick={isBusy ? () => void stop() : undefined}
-                      disabled={!input.trim() && !isBusy}
-                      className="h-12 w-12 rounded-full"
-                    />
-                 </PromptInputFooter>
-               </>
-             )}
-           </PromptInput>
-         </div>
+                  </div>
+
+                  {/* READ ALOUD TOGGLE */}
+                  <button
+                    type="button"
+                    onClick={() => setSpeakReplies(!speakReplies)}
+                    className={cn(
+                      "flex size-11 items-center justify-center rounded-xl transition-colors shrink-0 mx-1",
+                      speakReplies ? "text-neon bg-neon/10" : "text-muted-foreground hover:bg-white/5"
+                    )}
+                    title={speakReplies ? "Stop reading" : "Read aloud"}
+                  >
+                    {speakReplies ? <Volume2 className="size-6" /> : <VolumeX className="size-6" />}
+                  </button>
+
+                  {/* SEND on RIGHT */}
+                  <PromptInputSubmit
+                    status={status}
+                    onClick={isBusy ? () => void stop() : undefined}
+                    disabled={!input.trim() && !isBusy && (dictation.state === 'idle' || dictation.state === 'error')}
+                    className="h-12 w-12 shrink-0 rounded-full"
+                  />
+                </div>
+              </div>
+            </PromptInput>
+          </div>
       </div>
 
       <FeatureMenu
