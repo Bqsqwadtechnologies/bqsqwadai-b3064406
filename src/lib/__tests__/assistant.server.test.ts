@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { classifyAssistantSize } from "../assistant.server";
 
 describe("classifyAssistantSize", () => {
