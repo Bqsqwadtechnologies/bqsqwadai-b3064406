@@ -301,19 +301,15 @@ export function PersonaChat({
               <p className="truncate text-[11px] text-muted-foreground font-bold uppercase tracking-wider">{subtitle}</p>
             </div>
           </div>
-          <div className="ml-auto flex items-center gap-1">
-             <button
-              type="button"
-              onClick={toggleRemember}
-              className={`rounded-full border px-2.5 py-1 text-[10px] transition-colors ${
-                remember
-                  ? "border-neon/40 bg-neon/10 text-foreground"
-                  : "border-border/60 text-muted-foreground"
-              }`}
-              title="Memory control"
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 text-silver hover:text-white"
+              onClick={() => navigate({ to: "/chat" })}
             >
-              Mem {remember ? "on" : "off"}
-            </button>
+              <MessageSquarePlus className="size-6" />
+            </Button>
             <AppMenu
               conversation={{
                 messages,
@@ -322,7 +318,7 @@ export function PersonaChat({
                 onClear: clearAll,
                 onDelete: clearAll,
               }}
-              triggerIcon={<MoreVertical className="size-5 text-silver" />}
+              triggerIcon={<Menu className="size-6 text-silver" />}
             />
           </div>
         </div>
