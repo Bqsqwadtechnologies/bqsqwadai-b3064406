@@ -52,7 +52,18 @@ export function speechSupported() {
  * the local preference before sign-in) so Live Voice, Live Camera and the
  * translator all stay in sync without threading the id through every call.
  */
-let activeVoiceId: string = localStorage.getItem("bq.settings.voiceId") || DEFAULT_VOICE_ID;
+let activeVoiceId: string = DEFAULT_VOICE_ID;
+
+// SSR Safe: Initialise from localStorage only in the browser.
+if (typeof window !== "undefined") {
+  try {
+    const stored = localStorage.getItem("bq.settings.voiceId");
+    if (stored) activeVoiceId = stored;
+  } catch (e) {
+    /* ignore storage errors */
+  }
+}
+
 /** Optional business brand-voice context for `custom:` selections. */
 let brandVoiceAuth: { idToken: string; assistantId: string } | null = null;
 
