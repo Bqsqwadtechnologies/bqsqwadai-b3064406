@@ -216,6 +216,10 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
     replyAbortRef.current = null;
     cancelSpeech();
     busyRef.current = false;
+    
+    // Clear level meter immediately
+    if (optionsRef.current.onSpeechLevel) optionsRef.current.onSpeechLevel(0);
+    
     if (!idRef.current) return;
     if (wasSpeaking) setEngineState("interrupted");
     // Keep whatever the mic already heard: the pre-roll seeds the new utterance.
