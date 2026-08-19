@@ -38,7 +38,8 @@ export type VoiceTurn = { role: "user" | "assistant"; text: string };
 
 const TARGET_SAMPLE_RATE = 16000;
 /** Silence after real speech before the turn is sent (long enough for a breath). */
-const END_SILENCE_MS = 1150;
+const END_SILENCE_MS = 480; // Optimized for fast response
+
 /** A very short utterance gets extra grace so "hello…" is not cut in half. */
 const SHORT_UTTERANCE_MS = 1200;
 const SHORT_END_SILENCE_MS = 1600;
