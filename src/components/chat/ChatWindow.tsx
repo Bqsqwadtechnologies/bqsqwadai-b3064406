@@ -137,22 +137,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               description="How can I help you today?"
             />
           )}
-          {messages.map((m) => (
-            <Message key={m.id} from={m.role}>
-              <MessageContent 
-                attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
-              >
-                {m.parts?.map((part, i) => 
-                  part.type === 'text' ? (part as { text: string }).text : null
-                ).filter(Boolean).join('\n')}
-              </MessageContent>
-              <MessageToolbar 
-                messageId={m.id}
-                chatId={chatId}
-                content={m.parts?.filter(p => p.type === 'text').map(p => (p as any).text).join('')}
-              />
-            </Message>
-          ))}
+          {messages.map((m) => {
+            const text = m.parts?.map(p => p.type === 'text' ? (p as any).text : '').join('').trim();
+            return (
+              <Message key={m.id} from={m.role}>
+                <MessageContent 
+                  attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
+                >
+                  {text}
+                </MessageContent>
+                <MessageToolbar 
+                  messageId={m.id}
+                  chatId={chatId}
+                  content={text}
+                />
+              </Message>
+            );
+          })}
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>
