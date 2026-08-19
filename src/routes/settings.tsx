@@ -541,15 +541,19 @@ function Row({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6 py-2">
+    <label className="flex items-start justify-between gap-6 py-4 cursor-pointer hover:bg-white/5 px-3 rounded-2xl transition-colors">
       <div className="space-y-1">
-        <div className="text-2xl font-bold leading-tight text-white">{label}</div>
-        <div className="text-lg text-muted-foreground leading-relaxed">{hint}</div>
+        <div className="text-2xl font-black leading-tight text-white">{label}</div>
+        <div className="text-lg text-white/80 leading-relaxed font-medium">{hint}</div>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={typeof label === 'string' ? label : undefined} className="scale-110" />
-    </div>
+      <Switch 
+        checked={checked} 
+        onCheckedChange={onChange} 
+        aria-label={typeof label === 'string' ? label : undefined} 
+        className="scale-125 mt-1" 
+      />
+    </label>
   );
-
 }
 
 /**
