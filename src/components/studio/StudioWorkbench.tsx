@@ -88,18 +88,9 @@ const ACCEPT: Record<ToolId, { accept: string; hint: string }> = {
 };
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: typeof ImageIcon; blurb: string }> = [
-  { id: "image", label: "Image", icon: ImageIcon, blurb: "Text to image in Standard, HD or 4K" },
-  {
-    id: "image-edit",
-    label: "Edit Photo",
-    icon: Wand2,
-    blurb: "Remove/replace backgrounds, enhance, edit objects",
-  },
   { id: "video", label: "Video", icon: Film, blurb: "Professional AI videos in HD or 4K" },
-  { id: "music", label: "Music", icon: Music, blurb: "Original instrumental tracks" },
-  { id: "pdf", label: "PDF", icon: FileText, blurb: "Documents from a brief or template" },
-  { id: "resume", label: "Resume", icon: UserRound, blurb: "Formatted, downloadable CV" },
-  { id: "document", label: "Files", icon: Files, blurb: "PDF, DOCX, HTML, CSV, TXT, MD" },
+  { id: "image-edit", label: "Visual FX", icon: Wand2, blurb: "Visual editing and production FX" },
+  { id: "music", label: "Music", icon: Music, blurb: "Original tracks and scores" },
 ];
 
 async function idToken(): Promise<string> {
