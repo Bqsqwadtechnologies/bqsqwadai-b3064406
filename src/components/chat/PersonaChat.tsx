@@ -106,21 +106,24 @@ export function PersonaChat({
       if (!viewport) return;
       
       const container = document.getElementById('persona-composer-container');
-      const featuresBtn = document.getElementById('persona-features-btn');
       if (!container) return;
 
-      const offset = window.innerHeight - viewport.height;
+      const height = viewport.height;
+      const offset = window.innerHeight - height;
       
-      // Update container
-      container.style.paddingBottom = offset > 0 ? '4px' : 'calc(12px + env(safe-area-inset-bottom))';
-      container.style.position = offset > 0 ? 'fixed' : 'sticky';
-      container.style.bottom = offset > 0 ? `${offset}px` : '0';
-
-      // Update features button if needed (usually absolute positioning relative to container handles it)
+      // Pin to bottom of visual viewport
+      container.style.transform = `translateY(-${offset}px)`;
+      
+      if (offset > 0) {
+        container.style.paddingBottom = '8px';
+      } else {
+        container.style.paddingBottom = 'calc(16px + env(safe-area-inset-bottom))';
+      }
     };
 
     window.visualViewport.addEventListener('resize', handleViewportChange);
     window.visualViewport.addEventListener('scroll', handleViewportChange);
+    handleViewportChange();
 
     return () => {
       window.visualViewport?.removeEventListener('resize', handleViewportChange);
@@ -416,31 +419,26 @@ export function PersonaChat({
       </Conversation>
 
       <div 
-        className="z-30 w-full bg-black/95 px-3 pt-2 sm:px-4 md:px-6 transition-[padding,bottom] duration-200" 
-        style={{ 
-          paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
-          position: "sticky",
-          bottom: "0"
-        }}
+        className="z-30 w-full bg-black/95 px-2 pt-2 transition-all duration-200 sticky bottom-0 border-t border-white/5" 
         id="persona-composer-container"
       >
-         <div className="relative mx-auto w-full max-w-5xl">
-            {/* CROSS / FEATURES BUTTON at TOP-RIGHT */}
-            <div id="persona-features-btn" className="absolute -top-16 right-0">
+         <div className="relative mx-auto w-full max-w-6xl">
+            {/* CROSS / FEATURES BUTTON anchored to composer top */}
+            <div id="persona-features-btn" className="absolute -top-14 right-2 sm:right-4">
               <Button 
                 type="button" 
                 variant="ghost" 
                 size="icon" 
-                className="h-14 w-14 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
+                className="h-12 w-12 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
                 onClick={() => setFeaturesOpen(true)}
               >
-                <PlusIcon className="size-8" strokeWidth={3} />
+                <PlusIcon className="size-7" strokeWidth={3} />
               </Button>
             </div>
 
             <PromptInput
               className={cn(
-                "mx-auto w-full max-w-none rounded-[32px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10",
+                "mx-auto w-full max-w-none rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10",
                 (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
               )}
               onSubmit={(_, event) => {
@@ -495,7 +493,7 @@ export function PersonaChat({
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={placeholder}
-                        className="w-full bg-transparent px-4 py-5 text-lg font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed"
+                        className="w-full bg-transparent px-2 py-4 text-[1.125rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-relaxed max-h-[200px] overflow-y-auto scrollbar-hide"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
