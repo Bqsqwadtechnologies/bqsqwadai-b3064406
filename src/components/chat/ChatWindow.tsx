@@ -741,7 +741,7 @@ export function ChatWindow() {
                             onDiscard={dictation.discard}
                           />
                         </div>
-                    )}
+                      )}
                     <PromptInputSubmit
                       status={status}
                       disabled={
