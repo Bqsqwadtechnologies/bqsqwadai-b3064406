@@ -172,7 +172,7 @@ export function ChatWindow() {
     },
   });
 
-  const { messages, sendMessage, setMessages, status, stop, reload } = chat;
+  const { messages, sendMessage, setMessages, status, stop } = chat;
   const isBusy = status === "submitted" || status === "streaming";
 
   useEffect(() => {
@@ -430,9 +430,18 @@ export function ChatWindow() {
                 <div className="mx-auto w-full max-w-4xl">
                   <PromptInput onSubmit={(_, e) => { e.preventDefault(); submit(input); }} className={cn("rounded-[28px] border-neon/30 bg-black/40 backdrop-blur-md transition-all duration-300", (dictation.state as string) === 'recording' && "border-destructive/50 ring-2 ring-destructive/20")}>
                     {(dictation.state as string) === 'recording' ? (
-                      <div className="flex w-full items-center p-2">
-                        <DictationBar state={dictation.state} onCancel={dictation.cancel} onStop={dictation.stop} onSend={(text) => submit(text)} />
-                      </div>
+                    <div className="flex w-full items-center p-2">
+                      <DictationBar 
+                        state={dictation.state}
+                        level={dictation.level}
+                        seconds={dictation.seconds}
+                        language={dictation.language}
+                        onLanguageChange={dictation.setLanguage}
+                        onStop={dictation.stop}
+                        onTranscribe={dictation.transcribe}
+                        onDiscard={dictation.discard}
+                      />
+                    </div>
                     ) : (
                       <div className="flex w-full flex-col">
                         <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
