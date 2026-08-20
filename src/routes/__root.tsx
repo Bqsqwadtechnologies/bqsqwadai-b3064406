@@ -188,7 +188,8 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const context = Route.useRouteContext();
+  const queryClient = context?.queryClient;
   const router = useRouter();
 
   // Google Analytics 4: injected once, then one page_view per SPA navigation.
