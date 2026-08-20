@@ -18,6 +18,9 @@ async function testChat() {
     const assistant = selection.chain[0];
     console.log(`Using assistant: ${assistant.provider} (${assistant.modelId})`);
     
+    // In TanStack Start environment, we can't run this as a standalone script easily if it imports 
+    // modules that expect specific runtime globals or complex dependencies.
+    // However, I can try to execute it and capture the output.
     const result = await streamText({
       model: assistant.model as any,
       system: BQ_SYSTEM_PROMPT,
