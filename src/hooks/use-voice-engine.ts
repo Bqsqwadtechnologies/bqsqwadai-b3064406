@@ -89,6 +89,8 @@ export type VoiceEngineOptions = {
   settings: VoiceSettings;
   /** Provides the current camera frame as a JPEG data URL, when a camera is on. */
   getFrame?: () => string | null;
+  /** Provides a screen capture frame for vision when requested. */
+  getScreenFrame?: () => string | null;
   /** Returns an already-open MediaStream (camera page owns camera + mic). */
   getExternalStream?: () => MediaStream | null;
   /** Decides whether this turn needs the camera frame. */
@@ -102,10 +104,6 @@ export type VoiceEngineOptions = {
   voiceOut?: boolean;
   /** Live playback amplitude while the AI speaks (used for avatar lip-sync). */
   onSpeechLevel?: (level: number) => void;
-  /** Provides a frame for vision when requested. */
-  getFrame?: () => string | null;
-  /** Provides a screen capture frame for vision when requested. */
-  getScreenFrame?: () => string | null;
   /** Fast Response Mode — shorter endpointing and earlier speech. Default on. */
   fastMode?: boolean;
 };
