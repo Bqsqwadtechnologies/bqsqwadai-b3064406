@@ -106,19 +106,33 @@ export const Route = createFileRoute("/api/chat")({
             messages: modelMessages,
             onFinish: async (res) => {
               try {
-                await settleChatReservation(reservation.reservationId, 0, {
-                  inputTokens: res.usage?.inputTokens ?? 0,
-                  outputTokens: res.usage?.outputTokens ?? 0,
-                  model: MODEL_ID,
-                  requestId: (clientRequestId as string) || reservation.reservationId,
-                  status: "completed"
-                });
-                // Persist asynchronously
-                void import("@/lib/chat.server").then(({ writeChat }) => {
-                  writeChat(uid, (chatId as string) || "default", [...uiMessages, { role: "assistant", content: res.text, parts: [{ type: "text", text: res.text }] } as any]);
-                }).catch(e => console.error("[chat] writeChat failed", e));
+                // Backgrounded tasks that don't block the stream response completion
+                const finishTasks = async () => {
+                  try {
+                    await settleChatReservation(reservation.reservationId, 0, {
+                      inputTokens: res.usage?.inputTokens ?? 0,
+                      outputTokens: res.usage?.outputTokens ?? 0,
+                      model: MODEL_ID,
+                      requestId: (clientRequestId as string) || reservation.reservationId,
+                      status: "completed"
+                    });
+                    
+                    const { writeChat } = await import("@/lib/chat.server");
+                    await writeChat(uid, (chatId as string) || "default", [
+                      ...uiMessages, 
+                      { 
+                        role: "assistant", 
+                        content: res.text, 
+                        parts: [{ type: "text", text: res.text }] 
+                      } as any
+                    ]);
+                  } catch (e) {
+                    console.error("[chat] finishTasks inner failure", e);
+                  }
+                };
+                void finishTasks();
               } catch (e) {
-                console.error("[chat] onFinish handler failed", e);
+                console.error("[chat] onFinish top-level failure", e);
               }
             }
           });
