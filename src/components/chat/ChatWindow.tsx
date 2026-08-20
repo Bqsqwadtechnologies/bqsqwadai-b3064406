@@ -139,20 +139,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     }
   });
 
-  // RESTORATION: Inject stored history into the live state
-  useEffect(() => {
-    const targetId = chatId || "default";
-    try {
-      const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0 && messages.length === 0) {
-          setMessages(parsed);
-        }
-      }
-    } catch (e) {}
-  }, [chatId]); // Run once per chat change to hydrate state
-
   // RESTORATION: Load chat history on mount or when chatId changes
   useEffect(() => {
     let active = true;
