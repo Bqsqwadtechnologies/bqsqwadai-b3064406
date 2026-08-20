@@ -75,13 +75,15 @@ export const Route = createFileRoute("/api/chat")({
           let uid = "GUEST";
           let isAdmin = false;
 
-          if (typeof idToken === "string" && idToken.length > 0) {
+          if (typeof idToken === "string" && idToken.length > 20) {
             try {
-              const { requireUid } = await import("@/lib/chat.server");
-              uid = await requireUid(idToken);
-              const { getMyProfile } = await import("@/lib/account.functions");
-              const profile = await getMyProfile({ data: { idToken } });
-              isAdmin = !!profile?.isAdmin;
+              const { verifyIdToken } = await import("@/lib/firebase-admin.server");
+              const user = await verifyIdToken(idToken);
+              uid = user.uid;
+              isAdmin = !!user.isAdmin;
+              
+              const { ensureChatProfile } = await import("@/lib/chat.server");
+              void ensureChatProfile(idToken).catch(e => console.error("[chat] profile sync failed", e));
             } catch (e) {
               console.warn("[chat] auth verification failed, falling back to guest", e);
             }
