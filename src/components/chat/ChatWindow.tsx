@@ -102,10 +102,21 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        headers: async () => {
+          try {
+            const token = await idToken();
+            const headers: Record<string, string> = {
+              "Authorization": `Bearer ${token}`
+            };
+            return headers;
+          } catch (e) {
+            console.warn("[ChatWindow] idToken failed, proceeding without auth:", e);
+            return {} as Record<string, string>;
+          }
+        },
         body: async () => ({
           chatId,
           userName: profile?.fullName ?? "",
-          idToken: await idToken().catch(() => ""),
         }),
       }),
     [chatId, profile?.fullName],
@@ -155,12 +166,28 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     setMessages(prev => [...prev, userMessage]);
     
     try {
+      // Ensure the UI has a chance to update (clear input) before the async request
+      await new Promise(resolve => setTimeout(resolve, 0));
+      
       await sendMessage({ text, messageId }, { attachments: currentAttachments } as any);
-    } catch (err) {
+    } catch (err: any) {
       console.error("[ChatWindow] Send failed:", err);
       // Restore input if it failed so user doesn't lose their work
       setInput(text);
-      // attachments are already cleared, which is a downside, but it's hard to restore them perfectly
+      
+      // If we have an error object from useChat, it's already rendered in the UI below.
+      // If this is a transport-level crash, we should show it.
+      if (!error) {
+        setMessages(prev => [
+          ...prev, 
+          { 
+            id: `err_${Date.now()}`, 
+            role: 'assistant', 
+            content: "Network error: Unable to connect to BQ Sqwad AI. Please check your connection and try again.", 
+            parts: [{ type: 'text', text: "Network error: Unable to connect to BQ Sqwad AI. Please check your connection and try again." }] 
+          } as any
+        ]);
+      }
     }
   }, [sendMessage, readyParts, clearAttachments, setMessages]);
 
@@ -368,9 +395,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
-                          if (!isBusy && (input.trim() || readyParts().length > 0)) {
+                          if (!isBusy) {
                             e.preventDefault();
-                            submit(input);
+                            if (input.trim() || readyParts().length > 0) {
+                              submit(input);
+                            }
                           }
                         }
                       }}
@@ -394,13 +423,20 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
-                    <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full" 
+                    <Button 
+                      type="submit"
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all"
                       onClick={(e) => {
-                        e?.preventDefault();
+                        e.preventDefault();
                         submit(input);
                       }}
-                    />
+                    >
+                      <PromptInputSubmit 
+                        className="h-9 w-9 rounded-full" 
+                      />
+                    </Button>
                   ) : (
                     <PromptInputSubmit 
                       className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 

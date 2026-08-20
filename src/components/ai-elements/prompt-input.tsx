@@ -806,18 +806,25 @@ export const PromptInput = ({
       }
 
       try {
-        const convertedFiles: FileUIPart[] = await Promise.all(
-          files.map(async ({ id: _id, ...item }) => {
-            if (item.url?.startsWith("blob:")) {
+        const convertedFiles: FileUIPart[] = [];
+        
+        // Process sequentially to avoid heavy parallel conversion
+        for (const item of files) {
+          if (item.url?.startsWith("blob:")) {
+            try {
               const dataUrl = await convertBlobUrlToDataUrl(item.url);
-              return {
+              convertedFiles.push({
                 ...item,
                 url: dataUrl ?? item.url,
-              };
+              });
+            } catch (e) {
+              console.error("[PromptInput] Blob conversion failed for", item.id, e);
+              convertedFiles.push(item);
             }
-            return item;
-          }),
-        );
+          } else {
+            convertedFiles.push(item);
+          }
+        }
 
         const result = onSubmit({ files: convertedFiles, text }, event);
 
