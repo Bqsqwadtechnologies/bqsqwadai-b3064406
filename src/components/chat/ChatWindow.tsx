@@ -119,7 +119,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const submit = useCallback((val: string) => {
     const text = val.trim();
     if (!text && readyParts().length === 0) return;
-    if (!user) {
+    if (!user && text) {
       void navigate({ to: "/login" });
       return;
     }
