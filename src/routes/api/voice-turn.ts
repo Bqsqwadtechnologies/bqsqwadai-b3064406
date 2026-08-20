@@ -160,7 +160,7 @@ export const Route = createFileRoute("/api/voice-turn")({
                 : { role: "user" as const, content: parsed.question },
             ],
             tools: {
-              rememberFact: tool({
+              rememberFact: {
                 description: "Save a new lasting detail about the user, their preferences, or their world to long-term memory.",
                 parameters: z.object({
                   fact: z.string().describe("The specific detail to remember."),
@@ -170,8 +170,8 @@ export const Route = createFileRoute("/api/voice-turn")({
                   await saveMemory(uid, { key: fact.slice(0, 30), value: fact, category: "other" });
                   return { success: true };
                 },
-              }),
-              forgetFact: tool({
+              } as any,
+              forgetFact: {
                 description: "Remove a detail from the user's long-term memory.",
                 parameters: z.object({
                   fact: z.string().describe("The detail to forget."),
@@ -185,11 +185,11 @@ export const Route = createFileRoute("/api/voice-turn")({
                   }
                   return { success: true };
                 },
-              }),
+              } as any,
             },
             maxSteps: 5,
             abortSignal: request.signal,
-            onFinish: async ({ usage }) => {
+            onFinish: async ({ usage }: any) => {
               try {
                 const { logUsage } = await import("@/lib/analytics.server");
                 await logUsage({
