@@ -8,6 +8,7 @@ import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit, PromptInputFooter } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2, SquareIcon } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useAuth } from "@/lib/auth-context";
