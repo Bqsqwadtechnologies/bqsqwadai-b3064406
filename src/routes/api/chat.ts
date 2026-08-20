@@ -156,7 +156,18 @@ export const Route = createFileRoute("/api/chat")({
               }
             });
             
-            const response = result.toTextStreamResponse();
+            // The chat UI uses the AI SDK UI-message transport, so the reply must
+            // be sent as a UI message stream (a plain text stream is silently
+            // dropped by the client, which is what killed every "Thinking" turn).
+            const response = result.toUIMessageStreamResponse({
+              originalMessages: uiMessages,
+              onError: (error) => {
+                logError(ctx, "UI stream error", error);
+                return error instanceof Error
+                  ? error.message
+                  : "Something went wrong. Please try again.";
+              },
+            });
             response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
             response.headers.set('X-Content-Type-Options', 'nosniff');
             response.headers.set('X-Request-Id', ctx.requestId);
