@@ -381,13 +381,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </div>
             </div>
           )}
-          {/* Edge-to-edge spacer to ensure last message clears the navigation bar */}
-          <div className="h-[env(safe-area-inset-bottom,20px)] w-full" />
+          {/* Spacer for the fixed composer plus safe-area so the last message stays visible */}
+          <div className="h-[calc(96px+env(safe-area-inset-bottom,0px))] w-full shrink-0" />
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="z-40 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out sticky bottom-0 border-t border-white/5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" id="chat-composer-container">
+      <div className="z-40 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out fixed left-0 right-0 bottom-0 border-t border-white/5 pb-[max(0.5rem,env(safe-area-inset-bottom))] will-change-transform" id="chat-composer-container">
         <div className="relative mx-auto w-full max-w-4xl pointer-events-auto">
           <div className="absolute -top-14 right-2 sm:right-4 z-50">
             <Button 
@@ -449,7 +449,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   </Button>
                 </div>
 
-                <div className="relative flex-1 py-1 px-1">
+                <div className="relative flex-1 min-w-0 max-w-full py-1 px-1">
                   {(dictation.state as string) === 'recording' ? (
                     <div className="flex w-full items-center px-2 min-h-[48px] bg-black/40 rounded-2xl">
                       <VoiceVisualizer level={dictation.level} active={true} className="h-8 flex-1" />
@@ -476,7 +476,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       }}
                       autoFocus
                       placeholder="Message BQ Sqwad AI..."
-                      className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words pointer-events-auto"
+                      className="w-full max-w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto overflow-x-hidden scrollbar-hide whitespace-pre-wrap break-words pointer-events-auto"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
