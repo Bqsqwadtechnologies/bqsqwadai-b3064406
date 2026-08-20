@@ -19,31 +19,24 @@ Do not generate another API key.
 
 Do not use the deleted personal key.
 
+---
+
 1. DISABLE THE OLD OPENAI CONNECTION
 
 Find every reference specifically associated with the deleted personal OpenAI key and disable/remove its usage.
 
 Check:
 
-old OpenAI environment-variable references;
-
-old OpenAI provider configuration;
-
-old chatbot API client;
-
-old chatbot backend/edge function;
-
-old fallback provider;
-
-old model configuration;
-
-old API-key references;
-
-old OpenAI request handlers;
-
-old provider-selection logic;
-
-stale configuration that expects the deleted key.
+- old OpenAI environment-variable references;
+- old OpenAI provider configuration;
+- old chatbot API client;
+- old chatbot backend/edge function;
+- old fallback provider;
+- old model configuration;
+- old API-key references;
+- old OpenAI request handlers;
+- old provider-selection logic;
+- stale configuration that expects the deleted key.
 
 Do NOT delete user data.
 
@@ -53,31 +46,26 @@ Do NOT delete messages.
 
 Do NOT modify unrelated providers.
 
+---
+
 2. DO NOT TOUCH OTHER AI PROVIDERS
 
 Leave these completely alone:
 
-HeyGen
-
-AI video generation
-
-AI Live Camera
-
-AI Live Voice
-
-Business AI
-
-Learning AI
-
-AI Companion
-
-AI Lab
-
-AI Life Mathis
-
-other AI providers
+- HeyGen
+- AI video generation
+- AI Live Camera
+- AI Live Voice
+- Business AI
+- Learning AI
+- AI Companion
+- AI Lab
+- AI Life Mathis
+- other AI providers
 
 For now, we are only disabling the old OpenAI connection.
+
+---
 
 3. DO NOT RECONNECT EVERYTHING AT ONCE
 
@@ -91,6 +79,8 @@ Do NOT make a huge global change.
 
 Do NOT assume the same broken configuration should be reused.
 
+---
+
 4. FIRST CONNECTION: MAIN AI TEXT CHAT ONLY
 
 After the old OpenAI integration has been isolated/disabled, connect ONLY:
@@ -101,27 +91,21 @@ Use the new OpenAI Service Account secret already stored securely in the environ
 
 Do not connect:
 
-Live Camera
-
-Voice
-
-Companion
-
-Learning
-
-Business AI
-
-AI Lab
-
-AI Life Mathis
-
-Search
-
-other OpenAI features
+- Live Camera
+- Voice
+- Companion
+- Learning
+- Business AI
+- AI Lab
+- AI Life Mathis
+- Search
+- other OpenAI features
 
 yet.
 
 The first objective is to get the main text chatbot working by itself.
+
+---
 
 5. MAIN TEXT CHAT ARCHITECTURE
 
@@ -153,6 +137,8 @@ The OpenAI secret must remain server-side.
 
 Never expose it to the browser.
 
+---
+
 6. TEST THE MAIN CHAT BEFORE CONNECTING ANYTHING ELSE
 
 Test:
@@ -161,31 +147,24 @@ Test A
 
 Send:
 
-Hello
+"Hello"
 
 Verify:
 
-Send button works;
-
-user message appears;
-
-user message is preserved;
-
-backend receives the message;
-
-new service-account credential authenticates;
-
-OpenAI receives the request;
-
-real response comes back;
-
-AI response appears.
+- Send button works;
+- user message appears;
+- user message is preserved;
+- backend receives the message;
+- new service-account credential authenticates;
+- OpenAI receives the request;
+- real response comes back;
+- AI response appears.
 
 Test B
 
 Send:
 
-What is 2 + 2?
+"What is 2 + 2?"
 
 Verify the AI responds correctly.
 
@@ -201,6 +180,8 @@ Refresh/reopen the conversation.
 
 Verify the conversation remains saved.
 
+---
+
 7. IF MAIN CHAT FAILS, STOP
 
 If the main text chatbot fails:
@@ -213,29 +194,21 @@ Find the exact failure first.
 
 Check:
 
-secret exists;
-
-backend can read secret;
-
-OpenAI authentication;
-
-model;
-
-endpoint;
-
-request format;
-
-response format;
-
-React state;
-
-database save;
-
-network request;
-
-runtime errors.
+- secret exists;
+- backend can read secret;
+- OpenAI authentication;
+- model;
+- endpoint;
+- request format;
+- response format;
+- React state;
+- database save;
+- network request;
+- runtime errors.
 
 Give the actual error instead of hiding it.
+
+---
 
 8. ONLY AFTER MAIN CHAT WORKS
 
@@ -243,29 +216,22 @@ Once the main AI text chatbot passes all tests, reconnect the next OpenAI-powere
 
 Recommended order:
 
-Main AI Chat
-
-Voice-to-Text
-
-AI Voice Chat
-
-AI Live Camera/Vision
-
-AI Companion
-
-Learning AI
-
-Business AI
-
-AI Life Mathis
-
-AI Lab / Advanced AI Lab
-
-Existing OpenAI-powered search/file features
+1. Main AI Chat
+2. Voice-to-Text
+3. AI Voice Chat
+4. AI Live Camera/Vision
+5. AI Companion
+6. Learning AI
+7. Business AI
+8. AI Life Mathis
+9. AI Lab / Advanced AI Lab
+10. Existing OpenAI-powered search/file features
 
 After each feature:
 
 CONNECT → TEST → CONFIRM → THEN MOVE TO THE NEXT.
+
+---
 
 9. DO NOT CHANGE HEYGEN
 
@@ -273,23 +239,22 @@ HeyGen remains the video-generation provider.
 
 Do not modify or reconnect HeyGen as part of this OpenAI reset.
 
+---
+
 10. DO NOT DELETE DATA
 
 Absolutely do NOT:
 
-clear Firestore;
-
-delete conversations;
-
-delete messages;
-
-recreate user accounts;
-
-reset authentication;
-
-wipe profiles.
+- clear Firestore;
+- delete conversations;
+- delete messages;
+- recreate user accounts;
+- reset authentication;
+- wipe profiles.
 
 We are resetting API/provider configuration only.
+
+---
 
 11. DO NOT HIDE FAILURES
 
@@ -297,25 +262,20 @@ If a feature fails, show the actual technical cause during development.
 
 For example:
 
-authentication failure;
-
-missing environment secret;
-
-permission problem;
-
-invalid model;
-
-invalid endpoint;
-
-backend error;
-
-network error;
-
-response parsing error.
+- authentication failure;
+- missing environment secret;
+- permission problem;
+- invalid model;
+- invalid endpoint;
+- backend error;
+- network error;
+- response parsing error.
 
 Do not show a fake successful response.
 
 Do not silently fall back to another provider.
+
+---
 
 🚨 FINAL RULE
 
