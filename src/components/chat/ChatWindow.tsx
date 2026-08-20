@@ -325,14 +325,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
               >
                 <MessageResponse>
-                  {m.parts?.find(p => p.type === 'text')?.text || ''}
+                  {m.content || m.parts?.find(p => p.type === 'text')?.text || ''}
                 </MessageResponse>
               </MessageContent>
               {m.role === 'assistant' && (
                 <MessageToolbar 
                   messageId={m.id}
                   chatId={chatId}
-                  content={m.parts?.find(p => p.type === 'text')?.text || ''}
+                  content={m.content || m.parts?.find(p => p.type === 'text')?.text || ''}
                 />
               )}
             </Message>
@@ -340,7 +340,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           {(status === "submitted" || status === "streaming") && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
-                <Shimmer>Thinking...</Shimmer>
+                {messages.findLast(m => m.role === 'assistant' && m.id.startsWith('streaming-')) ? (
+                  <MessageResponse>
+                    {messages.findLast(m => m.role === 'assistant' && m.id.startsWith('streaming-'))?.content}
+                  </MessageResponse>
+                ) : (
+                  <Shimmer>Thinking...</Shimmer>
+                )}
               </MessageContent>
             </Message>
           )}
