@@ -125,11 +125,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   });
 
   const isBusy = status === "submitted" || status === "streaming";
+  const [lastUserMessage, setLastUserMessage] = useState<string>("");
 
-  const submit = useCallback((val: string) => {
+  const submit = useCallback(async (val: string) => {
     const text = val.trim();
-    if (!text && readyParts().length === 0) return;
+    const currentAttachments = readyParts();
+    if (!text && currentAttachments.length === 0) return;
     
+    // Optimistically update messages
     const messageId = `msg_${Date.now()}`;
     const userMessage: any = {
       id: messageId,
@@ -137,23 +140,33 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       content: text,
       parts: [
         { type: "text", text },
-        ...readyParts().map(p => ({ type: "file", data: p }))
+        ...currentAttachments.map(p => ({ type: "file", data: p }))
       ],
       createdAt: new Date(),
     };
 
-    setMessages(prev => [...prev, userMessage]);
-    void sendMessage({ text, messageId }, { attachments: readyParts() } as any);
-    setInput("");
+    setLastUserMessage(text);
+    setInput(""); // Clear input immediately for responsiveness
     clearAttachments();
-  }, [sendMessage, readyParts, clearAttachments]);
+    
+    setMessages(prev => [...prev, userMessage]);
+    
+    try {
+      await sendMessage({ text, messageId }, { attachments: currentAttachments } as any);
+    } catch (err) {
+      console.error("[ChatWindow] Send failed:", err);
+      // Restore input if it failed so user doesn't lose their work
+      setInput(text);
+      // attachments are already cleared, which is a downside, but it's hard to restore them perfectly
+    }
+  }, [sendMessage, readyParts, clearAttachments, setMessages]);
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">
       <header className="flex h-16 items-center justify-between border-b border-white/10 bg-black/60 px-4 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="h-12 w-12 text-silver hover:text-white">
-            <Menu className="size-6" />
+          <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="h-10 w-10 text-silver hover:text-white">
+            <Menu className="size-5" />
           </Button>
           <div className="flex items-center gap-3">
             <LogoMark size="sm" />
@@ -164,8 +177,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })} className="h-12 w-12 text-silver hover:text-white">
-            <MessageSquarePlus className="size-6" />
+          <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })} className="h-10 w-10 text-silver hover:text-white">
+            <MessageSquarePlus className="size-5" />
           </Button>
           <AppMenu conversation={{
             messages,
@@ -202,11 +215,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 >
                   {text}
                 </MessageContent>
-                <MessageToolbar 
-                  messageId={m.id}
-                  chatId={chatId}
-                  content={text}
-                />
+                {m.role === 'assistant' && (
+                  <MessageToolbar 
+                    messageId={m.id}
+                    chatId={chatId}
+                    content={text}
+                  />
+                )}
               </Message>
             );
           })}
@@ -262,17 +277,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out sticky bottom-0 border-t border-white/5 pb-[env(safe-area-inset-bottom)]" id="chat-composer-container">
+      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out sticky bottom-0 border-t border-white/5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" id="chat-composer-container">
         <div className="relative mx-auto w-full max-w-4xl">
           <div className="absolute -top-14 right-2 sm:right-4">
             <Button 
               type="button" 
               variant="ghost" 
               size="icon" 
-              className="h-12 w-12 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
+              className="h-10 w-10 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
               onClick={() => setFeaturesOpen(true)}
             >
-              <Plus className="size-7" strokeWidth={3} />
+              <Plus className="size-6" strokeWidth={3} />
             </Button>
           </div>
 
@@ -290,8 +305,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
-              <div className="grid grid-cols-[48px_1fr_48px] items-center w-full px-2 py-1 gap-1 min-h-[56px]">
-                <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
+              <div className="grid grid-cols-[44px_1fr_44px] items-center w-full px-2 py-1 gap-1 min-h-[50px]">
+                <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-11">
                   <Button 
                     type="button" 
                     variant="ghost" 
@@ -300,19 +315,26 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       "h-10 w-10 text-silver hover:text-white transition-colors",
                       (dictation.state as string) === "recording" && "text-destructive"
                     )} 
-                    onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
+                    onClick={async () => {
+                      if (dictation.state === "recording") {
+                        dictation.stop();
+                      } else {
+                        // Ensure we request permission
+                        try {
+                          await dictation.start();
+                        } catch (e) {
+                          console.error("Mic start failed", e);
+                        }
+                      }
+                    }}
                   >
                     <Mic className="size-6" />
                   </Button>
                   
-                  {(dictation.state as string) === 'idle' && (
-                    <>
-                      <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
-                      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
-                        <Paperclip className="size-6" />
-                      </Button>
-                    </>
-                  )}
+                  <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
+                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
+                    <Paperclip className="size-6" />
+                  </Button>
                 </div>
 
                 <div className="relative flex items-center w-full overflow-hidden self-center py-1">
@@ -333,25 +355,27 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       ref={textareaRef}
                       value={input}
                       onChange={(e) => {
-                        setInput(e.target.value);
-                        // Removed guest login redirect on change to allow typing
+                        const val = e.target.value;
+                        setInput(val);
                       }}
                       onFocus={() => { 
                         // Removed guest login redirect on focus to allow exploration
                       }}
                       placeholder="Message BQ Sqwad AI..."
-                      className="w-full bg-transparent px-2 py-2 text-[1rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[160px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
+                      className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          submit(input);
+                          if (!isBusy && (input.trim() || readyParts().length > 0)) {
+                            e.preventDefault();
+                            submit(input);
+                          }
                         }
                       }}
                     />
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 self-end pb-1 w-12">
+                <div className="flex items-center justify-center shrink-0 self-end pb-1 w-11">
                   {isBusy ? (
                     <Button 
                       type="button" 
@@ -368,11 +392,19 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
                     <PromptInputSubmit 
-                      className="h-10 w-10 rounded-full" 
-                      onClick={() => submit(input)}
+                      className="h-9 w-9 rounded-full" 
+                      onClick={(e) => {
+                        e?.preventDefault();
+                        submit(input);
+                      }}
                     />
                   ) : (
-                    <div className="h-10 w-10" />
+                    <PromptInputSubmit 
+                      className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 
+                      onClick={(e) => {
+                        e?.preventDefault();
+                      }}
+                    />
                   )}
                 </div>
               </div>
