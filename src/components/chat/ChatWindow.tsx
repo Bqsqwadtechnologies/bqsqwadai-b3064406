@@ -15,7 +15,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useDictation } from "@/hooks/use-dictation";
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageToolbar } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
@@ -236,27 +236,26 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </p>
             </div>
           )}
-          {messages.map((m) => {
-            const text = m.parts?.map(p => p.type === 'text' ? (p as any).text : '').join('').trim();
-            return (
-              <Message key={m.id} from={m.role}>
-                <MessageContent 
-                  attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
-                >
-                  {text}
-                </MessageContent>
-                {m.role === 'assistant' && (
-                  <MessageToolbar 
-                    messageId={m.id}
-                    chatId={chatId}
-                    content={text}
-                  />
-                )}
-              </Message>
-            );
-          })}
-          {(status === "submitted" || status === "streaming") && messages[messages.length - 1]?.role !== 'assistant' && (
-            <Message from="assistant">
+          {messages.map((m) => (
+            <Message key={m.id} from={m.role} data-from={m.role}>
+              <MessageContent 
+                attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
+              >
+                <MessageResponse>
+                  {m.parts?.find(p => p.type === 'text')?.text || ''}
+                </MessageResponse>
+              </MessageContent>
+              {m.role === 'assistant' && (
+                <MessageToolbar 
+                  messageId={m.id}
+                  chatId={chatId}
+                  content={m.parts?.find(p => p.type === 'text')?.text || ''}
+                />
+              )}
+            </Message>
+          ))}
+          {(status === "submitted" || status === "streaming") && (
+            <Message from="assistant" data-from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
               </MessageContent>
@@ -423,20 +422,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
-                    <Button 
-                      type="submit"
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        submit(input);
-                      }}
-                    >
-                      <PromptInputSubmit 
-                        className="h-9 w-9 rounded-full" 
-                      />
-                    </Button>
+                    <PromptInputSubmit 
+                      className="h-9 w-9 rounded-full" 
+                    />
                   ) : (
                     <PromptInputSubmit 
                       className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 

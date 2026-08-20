@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/chat")({
 
           if (selection.chain.length === 0) {
             console.error("[chat] No assistant chain available");
-            return new Response("AI services unavailable", { status: 503 });
+            return new Response("AI services unavailable. Please check your API keys.", { status: 503 });
           }
           
           const resolved = selection.chain[0];
@@ -123,11 +123,13 @@ export const Route = createFileRoute("/api/chat")({
           const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
           
           try {
+            console.log("[chat] Starting streamText with model:", MODEL_ID);
             const result = streamText({
               model: resolved.model as any,
               system: BQ_SYSTEM_PROMPT,
               messages: modelMessages,
               onFinish: async (res) => {
+                console.log("[chat] Stream finished. Usage:", res.usage);
                 try {
                   const finishTasks = async () => {
                     try {
@@ -163,7 +165,14 @@ export const Route = createFileRoute("/api/chat")({
               }
             });
             
-            return result.toTextStreamResponse();
+            // Explicitly pipe the response to ensure headers and streaming work correctly
+            const streamResponse = result.toTextStreamResponse();
+            
+            // Add Cache-Control zero to prevent Service Worker or CDNs from caching AI replies
+            streamResponse.headers.set('Cache-Control', 'no-store, max-age=0');
+            
+            console.log("[chat] Returning TextStreamResponse");
+            return streamResponse;
           } catch (streamErr) {
             console.error("[chat] streamText start failure:", streamErr);
             if (reservationId) {
@@ -174,7 +183,8 @@ export const Route = createFileRoute("/api/chat")({
           }
         } catch (err) {
           console.error("[chat] endpoint failure", err);
-          return new Response("Something went wrong. Please try again.", { status: 500 });
+          const errorMessage = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+          return new Response(errorMessage, { status: 500 });
         }
       }
     }

@@ -361,22 +361,14 @@ export function PersonaChat({
             </div>
           ) : (
 
-            messages.map((message, index) => {
-              const text = message.parts
-                .map((part) => (part.type === "text" ? (part as { text: string }).text : ""))
-                .join("\n")
-                .trim();
-              const showFooter =
-                message.role === "assistant" &&
-                !!renderAssistantFooter &&
-                text.length > 0 &&
-                (index < messages.length - 1 || !isBusy);
-              return (
-                <Message key={message.id} from={message.role}>
+            messages.map((message, index) => (
+                <Message key={message.id} from={message.role} data-from={message.role}>
                   <MessageContent>
                     {message.parts.map((part, i) =>
                       part.type === "text" ? (
-                        <MessageResponse key={i} className="text-[1.0625rem] leading-relaxed text-white/95">{(part as { text: string }).text}</MessageResponse>
+                        <MessageResponse key={i} className="text-[1.0625rem] leading-relaxed text-white/95">
+                          {(part as { text: string }).text}
+                        </MessageResponse>
                       ) : part.type === "data-deviceAction" ? (
                         (() => {
                           const data = (
@@ -396,21 +388,31 @@ export function PersonaChat({
                         />
                       ) : null,
                     )}
-                    {showFooter ? <div className="mt-2">{renderAssistantFooter(text)}</div> : null}
+                    {message.role === "assistant" &&
+                      !!renderAssistantFooter &&
+                      (index < messages.length - 1 || !isBusy) && (
+                        <div className="mt-2">
+                          {renderAssistantFooter(
+                            message.parts
+                              .map((p) => (p.type === "text" ? (p as { text: string }).text : ""))
+                              .join("")
+                              .trim()
+                          )}
+                        </div>
+                      )}
                   </MessageContent>
                   <MessageToolbar 
                     chatId={persona}
                     messageId={message.id}
-                    content={text}
-                    onVoice={voice ? () => createSpeechStream({ voiceId: profile?.voiceId }).push(text) : undefined}
+                    content={message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()}
+                    onVoice={voice ? () => createSpeechStream({ voiceId: profile?.voiceId }).push(message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()) : undefined}
                     onCopy={() => copyMessage(message)}
                     className={message.role === "user" ? "justify-end" : ""}
                   />
                 </Message>
-              );
-            })
+            ))
           )}
-          {status === "submitted" && (
+          {isBusy && (
             <Message from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
