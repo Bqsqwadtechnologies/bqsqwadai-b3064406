@@ -80,10 +80,10 @@ export function AdminBranding() {
                 />
                 <Button variant="hero" size="sm" className="gap-2" disabled={uploading || isLoading}>
                   {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-                  Upload New Logo
+                  Change Logo
                 </Button>
               </div>
-              <Button variant="silver" size="sm" onClick={handleReset} className="gap-2" disabled={isLoading}>
+              <Button variant="silver" size="sm" onClick={handleReset} className="gap-2" disabled={isLoading || !config?.logoUrl}>
                 <RefreshCcw className="size-4" />
                 Reset to Default
               </Button>
