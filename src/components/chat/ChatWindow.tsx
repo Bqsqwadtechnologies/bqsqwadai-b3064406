@@ -384,9 +384,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
-                          if (!isBusy && (input.trim() || readyParts().length > 0)) {
+                          if (!isBusy) {
                             e.preventDefault();
-                            submit(input);
+                            if (input.trim() || readyParts().length > 0) {
+                              submit(input);
+                            }
                           }
                         }
                       }}
