@@ -144,8 +144,8 @@ export const Route = createFileRoute("/api/voice-turn")({
         const started = Date.now();
         const primary = providers[0]!;
         try {
-          const result = streamText({
-            model: primary.model as any,
+          const result = (streamText as any)({
+            model: primary.model,
             system,
             messages: [
               ...history,
@@ -187,6 +187,7 @@ export const Route = createFileRoute("/api/voice-turn")({
                 },
               }),
             },
+            maxSteps: 5,
             abortSignal: request.signal,
             onFinish: async ({ usage }) => {
               try {
