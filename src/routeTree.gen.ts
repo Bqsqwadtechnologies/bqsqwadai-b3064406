@@ -67,6 +67,7 @@ import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/publi
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
@@ -364,6 +365,11 @@ const ApiPublicHeygenWebhookRoute = ApiPublicHeygenWebhookRouteImport.update({
   path: '/api/public/heygen-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCreditReconcileRoute =
   ApiPublicCreditReconcileRouteImport.update({
     id: '/api/public/credit-reconcile',
@@ -441,6 +447,7 @@ export interface FileRoutesByFullPath {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -504,6 +511,7 @@ export interface FileRoutesByTo {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -569,6 +577,7 @@ export interface FileRoutesById {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
@@ -635,6 +644,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
+    | '/api/public/health'
     | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -698,6 +708,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
+    | '/api/public/health'
     | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -762,6 +773,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
+    | '/api/public/health'
     | '/api/public/heygen-webhook'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
@@ -824,6 +836,7 @@ export interface RootRouteChildren {
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
+  ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicHeygenWebhookRoute: typeof ApiPublicHeygenWebhookRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
@@ -1242,6 +1255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHeygenWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/credit-reconcile': {
       id: '/api/public/credit-reconcile'
       path: '/api/public/credit-reconcile'
@@ -1349,6 +1369,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
+  ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicHeygenWebhookRoute: ApiPublicHeygenWebhookRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
