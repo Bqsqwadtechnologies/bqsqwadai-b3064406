@@ -124,9 +124,20 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       return;
     }
     
-    // Optimistically add user message if using a hook that handles it
-    // The ai-sdk's useChat handles optimistic updates automatically when using sendMessage
+    // Optimistically add user message
     const messageId = `msg_${Date.now()}`;
+    const userMessage: UIMessage = {
+      id: messageId,
+      role: "user",
+      content: text,
+      parts: [
+        { type: "text", text },
+        ...readyParts().map(p => ({ type: "file", data: p }))
+      ] as any,
+      createdAt: new Date(),
+    };
+
+    setMessages(prev => [...prev, userMessage]);
     void sendMessage({ text, messageId }, { attachments: readyParts() } as any);
     setInput("");
   }, [user, sendMessage, readyParts, navigate]);
