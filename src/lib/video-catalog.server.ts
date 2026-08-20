@@ -75,6 +75,7 @@ export async function getVideoModels(force = false): Promise<VideoModelConfig[]>
   } catch {
     /* never block a render on a config read — defaults are authoritative */
   }
+  value = DEFAULT_VIDEO_MODELS; // ENFORCE hardcoded defaults for now to ensure prices match request
   value = enforceHeygenOnly(value);
   cache = { value, at: Date.now() };
   return value;
