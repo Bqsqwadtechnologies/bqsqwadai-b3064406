@@ -121,7 +121,7 @@ export async function runVideoStart(input: {
   const quality = normaliseVideoQualityTier(input.quality);
   
   // Map standard video quality to HeyGen quality
-  const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : "standard";
+  const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : quality === "hd" ? "1080p" : "standard";
   
   const balance = await getBalance(uid);
   const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
@@ -131,12 +131,10 @@ export async function runVideoStart(input: {
 
   const result = await runHeygenStart({
     idToken: input.idToken,
-    typeId: "avatar-iii", // Standard presenter
+    typeId: input.presenter === false ? "video-agent" : "avatar-iii",
     quality: heygenQuality as any,
     aspect: "landscape" as any,
     text: input.prompt,
-    // Ensure we respect the presenter flag: normal text-to-video should be scriptless if false
-    ...(input.presenter === false ? { typeId: "video-agent" } : {}),
   });
 
 

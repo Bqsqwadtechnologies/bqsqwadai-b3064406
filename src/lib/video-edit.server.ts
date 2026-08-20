@@ -13,11 +13,15 @@ export type EditStatus =
 
 export async function runVideoEditStart(input: any): Promise<any> {
   const { runHeygenStart } = await import("@/lib/heygen-actions.server");
+  const { normaliseEditQuality } = await import("@/lib/video-edit-pricing");
+  const quality = normaliseEditQuality(input.quality);
+  const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : quality === "hd" ? "1080p" : "standard";
+
   // Route legacy edit requests to the HeyGen engine
   return runHeygenStart({
     idToken: input.idToken,
     typeId: "video-agent",
-    quality: input.quality || "1080p",
+    quality: heygenQuality as any,
     aspect: "auto",
     text: `Edit this video: ${input.operation} ${input.detail || ""}`,
     requestId: input.requestId,

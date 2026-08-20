@@ -494,7 +494,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
                 {source.durationLabel} · {formatFileSize(source.sizeBytes)} · {source.resolution}
               </p>
               <p className="text-muted-foreground">
-                Duration confirmed on our servers — {seconds} seconds will be billed.
+                Your video is ready — {seconds} seconds at {VIDEO_EDIT_RATES[quality]} credits/s will be charged.
               </p>
             </div>
           </div>
