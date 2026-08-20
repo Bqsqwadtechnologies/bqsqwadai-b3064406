@@ -188,12 +188,13 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const context = Route.useRouteContext();
+  const context = typeof window !== 'undefined' ? Route.useRouteContext() : null;
   const queryClient = context?.queryClient;
-  const router = useRouter();
+  const router = typeof window !== 'undefined' ? useRouter() : null;
 
   // Google Analytics 4: injected once, then one page_view per SPA navigation.
   useEffect(() => {
+    if (!router) return;
     primePageView(window.location.pathname + window.location.search);
     initAnalytics();
     const unsubscribe = router.subscribe("onResolved", () => {
@@ -309,7 +310,7 @@ function RootComponent() {
   const isMaintenance = false;
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient!}>
       <AuthProvider>
         <CreditsProvider>
           <LiveProvider>
