@@ -344,7 +344,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <Message from="assistant" data-from="assistant">
               <MessageContent>
                 {(() => {
-                  const streamingMsg = [...messages].reverse().find(m => m.role === 'assistant' && m.id.startsWith('streaming-')) as any;
+                  const streamingMsg = [...messages].reverse().find(m => m.role === 'assistant' && (m.id.startsWith('streaming-') || (m as any).content)) as any;
                   if (streamingMsg?.content) {
                     return <MessageResponse>{streamingMsg.content}</MessageResponse>;
                   }
