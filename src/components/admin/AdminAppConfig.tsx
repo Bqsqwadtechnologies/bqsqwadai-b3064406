@@ -108,11 +108,31 @@ export function AdminAppConfig() {
           </div>
         </div>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2 border-t pt-4">
-        <Button onClick={handleSave} disabled={isLoading} className="gap-2">
-          {isLoading ? <Loader2 className="animate-spin size-4" /> : <Save className="size-4" />}
-          Save Changes
-        </Button>
+      <CardFooter className="flex flex-col items-end gap-3 border-t pt-4">
+        {dirty && (
+          <p className="text-xs text-amber-500 font-medium">
+            You have unsaved changes.
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button 
+            variant="ghost" 
+            onClick={() => setForm({
+              name: config?.name || "",
+              shortDescription: config?.shortDescription || "",
+              fullDescription: config?.fullDescription || "",
+              logoUrl: config?.logoUrl || "",
+              faviconUrl: config?.faviconUrl || "",
+            })}
+            disabled={!dirty || isLoading}
+          >
+            Discard
+          </Button>
+          <Button onClick={handleSave} disabled={!dirty || isLoading} className="gap-2">
+            {isLoading ? <Loader2 className="animate-spin size-4" /> : <Save className="size-4" />}
+            Save Changes
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );
