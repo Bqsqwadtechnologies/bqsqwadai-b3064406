@@ -4,13 +4,13 @@ import { type LanguageModel } from "ai";
 
 /**
  * Isolated configuration for the main text chatbot.
- * Strictly uses OPENAI_TEXT_CHAT_API_KEY with no fallback to other systems.
+ * Uses the OpenAI service-account credential (server-side only, never exposed).
  */
 export function getMainChatModel(tier: RoutingTier = "normal"): { model: LanguageModel; modelId: string } {
-  const key = process.env.service_account_api_key ?? process.env.OPENAI_TEXT_CHAT_API_KEY;
-  
+  const key = process.env.service_account_api_key;
+
   if (!key || key.trim().length < 10) {
-    throw new Error("CRITICAL: Main Chatbot OpenAI key is not configured. Please add OPENAI_TEXT_CHAT_API_KEY to secrets.");
+    throw new Error("CRITICAL: The OpenAI service-account credential is not configured on the server.");
   }
 
   const provider = createOpenAI({

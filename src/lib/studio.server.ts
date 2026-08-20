@@ -349,12 +349,12 @@ export async function generateImageBytes(
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      model: "dall-e-3",
+      // gpt-image-1 is the image model available to the OpenAI service account.
+      model: "gpt-image-1",
       prompt: instruction,
-      n: 1, // DALL-E 3 only supports n=1 currently
-      size: quality === "standard" ? "1024x1024" : "1792x1024",
-      quality: quality === "standard" ? "standard" : "hd",
-      response_format: "b64_json",
+      n: 1,
+      size: quality === "standard" ? "1024x1024" : "1536x1024",
+      quality: quality === "standard" ? "medium" : "high",
     }),
   });
   if (!res.ok) {
