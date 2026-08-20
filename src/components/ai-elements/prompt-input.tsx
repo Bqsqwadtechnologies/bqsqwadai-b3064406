@@ -934,11 +934,15 @@ export const PromptInputTextarea = ({
         const submitButton = formElement.querySelector(
           'button[type="submit"]',
         ) as HTMLButtonElement | null;
-        if (submitButton?.disabled) {
-          return;
+        
+        // Use standard button detection, but allow direct click if button is present
+        if (submitButton) {
+          if (!submitButton.disabled) {
+            submitButton.click();
+          }
+        } else {
+          formElement.requestSubmit();
         }
-
-        formElement.requestSubmit();
       }
 
       // Remove last attachment when Backspace is pressed and textarea is empty
