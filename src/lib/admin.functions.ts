@@ -14,7 +14,7 @@ export const checkAdminStatus = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     try {
       const user = await verifyIdToken(data.idToken);
-      return { isAdmin: user.isAdmin };
+      return { isAdmin: user.isAdmin || user.isSuperAdmin };
     } catch (error) {
       console.error("Admin check failed:", error);
       return { isAdmin: false };
@@ -37,7 +37,7 @@ export const getAdminOverview = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin) throw new Error("Unauthorized");
+    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
 
     const [users, announcements] = await Promise.all([
       admin.adminListDocs("users"),
@@ -62,7 +62,7 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin) throw new Error("Unauthorized");
+    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
     
     // Minimal mock to fix UI errors
     return { 
@@ -102,7 +102,7 @@ export const adminCreateAnnouncement = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin) throw new Error("Unauthorized");
+    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
     await admin.adminSetDoc(`announcements/${Date.now()}`, { 
       title: data.title, 
       content: data.body, 
@@ -118,7 +118,7 @@ export const adminManageAnnouncement = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin) throw new Error("Unauthorized");
+    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
     if (data.action === "delete") {
       await admin.adminDeleteDoc(`announcements/${data.id}`);
     } else {

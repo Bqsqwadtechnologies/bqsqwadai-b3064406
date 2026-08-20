@@ -289,7 +289,7 @@ export async function resolveAdmin(
     );
   }
 
-  const role: AdminRole = owner ? "super_admin" : account!.role;
+  const role: AdminRole = user.isSuperAdmin ? "super_admin" : account!.role;
 
   if (role === "super_admin" && security.superAdminIpAllowlist.length > 0) {
     if (!ip || !security.superAdminIpAllowlist.includes(ip)) {
@@ -355,7 +355,7 @@ export async function requirePermission(
   // regardless of what the token claims.
   const { ROLE_PERMISSIONS } = await import("./admin-roles");
   const allowed = ROLE_PERMISSIONS[identity.role]?.includes(permission);
-  if (!allowed && identity.role !== "super_admin") {
+  if (!allowed && identity.role !== "super_admin" && !identity.isOwner) {
      throw new AdminAccessError(
       `Your admin role (${identity.role}) is not permitted to perform the "${permission}" action.`,
       "forbidden",
@@ -384,7 +384,7 @@ export async function requirePermission(
     }
   }
   
-  if (!identity.permissions.includes(permission)) {
+  if (!identity.permissions.includes(permission) && identity.role !== "super_admin" && !identity.isOwner) {
     await auditLog({
       actorUid: identity.uid,
       actorEmail: identity.email,

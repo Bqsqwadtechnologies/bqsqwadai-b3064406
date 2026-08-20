@@ -60,6 +60,7 @@ export type VerifiedUser = {
   name: string | null;
   picture: string | null;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
 };
 
 export async function verifyIdToken(idToken: string): Promise<VerifiedUser> {
@@ -77,6 +78,10 @@ export async function verifyIdToken(idToken: string): Promise<VerifiedUser> {
     name: typeof payload.name === "string" ? payload.name : null,
     picture: typeof payload.picture === "string" ? payload.picture : null,
     isAdmin:
+      payload.email_verified === true &&
+      !!email &&
+      email.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
+    isSuperAdmin:
       payload.email_verified === true &&
       !!email &&
       email.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
