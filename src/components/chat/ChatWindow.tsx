@@ -319,34 +319,37 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </p>
             </div>
           )}
-          {messages.map((m) => (
-            <Message key={m.id} from={m.role} data-from={m.role}>
-              <MessageContent 
-                attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
-              >
-                <MessageResponse>
-                  {m.content || m.parts?.find(p => p.type === 'text')?.text || ''}
-                </MessageResponse>
-              </MessageContent>
-              {m.role === 'assistant' && (
-                <MessageToolbar 
-                  messageId={m.id}
-                  chatId={chatId}
-                  content={m.content || m.parts?.find(p => p.type === 'text')?.text || ''}
-                />
-              )}
-            </Message>
-          ))}
+          {messages.map((m) => {
+            const textContent = (m as any).content || m.parts?.find(p => p.type === 'text')?.text || '';
+            return (
+              <Message key={m.id} from={m.role} data-from={m.role}>
+                <MessageContent 
+                  attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
+                >
+                  <MessageResponse>
+                    {textContent}
+                  </MessageResponse>
+                </MessageContent>
+                {m.role === 'assistant' && (
+                  <MessageToolbar 
+                    messageId={m.id}
+                    chatId={chatId}
+                    content={textContent}
+                  />
+                )}
+              </Message>
+            );
+          })}
           {(status === "submitted" || status === "streaming") && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
-                {messages.findLast(m => m.role === 'assistant' && m.id.startsWith('streaming-')) ? (
-                  <MessageResponse>
-                    {messages.findLast(m => m.role === 'assistant' && m.id.startsWith('streaming-'))?.content}
-                  </MessageResponse>
-                ) : (
-                  <Shimmer>Thinking...</Shimmer>
-                )}
+                {(() => {
+                  const streamingMsg = [...messages].reverse().find(m => m.role === 'assistant' && m.id.startsWith('streaming-')) as any;
+                  if (streamingMsg?.content) {
+                    return <MessageResponse>{streamingMsg.content}</MessageResponse>;
+                  }
+                  return <Shimmer>Thinking...</Shimmer>;
+                })()}
               </MessageContent>
             </Message>
           )}
