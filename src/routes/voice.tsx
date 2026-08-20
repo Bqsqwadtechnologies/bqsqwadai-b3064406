@@ -41,36 +41,40 @@ function VoicePage() {
   const [mode, setMode] = useState<Mode>("tutor");
 
   return (
-    <Layout>
+    <Layout bare>
       <RequireAuth>
-        <h1 className="sr-only">Live Voice Assistant</h1>
-        <div className="mx-auto flex w-full max-w-lg flex-wrap items-center justify-center gap-2 pt-3">
-          <div className="flex items-center gap-1 rounded-full border border-border/60 bg-background/70 p-1 backdrop-blur-md">
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === "tutor" ? "hero" : "ghost"}
-              onClick={() => setMode("tutor")}
-              className="rounded-full"
-            >
-              <Sparkles className="mr-1.5 size-3.5" />
-              Voice Tutor
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === "classic" ? "hero" : "ghost"}
-              onClick={() => setMode("classic")}
-              className="rounded-full"
-            >
-              <Mic className="mr-1.5 size-3.5" />
-              Classic assistant
-            </Button>
+        <div className="flex flex-col h-dvh w-full overflow-hidden bg-black">
+          <h1 className="sr-only">Live Voice Assistant</h1>
+          <div className="mx-auto flex w-full max-w-lg flex-wrap items-center justify-center gap-2 pt-3 z-50">
+            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-black/40 p-1 backdrop-blur-md">
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "tutor" ? "hero" : "ghost"}
+                onClick={() => setMode("tutor")}
+                className="rounded-full"
+              >
+                <Sparkles className="mr-1.5 size-3.5" />
+                Voice Tutor
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "classic" ? "hero" : "ghost"}
+                onClick={() => setMode("classic")}
+                className="rounded-full"
+              >
+                <Mic className="mr-1.5 size-3.5" />
+                Classic assistant
+              </Button>
+            </div>
+          </div>
+          <div className="flex-1 relative min-h-0">
+            <LazyPanel>
+              {mode === "tutor" ? <VoiceTutor /> : <LiveAssistant withCamera={false} />}
+            </LazyPanel>
           </div>
         </div>
-        <LazyPanel>
-          {mode === "tutor" ? <VoiceTutor /> : <LiveAssistant withCamera={false} />}
-        </LazyPanel>
       </RequireAuth>
     </Layout>
   );
