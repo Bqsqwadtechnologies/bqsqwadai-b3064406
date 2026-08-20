@@ -404,7 +404,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col">
+            <div className="flex w-full flex-col pointer-events-none [&>*]:pointer-events-auto">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
