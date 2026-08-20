@@ -137,18 +137,23 @@ export function orchestrate(
   // Integrated AI Workspace intents
   const lower = text.toLowerCase();
   
+  // Creative intents (images/videos) can be classification-heavy
   if (IMAGE_GEN_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "generate" };
-  if (IMAGE_EDIT_SIGNALS.test(text) || (options.hasAttachments && /background|object|remove|change|edit/.test(lower))) {
+  if (IMAGE_EDIT_SIGNALS.test(text)) {
     return { ...base, kind: "image", text, mode: "edit" };
   }
   if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
   if (CARTOON_SIGNALS.test(text)) return { ...base, kind: "cartoon", text };
-  if (DOC_SIGNALS.test(text) || (options.hasAttachments && /summarize|analyze|explain|read/.test(lower))) {
+
+  // Document analysis MUST have an attachment to trigger the specialized route
+  // "Summarize this" without a file is just a conversation about summarization.
+  if (options.hasAttachments && DOC_SIGNALS.test(text)) {
     return { ...base, kind: "document", text };
   }
+  
   if (CAPTION_SIGNALS.test(text)) return { ...base, kind: "task", objective: "Generate captions for the provided content." };
 
-  // Fallback: if no specific intent matches, always route to model.
-  // Never drop a message.
+  // Fallback: if no specific device/creative intent matches, always route to model.
+  // Never drop a message or hijack normal text chat.
   return { ...base, kind: "model" };
 }
