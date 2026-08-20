@@ -400,16 +400,16 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               }
             }}
             className={cn(
-              "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full overflow-hidden relative pointer-events-none", 
+              "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full overflow-hidden relative", 
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col pointer-events-none [&>*]:pointer-events-auto">
+            <div className="flex w-full flex-col pointer-events-auto">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
-              <div className="flex items-end w-full px-2 py-1 gap-1 min-h-[50px] pointer-events-none">
-                <div className="flex flex-col items-center gap-1 shrink-0 w-11 pb-1 pointer-events-auto">
+              <div className="flex items-end w-full px-2 py-1 gap-1 min-h-[50px]">
+                <div className="flex flex-col items-center gap-1 shrink-0 w-11 pb-1">
                   <Button 
                     type="button" 
                     variant="ghost" 
@@ -476,7 +476,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 w-11 pb-1 pointer-events-none">
+                <div className="flex items-center justify-center shrink-0 w-11 pb-1">
                   {isBusy ? (
                     <Button 
                       type="button" 
