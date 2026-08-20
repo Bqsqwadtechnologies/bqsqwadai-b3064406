@@ -75,32 +75,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   useEffect(() => {
     if (!window.visualViewport) return;
     const viewport = window.visualViewport;
-    
+    const container = document.getElementById('chat-composer-container');
+    if (!container) return;
+
     const handleViewportChange = () => {
-      const container = document.getElementById('chat-composer-container');
-      if (!container) return;
-      
-      const height = viewport.height;
-      // offset is the distance from the top of the actual viewport to the top of the visual viewport
-      // In mobile Safari/Chrome, this is usually 0 when keyboard is closed, and > 0 when open
-      // However, pinning to the bottom is better done by looking at window.innerHeight vs viewport.height
-      const viewportOffsetTop = viewport.offsetTop;
       const windowHeight = window.innerHeight;
-      
-      const keyboardHeight = windowHeight - height;
-      
-      // If the visual viewport is significantly smaller than window height, keyboard is likely open
+      const visualHeight = viewport.height;
+      const offsetTop = viewport.offsetTop;
+      // Distance from the bottom of the visual viewport to the bottom of the layout viewport.
+      // This is the exact height of the on-screen keyboard / hidden bottom area.
+      const keyboardHeight = Math.max(0, windowHeight - offsetTop - visualHeight);
+
       if (keyboardHeight > 60) {
-        // Move the container up by the keyboard height
-        // We use translate3d for hardware acceleration
+        // Pin composer directly above the keyboard with no extra gap.
         container.style.transform = `translate3d(0, -${keyboardHeight}px, 0)`;
-        container.style.paddingBottom = '8px';
-        // Optimization: When keyboard is open, ensure the container is pinned with no gaps.
-        container.style.bottom = '0';
+        container.style.paddingBottom = '0px';
       } else {
         container.style.transform = 'translate3d(0, 0, 0)';
-        container.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
-        container.style.bottom = '0';
+        container.style.paddingBottom = '';
       }
     };
 
