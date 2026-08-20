@@ -354,8 +354,8 @@ export async function requirePermission(
   // Authoritative server-side check: Ensure the role actually grants this permission
   // regardless of what the token claims.
   const { ROLE_PERMISSIONS } = await import("./admin-roles");
-  const allowed = ROLE_PERMISSIONS[identity.role]?.includes(permission);
-  if (!allowed && identity.role !== "super_admin" && !identity.isOwner) {
+  const allowed = identity.role === "super_admin" || identity.isOwner || ROLE_PERMISSIONS[identity.role]?.includes(permission);
+  if (!allowed) {
      throw new AdminAccessError(
       `Your admin role (${identity.role}) is not permitted to perform the "${permission}" action.`,
       "forbidden",
@@ -384,7 +384,7 @@ export async function requirePermission(
     }
   }
   
-  if (!identity.permissions.includes(permission) && identity.role !== "super_admin" && !identity.isOwner) {
+  if (identity.role !== "super_admin" && !identity.isOwner && !identity.permissions.includes(permission)) {
     await auditLog({
       actorUid: identity.uid,
       actorEmail: identity.email,
