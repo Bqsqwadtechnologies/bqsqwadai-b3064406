@@ -125,7 +125,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const { messages, setMessages, sendMessage, status, stop: stopChat, error } = useChat({
     id: chatId,
     transport,
-    initialMessages: [],
     onFinish: () => {
       // Clear dictation state if it was waiting for transcription
       if (dictation.state === 'transcribing') {
@@ -141,26 +140,49 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   useEffect(() => {
     let active = true;
     const loadHistory = async () => {
-      if (!chatId || chatId === "new" || !user) return;
+      // For authenticated users, load from Firestore
+      if (user && chatId && chatId !== "new") {
+        try {
+          const token = await idToken();
+          const { getMyChat } = await import("@/lib/chat.functions");
+          const { chat } = await getMyChat({ data: { idToken: token, chatId } });
+          
+          if (active && chat?.messagesJson) {
+            const parsed = JSON.parse(chat.messagesJson);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setMessages(parsed);
+              return;
+            }
+          }
+        } catch (err) {
+          console.error("[ChatWindow] Failed to load Firestore history:", err);
+        }
+      }
+      
+      // Fallback: Check local storage for this chatId
       try {
-        const token = await idToken();
-        const { getMyChat } = await import("@/lib/chat.functions");
-        const { chat } = await getMyChat({ data: { idToken: token, chatId } });
-        
-        if (active && chat?.messagesJson) {
-          const parsed = JSON.parse(chat.messagesJson);
+        const stored = localStorage.getItem(`bq_chat_history_${chatId}`);
+        if (active && stored) {
+          const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
             setMessages(parsed);
           }
         }
-      } catch (err) {
-        console.error("[ChatWindow] Failed to load history:", err);
+      } catch (e) {
+        console.warn("[ChatWindow] Local storage load failed:", e);
       }
     };
     
     void loadHistory();
     return () => { active = false; };
   }, [chatId, user, setMessages]);
+
+  // Persist to local storage for instant guest/offline access
+  useEffect(() => {
+    if (messages.length > 0) {
+      localStorage.setItem(`bq_chat_history_${chatId}`, JSON.stringify(messages));
+    }
+  }, [messages, chatId]);
 
   const isBusy = status === "submitted" || status === "streaming";
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
