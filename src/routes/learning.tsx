@@ -509,7 +509,7 @@ function LearnerPanel({
   home: Home | null;
   reload: () => Promise<void>;
 }) {
-  const [subjectId, setSubjectId] = useState("maths");
+  const [subjectId, setSubjectId] = useState("lifematters");
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState<5 | 10 | 20>(10);
   const [mode, setMode] = useState<string>("teach");
