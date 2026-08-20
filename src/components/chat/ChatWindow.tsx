@@ -53,18 +53,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     silenceThresholdMs: 1200,
     onTranscribed: (text) => {
       setInput((prev) => {
-        const next = prev ? `${prev} ${text}` : text;
+        const trimmedPrev = prev.trim();
+        const next = trimmedPrev ? `${trimmedPrev} ${text}` : text;
         return next;
       });
       setIsTyping(true);
       setTimeout(() => {
-        textareaRef.current?.focus();
-        // Move cursor to end
         if (textareaRef.current) {
-          textareaRef.current.selectionStart = textareaRef.current.value.length;
-          textareaRef.current.selectionEnd = textareaRef.current.value.length;
+          textareaRef.current.focus();
+          const len = textareaRef.current.value.length;
+          textareaRef.current.setSelectionRange(len, len);
         }
-      }, 10);
+      }, 50);
     },
   });
 
