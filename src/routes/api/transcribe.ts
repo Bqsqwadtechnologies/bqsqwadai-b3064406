@@ -8,8 +8,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 const MAX_BYTES = 20 * 1024 * 1024; // 20MB cap
 const MIN_BYTES = 2048; // reject near-empty recordings
-const TRANSCRIBE_URL = "https://ai.gateway.lovable.dev/v1/audio/transcriptions";
-const MODEL = "openai/gpt-4o-transcribe";
+const TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions";
+const MODEL = "whisper-1";
 
 const ALLOWED_MIME_PREFIXES = ["audio/", "video/webm", "application/octet-stream"];
 
@@ -25,10 +25,10 @@ export const Route = createFileRoute("/api/transcribe")({
           );
         }
 
-        const apiKey = process.env["LOVABLE_API_KEY"];
+        const apiKey = process.env["OPENAI_API_KEY"];
         if (!apiKey) {
           return Response.json(
-            { error: "Transcription is not configured on the server." },
+            { error: "OpenAI Transcription is not configured on the server." },
             { status: 500 },
           );
         }
