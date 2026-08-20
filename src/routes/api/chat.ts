@@ -34,68 +34,70 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const {
-          messages,
-          idToken,
-          chatId,
-          deep,
-          requestId: clientRequestId,
-          attachments,
-        } = (await request.json()) as ChatRequestBody;
-
-        if (!Array.isArray(messages)) return new Response("Messages are required", { status: 400 });
-
-        const { selectAssistant, clampAssistantInput } = await import("@/lib/assistant.server");
-        const uiMessages = messages as UIMessage[];
-        const routingProbe = [...uiMessages].reverse().find((m) => m.role === "user");
-        let routingText = clampAssistantInput(
-          (routingProbe?.parts ?? [])
-            .map((part) => (part.type === "text" ? (part as any).text : ""))
-            .join(" ")
-            .trim()
-        );
-
-        const { planOrchestration } = await import("@/lib/orchestrator.server");
-        const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
-        
-        const orchestrationPlan = await planOrchestration({
-          text: routingText,
-          hasFile: hasAttachments,
-          deep: deep === true,
-        });
-
-        const selection = await selectAssistant({
-          text: routingText,
-          deep: orchestrationPlan.tier === "research" || deep === true,
-          hasFile: hasAttachments,
-          tier: orchestrationPlan.tier,
-        });
-
-        if (selection.chain.length === 0) return new Response("AI services unavailable", { status: 503 });
-        const resolved = selection.chain[0];
-        const MODEL_ID = resolved.modelId;
-
-        if (typeof idToken !== "string" || idToken.length === 0) return new Response("Please sign in", { status: 401 });
-        
-        let uid: string;
         try {
-          const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
-          uid = await requireUid(idToken);
-          await ensureChatProfile(idToken);
-        } catch (e) {
-          return new Response("Session expired", { status: 401 });
-        }
+          const body = (await request.json()) as ChatRequestBody;
+          const {
+            messages,
+            idToken,
+            chatId,
+            deep,
+            requestId: clientRequestId,
+            attachments,
+          } = body;
 
-        const costResult = await estimateChatCost({ inputTokens: routingText.length / 4, modelId: MODEL_ID });
-        const reservation = await reserveChatCredits({ 
-          uid, 
-          estimatedCost: costResult.credits, 
-          requestId: (clientRequestId as string) || `req_${Date.now()}` 
-        });
-        
-        if (!reservation.reservationId) return new Response("Insufficient credits", { status: 402 });
+          if (!Array.isArray(messages)) return new Response("Messages are required", { status: 400 });
 
-        try {
+          const { selectAssistant, clampAssistantInput } = await import("@/lib/assistant.server");
+          const uiMessages = messages as UIMessage[];
+          const routingProbe = [...uiMessages].reverse().find((m) => m.role === "user");
+          let routingText = clampAssistantInput(
+            (routingProbe?.parts ?? [])
+              .map((part) => (part.type === "text" ? (part as any).text : ""))
+              .join(" ")
+              .trim()
+          );
+
+          const { planOrchestration } = await import("@/lib/orchestrator.server");
+          const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
+          
+          const orchestrationPlan = await planOrchestration({
+            text: routingText,
+            hasFile: hasAttachments,
+            deep: deep === true,
+          });
+
+          const selection = await selectAssistant({
+            text: routingText,
+            deep: orchestrationPlan.tier === "research" || deep === true,
+            hasFile: hasAttachments,
+            tier: orchestrationPlan.tier,
+          });
+
+          if (selection.chain.length === 0) return new Response("AI services unavailable", { status: 503 });
+          const resolved = selection.chain[0];
+          const MODEL_ID = resolved.modelId;
+
+          if (typeof idToken !== "string" || idToken.length === 0) return new Response("Please sign in", { status: 401 });
+          
+          let uid: string;
+          try {
+            const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
+            uid = await requireUid(idToken);
+            await ensureChatProfile(idToken);
+          } catch (e) {
+            console.error("[chat] auth verification failed", e);
+            return new Response("Session expired", { status: 401 });
+          }
+
+          const costResult = await estimateChatCost({ inputTokens: routingText.length / 4, modelId: MODEL_ID });
+          const reservation = await reserveChatCredits({ 
+            uid, 
+            estimatedCost: costResult.credits, 
+            requestId: (clientRequestId as string) || `req_${Date.now()}` 
+          });
+          
+          if (!reservation.reservationId) return new Response("Insufficient credits", { status: 402 });
+
           const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
           const result = streamText({
             model: resolved.model as any,
@@ -117,7 +119,8 @@ export const Route = createFileRoute("/api/chat")({
           });
           return result.toTextStreamResponse();
         } catch (err) {
-          console.error("[chat] stream failure", err);
+          console.error("[chat] endpoint failure", err);
+          // Return generic error to client
           return new Response("Something went wrong. Please try again.", { status: 500 });
         }
       }
