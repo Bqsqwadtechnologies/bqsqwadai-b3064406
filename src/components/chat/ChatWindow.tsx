@@ -32,6 +32,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
   const [chats, setChats] = useState<any[]>([]);
@@ -51,8 +52,19 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     autoTranscribe: true,
     silenceThresholdMs: 1200,
     onTranscribed: (text) => {
-      setInput((prev) => (prev ? `${prev} ${text}` : text));
-      textareaRef.current?.focus();
+      setInput((prev) => {
+        const next = prev ? `${prev} ${text}` : text;
+        return next;
+      });
+      setIsTyping(true);
+      setTimeout(() => {
+        textareaRef.current?.focus();
+        // Move cursor to end
+        if (textareaRef.current) {
+          textareaRef.current.selectionStart = textareaRef.current.value.length;
+          textareaRef.current.selectionEnd = textareaRef.current.value.length;
+        }
+      }, 10);
     },
   });
 
@@ -232,7 +244,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     };
 
     setLastUserMessage(text);
-    setInput(""); // Clear input immediately for responsiveness
+    setInput(""); 
+    setIsTyping(false);
     clearAttachments();
     
     setMessages(prev => [...prev, userMessage]);
@@ -458,6 +471,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       onChange={(e) => {
                         const val = e.target.value;
                         setInput(val);
+                        setIsTyping(val.length > 0);
                       }}
                       onFocus={() => { 
                         // Removed guest login redirect on focus to allow exploration
@@ -491,9 +505,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     >
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
-                  ) : (input.trim() || readyParts().length > 0) ? (
+                  ) : (isTyping || readyParts().length > 0) ? (
                     <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto cursor-pointer" 
+                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto cursor-pointer opacity-100 scale-100 transition-all duration-200" 
                     />
                   ) : (
                     <PromptInputSubmit 
