@@ -179,6 +179,7 @@ export type AdminIdentity = {
   role: AdminRole;
   permissions: AdminPermission[];
   isOwner: boolean;
+  isSuperAdmin: boolean;
   mfa: boolean;
   ip: string | null;
   /** Fields this role is permitted to see on a user record. */
@@ -233,7 +234,7 @@ export async function resolveAdmin(
   const session = await adminGetDoc(`adminSessions/${user.uid}`);
 
 
-  if (!user.isSuperAdmin && !user.isOwner && !owner) {
+  if (!user.isSuperAdmin && !owner) {
     if (!account || account.revoked) {
       await recordLoginFailure(ip, `not-admin:${email}`);
       await auditLog({
@@ -322,6 +323,7 @@ export async function resolveAdmin(
     role,
     permissions,
     isOwner: owner,
+    isSuperAdmin: user.isSuperAdmin || owner,
     mfa: facts.mfa || account?.mfaEnrolled === true,
     ip,
     userFields: ROLE_USER_FIELDS[role],
