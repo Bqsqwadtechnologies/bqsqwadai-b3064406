@@ -91,7 +91,7 @@ export const Route = createFileRoute("/api/voice-turn")({
           }
         }
 
-        const { streamText } = await import("ai");
+        const { streamText, tool } = await import("ai");
         // Live Voice uses the SAME central assistant router as every other
         // surface: one model-selection path, no separate voice provider setup.
         const { BQ_SYSTEM_PROMPT, noteProviderFailure, noteProviderSuccess } =
