@@ -104,7 +104,7 @@ export function createGeminiProvider(apiKey: string) {
 
 /** OpenAI fallback — key lives only in server environment secrets. */
 export function getOpenAiApiKey(): string | undefined {
-  const key = process.env.OPENAI_API_KEY ?? process.env.Openaiapikey;
+  const key = process.env.service_account_api_key ?? process.env.OPENAI_API_KEY ?? process.env.Openaiapikey;
   return key && key.trim().length > 0 ? key.trim() : undefined;
 }
 
