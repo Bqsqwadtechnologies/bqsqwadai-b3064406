@@ -214,9 +214,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
 
   const submit = useCallback(async (val: string) => {
+    console.log("SUBMIT_HANDLER_INVOKED", { valLength: val.length });
     const text = val.trim();
     const currentAttachments = readyParts();
-    if (!text && currentAttachments.length === 0) return;
+    if (!text && currentAttachments.length === 0) {
+      console.log("SUBMIT_HANDLER_ABORT_EMPTY");
+      return;
+    }
+    
+    console.log("MESSAGE_CAPTURED", { text, attachmentsCount: currentAttachments.length });
     
     // Optimistically update messages
     const messageId = `msg_${Date.now()}`;
@@ -231,19 +237,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       createdAt: new Date(),
     };
 
+    console.log("USER_MESSAGE_CREATED", messageId);
     setLastUserMessage(text);
     setInput(""); // Clear input immediately for responsiveness
     clearAttachments();
     
     setMessages(prev => [...prev, userMessage]);
+    console.log("USER_MESSAGE_SAVED_TO_STATE");
     
     try {
       // Ensure the UI has a chance to update (clear input) before the async request
       await new Promise(resolve => setTimeout(resolve, 0));
       
+      console.log("AI_REQUEST_STARTED", { messageId });
       await sendMessage({ text, messageId }, { attachments: currentAttachments } as any);
+      console.log("AI_REQUEST_FINISHED_SUCCESS");
     } catch (err: any) {
-      console.error("[ChatWindow] Send failed:", err);
+      console.error("AI_REQUEST_FAILED", err);
       // Restore input if it failed so user doesn't lose their work
       setInput(text);
       
@@ -261,7 +271,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         ]);
       }
     }
-  }, [sendMessage, readyParts, clearAttachments, setMessages]);
+  }, [sendMessage, readyParts, clearAttachments, setMessages, error]);
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">
@@ -394,9 +404,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
           <PromptInput 
             onSubmit={async (msg, e) => { 
+              console.log("PROMPT_INPUT_SUBMIT_START", { textLength: msg.text.length, attachments: readyParts().length });
               e.preventDefault();
               if (msg.text.trim() || readyParts().length > 0) {
+                console.log("TRIGGERING_SUBMIT_HANDLER");
                 await submit(msg.text);
+              } else {
+                console.log("SUBMIT_IGNORED_EMPTY");
               }
             }}
             className={cn(
@@ -404,7 +418,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col relative z-50">
+            <div className="flex w-full flex-col relative z-50 pointer-events-none [&>*]:pointer-events-auto">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
@@ -476,7 +490,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 w-11 pb-1 relative z-50 pointer-events-none">
+                <div className="flex items-center justify-center shrink-0 w-11 pb-1 relative z-50 pointer-events-auto">
                   {isBusy ? (
                     <Button 
                       type="button" 
@@ -493,7 +507,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
                     <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto" 
+                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto cursor-pointer" 
                     />
                   ) : (
                     <PromptInputSubmit 
