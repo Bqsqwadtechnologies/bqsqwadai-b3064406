@@ -145,7 +145,7 @@ export const Route = createFileRoute("/api/voice-turn")({
         const primary = providers[0]!;
         try {
           const result = streamText({
-            model: primary.model,
+            model: primary.model as any,
             system,
             messages: [
               ...history,
