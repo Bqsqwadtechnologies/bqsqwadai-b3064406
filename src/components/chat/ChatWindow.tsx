@@ -329,9 +329,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 <MessageContent 
                   attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
                 >
-                  <MessageResponse>
+                  <div className="text-white text-base">
                     {textContent}
-                  </MessageResponse>
+                  </div>
                 </MessageContent>
                 {isAssistant && textContent && (
                   <MessageToolbar 
