@@ -323,12 +323,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             // Priority: m.content (for useChat's primary message list), then m.parts (for manually added or older format)
             const textContent = (m as any).content || m.parts?.find(p => p.type === 'text')?.text || '';
             
-            // Skip rendering the 'streaming-' placeholder if we're also showing the actual streaming status block below
+            // In modern useChat, the streaming message is simply the last message in the array.
+            // We want to render the persistent messages here, and handled the active stream block separately below if status is streaming.
+            // However, to ensure the user sees text immediately, we must not hide a message that has content.
             const isStreamingPlaceholder = m.id.startsWith('streaming-');
-            if (isStreamingPlaceholder && status === 'streaming') return null;
-
+            
             return (
-              <Message key={m.id} from={m.role} data-from={m.role}>
+              <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <MessageContent 
                   attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
                 >
@@ -336,7 +337,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     {textContent}
                   </MessageResponse>
                 </MessageContent>
-                {m.role === 'assistant' && (
+                {m.role === 'assistant' && textContent && (
                   <MessageToolbar 
                     messageId={m.id}
                     chatId={chatId}
@@ -346,17 +347,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
-          {(status === "submitted" || status === "streaming") && (
+          {(status === "submitted") && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
-                {(() => {
-                  // In useChat, the most recent message with role 'assistant' will hold the streaming content.
-                  const streamingMsg = [...messages].reverse().find(m => m.role === 'assistant') as any;
-                  if (streamingMsg?.content) {
-                    return <MessageResponse>{streamingMsg.content}</MessageResponse>;
-                  }
-                  return <Shimmer>Thinking...</Shimmer>;
-                })()}
+                <Shimmer>Thinking...</Shimmer>
               </MessageContent>
             </Message>
           )}
