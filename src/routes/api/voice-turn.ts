@@ -112,6 +112,14 @@ export const Route = createFileRoute("/api/voice-turn")({
 
         const system = [
           BQ_SYSTEM_PROMPT,
+          `USER ACCOUNT CONTEXT:
+          Name: ${profile?.displayName || "User"}
+          Account Created: ${profile?.createdAt || "Unknown"}
+          Credits: ${profile?.credits || 0}
+          Plan: ${profile?.plan || "Free"}
+          Voice Selection: ${parsed.style}
+          `,
+          memory,
           `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
           STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced,
           `LANGUAGE: Detect the language, dialect, and register the user just spoke in. Respond EXACTLY in that same language—including Nigerian English, Nigerian Pidgin, Igbo, Yoruba, Hausa, French, Spanish, Chinese, or a mix of them. NEVER translate their dialect to formal English or "correct" their speech unless explicitly asked. Your response must preserve their specific cultural and regional tone.
@@ -122,9 +130,11 @@ export const Route = createFileRoute("/api/voice-turn")({
           Preferred language hint: ${parsed.language && parsed.language !== "auto" ? parsed.language : "Auto-detect"}. Always prioritize the ACTUALLY SPOKEN language over this hint.`,
           `Keep spoken answers short unless the user asks for detail: a few natural sentences, answer first.`,
           parsed.imageDataUrl
-            ? `You can also see the user's live camera. The CURRENT frame always wins over anything seen earlier: name what is in view with a confidence word, read visible text verbatim, and mention left/right/near/far only when it matters. If the question is not about the view, just answer it and do not describe the scene.`
-            : `You have no camera in this turn — never claim to see anything.`,
+            ? `You can also see the user's live screen or camera. The CURRENT frame always wins over anything seen earlier: name what is in view with a confidence word, read visible text verbatim, and mention left/right/near/far only when it matters. If the question is not about the view, just answer it and do not describe the scene.`
+            : `You have no visual context in this turn — never claim to see anything.`,
           `The user may interrupt you at any moment, so lead with the answer.`,
+          `If the user shares a new lasting detail about themselves, their preferences, or their world, remember it. If they ask you to forget something, call forgetFact.`,
+        ].join("\n\n");
         ].join("\n\n");
 
         const history = (parsed.history ?? []).map((m) => ({
