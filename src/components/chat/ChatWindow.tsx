@@ -424,10 +424,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   ) : (input.trim() || readyParts().length > 0) ? (
                     <PromptInputSubmit 
                       className="h-9 w-9 rounded-full" 
-                      onClick={(e) => {
-                        // Prevent the button from causing a double submission if it's within a form
-                        // though submit() already has isBusy check.
-                      }}
                     />
                   ) : (
                     <PromptInputSubmit 
