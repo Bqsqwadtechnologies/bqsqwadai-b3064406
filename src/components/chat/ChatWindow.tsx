@@ -329,9 +329,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 <MessageContent 
                   attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
                 >
-                  <MessageResponse isAnimating={status === 'streaming' && index === messages.length - 1} key={`${m.id}-${status}`}>
+                  <div className="whitespace-pre-wrap text-white text-base leading-relaxed">
                     {textContent}
-                  </MessageResponse>
+                  </div>
                 </MessageContent>
                 {isAssistant && textContent && (
                   <MessageToolbar 
