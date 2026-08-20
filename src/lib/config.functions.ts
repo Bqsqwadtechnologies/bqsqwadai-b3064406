@@ -37,9 +37,9 @@ export const getPublicConfiguration = createServerFn({ method: "GET" }).handler(
 export const getAdminConfiguration = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
   .handler(async ({ data }) => {
-    const admin = await import("./firebase-admin.server");
-    const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Forbidden: administrator access required");
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    await access.requirePermission(data.idToken, "system.manage", await guard.callerIp());
     const { getAdminConfiguration: read } = await import("./system-config.server");
     return read();
   });
@@ -59,13 +59,14 @@ export const updateConfiguration = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const admin = await import("./firebase-admin.server");
-    const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Forbidden: administrator access required");
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "pricing.manage", await guard.callerIp());
+    
     const { updateGenerationPricing } = await import("./system-config.server");
     return updateGenerationPricing({
       patch: data.patch,
-      actor: { uid: user.uid, email: user.email ?? null },
+      actor: { uid: identity.uid, email: identity.email ?? null },
       ...(data.expectedVersion ? { expectedVersion: data.expectedVersion } : {}),
     });
   });
