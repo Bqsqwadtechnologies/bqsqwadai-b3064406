@@ -400,11 +400,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               }
             }}
             className={cn(
-              "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full overflow-hidden relative z-[100]", 
+              "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full overflow-hidden relative", 
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col pointer-events-auto">
+            <div className="flex w-full flex-col">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
