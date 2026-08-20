@@ -44,7 +44,10 @@ export const Route = createFileRoute("/api/chat")({
 
           if (!Array.isArray(messages)) return new Response("Messages are required", { status: 400 });
 
-          const { selectAssistant, clampAssistantInput } = await import("@/lib/assistant.server");
+          const { clampAssistantInput } = await import("@/lib/assistant.server");
+          const { getMainChatModel } = await import("@/lib/main-chat.server");
+          const { classifyRoutingTier } = await import("@/lib/ai-models.server");
+
           const uiMessages = messages as UIMessage[];
           const routingProbe = [...uiMessages].reverse().find((m) => m.role === "user");
           const rawText = (routingProbe?.parts ?? [])
@@ -55,35 +58,18 @@ export const Route = createFileRoute("/api/chat")({
           let routingText = clampAssistantInput(rawText);
           const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
 
-          // Fast-path: Skip heavy orchestration for simple, short text messages.
-          const isSimpleText = !deep && !hasAttachments && routingText.length < 120 && !/\b(research|calculate|create|draw|generate|plan)\b/i.test(routingText);
-
-          let orchestrationPlanTier: import("@/lib/ai-models.server").RoutingTier = "normal";
-          if (!isSimpleText) {
-            const { planOrchestration } = await import("@/lib/orchestrator.server");
-            const plan = await planOrchestration({
-              text: routingText,
-              hasFile: hasAttachments,
-              deep: deep === true,
-            });
-            orchestrationPlanTier = plan.tier;
-          }
-
-          const selection = await selectAssistant({
+          // 1. Determine Tier (Local logic to avoid shared router fallback)
+          const tier = classifyRoutingTier({
             text: routingText,
-            deep: orchestrationPlanTier === "research" || deep === true,
+            deep: deep === true,
             hasFile: hasAttachments,
-            tier: orchestrationPlanTier,
+            history: uiMessages.slice(-5).map(m => (m as any).content || "").join("\n"),
           });
 
-          if (selection.chain.length === 0) {
-            console.error("[chat] No assistant chain available");
-            return new Response("AI services unavailable. Please check your API keys.", { status: 503 });
-          }
+          // 2. Get Isolated Model
+          const { model, modelId: MODEL_ID } = getMainChatModel(tier);
           
-          const resolved = selection.chain[0];
-          const MODEL_ID = resolved.modelId;
-          console.log("[chat] Routing to:", { provider: resolved.provider, modelId: MODEL_ID });
+          console.log("[chat] (Isolated) Routing to:", { modelId: MODEL_ID, tier });
 
           let uid = "GUEST";
           let isAdmin = false;
@@ -125,7 +111,7 @@ export const Route = createFileRoute("/api/chat")({
           try {
             console.log("[chat] Starting streamText with model:", MODEL_ID);
             const result = streamText({
-              model: resolved.model as any,
+              model: model as any,
               system: BQ_SYSTEM_PROMPT,
               messages: modelMessages,
               maxRetries: 3,
