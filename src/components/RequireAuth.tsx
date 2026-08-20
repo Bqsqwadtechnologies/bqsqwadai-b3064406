@@ -32,7 +32,8 @@ export function RequireAuth({
 
   useEffect(() => {
     if (!user || profile) return;
-    const timer = window.setTimeout(() => setProfileTimedOut(true), 3500);
+    // Performance: reduce profile sync timeout to 1.5s to minimize artificial wait.
+    const timer = window.setTimeout(() => setProfileTimedOut(true), 1500);
     return () => window.clearTimeout(timer);
   }, [user, profile]);
 

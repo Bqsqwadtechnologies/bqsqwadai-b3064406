@@ -217,7 +217,7 @@ function tierOf(options: BuildOptions): RoutingTier {
 const BUILDERS: Array<{ id: ProviderId; build: (o: BuildOptions) => ResolvedChatModel | null }> = [
   // OpenAI is the PRIMARY provider.
   { id: "openai", build: (o) => openAiModel(tierOf(o)) },
-  // Optional fallbacks.
+  // Fallbacks: Only if OpenAI fails or is skipped.
   { id: "lovable-gateway", build: gatewayModel },
   { id: "google-gemini", build: () => (geminiQuotaAvailable() ? directGeminiModel() : null) },
 ];

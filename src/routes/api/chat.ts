@@ -52,14 +52,18 @@ export const Route = createFileRoute("/api/chat")({
           
           let routingText = clampAssistantInput(rawText);
 
-          const { planOrchestration } = await import("@/lib/orchestrator.server");
-          const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
-          
-          const orchestrationPlan = await planOrchestration({
-            text: routingText,
-            hasFile: hasAttachments,
-            deep: deep === true,
-          });
+          // Fast-path: Skip heavy orchestration for simple, short text messages.
+          const isSimpleText = !deep && !hasAttachments && routingText.length < 120 && !/\b(research|calculate|create|draw|generate|plan)\b/i.test(routingText);
+
+          let orchestrationPlan = { tier: "normal" as const };
+          if (!isSimpleText) {
+            const { planOrchestration } = await import("@/lib/orchestrator.server");
+            orchestrationPlan = await planOrchestration({
+              text: routingText,
+              hasFile: hasAttachments,
+              deep: deep === true,
+            });
+          }
 
           const selection = await selectAssistant({
             text: routingText,
