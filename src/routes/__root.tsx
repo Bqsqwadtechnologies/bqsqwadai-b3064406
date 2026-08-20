@@ -188,11 +188,13 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
+  const context = typeof window !== 'undefined' ? Route.useRouteContext() : null;
+  const queryClient = context?.queryClient;
+  const router = typeof window !== 'undefined' ? useRouter() : null;
 
   // Google Analytics 4: injected once, then one page_view per SPA navigation.
   useEffect(() => {
+    if (!router) return;
     primePageView(window.location.pathname + window.location.search);
     initAnalytics();
     const unsubscribe = router.subscribe("onResolved", () => {
@@ -307,7 +309,7 @@ function RootComponent() {
   // In a real implementation, we'd check a global state for maintenance
   const isMaintenance = false;
 
-  return (
+  return queryClient ? (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CreditsProvider>
@@ -338,5 +340,5 @@ function RootComponent() {
         </CreditsProvider>
       </AuthProvider>
     </QueryClientProvider>
-  );
+  ) : <Outlet />;
 }

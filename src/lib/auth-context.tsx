@@ -194,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export function useAuth(): AuthState {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
-  return ctx;
+  const ctx = typeof window !== 'undefined' ? useContext(AuthContext) : null;
+  if (!ctx && typeof window !== 'undefined') throw new Error("useAuth must be used inside <AuthProvider>");
+  return ctx || { user: null, profile: null, loading: true, isAdmin: false, refreshProfile: async () => {}, signOut: async () => {} };
 }
