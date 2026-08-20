@@ -125,9 +125,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName],
   );
 
+  // RESTORATION: Read initial history from storage BEFORE useChat initializes
+  const initialHistory = useMemo(() => {
+    if (typeof window === 'undefined') return [];
+    const targetId = chatId || "default";
+    try {
+      const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  }, [chatId]);
+
   const { messages, setMessages, sendMessage, status, stop: stopChat, error } = useChat({
     id: chatId,
     transport,
+    initialMessages: initialHistory,
     onFinish: () => {
       // Clear dictation state if it was waiting for transcription
       if (dictation.state === 'transcribing') {
