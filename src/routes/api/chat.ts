@@ -136,8 +136,6 @@ export const Route = createFileRoute("/api/chat")({
           });
           
           const streamResponse = result.toTextStreamResponse();
-          // Vercel AI SDK toTextStreamResponse might not set content-type correctly for some clients
-          // or have specific behavior in workerd. We ensure it's treated as a stream.
           return new Response(streamResponse.body, {
             status: streamResponse.status,
             headers: {
@@ -149,7 +147,6 @@ export const Route = createFileRoute("/api/chat")({
             }
           });
         } catch (err) {
-          // CLASSIFIED: Only log technically on server, never return trace to user.
           console.error("[chat] endpoint failure", err);
           return new Response("Something went wrong. Please try again.", { status: 500 });
         }
