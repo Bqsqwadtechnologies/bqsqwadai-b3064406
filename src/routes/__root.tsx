@@ -309,8 +309,8 @@ function RootComponent() {
   // In a real implementation, we'd check a global state for maintenance
   const isMaintenance = false;
 
-  return (
-    <QueryClientProvider client={queryClient!}>
+  return queryClient ? (
+    <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CreditsProvider>
           <LiveProvider>
@@ -340,5 +340,5 @@ function RootComponent() {
         </CreditsProvider>
       </AuthProvider>
     </QueryClientProvider>
-  );
+  ) : <Outlet />;
 }
