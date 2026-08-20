@@ -331,14 +331,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <Mic className="size-6" />
                   </Button>
                   
-                  {(dictation.state as string) === 'idle' && (
-                    <>
-                      <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
-                      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
-                        <Paperclip className="size-6" />
-                      </Button>
-                    </>
-                  )}
+                  <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
+                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
+                    <Paperclip className="size-6" />
+                  </Button>
                 </div>
 
                 <div className="relative flex items-center w-full overflow-hidden self-center py-1">
