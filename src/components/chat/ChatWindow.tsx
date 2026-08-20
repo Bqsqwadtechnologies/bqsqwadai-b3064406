@@ -510,13 +510,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       className="h-9 w-9 rounded-full relative z-50 pointer-events-auto cursor-pointer opacity-100 scale-100 transition-all duration-200" 
                     />
                   ) : (
-                    <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 
-                      onClick={(e) => {
-                        e?.preventDefault();
-                        e?.stopPropagation();
-                      }}
-                    />
+                    <button 
+                      type="button"
+                      disabled
+                      className="h-9 w-9 rounded-full opacity-30 grayscale pointer-events-none flex items-center justify-center bg-white/10" 
+                    >
+                      <Plus className="size-5 text-white/40" />
+                    </button>
                   )}
                 </div>
               </div>
