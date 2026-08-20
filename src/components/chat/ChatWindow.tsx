@@ -237,13 +237,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             </div>
           )}
           {messages.map((m) => {
-            const text = m.parts?.map(p => p.type === 'text' ? (p as any).text : '').join('').trim();
+            const textPart = m.parts?.find(p => p.type === 'text');
+            const text = textPart ? (textPart as any).text : (m.content || '');
+            
             return (
               <Message key={m.id} from={m.role}>
                 <MessageContent 
                   attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
                 >
-                  {text}
+                  <MessageResponse>{text}</MessageResponse>
                 </MessageContent>
                 {m.role === 'assistant' && (
                   <MessageToolbar 
