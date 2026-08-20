@@ -1,304 +1,119 @@
 '''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
                                         
                                             
-                                            🚨 CRITICAL — CLEAN OPENAI CONNECTION RESET
+                                            🚨 BQ SQWAD AI — MAIN CHAT DIAGNOSTIC ONLY
 
-The previous personal OpenAI API key has already been permanently deleted.
+DO NOT FIX, REBUILD, REFACTOR, OR MODIFY ANYTHING YET.
 
-The application may still contain references, environment-variable names, provider configuration, fallback logic, cached configuration, or backend code associated with that deleted key.
+The MAIN AI TEXT CHATBOT is broken. It may accept a message, show "Thinking", then return nothing, fail to save the message, or fail to send the request.
 
-I want to completely isolate and disable the OLD OpenAI integration before reconnecting anything.
+The old personal OpenAI API key has been deleted. A NEW OpenAI SERVICE-ACCOUNT SECRET is already stored securely server-side.
 
-⚠️ DO NOT CREATE A NEW KEY
+Your ONLY task is to find the exact failure. DO NOT apply any fix.
 
-I have already created the new OpenAI Service Account key and stored it securely in the project's server-side Secrets/Environment Variables.
+### CHECK ONLY THE MAIN TEXT CHAT
 
-Do not ask me for another API key.
+Trace one real "Hello" message:
 
-Do not generate another API key.
+Chat input
+→ Send button
+→ Send handler
+→ Backend/Edge Function
+→ New Service Account secret
+→ OpenAI API
+→ Response
+→ Frontend
+→ Message saving
 
-Do not use the deleted personal key.
+Identify the FIRST point where it fails.
 
----
+### CHECK
 
-1. DISABLE THE OLD OPENAI CONNECTION
+1. Is the Send button/handler working?
+2. Is the message reaching the backend?
+3. Is the NEW service-account secret available server-side?
+4. Is the deleted old key still referenced anywhere in the MAIN CHAT?
+5. Which OpenAI endpoint and model are being used?
+6. Does OpenAI return a response or an error?
+7. If a response exists, why isn't the UI displaying it?
+8. Why are user messages disappearing/not being saved?
+9. Is the previous React error still occurring?
 
-Find every reference specifically associated with the deleted personal OpenAI key and disable/remove its usage.
+Previous error:
 
-Check:
+TypeError: can't access property "use", resolveDispatcher() is null
 
-- old OpenAI environment-variable references;
-- old OpenAI provider configuration;
-- old chatbot API client;
-- old chatbot backend/edge function;
-- old fallback provider;
-- old model configuration;
-- old API-key references;
-- old OpenAI request handlers;
-- old provider-selection logic;
-- stale configuration that expects the deleted key.
+Check for duplicate React versions, React/React-DOM mismatch, or router problems, but DO NOT change dependencies.
 
-Do NOT delete user data.
+### IMPORTANT
 
-Do NOT delete conversations.
-
-Do NOT delete messages.
-
-Do NOT modify unrelated providers.
-
----
-
-2. DO NOT TOUCH OTHER AI PROVIDERS
-
-Leave these completely alone:
-
-- HeyGen
-- AI video generation
-- AI Live Camera
-- AI Live Voice
-- Business AI
-- Learning AI
-- AI Companion
-- AI Lab
-- AI Life Mathis
-- other AI providers
-
-For now, we are only disabling the old OpenAI connection.
-
----
-
-3. DO NOT RECONNECT EVERYTHING AT ONCE
-
-This is extremely important.
-
-I want to reconnect the OpenAI functionality incrementally so we can identify exactly where the problem is.
-
-Do NOT connect every feature simultaneously.
-
-Do NOT make a huge global change.
-
-Do NOT assume the same broken configuration should be reused.
-
----
-
-4. FIRST CONNECTION: MAIN AI TEXT CHAT ONLY
-
-After the old OpenAI integration has been isolated/disabled, connect ONLY:
-
-MAIN AI TEXT CHAT
-
-Use the new OpenAI Service Account secret already stored securely in the environment.
-
-Do not connect:
+DO NOT TOUCH:
 
 - Live Camera
-- Voice
+- Live Voice
+- Voice-to-Text
 - Companion
-- Learning
+- Learning AI
 - Business AI
-- AI Lab
 - AI Life Mathis
-- Search
-- other OpenAI features
+- AI Lab
+- Advanced Lab
+- HeyGen
+- Video
+- Image generation
+- Payments
+- Credits
+- Admin
+- Authentication
+- PWA
+- Other API keys
+- Database structure
 
-yet.
+Keep all other OpenAI-powered features DISABLED for now.
 
-The first objective is to get the main text chatbot working by itself.
+### SECURITY
 
----
+Never display, log, or expose the API secret.
 
-5. MAIN TEXT CHAT ARCHITECTURE
+Only report whether the secret exists and whether authentication succeeds.
 
-Use:
+### REPORT ONLY
 
-Chatbox
+Return:
 
-↓
+**FIRST FAILURE:**  
+[exact stage]
 
-Secure backend
+**ERROR:**  
+[sanitized technical error]
 
-↓
+**FILE/FUNCTION:**  
+[responsible file/function]
 
-New Service Account OpenAI secret
+**OPENAI STATUS:**  
+[new service-account / old key reference / missing secret / other]
 
-↓
+**MESSAGE SAVING:**  
+[exact problem]
 
-OpenAI
+**REQUEST PATH:**  
+Chat → Send → Backend → OpenAI → Response → UI
 
-↓
+**SMALLEST FIX:**  
+[what should be fixed]
 
-Real response
+DO NOT APPLY THE FIX.
 
-↓
+Also create only a diagnostic health-check/test for the MAIN TEXT CHAT. Do not reconnect or modify any other AI feature.
 
-Chatbox
+STOP after reporting the diagnosis.
 
-The OpenAI secret must remain server-side.
+Implement an OpenAI connection health-check so I can confirm the main text chat credentials are valid without reconnecting other features.
 
-Never expose it to the browser.
+Add a step-by-step test harness for the MAIN AI TEXT CHAT that runs Test A through Test D and reports real success or the exact failure cause.
 
----
+Display actual technical error details in the UI during development (missing secret, auth failure, network error, response parsing error) instead of hiding or faking failures.
 
-6. TEST THE MAIN CHAT BEFORE CONNECTING ANYTHING ELSE
+Add startup validation that checks required OpenAI service account secrets exist server-side and halts the OpenAI chat flow with a clear error if they are missing.
 
-Test:
-
-Test A
-
-Send:
-
-"Hello"
-
-Verify:
-
-- Send button works;
-- user message appears;
-- user message is preserved;
-- backend receives the message;
-- new service-account credential authenticates;
-- OpenAI receives the request;
-- real response comes back;
-- AI response appears.
-
-Test B
-
-Send:
-
-"What is 2 + 2?"
-
-Verify the AI responds correctly.
-
-Test C
-
-Send several messages.
-
-Verify none disappear.
-
-Test D
-
-Refresh/reopen the conversation.
-
-Verify the conversation remains saved.
-
----
-
-7. IF MAIN CHAT FAILS, STOP
-
-If the main text chatbot fails:
-
-STOP THE MIGRATION.
-
-Do NOT connect the other AI features.
-
-Find the exact failure first.
-
-Check:
-
-- secret exists;
-- backend can read secret;
-- OpenAI authentication;
-- model;
-- endpoint;
-- request format;
-- response format;
-- React state;
-- database save;
-- network request;
-- runtime errors.
-
-Give the actual error instead of hiding it.
-
----
-
-8. ONLY AFTER MAIN CHAT WORKS
-
-Once the main AI text chatbot passes all tests, reconnect the next OpenAI-powered feature one at a time.
-
-Recommended order:
-
-1. Main AI Chat
-2. Voice-to-Text
-3. AI Voice Chat
-4. AI Live Camera/Vision
-5. AI Companion
-6. Learning AI
-7. Business AI
-8. AI Life Mathis
-9. AI Lab / Advanced AI Lab
-10. Existing OpenAI-powered search/file features
-
-After each feature:
-
-CONNECT → TEST → CONFIRM → THEN MOVE TO THE NEXT.
-
----
-
-9. DO NOT CHANGE HEYGEN
-
-HeyGen remains the video-generation provider.
-
-Do not modify or reconnect HeyGen as part of this OpenAI reset.
-
----
-
-10. DO NOT DELETE DATA
-
-Absolutely do NOT:
-
-- clear Firestore;
-- delete conversations;
-- delete messages;
-- recreate user accounts;
-- reset authentication;
-- wipe profiles.
-
-We are resetting API/provider configuration only.
-
----
-
-11. DO NOT HIDE FAILURES
-
-If a feature fails, show the actual technical cause during development.
-
-For example:
-
-- authentication failure;
-- missing environment secret;
-- permission problem;
-- invalid model;
-- invalid endpoint;
-- backend error;
-- network error;
-- response parsing error.
-
-Do not show a fake successful response.
-
-Do not silently fall back to another provider.
-
----
-
-🚨 FINAL RULE
-
-OLD OPENAI CONNECTION:
-
-DISABLED/REMOVED
-
-NEW SERVICE-ACCOUNT KEY:
-
-ALREADY STORED SECURELY — DO NOT ASK FOR ANOTHER KEY
-
-FIRST CONNECTION:
-
-MAIN AI TEXT CHAT ONLY
-
-RECONNECTION STRATEGY:
-
-ONE FEATURE AT A TIME
-
-IF CHAT FAILS:
-
-STOP AND FIX CHAT BEFORE CONNECTING ANYTHING ELSE
-
-Do not make another global AI change.
-
-We are deliberately rebuilding the OpenAI connections in a controlled sequence so that we can identify exactly where the problem originates.
+Implement provider feature flags so only the main text chat is connected, while Live Camera, Voice, and other OpenAI-powered features remain strictly disabled until I turn them on one at a time.
