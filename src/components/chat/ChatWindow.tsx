@@ -422,20 +422,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
-                    <Button 
-                      type="submit"
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all"
+                    <PromptInputSubmit 
+                      className="h-9 w-9 rounded-full" 
                       onClick={(e) => {
-                        e.preventDefault();
-                        submit(input);
+                        // Prevent the button from causing a double submission if it's within a form
+                        // though submit() already has isBusy check.
                       }}
-                    >
-                      <PromptInputSubmit 
-                        className="h-9 w-9 rounded-full" 
-                      />
-                    </Button>
+                    />
                   ) : (
                     <PromptInputSubmit 
                       className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 
