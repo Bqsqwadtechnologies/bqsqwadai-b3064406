@@ -178,7 +178,7 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
 }
 
 export function useCredits(): CreditsState {
-  const ctx = typeof window !== 'undefined' ? useContext(CreditsContext) : null;
-  if (!ctx && typeof window !== 'undefined') throw new Error("useCredits must be used inside <CreditsProvider>");
-  return ctx || { total: null, dailyChat: null, loading: false, refresh: async () => {}, openUpgrade: () => {}, ensureCredits: () => true, ensureFreeChat: () => true };
+  const ctx = useContext(CreditsContext);
+  if (!ctx) throw new Error("useCredits must be used inside <CreditsProvider>");
+  return ctx;
 }

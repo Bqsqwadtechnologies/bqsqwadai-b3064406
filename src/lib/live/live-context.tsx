@@ -300,7 +300,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useLive() {
-  const ctx = typeof window !== 'undefined' ? useContext(LiveContext) : null;
-  if (!ctx && typeof window !== 'undefined') throw new Error("useLive must be used inside <LiveProvider>");
-  return ctx || { status: 'idle', session: null, settings: {} as any, isMuted: false, isCameraOn: false, isScreenSharing: false, transcript: [], startLive: async () => {}, endLive: () => {}, toggleMute: () => {}, toggleCamera: () => {}, toggleScreenShare: () => {}, updateSettings: () => {}, level: 0 };
+  const ctx = useContext(LiveContext);
+  if (!ctx) throw new Error("useLive must be used inside <LiveProvider>");
+  return ctx;
 }
