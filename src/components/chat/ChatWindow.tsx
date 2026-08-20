@@ -214,15 +214,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
 
   const submit = useCallback(async (val: string) => {
-    console.log("SUBMIT_HANDLER_INVOKED", { valLength: val.length });
     const text = val.trim();
     const currentAttachments = readyParts();
-    if (!text && currentAttachments.length === 0) {
-      console.log("SUBMIT_HANDLER_ABORT_EMPTY");
-      return;
-    }
-    
-    console.log("MESSAGE_CAPTURED", { text, attachmentsCount: currentAttachments.length });
+    if (!text && currentAttachments.length === 0) return;
     
     // Optimistically update messages
     const messageId = `msg_${Date.now()}`;
@@ -237,28 +231,22 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       createdAt: new Date(),
     };
 
-    console.log("USER_MESSAGE_CREATED", messageId);
     setLastUserMessage(text);
     setInput(""); // Clear input immediately for responsiveness
     clearAttachments();
     
     setMessages(prev => [...prev, userMessage]);
-    console.log("USER_MESSAGE_SAVED_TO_STATE");
     
     try {
       // Ensure the UI has a chance to update (clear input) before the async request
       await new Promise(resolve => setTimeout(resolve, 0));
       
-      console.log("AI_REQUEST_STARTED", { messageId });
       await sendMessage({ text, messageId }, { attachments: currentAttachments } as any);
-      console.log("AI_REQUEST_FINISHED_SUCCESS");
     } catch (err: any) {
-      console.error("AI_REQUEST_FAILED", err);
+      console.error("[ChatWindow] Send failed:", err);
       // Restore input if it failed so user doesn't lose their work
       setInput(text);
       
-      // If we have an error object from useChat, it's already rendered in the UI below.
-      // If this is a transport-level crash, we should show it.
       if (!error) {
         setMessages(prev => [
           ...prev, 
@@ -404,13 +392,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
           <PromptInput 
             onSubmit={async (msg, e) => { 
-              console.log("PROMPT_INPUT_SUBMIT_START", { textLength: msg.text.length, attachments: readyParts().length });
               e.preventDefault();
               if (msg.text.trim() || readyParts().length > 0) {
-                console.log("TRIGGERING_SUBMIT_HANDLER");
                 await submit(msg.text);
-              } else {
-                console.log("SUBMIT_IGNORED_EMPTY");
               }
             }}
             className={cn(
