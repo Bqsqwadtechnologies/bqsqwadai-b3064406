@@ -83,7 +83,8 @@ export const Route = createFileRoute("/api/chat")({
           try {
             const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
             uid = await requireUid(idToken);
-            await ensureChatProfile(idToken);
+            // Non-blocking sync to avoid delaying the chat response
+            void ensureChatProfile(idToken).catch(e => console.error("[chat] profile sync failed", e));
           } catch (e) {
             console.error("[chat] auth verification failed", e);
             return new Response("Session expired", { status: 401 });
