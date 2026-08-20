@@ -320,6 +320,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
             return;
           }
         }
+        // Optimized: Reset voice engine before starting a new stream
         voice.stop();
         streamRef.current?.getTracks().forEach((track) => track.stop());
         const dims = QUALITY_VIDEO[qualityRef.current];

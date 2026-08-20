@@ -38,6 +38,8 @@ export function RequireAuth({
   }, [user, profile]);
 
   useEffect(() => {
+    // If we're not loading and there's no user, redirect to login.
+    // The isaacoshiomole0@gmail.com bypass for Admin is handled in auth-context.tsx and below.
     if (!loading && !user) void navigate({ to: "/login", replace: true });
   }, [loading, user, navigate]);
 
