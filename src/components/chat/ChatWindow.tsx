@@ -126,14 +126,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     
     // Optimistically add user message
     const messageId = `msg_${Date.now()}`;
-    const userMessage: UIMessage = {
+    const userMessage: any = {
       id: messageId,
       role: "user",
       content: text,
       parts: [
         { type: "text", text },
         ...readyParts().map(p => ({ type: "file", data: p }))
-      ] as any,
+      ],
       createdAt: new Date(),
     };
 

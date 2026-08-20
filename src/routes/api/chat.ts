@@ -1143,6 +1143,15 @@ export const Route = createFileRoute("/api/chat")({
                   requestId,
                   status: "completed",
                 });
+
+                // Persist assistant message to history asynchronously
+                void import("@/lib/chat.server").then(({ saveMessage }) => {
+                  saveMessage(uid, chatId || "default", {
+                    role: "assistant",
+                    content: fullText,
+                    parts: [{ type: "text", text: fullText }],
+                  });
+                });
                 }
                 
                 // --- AI IMPROVEMENT PIPELINE ENFORCEMENT ---
