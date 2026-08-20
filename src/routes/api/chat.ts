@@ -51,25 +51,27 @@ export const Route = createFileRoute("/api/chat")({
               .trim();
           
           let routingText = clampAssistantInput(rawText);
+          const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
 
           // Fast-path: Skip heavy orchestration for simple, short text messages.
           const isSimpleText = !deep && !hasAttachments && routingText.length < 120 && !/\b(research|calculate|create|draw|generate|plan)\b/i.test(routingText);
 
-          let orchestrationPlan = { tier: "normal" as const };
+          let orchestrationPlanTier: import("@/lib/ai-models.server").RoutingTier = "normal";
           if (!isSimpleText) {
             const { planOrchestration } = await import("@/lib/orchestrator.server");
-            orchestrationPlan = await planOrchestration({
+            const plan = await planOrchestration({
               text: routingText,
               hasFile: hasAttachments,
               deep: deep === true,
             });
+            orchestrationPlanTier = plan.tier;
           }
 
           const selection = await selectAssistant({
             text: routingText,
-            deep: orchestrationPlan.tier === "research" || deep === true,
+            deep: orchestrationPlanTier === "research" || deep === true,
             hasFile: hasAttachments,
-            tier: orchestrationPlan.tier,
+            tier: orchestrationPlanTier,
           });
 
           if (selection.chain.length === 0) return new Response("AI services unavailable", { status: 503 });
