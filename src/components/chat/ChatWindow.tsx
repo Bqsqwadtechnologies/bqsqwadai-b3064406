@@ -156,11 +156,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     
     try {
       await sendMessage({ text, messageId }, { attachments: currentAttachments } as any);
-    } catch (err) {
+    } catch (err: any) {
       console.error("[ChatWindow] Send failed:", err);
       // Restore input if it failed so user doesn't lose their work
       setInput(text);
-      // attachments are already cleared, which is a downside, but it's hard to restore them perfectly
+      
+      // If we have an error object from useChat, it's already rendered in the UI below.
+      // If this is a transport-level crash, we should show it.
+      if (!error) {
+        setMessages(prev => [
+          ...prev, 
+          { 
+            id: `err_${Date.now()}`, 
+            role: 'assistant', 
+            content: "Network error: Unable to connect to BQ Sqwad AI. Please check your connection and try again.", 
+            parts: [{ type: 'text', text: "Network error: Unable to connect to BQ Sqwad AI. Please check your connection and try again." }] 
+          } as any
+        ]);
+      }
     }
   }, [sendMessage, readyParts, clearAttachments, setMessages]);
 

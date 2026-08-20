@@ -121,47 +121,57 @@ export const Route = createFileRoute("/api/chat")({
           }
 
           const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
-          const result = streamText({
-            model: resolved.model as any,
-            system: BQ_SYSTEM_PROMPT,
-            messages: modelMessages,
-            onFinish: async (res) => {
-              try {
-                const finishTasks = async () => {
-                  try {
-                    if (reservationId) {
-                      await settleChatReservation(reservationId, 0, {
-                        inputTokens: res.usage?.inputTokens ?? 0,
-                        outputTokens: res.usage?.outputTokens ?? 0,
-                        model: MODEL_ID,
-                        requestId: (clientRequestId as string) || reservationId,
-                        status: "completed"
-                      });
-                    }
-                    
-                    if (uid !== "GUEST") {
-                      const { writeChat } = await import("@/lib/chat.server");
-                      await writeChat(uid, (chatId as string) || "default", [
-                        ...uiMessages, 
-                        { 
-                          role: "assistant", 
-                          content: res.text, 
-                          parts: [{ type: "text", text: res.text }] 
-                        } as any
-                      ]);
-                    }
-                  } catch (e) {
-                    console.error("[chat] finishTasks inner failure", e);
-                  }
-                };
-                void finishTasks();
-              } catch (e) {
-                console.error("[chat] onFinish top-level failure", e);
-              }
-            }
-          });
           
-          return result.toTextStreamResponse();
+          try {
+            const result = streamText({
+              model: resolved.model as any,
+              system: BQ_SYSTEM_PROMPT,
+              messages: modelMessages,
+              onFinish: async (res) => {
+                try {
+                  const finishTasks = async () => {
+                    try {
+                      if (reservationId) {
+                        await settleChatReservation(reservationId, 0, {
+                          inputTokens: res.usage?.inputTokens ?? 0,
+                          outputTokens: res.usage?.outputTokens ?? 0,
+                          model: MODEL_ID,
+                          requestId: (clientRequestId as string) || reservationId,
+                          status: "completed"
+                        });
+                      }
+                      
+                      if (uid !== "GUEST") {
+                        const { writeChat } = await import("@/lib/chat.server");
+                        await writeChat(uid, (chatId as string) || "default", [
+                          ...uiMessages, 
+                          { 
+                            role: "assistant", 
+                            content: res.text, 
+                            parts: [{ type: "text", text: res.text }] 
+                          } as any
+                        ]);
+                      }
+                    } catch (e) {
+                      console.error("[chat] finishTasks inner failure", e);
+                    }
+                  };
+                  void finishTasks();
+                } catch (e) {
+                  console.error("[chat] onFinish top-level failure", e);
+                }
+              }
+            });
+            
+            return result.toTextStreamResponse();
+          } catch (streamErr) {
+            console.error("[chat] streamText start failure:", streamErr);
+            if (reservationId) {
+              const { releaseChatReservation } = await import("@/lib/credits.server");
+              await releaseChatReservation(reservationId).catch(e => console.error("[chat] release failed", e));
+            }
+            throw streamErr;
+          }
         } catch (err) {
           console.error("[chat] endpoint failure", err);
           return new Response("Something went wrong. Please try again.", { status: 500 });
