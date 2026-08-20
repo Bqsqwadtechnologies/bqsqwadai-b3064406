@@ -108,7 +108,7 @@ export async function uploadGeneratedFile(input: {
       "cache-control": "max-age=3600",
       "x-upsert": "true",
     },
-    body: input.bytes,
+    body: input.bytes as any,
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
