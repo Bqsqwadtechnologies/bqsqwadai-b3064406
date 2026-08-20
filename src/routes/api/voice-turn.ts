@@ -159,6 +159,31 @@ export const Route = createFileRoute("/api/voice-turn")({
                   }
                 : { role: "user" as const, content: parsed.question },
             ],
+            tools: {
+              rememberFact: tool({
+                description: "Save a new lasting detail about the user, their preferences, or their world to long-term memory.",
+                parameters: z.object({
+                  fact: z.string().describe("The specific detail to remember."),
+                }),
+                execute: async ({ fact }) => {
+                  const { saveMemory } = await import("@/lib/memory.server");
+                  await saveMemory(uid, fact);
+                  return { success: true };
+                },
+              }),
+              forgetFact: tool({
+                description: "Remove a detail from the user's long-term memory.",
+                parameters: z.object({
+                  fact: z.string().describe("The detail to forget."),
+                }),
+                execute: async ({ fact }) => {
+                  const { forgetMemory } = await import("@/lib/memory.server");
+                  await forgetMemory(uid, fact);
+                  return { success: true };
+                },
+              }),
+            },
+            maxSteps: 2,
             abortSignal: request.signal,
             onFinish: async ({ usage }) => {
               try {
