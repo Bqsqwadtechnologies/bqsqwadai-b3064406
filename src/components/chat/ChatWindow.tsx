@@ -449,7 +449,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   </Button>
                 </div>
 
-                <div className="relative flex-1 py-1 px-1">
+                <div className="relative flex-1 min-w-0 max-w-full py-1 px-1">
                   {(dictation.state as string) === 'recording' ? (
                     <div className="flex w-full items-center px-2 min-h-[48px] bg-black/40 rounded-2xl">
                       <VoiceVisualizer level={dictation.level} active={true} className="h-8 flex-1" />
