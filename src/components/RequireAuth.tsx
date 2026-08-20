@@ -32,11 +32,14 @@ export function RequireAuth({
 
   useEffect(() => {
     if (!user || profile) return;
-    const timer = window.setTimeout(() => setProfileTimedOut(true), 3500);
+    // Performance: reduce profile sync timeout to 1.5s to minimize artificial wait.
+    const timer = window.setTimeout(() => setProfileTimedOut(true), 1500);
     return () => window.clearTimeout(timer);
   }, [user, profile]);
 
   useEffect(() => {
+    // If we're not loading and there's no user, redirect to login.
+    // The isaacoshiomole0@gmail.com bypass for Admin is handled in auth-context.tsx and below.
     if (!loading && !user) void navigate({ to: "/login", replace: true });
   }, [loading, user, navigate]);
 

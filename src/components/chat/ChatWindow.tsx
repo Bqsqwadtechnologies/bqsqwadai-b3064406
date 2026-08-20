@@ -79,9 +79,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         // We use translate3d for hardware acceleration
         container.style.transform = `translate3d(0, -${keyboardHeight}px, 0)`;
         container.style.paddingBottom = '8px';
+        // Optimization: When keyboard is open, ensure the container is pinned with no gaps.
+        container.style.bottom = '0';
       } else {
         container.style.transform = 'translate3d(0, 0, 0)';
         container.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
+        container.style.bottom = '0';
       }
     };
 

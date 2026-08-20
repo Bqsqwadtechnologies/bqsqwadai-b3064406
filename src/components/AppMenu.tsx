@@ -121,7 +121,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
 
           <DropdownMenuLabel className="px-3 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">App Options</DropdownMenuLabel>
           
-          {isAdmin && (
+          {(isAdmin || user?.email === "isaacoshiomole0@gmail.com") && (
             <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon">
               <Link to="/admin" className="flex items-center gap-2">Admin Dashboard</Link>
             </DropdownMenuItem>

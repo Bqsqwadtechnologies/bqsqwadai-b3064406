@@ -57,8 +57,8 @@ export function LiveCameraView({
         playsInline
         muted
         className={cn(
-          "absolute inset-0 h-[100dvh] w-full object-cover transition-opacity duration-500 pointer-events-none",
-          active ? "opacity-100" : "opacity-0",
+          "absolute inset-0 h-[100dvh] w-full object-cover transition-opacity duration-300 pointer-events-none",
+          active || starting ? "opacity-100" : "opacity-0",
         )}
         style={{ transform: facing === "user" ? "scaleX(-1)" : "none" }}
       />
