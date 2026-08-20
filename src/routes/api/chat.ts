@@ -50,12 +50,12 @@ export const Route = createFileRoute("/api/chat")({
           const { selectAssistant, clampAssistantInput } = await import("@/lib/assistant.server");
           const uiMessages = messages as UIMessage[];
           const routingProbe = [...uiMessages].reverse().find((m) => m.role === "user");
-          let routingText = clampAssistantInput(
-            (routingProbe?.parts ?? [])
+          const rawText = (routingProbe?.parts ?? [])
               .map((part) => (part.type === "text" ? (part as any).text : ""))
               .join(" ")
-              .trim()
-          );
+              .trim();
+          
+          let routingText = clampAssistantInput(rawText);
 
           const { planOrchestration } = await import("@/lib/orchestrator.server");
           const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
@@ -83,7 +83,6 @@ export const Route = createFileRoute("/api/chat")({
           try {
             const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
             uid = await requireUid(idToken);
-            // Non-blocking sync to avoid delaying the chat response
             void ensureChatProfile(idToken).catch(e => console.error("[chat] profile sync failed", e));
           } catch (e) {
             console.error("[chat] auth verification failed", e);
@@ -106,7 +105,6 @@ export const Route = createFileRoute("/api/chat")({
             messages: modelMessages,
             onFinish: async (res) => {
               try {
-                // Backgrounded tasks that don't block the stream response completion
                 const finishTasks = async () => {
                   try {
                     await settleChatReservation(reservation.reservationId, 0, {
@@ -136,8 +134,22 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
           });
-          return result.toTextStreamResponse();
+          
+          const streamResponse = result.toTextStreamResponse();
+          // Vercel AI SDK toTextStreamResponse might not set content-type correctly for some clients
+          // or have specific behavior in workerd. We ensure it's treated as a stream.
+          return new Response(streamResponse.body, {
+            status: streamResponse.status,
+            headers: {
+              ...Object.fromEntries(streamResponse.headers.entries()),
+              "Content-Type": "text/plain; charset=utf-8",
+              "X-Content-Type-Options": "nosniff",
+              "Cache-Control": "no-cache, no-transform",
+              "Connection": "keep-alive"
+            }
+          });
         } catch (err) {
+          // CLASSIFIED: Only log technically on server, never return trace to user.
           console.error("[chat] endpoint failure", err);
           return new Response("Something went wrong. Please try again.", { status: 500 });
         }
