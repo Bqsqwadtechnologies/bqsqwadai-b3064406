@@ -128,8 +128,9 @@ export const Route = createFileRoute("/api/chat")({
               model: resolved.model as any,
               system: BQ_SYSTEM_PROMPT,
               messages: modelMessages,
+              maxRetries: 3,
               onFinish: async (res) => {
-                console.log("[chat] Stream finished. Usage:", res.usage);
+                console.log("[chat] Stream finished. Model:", MODEL_ID, "Usage:", res.usage);
                 try {
                   const finishTasks = async () => {
                     try {
@@ -165,14 +166,10 @@ export const Route = createFileRoute("/api/chat")({
               }
             });
             
-            // Explicitly pipe the response to ensure headers and streaming work correctly
-            const streamResponse = result.toTextStreamResponse();
-            
-            // Add Cache-Control zero to prevent Service Worker or CDNs from caching AI replies
-            streamResponse.headers.set('Cache-Control', 'no-store, max-age=0');
-            
-            console.log("[chat] Returning TextStreamResponse");
-            return streamResponse;
+            const response = result.toTextStreamResponse();
+            response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
+            response.headers.set('X-Content-Type-Options', 'nosniff');
+            return response;
           } catch (streamErr) {
             console.error("[chat] streamText start failure:", streamErr);
             if (reservationId) {

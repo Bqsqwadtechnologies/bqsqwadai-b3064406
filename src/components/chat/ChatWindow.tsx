@@ -23,9 +23,10 @@ import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { FeatureMenu } from "@/components/chat/FeatureMenu";
 
 async function idToken(): Promise<string> {
-  const current = getFirebaseAuth().currentUser;
+  const auth = getFirebaseAuth();
+  const current = auth.currentUser;
   if (!current) throw new Error("You are signed out.");
-  return current.getIdToken();
+  return current.getIdToken(true);
 }
 
 export function ChatWindow({ chatId }: { chatId: string }) {
@@ -53,18 +54,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     silenceThresholdMs: 1200,
     onTranscribed: (text) => {
       setInput((prev) => {
-        const next = prev ? `${prev} ${text}` : text;
+        const trimmedPrev = prev.trim();
+        const next = trimmedPrev ? `${trimmedPrev} ${text}` : text;
         return next;
       });
       setIsTyping(true);
       setTimeout(() => {
-        textareaRef.current?.focus();
-        // Move cursor to end
         if (textareaRef.current) {
-          textareaRef.current.selectionStart = textareaRef.current.value.length;
-          textareaRef.current.selectionEnd = textareaRef.current.value.length;
+          textareaRef.current.focus();
+          const len = textareaRef.current.value.length;
+          textareaRef.current.setSelectionRange(len, len);
         }
-      }, 10);
+      }, 50);
     },
   });
 
@@ -319,25 +320,30 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </p>
             </div>
           )}
-          {messages.map((m) => (
-            <Message key={m.id} from={m.role} data-from={m.role}>
-              <MessageContent 
-                attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
-              >
-                <MessageResponse>
-                  {m.parts?.find(p => p.type === 'text')?.text || ''}
-                </MessageResponse>
-              </MessageContent>
-              {m.role === 'assistant' && (
-                <MessageToolbar 
-                  messageId={m.id}
-                  chatId={chatId}
-                  content={m.parts?.find(p => p.type === 'text')?.text || ''}
-                />
-              )}
-            </Message>
-          ))}
-          {(status === "submitted" || status === "streaming") && (
+          {messages.map((m, index) => {
+            const textContent = (m as any).content || m.parts?.find(p => p.type === 'text')?.text || '';
+            const isAssistant = m.role === 'assistant';
+
+            return (
+              <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <MessageContent 
+                  attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
+                >
+                  <div className="whitespace-pre-wrap text-white text-base leading-relaxed opacity-100 visible">
+                    {textContent}
+                  </div>
+                </MessageContent>
+                {isAssistant && textContent && (
+                  <MessageToolbar 
+                    messageId={m.id}
+                    chatId={chatId}
+                    content={textContent}
+                  />
+                )}
+              </Message>
+            );
+          })}
+          {(status === "submitted" || (status === "streaming" && !messages.some(m => m.role === 'assistant' && ((m as any).content || m.parts?.some(p => p.type === 'text'))))) && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
@@ -389,14 +395,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="z-30 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out sticky bottom-0 border-t border-white/5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" id="chat-composer-container">
-        <div className="relative mx-auto w-full max-w-4xl">
-          <div className="absolute -top-14 right-2 sm:right-4">
+      <div className="z-40 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out sticky bottom-0 border-t border-white/5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" id="chat-composer-container">
+        <div className="relative mx-auto w-full max-w-4xl pointer-events-auto">
+          <div className="absolute -top-14 right-2 sm:right-4 z-50">
             <Button 
               type="button" 
               variant="ghost" 
               size="icon" 
-              className="h-10 w-10 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90" 
+              className="h-10 w-10 rounded-full border-2 border-white/20 bg-black/60 text-white shadow-xl hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all active:scale-90 pointer-events-auto" 
               onClick={() => setFeaturesOpen(true)}
             >
               <Plus className="size-6" strokeWidth={3} />
@@ -415,11 +421,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col relative z-50 pointer-events-auto">
+            <div className="flex w-full flex-col relative z-50 pointer-events-auto bg-black rounded-[28px]">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
-              <div className="flex items-end w-full px-2 py-1 gap-1 min-h-[50px]">
+              <div className="flex items-end w-full px-2 py-1 gap-1 min-h-[50px] pointer-events-auto">
                 <div className="flex flex-col items-center gap-1 shrink-0 w-11 pb-1">
                   <Button 
                     type="button" 
@@ -474,10 +480,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                         setIsTyping(val.length > 0);
                       }}
                       onFocus={() => { 
-                        // Removed guest login redirect on focus to allow exploration
+                        // Ensure focus is kept and keyboard stays up
                       }}
+                      autoFocus
                       placeholder="Message BQ Sqwad AI..."
-                      className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
+                      className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words pointer-events-auto"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
