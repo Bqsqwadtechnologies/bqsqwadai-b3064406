@@ -169,7 +169,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       // Ensure the UI has a chance to update (clear input) before the async request
       await new Promise(resolve => setTimeout(resolve, 0));
       
-      console.log("[ChatWindow] Invoking sendMessage for:", messageId);
       await sendMessage({ text, messageId }, { attachments: currentAttachments } as any);
     } catch (err: any) {
       console.error("[ChatWindow] Send failed:", err);
