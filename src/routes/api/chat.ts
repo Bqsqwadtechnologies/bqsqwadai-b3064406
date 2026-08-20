@@ -168,6 +168,7 @@ export const Route = createFileRoute("/api/chat")({
             
             const response = result.toTextStreamResponse();
             response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
+            response.headers.set('X-Content-Type-Options', 'nosniff');
             return response;
           } catch (streamErr) {
             console.error("[chat] streamText start failure:", streamErr);
