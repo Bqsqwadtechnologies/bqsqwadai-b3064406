@@ -387,7 +387,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="z-40 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out sticky bottom-0 border-t border-white/5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" id="chat-composer-container">
+      <div className="z-40 w-full bg-black/95 px-2 pt-2 transition-transform duration-200 ease-out fixed left-0 right-0 bottom-0 border-t border-white/5 pb-[max(0.5rem,env(safe-area-inset-bottom))] will-change-transform" id="chat-composer-container">
         <div className="relative mx-auto w-full max-w-4xl pointer-events-auto">
           <div className="absolute -top-14 right-2 sm:right-4 z-50">
             <Button 
