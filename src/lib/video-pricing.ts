@@ -16,10 +16,10 @@ export const VIDEO_QUALITY_TIER_IDS: VideoQualityTier[] = ["standard", "hd", "2k
 
 /** Credits charged for every second of generated video, per quality tier. */
 export const VIDEO_QUALITY_RATES: Record<VideoQualityTier, number> = {
-  standard: 7,
-  hd: 10,
-  "2k": 13,
-  "4k": 16,
+  standard: 5,
+  hd: 7.5,
+  "2k": 7.5,
+  "4k": 10,
 };
 
 export const VIDEO_QUALITY_TIER_LABEL: Record<VideoQualityTier, string> = {

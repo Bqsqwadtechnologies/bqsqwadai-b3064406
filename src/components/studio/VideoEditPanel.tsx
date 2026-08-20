@@ -19,6 +19,7 @@ import {
   isAcceptedVideoType,
   videoEditingCost,
   videoEditingRate,
+  VIDEO_EDIT_RATES,
   VIDEO_EDIT_MAX_BYTES,
   VIDEO_EDIT_MAX_SECONDS,
   VIDEO_EDIT_QUALITY_IDS,
@@ -152,6 +153,8 @@ function uploadWithProgress(
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", url, true);
+    // signed Supabase PUT requests do NOT take an Authorization header
+    // they use the token in the query string 't' which I added to the URL.
     request.setRequestHeader("content-type", file.type || "video/mp4");
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) {
@@ -492,7 +495,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
                 {source.durationLabel} · {formatFileSize(source.sizeBytes)} · {source.resolution}
               </p>
               <p className="text-muted-foreground">
-                Duration confirmed on our servers — {seconds} seconds will be billed.
+                Your video is ready — {seconds} seconds at {VIDEO_EDIT_RATES[quality]} credits/s will be charged.
               </p>
             </div>
           </div>

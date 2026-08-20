@@ -16,10 +16,10 @@ export const VIDEO_EDIT_QUALITY_IDS: EditQuality[] = ["standard", "hd", "2k", "4
 
 /** Credits charged per second of the uploaded video, per output quality. */
 export const VIDEO_EDIT_RATES: Record<EditQuality, number> = {
-  standard: 4,
-  hd: 5.5,
-  "2k": 6.5,
-  "4k": 8,
+  standard: 3,
+  hd: 5,
+  "2k": 5,
+  "4k": 7,
 };
 
 export const VIDEO_EDIT_QUALITY_LABEL: Record<EditQuality, string> = {

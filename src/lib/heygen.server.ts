@@ -458,7 +458,7 @@ export async function getHeygenStatus(ref: HeygenRef): Promise<HeygenStatus> {
       error?: { message?: string } | null;
     }>(`/v3/video-agents/${encodeURIComponent(ref.slice(6))}`);
     if (session.status === "failed") {
-      return { status: "failed", message: session.error?.message || "The video agent could not finish this render." };
+      return { status: "failed", message: session.error?.message || "The video agent could not finish this render. Ensure your prompt is clear and you have enough credits." };
     }
     if (session.video_id) {
       const video = await videoStatus(session.video_id);
