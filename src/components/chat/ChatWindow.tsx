@@ -105,12 +105,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         headers: async () => {
           try {
             const token = await idToken();
-            return {
+            const headers: Record<string, string> = {
               "Authorization": `Bearer ${token}`
             };
+            return headers;
           } catch (e) {
             console.warn("[ChatWindow] idToken failed, proceeding without auth:", e);
-            return {};
+            return {} as Record<string, string>;
           }
         },
         body: async () => ({
