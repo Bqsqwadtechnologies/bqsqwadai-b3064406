@@ -233,7 +233,7 @@ export async function resolveAdmin(
   const session = await adminGetDoc(`adminSessions/${user.uid}`);
 
 
-  if (!owner) {
+  if (!user.isSuperAdmin && !owner) {
     if (!account || account.revoked) {
       await recordLoginFailure(ip, `not-admin:${email}`);
       await auditLog({
