@@ -351,8 +351,8 @@ export function classifyRoutingTier(input: {
   // Coding intent detection
   if (CODING_SIGNALS.test(text) && chars > 100) return "complex";
 
-  if (chars > 6_000 || context.includes("complex reasoning")) return "complex";
-  if (COMPLEX_SIGNALS.test(text) && chars > 240) return "complex";
+  if (chars > 12000) return "complex";
+  if (COMPLEX_SIGNALS.test(text) && chars > 1000) return "complex";
 
   return "normal";
 }

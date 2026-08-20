@@ -37,7 +37,7 @@ export async function planOrchestration(input: {
   hasFile?: boolean;
   history?: string;
   deep?: boolean;
-}): Promise<OrchestrationPlan> {
+}) : Promise<OrchestrationPlan> {
   const text = input.text.toLowerCase();
   const steps: OrchestrationPlan["steps"] = [];
   let tier: RoutingTier = "normal";
@@ -48,9 +48,10 @@ export async function planOrchestration(input: {
   const isResume = /\b(resume|cv|curriculum vitae)\b/i.test(text);
 
   // 1. Freshness check: Does it need web search?
+  // Only trigger search if it explicitly asks for "latest" AND "now", or if deep mode is enabled.
   const needsSearch = 
     input.deep || 
-    (/\b(latest|current|today|now|news|price|weather|score|live|recent|who is|what is|how is)\b/i.test(text) &&
+    (/\b(latest|current|today|news|price|weather|score|live|recent)\b/i.test(text) &&
     /\b(right now|currently|at the moment|at this time|today|this week)\b/i.test(text));
 
   // 2. File/Image check
@@ -62,7 +63,7 @@ export async function planOrchestration(input: {
     } else if (isImageEdit) {
        steps.push({ tool: "vision", input: { text: input.text }, description: "Editing image..." });
        tier = "extreme";
-    } else if (input.hasFile) {
+    } else {
       if (isResume) {
          steps.push({ tool: "file", input: { text: input.text }, description: "Processing resume..." });
          tier = "extreme";

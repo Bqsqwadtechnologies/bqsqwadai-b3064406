@@ -40,6 +40,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     remove: removeAttachment,
     retry: retryAttachment,
     readyParts,
+    clear: clearAttachments,
   } = useComposerAttachments();
 
   const dictation = useDictation({
@@ -64,15 +65,22 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       if (!container) return;
       
       const height = viewport.height;
-      const offset = window.innerHeight - height;
+      // offset is the distance from the top of the actual viewport to the top of the visual viewport
+      // In mobile Safari/Chrome, this is usually 0 when keyboard is closed, and > 0 when open
+      // However, pinning to the bottom is better done by looking at window.innerHeight vs viewport.height
+      const viewportOffsetTop = viewport.offsetTop;
+      const windowHeight = window.innerHeight;
       
-      // Pin to bottom of visual viewport (directly above keyboard)
-      // On mobile, offset > 0 means keyboard is likely open
-      if (offset > 40) {
-        container.style.transform = `translateY(-${offset}px)`;
-        container.style.paddingBottom = '4px';
+      const keyboardHeight = windowHeight - height;
+      
+      // If the visual viewport is significantly smaller than window height, keyboard is likely open
+      if (keyboardHeight > 60) {
+        // Move the container up by the keyboard height
+        // We use translate3d for hardware acceleration
+        container.style.transform = `translate3d(0, -${keyboardHeight}px, 0)`;
+        container.style.paddingBottom = '8px';
       } else {
-        container.style.transform = 'translateY(0)';
+        container.style.transform = 'translate3d(0, 0, 0)';
         container.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
       }
     };
@@ -111,6 +119,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     },
     onError: (err) => {
       console.error("[ChatWindow] useChat error:", err);
+      // Try to clear optimistic message if we can identify it, 
+      // but useChat doesn't give us the messageId easily here.
     }
   });
 
@@ -119,13 +129,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const submit = useCallback((val: string) => {
     const text = val.trim();
     if (!text && readyParts().length === 0) return;
-    if (!user && text) {
-      // Allow guests for now to satisfy production gate tests and exploration
-      // void navigate({ to: "/login" });
-      // return;
-    }
     
-    // Optimistically add user message
     const messageId = `msg_${Date.now()}`;
     const userMessage: any = {
       id: messageId,
@@ -141,7 +145,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     setMessages(prev => [...prev, userMessage]);
     void sendMessage({ text, messageId }, { attachments: readyParts() } as any);
     setInput("");
-  }, [user, sendMessage, readyParts, navigate]);
+    clearAttachments();
+  }, [sendMessage, readyParts, clearAttachments]);
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">
@@ -152,9 +157,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </Button>
           <div className="flex items-center gap-3">
             <LogoMark size="sm" />
-            <span className="font-display text-lg font-black tracking-tight text-white uppercase sm:text-xl">
-              BQ <span className="text-gradient">Sqwad AI</span>
-            </span>
+            <h2 className="font-display text-lg font-black tracking-tight text-white uppercase sm:text-xl flex items-center gap-1.5">
+              <span>BQ</span>
+              <span className="text-gradient">Sqwad AI</span>
+            </h2>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -178,8 +184,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <div className="mb-6 flex animate-float items-center justify-center">
                 <LogoMark size="xl" />
               </div>
-              <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
-                BQ <span className="text-gradient">Sqwad AI</span>
+              <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl flex items-center gap-2">
+                <span>BQ</span>
+                <span className="text-gradient">Sqwad AI</span>
               </h1>
               <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base whitespace-pre-wrap">
                 {"How can I help you today?"}
@@ -211,18 +218,42 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             </Message>
           )}
           {error && (
-            <div className="mx-auto my-4 w-full max-w-md rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-center">
-              <p className="text-sm font-medium text-destructive">
-                "Something went wrong while generating your response. Please try again."
+            <div className="mx-auto my-4 w-full max-w-md rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-center backdrop-blur-md shadow-2xl">
+              <p className="text-base font-bold text-white mb-2">
+                Unable to reach BQ Sqwad AI
               </p>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="mt-2"
-                onClick={() => submit(input)}
-              >
-                Retry
-              </Button>
+              <p className="text-sm font-medium text-silver mb-6">
+                {error.message.includes("402") 
+                  ? "You have run out of credits. Please top up to continue." 
+                  : error.message.includes("401")
+                  ? "Your session has expired. Please sign in again."
+                  : "Something went wrong while generating your response. Please try again."}
+              </p>
+              <div className="flex flex-col gap-3">
+                <Button 
+                  variant="default" 
+                  className="w-full bg-white text-black hover:bg-silver font-black uppercase tracking-widest"
+                  onClick={() => {
+                    // Try to resend the last user message
+                    const lastUserMsg = messages.filter(m => m.role === 'user').pop();
+                    if (lastUserMsg) {
+                      const text = lastUserMsg.parts?.map(p => p.type === 'text' ? (p as any).text : '').join('').trim();
+                      if (text) submit(text);
+                    }
+                  }}
+                >
+                  Try Again
+                </Button>
+                {error.message.includes("402") && (
+                  <Button 
+                    variant="outline" 
+                    className="w-full border-white/20 text-white hover:bg-white/10 font-black uppercase tracking-widest"
+                    onClick={() => navigate({ to: "/pricing" })}
+                  >
+                    View Pricing
+                  </Button>
+                )}
+              </div>
             </div>
           )}
           {/* Edge-to-edge spacer to ensure last message clears the navigation bar */}
@@ -246,7 +277,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </div>
 
           <PromptInput 
-            onSubmit={(_, e) => { e.preventDefault(); submit(input); }} 
+            onSubmit={(msg, e) => { 
+              e.preventDefault(); 
+              submit(msg.text); 
+            }} 
             className={cn(
               "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full overflow-hidden", 
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
@@ -333,7 +367,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
-                    <PromptInputSubmit className="h-10 w-10 rounded-full" />
+                    <PromptInputSubmit 
+                      className="h-10 w-10 rounded-full" 
+                      onClick={() => submit(input)}
+                    />
                   ) : (
                     <div className="h-10 w-10" />
                   )}
