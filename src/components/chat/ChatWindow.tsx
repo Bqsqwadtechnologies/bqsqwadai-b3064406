@@ -33,6 +33,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [input, setInput] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [chats, setChats] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   
   const {
     attachments,
@@ -177,6 +179,25 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     };
     
     void loadHistory();
+
+    // Also load chat list for the drawer
+    const loadChatList = async () => {
+      if (!user) return;
+      setLoadingHistory(true);
+      try {
+        const token = await idToken();
+        const { listMyChats } = await import("@/lib/chat.functions");
+        const { chats: list } = await listMyChats({ data: { idToken: token } });
+        if (active) setChats(list || []);
+      } catch (err) {
+        console.error("[ChatWindow] Failed to load chat list:", err);
+      } finally {
+        if (active) setLoadingHistory(false);
+      }
+    };
+    
+    void loadChatList();
+    
     return () => { active = false; };
   }, [chatId, user, setMessages]);
 
@@ -493,11 +514,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <ChatDrawer 
         open={historyOpen}
         onOpenChange={setHistoryOpen}
-        chats={[]}
+        chats={chats}
         activeId={chatId}
         onSelect={(id) => navigate({ to: `/chat`, search: { id } })}
         onNew={() => navigate({ to: "/chat" })}
-        onDelete={() => {}}
+        onDelete={async (id) => {
+          if (!user) return;
+          try {
+            const token = await idToken();
+            const { deleteMyChat } = await import("@/lib/chat.functions");
+            await deleteMyChat({ data: { idToken: token, chatId: id } });
+            setChats(prev => prev.filter(c => c.id !== id));
+            if (chatId === id) navigate({ to: "/chat" });
+            toast.success("Chat deleted");
+          } catch (err) {
+            toast.error("Failed to delete chat");
+          }
+        }}
+        loading={loadingHistory}
         onClose={() => setHistoryOpen(false)}
       />
       <FeatureMenu
