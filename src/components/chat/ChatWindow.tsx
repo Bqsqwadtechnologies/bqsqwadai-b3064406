@@ -320,15 +320,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             </div>
           )}
           {messages.map((m, index) => {
-            // Priority: m.content (for useChat's primary message list), then m.parts (for manually added or older format)
             const textContent = (m as any).content || m.parts?.find(p => p.type === 'text')?.text || '';
-            
-            // In modern useChat, the streaming message is usually the last message in the array with role 'assistant'.
-            // If we are currently streaming and this is the last assistant message, we render it.
-            // But we must NOT double render it.
             const isAssistant = m.role === 'assistant';
-            const isLastAssistant = isAssistant && [...messages].reverse().find(msg => msg.role === 'assistant')?.id === m.id;
-            const isStreaming = status === 'streaming' && isLastAssistant;
 
             return (
               <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -339,7 +332,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     {textContent}
                   </MessageResponse>
                 </MessageContent>
-                {isAssistant && textContent && !isStreaming && (
+                {isAssistant && textContent && (
                   <MessageToolbar 
                     messageId={m.id}
                     chatId={chatId}
