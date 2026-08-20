@@ -13,8 +13,10 @@ export const checkAdminStatus = createServerFn({ method: "POST" })
   .inputValidator(tokenOnly)
   .handler(async ({ data }) => {
     try {
-      const user = await verifyIdToken(data.idToken);
-      return { isAdmin: user.isAdmin || user.isSuperAdmin };
+      const access = await import("./admin-access.server");
+      const guard = await import("./learning-guard.server");
+      const identity = await access.resolveAdmin(data.idToken, await guard.callerIp());
+      return { isAdmin: identity.role === "admin" || identity.role === "super_admin" || identity.isOwner };
     } catch (error) {
       console.error("Admin check failed:", error);
       return { isAdmin: false };
