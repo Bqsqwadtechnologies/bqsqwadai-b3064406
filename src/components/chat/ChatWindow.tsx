@@ -375,7 +375,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 self-end pb-1 w-12">
+                <div className="flex items-center justify-center shrink-0 self-end pb-1 w-11">
                   {isBusy ? (
                     <Button 
                       type="button" 
