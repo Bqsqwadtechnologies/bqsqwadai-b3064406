@@ -315,7 +315,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       "h-10 w-10 text-silver hover:text-white transition-colors",
                       (dictation.state as string) === "recording" && "text-destructive"
                     )} 
-                    onClick={() => dictation.state === "recording" ? dictation.stop() : dictation.start()}
+                    onClick={async () => {
+                      if (dictation.state === "recording") {
+                        dictation.stop();
+                      } else {
+                        // Ensure we request permission
+                        try {
+                          await dictation.start();
+                        } catch (e) {
+                          console.error("Mic start failed", e);
+                        }
+                      }
+                    }}
                   >
                     <Mic className="size-6" />
                   </Button>
@@ -348,8 +359,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       ref={textareaRef}
                       value={input}
                       onChange={(e) => {
-                        setInput(e.target.value);
-                        // Removed guest login redirect on change to allow typing
+                        const val = e.target.value;
+                        setInput(val);
                       }}
                       onFocus={() => { 
                         // Removed guest login redirect on focus to allow exploration
@@ -383,7 +394,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     >
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
-                  ) : (input.trim() || readyParts().length > 0) || status === 'ready' ? (
+                  ) : (input.trim() || readyParts().length > 0) ? (
                     <PromptInputSubmit 
                       className="h-9 w-9 rounded-full" 
                       onClick={(e) => {
@@ -392,7 +403,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       }}
                     />
                   ) : (
-                    <div className="h-10 w-10" />
+                    <PromptInputSubmit 
+                      className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 
+                      onClick={(e) => {
+                        e?.preventDefault();
+                      }}
+                    />
                   )}
                 </div>
               </div>
