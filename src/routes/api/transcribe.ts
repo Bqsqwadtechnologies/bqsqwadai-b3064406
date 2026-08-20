@@ -6,6 +6,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { getOpenAiApiKey } from "@/lib/ai-gateway.server";
+import { createTraceContext, logTrace, logError } from "@/lib/tracing.server";
 
 const MAX_BYTES = 20 * 1024 * 1024; // 20MB cap
 const MIN_BYTES = 2048; // reject near-empty recordings
@@ -18,6 +19,8 @@ export const Route = createFileRoute("/api/transcribe")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const ctx = createTraceContext(request.headers.get("x-request-id") || undefined);
+        logTrace(ctx, "Transcription request received");
         const contentType = request.headers.get("content-type") ?? "";
         if (!contentType.toLowerCase().includes("multipart/form-data")) {
           return Response.json(

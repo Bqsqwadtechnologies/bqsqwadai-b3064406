@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
-import {
-  BQ_SYSTEM_PROMPT,
-} from "@/lib/ai-gateway.server";
+import { BQ_SYSTEM_PROMPT } from "@/lib/ai-gateway.server";
+import { createTraceContext, logTrace, logError } from "@/lib/tracing.server";
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -29,20 +28,26 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const body = (await request.json().catch(() => ({}))) as ChatRequestBody;
+        const ctx = createTraceContext(
+          (body.requestId as string) || request.headers.get("x-request-id") || undefined,
+          (body.chatId as string) || undefined
+        );
+
         try {
-          const body = (await request.json()) as ChatRequestBody;
           const {
             messages,
             idToken,
             chatId,
             deep,
-            requestId: clientRequestId,
             attachments,
           } = body;
 
-          console.log("[chat] Request received:", { chatId, messagesCount: Array.isArray(messages) ? messages.length : 0 });
+          logTrace(ctx, "Chat request received", { messagesCount: Array.isArray(messages) ? messages.length : 0 });
 
-          if (!Array.isArray(messages)) return new Response("Messages are required", { status: 400 });
+          if (!Array.isArray(messages)) {
+            return new Response("Messages are required", { status: 400 });
+          }
 
           const { clampAssistantInput } = await import("@/lib/assistant.server");
           const { getMainChatModel } = await import("@/lib/main-chat.server");
@@ -58,7 +63,6 @@ export const Route = createFileRoute("/api/chat")({
           let routingText = clampAssistantInput(rawText);
           const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
 
-          // 1. Determine Tier (Local logic to avoid shared router fallback)
           const tier = classifyRoutingTier({
             text: routingText,
             deep: deep === true,
@@ -68,8 +72,7 @@ export const Route = createFileRoute("/api/chat")({
 
           // 2. Get Isolated Model
           const { model, modelId: MODEL_ID } = getMainChatModel(tier);
-          
-          console.log("[chat] (Isolated) Routing to:", { modelId: MODEL_ID, tier });
+          logTrace(ctx, "Routing to model", { modelId: MODEL_ID, tier });
 
           let uid = "GUEST";
           let isAdmin = false;
@@ -80,11 +83,12 @@ export const Route = createFileRoute("/api/chat")({
               const user = await verifyIdToken(idToken);
               uid = user.uid;
               isAdmin = !!user.isAdmin;
+              ctx.uid = uid;
               
               const { ensureChatProfile } = await import("@/lib/chat.server");
-              void ensureChatProfile(idToken).catch(e => console.error("[chat] profile sync failed", e));
+              void ensureChatProfile(idToken).catch(e => logError(ctx, "Profile sync failed", e));
             } catch (e) {
-              console.warn("[chat] auth verification failed, falling back to guest", e);
+              logTrace(ctx, "Auth verification failed, using guest session", { error: e instanceof Error ? e.message : String(e) });
             }
           }
 
@@ -96,11 +100,11 @@ export const Route = createFileRoute("/api/chat")({
             const reservation = await reserveChatCredits({ 
               uid, 
               estimatedCost: costResult.credits, 
-              requestId: (clientRequestId as string) || `req_${Date.now()}` 
+              requestId: ctx.requestId
             });
             
             if (!reservation.reservationId) {
-              console.warn("[chat] Insufficient credits for user", uid);
+              logTrace(ctx, "Insufficient credits", { uid });
               return new Response("Insufficient credits", { status: 402 });
             }
             reservationId = reservation.reservationId;
@@ -109,14 +113,14 @@ export const Route = createFileRoute("/api/chat")({
           const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
           
           try {
-            console.log("[chat] Starting streamText with model:", MODEL_ID);
+            logTrace(ctx, "Starting streamText", { modelId: MODEL_ID });
             const result = streamText({
               model: model as any,
               system: BQ_SYSTEM_PROMPT,
               messages: modelMessages,
               maxRetries: 3,
               onFinish: async (res) => {
-                console.log("[chat] Stream finished. Model:", MODEL_ID, "Usage:", res.usage);
+                logTrace(ctx, "Stream finished", { modelId: MODEL_ID, usage: res.usage });
                 try {
                   const finishTasks = async () => {
                     try {
@@ -125,7 +129,7 @@ export const Route = createFileRoute("/api/chat")({
                           inputTokens: res.usage?.inputTokens ?? 0,
                           outputTokens: res.usage?.outputTokens ?? 0,
                           model: MODEL_ID,
-                          requestId: (clientRequestId as string) || reservationId,
+                          requestId: ctx.requestId,
                           status: "completed"
                         });
                       }
@@ -142,12 +146,12 @@ export const Route = createFileRoute("/api/chat")({
                         ]);
                       }
                     } catch (e) {
-                      console.error("[chat] finishTasks inner failure", e);
+                      logError(ctx, "Post-stream tasks failed", e);
                     }
                   };
                   void finishTasks();
                 } catch (e) {
-                  console.error("[chat] onFinish top-level failure", e);
+                  logError(ctx, "onFinish handler failed", e);
                 }
               }
             });
@@ -155,19 +159,21 @@ export const Route = createFileRoute("/api/chat")({
             const response = result.toTextStreamResponse();
             response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
             response.headers.set('X-Content-Type-Options', 'nosniff');
+            response.headers.set('X-Request-Id', ctx.requestId);
             return response;
           } catch (streamErr) {
-            console.error("[chat] streamText start failure:", streamErr);
+            logError(ctx, "streamText initiation failed", streamErr);
             if (reservationId) {
               const { releaseChatReservation } = await import("@/lib/credits.server");
-              await releaseChatReservation(reservationId).catch(e => console.error("[chat] release failed", e));
+              await releaseChatReservation(reservationId).catch(e => logError(ctx, "Release credits failed", e));
             }
             throw streamErr;
           }
         } catch (err) {
-          console.error("[chat] endpoint failure", err);
+          logError(ctx, "Endpoint top-level failure", err);
+          const status = (err as any)?.status || 500;
           const errorMessage = err instanceof Error ? err.message : "Something went wrong. Please try again.";
-          return new Response(errorMessage, { status: 500 });
+          return new Response(errorMessage, { status });
         }
       }
     }
