@@ -319,15 +319,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </p>
             </div>
           )}
-          {messages.map((m) => {
+          {messages.map((m, index) => {
             // Priority: m.content (for useChat's primary message list), then m.parts (for manually added or older format)
             const textContent = (m as any).content || m.parts?.find(p => p.type === 'text')?.text || '';
             
-            // In modern useChat, the streaming message is simply the last message in the array.
-            // We want to render the persistent messages here, and handled the active stream block separately below if status is streaming.
-            // However, to ensure the user sees text immediately, we must not hide a message that has content.
-            const isStreamingPlaceholder = m.id.startsWith('streaming-');
-            
+            // In modern useChat, the streaming message is usually the last message in the array with role 'assistant'.
+            // If we are currently streaming and this is the last assistant message, we render it.
+            // But we must NOT double render it.
+            const isAssistant = m.role === 'assistant';
+            const isLastAssistant = isAssistant && [...messages].reverse().find(msg => msg.role === 'assistant')?.id === m.id;
+            const isStreaming = status === 'streaming' && isLastAssistant;
+
             return (
               <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <MessageContent 
@@ -337,7 +339,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     {textContent}
                   </MessageResponse>
                 </MessageContent>
-                {m.role === 'assistant' && textContent && (
+                {isAssistant && textContent && !isStreaming && (
                   <MessageToolbar 
                     messageId={m.id}
                     chatId={chatId}
@@ -347,7 +349,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
-          {(status === "submitted") && (
+          {status === "submitted" && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
