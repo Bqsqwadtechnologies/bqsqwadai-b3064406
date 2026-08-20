@@ -233,7 +233,7 @@ export async function resolveAdmin(
   const session = await adminGetDoc(`adminSessions/${user.uid}`);
 
 
-  if (!user.isSuperAdmin && !owner) {
+  if (!user.isSuperAdmin && !user.isOwner && !owner) {
     if (!account || account.revoked) {
       await recordLoginFailure(ip, `not-admin:${email}`);
       await auditLog({
@@ -354,7 +354,7 @@ export async function requirePermission(
   // Authoritative server-side check: Ensure the role actually grants this permission
   // regardless of what the token claims.
   const { ROLE_PERMISSIONS } = await import("./admin-roles");
-  const allowed = identity.role === "super_admin" || identity.isOwner || ROLE_PERMISSIONS[identity.role]?.includes(permission);
+  const allowed = identity.role === "super_admin" || identity.isOwner || identity.isSuperAdmin || ROLE_PERMISSIONS[identity.role]?.includes(permission);
   if (!allowed) {
      throw new AdminAccessError(
       `Your admin role (${identity.role}) is not permitted to perform the "${permission}" action.`,
