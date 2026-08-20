@@ -29,7 +29,17 @@ export function AdminAppConfig() {
         faviconUrl: config.faviconUrl || "",
       });
     }
-  });
+  }, [config]);
+
+  const dirty = Boolean(
+    config && (
+      form.name !== (config.name || "") ||
+      form.shortDescription !== (config.shortDescription || "") ||
+      form.fullDescription !== (config.fullDescription || "") ||
+      form.logoUrl !== (config.logoUrl || "") ||
+      form.faviconUrl !== (config.faviconUrl || "")
+    )
+  );
 
   const handleSave = () => {
     update(form, {
