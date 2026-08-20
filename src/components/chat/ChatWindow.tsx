@@ -23,9 +23,10 @@ import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { FeatureMenu } from "@/components/chat/FeatureMenu";
 
 async function idToken(): Promise<string> {
-  const current = getFirebaseAuth().currentUser;
+  const auth = getFirebaseAuth();
+  const current = auth.currentUser;
   if (!current) throw new Error("You are signed out.");
-  return current.getIdToken();
+  return current.getIdToken(true);
 }
 
 export function ChatWindow({ chatId }: { chatId: string }) {
@@ -342,7 +343,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
-          {status === "submitted" && (
+          {(status === "submitted" || (status === "streaming" && !messages.some(m => m.role === 'assistant' && ((m as any).content || m.parts?.some(p => p.type === 'text'))))) && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
