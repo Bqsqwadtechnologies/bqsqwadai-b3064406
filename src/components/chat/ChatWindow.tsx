@@ -140,28 +140,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   useEffect(() => {
     let active = true;
     const loadHistory = async () => {
-      // For authenticated users, load from Firestore
-      if (user && chatId && chatId !== "new") {
-        try {
-          const token = await idToken();
-          const { getMyChat } = await import("@/lib/chat.functions");
-          const { chat } = await getMyChat({ data: { idToken: token, chatId } });
-          
-          if (active && chat?.messagesJson) {
-            const parsed = JSON.parse(chat.messagesJson);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setMessages(parsed);
-              return;
-            }
-          }
-        } catch (err) {
-          console.error("[ChatWindow] Failed to load Firestore history:", err);
-        }
-      }
+      const targetId = chatId || "default";
       
-      // Fallback: Check local storage for this chatId
+      // 1. First, try to load from local storage for instant UI (offline/fast startup)
       try {
-        const stored = localStorage.getItem(`bq_chat_history_${chatId}`);
+        const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
         if (active && stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -171,6 +154,26 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       } catch (e) {
         console.warn("[ChatWindow] Local storage load failed:", e);
       }
+
+      // 2. Then, for authenticated users, sync from Firestore
+      if (user && targetId && targetId !== "new") {
+        try {
+          const token = await idToken();
+          const { getMyChat } = await import("@/lib/chat.functions");
+          const { chat } = await getMyChat({ data: { idToken: token, chatId: targetId } });
+          
+          if (active && chat?.messagesJson) {
+            const parsed = JSON.parse(chat.messagesJson);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setMessages(parsed);
+              // Update local storage with the latest from server
+              localStorage.setItem(`bq_chat_history_${targetId}`, chat.messagesJson);
+            }
+          }
+        } catch (err) {
+          console.error("[ChatWindow] Failed to load Firestore history:", err);
+        }
+      }
     };
     
     void loadHistory();
@@ -179,8 +182,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   // Persist to local storage for instant guest/offline access
   useEffect(() => {
+    const targetId = chatId || "default";
     if (messages.length > 0) {
-      localStorage.setItem(`bq_chat_history_${chatId}`, JSON.stringify(messages));
+      localStorage.setItem(`bq_chat_history_${targetId}`, JSON.stringify(messages));
     }
   }, [messages, chatId]);
 
