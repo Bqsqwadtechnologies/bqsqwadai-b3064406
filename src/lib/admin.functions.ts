@@ -16,7 +16,7 @@ export const checkAdminStatus = createServerFn({ method: "POST" })
       const access = await import("./admin-access.server");
       const guard = await import("./learning-guard.server");
       const identity = await access.resolveAdmin(data.idToken, await guard.callerIp());
-      return { isAdmin: identity.role === "platform_admin" || identity.role === "super_admin" || identity.isOwner };
+      return { isAdmin: identity.role === "platform_admin" || identity.role === "super_admin" || identity.role === "finance_admin" || identity.role === "support_admin" || identity.role === "content_admin" || identity.isOwner };
     } catch (error) {
       console.error("Admin check failed:", error);
       return { isAdmin: false };
@@ -146,7 +146,9 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     // Authoritative Permission Check: re-verifies identity and role from Firestore on every call.
-    const identity = await requirePermission(data.idToken, "users.manage");
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "users.manage", await guard.callerIp());
     const admin = await import("./firebase-admin.server");
     
     const patch: Record<string, any> = {};

@@ -363,7 +363,7 @@ export async function requirePermission(
   }
 
   // EMERGENCY LOCKDOWN ENFORCEMENT
-  if (security.lockdownEnabled && identity.role !== "super_admin") {
+  if (security.lockdownEnabled && identity.role !== "super_admin" && !identity.isOwner) {
     // During lockdown, non-super admins are read-only for sensitive areas
     const action = permissionToAction(permission);
     if (action || permission.includes(".manage") || permission.includes(".delete") || permission.includes(".refund")) {
