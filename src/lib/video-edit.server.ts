@@ -43,9 +43,13 @@ export async function runCreateVideoUploadTarget(input: {
   const sourceId = `src_${newId().slice(0, 12)}`;
   
   // Return a signed Supabase storage upload URL
-  const { storageObjectUrl, storageAuthHeaders } = await import("@/lib/studio.server");
+  const { storageObjectUrl, storageAuthHeaders, signStoragePath } = await import("@/lib/studio.server");
   const path = `uploads/${uid}/${Date.now()}-${input.fileName}`;
   const uploadUrl = storageObjectUrl(path);
+  const token = await signStoragePath(path);
+  const signedUrl = `${uploadUrl}?t=${token}`;
+  
+  return { sourceId, uploadUrl: signedUrl };
   
   return { sourceId, uploadUrl };
 }

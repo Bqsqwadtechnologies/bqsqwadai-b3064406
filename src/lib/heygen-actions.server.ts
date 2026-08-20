@@ -120,7 +120,7 @@ export async function runHeygenStart(input: {
   notice: string | null;
 }> {
   const uid = await requireUid(input.idToken);
-  await enforceRateLimit("heygen-video", uid, 10, 60_000);
+  await enforceRateLimit("heygen-video", uid, 30, 60_000);
 
   const settings = await getHeygenSettings();
   if (!settings.enabled || !heygenConfigured()) {

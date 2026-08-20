@@ -39,10 +39,10 @@ export const HEYGEN_QUALITY_NOTE: Record<HeygenQuality, string> = {
 
 /** BQ default credit-per-second rates (administrator editable). */
 export const DEFAULT_HEYGEN_RATES: Record<HeygenQuality, number> = {
-  standard: 7,
-  "1080p": 10,
-  "2k": 13,
-  "4k": 16,
+  standard: 5,
+  "1080p": 7.5,
+  "2k": 7.5,
+  "4k": 10,
 };
 
 /** HeyGen resolution each BQ tier maps to. `null` = no native equivalent. */

@@ -152,6 +152,8 @@ function uploadWithProgress(
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", url, true);
+    // signed Supabase PUT requests do NOT take an Authorization header
+    // they use the token in the query string 't' which I added to the URL.
     request.setRequestHeader("content-type", file.type || "video/mp4");
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) {

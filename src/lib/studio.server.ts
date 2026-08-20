@@ -105,10 +105,10 @@ export async function uploadGeneratedFile(input: {
     headers: {
       ...storageAuthHeaders(),
       "content-type": input.contentType,
-      "cache-control": "3600",
+      "cache-control": "max-age=3600",
       "x-upsert": "true",
     },
-    body: input.bytes as unknown as BodyInit,
+    body: input.bytes,
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
