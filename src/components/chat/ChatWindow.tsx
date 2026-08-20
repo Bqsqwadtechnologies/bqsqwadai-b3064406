@@ -236,28 +236,25 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </p>
             </div>
           )}
-          {messages.map((m) => {
-            const textPart = m.parts?.find(p => p.type === 'text');
-            const text = textPart ? (textPart as any).text : '';
-            
-            return (
-              <Message key={m.id} from={m.role}>
-                <MessageContent 
-                  attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
-                >
-                  <MessageResponse>{text}</MessageResponse>
-                </MessageContent>
-                {m.role === 'assistant' && (
-                  <MessageToolbar 
-                    messageId={m.id}
-                    chatId={chatId}
-                    content={text}
-                  />
-                )}
-              </Message>
-            );
-          })}
-          {(status === "submitted" || status === "streaming") && messages[messages.length - 1]?.role !== 'assistant' && (
+          {messages.map((m) => (
+            <Message key={m.id} from={m.role}>
+              <MessageContent 
+                attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
+              >
+                <MessageResponse>
+                  {m.parts?.find(p => p.type === 'text')?.text || ''}
+                </MessageResponse>
+              </MessageContent>
+              {m.role === 'assistant' && (
+                <MessageToolbar 
+                  messageId={m.id}
+                  chatId={chatId}
+                  content={m.parts?.find(p => p.type === 'text')?.text || ''}
+                />
+              )}
+            </Message>
+          ))}
+          {(status === "submitted" || status === "streaming") && (
             <Message from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
