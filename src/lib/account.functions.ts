@@ -89,7 +89,7 @@ export const syncUserProfile = createServerFn({ method: "POST" })
         country: data.country || "",
         subscriptionPlan: "free",
         onlineStatus: true,
-        role: user.isSuperAdmin ? "super_admin" : (user.isAdmin ? "admin" : "user"),
+        role: user.isSuperAdmin ? "super_admin" : (user.isAdmin ? "platform_admin" : "user"),
         credits: 0,
         memoryEnabled: false,
         improveAiEnabled: false,
@@ -114,7 +114,7 @@ export const syncUserProfile = createServerFn({ method: "POST" })
       onlineStatus: true,
       emailVerified: user.emailVerified,
       email: user.email ?? existing.email ?? "",
-      role: user.isSuperAdmin ? "super_admin" : (user.isAdmin ? "admin" : (existing.role ?? "user")),
+      role: user.isSuperAdmin ? "super_admin" : (user.isAdmin ? "platform_admin" : (existing.role ?? "user")),
     };
     // Backfill a permanent User ID for accounts created before this system.
     if (!existing.userId) patch.userId = newUserId();

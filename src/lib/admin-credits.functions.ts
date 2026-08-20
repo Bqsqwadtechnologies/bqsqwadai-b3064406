@@ -129,11 +129,22 @@ export const savePricingConfig = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken, "pricing.manage");
-    const { savePricing } = await import("./credits.server");
+    const actor = await requireAdmin(data.idToken, "pricing.manage");
+    const { savePricing, getPricing } = await import("./credits.server");
+    const current = await getPricing(true);
     const { DEFAULT_PRICING } = await import("./pricing");
-    const merged = { ...DEFAULT_PRICING, ...(data.pricing as object) };
-    return savePricing(merged as typeof DEFAULT_PRICING);
+    const merged = { ...DEFAULT_PRICING, ...current, ...(data.pricing as object), updatedAt: new Date().toISOString() };
+    await savePricing(merged as typeof DEFAULT_PRICING);
+    
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: actor.uid,
+      actorEmail: actor.email ?? null,
+      action: "admin.pricing_update",
+      target: "config/pricing",
+      metadata: { before: current, after: merged, summary: "Updated platform pricing and features" },
+    });
+    return merged;
   });
 
 const creditAction = z.object({
@@ -258,16 +269,17 @@ export const adminSaveCameraQuality = createServerFn({ method: "POST" })
     const actor = await requireAdmin(data.idToken, "pricing.manage");
     const credits = await import("./credits.server");
     const { normalisePolicy } = await import("./camera-quality");
-    const pricing = await credits.getPricing(true);
+    const current = await credits.getPricing(true);
     const cameraQuality = normalisePolicy(data.policy);
-    await credits.savePricing({ ...pricing, cameraQuality });
+    const next = { ...current, cameraQuality, updatedAt: new Date().toISOString() };
+    await credits.savePricing(next);
     const { logAudit } = await import("./audit.server");
     await logAudit({
       actorUid: actor.uid,
       actorEmail: actor.email ?? null,
       action: "admin.camera_quality_policy",
       target: "config/pricing",
-      metadata: cameraQuality as unknown as Record<string, unknown>,
+      metadata: { before: current.cameraQuality, after: cameraQuality, summary: "Updated adaptive camera quality policy" },
     });
     return cameraQuality;
   });
