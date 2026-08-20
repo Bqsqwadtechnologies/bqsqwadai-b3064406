@@ -117,6 +117,7 @@ export const Route = createFileRoute("/api/chat")({
           });
           return result.toTextStreamResponse();
         } catch (err) {
+          console.error("[chat] stream failure", err);
           return new Response("Something went wrong. Please try again.", { status: 500 });
         }
       }
