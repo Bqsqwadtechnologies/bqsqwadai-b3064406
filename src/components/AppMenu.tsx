@@ -16,7 +16,7 @@ import { PasswordDialog } from "@/components/account/PasswordDialog";
 import { VoiceDialog } from "@/components/account/VoiceDialog";
 import { useAuth } from "@/lib/auth-context";
 
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.0.1";
 
 export type ConversationActions = {
   messages: UIMessage[];

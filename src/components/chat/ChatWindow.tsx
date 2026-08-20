@@ -125,6 +125,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const { messages, setMessages, sendMessage, status, stop: stopChat, error } = useChat({
     id: chatId,
     transport,
+    initialMessages: [],
     onFinish: () => {
       // Clear dictation state if it was waiting for transcription
       if (dictation.state === 'transcribing') {
@@ -133,10 +134,33 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     },
     onError: (err) => {
       console.error("[ChatWindow] useChat error:", err);
-      // Try to clear optimistic message if we can identify it, 
-      // but useChat doesn't give us the messageId easily here.
     }
   });
+
+  // RESTORATION: Load chat history on mount or when chatId changes
+  useEffect(() => {
+    let active = true;
+    const loadHistory = async () => {
+      if (!chatId || chatId === "new" || !user) return;
+      try {
+        const token = await idToken();
+        const { getMyChat } = await import("@/lib/chat.functions");
+        const { chat } = await getMyChat({ data: { idToken: token, chatId } });
+        
+        if (active && chat?.messagesJson) {
+          const parsed = JSON.parse(chat.messagesJson);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setMessages(parsed);
+          }
+        }
+      } catch (err) {
+        console.error("[ChatWindow] Failed to load history:", err);
+      }
+    };
+    
+    void loadHistory();
+    return () => { active = false; };
+  }, [chatId, user, setMessages]);
 
   const isBusy = status === "submitted" || status === "streaming";
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
