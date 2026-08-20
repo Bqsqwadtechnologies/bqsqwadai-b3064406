@@ -1,119 +1,54 @@
 '''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
                                         
                                             
-                                            🚨 BQ SQWAD AI — MAIN CHAT DIAGNOSTIC ONLY
+                                            🚨 STOP — DIAGNOSE ONLY. DO NOT MAKE ANY CHANGES.
 
-DO NOT FIX, REBUILD, REFACTOR, OR MODIFY ANYTHING YET.
+The BQ Sqwad AI app is currently unstable and the MAIN AI TEXT CHAT is not working.
 
-The MAIN AI TEXT CHATBOT is broken. It may accept a message, show "Thinking", then return nothing, fail to save the message, or fail to send the request.
+I do NOT want you to fix, edit, rebuild, refactor, redesign, deploy, or update anything.
 
-The old personal OpenAI API key has been deleted. A NEW OpenAI SERVICE-ACCOUNT SECRET is already stored securely server-side.
+DO NOT change any code.
+DO NOT change the UI.
+DO NOT change API keys or secrets.
+DO NOT change dependencies.
+DO NOT change the database.
+DO NOT change authentication.
+DO NOT touch Live Camera, Voice, Companion, Learning, Business AI, AI Life Mathis, AI Lab, HeyGen, video, payments, PWA, or any other feature.
 
-Your ONLY task is to find the exact failure. DO NOT apply any fix.
+ONLY investigate.
 
-### CHECK ONLY THE MAIN TEXT CHAT
+Trace ONE test message:
 
-Trace one real "Hello" message:
+"Hello"
 
-Chat input
-→ Send button
-→ Send handler
-→ Backend/Edge Function
-→ New Service Account secret
-→ OpenAI API
-→ Response
-→ Frontend
-→ Message saving
+Follow it:
 
-Identify the FIRST point where it fails.
+Chat input → Send → Backend → New OpenAI Service Account Secret → OpenAI → Response → Chat UI → Database
 
-### CHECK
+Find the FIRST point where it fails.
 
-1. Is the Send button/handler working?
-2. Is the message reaching the backend?
-3. Is the NEW service-account secret available server-side?
-4. Is the deleted old key still referenced anywhere in the MAIN CHAT?
-5. Which OpenAI endpoint and model are being used?
-6. Does OpenAI return a response or an error?
-7. If a response exists, why isn't the UI displaying it?
-8. Why are user messages disappearing/not being saved?
-9. Is the previous React error still occurring?
-
-Previous error:
+Check the previous React error too:
 
 TypeError: can't access property "use", resolveDispatcher() is null
 
-Check for duplicate React versions, React/React-DOM mismatch, or router problems, but DO NOT change dependencies.
+Do not fix that error. Only determine whether it is still happening and what causes it.
 
-### IMPORTANT
+DO NOT expose or print any API secret.
 
-DO NOT TOUCH:
+When finished, STOP and return ONLY:
 
-- Live Camera
-- Live Voice
-- Voice-to-Text
-- Companion
-- Learning AI
-- Business AI
-- AI Life Mathis
-- AI Lab
-- Advanced Lab
-- HeyGen
-- Video
-- Image generation
-- Payments
-- Credits
-- Admin
-- Authentication
-- PWA
-- Other API keys
-- Database structure
-
-Keep all other OpenAI-powered features DISABLED for now.
-
-### SECURITY
-
-Never display, log, or expose the API secret.
-
-Only report whether the secret exists and whether authentication succeeds.
-
-### REPORT ONLY
-
-Return:
-
-**FIRST FAILURE:**  
-[exact stage]
-
-**ERROR:**  
-[sanitized technical error]
-
-**FILE/FUNCTION:**  
-[responsible file/function]
-
-**OPENAI STATUS:**  
-[new service-account / old key reference / missing secret / other]
-
-**MESSAGE SAVING:**  
-[exact problem]
-
-**REQUEST PATH:**  
-Chat → Send → Backend → OpenAI → Response → UI
-
-**SMALLEST FIX:**  
-[what should be fixed]
+1. FIRST FAILURE:
+2. EXACT ERROR:
+3. FILE/FUNCTION:
+4. OPENAI CONNECTION STATUS:
+5. MESSAGE SAVE STATUS:
+6. REACT ERROR STATUS:
+7. SMALLEST REQUIRED FIX:
 
 DO NOT APPLY THE FIX.
 
-Also create only a diagnostic health-check/test for the MAIN TEXT CHAT. Do not reconnect or modify any other AI feature.
+DO NOT SAY "FIXED."
 
-STOP after reporting the diagnosis.
+DO NOT MAKE ANY CHANGES.
 
-Implement an OpenAI connection health-check so I can confirm the main text chat credentials are valid without reconnecting other features.
-
-Add a step-by-step test harness for the MAIN AI TEXT CHAT that runs Test A through Test D and reports real success or the exact failure cause.
-
-Display actual technical error details in the UI during development (missing secret, auth failure, network error, response parsing error) instead of hiding or faking failures.
-
-Add startup validation that checks required OpenAI service account secrets exist server-side and halts the OpenAI chat flow with a clear error if they are missing.
-
-Implement provider feature flags so only the main text chat is connected, while Live Camera, Voice, and other OpenAI-powered features remain strictly disabled until I turn them on one at a time.
+STOP AFTER THE DIAGNOSTIC REPORT.
