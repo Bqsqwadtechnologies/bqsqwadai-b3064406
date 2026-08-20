@@ -247,8 +247,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       // Restore input if it failed so user doesn't lose their work
       setInput(text);
       
-      // If we have an error object from useChat, it's already rendered in the UI below.
-      // If this is a transport-level crash, we should show it.
       if (!error) {
         setMessages(prev => [
           ...prev, 
@@ -261,7 +259,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         ]);
       }
     }
-  }, [sendMessage, readyParts, clearAttachments, setMessages]);
+  }, [sendMessage, readyParts, clearAttachments, setMessages, error]);
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">
@@ -404,7 +402,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col relative z-50">
+            <div className="flex w-full flex-col relative z-50 pointer-events-none [&>*]:pointer-events-auto">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
@@ -476,7 +474,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 w-11 pb-1 relative z-50 pointer-events-none">
+                <div className="flex items-center justify-center shrink-0 w-11 pb-1 relative z-50 pointer-events-auto">
                   {isBusy ? (
                     <Button 
                       type="button" 
@@ -493,7 +491,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
                     <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto" 
+                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto cursor-pointer" 
                     />
                   ) : (
                     <PromptInputSubmit 
