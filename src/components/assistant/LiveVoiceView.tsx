@@ -14,6 +14,8 @@ interface LiveVoiceViewProps {
   onEnd: () => void;
   onStart: () => void;
   onOpenSettings?: () => void;
+  onToggleScreen?: () => void;
+  screenActive?: boolean;
 }
 
 export function LiveVoiceView({
@@ -27,6 +29,8 @@ export function LiveVoiceView({
   onEnd,
   onStart,
   onOpenSettings,
+  onToggleScreen,
+  screenActive,
 }: LiveVoiceViewProps) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-between p-6 overflow-hidden">
@@ -89,7 +93,23 @@ export function LiveVoiceView({
 
       {/* Bottom Section: Controls */}
       <div className="w-full max-w-md z-10">
-        <div className="flex items-center justify-center gap-4 bg-white/5 backdrop-blur-xl rounded-full p-2 border border-white/10">
+        <div className="flex items-center justify-center gap-3 bg-white/5 backdrop-blur-xl rounded-full p-2 border border-white/10">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleScreen}
+            className={cn(
+              "size-14 rounded-full transition-all duration-300",
+              screenActive ? "bg-primary/20 text-primary border border-primary/30" : "bg-white/5 text-white/40"
+            )}
+            title={screenActive ? "Stop Sharing Screen" : "Share Screen"}
+          >
+            <div className="relative">
+              <Settings className="size-6" />
+              {screenActive && <span className="absolute -top-1 -right-1 size-3 bg-primary rounded-full animate-pulse" />}
+            </div>
+          </Button>
+
           <Button
             variant="ghost"
             size="icon"

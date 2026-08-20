@@ -102,6 +102,10 @@ export type VoiceEngineOptions = {
   voiceOut?: boolean;
   /** Live playback amplitude while the AI speaks (used for avatar lip-sync). */
   onSpeechLevel?: (level: number) => void;
+  /** Provides a frame for vision when requested. */
+  getFrame?: () => string | null;
+  /** Provides a screen capture frame for vision when requested. */
+  getScreenFrame?: () => string | null;
   /** Fast Response Mode — shorter endpointing and earlier speech. Default on. */
   fastMode?: boolean;
 };
@@ -110,6 +114,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
   const {
     settings,
     getFrame,
+    getScreenFrame,
     getExternalStream,
     needsVision,
     onTurn,
@@ -326,7 +331,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
 
         // Vision is attached only when this turn actually needs the camera.
         let imageDataUrl: string | undefined;
-        const frameProvider = optionsRef.current.getFrame;
+        const frameProvider = optionsRef.current.getFrame || optionsRef.current.getScreenFrame;
         if (frameProvider) {
           const wanted = optionsRef.current.needsVision
             ? optionsRef.current.needsVision(spoken)

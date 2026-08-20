@@ -100,6 +100,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sampleCanvasRef = useRef<HTMLCanvasElement>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
   const signatureRef = useRef<Float32Array | null>(null);
   const sceneMovingRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
@@ -143,6 +144,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [askFloating, setAskFloating] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
+  const [screenActive, setScreenActive] = useState(false);
 
   useEffect(() => {
     setIsLiveActive(active);
@@ -181,11 +183,39 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     return canvas.toDataURL("image/jpeg", 0.7);
   }, []);
 
+  const captureScreenFrame = useCallback((): string | null => {
+    if (!screenStreamRef.current) return null;
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    
+    // Create a temporary video element to capture the stream frame
+    const tempVideo = document.createElement("video");
+    tempVideo.srcObject = screenStreamRef.current;
+    tempVideo.play();
+    
+    if (!tempVideo.videoWidth) return null;
+    
+    const maxWidth = 1024;
+    const width = Math.min(tempVideo.videoWidth, maxWidth);
+    const scale = width / tempVideo.videoWidth;
+    canvas.width = width;
+    canvas.height = Math.round(tempVideo.videoHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
+    
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+    tempVideo.pause();
+    tempVideo.srcObject = null;
+    return dataUrl;
+  }, []);
+
   const voice = useVoiceEngine({
     settings: voiceSettings,
     voiceOut: voiceOn,
     getExternalStream: () => streamRef.current,
     getFrame: liveMode === "camera" ? captureFrame : undefined,
+    getScreenFrame: screenActive ? captureScreenFrame : undefined,
     getIdToken: async () => {
       const current = getFirebaseAuth().currentUser;
       if (!current) throw new Error("You are signed out.");
@@ -215,6 +245,9 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     videoTrackRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+    screenStreamRef.current = null;
+    setScreenActive(false);
     if (videoRef.current) videoRef.current.srcObject = null;
     setActive(false);
     setLevel(0);
@@ -320,6 +353,23 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     [liveMode, quality, ensureCredits, openUpgrade, refreshCredits, voice],
   );
 
+  const startScreenShare = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+      });
+      screenStreamRef.current = stream;
+      setScreenActive(true);
+      stream.getTracks()[0].onended = () => {
+        setScreenActive(false);
+        screenStreamRef.current = null;
+      };
+      toast.success("Screen sharing active. The AI can now see your screen.");
+    } catch (error) {
+      toast.error("Could not start screen sharing.");
+    }
+  }, []);
+
   const end = useCallback(async () => {
     if (liveMode === "camera") await flushBilling(true);
     sessionRef.current = null;
@@ -414,6 +464,8 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                     onEnd={end}
                     onStart={() => start(facing)}
                     onOpenSettings={() => setShowSettings(true)}
+                    onToggleScreen={() => screenActive ? (screenStreamRef.current?.getTracks().forEach(t => t.stop()), setScreenActive(false)) : startScreenShare()}
+                    screenActive={screenActive}
                  />
             ) : (
                 <LiveCameraView 
