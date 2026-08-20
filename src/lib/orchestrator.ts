@@ -100,11 +100,14 @@ export function orchestrate(
   // see it, so never intercept it here.
   if (options.hasAttachments) return { ...base, kind: "model" };
 
+  // 1. Device Commands: Torch, Calls, Maps, etc.
   const intents = parseDeviceSequence(text);
   if (intents.length > 0) return { ...base, kind: "device", intents };
 
-  // Complex intents (research, task, analysis) now flow through to the AI model
-  // to ensure prompts aren't "swallowed" into client-side toasts.
+  // 2. Keyword-based intent classification: Only if NO attachments.
+  // When attachments are present, we ALWAYS route to "model" to allow
+  // the server-side orchestrator to handle multimodal tool selection.
+  if (options.hasAttachments) return { ...base, kind: "model" };
 
 
 
