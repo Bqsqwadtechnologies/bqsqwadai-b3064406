@@ -135,7 +135,6 @@ export const Route = createFileRoute("/api/voice-turn")({
           `The user may interrupt you at any moment, so lead with the answer.`,
           `If the user shares a new lasting detail about themselves, their preferences, or their world, remember it. If they ask you to forget something, call forgetFact.`,
         ].join("\n\n");
-        ].join("\n\n");
 
         const history = (parsed.history ?? []).map((m) => ({
           role: m.role as "user" | "assistant",
