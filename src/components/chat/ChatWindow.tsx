@@ -102,10 +102,20 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        headers: async () => {
+          try {
+            const token = await idToken();
+            return {
+              "Authorization": `Bearer ${token}`
+            };
+          } catch (e) {
+            console.warn("[ChatWindow] idToken failed, proceeding without auth:", e);
+            return {};
+          }
+        },
         body: async () => ({
           chatId,
           userName: profile?.fullName ?? "",
-          idToken: await idToken().catch(() => ""),
         }),
       }),
     [chatId, profile?.fullName],
