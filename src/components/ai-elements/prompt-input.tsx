@@ -930,17 +930,16 @@ export const PromptInputTextarea = ({
         const formElement = e.currentTarget.closest("form");
         if (!formElement) return;
 
-        // Check if the submit button is disabled before submitting
+        // BQ Sqwad AI: Authoritative submit trigger.
+        // We look for the submit button and click it to ensure all event listeners (including
+        // those that handle attachments or orchestration) are fired correctly.
         const submitButton = formElement.querySelector(
           'button[type="submit"]',
         ) as HTMLButtonElement | null;
         
-        // Use standard button detection, but allow direct click if button is present
-        if (submitButton) {
-          if (!submitButton.disabled) {
-            submitButton.click();
-          }
-        } else {
+        if (submitButton && !submitButton.disabled) {
+          submitButton.click();
+        } else if (!submitButton) {
           formElement.requestSubmit();
         }
       }
