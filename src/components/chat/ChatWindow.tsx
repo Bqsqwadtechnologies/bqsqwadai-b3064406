@@ -15,7 +15,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useDictation } from "@/hooks/use-dictation";
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageToolbar } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
@@ -238,7 +238,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           )}
           {messages.map((m) => {
             const textPart = m.parts?.find(p => p.type === 'text');
-            const text = textPart ? (textPart as any).text : (m.content || '');
+            const text = textPart ? (textPart as any).text : '';
             
             return (
               <Message key={m.id} from={m.role}>
