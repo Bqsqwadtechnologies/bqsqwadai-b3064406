@@ -5,6 +5,7 @@
  * partial audio — the client always uploads one finished recording.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { getOpenAiApiKey } from "@/lib/ai-gateway.server";
 
 const MAX_BYTES = 20 * 1024 * 1024; // 20MB cap
 const MIN_BYTES = 2048; // reject near-empty recordings
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/transcribe")({
           );
         }
 
-        const apiKey = process.env["OPENAI_API_KEY"];
+        const apiKey = getOpenAiApiKey();
         if (!apiKey) {
           return Response.json(
             { error: "OpenAI Transcription is not configured on the server." },
