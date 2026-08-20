@@ -166,16 +166,19 @@ export const Route = createFileRoute("/api/chat")({
               }
             });
             
-            // Explicitly pipe the response to ensure headers and streaming work correctly
-            const streamResponse = result.toTextStreamResponse();
+            // Return Response object directly
+            const stream = result.textStream;
+            const response = new Response(stream, {
+              headers: {
+                'Content-Type': 'text/plain; charset=utf-8',
+                'Cache-Control': 'no-store, max-age=0, must-revalidate',
+                'X-Content-Type-Options': 'nosniff',
+                'Transfer-Encoding': 'chunked'
+              }
+            });
             
-            // Add Cache-Control zero to prevent Service Worker or CDNs from caching AI replies
-            streamResponse.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
-            streamResponse.headers.set('Content-Type', 'text/plain; charset=utf-8');
-            streamResponse.headers.set('X-Content-Type-Options', 'nosniff');
-            
-            console.log("[chat] Returning TextStreamResponse");
-            return streamResponse;
+            console.log("[chat] Returning Response from textStream");
+            return response;
           } catch (streamErr) {
             console.error("[chat] streamText start failure:", streamErr);
             if (reservationId) {
