@@ -96,10 +96,11 @@ export const Route = createFileRoute("/api/chat")({
         if (!reservation.reservationId) return new Response("Insufficient credits", { status: 402 });
 
         try {
+          const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
           const result = streamText({
             model: resolved.model as any,
             system: BQ_SYSTEM_PROMPT,
-            messages: convertToModelMessages(trimHistory(uiMessages)),
+            messages: modelMessages,
             onFinish: async (res) => {
                 await settleChatReservation(reservation.reservationId, 0, {
                   inputTokens: res.usage?.inputTokens ?? 0,
