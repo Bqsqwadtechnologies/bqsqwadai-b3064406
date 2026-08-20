@@ -7,7 +7,7 @@ import { type LanguageModel } from "ai";
  * Strictly uses OPENAI_TEXT_CHAT_API_KEY with no fallback to other systems.
  */
 export function getMainChatModel(tier: RoutingTier = "normal"): { model: LanguageModel; modelId: string } {
-  const key = process.env.OPENAI_TEXT_CHAT_API_KEY;
+  const key = process.env.service_account_api_key ?? process.env.OPENAI_TEXT_CHAT_API_KEY;
   
   if (!key || key.trim().length < 10) {
     throw new Error("CRITICAL: Main Chatbot OpenAI key is not configured. Please add OPENAI_TEXT_CHAT_API_KEY to secrets.");

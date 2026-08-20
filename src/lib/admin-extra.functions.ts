@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { getOpenAiApiKey } from "./ai-gateway.server";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
 
@@ -337,7 +338,7 @@ export const listOpenAiModels = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenOnly.parse(data))
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken);
-    const key = process.env.OPENAI_API_KEY ?? process.env.Openaiapikey;
+    const key = getOpenAiApiKey();
     if (!key) return { available: [] as string[], error: "No OpenAI key configured." };
     try {
       const res = await fetch("https://api.openai.com/v1/models", {

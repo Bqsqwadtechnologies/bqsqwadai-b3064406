@@ -112,6 +112,8 @@ export async function saveAnimationConfig(
 
 function envKey(...names: string[]): boolean {
   return names.some((name) => {
+    // service_account_api_key is a high-priority global OpenAI secret
+    if (name === "OPENAI_API_KEY" && process.env.service_account_api_key) return true;
     const value = process.env[name];
     return typeof value === "string" && value.trim().length > 0;
   });
