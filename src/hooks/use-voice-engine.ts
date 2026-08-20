@@ -327,14 +327,16 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           return;
         }
 
-        // Vision is attached only when this turn actually needs the camera.
+        // Vision is attached only when this turn actually needs the camera or screen.
         let imageDataUrl: string | undefined;
-        const frameProvider = optionsRef.current.getFrame || optionsRef.current.getScreenFrame;
-        if (frameProvider) {
-          const wanted = optionsRef.current.needsVision
-            ? optionsRef.current.needsVision(spoken)
-            : true;
-          if (wanted) imageDataUrl = frameProvider() ?? earlyFrame ?? undefined;
+        const wanted = optionsRef.current.needsVision
+          ? optionsRef.current.needsVision(spoken)
+          : true;
+        
+        if (wanted) {
+          const cameraFrame = optionsRef.current.getFrame?.() ?? earlyFrame;
+          const screenFrame = optionsRef.current.getScreenFrame?.();
+          imageDataUrl = screenFrame ?? cameraFrame ?? undefined;
         }
         trace.meta({ vision: Boolean(imageDataUrl) });
 
