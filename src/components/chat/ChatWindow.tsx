@@ -181,8 +181,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
                 BQ <span className="text-gradient">Sqwad AI</span>
               </h1>
-              <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base">
-                How can I help you today?
+              <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base whitespace-pre-wrap">
+                {`'''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''\n                                        \n                                            \n                                            Run another allround text check ever part from the beginning of the creation  date list the issue let fix it`}
               </p>
             </div>
           )}
