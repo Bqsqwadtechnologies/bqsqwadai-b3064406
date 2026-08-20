@@ -476,7 +476,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       }}
                       autoFocus
                       placeholder="Message BQ Sqwad AI..."
-                      className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words pointer-events-auto"
+                      className="w-full max-w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto overflow-x-hidden scrollbar-hide whitespace-pre-wrap break-words pointer-events-auto"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
