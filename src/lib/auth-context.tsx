@@ -183,7 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       loading,
-      isAdmin: profile?.role === "admin" || profile?.isAdmin === true,
+      isAdmin: profile?.role === "admin" || profile?.role === "super_admin" || profile?.isAdmin === true,
       refreshProfile,
       signOut,
     }),

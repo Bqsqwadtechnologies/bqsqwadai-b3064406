@@ -271,8 +271,8 @@ export async function resolveAdmin(
   // Platform Owner Bypass: The platform owner (isaacoshiomole0@gmail.com) 
   // is exempt from the strict idle timeout and session expiration to ensure 
   // uninterrupted administrative control.
-  const isIdle = !owner && lastActive > 0 && Date.now() - lastActive > 30 * 60 * 1000;
-  const isExpired = !owner && facts.sessionAgeMinutes > security.sessionMinutes;
+  const isIdle = !identityFacts.isSuperAdmin && lastActive > 0 && Date.now() - lastActive > 30 * 60 * 1000;
+  const isExpired = !identityFacts.isSuperAdmin && facts.sessionAgeMinutes > security.sessionMinutes;
 
   if (isExpired || isIdle) {
     // Revoke the session document if it's expired or idle
