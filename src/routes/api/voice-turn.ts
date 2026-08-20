@@ -71,6 +71,9 @@ export const Route = createFileRoute("/api/voice-turn")({
           return Response.json({ error: "Your account is suspended." }, { status: 403 });
         }
 
+        const { memoryPrompt } = await import("@/lib/memory.server");
+        const memory = await memoryPrompt(uid, profile?.memoryEnabled !== false);
+
         if (parsed.imageDataUrl) {
           const { getBalance, getPricing } = await import("@/lib/credits.server");
           const [pricing, balance] = await Promise.all([getPricing(), getBalance(uid)]);
