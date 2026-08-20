@@ -31,7 +31,7 @@ async function requireAdmin(idToken: string, action?: any) {
   const guard = await import("./learning-guard.server");
   const access = await import("./admin-access.server");
   const ip = await guard.callerIp();
-  const identity = await access.requirePermission(idToken, action || "credits.read", ip);
+  const identity = await access.requirePermission(idToken, action || "billing.read", ip);
   const admin = await import("./firebase-admin.server");
   return { ...identity, admin };
 }
@@ -62,7 +62,7 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
         recent: CameraSession[];
       };
     }> => {
-      await requireAdmin(data.idToken, "credits.read");
+      await requireAdmin(data.idToken, "billing.read");
     const credits = await import("./credits.server");
     const [pricing, transactions, purchases, sessions] = await Promise.all([
       credits.getPricing(true),
@@ -149,7 +149,7 @@ const creditAction = z.object({
 export const adminAdjustCredits = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => creditAction.parse(data))
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken, "credits.manage");
+    const actor = await requireAdmin(data.idToken, "billing.manage");
     const { adminAdjust } = await import("./credit-ledger.server");
     const { balance } = await adminAdjust({
       actor: { uid: actor.uid, email: actor.email ?? null },
@@ -185,7 +185,7 @@ export const adminUserCredits = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken, "credits.read");
+    await requireAdmin(data.idToken, "billing.read");
     const credits = await import("./credits.server");
     const [balance, transactions, users] = await Promise.all([
       credits.getBalance(data.uid),
@@ -207,7 +207,7 @@ export const adminReverseTransaction = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken, "credits.manage");
+    const actor = await requireAdmin(data.idToken, "billing.manage");
     const { adminReverse } = await import("./credit-ledger.server");
     const { balance, reversalId } = await adminReverse({
       actor: { uid: actor.uid, email: actor.email ?? null },
@@ -223,7 +223,7 @@ export const adminTestMode = createServerFn({ method: "POST" })
     z.object({ idToken: z.string().min(20), enabled: z.boolean().optional() }).parse(data),
   )
   .handler(async ({ data }) => {
-    const actor = await requireAdmin(data.idToken, "platform.manage");
+    const actor = await requireAdmin(data.idToken, "system.manage");
     const credits = await import("./credits.server");
     if (typeof data.enabled === "boolean") {
       return credits.setAdminTestMode(data.enabled, {
@@ -337,7 +337,7 @@ export const adminSimulateCredits = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireAdmin(data.idToken, "pricing.read");
+    await requireAdmin(data.idToken, "pricing.manage");
     const models = await import("./ai-models.server");
     const config = await models.getAiModelConfig(true);
     const modelId = models.openAiModelForTier(data.tier, config);
