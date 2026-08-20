@@ -19,6 +19,7 @@ import {
   isAcceptedVideoType,
   videoEditingCost,
   videoEditingRate,
+  VIDEO_EDIT_RATES,
   VIDEO_EDIT_MAX_BYTES,
   VIDEO_EDIT_MAX_SECONDS,
   VIDEO_EDIT_QUALITY_IDS,
