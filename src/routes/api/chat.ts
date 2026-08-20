@@ -104,6 +104,7 @@ export const Route = createFileRoute("/api/chat")({
             system: BQ_SYSTEM_PROMPT,
             messages: modelMessages,
             onFinish: async (res) => {
+              try {
                 await settleChatReservation(reservation.reservationId, 0, {
                   inputTokens: res.usage?.inputTokens ?? 0,
                   outputTokens: res.usage?.outputTokens ?? 0,
@@ -114,13 +115,15 @@ export const Route = createFileRoute("/api/chat")({
                 // Persist asynchronously
                 void import("@/lib/chat.server").then(({ writeChat }) => {
                   writeChat(uid, (chatId as string) || "default", [...uiMessages, { role: "assistant", content: res.text, parts: [{ type: "text", text: res.text }] } as any]);
-                });
+                }).catch(e => console.error("[chat] writeChat failed", e));
+              } catch (e) {
+                console.error("[chat] onFinish handler failed", e);
+              }
             }
           });
           return result.toTextStreamResponse();
         } catch (err) {
           console.error("[chat] endpoint failure", err);
-          // Return generic error to client
           return new Response("Something went wrong. Please try again.", { status: 500 });
         }
       }
