@@ -237,7 +237,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             </div>
           )}
           {messages.map((m) => (
-            <Message key={m.id} from={m.role}>
+            <Message key={m.id} from={m.role} data-from={m.role}>
               <MessageContent 
                 attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
               >
@@ -255,7 +255,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             </Message>
           ))}
           {(status === "submitted" || status === "streaming") && (
-            <Message from="assistant">
+            <Message from="assistant" data-from="assistant">
               <MessageContent>
                 <Shimmer>Thinking...</Shimmer>
               </MessageContent>
