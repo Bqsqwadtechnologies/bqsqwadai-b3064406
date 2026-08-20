@@ -24,15 +24,18 @@ const DEFAULT_CONFIG: AppConfig = {
 };
 
 export const getAppConfig = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ idToken: z.string().min(20) }))
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
   .handler(async ({ data }) => {
-    await requirePermission(data.idToken, "system.manage");
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    await access.requirePermission(data.idToken, "system.manage", await guard.callerIp());
+    
     const doc = await adminGetDoc("config/appConfig");
     return doc ? (doc as AppConfig) : DEFAULT_CONFIG;
   });
 
 export const updateAppConfig = createServerFn({ method: "POST" })
-  .inputValidator(z.object({
+  .inputValidator((data: unknown) => z.object({
     idToken: z.string().min(20),
     config: z.object({
       name: z.string().optional(),
@@ -41,9 +44,11 @@ export const updateAppConfig = createServerFn({ method: "POST" })
       logoUrl: z.string().nullable().optional(),
       faviconUrl: z.string().nullable().optional(),
     }),
-  }))
+  }).parse(data))
   .handler(async ({ data }) => {
-    const identity = await requirePermission(data.idToken, "system.manage");
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "system.manage", await guard.callerIp());
     const current = (await adminGetDoc("config/appConfig")) as AppConfig || DEFAULT_CONFIG;
     const next = { ...current, ...data.config, updatedAt: new Date().toISOString() };
     await adminSetDoc("config/appConfig", next);

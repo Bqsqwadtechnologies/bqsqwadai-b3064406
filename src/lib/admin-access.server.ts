@@ -179,6 +179,7 @@ export type AdminIdentity = {
   role: AdminRole;
   permissions: AdminPermission[];
   isOwner: boolean;
+  isSuperAdmin: boolean;
   mfa: boolean;
   ip: string | null;
   /** Fields this role is permitted to see on a user record. */
@@ -322,6 +323,7 @@ export async function resolveAdmin(
     role,
     permissions,
     isOwner: owner,
+    isSuperAdmin: user.isSuperAdmin || owner,
     mfa: facts.mfa || account?.mfaEnrolled === true,
     ip,
     userFields: ROLE_USER_FIELDS[role],
@@ -354,8 +356,8 @@ export async function requirePermission(
   // Authoritative server-side check: Ensure the role actually grants this permission
   // regardless of what the token claims.
   const { ROLE_PERMISSIONS } = await import("./admin-roles");
-  const allowed = ROLE_PERMISSIONS[identity.role]?.includes(permission);
-  if (!allowed && identity.role !== "super_admin" && !identity.isOwner) {
+  const allowed = identity.role === "super_admin" || identity.isOwner || identity.isSuperAdmin || ROLE_PERMISSIONS[identity.role]?.includes(permission);
+  if (!allowed) {
      throw new AdminAccessError(
       `Your admin role (${identity.role}) is not permitted to perform the "${permission}" action.`,
       "forbidden",
@@ -363,7 +365,7 @@ export async function requirePermission(
   }
 
   // EMERGENCY LOCKDOWN ENFORCEMENT
-  if (security.lockdownEnabled && identity.role !== "super_admin") {
+  if (security.lockdownEnabled && identity.role !== "super_admin" && !identity.isOwner) {
     // During lockdown, non-super admins are read-only for sensitive areas
     const action = permissionToAction(permission);
     if (action || permission.includes(".manage") || permission.includes(".delete") || permission.includes(".refund")) {
@@ -384,7 +386,7 @@ export async function requirePermission(
     }
   }
   
-  if (!identity.permissions.includes(permission) && identity.role !== "super_admin" && !identity.isOwner) {
+  if (identity.role !== "super_admin" && !identity.isOwner && !identity.permissions.includes(permission)) {
     await auditLog({
       actorUid: identity.uid,
       actorEmail: identity.email,

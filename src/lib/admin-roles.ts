@@ -110,6 +110,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     "learning.certificates",
     "support.tickets",
     "audit.read",
+    "system.lockdown",
+    "system.maintenance",
   ],
   finance_admin: [
     "billing.read",
