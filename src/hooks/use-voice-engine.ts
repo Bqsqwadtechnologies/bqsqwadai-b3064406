@@ -89,6 +89,8 @@ export type VoiceEngineOptions = {
   settings: VoiceSettings;
   /** Provides the current camera frame as a JPEG data URL, when a camera is on. */
   getFrame?: () => string | null;
+  /** Provides a screen capture frame for vision when requested. */
+  getScreenFrame?: () => string | null;
   /** Returns an already-open MediaStream (camera page owns camera + mic). */
   getExternalStream?: () => MediaStream | null;
   /** Decides whether this turn needs the camera frame. */
@@ -110,6 +112,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
   const {
     settings,
     getFrame,
+    getScreenFrame,
     getExternalStream,
     needsVision,
     onTurn,
@@ -324,14 +327,16 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           return;
         }
 
-        // Vision is attached only when this turn actually needs the camera.
+        // Vision is attached only when this turn actually needs the camera or screen.
         let imageDataUrl: string | undefined;
-        const frameProvider = optionsRef.current.getFrame;
-        if (frameProvider) {
-          const wanted = optionsRef.current.needsVision
-            ? optionsRef.current.needsVision(spoken)
-            : true;
-          if (wanted) imageDataUrl = frameProvider() ?? earlyFrame ?? undefined;
+        const wanted = optionsRef.current.needsVision
+          ? optionsRef.current.needsVision(spoken)
+          : true;
+        
+        if (wanted) {
+          const cameraFrame = optionsRef.current.getFrame?.() ?? earlyFrame;
+          const screenFrame = optionsRef.current.getScreenFrame?.();
+          imageDataUrl = screenFrame ?? cameraFrame ?? undefined;
         }
         trace.meta({ vision: Boolean(imageDataUrl) });
 

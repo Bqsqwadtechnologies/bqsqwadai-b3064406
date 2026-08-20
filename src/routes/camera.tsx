@@ -32,12 +32,14 @@ export const Route = createFileRoute("/camera")({
 
 function CameraPage() {
   return (
-    <Layout>
+    <Layout bare>
       <RequireAuth>
-        <h1 className="sr-only">Live Camera Assistant</h1>
-        <LazyPanel>
-          <LiveAssistant withCamera />
-        </LazyPanel>
+        <div className="flex flex-col h-dvh w-full overflow-hidden">
+          <h1 className="sr-only">Live Camera Assistant</h1>
+          <LazyPanel>
+            <LiveAssistant withCamera />
+          </LazyPanel>
+        </div>
       </RequireAuth>
     </Layout>
   );

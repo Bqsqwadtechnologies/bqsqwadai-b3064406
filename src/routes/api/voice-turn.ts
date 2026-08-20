@@ -71,6 +71,9 @@ export const Route = createFileRoute("/api/voice-turn")({
           return Response.json({ error: "Your account is suspended." }, { status: 403 });
         }
 
+        const { memoryPrompt } = await import("@/lib/memory.server");
+        const memory = await memoryPrompt(uid, profile?.memoryEnabled !== false);
+
         if (parsed.imageDataUrl) {
           const { getBalance, getPricing } = await import("@/lib/credits.server");
           const [pricing, balance] = await Promise.all([getPricing(), getBalance(uid)]);
@@ -88,7 +91,7 @@ export const Route = createFileRoute("/api/voice-turn")({
           }
         }
 
-        const { streamText } = await import("ai");
+        const { streamText, tool } = await import("ai");
         // Live Voice uses the SAME central assistant router as every other
         // surface: one model-selection path, no separate voice provider setup.
         const { BQ_SYSTEM_PROMPT, noteProviderFailure, noteProviderSuccess } =
@@ -109,6 +112,14 @@ export const Route = createFileRoute("/api/voice-turn")({
 
         const system = [
           BQ_SYSTEM_PROMPT,
+          `USER ACCOUNT CONTEXT:
+          Name: ${profile?.displayName || "User"}
+          Account Created: ${profile?.createdAt || "Unknown"}
+          Credits: ${profile?.credits || 0}
+          Plan: ${profile?.plan || "Free"}
+          Voice Selection: ${parsed.style}
+          `,
+          memory,
           `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
           STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced,
           `LANGUAGE: Detect the language, dialect, and register the user just spoke in. Respond EXACTLY in that same language—including Nigerian English, Nigerian Pidgin, Igbo, Yoruba, Hausa, French, Spanish, Chinese, or a mix of them. NEVER translate their dialect to formal English or "correct" their speech unless explicitly asked. Your response must preserve their specific cultural and regional tone.
@@ -119,9 +130,10 @@ export const Route = createFileRoute("/api/voice-turn")({
           Preferred language hint: ${parsed.language && parsed.language !== "auto" ? parsed.language : "Auto-detect"}. Always prioritize the ACTUALLY SPOKEN language over this hint.`,
           `Keep spoken answers short unless the user asks for detail: a few natural sentences, answer first.`,
           parsed.imageDataUrl
-            ? `You can also see the user's live camera. The CURRENT frame always wins over anything seen earlier: name what is in view with a confidence word, read visible text verbatim, and mention left/right/near/far only when it matters. If the question is not about the view, just answer it and do not describe the scene.`
-            : `You have no camera in this turn — never claim to see anything.`,
+            ? `You can also see the user's live screen or camera. The CURRENT frame always wins over anything seen earlier: name what is in view with a confidence word, read visible text verbatim, and mention left/right/near/far only when it matters. If the question is not about the view, just answer it and do not describe the scene.`
+            : `You have no visual context in this turn — never claim to see anything.`,
           `The user may interrupt you at any moment, so lead with the answer.`,
+          `If the user shares a new lasting detail about themselves, their preferences, or their world, remember it. If they ask you to forget something, call forgetFact.`,
         ].join("\n\n");
 
         const history = (parsed.history ?? []).map((m) => ({
@@ -132,7 +144,7 @@ export const Route = createFileRoute("/api/voice-turn")({
         const started = Date.now();
         const primary = providers[0]!;
         try {
-          const result = streamText({
+          const result = (streamText as any)({
             model: primary.model,
             system,
             messages: [
@@ -147,8 +159,37 @@ export const Route = createFileRoute("/api/voice-turn")({
                   }
                 : { role: "user" as const, content: parsed.question },
             ],
+            tools: {
+              rememberFact: {
+                description: "Save a new lasting detail about the user, their preferences, or their world to long-term memory.",
+                parameters: z.object({
+                  fact: z.string().describe("The specific detail to remember."),
+                }),
+                execute: async ({ fact }: { fact: string }) => {
+                  const { saveMemory } = await import("@/lib/memory.server");
+                  await saveMemory(uid, { key: fact.slice(0, 30), value: fact, category: "other" });
+                  return { success: true };
+                },
+              } as any,
+              forgetFact: {
+                description: "Remove a detail from the user's long-term memory.",
+                parameters: z.object({
+                  fact: z.string().describe("The detail to forget."),
+                }),
+                execute: async ({ fact }: { fact: string }) => {
+                  const { listMemories, deleteMemory } = await import("@/lib/memory.server");
+                  const memories = await listMemories(uid);
+                  const entry = memories.find((m) => m.value.includes(fact) || m.key.includes(fact));
+                  if (entry) {
+                    await deleteMemory(uid, entry.id);
+                  }
+                  return { success: true };
+                },
+              } as any,
+            },
+            maxSteps: 5,
             abortSignal: request.signal,
-            onFinish: async ({ usage }) => {
+            onFinish: async ({ usage }: any) => {
               try {
                 const { logUsage } = await import("@/lib/analytics.server");
                 await logUsage({
