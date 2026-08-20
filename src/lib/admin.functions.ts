@@ -37,9 +37,11 @@ export const listActiveAnnouncements = createServerFn({ method: "GET" })
 export const getAdminOverview = createServerFn({ method: "POST" })
   .inputValidator(tokenOnly)
   .handler(async ({ data }) => {
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "analytics.read", await guard.callerIp());
+
     const admin = await import("./firebase-admin.server");
-    const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
 
     const [users, announcements] = await Promise.all([
       admin.adminListDocs("users"),
@@ -62,9 +64,11 @@ export const getAdminOverview = createServerFn({ method: "POST" })
 export const getAdminAnalytics = createServerFn({ method: "POST" })
   .inputValidator(tokenOnly)
   .handler(async ({ data }) => {
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "analytics.read", await guard.callerIp());
+
     const admin = await import("./firebase-admin.server");
-    const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
     
     // Minimal mock to fix UI errors
     return { 
@@ -102,9 +106,11 @@ export const adminCreateAnnouncement = createServerFn({ method: "POST" })
     level: z.string().optional() 
   }))
   .handler(async ({ data }) => {
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "announcements.manage", await guard.callerIp());
+
     const admin = await import("./firebase-admin.server");
-    const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
     await admin.adminSetDoc(`announcements/${Date.now()}`, { 
       title: data.title, 
       content: data.body, 
@@ -118,9 +124,11 @@ export const adminCreateAnnouncement = createServerFn({ method: "POST" })
 export const adminManageAnnouncement = createServerFn({ method: "POST" })
   .inputValidator(z.object({ idToken: z.string(), id: z.string(), action: z.enum(["activate", "deactivate", "delete"]) }))
   .handler(async ({ data }) => {
+    const access = await import("./admin-access.server");
+    const guard = await import("./learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "announcements.manage", await guard.callerIp());
+
     const admin = await import("./firebase-admin.server");
-    const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Unauthorized");
     if (data.action === "delete") {
       await admin.adminDeleteDoc(`announcements/${data.id}`);
     } else {
