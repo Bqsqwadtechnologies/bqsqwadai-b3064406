@@ -329,7 +329,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 <MessageContent 
                   attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
                 >
-                  <MessageResponse isAnimating={status === 'streaming' && index === messages.length - 1}>
+                  <MessageResponse isAnimating={status === 'streaming' && index === messages.length - 1} key={`${m.id}-${status}`}>
                     {textContent}
                   </MessageResponse>
                 </MessageContent>
