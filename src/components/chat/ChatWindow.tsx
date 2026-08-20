@@ -32,6 +32,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
   const [chats, setChats] = useState<any[]>([]);
@@ -51,8 +52,19 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     autoTranscribe: true,
     silenceThresholdMs: 1200,
     onTranscribed: (text) => {
-      setInput((prev) => (prev ? `${prev} ${text}` : text));
-      textareaRef.current?.focus();
+      setInput((prev) => {
+        const next = prev ? `${prev} ${text}` : text;
+        return next;
+      });
+      setIsTyping(true);
+      setTimeout(() => {
+        textareaRef.current?.focus();
+        // Move cursor to end
+        if (textareaRef.current) {
+          textareaRef.current.selectionStart = textareaRef.current.value.length;
+          textareaRef.current.selectionEnd = textareaRef.current.value.length;
+        }
+      }, 10);
     },
   });
 
@@ -232,7 +244,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     };
 
     setLastUserMessage(text);
-    setInput(""); // Clear input immediately for responsiveness
+    setInput(""); 
+    setIsTyping(false);
     clearAttachments();
     
     setMessages(prev => [...prev, userMessage]);
@@ -402,7 +415,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col relative z-50 pointer-events-none [&>*]:pointer-events-auto">
+            <div className="flex w-full flex-col relative z-50 pointer-events-auto">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
@@ -458,6 +471,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       onChange={(e) => {
                         const val = e.target.value;
                         setInput(val);
+                        setIsTyping(val.length > 0);
                       }}
                       onFocus={() => { 
                         // Removed guest login redirect on focus to allow exploration
@@ -466,8 +480,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
-                          // Allow PromptInput's internal handleKeyDown to take over
-                          // which will call requestSubmit() on the form
+                          e.preventDefault();
+                          if (input.trim() || readyParts().length > 0) {
+                            submit(input);
+                          }
                         }
                       }}
                     />
@@ -489,18 +505,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     >
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
-                  ) : (input.trim() || readyParts().length > 0) ? (
+                  ) : (isTyping || readyParts().length > 0) ? (
                     <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto cursor-pointer" 
+                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto cursor-pointer opacity-100 scale-100 transition-all duration-200" 
                     />
                   ) : (
-                    <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 
-                      onClick={(e) => {
-                        e?.preventDefault();
-                        e?.stopPropagation();
-                      }}
-                    />
+                    <button 
+                      type="button"
+                      disabled
+                      className="h-9 w-9 rounded-full opacity-30 grayscale pointer-events-none flex items-center justify-center bg-white/10" 
+                    >
+                      <Plus className="size-5 text-white/40" />
+                    </button>
                   )}
                 </div>
               </div>
