@@ -787,7 +787,7 @@ export const PromptInput = ({
     [referencedSources, clearReferencedSources],
   );
 
-  const handleSubmit: FormEventHandler<HTMLFormElement> = useCallback(
+   const handleSubmit: FormEventHandler<HTMLFormElement> = useCallback(
     async (event) => {
       event.preventDefault();
 
@@ -931,17 +931,9 @@ export const PromptInputTextarea = ({
         if (!formElement) return;
 
         // BQ Sqwad AI: Authoritative submit trigger.
-        // We look for the submit button and click it to ensure all event listeners (including
-        // those that handle attachments or orchestration) are fired correctly.
-        const submitButton = formElement.querySelector(
-          'button[type="submit"]',
-        ) as HTMLButtonElement | null;
-        
-        if (submitButton && !submitButton.disabled) {
-          submitButton.click();
-        } else if (!submitButton) {
-          formElement.requestSubmit();
-        }
+        // We use requestSubmit() to trigger the form's onSubmit handler properly,
+        // bypassing any pointer-event issues that might affect a button.click().
+        formElement.requestSubmit();
       }
 
       // Remove last attachment when Backspace is pressed and textarea is empty

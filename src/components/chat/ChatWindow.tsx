@@ -393,21 +393,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </div>
 
           <PromptInput 
-            onSubmit={(msg, e) => { 
-              e.preventDefault(); 
-              submit(msg.text); 
-            }} 
+            onSubmit={async (msg, e) => { 
+              e.preventDefault();
+              if (msg.text.trim() || readyParts().length > 0) {
+                await submit(msg.text);
+              }
+            }}
             className={cn(
-              "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full overflow-hidden", 
+              "rounded-[28px] border-[3px] border-primary/60 bg-black shadow-lg transition-all duration-300 ring-1 ring-white/10 w-full overflow-hidden relative", 
               (dictation.state as string) === 'recording' && "border-destructive/80 ring-2 ring-destructive/20"
             )}
           >
-            <div className="flex w-full flex-col">
+            <div className="flex w-full flex-col relative z-50">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
-              <div className="grid grid-cols-[44px_1fr_44px] items-center w-full px-2 py-1 gap-1 min-h-[50px]">
-                <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-11">
+              <div className="flex items-end w-full px-2 py-1 gap-1 min-h-[50px]">
+                <div className="flex flex-col items-center gap-1 shrink-0 w-11 pb-1">
                   <Button 
                     type="button" 
                     variant="ghost" 
@@ -416,11 +418,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       "h-10 w-10 text-silver hover:text-white transition-colors",
                       (dictation.state as string) === "recording" && "text-destructive"
                     )} 
-                    onClick={async () => {
+                    onClick={async (e) => {
+                      e.stopPropagation();
                       if (dictation.state === "recording") {
                         dictation.stop();
                       } else {
-                        // Ensure we request permission
                         try {
                           await dictation.start();
                         } catch (e) {
@@ -433,12 +435,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   </Button>
                   
                   <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
-                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={() => fileInputRef.current?.click()}>
+                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
                     <Paperclip className="size-6" />
                   </Button>
                 </div>
 
-                <div className="relative flex items-center w-full overflow-hidden self-center py-1">
+                <div className="relative flex-1 py-1 px-1">
                   {(dictation.state as string) === 'recording' ? (
                     <div className="flex w-full items-center px-2 min-h-[48px] bg-black/40 rounded-2xl">
                       <VoiceVisualizer level={dictation.level} active={true} className="h-8 flex-1" />
@@ -466,42 +468,39 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       className="w-full bg-transparent px-2 py-2 text-[0.95rem] font-bold text-white placeholder:text-silver/60 resize-none border-none focus:ring-0 leading-normal max-h-[140px] overflow-y-auto scrollbar-hide whitespace-pre-wrap break-words"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
-                          if (!isBusy) {
-                            e.preventDefault();
-                            if (input.trim() || readyParts().length > 0) {
-                              submit(input);
-                            }
-                          }
+                          // Allow PromptInput's internal handleKeyDown to take over
+                          // which will call requestSubmit() on the form
                         }
                       }}
                     />
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 self-end pb-1 w-11">
+                <div className="flex items-center justify-center shrink-0 w-11 pb-1 relative z-50 pointer-events-none">
                   {isBusy ? (
                     <Button 
                       type="button" 
                       variant="ghost" 
                       size="icon" 
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         stopChat();
-                        // Force a clean stop by refreshing local state
                         setInput(prev => prev);
                       }}
-                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all"
+                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all pointer-events-auto"
                     >
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
                     <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full" 
+                      className="h-9 w-9 rounded-full relative z-50 pointer-events-auto" 
                     />
                   ) : (
                     <PromptInputSubmit 
                       className="h-9 w-9 rounded-full opacity-50 grayscale pointer-events-none" 
                       onClick={(e) => {
                         e?.preventDefault();
+                        e?.stopPropagation();
                       }}
                     />
                   )}
