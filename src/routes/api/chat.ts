@@ -155,7 +155,8 @@ export const Route = createFileRoute("/api/chat")({
             }
           });
         } catch (err) {
-          console.error("[chat] endpoint failure", err);
+          // CLASSIFIED: Technical logs stay on the server. Return only generic errors to the client.
+          console.error("[chat] endpoint failure", err instanceof Error ? err.stack : err);
           return new Response("Something went wrong. Please try again.", { status: 500 });
         }
       }

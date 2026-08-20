@@ -212,6 +212,7 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
 
       if (kind === "auth") {
         console.error(`[assistant] Auth failure on ${candidate.provider}.`);
+        lastError = "Authentication failed. Please check your AI configuration.";
         break;
       }
       if (kind === "rate-limit" && retryAfterSeconds && retryAfterSeconds > 60) {
