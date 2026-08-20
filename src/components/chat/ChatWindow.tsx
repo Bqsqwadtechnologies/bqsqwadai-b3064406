@@ -182,7 +182,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 BQ <span className="text-gradient">Sqwad AI</span>
               </h1>
               <p className="max-w-xs text-sm font-medium text-white/60 sm:text-base whitespace-pre-wrap">
-                {`'''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''\n                                        \n                                            \n                                            What no o said around test sorry from the beginning of the app/web creation to date`}
+                {"How can I help you today?"}
               </p>
             </div>
           )}

@@ -89,7 +89,7 @@ export type Subject = {
 
 export const SUBJECTS: Subject[] = [
   {
-    id: "maths",
+    id: "lifematters",
     name: "Mathematics",
     blurb: "Numbers, algebra, geometry and problem solving.",
     icon: "🔢",
