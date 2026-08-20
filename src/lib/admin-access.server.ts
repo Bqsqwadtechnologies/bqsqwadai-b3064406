@@ -233,7 +233,7 @@ export async function resolveAdmin(
   const session = await adminGetDoc(`adminSessions/${user.uid}`);
 
 
-  if (!owner) {
+  if (!user.isSuperAdmin && !owner) {
     if (!account || account.revoked) {
       await recordLoginFailure(ip, `not-admin:${email}`);
       await auditLog({
@@ -271,8 +271,8 @@ export async function resolveAdmin(
   // Platform Owner Bypass: The platform owner (isaacoshiomole0@gmail.com) 
   // is exempt from the strict idle timeout and session expiration to ensure 
   // uninterrupted administrative control.
-  const isIdle = !owner && lastActive > 0 && Date.now() - lastActive > 30 * 60 * 1000;
-  const isExpired = !owner && facts.sessionAgeMinutes > security.sessionMinutes;
+  const isIdle = !user.isSuperAdmin && lastActive > 0 && Date.now() - lastActive > 30 * 60 * 1000;
+  const isExpired = !user.isSuperAdmin && facts.sessionAgeMinutes > security.sessionMinutes;
 
   if (isExpired || isIdle) {
     // Revoke the session document if it's expired or idle
@@ -289,7 +289,7 @@ export async function resolveAdmin(
     );
   }
 
-  const role: AdminRole = owner ? "super_admin" : account!.role;
+  const role: AdminRole = user.isSuperAdmin ? "super_admin" : account!.role;
 
   if (role === "super_admin" && security.superAdminIpAllowlist.length > 0) {
     if (!ip || !security.superAdminIpAllowlist.includes(ip)) {
@@ -355,7 +355,7 @@ export async function requirePermission(
   // regardless of what the token claims.
   const { ROLE_PERMISSIONS } = await import("./admin-roles");
   const allowed = ROLE_PERMISSIONS[identity.role]?.includes(permission);
-  if (!allowed && identity.role !== "super_admin") {
+  if (!allowed && identity.role !== "super_admin" && !identity.isOwner) {
      throw new AdminAccessError(
       `Your admin role (${identity.role}) is not permitted to perform the "${permission}" action.`,
       "forbidden",
@@ -384,7 +384,7 @@ export async function requirePermission(
     }
   }
   
-  if (!identity.permissions.includes(permission)) {
+  if (!identity.permissions.includes(permission) && identity.role !== "super_admin" && !identity.isOwner) {
     await auditLog({
       actorUid: identity.uid,
       actorEmail: identity.email,

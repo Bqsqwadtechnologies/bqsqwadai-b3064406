@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAppConfig } from "./useAppConfig";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -18,8 +18,7 @@ export function AdminAppConfig() {
     faviconUrl: "",
   });
 
-  // Sync form with config data when loaded
-  useState(() => {
+  useEffect(() => {
     if (config) {
       setForm({
         name: config.name || "",
@@ -29,7 +28,17 @@ export function AdminAppConfig() {
         faviconUrl: config.faviconUrl || "",
       });
     }
-  });
+  }, [config]);
+
+  const dirty = Boolean(
+    config && (
+      form.name !== (config.name || "") ||
+      form.shortDescription !== (config.shortDescription || "") ||
+      form.fullDescription !== (config.fullDescription || "") ||
+      form.logoUrl !== (config.logoUrl || "") ||
+      form.faviconUrl !== (config.faviconUrl || "")
+    )
+  );
 
   const handleSave = () => {
     update(form, {
@@ -108,11 +117,31 @@ export function AdminAppConfig() {
           </div>
         </div>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2 border-t pt-4">
-        <Button onClick={handleSave} disabled={isLoading} className="gap-2">
-          {isLoading ? <Loader2 className="animate-spin size-4" /> : <Save className="size-4" />}
-          Save Changes
-        </Button>
+      <CardFooter className="flex flex-col items-end gap-3 border-t pt-4">
+        {dirty && (
+          <p className="text-xs text-amber-500 font-medium">
+            You have unsaved changes.
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button 
+            variant="ghost" 
+            onClick={() => setForm({
+              name: config?.name || "",
+              shortDescription: config?.shortDescription || "",
+              fullDescription: config?.fullDescription || "",
+              logoUrl: config?.logoUrl || "",
+              faviconUrl: config?.faviconUrl || "",
+            })}
+            disabled={!dirty || isLoading}
+          >
+            Discard
+          </Button>
+          <Button onClick={handleSave} disabled={!dirty || isLoading} className="gap-2">
+            {isLoading ? <Loader2 className="animate-spin size-4" /> : <Save className="size-4" />}
+            Save Changes
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );

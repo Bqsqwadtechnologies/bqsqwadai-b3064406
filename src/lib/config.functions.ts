@@ -39,7 +39,7 @@ export const getAdminConfiguration = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin) throw new Error("Forbidden: administrator access required");
+    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Forbidden: administrator access required");
     const { getAdminConfiguration: read } = await import("./system-config.server");
     return read();
   });
@@ -61,7 +61,7 @@ export const updateConfiguration = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await import("./firebase-admin.server");
     const user = await admin.verifyIdToken(data.idToken);
-    if (!user.isAdmin) throw new Error("Forbidden: administrator access required");
+    if (!user.isAdmin && !user.isSuperAdmin) throw new Error("Forbidden: administrator access required");
     const { updateGenerationPricing } = await import("./system-config.server");
     return updateGenerationPricing({
       patch: data.patch,
