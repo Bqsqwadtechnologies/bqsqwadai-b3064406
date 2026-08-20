@@ -128,8 +128,9 @@ export const Route = createFileRoute("/api/chat")({
               model: resolved.model as any,
               system: BQ_SYSTEM_PROMPT,
               messages: modelMessages,
+              maxRetries: 3,
               onFinish: async (res) => {
-                console.log("[chat] Stream finished. Usage:", res.usage);
+                console.log("[chat] Stream finished. Model:", MODEL_ID, "Usage:", res.usage);
                 try {
                   const finishTasks = async () => {
                     try {
