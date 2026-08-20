@@ -3,11 +3,6 @@ import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import {
   BQ_SYSTEM_PROMPT,
 } from "@/lib/ai-gateway.server";
-import {
-  estimateChatCost,
-  reserveChatCredits,
-  settleChatReservation,
-} from "@/lib/credits.server";
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -77,26 +72,35 @@ export const Route = createFileRoute("/api/chat")({
           const resolved = selection.chain[0];
           const MODEL_ID = resolved.modelId;
 
-          if (typeof idToken !== "string" || idToken.length === 0) return new Response("Please sign in", { status: 401 });
-          
-          let uid: string;
-          try {
-            const { requireUid, ensureChatProfile } = await import("@/lib/chat.server");
-            uid = await requireUid(idToken);
-            void ensureChatProfile(idToken).catch(e => console.error("[chat] profile sync failed", e));
-          } catch (e) {
-            console.error("[chat] auth verification failed", e);
-            return new Response("Session expired", { status: 401 });
+          let uid = "GUEST";
+          let isAdmin = false;
+
+          if (typeof idToken === "string" && idToken.length > 0) {
+            try {
+              const { requireUid } = await import("@/lib/chat.server");
+              uid = await requireUid(idToken);
+              const { getMyProfile } = await import("@/lib/account.functions");
+              const profile = await getMyProfile({ data: { idToken } });
+              isAdmin = !!profile?.isAdmin;
+            } catch (e) {
+              console.warn("[chat] auth verification failed, falling back to guest", e);
+            }
           }
 
-          const costResult = await estimateChatCost({ inputTokens: routingText.length / 4, modelId: MODEL_ID });
-          const reservation = await reserveChatCredits({ 
-            uid, 
-            estimatedCost: costResult.credits, 
-            requestId: (clientRequestId as string) || `req_${Date.now()}` 
-          });
+          const { estimateChatCost, reserveChatCredits, settleChatReservation } = await import("@/lib/credits.server");
           
-          if (!reservation.reservationId) return new Response("Insufficient credits", { status: 402 });
+          let reservationId: string | null = null;
+          if (uid !== "GUEST" && !isAdmin) {
+            const costResult = await estimateChatCost({ inputTokens: routingText.length / 4, modelId: MODEL_ID });
+            const reservation = await reserveChatCredits({ 
+              uid, 
+              estimatedCost: costResult.credits, 
+              requestId: (clientRequestId as string) || `req_${Date.now()}` 
+            });
+            
+            if (!reservation.reservationId) return new Response("Insufficient credits", { status: 402 });
+            reservationId = reservation.reservationId;
+          }
 
           const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
           const result = streamText({
@@ -107,23 +111,27 @@ export const Route = createFileRoute("/api/chat")({
               try {
                 const finishTasks = async () => {
                   try {
-                    await settleChatReservation(reservation.reservationId, 0, {
-                      inputTokens: res.usage?.inputTokens ?? 0,
-                      outputTokens: res.usage?.outputTokens ?? 0,
-                      model: MODEL_ID,
-                      requestId: (clientRequestId as string) || reservation.reservationId,
-                      status: "completed"
-                    });
+                    if (reservationId) {
+                      await settleChatReservation(reservationId, 0, {
+                        inputTokens: res.usage?.inputTokens ?? 0,
+                        outputTokens: res.usage?.outputTokens ?? 0,
+                        model: MODEL_ID,
+                        requestId: (clientRequestId as string) || reservationId,
+                        status: "completed"
+                      });
+                    }
                     
-                    const { writeChat } = await import("@/lib/chat.server");
-                    await writeChat(uid, (chatId as string) || "default", [
-                      ...uiMessages, 
-                      { 
-                        role: "assistant", 
-                        content: res.text, 
-                        parts: [{ type: "text", text: res.text }] 
-                      } as any
-                    ]);
+                    if (uid !== "GUEST") {
+                      const { writeChat } = await import("@/lib/chat.server");
+                      await writeChat(uid, (chatId as string) || "default", [
+                        ...uiMessages, 
+                        { 
+                          role: "assistant", 
+                          content: res.text, 
+                          parts: [{ type: "text", text: res.text }] 
+                        } as any
+                      ]);
+                    }
                   } catch (e) {
                     console.error("[chat] finishTasks inner failure", e);
                   }

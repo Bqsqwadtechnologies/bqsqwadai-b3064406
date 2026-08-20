@@ -156,26 +156,23 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     ...(options.hasFile === undefined ? {} : { hasFile: options.hasFile }),
     ...(options.tier === undefined ? {} : { tier: options.tier }),
     requirements: options.requirements,
-    // Pass history to allow classifyRoutingTier to see conversation context
     ...(options.messages
       ? { history: (options.messages as any[]).map((m) => m.content).join("\n") }
       : {}),
   });
 
   if (selection.chain.length === 0) {
-    throw new Error("BQ Sqwad AI is temporarily unavailable. Please try again shortly.");
+    throw new Error("Something went wrong. Please try again.");
   }
 
   const prompt = options.prompt === undefined ? undefined : clampAssistantInput(options.prompt);
-  let lastError = "The AI could not respond.";
-  let lastErrorKind: string | undefined;
-
+  
   for (const candidate of selection.chain) {
     const started = Date.now();
     try {
       const result = await generateText({
         model: candidate.model as LanguageModel,
-        maxRetries: candidate.provider === "openai" ? 3 : 1, // Be more persistent with primary
+        maxRetries: candidate.provider === "openai" ? 3 : 1,
         ...(options.system ? { system: options.system } : {}),
         ...(prompt === undefined ? {} : { prompt }),
         ...(options.messages ? { messages: options.messages as never } : {}),
@@ -211,16 +208,13 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
       };
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
-      lastError = errorMsg;
       const { kind, retryAfterSeconds } = noteProviderFailure(candidate.provider, errorMsg);
-      lastErrorKind = kind;
 
       if (kind === "auth") {
-        console.error(`[assistant] Auth failure on ${candidate.provider}. Breaking chain.`);
+        console.error(`[assistant] Auth failure on ${candidate.provider}.`);
         break;
       }
       if (kind === "rate-limit" && retryAfterSeconds && retryAfterSeconds > 60) {
-        console.warn(`[assistant] High quota cooldown on ${candidate.provider}. Skipping.`);
         continue;
       }
     }
