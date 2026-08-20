@@ -476,7 +476,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 w-11 pb-1">
+                <div className="flex items-center justify-center shrink-0 w-11 pb-1 relative z-50">
                   {isBusy ? (
                     <Button 
                       type="button" 
@@ -485,16 +485,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       onClick={(e) => {
                         e.stopPropagation();
                         stopChat();
-                        // Force a clean stop by refreshing local state
                         setInput(prev => prev);
                       }}
-                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all pointer-events-auto"
+                      className="h-10 w-10 text-white hover:bg-white/10 active:scale-90 transition-all"
                     >
                       <SquareIcon className="size-6 fill-white" />
                     </Button>
                   ) : (input.trim() || readyParts().length > 0) ? (
                     <PromptInputSubmit 
-                      className="h-9 w-9 rounded-full pointer-events-auto" 
+                      className="h-9 w-9 rounded-full relative z-50" 
                     />
                   ) : (
                     <PromptInputSubmit 
