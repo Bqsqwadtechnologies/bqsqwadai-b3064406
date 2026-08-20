@@ -3,7 +3,7 @@
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
-const CACHE_VERSION = "1.0.5";
+const CACHE_VERSION = "1.0.6";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";

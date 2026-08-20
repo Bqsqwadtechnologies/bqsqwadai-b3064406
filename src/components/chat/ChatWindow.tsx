@@ -8,6 +8,7 @@ import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit, PromptInputFooter } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2, SquareIcon } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useAuth } from "@/lib/auth-context";
@@ -33,6 +34,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [input, setInput] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [chats, setChats] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   
   const {
     attachments,
@@ -133,10 +136,79 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     },
     onError: (err) => {
       console.error("[ChatWindow] useChat error:", err);
-      // Try to clear optimistic message if we can identify it, 
-      // but useChat doesn't give us the messageId easily here.
     }
   });
+
+  // RESTORATION: Load chat history on mount or when chatId changes
+  useEffect(() => {
+    let active = true;
+    const loadHistory = async () => {
+      const targetId = chatId || "default";
+      
+      // 1. First, try to load from local storage for instant UI (offline/fast startup)
+      try {
+        const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
+        if (active && stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setMessages(parsed);
+          }
+        }
+      } catch (e) {
+        console.warn("[ChatWindow] Local storage load failed:", e);
+      }
+
+      // 2. Then, for authenticated users, sync from Firestore
+      if (user && targetId && targetId !== "new") {
+        try {
+          const token = await idToken();
+          const { getMyChat } = await import("@/lib/chat.functions");
+          const { chat } = await getMyChat({ data: { idToken: token, chatId: targetId } });
+          
+          if (active && chat?.messagesJson) {
+            const parsed = JSON.parse(chat.messagesJson);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setMessages(parsed);
+              // Update local storage with the latest from server
+              localStorage.setItem(`bq_chat_history_${targetId}`, chat.messagesJson);
+            }
+          }
+        } catch (err) {
+          console.error("[ChatWindow] Failed to load Firestore history:", err);
+        }
+      }
+    };
+    
+    void loadHistory();
+
+    // Also load chat list for the drawer
+    const loadChatList = async () => {
+      if (!user) return;
+      setLoadingHistory(true);
+      try {
+        const token = await idToken();
+        const { listMyChats } = await import("@/lib/chat.functions");
+        const { chats: list } = await listMyChats({ data: { idToken: token } });
+        if (active) setChats(list || []);
+      } catch (err) {
+        console.error("[ChatWindow] Failed to load chat list:", err);
+      } finally {
+        if (active) setLoadingHistory(false);
+      }
+    };
+    
+    void loadChatList();
+    
+    return () => { active = false; };
+  }, [chatId, user, setMessages]);
+
+  // Persist to local storage for instant guest/offline access
+  useEffect(() => {
+    const targetId = chatId || "default";
+    if (messages.length > 0) {
+      localStorage.setItem(`bq_chat_history_${targetId}`, JSON.stringify(messages));
+    }
+  }, [messages, chatId]);
 
   const isBusy = status === "submitted" || status === "streaming";
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
@@ -443,11 +515,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <ChatDrawer 
         open={historyOpen}
         onOpenChange={setHistoryOpen}
-        chats={[]}
+        chats={chats}
         activeId={chatId}
         onSelect={(id) => navigate({ to: `/chat`, search: { id } })}
         onNew={() => navigate({ to: "/chat" })}
-        onDelete={() => {}}
+        onDelete={async (id) => {
+          if (!user) return;
+          try {
+            const token = await idToken();
+            const { deleteMyChat } = await import("@/lib/chat.functions");
+            await deleteMyChat({ data: { idToken: token, chatId: id } });
+            setChats(prev => prev.filter(c => c.id !== id));
+            if (chatId === id) navigate({ to: "/chat" });
+            toast.success("Chat deleted");
+          } catch (err) {
+            toast.error("Failed to delete chat");
+          }
+        }}
+        loading={loadingHistory}
         onClose={() => setHistoryOpen(false)}
       />
       <FeatureMenu
