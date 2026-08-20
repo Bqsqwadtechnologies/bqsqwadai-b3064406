@@ -167,6 +167,10 @@ export const Route = createFileRoute("/api/chat")({
             
             // Explicitly pipe the response to ensure headers and streaming work correctly
             const streamResponse = result.toTextStreamResponse();
+            
+            // Add Cache-Control zero to prevent Service Worker or CDNs from caching AI replies
+            streamResponse.headers.set('Cache-Control', 'no-store, max-age=0');
+            
             console.log("[chat] Returning TextStreamResponse");
             return streamResponse;
           } catch (streamErr) {
