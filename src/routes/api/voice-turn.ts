@@ -165,9 +165,9 @@ export const Route = createFileRoute("/api/voice-turn")({
                 parameters: z.object({
                   fact: z.string().describe("The specific detail to remember."),
                 }),
-                execute: async ({ fact }) => {
+                execute: async ({ fact }: { fact: string }) => {
                   const { saveMemory } = await import("@/lib/memory.server");
-                  await saveMemory(uid, fact);
+                  await saveMemory(uid, { key: fact.slice(0, 30), value: fact, category: "other" });
                   return { success: true };
                 },
               }),
@@ -176,14 +176,17 @@ export const Route = createFileRoute("/api/voice-turn")({
                 parameters: z.object({
                   fact: z.string().describe("The detail to forget."),
                 }),
-                execute: async ({ fact }) => {
-                  const { forgetMemory } = await import("@/lib/memory.server");
-                  await forgetMemory(uid, fact);
+                execute: async ({ fact }: { fact: string }) => {
+                  const { listMemories, deleteMemory } = await import("@/lib/memory.server");
+                  const memories = await listMemories(uid);
+                  const entry = memories.find((m) => m.value.includes(fact) || m.key.includes(fact));
+                  if (entry) {
+                    await deleteMemory(uid, entry.id);
+                  }
                   return { success: true };
                 },
               }),
             },
-            maxSteps: 2,
             abortSignal: request.signal,
             onFinish: async ({ usage }) => {
               try {
