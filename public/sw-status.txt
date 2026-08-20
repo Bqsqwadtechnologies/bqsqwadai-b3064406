@@ -1,12 +1,344 @@
 '''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
                                         
                                             
-                                            Please verify the production Service Worker registration for https://bqsqwadai.com.
+                                            🚨 CRITICAL — CLEAN OPENAI CONNECTION RESET
 
-Confirm that /sw.js is actually registered, active, and controlling the root scope (/).
+The previous personal OpenAI API key has already been permanently deleted.
 
-Do not generate another Service Worker.
+The application may still contain references, environment-variable names, provider configuration, fallback logic, cached configuration, or backend code associated with that deleted key.
 
-Verify the registration in the production build and fix any registration, activation, scope, MIME-type, or deployment issue preventing PWABuilder from detecting it.
+I want to completely isolate and disable the OLD OpenAI integration before reconnecting anything.
 
-After fixing it, deploy the changes and report the exact registration status.
+⚠️ DO NOT CREATE A NEW KEY
+
+I have already created the new OpenAI Service Account key and stored it securely in the project's server-side Secrets/Environment Variables.
+
+Do not ask me for another API key.
+
+Do not generate another API key.
+
+Do not use the deleted personal key.
+
+1. DISABLE THE OLD OPENAI CONNECTION
+
+Find every reference specifically associated with the deleted personal OpenAI key and disable/remove its usage.
+
+Check:
+
+old OpenAI environment-variable references;
+
+old OpenAI provider configuration;
+
+old chatbot API client;
+
+old chatbot backend/edge function;
+
+old fallback provider;
+
+old model configuration;
+
+old API-key references;
+
+old OpenAI request handlers;
+
+old provider-selection logic;
+
+stale configuration that expects the deleted key.
+
+Do NOT delete user data.
+
+Do NOT delete conversations.
+
+Do NOT delete messages.
+
+Do NOT modify unrelated providers.
+
+2. DO NOT TOUCH OTHER AI PROVIDERS
+
+Leave these completely alone:
+
+HeyGen
+
+AI video generation
+
+AI Live Camera
+
+AI Live Voice
+
+Business AI
+
+Learning AI
+
+AI Companion
+
+AI Lab
+
+AI Life Mathis
+
+other AI providers
+
+For now, we are only disabling the old OpenAI connection.
+
+3. DO NOT RECONNECT EVERYTHING AT ONCE
+
+This is extremely important.
+
+I want to reconnect the OpenAI functionality incrementally so we can identify exactly where the problem is.
+
+Do NOT connect every feature simultaneously.
+
+Do NOT make a huge global change.
+
+Do NOT assume the same broken configuration should be reused.
+
+4. FIRST CONNECTION: MAIN AI TEXT CHAT ONLY
+
+After the old OpenAI integration has been isolated/disabled, connect ONLY:
+
+MAIN AI TEXT CHAT
+
+Use the new OpenAI Service Account secret already stored securely in the environment.
+
+Do not connect:
+
+Live Camera
+
+Voice
+
+Companion
+
+Learning
+
+Business AI
+
+AI Lab
+
+AI Life Mathis
+
+Search
+
+other OpenAI features
+
+yet.
+
+The first objective is to get the main text chatbot working by itself.
+
+5. MAIN TEXT CHAT ARCHITECTURE
+
+Use:
+
+Chatbox
+
+↓
+
+Secure backend
+
+↓
+
+New Service Account OpenAI secret
+
+↓
+
+OpenAI
+
+↓
+
+Real response
+
+↓
+
+Chatbox
+
+The OpenAI secret must remain server-side.
+
+Never expose it to the browser.
+
+6. TEST THE MAIN CHAT BEFORE CONNECTING ANYTHING ELSE
+
+Test:
+
+Test A
+
+Send:
+
+Hello
+
+Verify:
+
+Send button works;
+
+user message appears;
+
+user message is preserved;
+
+backend receives the message;
+
+new service-account credential authenticates;
+
+OpenAI receives the request;
+
+real response comes back;
+
+AI response appears.
+
+Test B
+
+Send:
+
+What is 2 + 2?
+
+Verify the AI responds correctly.
+
+Test C
+
+Send several messages.
+
+Verify none disappear.
+
+Test D
+
+Refresh/reopen the conversation.
+
+Verify the conversation remains saved.
+
+7. IF MAIN CHAT FAILS, STOP
+
+If the main text chatbot fails:
+
+STOP THE MIGRATION.
+
+Do NOT connect the other AI features.
+
+Find the exact failure first.
+
+Check:
+
+secret exists;
+
+backend can read secret;
+
+OpenAI authentication;
+
+model;
+
+endpoint;
+
+request format;
+
+response format;
+
+React state;
+
+database save;
+
+network request;
+
+runtime errors.
+
+Give the actual error instead of hiding it.
+
+8. ONLY AFTER MAIN CHAT WORKS
+
+Once the main AI text chatbot passes all tests, reconnect the next OpenAI-powered feature one at a time.
+
+Recommended order:
+
+Main AI Chat
+
+Voice-to-Text
+
+AI Voice Chat
+
+AI Live Camera/Vision
+
+AI Companion
+
+Learning AI
+
+Business AI
+
+AI Life Mathis
+
+AI Lab / Advanced AI Lab
+
+Existing OpenAI-powered search/file features
+
+After each feature:
+
+CONNECT → TEST → CONFIRM → THEN MOVE TO THE NEXT.
+
+9. DO NOT CHANGE HEYGEN
+
+HeyGen remains the video-generation provider.
+
+Do not modify or reconnect HeyGen as part of this OpenAI reset.
+
+10. DO NOT DELETE DATA
+
+Absolutely do NOT:
+
+clear Firestore;
+
+delete conversations;
+
+delete messages;
+
+recreate user accounts;
+
+reset authentication;
+
+wipe profiles.
+
+We are resetting API/provider configuration only.
+
+11. DO NOT HIDE FAILURES
+
+If a feature fails, show the actual technical cause during development.
+
+For example:
+
+authentication failure;
+
+missing environment secret;
+
+permission problem;
+
+invalid model;
+
+invalid endpoint;
+
+backend error;
+
+network error;
+
+response parsing error.
+
+Do not show a fake successful response.
+
+Do not silently fall back to another provider.
+
+🚨 FINAL RULE
+
+OLD OPENAI CONNECTION:
+
+DISABLED/REMOVED
+
+NEW SERVICE-ACCOUNT KEY:
+
+ALREADY STORED SECURELY — DO NOT ASK FOR ANOTHER KEY
+
+FIRST CONNECTION:
+
+MAIN AI TEXT CHAT ONLY
+
+RECONNECTION STRATEGY:
+
+ONE FEATURE AT A TIME
+
+IF CHAT FAILS:
+
+STOP AND FIX CHAT BEFORE CONNECTING ANYTHING ELSE
+
+Do not make another global AI change.
+
+We are deliberately rebuilding the OpenAI connections in a controlled sequence so that we can identify exactly where the problem originates.
