@@ -21,11 +21,11 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
         <div
           key={a.id}
           className={cn(
-            "relative flex w-[190px] max-w-full items-center gap-2 rounded-xl border bg-white/5 p-2",
+            "relative flex w-[140px] max-w-full items-center gap-2 rounded-xl border bg-white/5 p-1.5",
             a.status === "error" ? "border-destructive/60" : "border-white/10",
           )}
         >
-          <div className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-black/60">
+          <div className="relative size-8 shrink-0 overflow-hidden rounded-lg bg-black/60">
             {a.previewUrl ? (
               <img src={a.previewUrl} alt={a.name} className="size-full object-cover" />
             ) : (
