@@ -1,16 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, tool, type UIMessage } from "ai";
-import { z } from "zod";
+import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import {
   BQ_SYSTEM_PROMPT,
-  noteProviderFailure,
-  noteProviderSuccess,
-  resolveChatProviders,
 } from "@/lib/ai-gateway.server";
-import { 
-  OFFICIAL_CHARACTERS, 
-  BQ_ANIMATION_STYLE 
-} from "@/lib/animation-catalog";
 import {
   estimateChatCost,
   reserveChatCredits,
@@ -31,21 +23,6 @@ type ChatRequestBody = {
 
 const HISTORY_TURNS = 24;
 
-function classifyProviderError(raw: string): {
-  kind: "rate-limit" | "timeout" | "auth" | "bad-request" | "server" | "network" | "unknown";
-  message: string;
-  retryAfterSeconds?: number;
-} {
-  const lower = raw.toLowerCase();
-  const retryMatch = /retry in ([\d.]+)\s*s/.exec(lower);
-  const retryAfterSeconds = retryMatch ? Math.ceil(Number(retryMatch[1])) : undefined;
-
-  if (/\b429\b|rate limit|too many requests|quota|resource_exhausted/.test(lower)) {
-    return { kind: "rate-limit", message: "Something went wrong. Please try again." };
-  }
-  return { kind: "unknown", message: "Something went wrong. Please try again." };
-}
-
 function trimHistory(messages: UIMessage[]): UIMessage[] {
   if (messages.length <= HISTORY_TURNS) return messages;
   const recent = messages.slice(-HISTORY_TURNS);
@@ -57,12 +34,10 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const t0 = Date.now();
         const {
           messages,
           idToken,
           chatId,
-          userName,
           deep,
           requestId: clientRequestId,
           attachments,
@@ -111,9 +86,14 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Session expired", { status: 401 });
         }
 
-        const chatCost = estimateChatCost(orchestrationPlan.tier, routingText.length, hasAttachments);
-        const reservation = await reserveChatCredits(uid, chatCost, { model: MODEL_ID, feature: "chat" });
-        if (!reservation.allowed) return new Response("Insufficient credits", { status: 402 });
+        const costResult = await estimateChatCost({ inputTokens: routingText.length / 4, modelId: MODEL_ID });
+        const reservation = await reserveChatCredits({ 
+          uid, 
+          estimatedCost: costResult.credits, 
+          requestId: (clientRequestId as string) || `req_${Date.now()}` 
+        });
+        
+        if (!reservation.reservationId) return new Response("Insufficient credits", { status: 402 });
 
         try {
           const result = streamText({
@@ -121,10 +101,12 @@ export const Route = createFileRoute("/api/chat")({
             system: BQ_SYSTEM_PROMPT,
             messages: convertToModelMessages(trimHistory(uiMessages)),
             onFinish: async (res) => {
-                await settleChatReservation(uid, reservation.id, {
-                  tokens: (res.usage?.inputTokens ?? 0) + (res.usage?.outputTokens ?? 0),
+                await settleChatReservation(reservation.reservationId, 0, {
+                  inputTokens: res.usage?.inputTokens ?? 0,
+                  outputTokens: res.usage?.outputTokens ?? 0,
                   model: MODEL_ID,
-                  requestId: (clientRequestId as string) || reservation.id,
+                  requestId: (clientRequestId as string) || reservation.reservationId,
+                  status: "completed"
                 });
                 // Persist asynchronously
                 void import("@/lib/chat.server").then(({ writeChat }) => {
@@ -132,10 +114,9 @@ export const Route = createFileRoute("/api/chat")({
                 });
             }
           });
-          return result.toDataStreamResponse();
+          return result.toTextStreamResponse();
         } catch (err) {
-          const { message } = classifyProviderError(String(err));
-          return new Response(message, { status: 500 });
+          return new Response("Something went wrong. Please try again.", { status: 500 });
         }
       }
     }
