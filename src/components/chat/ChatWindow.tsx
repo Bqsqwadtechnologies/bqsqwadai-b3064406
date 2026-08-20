@@ -476,13 +476,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-center shrink-0 w-11 pb-1 pointer-events-auto">
+                <div className="flex items-center justify-center shrink-0 w-11 pb-1 pointer-events-none">
                   {isBusy ? (
                     <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="icon" 
-                      onClick={(e) => {
+                      className="pointer-events-auto"
                         e.stopPropagation();
                         stopChat();
                         // Force a clean stop by refreshing local state
