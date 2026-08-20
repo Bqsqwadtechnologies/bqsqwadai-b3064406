@@ -305,7 +305,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
               
-              <div className="grid grid-cols-[48px_1fr_48px] items-center w-full px-2 py-1 gap-1 min-h-[56px]">
+              <div className="grid grid-cols-[44px_1fr_44px] items-center w-full px-2 py-1 gap-1 min-h-[50px]">
                 <div className="flex flex-col items-center gap-1 self-end pb-1 shrink-0 w-12">
                   <Button 
                     type="button" 
