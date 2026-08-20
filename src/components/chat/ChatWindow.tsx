@@ -320,7 +320,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             </div>
           )}
           {messages.map((m) => {
+            // Priority: m.content (for useChat's primary message list), then m.parts (for manually added or older format)
             const textContent = (m as any).content || m.parts?.find(p => p.type === 'text')?.text || '';
+            
+            // Skip rendering the 'streaming-' placeholder if we're also showing the actual streaming status block below
+            const isStreamingPlaceholder = m.id.startsWith('streaming-');
+            if (isStreamingPlaceholder && status === 'streaming') return null;
+
             return (
               <Message key={m.id} from={m.role} data-from={m.role}>
                 <MessageContent 
@@ -344,7 +350,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <Message from="assistant" data-from="assistant">
               <MessageContent>
                 {(() => {
-                  const streamingMsg = [...messages].reverse().find(m => m.role === 'assistant' && (m.id.startsWith('streaming-') || (m as any).content)) as any;
+                  // In useChat, the most recent message with role 'assistant' will hold the streaming content.
+                  const streamingMsg = [...messages].reverse().find(m => m.role === 'assistant') as any;
                   if (streamingMsg?.content) {
                     return <MessageResponse>{streamingMsg.content}</MessageResponse>;
                   }
