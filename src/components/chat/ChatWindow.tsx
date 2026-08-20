@@ -125,24 +125,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName],
   );
 
-  // RESTORATION: Read initial history from storage BEFORE useChat initializes
-  const initialHistory = useMemo(() => {
-    if (typeof window === 'undefined') return [];
-    const targetId = chatId || "default";
-    try {
-      const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) {}
-    return [];
-  }, [chatId]);
-
   const { messages, setMessages, sendMessage, status, stop: stopChat, error } = useChat({
     id: chatId,
     transport,
-    initialMessages: initialHistory,
     onFinish: () => {
       // Clear dictation state if it was waiting for transcription
       if (dictation.state === 'transcribing') {
@@ -153,6 +138,20 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       console.error("[ChatWindow] useChat error:", err);
     }
   });
+
+  // RESTORATION: Inject stored history into the live state
+  useEffect(() => {
+    const targetId = chatId || "default";
+    try {
+      const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0 && messages.length === 0) {
+          setMessages(parsed);
+        }
+      }
+    } catch (e) {}
+  }, [chatId]); // Run once per chat change to hydrate state
 
   // RESTORATION: Load chat history on mount or when chatId changes
   useEffect(() => {
