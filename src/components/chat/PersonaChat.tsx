@@ -362,54 +362,54 @@ export function PersonaChat({
           ) : (
 
             messages.map((message, index) => (
-              <Message key={message.id} from={message.role}>
-                <MessageContent>
-                  {message.parts.map((part, i) =>
-                    part.type === "text" ? (
-                      <MessageResponse key={i} className="text-[1.0625rem] leading-relaxed text-white/95">
-                        {(part as { text: string }).text}
-                      </MessageResponse>
-                    ) : part.type === "data-deviceAction" ? (
-                      (() => {
-                        const data = (
-                          part as unknown as {
-                            data: { intent?: DeviceIntent; intents?: DeviceIntent[] };
-                          }
-                        ).data;
-                        const intents = data.intents ?? (data.intent ? [data.intent] : []);
-                        return intents.length > 0 ? (
-                          <DeviceActionSequence key={i} intents={intents} />
-                        ) : null;
-                      })()
-                    ) : part.type === "data-requestRoute" ? (
-                      <RequestRouteCard
-                        key={i}
-                        route={(part as unknown as { data: { route: RequestRoute } }).data.route}
-                      />
-                    ) : null,
-                  )}
-                  {message.role === "assistant" &&
-                    !!renderAssistantFooter &&
-                    (index < messages.length - 1 || !isBusy) && (
-                      <div className="mt-2">
-                        {renderAssistantFooter(
-                          message.parts
-                            .map((p) => (p.type === "text" ? (p as { text: string }).text : ""))
-                            .join("")
-                            .trim()
-                        )}
-                      </div>
+                <Message key={message.id} from={message.role} data-from={message.role}>
+                  <MessageContent>
+                    {message.parts.map((part, i) =>
+                      part.type === "text" ? (
+                        <MessageResponse key={i} className="text-[1.0625rem] leading-relaxed text-white/95">
+                          {(part as { text: string }).text}
+                        </MessageResponse>
+                      ) : part.type === "data-deviceAction" ? (
+                        (() => {
+                          const data = (
+                            part as unknown as {
+                              data: { intent?: DeviceIntent; intents?: DeviceIntent[] };
+                            }
+                          ).data;
+                          const intents = data.intents ?? (data.intent ? [data.intent] : []);
+                          return intents.length > 0 ? (
+                            <DeviceActionSequence key={i} intents={intents} />
+                          ) : null;
+                        })()
+                      ) : part.type === "data-requestRoute" ? (
+                        <RequestRouteCard
+                          key={i}
+                          route={(part as unknown as { data: { route: RequestRoute } }).data.route}
+                        />
+                      ) : null,
                     )}
-                </MessageContent>
-                <MessageToolbar 
-                  chatId={persona}
-                  messageId={message.id}
-                  content={message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()}
-                  onVoice={voice ? () => createSpeechStream({ voiceId: profile?.voiceId }).push(message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()) : undefined}
-                  onCopy={() => copyMessage(message)}
-                  className={message.role === "user" ? "justify-end" : ""}
-                />
-              </Message>
+                    {message.role === "assistant" &&
+                      !!renderAssistantFooter &&
+                      (index < messages.length - 1 || !isBusy) && (
+                        <div className="mt-2">
+                          {renderAssistantFooter(
+                            message.parts
+                              .map((p) => (p.type === "text" ? (p as { text: string }).text : ""))
+                              .join("")
+                              .trim()
+                          )}
+                        </div>
+                      )}
+                  </MessageContent>
+                  <MessageToolbar 
+                    chatId={persona}
+                    messageId={message.id}
+                    content={message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()}
+                    onVoice={voice ? () => createSpeechStream({ voiceId: profile?.voiceId }).push(message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()) : undefined}
+                    onCopy={() => copyMessage(message)}
+                    className={message.role === "user" ? "justify-end" : ""}
+                  />
+                </Message>
             ))
           )}
           {isBusy && (
