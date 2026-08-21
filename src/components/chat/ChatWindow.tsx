@@ -288,7 +288,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             size="icon" 
             onClick={() => {
               const newId = crypto.randomUUID();
-              void navigate({ to: `/chat/${newId}` });
+              void navigate({ to: "/chat", search: { c: newId } });
             }} 
             className="h-10 w-10 text-silver hover:text-white"
             title="New Chat"
@@ -541,12 +541,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         chats={chats}
         activeId={chatId}
         onSelect={(id) => {
-          void navigate({ to: `/chat/${id}` });
+          void navigate({ to: "/chat", search: { c: id } });
           setHistoryOpen(false);
         }}
         onNew={() => {
           const newId = crypto.randomUUID();
-          void navigate({ to: `/chat/${newId}` });
+          void navigate({ to: "/chat", search: { c: newId } });
           setHistoryOpen(false);
         }}
         onDelete={async (id) => {
@@ -559,7 +559,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             toast.success("Chat deleted");
             if (chatId === id) {
               const nextId = crypto.randomUUID();
-              void navigate({ to: `/chat/${nextId}` });
+              void navigate({ to: "/chat", search: { c: nextId } });
             }
           } catch (err) {
             toast.error("Failed to delete chat");

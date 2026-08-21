@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
 import { ChatWindow } from "@/components/chat/ChatWindow";
-import { RequireAuth } from "@/components/RequireAuth";
 
 export const Route = createFileRoute("/chat")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    c: typeof search.c === "string" && search.c.length > 0 ? search.c : undefined,
+  }),
   head: () => ({
     meta: [
       { name: "robots", content: "noindex, nofollow" },
@@ -24,10 +26,11 @@ export const Route = createFileRoute("/chat")({
 });
 
 function ChatPage() {
+  const { c } = Route.useSearch();
   return (
     <Layout bare>
       <h1 className="sr-only">Chat with BQ Sqwad AI</h1>
-      <ChatWindow chatId="default" />
+      <ChatWindow chatId={c ?? "default"} />
     </Layout>
   );
 }
