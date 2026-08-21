@@ -1057,7 +1057,8 @@ export async function readVideoJob(uid: string, id: string): Promise<VideoJob | 
 }
 
 export type VideoOperationResult =
-  | { status: "pending" }
+  /** `phase`/`progress` are the provider's own reported figures, never invented. */
+  | { status: "pending"; phase?: string; progress?: number }
   | { status: "ready"; bytes: Uint8Array }
   | { status: "failed"; message: string };
 
@@ -1065,7 +1066,8 @@ export async function pollVideoOperation(name: string): Promise<VideoOperationRe
   if (name.startsWith("heygen:")) {
     const { getHeygenStatus, downloadHeygenVideo } = await import("@/lib/heygen.server");
     const status = await getHeygenStatus(name.slice(7));
-    if (status.status === "pending") return { status: "pending" };
+    if (status.status === "pending")
+      return { status: "pending", phase: status.phase, progress: status.progress };
     if (status.status === "failed") return { status: "failed", message: status.message };
     return { status: "ready", bytes: await downloadHeygenVideo(status.url) };
   }
