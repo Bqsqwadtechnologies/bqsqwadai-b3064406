@@ -167,8 +167,9 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   }, []);
 
   useEffect(() => {
-    return onTorchChange((on) => setTorchOn(on));
+    return onTorchChange((on: boolean) => setTorchOn(on));
   }, []);
+
 
   const { ensureCredits, openUpgrade, refresh: refreshCredits } = useCredits();
 
