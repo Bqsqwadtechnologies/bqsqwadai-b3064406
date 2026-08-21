@@ -1,147 +1,19 @@
 '''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
+                                        
+                                            
+                                            For the code present, I get the error below.
 
-                                            🚨 BQ SQWAD AI — NEW CHAT + LIVE CAMERA ONLY
-🚨 DO NOT TOUCH ANY OTHER FEATURE
+Please think step-by-step in order to resolve it.
+```
+error loading dynamically imported module: https://[redacted].lovable.app/assets/routes-0SEtPyOv.js
 
-Fix ONLY these two issues:
-
-1. NEW CHAT BUTTON
-2. AI LIVE CAMERA CONTROLS
-
-DO NOT modify or refactor:
-- Main AI Chat backend
-- Message sending/receiving
-- AI streaming/transport
-- OpenAI/API configuration
-- Voice Assistant
-- Voice-to-Text
-- Video Generation
-- Image Generation
-- Companion
-- Learning AI
-- Business AI
-- AI Life Mathis
-- AI Lab
-- Admin
-- Payments
-- Authentication
-- PWA
-- Database structure
-- Any unrelated UI
-
-━━━━━━━━━━━━━━━━━━
-1. NEW CHAT BUTTON
-━━━━━━━━━━━━━━━━━━
-
-The "New Chat" button currently does not work.
-
-Make it correctly start a NEW conversation using the application's existing conversation system.
-
-When tapped:
-
-- create/reset to a genuinely new conversation;
-- clear only the current conversation from the active chat view;
-- generate/use the correct new conversation ID;
-- allow the user to immediately type and send a message;
-- do NOT delete previous conversations;
-- do NOT delete conversation history from the database;
-- do NOT affect other users' conversations.
-
-Verify that the new conversation actually works by sending a test message.
-
-━━━━━━━━━━━━━━━━━━
-2. AI LIVE CAMERA
-━━━━━━━━━━━━━━━━━━
-
-Fix ONLY the Live Camera controls.
-
-A. CAMERA FLIP
-
-Add a working camera-switch control that changes between available cameras, for example:
-
-Front camera ↔ Rear camera
-
-Use the browser/device MediaDevices API correctly.
-
-Stop the existing camera stream before switching when necessary and release the old camera tracks properly.
-
-If the device has only one available camera, handle that gracefully.
-
-B. TORCH / FLASH
-
-Add a torch button when the device/browser camera supports torch control.
-
-Use the actual camera track capabilities and:
-
-applyConstraints({
-  advanced: [{ torch: true }]
-})
-
-or the appropriate supported implementation.
-
-Do NOT show a fake torch control on devices that do not support torch.
-
-If torch is unavailable, disable/hide the control gracefully.
-
-C. AUTOMATIC TORCH
-
-The AI Live Camera should be able to turn the torch ON automatically ONLY when the user explicitly asks the AI to turn on the camera light/torch.
-
-Examples:
-
-"Turn on the torch."
-"Turn on the camera light."
-"I need more light."
-
-Before activating it:
-
-- verify that the current camera supports torch;
-- request/apply the torch constraint;
-- handle permission or hardware failure safely.
-
-Never activate the torch unexpectedly.
-
-Never secretly activate the camera or torch.
-
-The user must have already granted camera permission and be actively using Live Camera.
-
-D. TORCH OFF
-
-Also support requests such as:
-
-"Turn off the torch."
-"Turn off the camera light."
-
-Return the torch to OFF.
-
-━━━━━━━━━━━━━━━━━━
-3. TEST BEFORE FINISHING
-━━━━━━━━━━━━━━━━━━
-
-Test:
-
-✓ New Chat creates a genuinely new conversation.
-✓ Previous conversations remain saved.
-✓ New Chat can immediately send a message.
-✓ Live Camera opens normally.
-✓ Flip Camera switches front/rear when available.
-✓ Torch button appears only when supported.
-✓ Torch turns ON when manually selected.
-✓ Torch turns OFF when selected.
-✓ Explicit voice/text request to turn torch ON works when supported.
-✓ Explicit request to turn torch OFF works.
-✓ No unrelated feature is affected.
-
-If a browser/device does not support torch, report that honestly instead of pretending it works.
-
-━━━━━━━━━━━━━━━━━━
-🚨 FINAL RULE
-━━━━━━━━━━━━━━━━━━
-
-This is a TWO-FEATURE task only:
-
-NEW CHAT + LIVE CAMERA CONTROLS.
-
-Do not touch the Main Chat pipeline or any other existing feature.
-
-Make the smallest possible changes and STOP.
+{
+  "timestamp": 1787274930159,
+  "error_type": "RUNTIME_ERROR",
+  "filename": "/",
+  "lineno": 0,
+  "colno": 0,
+  "stack": "Unavailable",
+  "has_blank_screen": true
+}
+```
