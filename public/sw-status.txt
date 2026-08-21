@@ -1,19 +1,118 @@
 '''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
                                         
                                             
-                                            For the code present, I get the error below.
+                                            🚨 BQ SQWAD AI — ERROR DIAGNOSIS ONLY
+🚨 STOP. DO NOT FIX ANYTHING YET.
 
-Please think step-by-step in order to resolve it.
-```
-error loading dynamically imported module: https://[redacted].lovable.app/assets/routes-0SEtPyOv.js
+An error has been discovered in the application.
 
-{
-  "timestamp": 1787274930159,
-  "error_type": "RUNTIME_ERROR",
-  "filename": "/",
-  "lineno": 0,
-  "colno": 0,
-  "stack": "Unavailable",
-  "has_blank_screen": true
-}
-```
+Your ONLY task is to investigate and identify the exact cause.
+
+DO NOT:
+- modify code
+- fix the error
+- refactor
+- redesign UI
+- update dependencies
+- change API keys/secrets
+- change database
+- deploy changes
+- revert anything
+- touch unrelated features
+
+━━━━━━━━━━━━━━━━━━━━
+DIAGNOSE THE ERROR
+━━━━━━━━━━━━━━━━━━━━
+
+1. Reproduce the error using the existing application.
+
+2. Inspect:
+- browser console
+- runtime errors
+- network requests
+- backend/server logs
+- relevant component/function
+- API response, if applicable
+
+3. Identify the FIRST actual failure in the chain.
+
+Trace:
+
+User action
+→ UI component
+→ handler/function
+→ request
+→ backend/API
+→ response
+→ UI
+
+4. Determine whether the error is:
+- frontend
+- React/runtime
+- backend
+- API/provider
+- authentication
+- database
+- network
+- state management
+- routing
+- another specific cause
+
+5. Identify the exact:
+- error message
+- file
+- function/component
+- line number if available
+- request/status code if applicable
+
+6. Check whether this error is connected to the recent changes.
+
+━━━━━━━━━━━━━━━━━━━━
+IMPORTANT
+━━━━━━━━━━━━━━━━━━━━
+
+Do NOT guess.
+
+Do NOT say "fixed" unless an actual fix was authorized.
+
+Do NOT make temporary changes just to make the error disappear.
+
+Do NOT hide the error.
+
+Do NOT expose API secrets.
+
+If you need to inspect code, inspect it without modifying it.
+
+━━━━━━━━━━━━━━━━━━━━
+FINAL REPORT ONLY
+━━━━━━━━━━━━━━━━━━━━
+
+Return exactly:
+
+FIRST FAILURE:
+[where it actually fails]
+
+EXACT ERROR:
+[sanitized error]
+
+FILE/FUNCTION:
+[file + function/component]
+
+ROOT CAUSE:
+[technical explanation]
+
+RELATED RECENT CHANGE:
+[yes/no + explanation]
+
+AFFECTED FEATURE:
+[feature]
+
+UNAFFECTED FEATURES:
+[list]
+
+SMALLEST RECOMMENDED FIX:
+[what should be changed]
+
+DO NOT APPLY THE FIX.
+
+STOP AFTER THE DIAGNOSTIC REPORT.
