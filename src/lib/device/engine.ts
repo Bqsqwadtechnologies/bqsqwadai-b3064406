@@ -86,7 +86,8 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
         return { status: "EXECUTED", message: "The torch is already off." };
       }
       
-      const track = activeTrack || (torchStream?.getVideoTracks()[0] as TorchTrack | undefined);
+      const track = (activeTrack || torchStream?.getVideoTracks()[0]) as TorchTrack | undefined;
+
       if (track) {
         try {
           await track.applyConstraints({
