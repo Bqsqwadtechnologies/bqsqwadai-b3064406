@@ -261,3 +261,88 @@ span[class*="lovable"],
   position: absolute !important;
   z-index: -9999 !important;
 }
+
+/* ============================================================
+   PROFESSIONAL LIGHT / WHITE THEME
+   Applied only when ThemeManager removes the `dark` class.
+   Dark theme values above remain untouched.
+   ============================================================ */
+html:not(.dark) {
+  --foreground: oklch(0.21 0.02 265);
+  --card-foreground: oklch(0.21 0.02 265);
+  --popover-foreground: oklch(0.21 0.02 265);
+  --surface: oklch(0.975 0.003 255);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary-foreground: oklch(0.26 0.02 265);
+  --muted: oklch(0.965 0.004 255);
+  --muted-foreground: oklch(0.48 0.02 262);
+  --accent: oklch(0.955 0.012 255);
+  --accent-foreground: oklch(0.26 0.02 265);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --neon: oklch(0.55 0.16 245);
+  --silver: oklch(0.42 0.02 262);
+  --border: oklch(0.21 0.02 265 / 12%);
+  --input: oklch(0.21 0.02 265 / 16%);
+  --ring: oklch(0.6 0.18 258);
+  --sidebar: oklch(0.985 0.002 255);
+  --sidebar-foreground: oklch(0.21 0.02 265);
+  --sidebar-accent: oklch(0.955 0.005 255);
+  --sidebar-accent-foreground: oklch(0.21 0.02 265);
+  --sidebar-border: oklch(0.21 0.02 265 / 10%);
+
+  --gradient-surface: linear-gradient(160deg, oklch(1 0 0), oklch(0.975 0.004 255));
+  --glow-neon: 0 1px 2px oklch(0.21 0.02 265 / 6%), 0 8px 24px -12px oklch(0.21 0.02 265 / 14%);
+  --glow-soft: 0 1px 2px oklch(0.21 0.02 265 / 5%), 0 6px 18px -10px oklch(0.21 0.02 265 / 12%);
+  --shadow-elevated: 0 1px 2px oklch(0.21 0.02 265 / 5%), 0 18px 40px -22px oklch(0.21 0.02 265 / 22%);
+}
+
+html:not(.dark) body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* Remap hard-coded dark-surface utilities for readable light UI.
+   Anything inside [data-force-dark] (e.g. the live camera overlay,
+   which sits on top of a video feed) keeps its original styling. */
+html:not(.dark) :not([data-force-dark] *):not([data-force-dark]) {
+  &[class*="text-white"],
+  &[class*="text-silver"] {
+    color: var(--color-foreground);
+  }
+
+  &[class*="text-white\\/"],
+  &[class*="text-silver\\/"] {
+    color: var(--color-muted-foreground);
+  }
+
+  &[class*="border-white"] {
+    border-color: var(--color-border);
+  }
+
+  &[class*="bg-white\\/"] {
+    background-color: oklch(0.21 0.02 265 / 4%);
+  }
+
+  &[class*="bg-black\\/"] {
+    background-color: oklch(1 0 0 / 85%);
+  }
+
+  &[class*="bg-white/"][class*="backdrop-blur"] {
+    background-color: oklch(1 0 0 / 80%);
+  }
+}
+
+/* Slightly tighter, more premium typographic rhythm in light mode */
+html:not(.dark) h1,
+html:not(.dark) h2,
+html:not(.dark) h3,
+html:not(.dark) h4 {
+  color: var(--color-foreground);
+  letter-spacing: -0.02em;
+}
+
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder {
+  color: oklch(0.55 0.02 262);
+}

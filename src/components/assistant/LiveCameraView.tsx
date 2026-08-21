@@ -58,7 +58,7 @@ export function LiveCameraView({
   };
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black flex flex-col items-center justify-center">
+    <div data-force-dark className="absolute inset-0 overflow-hidden bg-black flex flex-col items-center justify-center">
       {/* REAL camera — full screen, primary visual */}
       <video
         ref={videoRef}
