@@ -110,7 +110,7 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
       return { status: "EXECUTED", message: "The torch is already on." };
     }
 
-    let track = activeTrack;
+    let track = activeTrack as TorchTrack | undefined;
     if (!track) {
       if (!torchStream) {
         torchStream = await navigator.mediaDevices.getUserMedia({
@@ -119,6 +119,7 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
       }
       track = torchStream.getVideoTracks()[0] as TorchTrack | undefined;
     }
+
 
     if (!track) throw new Error("No camera track available.");
     
