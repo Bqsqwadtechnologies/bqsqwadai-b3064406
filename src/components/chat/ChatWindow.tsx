@@ -296,6 +296,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <MessageSquarePlus className="size-5" />
           </Button>
 
+
           <AppMenu conversation={{
             messages,
             title: "General Chat",
