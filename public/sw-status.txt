@@ -1,118 +1,19 @@
 '''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
                                         
                                             
-                                            🚨 BQ SQWAD AI — ERROR DIAGNOSIS ONLY
-🚨 STOP. DO NOT FIX ANYTHING YET.
+                                            For the code present, I get the error below.
 
-An error has been discovered in the application.
+Please think step-by-step in order to resolve it.
+```
+can't access property "useContext", dispatcher is null
 
-Your ONLY task is to investigate and identify the exact cause.
-
-DO NOT:
-- modify code
-- fix the error
-- refactor
-- redesign UI
-- update dependencies
-- change API keys/secrets
-- change database
-- deploy changes
-- revert anything
-- touch unrelated features
-
-━━━━━━━━━━━━━━━━━━━━
-DIAGNOSE THE ERROR
-━━━━━━━━━━━━━━━━━━━━
-
-1. Reproduce the error using the existing application.
-
-2. Inspect:
-- browser console
-- runtime errors
-- network requests
-- backend/server logs
-- relevant component/function
-- API response, if applicable
-
-3. Identify the FIRST actual failure in the chain.
-
-Trace:
-
-User action
-→ UI component
-→ handler/function
-→ request
-→ backend/API
-→ response
-→ UI
-
-4. Determine whether the error is:
-- frontend
-- React/runtime
-- backend
-- API/provider
-- authentication
-- database
-- network
-- state management
-- routing
-- another specific cause
-
-5. Identify the exact:
-- error message
-- file
-- function/component
-- line number if available
-- request/status code if applicable
-
-6. Check whether this error is connected to the recent changes.
-
-━━━━━━━━━━━━━━━━━━━━
-IMPORTANT
-━━━━━━━━━━━━━━━━━━━━
-
-Do NOT guess.
-
-Do NOT say "fixed" unless an actual fix was authorized.
-
-Do NOT make temporary changes just to make the error disappear.
-
-Do NOT hide the error.
-
-Do NOT expose API secrets.
-
-If you need to inspect code, inspect it without modifying it.
-
-━━━━━━━━━━━━━━━━━━━━
-FINAL REPORT ONLY
-━━━━━━━━━━━━━━━━━━━━
-
-Return exactly:
-
-FIRST FAILURE:
-[where it actually fails]
-
-EXACT ERROR:
-[sanitized error]
-
-FILE/FUNCTION:
-[file + function/component]
-
-ROOT CAUSE:
-[technical explanation]
-
-RELATED RECENT CHANGE:
-[yes/no + explanation]
-
-AFFECTED FEATURE:
-[feature]
-
-UNAFFECTED FEATURES:
-[list]
-
-SMALLEST RECOMMENDED FIX:
-[what should be changed]
-
-DO NOT APPLY THE FIX.
-
-STOP AFTER THE DIAGNOSTIC REPORT.
+{
+  "timestamp": 1787276065815,
+  "error_type": "RUNTIME_ERROR",
+  "filename": "/camera",
+  "lineno": 0,
+  "colno": 0,
+  "stack": "require_react_development</exports.useContext@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react.js?v=102cbe27:706:4\nuseRouter@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/@tanstack/react-router/dist/esm/useRouter.js?v=2d575088:16:24\nuseNavigate@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/@tanstack/react-router/dist/esm/useNavigate.js?v=102cbe27:21:17\nRequireAuth@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/src/components/RequireAuth.tsx:34:19\nreact_stack_bottom_frame@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:12868:12\nrenderWithHooks@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:4213:37\nupdateFunctionComponent@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:5569:16\nbeginWork@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:6140:20\nrunWithFiberInDEV@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:851:123\nperformUnitOfWork@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:8429:92\nworkLoopSync@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:8325:54\nrenderRootSync@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:8309:6\nperformWorkOnRoot@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:7994:27\nperformSyncWorkOnRoot@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:9067:21\nflushSyncWorkAcrossRoots_impl@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:8984:302\nprocessRootScheduleInMicrotask@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:9005:101\nrequire_react_dom_client_development</scheduleImmediateRootScheduleTask/<@https://c140f924-d499-4378-ac83-c2d59e5ba975.lovableproject.com/node_modules/.vite/deps/react-dom_client.js?v=c98ee6fa:9078:150\n",
+  "has_blank_screen": true
+}
+```
