@@ -565,12 +565,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             toast.error("Failed to delete chat");
           }
         }}
-
-          }
-        }}
         loading={loadingHistory}
-        onClose={() => setHistoryOpen(false)}
       />
+
       <FeatureMenu
         open={featuresOpen}
         onOpenChange={setFeaturesOpen}
