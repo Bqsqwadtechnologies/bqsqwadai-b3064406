@@ -24,9 +24,12 @@ import {
   DEFAULT_CAMERA_QUALITY_POLICY,
   QUALITY_CAPTURE,
   readConsent,
+  registerActiveTrack,
+  onTorchChange,
   type CameraQualityPolicy,
   type FrameMetrics,
 } from "@/lib/camera-quality";
+
 import { cancelSpeech } from "@/lib/speech";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
 import { FloatingOrb, type OrbState } from "@/components/assistant/FloatingOrb";
