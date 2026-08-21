@@ -739,6 +739,51 @@ export async function startPresenterVideo(input: {
   }
 }
 
+/**
+ * Scene render (text-to-video): the user's own prompt is sent, verbatim, to the
+ * provider's prompt-to-video agent, which produces real footage instead of a
+ * talking presenter. Only the requested duration and orientation are added.
+ * Falls back to the presenter engine when the agent cannot be started.
+ */
+export async function startSceneVideo(input: {
+  prompt: string;
+  seconds: number;
+  resolution: "720p" | "1080p" | "4k";
+  aspect: HeygenAspect;
+  photo?: { bytes: Uint8Array; contentType: string } | undefined;
+  title?: string;
+  idempotencyKey?: string;
+}): Promise<HeygenRef> {
+  const wanted = Math.max(4, Math.round(input.seconds));
+  const prompt =
+    `Create a ${wanted}-second video (the finished video must run about ${wanted} seconds).\n\n` +
+    input.prompt.trim().slice(0, 8000);
+  try {
+    const session = await heygenFetch<{ session_id: string }>("/v3/video-agents", {
+      method: "POST",
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      body: {
+        prompt,
+        mode: "generate",
+        orientation: input.aspect === "9:16" ? "portrait" : "landscape",
+      },
+    });
+    if (!session?.session_id) throw new Error("The video could not be started. Please retry.");
+    return `agent:${session.session_id}`;
+  } catch (error) {
+    console.error("[heygen] scene render could not start, using the presenter engine", error);
+    return startPresenterVideo({
+      prompt: input.prompt,
+      seconds: input.seconds,
+      resolution: input.resolution,
+      aspect: input.aspect,
+      ...(input.photo ? { photo: input.photo } : {}),
+      ...(input.title ? { title: input.title } : {}),
+      ...(input.idempotencyKey ? { idempotencyKey: `${input.idempotencyKey}-presenter` } : {}),
+    });
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Job records                                                                */
 /* -------------------------------------------------------------------------- */
