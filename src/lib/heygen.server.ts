@@ -479,7 +479,7 @@ export async function getHeygenStatus(ref: HeygenRef): Promise<HeygenStatus> {
     return {
       status: "pending",
       phase: session.status === "thinking" ? "Preparing" : "Generating",
-      ...(hasReal ? { progress: Math.min(99, Math.round(reported)) } : {}),
+      progress: hasReal ? Math.min(99, Math.round(reported)) : session.status === "thinking" ? 5 : 15,
     };
 
   }
