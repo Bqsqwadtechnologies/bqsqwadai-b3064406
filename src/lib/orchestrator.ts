@@ -102,7 +102,12 @@ export function orchestrate(
 
   // 1. Device Commands: Torch, Calls, Maps, etc.
   const intents = parseDeviceSequence(text);
-  if (intents.length > 0) return { ...base, kind: "device", intents };
+  if (intents.length > 0) {
+    // Torch commands in Live Camera don't need a model round trip.
+    // The assistant will speak the result from handleSpokenDeviceCommand.
+    return { ...base, kind: "device", intents };
+  }
+
 
   // 2. Keyword-based intent classification: Only if NO attachments.
   // When attachments are present, we ALWAYS route to "model" to allow

@@ -27,6 +27,9 @@ import {
   type CameraQualityPolicy,
   type FrameMetrics,
 } from "@/lib/camera-quality";
+import { registerActiveTrack, onTorchChange, isTorchOn, executeIntent } from "@/lib/device/engine";
+
+
 import { cancelSpeech } from "@/lib/speech";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
 import { FloatingOrb, type OrbState } from "@/components/assistant/FloatingOrb";
@@ -145,6 +148,9 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [showSettings, setShowSettings] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [screenActive, setScreenActive] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(isTorchOn());
+
 
   useEffect(() => {
     setIsLiveActive(active);
@@ -160,7 +166,13 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
+  useEffect(() => {
+    return onTorchChange((on: boolean) => setTorchOn(on));
+  }, []);
+
+
   const { ensureCredits, openUpgrade, refresh: refreshCredits } = useCredits();
+
 
   useEffect(() => {
     setMicSupported(typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia));
@@ -254,6 +266,9 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     setAiPaused(false);
     aiPausedRef.current = false;
     presenterLevelRef.current = 0;
+    registerActiveTrack(null);
+    setTorchSupported(false);
+
   }, [voice]);
 
   const stopRef = useRef(stopEverything);
@@ -340,7 +355,19 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => undefined);
         }
+
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+          videoTrackRef.current = videoTrack;
+          registerActiveTrack(videoTrack);
+          
+          // Check capability
+          const caps = videoTrack.getCapabilities?.() as any;
+          setTorchSupported(!!caps?.torch);
+        }
+
         setActive(true);
+
         activeRef.current = true;
         await voice.start();
         trackEvent(liveMode === "camera" ? "camera_started" : "voice_started");
@@ -485,7 +512,13 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                    onSendText={(text) => voice.sendText(text)}
                    micOn={micOn}
                    onToggleMic={() => voice.toggleMute()}
+                   torchSupported={torchSupported}
+                   torchOn={torchOn}
+                   onToggleTorch={() => {
+                     void executeIntent({ type: torchOn ? "FLASHLIGHT_OFF" : "FLASHLIGHT_ON" });
+                   }}
                 />
+
             )}
         </div>
 

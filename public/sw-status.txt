@@ -1,54 +1,147 @@
 '''Do not make any visual modifications. The phrases I write are commands to understand what I want, not to be written down. Understand their content well, then execute what is required.'''
-                                        
-                                            
-                                            🚨 STOP — DIAGNOSE ONLY. DO NOT MAKE ANY CHANGES.
 
-The BQ Sqwad AI app is currently unstable and the MAIN AI TEXT CHAT is not working.
+                                            🚨 BQ SQWAD AI — NEW CHAT + LIVE CAMERA ONLY
+🚨 DO NOT TOUCH ANY OTHER FEATURE
 
-I do NOT want you to fix, edit, rebuild, refactor, redesign, deploy, or update anything.
+Fix ONLY these two issues:
 
-DO NOT change any code.
-DO NOT change the UI.
-DO NOT change API keys or secrets.
-DO NOT change dependencies.
-DO NOT change the database.
-DO NOT change authentication.
-DO NOT touch Live Camera, Voice, Companion, Learning, Business AI, AI Life Mathis, AI Lab, HeyGen, video, payments, PWA, or any other feature.
+1. NEW CHAT BUTTON
+2. AI LIVE CAMERA CONTROLS
 
-ONLY investigate.
+DO NOT modify or refactor:
+- Main AI Chat backend
+- Message sending/receiving
+- AI streaming/transport
+- OpenAI/API configuration
+- Voice Assistant
+- Voice-to-Text
+- Video Generation
+- Image Generation
+- Companion
+- Learning AI
+- Business AI
+- AI Life Mathis
+- AI Lab
+- Admin
+- Payments
+- Authentication
+- PWA
+- Database structure
+- Any unrelated UI
 
-Trace ONE test message:
+━━━━━━━━━━━━━━━━━━
+1. NEW CHAT BUTTON
+━━━━━━━━━━━━━━━━━━
 
-"Hello"
+The "New Chat" button currently does not work.
 
-Follow it:
+Make it correctly start a NEW conversation using the application's existing conversation system.
 
-Chat input → Send → Backend → New OpenAI Service Account Secret → OpenAI → Response → Chat UI → Database
+When tapped:
 
-Find the FIRST point where it fails.
+- create/reset to a genuinely new conversation;
+- clear only the current conversation from the active chat view;
+- generate/use the correct new conversation ID;
+- allow the user to immediately type and send a message;
+- do NOT delete previous conversations;
+- do NOT delete conversation history from the database;
+- do NOT affect other users' conversations.
 
-Check the previous React error too:
+Verify that the new conversation actually works by sending a test message.
 
-TypeError: can't access property "use", resolveDispatcher() is null
+━━━━━━━━━━━━━━━━━━
+2. AI LIVE CAMERA
+━━━━━━━━━━━━━━━━━━
 
-Do not fix that error. Only determine whether it is still happening and what causes it.
+Fix ONLY the Live Camera controls.
 
-DO NOT expose or print any API secret.
+A. CAMERA FLIP
 
-When finished, STOP and return ONLY:
+Add a working camera-switch control that changes between available cameras, for example:
 
-1. FIRST FAILURE:
-2. EXACT ERROR:
-3. FILE/FUNCTION:
-4. OPENAI CONNECTION STATUS:
-5. MESSAGE SAVE STATUS:
-6. REACT ERROR STATUS:
-7. SMALLEST REQUIRED FIX:
+Front camera ↔ Rear camera
 
-DO NOT APPLY THE FIX.
+Use the browser/device MediaDevices API correctly.
 
-DO NOT SAY "FIXED."
+Stop the existing camera stream before switching when necessary and release the old camera tracks properly.
 
-DO NOT MAKE ANY CHANGES.
+If the device has only one available camera, handle that gracefully.
 
-STOP AFTER THE DIAGNOSTIC REPORT.
+B. TORCH / FLASH
+
+Add a torch button when the device/browser camera supports torch control.
+
+Use the actual camera track capabilities and:
+
+applyConstraints({
+  advanced: [{ torch: true }]
+})
+
+or the appropriate supported implementation.
+
+Do NOT show a fake torch control on devices that do not support torch.
+
+If torch is unavailable, disable/hide the control gracefully.
+
+C. AUTOMATIC TORCH
+
+The AI Live Camera should be able to turn the torch ON automatically ONLY when the user explicitly asks the AI to turn on the camera light/torch.
+
+Examples:
+
+"Turn on the torch."
+"Turn on the camera light."
+"I need more light."
+
+Before activating it:
+
+- verify that the current camera supports torch;
+- request/apply the torch constraint;
+- handle permission or hardware failure safely.
+
+Never activate the torch unexpectedly.
+
+Never secretly activate the camera or torch.
+
+The user must have already granted camera permission and be actively using Live Camera.
+
+D. TORCH OFF
+
+Also support requests such as:
+
+"Turn off the torch."
+"Turn off the camera light."
+
+Return the torch to OFF.
+
+━━━━━━━━━━━━━━━━━━
+3. TEST BEFORE FINISHING
+━━━━━━━━━━━━━━━━━━
+
+Test:
+
+✓ New Chat creates a genuinely new conversation.
+✓ Previous conversations remain saved.
+✓ New Chat can immediately send a message.
+✓ Live Camera opens normally.
+✓ Flip Camera switches front/rear when available.
+✓ Torch button appears only when supported.
+✓ Torch turns ON when manually selected.
+✓ Torch turns OFF when selected.
+✓ Explicit voice/text request to turn torch ON works when supported.
+✓ Explicit request to turn torch OFF works.
+✓ No unrelated feature is affected.
+
+If a browser/device does not support torch, report that honestly instead of pretending it works.
+
+━━━━━━━━━━━━━━━━━━
+🚨 FINAL RULE
+━━━━━━━━━━━━━━━━━━
+
+This is a TWO-FEATURE task only:
+
+NEW CHAT + LIVE CAMERA CONTROLS.
+
+Do not touch the Main Chat pipeline or any other existing feature.
+
+Make the smallest possible changes and STOP.

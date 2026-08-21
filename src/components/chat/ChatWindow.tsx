@@ -283,9 +283,20 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })} className="h-10 w-10 text-silver hover:text-white">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => {
+              const newId = crypto.randomUUID();
+              void navigate({ to: `/chat/${newId}` });
+            }} 
+            className="h-10 w-10 text-silver hover:text-white"
+            title="New Chat"
+          >
             <MessageSquarePlus className="size-5" />
           </Button>
+
+
           <AppMenu conversation={{
             messages,
             title: "General Chat",
@@ -529,8 +540,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         onOpenChange={setHistoryOpen}
         chats={chats}
         activeId={chatId}
-        onSelect={(id) => navigate({ to: `/chat`, search: { id } })}
-        onNew={() => navigate({ to: "/chat" })}
+        onSelect={(id) => {
+          void navigate({ to: `/chat/${id}` });
+          setHistoryOpen(false);
+        }}
+        onNew={() => {
+          const newId = crypto.randomUUID();
+          void navigate({ to: `/chat/${newId}` });
+          setHistoryOpen(false);
+        }}
         onDelete={async (id) => {
           if (!user) return;
           try {
@@ -538,15 +556,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             const { deleteMyChat } = await import("@/lib/chat.functions");
             await deleteMyChat({ data: { idToken: token, chatId: id } });
             setChats(prev => prev.filter(c => c.id !== id));
-            if (chatId === id) navigate({ to: "/chat" });
             toast.success("Chat deleted");
+            if (chatId === id) {
+              const nextId = crypto.randomUUID();
+              void navigate({ to: `/chat/${nextId}` });
+            }
           } catch (err) {
             toast.error("Failed to delete chat");
           }
         }}
         loading={loadingHistory}
-        onClose={() => setHistoryOpen(false)}
       />
+
       <FeatureMenu
         open={featuresOpen}
         onOpenChange={setFeaturesOpen}
