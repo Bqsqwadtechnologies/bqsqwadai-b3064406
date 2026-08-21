@@ -460,16 +460,28 @@ export async function getHeygenStatus(ref: HeygenRef): Promise<HeygenStatus> {
     if (session.status === "failed") {
       return { status: "failed", message: session.error?.message || "The video agent could not finish this render. Ensure your prompt is clear and you have enough credits." };
     }
+    const reported = Number(session.progress);
+    const hasReal = Number.isFinite(reported) && reported > 0;
     if (session.video_id) {
       const video = await videoStatus(session.video_id);
-      if (video.status !== "failed") return video;
+      // Finished or failed renders are authoritative. While the render is still
+      // running, prefer the agent's own real progress figure when it reports one.
+      if (video.status !== "pending") return video;
+      if (hasReal) {
+        return {
+          status: "pending",
+          phase: session.status === "thinking" ? "Preparing" : "Generating",
+          progress: Math.min(99, Math.round(reported)),
+        };
+      }
       return video;
     }
     return {
       status: "pending",
-      phase: session.status === "thinking" ? "Planning the video" : "Generating",
-      progress: Math.min(75, Math.max(10, Math.round(Number(session.progress ?? 0)))),
+      phase: session.status === "thinking" ? "Preparing" : "Generating",
+      ...(hasReal ? { progress: Math.min(99, Math.round(reported)) } : {}),
     };
+
   }
   return videoStatus(ref.slice(6));
 }
