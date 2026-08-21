@@ -283,9 +283,19 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/chat" })} className="h-10 w-10 text-silver hover:text-white">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => {
+              const newId = crypto.randomUUID();
+              void navigate({ to: `/chat/${newId}` });
+            }} 
+            className="h-10 w-10 text-silver hover:text-white"
+            title="New Chat"
+          >
             <MessageSquarePlus className="size-5" />
           </Button>
+
           <AppMenu conversation={{
             messages,
             title: "General Chat",
