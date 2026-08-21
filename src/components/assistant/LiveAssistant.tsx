@@ -24,11 +24,11 @@ import {
   DEFAULT_CAMERA_QUALITY_POLICY,
   QUALITY_CAPTURE,
   readConsent,
-  registerActiveTrack,
-  onTorchChange,
   type CameraQualityPolicy,
   type FrameMetrics,
 } from "@/lib/camera-quality";
+import { registerActiveTrack, onTorchChange, isTorchOn, executeIntent } from "@/lib/device/engine";
+
 
 import { cancelSpeech } from "@/lib/speech";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
