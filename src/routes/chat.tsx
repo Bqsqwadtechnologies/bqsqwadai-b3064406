@@ -3,9 +3,8 @@ import { Layout } from "@/components/Layout";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 
 export const Route = createFileRoute("/chat")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    c: typeof search.c === "string" && search.c.length > 0 ? search.c : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { c?: string } =>
+    typeof search.c === "string" && search.c.length > 0 ? { c: search.c } : {},
   head: () => ({
     meta: [
       { name: "robots", content: "noindex, nofollow" },
