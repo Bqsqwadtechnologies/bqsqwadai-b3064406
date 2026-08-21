@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Camera, RefreshCw, X, User, UserCheck, Settings, Mic, MicOff, SendHorizontal } from "lucide-react";
+import { Camera, RefreshCw, X, User, UserCheck, Settings, Mic, MicOff, SendHorizontal, Zap, ZapOff } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
@@ -20,7 +21,11 @@ interface LiveCameraViewProps {
   onSendText: (text: string) => void;
   micOn: boolean;
   onToggleMic: () => void;
+  torchSupported?: boolean;
+  torchOn?: boolean;
+  onToggleTorch?: () => void;
 }
+
 
 export function LiveCameraView({
   videoRef,
@@ -38,7 +43,11 @@ export function LiveCameraView({
   onSendText,
   micOn,
   onToggleMic,
+  torchSupported,
+  torchOn,
+  onToggleTorch,
 }: LiveCameraViewProps) {
+
   const [draft, setDraft] = useState("");
 
   const submit = () => {
@@ -132,21 +141,38 @@ export function LiveCameraView({
             size="icon"
             aria-label="Flip camera"
             onClick={onFlip}
-            className="size-11 rounded-full border border-white/10 bg-black/40 text-white backdrop-blur-md hover:bg-black/60"
+            className="size-11 rounded-full border border-white/10 bg-black/40 text-white backdrop-blur-md hover:bg-black/60 active:scale-90 transition-all"
           >
             <RefreshCw className="size-5" />
           </Button>
+          
+          {torchSupported && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={torchOn ? "Turn off torch" : "Turn on torch"}
+              onClick={onToggleTorch}
+              className={cn(
+                "size-11 rounded-full border border-white/10 backdrop-blur-md active:scale-90 transition-all",
+                torchOn ? "bg-amber-400 text-black border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.5)]" : "bg-black/40 text-white hover:bg-black/60"
+              )}
+            >
+              {torchOn ? <Zap className="size-5" /> : <ZapOff className="size-5" />}
+            </Button>
+          )}
+
           <Button
             variant="ghost"
             size="icon"
             aria-label={micOn ? "Mute microphone" : "Unmute microphone"}
             onClick={onToggleMic}
-            className="size-11 rounded-full border border-white/10 bg-black/40 text-white backdrop-blur-md hover:bg-black/60"
+            className="size-11 rounded-full border border-white/10 bg-black/40 text-white backdrop-blur-md hover:bg-black/60 active:scale-90 transition-all"
           >
             {micOn ? <Mic className="size-5" /> : <MicOff className="size-5 text-red-400" />}
           </Button>
         </div>
       )}
+
 
       {/* Bottom: character selector + text input */}
       <div className="absolute inset-x-0 bottom-0 z-30 space-y-3 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] sm:p-4 sm:pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
