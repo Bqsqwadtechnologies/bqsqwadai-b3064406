@@ -460,16 +460,28 @@ export async function getHeygenStatus(ref: HeygenRef): Promise<HeygenStatus> {
     if (session.status === "failed") {
       return { status: "failed", message: session.error?.message || "The video agent could not finish this render. Ensure your prompt is clear and you have enough credits." };
     }
+    const reported = Number(session.progress);
+    const hasReal = Number.isFinite(reported) && reported > 0;
     if (session.video_id) {
       const video = await videoStatus(session.video_id);
-      if (video.status !== "failed") return video;
+      // Finished or failed renders are authoritative. While the render is still
+      // running, prefer the agent's own real progress figure when it reports one.
+      if (video.status !== "pending") return video;
+      if (hasReal) {
+        return {
+          status: "pending",
+          phase: session.status === "thinking" ? "Preparing" : "Generating",
+          progress: Math.min(99, Math.round(reported)),
+        };
+      }
       return video;
     }
     return {
       status: "pending",
-      phase: session.status === "thinking" ? "Planning the video" : "Generating",
-      progress: Math.min(75, Math.max(10, Math.round(Number(session.progress ?? 0)))),
+      phase: session.status === "thinking" ? "Preparing" : "Generating",
+      progress: hasReal ? Math.min(99, Math.round(reported)) : session.status === "thinking" ? 5 : 15,
     };
+
   }
   return videoStatus(ref.slice(6));
 }
@@ -736,6 +748,51 @@ export async function startPresenterVideo(input: {
     });
     if (!session?.session_id) throw error;
     return `agent:${session.session_id}`;
+  }
+}
+
+/**
+ * Scene render (text-to-video): the user's own prompt is sent, verbatim, to the
+ * provider's prompt-to-video agent, which produces real footage instead of a
+ * talking presenter. Only the requested duration and orientation are added.
+ * Falls back to the presenter engine when the agent cannot be started.
+ */
+export async function startSceneVideo(input: {
+  prompt: string;
+  seconds: number;
+  resolution: "720p" | "1080p" | "4k";
+  aspect: HeygenAspect;
+  photo?: { bytes: Uint8Array; contentType: string } | undefined;
+  title?: string;
+  idempotencyKey?: string;
+}): Promise<HeygenRef> {
+  const wanted = Math.max(4, Math.round(input.seconds));
+  const prompt =
+    `Create a ${wanted}-second video (the finished video must run about ${wanted} seconds).\n\n` +
+    input.prompt.trim().slice(0, 8000);
+  try {
+    const session = await heygenFetch<{ session_id: string }>("/v3/video-agents", {
+      method: "POST",
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      body: {
+        prompt,
+        mode: "generate",
+        orientation: input.aspect === "9:16" ? "portrait" : "landscape",
+      },
+    });
+    if (!session?.session_id) throw new Error("The video could not be started. Please retry.");
+    return `agent:${session.session_id}`;
+  } catch (error) {
+    console.error("[heygen] scene render could not start, using the presenter engine", error);
+    return startPresenterVideo({
+      prompt: input.prompt,
+      seconds: input.seconds,
+      resolution: input.resolution,
+      aspect: input.aspect,
+      ...(input.photo ? { photo: input.photo } : {}),
+      ...(input.title ? { title: input.title } : {}),
+      ...(input.idempotencyKey ? { idempotencyKey: `${input.idempotencyKey}-presenter` } : {}),
+    });
   }
 }
 

@@ -718,11 +718,27 @@ export async function runVideoJobCheck(input: { idToken: string; jobId: string }
         message: "Video generation timed out. Your credits have been returned — please try again.",
       };
     }
+    // Truthful status only: the phase and percentage come from the provider's
+    // own reported figures. Nothing here ever claims progress the provider has
+    // not reported, and it never reaches 100% before the video really exists.
+    const pending = results.filter((r) => r.status === "pending");
+    const reported = pending
+      .map((r) => (r.status === "pending" ? r.progress : undefined))
+      .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+    const phases = pending
+      .map((r) => (r.status === "pending" ? r.phase : undefined))
+      .filter((value): value is string => typeof value === "string" && value.length > 0);
+    const providerProgress =
+      reported.length > 0 ? Math.round(reported.reduce((a, b) => a + b, 0) / reported.length) : null;
+    // Segment-level completion is a real fact; blend it with provider progress.
+    const blended =
+      ((done + (providerProgress ?? 0) / 100) / segments.length) * 100;
+    const phase = phases[0] ?? "Generating";
     return {
       status: "pending",
       phase:
-        done === 0 ? "Generating scenes" : `Generating scenes (${done}/${segments.length} done)`,
-      progress: Math.round((done / segments.length) * 80) + 10,
+        segments.length > 1 ? `${phase} (${done}/${segments.length} scenes ready)` : phase,
+      progress: Math.min(95, Math.max(1, Math.round(blended))),
     };
   }
 

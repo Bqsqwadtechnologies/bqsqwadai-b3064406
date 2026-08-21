@@ -169,13 +169,13 @@ export function VideoStudioPanel({ onGenerated }: { onGenerated: (record: Genera
           );
           return;
         }
-        const nearlyDone = typeof res.progress === "number" && res.progress >= 90;
-        const phase = nearlyDone
-          ? "Combining scenes, adding audio and finalising"
-          : (res.phase ?? "Generating");
-        setStatus(
-          `${phase}${typeof res.progress === "number" ? ` — ${res.progress}%` : ""} · ${attempt * 5}s elapsed`,
-        );
+        // Truthful stages only — never claim the video is ready before it is.
+        const stage = res.phase && res.phase.length > 0 ? res.phase : "Generating";
+        const percent =
+          typeof res.progress === "number" && Number.isFinite(res.progress)
+            ? ` — ${Math.min(95, Math.max(1, Math.round(res.progress)))}%`
+            : "";
+        setStatus(`${stage}${percent} · ${attempt * 5}s elapsed`);
         pollTimer.current = setTimeout(() => void pollVideo(jobId, attempt + 1), 5000);
       } catch (error) {
         fail(error);
