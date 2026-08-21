@@ -886,8 +886,49 @@ export async function startPresenterSegments(input: {
 }
 
 /**
+ * Scene rendering: the prompt is produced as real footage by the provider's
+ * prompt-to-video engine instead of being spoken by a presenter avatar.
+ */
+export async function startSceneSegments(input: {
+  prompt: string;
+  seconds: number;
+  resolution: "720p" | "1080p" | "4k";
+  aspect?: "16:9" | "9:16" | "1:1";
+  reference?: StudioAttachment | undefined;
+  requestId?: string | null;
+}): Promise<VideoSegment[]> {
+  const { startSceneVideo } = await import("@/lib/heygen.server");
+  const photo =
+    input.reference && input.reference.mimeType.startsWith("image/")
+      ? {
+          bytes: decodeDataUrl(input.reference.dataUrl),
+          contentType: input.reference.mimeType,
+        }
+      : undefined;
+  const ref = await startSceneVideo({
+    prompt: input.prompt,
+    seconds: input.seconds,
+    resolution: input.resolution,
+    aspect: input.aspect ?? "16:9",
+    ...(photo ? { photo } : {}),
+    ...(input.requestId ? { idempotencyKey: input.requestId } : {}),
+  });
+  return [
+    {
+      operation: `heygen:${ref}`,
+      model: ref.startsWith("agent:") ? "bq-scene" : "bq-presenter",
+      seconds: input.seconds,
+      provider: "heygen",
+    },
+  ];
+}
+
+/**
  * Start a video job for an approved BQ video model.
  * HeyGen handles every live render now. Legacy engines are retired.
+ *
+ * A presenter request renders a speaking avatar; every other request renders
+ * the prompt as a real scene.
  */
 export async function startVideoJobForModel(input: {
   model: import("@/lib/video-models").VideoModelConfig;
@@ -900,8 +941,8 @@ export async function startVideoJobForModel(input: {
   presenter?: boolean | null;
   requestId?: string | null;
 }): Promise<VideoSegment[]> {
-  // Always use the presenter/avatar engine (HeyGen)
-  return startPresenterSegments({
+  const start = input.presenter === true ? startPresenterSegments : startSceneSegments;
+  return start({
     prompt: input.prompt,
     seconds: input.seconds,
     resolution: input.model.resolution === "1080p" ? "1080p" : "720p",
