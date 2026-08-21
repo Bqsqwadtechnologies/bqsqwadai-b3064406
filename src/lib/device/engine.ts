@@ -31,7 +31,29 @@ type TorchTrack = MediaStreamTrack & {
 };
 
 let torchStream: MediaStream | null = null;
+let activeTrack: TorchTrack | null = null;
 let torchOn = false;
+let torchListeners: Array<(on: boolean) => void> = [];
+
+export function registerActiveTrack(track: MediaStreamTrack | null) {
+  activeTrack = track as TorchTrack | null;
+  if (track) {
+    // Check initial state
+    const settings = track.getSettings?.() as unknown as { torch?: boolean } | undefined;
+    if (settings?.torch !== undefined && settings.torch !== torchOn) {
+      torchOn = settings.torch;
+      torchListeners.forEach(l => l(torchOn));
+    }
+  }
+}
+
+export function onTorchChange(listener: (on: boolean) => void) {
+  torchListeners.push(listener);
+  return () => {
+    torchListeners = torchListeners.filter(l => l !== listener);
+  };
+}
+
 
 export function isTorchOn(): boolean {
   return torchOn;
