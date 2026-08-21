@@ -324,8 +324,18 @@ html:not(.dark) :not([data-force-dark] *):not([data-force-dark]) {
     background-color: oklch(0.21 0.02 265 / 4%);
   }
 
+  &[class*="bg-black"] {
+    background-color: var(--color-background);
+  }
+
   &[class*="bg-black/"] {
-    background-color: oklch(1 0 0 / 85%);
+    background-color: oklch(1 0 0 / 88%);
+  }
+
+  &[class*="from-black"],
+  &[class*="via-black"],
+  &[class*="to-black"] {
+    background-image: none;
   }
 
   &[class*="bg-white/"][class*="backdrop-blur"] {
