@@ -60,10 +60,11 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
   // Web fallback using the MediaStreamTrack constraints
   try {
     if (!on) {
-      if (!torchStream) {
+      if (!torchOn) {
         return { status: "EXECUTED", message: "The torch is already off." };
       }
-      const track = torchStream.getVideoTracks()[0] as TorchTrack | undefined;
+      
+      const track = activeTrack || (torchStream?.getVideoTracks()[0] as TorchTrack | undefined);
       if (track) {
         try {
           await track.applyConstraints({
@@ -71,26 +72,40 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
           });
         } catch { /* LED off on track stop */ }
       }
-      torchStream.getTracks().forEach((t) => t.stop());
-      torchStream = null;
+      
+      if (torchStream) {
+        torchStream.getTracks().forEach((t) => t.stop());
+        torchStream = null;
+      }
+      
       torchOn = false;
+      torchListeners.forEach(l => l(false));
       return { status: "EXECUTED", message: "Torch is now off." };
     }
 
-    if (!torchStream) {
-      torchStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
+    if (torchOn) {
+      return { status: "EXECUTED", message: "The torch is already on." };
     }
 
-    const track = torchStream.getVideoTracks()[0] as TorchTrack | undefined;
+    let track = activeTrack;
+    if (!track) {
+      if (!torchStream) {
+        torchStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        });
+      }
+      track = torchStream.getVideoTracks()[0] as TorchTrack | undefined;
+    }
+
     if (!track) throw new Error("No camera track available.");
     
     // Check for torch capability
     const caps = track.getCapabilities?.() as unknown as { torch?: boolean } | undefined;
     if (!caps || caps.torch !== true) {
-      torchStream.getTracks().forEach((t) => t.stop());
-      torchStream = null;
+      if (torchStream) {
+        torchStream.getTracks().forEach((t) => t.stop());
+        torchStream = null;
+      }
       return {
         status: "NOT_SUPPORTED",
         message: "This device's camera does not expose torch control to the browser. Please use your phone's quick settings.",
@@ -100,13 +115,18 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
     await track.applyConstraints({
       advanced: [{ torch: true } as unknown as MediaTrackConstraintSet],
     });
+    
     torchOn = true;
+    torchListeners.forEach(l => l(true));
     recordPermission("camera", "granted");
     return { status: "EXECUTED", message: "Torch is now on." };
   } catch (error) {
-    torchStream?.getTracks().forEach((t) => t.stop());
-    torchStream = null;
+    if (torchStream) {
+      torchStream.getTracks().forEach((t) => t.stop());
+      torchStream = null;
+    }
     torchOn = false;
+    torchListeners.forEach(l => l(false));
     const name = (error as { name?: string } | null)?.name;
     if (name === "NotAllowedError" || name === "SecurityError") {
       recordPermission("camera", "denied");
@@ -121,6 +141,7 @@ async function setTorch(on: boolean): Promise<DeviceActionResult> {
     };
   }
 }
+
 
 /* --------------------------------------------------------------- location */
 
