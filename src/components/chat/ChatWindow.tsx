@@ -245,7 +245,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     if (text && currentAttachments.length === 0) {
       const recentText = messages
         .slice(-4)
-        .map(m => (m as any).content || m.parts?.find((p: any) => p.type === "text")?.text || "")
+        .map(m => (m as any).content || (m.parts as any[] | undefined)?.find((p: any) => p.type === "text")?.text || "")
         .join(" ");
       const detection = detectCallContact(text, { recentText });
       if (detection.kind !== "none") {
