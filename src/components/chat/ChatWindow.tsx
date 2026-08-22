@@ -218,10 +218,52 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const isBusy = status === "submitted" || status === "streaming";
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
 
+  const [callChoices, setCallChoices] = useState<Array<{ name: string; number: string }>>([]);
+
+  const appendLocal = useCallback((role: "user" | "assistant", text: string) => {
+    setMessages(prev => [
+      ...prev,
+      {
+        id: `${role}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        role,
+        content: text,
+        parts: [{ type: "text", text }],
+        createdAt: new Date(),
+      } as any,
+    ]);
+  }, [setMessages]);
+
   const submit = useCallback(async (val: string) => {
     const text = val.trim();
     const currentAttachments = readyParts();
     if (!text && currentAttachments.length === 0) return;
+
+    // --- Capability layer (Stage 1: call_contact) -------------------------
+    // Runs before the model so BQ Sqwad AI never claims an action the app did
+    // not actually perform. Anything unrecognised falls straight through to
+    // the existing AI chat pipeline, untouched.
+    if (text && currentAttachments.length === 0) {
+      const recentText = messages
+        .slice(-4)
+        .map(m => (m as any).content || m.parts?.find((p: any) => p.type === "text")?.text || "")
+        .join(" ");
+      const detection = detectCallContact(text, { recentText });
+      if (detection.kind !== "none") {
+        setInput("");
+        setIsTyping(false);
+        setCallChoices([]);
+        appendLocal("user", text);
+        if (detection.kind === "clarify") {
+          appendLocal("assistant", detection.question);
+          return;
+        }
+        const outcome = await runCallContact(detection.request);
+        appendLocal("assistant", outcome.message);
+        if (outcome.choices?.length) setCallChoices(outcome.choices);
+        return;
+      }
+    }
+
     
     // Optimistically update messages
     const messageId = `msg_${Date.now()}`;
