@@ -31,6 +31,7 @@ import {
   listMyGenerations,
 } from "@/lib/studio.functions";
 import { ImageEditPanel } from "@/components/studio/ImageEditPanel";
+import { ImageStudioPanel } from "@/components/studio/ImageStudioPanel";
 import { VideoStudioPanel } from "@/components/studio/VideoStudioPanel";
 import { MusicStudioPanel } from "@/components/studio/MusicStudioPanel";
 
@@ -48,7 +49,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "video" | "image-edit" | "animation";
+type ToolId = "image" | "video" | "image-edit" | "animation";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
@@ -75,6 +76,7 @@ const ACCEPT: Record<string, { accept: string; hint: string }> = {
 };
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: any; blurb: string }> = [
+  { id: "image", label: "Image", icon: ImageIcon, blurb: "Generate images from a prompt" },
   { id: "video", label: "Video", icon: Film, blurb: "Professional AI videos in HD or 4K" },
   { id: "image-edit", label: "Visual FX", icon: Wand2, blurb: "Visual editing and production FX" },
   { id: "animation", label: "Animation", icon: Film, blurb: "Landly animation studio" },
@@ -149,7 +151,7 @@ function ResultPreview({ item }: { item: Generation }) {
 
 export function StudioWorkbench() {
   const { refresh: refreshCredits, total: creditTotal, openUpgrade } = useCredits();
-  const [tool, setTool] = useState<ToolId>("video");
+  const [tool, setTool] = useState<ToolId>("image");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<Generation | null>(null);
@@ -228,6 +230,7 @@ export function StudioWorkbench() {
           <h2 className="text-lg font-semibold">{activeTool.label}</h2>
         </div>
 
+        {tool === "image" && <ImageStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "video" && <VideoStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
         {tool === "animation" && (
