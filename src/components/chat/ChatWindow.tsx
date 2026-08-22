@@ -21,6 +21,11 @@ import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
 import { FeatureMenu } from "@/components/chat/FeatureMenu";
+import {
+  detectCallContact,
+  runCallContact,
+  callPickedContact,
+} from "@/lib/capabilities/call-contact";
 
 async function idToken(): Promise<string> {
   const auth = getFirebaseAuth();
