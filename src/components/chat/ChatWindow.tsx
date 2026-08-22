@@ -439,6 +439,38 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </div>
             </div>
           )}
+          {callChoices.length > 0 && (
+            <div className="mx-auto my-2 w-full max-w-md rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p className="mb-3 text-sm font-bold text-white">Which contact should I call?</p>
+              <div className="flex flex-col gap-2">
+                {callChoices.map((choice) => (
+                  <Button
+                    key={`${choice.name}-${choice.number}`}
+                    variant="outline"
+                    className="w-full justify-between border-white/20 text-white hover:bg-white/10"
+                    onClick={async () => {
+                      setCallChoices([]);
+                      const outcome = await callPickedContact(choice);
+                      appendLocal("assistant", outcome.message);
+                    }}
+                  >
+                    <span className="font-bold">{choice.name}</span>
+                    <span className="text-xs text-silver">{choice.number}</span>
+                  </Button>
+                ))}
+                <Button
+                  variant="ghost"
+                  className="w-full text-silver hover:text-white"
+                  onClick={() => {
+                    setCallChoices([]);
+                    appendLocal("assistant", "No call was placed.");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
           {/* Spacer for the fixed composer plus safe-area so the last message stays visible */}
           <div className="h-[calc(96px+env(safe-area-inset-bottom,0px))] w-full shrink-0" />
         </ConversationContent>
