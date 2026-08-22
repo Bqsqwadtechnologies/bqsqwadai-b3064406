@@ -48,7 +48,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "video" | "image-edit" | "animation";
+type ToolId = "image" | "video" | "image-edit" | "animation";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
