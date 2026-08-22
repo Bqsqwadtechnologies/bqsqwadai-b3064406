@@ -202,74 +202,20 @@ function RootComponent() {
     return unsubscribe;
   }, [router]);
 
-  // Production Service Worker registration
+  // Production Service Worker registration (guarded; skipped in dev/preview)
   useEffect(() => {
-    // PWABuilder needs to see it active on the production domain.
-    const isSWSupported = "serviceWorker" in navigator;
-    const isNotApi = !window.location.pathname.startsWith("/api");
+    const start = () => {
+      void import("@/lib/register-sw").then(({ registerAppServiceWorker }) =>
+        registerAppServiceWorker(),
+      );
+    };
 
-    if (isSWSupported && isNotApi) {
-      const register = async () => {
-        try {
-          // Unregister any legacy workers that might conflict with the root scope
-          const existing = await navigator.serviceWorker.getRegistrations();
-          for (const reg of existing) {
-            await reg.unregister();
-          }
-
-          // Register the Service Worker directly from /sw.js
-          // The production server should be configured to serve this as application/javascript
-          const registration = await navigator.serviceWorker.register("/sw.js", {
-            scope: "/",
-            updateViaCache: "none",
-          });
-
-          // Force activation of new workers
-          if (registration.waiting) {
-            registration.waiting.postMessage({ type: "SKIP_WAITING" });
-          }
-
-          registration.addEventListener("updatefound", () => {
-            const newWorker = registration.installing;
-            if (newWorker) {
-              newWorker.addEventListener("statechange", () => {
-                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-                  newWorker.postMessage({ type: "SKIP_WAITING" });
-                }
-              });
-            }
-          });
-          
-          console.log("Service Worker registered successfully with scope:", registration.scope);
-          
-          // Runtime check for Service Worker response headers (Content-Type and Cache-Control)
-          try {
-            const swResponse = await fetch("/sw.js", { method: "HEAD", cache: "no-store" });
-            const contentType = swResponse.headers.get("content-type");
-            const cacheControl = swResponse.headers.get("cache-control");
-
-            if (!contentType?.includes("application/javascript") && !contentType?.includes("text/javascript")) {
-              console.warn(`[PWA] Service Worker has incorrect Content-Type: ${contentType}`);
-            }
-
-            if (cacheControl && !cacheControl.includes("no-cache") && !cacheControl.includes("max-age=0")) {
-              console.warn(`[PWA] Service Worker might be cached by browser: ${cacheControl}`);
-            }
-          } catch (e) {
-            // Ignore fetch errors during registration check
-          }
-        } catch (err) {
-          console.error("Service Worker registration failed:", err);
-        }
-      };
-
-      if (document.readyState === "complete") {
-        void register();
-      } else {
-        window.addEventListener("load", register);
-        return () => window.removeEventListener("load", register);
-      }
+    if (document.readyState === "complete") {
+      start();
+      return;
     }
+    window.addEventListener("load", start);
+    return () => window.removeEventListener("load", start);
   }, []);
 
   // Install the native Android bridge when running inside the Capacitor shell.
