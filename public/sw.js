@@ -1,84 +1,102 @@
-// BQ Sqwad AI Production Service Worker
-// Version: 1.0.5 (Production Stabilization)
+// BQ Sqwad AI Service Worker
+// Version: 2.0.0 — install must never fail, so activation always happens.
 
-importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
-
-const CACHE_VERSION = "1.0.6";
+const CACHE_VERSION = "2.0.0";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
+// Only files that are guaranteed to exist. Each is cached individually so a
+// single missing file can never reject install (the old addAll() did).
 const PRECACHE_ASSETS = [
-  "/",
-  "/chat",
-  "/offline.html",
+  OFFLINE_URL,
   "/manifest.webmanifest",
   "/favicon.png",
   "/icon-192.png",
-  "/icon-512.png"
+  "/icon-512.png",
 ];
 
+async function precache() {
+  const [staticCache, offlineCache] = await Promise.all([
+    caches.open(CACHE_STATIC),
+    caches.open(CACHE_OFFLINE),
+  ]);
+  await Promise.allSettled([
+    ...PRECACHE_ASSETS.map((url) => staticCache.add(new Request(url, { cache: "reload" }))),
+    offlineCache.add(new Request(OFFLINE_URL, { cache: "reload" })),
+  ]);
+}
+
 self.addEventListener("install", (event) => {
+  event.waitUntil(precache().catch(() => undefined).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    Promise.all([
-      caches.open(CACHE_STATIC).then((cache) => cache.addAll(PRECACHE_ASSETS)),
-      caches.open(CACHE_OFFLINE).then((cache) => cache.add(OFFLINE_URL))
-    ]).then(() => self.skipWaiting())
+    (async () => {
+      const names = await caches.keys();
+      await Promise.allSettled(
+        names
+          .filter(
+            (name) =>
+              name.startsWith("bq-sqwad-ai-") && name !== CACHE_STATIC && name !== CACHE_OFFLINE,
+          )
+          .map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    Promise.all([
-      self.clients.claim(),
-      caches.keys().then((cacheNames) => {
-        return Promise.all(
-          cacheNames.map((cacheName) => {
-            if (cacheName !== CACHE_STATIC && cacheName !== CACHE_OFFLINE) {
-              return caches.delete(cacheName);
-            }
-          })
-        );
-      })
-    ])
-  );
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  
-  // NEVER CACHE CHAT OR AUTH ENDPOINTS
-  if (url.pathname.includes('/api/chat') || 
-      url.pathname.includes('/api/auth') || 
-      url.hostname.includes('firebase') || 
-      url.hostname.includes('googleapis')) {
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
     return;
   }
 
-  if (event.request.mode === 'navigate') {
+  // Never touch AI, auth, API, or third-party traffic.
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/_serverFn")) return;
+
+  // HTML navigations: network first, offline page as the last resort.
+  if (request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/'))
+      fetch(request).catch(async () => {
+        const offline = await caches.match(OFFLINE_URL);
+        return (
+          offline ||
+          new Response("Offline", { status: 503, headers: { "content-type": "text/plain" } })
+        );
+      }),
     );
     return;
   }
 
-  // Static Assets: Stale-While-Revalidate
-  if (
-    event.request.destination === 'style' ||
-    event.request.destination === 'script' ||
-    event.request.destination === 'image' ||
-    event.request.destination === 'font'
-  ) {
+  // Same-origin static assets: stale-while-revalidate.
+  const dest = request.destination;
+  if (dest === "style" || dest === "script" || dest === "image" || dest === "font") {
     event.respondWith(
-      caches.open(CACHE_STATIC).then((cache) => {
-        return cache.match(event.request).then((response) => {
-          const fetchPromise = fetch(event.request).then((networkResponse) => {
-            if (networkResponse.ok) cache.put(event.request, networkResponse.clone());
-            return networkResponse;
-          });
-          return response || fetchPromise;
-        });
-      })
+      (async () => {
+        const cache = await caches.open(CACHE_STATIC);
+        const cached = await cache.match(request);
+        const network = fetch(request)
+          .then((response) => {
+            if (response && response.ok) cache.put(request, response.clone());
+            return response;
+          })
+          .catch(() => cached);
+        return cached || network;
+      })(),
     );
   }
 });
