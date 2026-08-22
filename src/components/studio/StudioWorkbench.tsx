@@ -31,6 +31,7 @@ import {
   listMyGenerations,
 } from "@/lib/studio.functions";
 import { ImageEditPanel } from "@/components/studio/ImageEditPanel";
+import { ImageStudioPanel } from "@/components/studio/ImageStudioPanel";
 import { VideoStudioPanel } from "@/components/studio/VideoStudioPanel";
 import { MusicStudioPanel } from "@/components/studio/MusicStudioPanel";
 
@@ -150,7 +151,7 @@ function ResultPreview({ item }: { item: Generation }) {
 
 export function StudioWorkbench() {
   const { refresh: refreshCredits, total: creditTotal, openUpgrade } = useCredits();
-  const [tool, setTool] = useState<ToolId>("video");
+  const [tool, setTool] = useState<ToolId>("image");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<Generation | null>(null);
@@ -229,6 +230,7 @@ export function StudioWorkbench() {
           <h2 className="text-lg font-semibold">{activeTool.label}</h2>
         </div>
 
+        {tool === "image" && <ImageStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "video" && <VideoStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
         {tool === "animation" && (
