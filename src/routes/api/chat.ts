@@ -114,7 +114,78 @@ export const Route = createFileRoute("/api/chat")({
 
           const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
 
-          // Real web search tool (Brave Search API server-side; key never leaves the server).
+          /** Images the model actually produced this turn (persisted with the reply). */
+          const generatedImages: Array<{ url: string; prompt: string }> = [];
+
+          /** Images the user attached to the latest turn — used as edit input. */
+          const editSources: Array<{ name: string; mimeType: string; dataUrl: string }> = [];
+          for (const part of (routingProbe?.parts ?? []) as any[]) {
+            const url = part?.url ?? part?.data?.url;
+            const mime = part?.mediaType ?? part?.data?.contentType ?? "";
+            if (part?.type === "file" && typeof url === "string" && String(mime).startsWith("image/")) {
+              if (url.startsWith("data:")) {
+                editSources.push({ name: part.filename ?? part?.data?.name ?? "upload.png", mimeType: mime, dataUrl: url });
+              }
+            }
+          }
+          for (const a of Array.isArray(attachments) ? attachments : []) {
+            if (a?.contentType?.startsWith("image/") && a.url?.startsWith("data:")) {
+              editSources.push({ name: a.name, mimeType: a.contentType, dataUrl: a.url });
+            }
+          }
+
+          // Real image generation / editing — reuses the existing AI Studio
+          // pipeline (charges credits, stores the file, records history).
+          const generateImage = tool({
+            description:
+              "Create, generate, draw, edit or transform a real image and show it in the chat. Call this whenever the user asks for an image, picture, logo, poster, artwork, or an edit of an image they uploaded. Never describe shell/ImageMagick commands instead of calling this tool.",
+            inputSchema: z.object({
+              prompt: z
+                .string()
+                .describe("Full, self-contained description of the image to produce or the edit to apply"),
+              quality: z
+                .enum(["standard", "hd", "4k"])
+                .optional()
+                .describe("Standard unless the user asked for HD/4K"),
+              useUploadedImage: z
+                .boolean()
+                .optional()
+                .describe("True when the user's uploaded image must be used as the base for an edit"),
+            }),
+            execute: async ({ prompt, quality, useUploadedImage }) => {
+              if (typeof idToken !== "string" || idToken.length < 20) {
+                return { error: "Image generation needs you to be signed in to BQ Sqwad AI." };
+              }
+              try {
+                const { runImageGeneration } = await import("@/lib/studio-actions.server");
+                const record = await runImageGeneration({
+                  idToken,
+                  prompt,
+                  quality: quality ?? "standard",
+                  attachments: useUploadedImage === false ? [] : editSources.slice(0, 2),
+                });
+                generatedImages.push({ url: record.url, prompt });
+                logTrace(ctx, "generate_image executed", {
+                  quality: quality ?? "standard",
+                  credits: record.credits,
+                  edited: editSources.length > 0,
+                });
+                return {
+                  ok: true,
+                  url: record.url,
+                  quality: record.option,
+                  credits: record.credits,
+                  note: "The image is already displayed in the chat. Describe it briefly; do not paste the URL.",
+                };
+              } catch (e) {
+                const message = e instanceof Error ? e.message : "Image generation failed.";
+                logError(ctx, "generate_image failed", e);
+                return { error: message };
+              }
+            },
+          });
+
+          // Real web search tool (Tavily server-side; the key never leaves the server).
           const webSearch = tool({
             description:
               "Search the live web. Use ONLY when the answer needs current, recent or verifiable information (news, prices, events, dates). Always cite the returned source URLs.",
