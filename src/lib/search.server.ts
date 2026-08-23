@@ -68,12 +68,27 @@ async function braveSearch(key: string, query: string, limit: number): Promise<S
 }
 
 async function tavilySearch(key: string, query: string, limit: number): Promise<SearchResult[]> {
+  // Tavily's current API authenticates with a bearer token; the legacy
+  // `api_key` body field is still accepted, so both are sent for safety.
   const res = await fetch("https://api.tavily.com/search", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ api_key: key, query, max_results: limit }),
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${key.trim()}`,
+    },
+    body: JSON.stringify({
+      api_key: key.trim(),
+      query,
+      max_results: limit,
+      search_depth: "basic",
+      include_answer: false,
+      topic: "general",
+    }),
   });
-  if (!res.ok) throw new Error(`Tavily search failed (${res.status})`);
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Tavily search failed (${res.status}) ${detail.slice(0, 160)}`);
+  }
   const json = (await res.json()) as TavilyResponse;
   return (json.results ?? []).slice(0, limit).map((r) => ({
     title: decodeEntities(r.title),
