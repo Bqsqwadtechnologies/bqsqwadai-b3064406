@@ -374,7 +374,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             return (
               <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <MessageContent 
-                  attachments={m.parts?.filter(p => p.type === 'file').map(p => (p as any).data)}
+                  attachments={m.parts?.filter(p => p.type === 'file').map((p: any) => p.data ?? { name: p.filename ?? 'file', contentType: p.mediaType, url: p.url })}
+
                 >
                   <div className="whitespace-pre-wrap text-white text-base leading-relaxed opacity-100 visible">
                     {textContent}
