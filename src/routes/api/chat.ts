@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { convertToModelMessages, streamText, stepCountIs, tool, type UIMessage } from "ai";
+import { z } from "zod";
 import { BQ_SYSTEM_PROMPT } from "@/lib/ai-gateway.server";
 import { createTraceContext, logTrace, logError } from "@/lib/tracing.server";
+
 
 type ChatRequestBody = {
   messages?: unknown;
@@ -111,14 +113,47 @@ export const Route = createFileRoute("/api/chat")({
           }
 
           const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
-          
+
+          // Real web search tool (Brave Search API server-side; key never leaves the server).
+          const webSearch = tool({
+            description:
+              "Search the live web. Use ONLY when the answer needs current, recent or verifiable information (news, prices, events, dates). Always cite the returned source URLs.",
+            inputSchema: z.object({
+              query: z.string().describe("Focused search query"),
+            }),
+            execute: async ({ query }) => {
+              try {
+                const { searchWeb } = await import("@/lib/search.server");
+                const res = await searchWeb(query, 5);
+                logTrace(ctx, "web_search executed", {
+                  provider: res.provider,
+                  count: res.results.length,
+                  limited: res.limited,
+                });
+                return {
+                  provider: res.provider,
+                  limited: res.limited,
+                  results: res.results,
+                };
+              } catch (e) {
+                logError(ctx, "web_search failed", e);
+                return { error: "Web search is temporarily unavailable.", results: [] };
+              }
+            },
+          });
+
           try {
             logTrace(ctx, "Starting streamText", { modelId: MODEL_ID });
             const result = streamText({
               model: model as any,
-              system: BQ_SYSTEM_PROMPT,
+              system: `${BQ_SYSTEM_PROMPT}
+
+WEB SEARCH: You have a real tool called web_search. Call it whenever the user asks for current, recent, or verifiable facts (news, prices, scores, events, "search the web"). Never claim you searched unless the tool actually returned results. When you use it, list the source links you used. If it returns an error or no results, say so plainly.`,
               messages: modelMessages,
+              tools: { web_search: webSearch },
+              stopWhen: stepCountIs(6),
               maxRetries: 3,
+
               onFinish: async (res) => {
                 logTrace(ctx, "Stream finished", { modelId: MODEL_ID, usage: res.usage });
                 try {
