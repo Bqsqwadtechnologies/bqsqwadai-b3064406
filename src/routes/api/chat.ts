@@ -219,9 +219,11 @@ export const Route = createFileRoute("/api/chat")({
               model: model as any,
               system: `${BQ_SYSTEM_PROMPT}
 
-WEB SEARCH: You have a real tool called web_search. Call it whenever the user asks for current, recent, or verifiable facts (news, prices, scores, events, "search the web"). Never claim you searched unless the tool actually returned results. When you use it, list the source links you used. If it returns an error or no results, say so plainly.`,
+WEB SEARCH: You have a real tool called web_search. Call it whenever the user asks for current, recent, or verifiable facts (news, prices, scores, events, "search the web"). Never claim you searched unless the tool actually returned results. When you use it, list the source links you used. If it returns an error or no results, say so plainly.
+
+IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.`,
               messages: modelMessages,
-              tools: { web_search: webSearch },
+              tools: { web_search: webSearch, generate_image: generateImage },
               stopWhen: stepCountIs(6),
               maxRetries: 3,
 
