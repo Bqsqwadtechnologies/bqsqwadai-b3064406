@@ -161,16 +161,16 @@ async function fallbackSearch(query: string, limit: number): Promise<SearchResul
 }
 
 export async function searchWeb(query: string, limit = 5): Promise<SearchResponse> {
-  const brave = process.env.BRAVE_SEARCH_API_KEY;
   const tavily = process.env.TAVILY_API_KEY;
+  const brave = process.env.BRAVE_SEARCH_API_KEY;
   const serper = process.env.SERPER_API_KEY;
 
-  console.log(`[search-web] query="${query}" limit=${limit} brave=${!!brave} tavily=${!!tavily} serper=${!!serper}`);
+  console.log(`[search-web] query="${query}" limit=${limit} tavily=${!!tavily} brave=${!!brave} serper=${!!serper}`);
 
-  // Try each configured provider in turn; a failing key falls through to the next.
+  // Tavily is the primary provider; a failing key falls through to the next.
   const providers: Array<{ name: string; run: () => Promise<SearchResult[]> }> = [];
-  if (brave) providers.push({ name: "Brave Search", run: () => braveSearch(brave, query, limit) });
   if (tavily) providers.push({ name: "Tavily", run: () => tavilySearch(tavily, query, limit) });
+  if (brave) providers.push({ name: "Brave Search", run: () => braveSearch(brave, query, limit) });
   if (serper)
     providers.push({ name: "Google (Serper)", run: () => serperSearch(serper, query, limit) });
 
