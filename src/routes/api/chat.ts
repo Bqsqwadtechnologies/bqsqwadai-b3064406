@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { convertToModelMessages, streamText, stepCountIs, tool, type UIMessage } from "ai";
+import { z } from "zod";
 import { BQ_SYSTEM_PROMPT } from "@/lib/ai-gateway.server";
 import { createTraceContext, logTrace, logError } from "@/lib/tracing.server";
+
 
 type ChatRequestBody = {
   messages?: unknown;
