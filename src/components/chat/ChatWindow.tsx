@@ -272,29 +272,26 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     
     // Optimistically update messages
     const messageId = `msg_${Date.now()}`;
-    const userMessage: any = {
-      id: messageId,
-      role: "user",
-      content: text,
-      parts: [
-        { type: "text", text },
-        ...currentAttachments.map(p => ({ type: "file", data: p }))
-      ],
-      createdAt: new Date(),
-    };
+    // AI SDK v5 file-part shape — required so the model actually receives the
+    // image/PDF and so the bubble can render it back.
+    const fileParts = currentAttachments.map((p) => ({
+      type: "file" as const,
+      mediaType: p.contentType,
+      filename: p.name,
+      url: p.url,
+    }));
 
     setLastUserMessage(text);
     setInput(""); 
     setIsTyping(false);
     clearAttachments();
-    
-    setMessages(prev => [...prev, userMessage]);
-    
+
     try {
       // Ensure the UI has a chance to update (clear input) before the async request
       await new Promise(resolve => setTimeout(resolve, 0));
-      
-      await sendMessage({ text, messageId }, { attachments: currentAttachments } as any);
+
+      await sendMessage({ id: messageId, text, files: fileParts } as any);
+
     } catch (err: any) {
       console.error("[ChatWindow] Send failed:", err);
       // Restore input if it failed so user doesn't lose their work
