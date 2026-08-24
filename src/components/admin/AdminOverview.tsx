@@ -65,8 +65,26 @@ export function AdminOverview() {
     }
   };
 
+  // The dashboard used to fire a single load on mount; when Firebase had not
+  // restored the session yet that call returned early and the panel stayed
+  // empty. Wait for the real auth state, then refresh whenever the admin
+  // returns to the tab so the numbers are always live.
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    const unsub = getFirebaseAuth().onAuthStateChanged((current) => {
+      if (!cancelled && current) void load();
+    });
+    const onFocus = () => {
+      if (getFirebaseAuth().currentUser) void load();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      cancelled = true;
+      unsub();
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
   }, []);
 
   const act = async (
