@@ -20,6 +20,8 @@ import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/comp
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
+import { GeneratedImage, toGeneratedImageState } from "@/components/chat/GeneratedImage";
+
 import { FeatureMenu } from "@/components/chat/FeatureMenu";
 import {
   detectCallContact,
