@@ -251,15 +251,24 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                       
                       if (uid !== "GUEST") {
                         const { writeChat } = await import("@/lib/chat.server");
+                        // Persist any real generated image alongside the reply so it
+                        // is still visible when the conversation is reopened.
+                        const imageParts = generatedImages.map((img) => ({
+                          type: "file",
+                          mediaType: "image/png",
+                          filename: img.prompt.slice(0, 120),
+                          url: img.url,
+                        }));
                         await writeChat(uid, (chatId as string) || "default", [
                           ...uiMessages, 
                           { 
                             role: "assistant", 
                             content: res.text, 
-                            parts: [{ type: "text", text: res.text }] 
+                            parts: [{ type: "text", text: res.text }, ...imageParts] 
                           } as any
                         ]);
                       }
+
 
                       // Optional AI Improvement Agent: writes nothing unless the
                       // admin switch is ON *and* this user opted in. Redaction

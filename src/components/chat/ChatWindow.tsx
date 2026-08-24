@@ -20,6 +20,8 @@ import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/comp
 import { AppMenu } from "@/components/AppMenu";
 import { LogoMark } from "@/components/Logo";
 import { ChatDrawer } from "@/components/chat/ChatDrawer";
+import { GeneratedImage, toGeneratedImageState } from "@/components/chat/GeneratedImage";
+
 import { FeatureMenu } from "@/components/chat/FeatureMenu";
 import {
   detectCallContact,
@@ -370,16 +372,45 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           {messages.map((m, index) => {
             const textContent = (m as any).content || m.parts?.find(p => p.type === 'text')?.text || '';
             const isAssistant = m.role === 'assistant';
+            const parts = (m.parts ?? []) as any[];
+
+            // Live image-generation tool parts (this turn) …
+            const imageToolParts = parts.filter(
+              (p) =>
+                p.type === "tool-generate_image" ||
+                (p.type === "dynamic-tool" && p.toolName === "generate_image"),
+            );
+            // … and images persisted with the saved assistant message.
+            const savedImages = isAssistant
+              ? parts.filter(
+                  (p) =>
+                    p.type === "file" &&
+                    String(p.mediaType ?? p.data?.contentType ?? "").startsWith("image/") &&
+                    typeof (p.url ?? p.data?.url) === "string" &&
+                    !String(p.url ?? p.data?.url).startsWith("["),
+                )
+              : [];
+            const fileAttachments = parts
+              .filter((p) => p.type === 'file' && !savedImages.includes(p))
+              .map((p: any) => p.data ?? { name: p.filename ?? 'file', contentType: p.mediaType, url: p.url });
 
             return (
               <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                <MessageContent 
-                  attachments={m.parts?.filter(p => p.type === 'file').map((p: any) => p.data ?? { name: p.filename ?? 'file', contentType: p.mediaType, url: p.url })}
-
-                >
+                <MessageContent attachments={fileAttachments}>
                   <div className="whitespace-pre-wrap text-white text-base leading-relaxed opacity-100 visible">
                     {textContent}
                   </div>
+                  {imageToolParts.map((p, i) => (
+                    <GeneratedImage key={`gen-${m.id}-${i}`} {...toGeneratedImageState(p)} />
+                  ))}
+                  {savedImages.map((p, i) => (
+                    <GeneratedImage
+                      key={`saved-${m.id}-${i}`}
+                      status="ready"
+                      url={p.url ?? p.data?.url}
+                      prompt={p.filename ?? p.data?.name}
+                    />
+                  ))}
                 </MessageContent>
                 {isAssistant && textContent && (
                   <MessageToolbar 
@@ -391,6 +422,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
+
           {((status as string) === "submitted" || (status as string) === "loading" || status === "streaming" && !messages.some(m => m.role === 'assistant' && ((m as any).content || m.parts?.some(p => p.type === 'text')))) && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
