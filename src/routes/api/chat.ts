@@ -260,6 +260,32 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                           } as any
                         ]);
                       }
+
+                      // Optional AI Improvement Agent: writes nothing unless the
+                      // admin switch is ON *and* this user opted in. Redaction
+                      // happens inside recordImprovementSample.
+                      if (uid !== "GUEST" && res.text) {
+                        const lastUser = [...uiMessages]
+                          .reverse()
+                          .find((m: any) => m.role === "user");
+                        const promptText =
+                          typeof (lastUser as any)?.content === "string"
+                            ? (lastUser as any).content
+                            : ((lastUser as any)?.parts ?? [])
+                                .filter((p: any) => p?.type === "text")
+                                .map((p: any) => p.text)
+                                .join(" ");
+                        if (promptText?.trim()) {
+                          const { recordImprovementSample } = await import(
+                            "@/lib/ai-improvement.server"
+                          );
+                          await recordImprovementSample({
+                            uid,
+                            prompt: promptText,
+                            reply: res.text,
+                          }).catch(() => false);
+                        }
+                      }
                     } catch (e) {
                       logError(ctx, "Post-stream tasks failed", e);
                     }
