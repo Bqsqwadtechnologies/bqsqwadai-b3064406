@@ -12,7 +12,7 @@
  *  - aiImprovementSamples/{id}   { hash, prompt, reply, createdAt } — no uid, no email
  */
 import { adminGetDoc, adminListDocs, adminSetDoc } from "./firebase-admin.server";
-import { getUserChatContext } from "./chat-context.server";
+import { userChatContext } from "./chat-context.server";
 
 const CONFIG_PATH = "config/aiImprovement";
 const COLLECTION = "aiImprovementSamples";
@@ -75,7 +75,7 @@ export async function recordImprovementSample(input: {
   if (!input.uid || input.uid === "GUEST") return false;
   const config = await getImprovementConfig();
   if (!config.enabled) return false;
-  const context = await getUserChatContext(input.uid).catch(() => null);
+  const context = await userChatContext(input.uid).catch(() => null);
   if (!context?.improveAiEnabled) return false;
 
   const prompt = redactForImprovement(input.prompt);
