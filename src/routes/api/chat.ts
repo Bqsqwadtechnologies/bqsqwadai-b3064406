@@ -39,11 +39,18 @@ export const Route = createFileRoute("/api/chat")({
         try {
           const {
             messages,
-            idToken,
             chatId,
             deep,
             attachments,
           } = body;
+
+          // The chat UI sends the Firebase ID token in the Authorization header
+          // (the transport cannot await a token inside the JSON body reliably).
+          // Accept either, otherwise every signed-in request was treated as a
+          // guest — which silently disabled cloud history and image generation.
+          const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+          const idToken =
+            typeof body.idToken === "string" && body.idToken.length > 20 ? body.idToken : bearer;
 
           logTrace(ctx, "Chat request received", { messagesCount: Array.isArray(messages) ? messages.length : 0 });
 
