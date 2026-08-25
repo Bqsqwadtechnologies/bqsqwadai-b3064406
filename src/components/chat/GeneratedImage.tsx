@@ -53,15 +53,6 @@ async function toDataUrl(url: string): Promise<string> {
   });
 }
 
-function fileFromDataUrl(dataUrl: string, name: string): File {
-  const [head, body] = dataUrl.split(",");
-  const mime = head?.match(/data:([^;]+)/)?.[1] ?? "image/png";
-  const bin = atob(body ?? "");
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-  return new File([bytes], name, { type: mime });
-}
-
 /**
  * Displays a real generated image inside the chat with its full control set.
  *
