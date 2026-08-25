@@ -104,6 +104,11 @@ const AdminAiImprovement = lazy(() =>
   import("@/components/admin/AdminAiImprovement").then((m) => ({ default: m.AdminAiImprovement })),
 );
 
+const AdminAiAgentLab = lazy(() =>
+  import("@/components/admin/AdminAiAgentLab").then((m) => ({ default: m.AdminAiAgentLab })),
+);
+
+
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
     // Note: Use RequireAuth for route protection in the component.
