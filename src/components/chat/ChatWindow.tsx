@@ -401,7 +401,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     {textContent}
                   </div>
                   {imageToolParts.map((p, i) => (
-                    <GeneratedImage key={`gen-${m.id}-${i}`} {...toGeneratedImageState(p)} />
+                    <GeneratedImage
+                      key={`gen-${m.id}-${i}`}
+                      {...toGeneratedImageState(p)}
+                      messageId={m.id}
+                      chatId={chatId}
+                    />
                   ))}
                   {savedImages.map((p, i) => (
                     <GeneratedImage
@@ -409,6 +414,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       status="ready"
                       url={p.url ?? p.data?.url}
                       prompt={p.filename ?? p.data?.name}
+                      messageId={m.id}
+                      chatId={chatId}
                     />
                   ))}
                 </MessageContent>
