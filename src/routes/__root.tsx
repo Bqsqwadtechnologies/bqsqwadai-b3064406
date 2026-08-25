@@ -19,6 +19,7 @@ import { Toaster } from "../components/ui/sonner";
 import { InstallAppPrompt } from "../components/InstallAppPrompt";
 import { AndroidShell } from "../components/native/AndroidShell";
 import { ThemeManager } from "../components/theme/ThemeManager";
+import { CookieConsentBanner, ConsentGate } from "../components/privacy/ConsentCenter";
 
 
 function NotFoundComponent() {
