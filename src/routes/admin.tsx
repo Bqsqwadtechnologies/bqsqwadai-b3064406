@@ -214,14 +214,16 @@ const CATEGORIES: Category[] = [
     id: "ai",
     label: "AI services",
     icon: Bot,
-    keywords: ["models", "providers", "openai", "gateway", "luna", "terra", "sol", "fallback", "improvement", "privacy"],
+    keywords: ["models", "providers", "openai", "gateway", "luna", "terra", "sol", "fallback", "improvement", "privacy", "agent", "training", "lab", "evaluation"],
     render: () => (
       <>
         <AdminAiProviders />
         <AdminAiImprovement />
+        <AdminAiAgentLab />
       </>
     ),
   },
+
   {
     id: "content",
     label: "Learning & content",
