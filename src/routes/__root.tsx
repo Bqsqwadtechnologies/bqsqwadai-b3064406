@@ -279,6 +279,8 @@ function RootComponent() {
 
                 <InstallAppPrompt />
                 <AndroidShell />
+                <CookieConsentBanner />
+                <ConsentGate />
               </>
             )}
           </LiveProvider>
