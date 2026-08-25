@@ -122,7 +122,12 @@ export function ConsentGate() {
   const needsImprovementChoice = !needsPrivacy && consent.aiImprovement === null;
   if (!needsPrivacy && !needsImprovementChoice) return null;
 
-  const save = async (payload: Parameters<typeof saveMyConsent>[0]["data"]) => {
+  const save = async (payload: {
+    idToken: string;
+    privacyAccepted?: boolean;
+    aiImprovement?: "accepted" | "rejected";
+    cookies?: { analytics: boolean; preferences: boolean };
+  }) => {
     setBusy(true);
     try {
       const next = await saveMyConsent({ data: payload });
