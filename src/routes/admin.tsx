@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   Palette,
   Search,
+  ScrollText,
   Settings,
   ShieldCheck,
   Sparkles,
