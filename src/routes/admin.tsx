@@ -109,6 +109,10 @@ const AdminAiAgentLab = lazy(() =>
 );
 
 
+const AdminConsentCenter = lazy(() =>
+  import("@/components/admin/AdminConsentCenter").then((m) => ({ default: m.AdminConsentCenter })),
+);
+
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
     // Note: Use RequireAuth for route protection in the component.
