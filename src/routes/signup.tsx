@@ -242,10 +242,30 @@ function SignUp() {
             required
           />
         </div>
+        <label className="flex items-start gap-3 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            required
+            className="mt-0.5 size-4 accent-current"
+            aria-label="Accept the Privacy Policy and Terms"
+          />
+          <span>
+            I have read and accept the{" "}
+            <Link to="/privacy-policy" className="text-neon underline">
+              Privacy Policy
+            </Link>{" "}
+            and{" "}
+            <Link to="/terms" className="text-neon underline">
+              Terms
+            </Link>
+            . This is required to create a BQ Sqwad AI account.
+          </span>
+        </label>
         <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
           {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
           Continue
         </Button>
+
       </form>
     </AuthShell>
   );

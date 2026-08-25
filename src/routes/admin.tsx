@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   Palette,
   Search,
+  ScrollText,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -108,6 +109,10 @@ const AdminAiAgentLab = lazy(() =>
   import("@/components/admin/AdminAiAgentLab").then((m) => ({ default: m.AdminAiAgentLab })),
 );
 
+
+const AdminConsentCenter = lazy(() =>
+  import("@/components/admin/AdminConsentCenter").then((m) => ({ default: m.AdminConsentCenter })),
+);
 
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
@@ -275,6 +280,14 @@ const CATEGORIES: Category[] = [
       </>
     ),
   },
+  {
+    id: "privacy",
+    label: "Privacy & consent",
+    icon: ScrollText,
+    keywords: ["privacy", "consent", "policy", "cookies", "gdpr", "opt-in", "opt-out", "terms"],
+    render: () => <AdminConsentCenter />,
+  },
+
   {
     id: "system",
     label: "System health",
