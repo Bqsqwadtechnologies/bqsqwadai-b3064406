@@ -143,10 +143,9 @@ export function ConsentGate() {
   return (
     <Dialog open>
       <DialogContent
-        className="max-w-lg"
+        className="max-w-lg [&>button]:hidden"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
-        showCloseButton={false}
       >
         {needsPrivacy ? (
           <>
