@@ -280,6 +280,14 @@ const CATEGORIES: Category[] = [
     ),
   },
   {
+    id: "privacy",
+    label: "Privacy & consent",
+    icon: ScrollText,
+    keywords: ["privacy", "consent", "policy", "cookies", "gdpr", "opt-in", "opt-out", "terms"],
+    render: () => <AdminConsentCenter />,
+  },
+
+  {
     id: "system",
     label: "System health",
     icon: Gauge,
