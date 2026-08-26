@@ -64,15 +64,17 @@ export const MessageContent = ({
     {...props}
   >
     {Array.isArray(attachments) && attachments.length > 0 && (
-      <div className="flex flex-wrap gap-3 mb-4">
+      // Uploaded files sit ABOVE the text and are the only part of a message
+      // allowed to scroll sideways; the text below keeps normal wrapping.
+      <div className="-mx-1 mb-4 flex max-w-full snap-x gap-3 overflow-x-auto overflow-y-hidden px-1 pb-1 scrollbar-hide">
         {attachments.map((file, i) => {
           const isImage = file.contentType?.startsWith("image/");
           return (
             <div
               key={`${file.name}-${i}`}
               className={cn(
-                "relative overflow-hidden rounded-xl border border-neon/30 bg-black/40 p-1.5",
-                isImage ? "size-32" : "flex h-14 items-center gap-3 px-4 text-sm font-semibold",
+                "relative shrink-0 snap-start overflow-hidden rounded-xl border border-neon/30 bg-black/40 p-1.5",
+                isImage ? "size-32" : "flex h-14 max-w-[220px] items-center gap-3 px-4 text-sm font-semibold",
               )}
             >
 
