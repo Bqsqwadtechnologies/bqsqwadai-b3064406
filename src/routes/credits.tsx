@@ -216,11 +216,13 @@ function CreditStore() {
       chargeAmount: plan.priceNaira,
       planAmount: plan.priceNaira,
       currency: "NGN",
-      listedAmount: plan.priceNaira,
-      listedCurrency: "NGN",
-      converted: false,
-      cards: ["Verve", "Visa", "Mastercard"],
-      otherMethods: ["bank_transfer", "ussd"],
+      // Prices are listed in USD; the settlement currency is Naira, so the
+      // notice must state the conversion before anything is submitted.
+      listedAmount: usdFor(plan.priceNaira),
+      listedCurrency: "USD",
+      converted: true,
+      cards: ["Visa", "Mastercard", "Verve", "American Express"],
+      otherMethods: ["bank_transfer", "ussd", "apple_pay", "google_pay"],
     });
   };
 
