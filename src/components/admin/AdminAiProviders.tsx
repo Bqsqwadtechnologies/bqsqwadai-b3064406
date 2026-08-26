@@ -119,10 +119,26 @@ export function AdminAiProviders() {
           </div>
         ))}
       </div>
+      {data?.layers ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {Object.values(data.layers).map((layer) => (
+            <div
+              key={layer.label}
+              className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm"
+            >
+              <span className="font-medium">{layer.label}</span>
+              <span className={layer.configured ? "text-emerald-400" : "text-red-400"}>
+                {layer.configured ? "credential configured" : "not configured"}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <AiModelSettings />
     </Section>
   );
 }
+
 
 /**
  * Model + credit-metering control. Admin-only: model ids and metering rates are
