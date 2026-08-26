@@ -41,7 +41,7 @@ export const AI_FEATURES: (FeatureItem & { category: string })[] = [
   { key: "business", label: "AI Business", description: "Strategic enterprise intelligence", icon: Briefcase, to: "/business", category: "SPECIALIZED" },
   { key: "math", label: "AI Life Mathis", description: "Strategic life intelligence engine", icon: Compass, to: "/lifematters", category: "SPECIALIZED" },
   { key: "learning", label: "AI Learning", description: "Subject intelligence engine", icon: GraduationCap, to: "/learning", category: "SPECIALIZED" },
-  { key: "companions", label: "AI Companions", description: "Relatable persona assistants", icon: MessageSquarePlus, to: "/companions", category: "SPECIALIZED" },
+  { key: "companions", label: "AI Companions", description: "Relatable persona assistants", icon: MessageSquarePlus, to: "/companion", category: "SPECIALIZED" },
 
   // STUDIO
   { key: "studio", label: "Studio", description: "Professional video and FX", icon: Clapperboard, to: "/studio", category: "STUDIO" },

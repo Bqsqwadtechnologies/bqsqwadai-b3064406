@@ -70,13 +70,32 @@ export const INTERVAL_SHORT: Record<PaystackInterval, string> = {
   annually: "/year",
 };
 
-/** Naira formatting — the only currency shown anywhere in checkout. */
+/** Naira formatting — the currency every charge is actually settled in. */
 export function formatNaira(naira: number): string {
   return `\u20A6${Math.round(naira).toLocaleString("en-NG")}`;
 }
 
 export function koboToNaira(kobo: number): number {
   return Math.round(kobo) / 100;
+}
+
+/**
+ * Display-only reference rate (Naira per 1 USD).
+ *
+ * Prices are SHOWN in USD so the store reads the same everywhere, while the
+ * authoritative charge stays the Naira/kobo amount in the plan mapping above.
+ * Changing this number never changes what a customer is charged.
+ */
+export const NGN_PER_USD_DISPLAY = 1600;
+
+/** USD display value of a Naira plan price. */
+export function usdFor(naira: number): number {
+  return Math.round((naira / NGN_PER_USD_DISPLAY) * 100) / 100;
+}
+
+/** USD formatting used by every credit-price surface. */
+export function formatUsd(usd: number): string {
+  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function credit(

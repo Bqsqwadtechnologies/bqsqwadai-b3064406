@@ -38,6 +38,8 @@ import {
   INTERVAL_SHORT,
   creditPlansFor,
   formatNaira,
+  formatUsd,
+  usdFor,
   renewalSentence,
   type BqPlan,
 } from "@/lib/paystack-plans";
@@ -216,11 +218,13 @@ function CreditStore() {
       chargeAmount: plan.priceNaira,
       planAmount: plan.priceNaira,
       currency: "NGN",
-      listedAmount: plan.priceNaira,
-      listedCurrency: "NGN",
-      converted: false,
-      cards: ["Verve", "Visa", "Mastercard"],
-      otherMethods: ["bank_transfer", "ussd"],
+      // Prices are listed in USD; the settlement currency is Naira, so the
+      // notice must state the conversion before anything is submitted.
+      listedAmount: usdFor(plan.priceNaira),
+      listedCurrency: "USD",
+      converted: true,
+      cards: ["Visa", "Mastercard", "Verve", "American Express"],
+      otherMethods: ["bank_transfer", "ussd", "apple_pay", "google_pay"],
     });
   };
 
@@ -388,10 +392,13 @@ function CreditStore() {
                   <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
                 </p>
                 <p className="text-lg font-semibold">
-                  {formatNaira(s.priceNaira)}
+                  {formatUsd(usdFor(s.priceNaira))}
                   <span className="ml-1 text-xs font-normal text-muted-foreground">
                     {INTERVAL_SHORT[s.billingInterval]}
                   </span>
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Charged as {formatNaira(s.priceNaira)} — international cards are accepted.
                 </p>
                 {s.description ? (
                   <p className="text-xs text-muted-foreground">{s.description}</p>
@@ -405,7 +412,7 @@ function CreditStore() {
                   onClick={() => reviewBuy(s)}
                 >
                   {buying === s.planId ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  Subscribe · {formatNaira(s.priceNaira)}
+                  Subscribe · {formatUsd(usdFor(s.priceNaira))}
                 </Button>
               </div>
             ))}
