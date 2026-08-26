@@ -263,13 +263,14 @@ function AiModelSettings() {
       <div>
         <h3 className="font-medium">Model routing</h3>
         <p className="text-xs text-muted-foreground">
-          Gemini stays the primary chat provider; OpenAI is the fallback. Routing is normal chat →
-          default model, complex reasoning → stronger model, exceptionally hard tasks → maximum
-          model. Ordinary messages are never upgraded.
+          OpenAI is the primary chat provider across every BQ Sqwad AI surface. Gemini is the
+          phone/device-command receiver (torch, calls, maps, alarms) and the chat fallback. Routing
+          is normal chat → default model, complex reasoning → stronger model, exceptionally hard
+          tasks → maximum model. Ordinary messages are never upgraded.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {field("Primary Gemini model", "geminiChatModel", "Direct Gemini API model id.")}
+        {field("Gemini model (device commands + fallback)", "geminiChatModel", "Direct Gemini API model id.")}
         {field("Gateway model", "gatewayChatModel", "Model id used through the AI network.")}
         {field(
           "OpenAI default (cheapest suitable)",
