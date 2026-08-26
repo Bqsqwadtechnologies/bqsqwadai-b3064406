@@ -278,8 +278,25 @@ export const getAiProviderHealth = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken);
     const { chatProviderDiagnostics } = await import("./ai-gateway.server");
-    return { providers: chatProviderDiagnostics(), checkedAt: new Date().toISOString() };
+    const { deviceCommandLayerStatus } = await import("./device-command.server");
+    const mainChatKey = process.env.service_account_api_key;
+    return {
+      providers: chatProviderDiagnostics(),
+      /** Honest configuration state of the two dedicated layers. */
+      layers: {
+        mainChat: {
+          label: "Main chat (OpenAI service account)",
+          configured: Boolean(mainChatKey && mainChatKey.trim().length > 10),
+        },
+        deviceCommands: {
+          label: "Phone/device command receiver (Gemini)",
+          configured: deviceCommandLayerStatus().configured,
+        },
+      },
+      checkedAt: new Date().toISOString(),
+    };
   });
+
 
 /* --------------------- AI models + credit metering ------------------------ */
 
