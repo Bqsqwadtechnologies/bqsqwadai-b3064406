@@ -8,16 +8,38 @@
  * guess from the model.
  */
 import { executeIntent } from "./engine";
-import { summariseIntent, type DeviceActionResult } from "./intents";
+import { summariseIntent, type DeviceActionResult, type DeviceIntent } from "./intents";
 import { parseDeviceSequence } from "@/lib/orchestrator";
+import { interpretDeviceCommand } from "@/lib/device-command.functions";
 
 export type SpokenDeviceOutcome = {
   spoken: string;
   result: DeviceActionResult;
 };
 
+/** Words that make a phone action plausible enough to spend one Gemini call. */
+const DEVICE_HINT =
+  /\b(torch|flash ?light|flash|brightness|volume|call|dial|ring|phone|message|text|map|maps|direction|nearby|camera|settings|open|share|alarm|timer|wifi|wi-fi|power off|shut ?down|location)\b/i;
+
+/**
+ * Gemini is the device-command receiver: when the instant local parser does not
+ * recognise the wording, the sentence is interpreted into one of the SAME
+ * declared intents before anything is executed.
+ */
+async function resolveIntents(text: string): Promise<DeviceIntent[]> {
+  const local = parseDeviceSequence(text);
+  if (local.length > 0) return local;
+  if (!DEVICE_HINT.test(text)) return [];
+  try {
+    const { intent } = await interpretDeviceCommand({ data: { text } });
+    return intent ? [intent] : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function handleSpokenDeviceCommand(text: string): Promise<SpokenDeviceOutcome | null> {
-  const intents = parseDeviceSequence(text);
+  const intents = await resolveIntents(text);
   if (intents.length === 0) return null;
 
   const spokenParts: string[] = [];
