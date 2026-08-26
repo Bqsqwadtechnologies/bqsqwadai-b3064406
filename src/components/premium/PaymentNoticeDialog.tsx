@@ -128,7 +128,9 @@ export function PaymentNoticeDialog({
                   This plan is listed as{" "}
                   {formatPrice(preview.listedAmount, preview.listedCurrency)} and will be charged in{" "}
                   <span className="text-foreground">{preview.currency}</span> at the amount shown
-                  above. You do not convert anything yourself — the conversion is applied for you.
+                  above. You do not convert anything yourself — the conversion is applied for you,
+                  and you can pay from anywhere with a supported international card or payment
+                  method. Your bank may show the charge in your own currency.
                 </li>
               ) : (
                 <li>
