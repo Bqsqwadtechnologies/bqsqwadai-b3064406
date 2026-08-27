@@ -88,12 +88,38 @@ export async function saveAdminPasskeys(uid: string, passkeys: PasskeyRegistrati
   });
 }
 
+/** True when the admin has at least one usable passkey registered. */
+export async function hasAdminPasskeys(uid: string): Promise<boolean> {
+  return (await getAdminPasskeys(uid)).length > 0;
+}
+
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+
+async function readChallenge(uid: string) {
+  const doc = await adminGetDoc(`adminWebAuthnChallenges/${uid}`);
+  if (!doc?.challenge) throw new Error("Verification challenge not found. Start again.");
+  const created = Date.parse(String(doc.createdAt ?? ""));
+  if (Number.isFinite(created) && Date.now() - created > CHALLENGE_TTL_MS) {
+    throw new Error("Verification challenge expired. Start again.");
+  }
+  const fallback = await rpContext();
+  return {
+    challenge: String(doc.challenge),
+    rpID: typeof doc.rpID === "string" && doc.rpID ? doc.rpID : fallback.rpID,
+    origins:
+      Array.isArray(doc.origins) && doc.origins.length > 0
+        ? (doc.origins as string[])
+        : fallback.origins,
+  };
+}
+
 export async function generatePasskeyRegistrationOptions(identity: AdminIdentity) {
   const existingPasskeys = (await getAdminPasskeys(identity.uid)) as any[];
-  
+  const ctx = await rpContext();
+
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
-    rpID: RP_ID,
+    rpID: ctx.rpID,
     userID: Buffer.from(identity.uid),
     userName: identity.email,
     attestationType: "none",
@@ -110,6 +136,8 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
 
   await adminSetDoc(`adminWebAuthnChallenges/${identity.uid}`, {
     challenge: options.challenge as any,
+    rpID: ctx.rpID,
+    origins: ctx.origins,
     createdAt: new Date().toISOString(),
   });
 
@@ -117,14 +145,13 @@ export async function generatePasskeyRegistrationOptions(identity: AdminIdentity
 }
 
 export async function verifyPasskeyRegistration(identity: AdminIdentity, body: RegistrationResponseJSON) {
-  const challengeDoc = await adminGetDoc(`adminWebAuthnChallenges/${identity.uid}`);
-  if (!challengeDoc) throw new Error("Registration challenge not found or expired");
+  const ctx = await readChallenge(identity.uid);
 
   const verification = await verifyRegistrationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as any,
-    expectedOrigin: ORIGIN,
-    expectedRPID: RP_ID,
+    expectedChallenge: ctx.challenge,
+    expectedOrigin: ctx.origins,
+    expectedRPID: ctx.rpID,
   });
 
   if (verification.verified && verification.registrationInfo) {
@@ -147,9 +174,13 @@ export async function verifyPasskeyRegistration(identity: AdminIdentity, body: R
 
 export async function generatePasskeyLoginOptions(uid: string) {
   const passkeys = (await getAdminPasskeys(uid)) as any[];
-  
+  if (passkeys.length === 0) {
+    throw new Error("No passkey is registered for this admin account. Use the email code instead.");
+  }
+  const ctx = await rpContext();
+
   const options = await generateAuthenticationOptions({
-    rpID: RP_ID,
+    rpID: ctx.rpID,
     allowCredentials: passkeys.map((p) => ({
       id: p.credentialID,
       type: "public-key",
@@ -160,6 +191,8 @@ export async function generatePasskeyLoginOptions(uid: string) {
 
   await adminSetDoc(`adminWebAuthnChallenges/${uid}`, {
     challenge: options.challenge as any,
+    rpID: ctx.rpID,
+    origins: ctx.origins,
     createdAt: new Date().toISOString(),
   });
 
@@ -167,18 +200,17 @@ export async function generatePasskeyLoginOptions(uid: string) {
 }
 
 export async function verifyPasskeyLogin(uid: string, body: AuthenticationResponseJSON) {
-  const challengeDoc = await adminGetDoc(`adminWebAuthnChallenges/${uid}`);
-  if (!challengeDoc) throw new Error("Login challenge not found or expired");
+  const ctx = await readChallenge(uid);
 
   const passkeys = await getAdminPasskeys(uid);
   const passkey = passkeys.find((p) => p.credentialID === body.id);
-  if (!passkey) throw new Error("Passkey not found");
+  if (!passkey) throw new Error("This passkey is not registered for your admin account.");
 
   const verification = await verifyAuthenticationResponse({
     response: body,
-    expectedChallenge: challengeDoc.challenge as any,
-    expectedOrigin: ORIGIN,
-    expectedRPID: RP_ID,
+    expectedChallenge: ctx.challenge,
+    expectedOrigin: ctx.origins,
+    expectedRPID: ctx.rpID,
     credential: {
       id: passkey.credentialID,
       publicKey: passkey.publicKey as any,
@@ -194,4 +226,5 @@ export async function verifyPasskeyLogin(uid: string, body: AuthenticationRespon
   }
 
   return { verified: false };
+
 }
