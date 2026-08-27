@@ -63,3 +63,77 @@ export const adminVerifyPasskeyStepUp = createServerFn({ method: "POST" })
     if (result.verified) await stepup.recordStepUp(identity.uid, "passkey");
     return { verified: result.verified, message: result.verified ? "Identity verified." : "Passkey verification failed." };
   });
+
+/* ------------------- Admin-authored security questions ------------------- */
+
+export const adminListSecurityQuestions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const stepup = await import("./admin-stepup.server");
+    const identity = await stepup.stepUpIdentity(data.idToken, await guard.callerIp());
+    return stepup.listSecurityQuestions(identity.uid);
+  });
+
+export const adminSaveSecurityQuestion = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().max(64).optional(),
+        question: z.string().trim().min(8).max(200),
+        answer: z.string().trim().min(3).max(200),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const stepup = await import("./admin-stepup.server");
+    const ip = await guard.callerIp();
+    const identity = await stepup.stepUpIdentity(data.idToken, ip);
+    return stepup.saveSecurityQuestion(
+      identity,
+      { id: data.id, question: data.question, answer: data.answer },
+      ip,
+    );
+  });
+
+export const adminDeleteSecurityQuestion = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string().min(20), id: z.string().min(1).max(64) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const stepup = await import("./admin-stepup.server");
+    const ip = await guard.callerIp();
+    const identity = await stepup.stepUpIdentity(data.idToken, ip);
+    return stepup.deleteSecurityQuestion(identity, data.id, ip);
+  });
+
+/** The question the admin must answer for the current sensitive action. */
+export const adminStepUpQuestion = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const stepup = await import("./admin-stepup.server");
+    const identity = await stepup.stepUpIdentity(data.idToken, await guard.callerIp());
+    return stepup.pickSecurityQuestion(identity.uid);
+  });
+
+export const adminVerifyStepUpAnswer = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        id: z.string().min(1).max(64),
+        answer: z.string().trim().min(1).max(200),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const stepup = await import("./admin-stepup.server");
+    const ip = await guard.callerIp();
+    const identity = await stepup.stepUpIdentity(data.idToken, ip);
+    return stepup.verifySecurityAnswer(identity, { id: data.id, answer: data.answer }, ip);
+  });
