@@ -20,6 +20,8 @@ import {
   adminVerifyStepUpCode,
   adminPasskeyStepUpOptions,
   adminVerifyPasskeyStepUp,
+  adminStepUpQuestion,
+  adminVerifyStepUpAnswer,
 } from "@/lib/admin-stepup.functions";
 
 interface Props {
@@ -37,6 +39,8 @@ type StepUpInfo = {
   email: string;
   passkeyAvailable: boolean;
   emailCodeAvailable: boolean;
+  questionAvailable: boolean;
+  questionCount: number;
   windowMinutes: number;
 };
 
@@ -64,6 +68,8 @@ export function ConfirmSensitiveAction({
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<{ id: string; question: string } | null>(null);
+  const [answer, setAnswer] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -73,12 +79,24 @@ export function ConfirmSensitiveAction({
     setCodeSent(false);
     setError(null);
     setInfo(null);
+    setChallenge(null);
+    setAnswer("");
     if (!requireStepUp) return;
     void (async () => {
       try {
         const token = await idToken();
         const status = (await adminStepUpStatus({ data: { idToken: token } })) as StepUpInfo;
         setInfo(status);
+        if (status.questionAvailable) {
+          const picked = (await adminStepUpQuestion({ data: { idToken: token } })) as
+            | { id: string; question: string }
+            | { lockedUntil: string };
+          if ("question" in picked) setChallenge(picked);
+          else
+            setError(
+              `Security questions are locked until ${new Date(picked.lockedUntil).toLocaleTimeString()}.`,
+            );
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not load verification options.");
       }
@@ -156,6 +174,32 @@ export function ConfirmSensitiveAction({
     }
   }, [code]);
 
+  const handleVerifyAnswer = useCallback(async () => {
+    if (!challenge || answer.trim().length === 0) {
+      setError("Answer your security question to continue.");
+      return;
+    }
+    setVerifying(true);
+    setError(null);
+    try {
+      const result = (await adminVerifyStepUpAnswer({
+        data: { idToken: await idToken(), id: challenge.id, answer: answer.trim() },
+      })) as { verified: boolean; message: string };
+      if (result.verified) {
+        setSteppedUp(true);
+        setAnswer("");
+        toast.success("Identity verified.");
+      } else {
+        setError(result.message);
+        setAnswer("");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Verification failed.");
+    } finally {
+      setVerifying(false);
+    }
+  }, [challenge, answer]);
+
   const handleConfirm = async () => {
     if (confirmPhrase && phrase !== confirmPhrase) {
       setError(`Please type "${confirmPhrase}" to confirm.`);
@@ -223,8 +267,36 @@ export function ConfirmSensitiveAction({
 
               {info && !info.passkeyAvailable && (
                 <p className="text-xs text-muted-foreground">
-                  No passkey is registered on this account, so use the email code below. You can add a
-                  passkey later in Admin → Roles &amp; Sessions.
+                  No passkey on this account — answer your security question or use an email code. You
+                  can create a passkey in Admin → Security &amp; roles → Admin Verification.
+                </p>
+              )}
+
+              {challenge && (
+                <div className="space-y-2 rounded-md border border-border/60 bg-background/40 p-3">
+                  <Label htmlFor="stepup-answer" className="text-xs font-normal text-muted-foreground">
+                    Security question
+                  </Label>
+                  <p className="text-sm">{challenge.question}</p>
+                  <Input
+                    id="stepup-answer"
+                    type="password"
+                    value={answer}
+                    onChange={(e) => setAnswer(e.target.value)}
+                    placeholder="Your answer"
+                    autoComplete="off"
+                  />
+                  <Button className="w-full gap-2" onClick={handleVerifyAnswer} disabled={verifying}>
+                    {verifying ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+                    Verify answer
+                  </Button>
+                </div>
+              )}
+
+              {info && !info.questionAvailable && !info.passkeyAvailable && (
+                <p className="text-xs text-muted-foreground">
+                  Tip: set up a passkey and your own security questions in Admin → Security &amp; roles →
+                  Admin Verification.
                 </p>
               )}
 
