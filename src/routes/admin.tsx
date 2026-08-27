@@ -91,6 +91,10 @@ const AdminIncidents = lazy(() =>
 const AdminSecurity = lazy(() =>
   import("@/components/admin/AdminSecurity").then((m) => ({ default: m.AdminSecurity })),
 );
+const AdminVerification = lazy(() =>
+  import("@/components/admin/AdminVerification").then((m) => ({ default: m.AdminVerification })),
+);
+
 const AdminBranding = lazy(() =>
   import("@/components/admin/AdminBranding").then((m) => ({ default: m.AdminBranding })),
 );
