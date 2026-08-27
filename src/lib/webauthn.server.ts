@@ -10,9 +10,45 @@ import { type AdminIdentity } from "./admin-access.server";
 import { adminGetDoc, adminSetDoc } from "./firebase-admin.server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 
-const RP_ID = "bqsqwadai.lovable.app";
 const RP_NAME = "BQ Sqwad AI Admin";
-const ORIGIN = `https://${RP_ID}`;
+const FALLBACK_RP_ID = "bqsqwadai.lovable.app";
+
+/**
+ * WebAuthn is bound to the exact host the browser is on.
+ *
+ * The relying-party id used to be hardcoded to a single Lovable host, so a
+ * passkey challenge issued to an admin on the custom domain (or on preview,
+ * or on localhost) could never verify — the browser refused it outright and
+ * step-up verification was impossible. It is now derived from the request.
+ */
+async function requestHost(): Promise<string> {
+  try {
+    const { getRequestHeader, getRequest } = await import("@tanstack/react-start/server");
+    const origin = getRequestHeader("origin");
+    if (origin) return new URL(origin).hostname;
+    const host = getRequestHeader("host");
+    if (host) return host.split(":")[0]!;
+    const req = getRequest();
+    if (req?.url) return new URL(req.url).hostname;
+  } catch {
+    /* fall through to the published host */
+  }
+  return FALLBACK_RP_ID;
+}
+
+/** Relying-party id + accepted origin for the current request. */
+async function rpContext(): Promise<{ rpID: string; origins: string[] }> {
+  const host = await requestHost();
+  const isLocal = host === "localhost" || host === "127.0.0.1";
+  return {
+    rpID: host,
+    origins: isLocal
+      ? [`http://${host}:8080`, `http://${host}:3000`, `http://${host}`]
+      : [`https://${host}`],
+  };
+}
+
+
 
 // Helper to force ArrayBuffer type
 function forceUint8Array(buf: any): Uint8Array {
