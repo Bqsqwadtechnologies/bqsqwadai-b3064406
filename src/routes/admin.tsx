@@ -91,6 +91,10 @@ const AdminIncidents = lazy(() =>
 const AdminSecurity = lazy(() =>
   import("@/components/admin/AdminSecurity").then((m) => ({ default: m.AdminSecurity })),
 );
+const AdminVerification = lazy(() =>
+  import("@/components/admin/AdminVerification").then((m) => ({ default: m.AdminVerification })),
+);
+
 const AdminBranding = lazy(() =>
   import("@/components/admin/AdminBranding").then((m) => ({ default: m.AdminBranding })),
 );
@@ -271,14 +275,16 @@ const CATEGORIES: Category[] = [
     id: "security",
     label: "Security & roles",
     icon: ShieldCheck,
-    keywords: ["roles", "admin", "audit", "log", "permissions", "suspend", "sessions", "passkey", "biometric"],
+    keywords: ["roles", "admin", "audit", "log", "permissions", "suspend", "sessions", "passkey", "biometric", "security question", "verify", "mfa"],
     render: () => (
       <>
         <AdminSecurity />
+        <AdminVerification />
         <AdminRoles />
         <AdminAudit />
       </>
     ),
+
   },
   {
     id: "privacy",
