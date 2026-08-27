@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { AlertTriangle, Lock, Loader2 } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { AlertTriangle, Lock, Loader2, Mail, Fingerprint, ShieldCheck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,9 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { adminGeneratePasskeyLoginOptions, adminVerifyPasskeyLogin } from "@/lib/admin-learning.functions";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { getFirebaseAuth } from "@/lib/firebase";
+import {
+  adminStepUpStatus,
+  adminSendStepUpCode,
+  adminVerifyStepUpCode,
+  adminPasskeyStepUpOptions,
+  adminVerifyPasskeyStepUp,
+} from "@/lib/admin-stepup.functions";
 
 interface Props {
   open: boolean;
@@ -25,6 +31,19 @@ interface Props {
   confirmText?: string;
   confirmPhrase?: string;
   requireStepUp?: boolean;
+}
+
+type StepUpInfo = {
+  email: string;
+  passkeyAvailable: boolean;
+  emailCodeAvailable: boolean;
+  windowMinutes: number;
+};
+
+async function idToken(): Promise<string> {
+  const user = getFirebaseAuth().currentUser;
+  if (!user) throw new Error("Your session expired. Please sign in again.");
+  return user.getIdToken();
 }
 
 export function ConfirmSensitiveAction({
@@ -38,74 +57,139 @@ export function ConfirmSensitiveAction({
   requireStepUp = false,
 }: Props) {
   const [loading, setLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [phrase, setPhrase] = useState("");
   const [steppedUp, setSteppedUp] = useState(false);
+  const [info, setInfo] = useState<StepUpInfo | null>(null);
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setPhrase("");
-      setSteppedUp(false);
-    }
-  }, [open]);
+    if (!open) return;
+    setPhrase("");
+    setSteppedUp(false);
+    setCode("");
+    setCodeSent(false);
+    setError(null);
+    setInfo(null);
+    if (!requireStepUp) return;
+    void (async () => {
+      try {
+        const token = await idToken();
+        const status = (await adminStepUpStatus({ data: { idToken: token } })) as StepUpInfo;
+        setInfo(status);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not load verification options.");
+      }
+    })();
+  }, [open, requireStepUp]);
 
-  const handleStepUp = async () => {
-    setLoading(true);
+  const handlePasskey = useCallback(async () => {
+    setVerifying(true);
+    setError(null);
     try {
-      const auth = getFirebaseAuth();
-      const user = auth.currentUser;
-      if (!user) throw new Error("Please sign in again.");
-
-      const options = await adminGeneratePasskeyLoginOptions({ data: { uid: user.uid } });
-      const authentication = await startAuthentication({ optionsJSON: options as any });
-      
-      const verified = await adminVerifyPasskeyLogin({ 
-        data: { uid: user.uid, authentication: authentication as any } 
-      });
-
+      const token = await idToken();
+      const options = await adminPasskeyStepUpOptions({ data: { idToken: token } });
+      const authentication = await startAuthentication({ optionsJSON: options as never });
+      const verified = (await adminVerifyPasskeyStepUp({
+        data: { idToken: await idToken(), authentication },
+      })) as { verified: boolean; message: string };
       if (verified.verified) {
         setSteppedUp(true);
-        toast.success("Security verified.");
+        toast.success("Identity verified.");
       } else {
-        toast.error("Security verification failed.");
+        setError(verified.message || "Biometric verification failed.");
       }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Step-up failed");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Biometric verification failed.";
+      setError(`${message} You can verify with an email code instead.`);
     } finally {
-      setLoading(false);
+      setVerifying(false);
     }
-  };
+  }, []);
+
+  const handleSendCode = useCallback(async () => {
+    setVerifying(true);
+    setError(null);
+    try {
+      const token = await idToken();
+      const result = (await adminSendStepUpCode({ data: { idToken: token } })) as {
+        success: boolean;
+        message: string;
+      };
+      if (result.success) {
+        setCodeSent(true);
+        toast.success(result.message);
+      } else {
+        setError(result.message);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send the verification code.");
+    } finally {
+      setVerifying(false);
+    }
+  }, []);
+
+  const handleVerifyCode = useCallback(async () => {
+    if (code.trim().length !== 6) {
+      setError("Enter the 6-digit code from your email.");
+      return;
+    }
+    setVerifying(true);
+    setError(null);
+    try {
+      const token = await idToken();
+      const result = (await adminVerifyStepUpCode({
+        data: { idToken: token, code: code.trim() },
+      })) as { verified: boolean; message: string };
+      if (result.verified) {
+        setSteppedUp(true);
+        toast.success("Identity verified.");
+      } else {
+        setError(result.message);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Verification failed.");
+    } finally {
+      setVerifying(false);
+    }
+  }, [code]);
 
   const handleConfirm = async () => {
     if (confirmPhrase && phrase !== confirmPhrase) {
-      toast.error(`Please type "${confirmPhrase}" to confirm.`);
+      setError(`Please type "${confirmPhrase}" to confirm.`);
       return;
     }
-
     if (requireStepUp && !steppedUp) {
-      toast.error("Biometric verification required.");
+      setError("Verify your admin identity before continuing.");
       return;
     }
 
     setLoading(true);
+    setError(null);
     try {
       await onConfirm();
       onOpenChange(false);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Action failed");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Action failed";
+      setError(message);
+      if (/step-up/i.test(message)) setSteppedUp(false);
     } finally {
       setLoading(false);
     }
   };
 
   const needsConfirmation = !!confirmPhrase;
-  const isConfirmDisabled = loading || (needsConfirmation && phrase !== confirmPhrase) || (requireStepUp && !steppedUp);
+  const isConfirmDisabled =
+    loading || (needsConfirmation && phrase !== confirmPhrase) || (requireStepUp && !steppedUp);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-full bg-destructive/10">
+          <div className="mb-2 flex items-center gap-3">
+            <div className="rounded-full bg-destructive/10 p-2">
               <AlertTriangle className="size-5 text-destructive" />
             </div>
             <DialogTitle>{title}</DialogTitle>
@@ -113,28 +197,80 @@ export function ConfirmSensitiveAction({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 py-2">
           {requireStepUp && !steppedUp && (
-            <div className="space-y-2">
-              <Label>Identity Verification</Label>
-              <Button
-                variant="silver"
-                className="w-full gap-2"
-                onClick={handleStepUp}
-                disabled={loading}
-              >
-                {loading ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
-                Verify Identity with Biometrics
-              </Button>
+            <div className="space-y-3 rounded-lg border border-border/60 p-3">
+              <div className="flex items-center gap-2">
+                <Lock className="size-4 text-muted-foreground" />
+                <Label className="m-0">Verify Admin</Label>
+              </div>
               <p className="text-xs text-muted-foreground">
-                This sensitive action requires fresh biometric verification.
+                This sensitive action needs fresh verification
+                {info ? ` (valid for ${info.windowMinutes} minutes)` : ""}.
               </p>
+
+              {info?.passkeyAvailable && (
+                <Button
+                  variant="silver"
+                  className="w-full gap-2"
+                  onClick={handlePasskey}
+                  disabled={verifying}
+                >
+                  {verifying ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
+                  Verify with fingerprint / passkey
+                </Button>
+              )}
+
+              {info && !info.passkeyAvailable && (
+                <p className="text-xs text-muted-foreground">
+                  No passkey is registered on this account, so use the email code below. You can add a
+                  passkey later in Admin → Roles &amp; Sessions.
+                </p>
+              )}
+
+              {info?.emailCodeAvailable && !codeSent && (
+                <Button variant="ghost" className="w-full gap-2" onClick={handleSendCode} disabled={verifying}>
+                  {verifying ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}
+                  Email a 6-digit code to {info.email}
+                </Button>
+              )}
+
+              {codeSent && (
+                <div className="space-y-2">
+                  <Label htmlFor="stepup-code">Verification code</Label>
+                  <Input
+                    id="stepup-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    placeholder="123456"
+                    autoFocus
+                  />
+                  <div className="flex gap-2">
+                    <Button className="flex-1 gap-2" onClick={handleVerifyCode} disabled={verifying}>
+                      {verifying ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+                      Verify code
+                    </Button>
+                    <Button variant="ghost" onClick={handleSendCode} disabled={verifying}>
+                      Resend
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {!info && !error && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" /> Loading verification options…
+                </div>
+              )}
             </div>
           )}
 
           {requireStepUp && steppedUp && (
-            <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm flex items-center gap-2">
-              <div className="size-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-400">
+              <div className="size-2 animate-pulse rounded-full bg-emerald-400" />
               Identity verified
             </div>
           )}
@@ -148,9 +284,14 @@ export function ConfirmSensitiveAction({
                 value={phrase}
                 onChange={(e) => setPhrase(e.target.value)}
                 placeholder={confirmPhrase}
-                autoFocus
               />
             </div>
+          )}
+
+          {error && (
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+              {error}
+            </p>
           )}
         </div>
 
@@ -158,13 +299,8 @@ export function ConfirmSensitiveAction({
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={loading}>
             Cancel
           </Button>
-          <Button
-            variant="destructive"
-            onClick={handleConfirm}
-            disabled={isConfirmDisabled}
-            className="gap-2"
-          >
-            {loading && phrase === confirmPhrase && <Loader2 className="size-4 animate-spin" />}
+          <Button variant="destructive" onClick={handleConfirm} disabled={isConfirmDisabled} className="gap-2">
+            {loading && <Loader2 className="size-4 animate-spin" />}
             {confirmText}
           </Button>
         </DialogFooter>
