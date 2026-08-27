@@ -25,7 +25,7 @@ export async function stepUpIdentity(idToken: string, ip: string | null): Promis
 }
 
 /** Persist a successful step-up for the current admin session. */
-export async function recordStepUp(uid: string, method: "passkey" | "email_code"): Promise<void> {
+export async function recordStepUp(uid: string, method: "passkey" | "email_code" | "security_question"): Promise<void> {
   await adminSetDoc(
     `adminSessions/${uid}`,
     { lastStepUpAt: new Date().toISOString(), lastStepUpMethod: method },
