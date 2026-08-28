@@ -118,20 +118,15 @@ export function overlapScore(candidate: string, reference: string): number {
   return Math.round(((2 * precision * recall) / (precision + recall)) * 1000) / 10;
 }
 
+/**
+ * Answers with the BQ Sqwad AI Agent's own runtime. The Agent never uses the
+ * main application's OpenAI connection — see `agent-runtime.server.ts`.
+ */
 async function answerWithAgent(prompt: string): Promise<string> {
-  const { generateText } = await import("ai");
-  const { resolveChatModel, BQ_SYSTEM_PROMPT } = await import("./ai-gateway.server");
-  const { trainingPrompt } = await import("./training.server");
-  const resolved = resolveChatModel();
-  if (!resolved) throw new Error("No AI provider is available right now.");
-  const system = `${BQ_SYSTEM_PROMPT}${await trainingPrompt()}`;
-  const res = await generateText({
-    model: resolved.model as any,
-    system,
-    prompt,
-    maxRetries: 2,
-  });
-  return res.text ?? "";
+  const { agentAsk } = await import("./agent-runtime.server");
+  const res = await agentAsk({ prompt });
+  if (res.source !== "agent") throw new Error(res.error ?? "The Agent runtime is unavailable.");
+  return res.reply;
 }
 
 async function evaluate(
@@ -146,11 +141,12 @@ async function evaluate(
       total += overlapScore(answer, pair.reply);
       count += 1;
     } catch {
-      // A provider failure is not an evaluation result — skip the item.
+      // A runtime failure is not an evaluation result — skip the item.
     }
   }
   return { score: count ? Math.round((total / count) * 10) / 10 : 0, count };
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Jobs                                                                       */
