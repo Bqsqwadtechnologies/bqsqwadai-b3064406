@@ -502,9 +502,11 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
     const speechThreshold = Math.max(SPEECH_FLOOR, noiseFloorRef.current * SPEECH_MARGIN);
 
     if (!mutedRef.current) {
-      if (speakingNow) {
+      if (speakingNow || current === "processing") {
         // Echo guard: the AI's own output arrives quiet (AEC/NS/AGC) and
         // unsustained. Only clearly louder, sustained input is a real barge-in.
+        // "processing" counts too: talking over the thinking phase must cancel
+        // the in-flight reply instead of being ignored.
         if (rms >= Math.max(BARGE_FLOOR, speechThreshold * 2.2)) {
           bargeFramesRef.current += 1;
           if (bargeFramesRef.current >= BARGE_FRAMES) interrupt();
