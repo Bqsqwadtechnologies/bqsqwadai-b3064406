@@ -38,6 +38,53 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
 
 const VERDICTS = Object.keys(VERDICT_LABEL) as Verdict[];
 
+/* -------------------------------------------------------------------------- */
+/* Real-time answer screening (TruthGuard inside the assistant loop)          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Fast, deterministic screening of an AI answer for unsupported claims. This
+ * runs in real time on every Agent answer (no extra model call, no cost) and
+ * flags the patterns that make an answer unsafe to trust:
+ *  - confident factual assertions made with no evidence in context
+ *  - fabricated citations ("according to <source>") without any real source
+ *  - claims of having searched, trained or verified something
+ *  - precise statistics/dates invented without evidence
+ */
+export function screenAnswer(
+  answer: string,
+  context: { hasEvidence: boolean },
+): { flagged: boolean; signals: string[] } {
+  const text = (answer ?? "").trim();
+  if (!text) return { flagged: false, signals: [] };
+  const signals: string[] = [];
+
+  const claimsSearch = /\b(i (just )?(searched|googled|looked (it )?up|checked online)|according to (my|a) (web|search))\b/i;
+  const claimsTraining = /\b(i (was |have been )?(trained|fine-?tuned) on|i (have )?learned (this )?from)\b/i;
+  const citation = /\b(according to|as reported by|source:|per the)\s+[A-Z][\w.'-]+/;
+  const stats = /\b\d{1,3}(\.\d+)?%|\b\d{4}\s+(study|report|survey)\b/i;
+  const hedge = /\b(i (don'?t|do not) (know|have)|not (enough|sure)|unable to verify|no information)\b/i;
+
+  if (claimsSearch.test(text) && !context.hasEvidence) {
+    signals.push("Claims to have searched the web, but no live results were supplied.");
+  }
+  if (claimsTraining.test(text)) {
+    signals.push("Claims to have been trained on the material — training claims are not verifiable here.");
+  }
+  if (!context.hasEvidence && citation.test(text)) {
+    signals.push("Cites a source that was never retrieved (possible fabricated citation).");
+  }
+  if (!context.hasEvidence && stats.test(text) && !hedge.test(text)) {
+    signals.push("States precise figures without any supporting evidence in context.");
+  }
+  if (!context.hasEvidence && text.length > 400 && !hedge.test(text)) {
+    signals.push("Long, confident answer produced with no retrieved knowledge behind it.");
+  }
+
+  return { flagged: signals.length > 0, signals: signals.slice(0, 4) };
+}
+
+
 /**
  * Strip anything that tries to talk to the model rather than be judged by it.
  * The claim is quoted as data in the prompt, and these patterns are removed so

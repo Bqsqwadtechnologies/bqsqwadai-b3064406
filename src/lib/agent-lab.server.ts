@@ -118,20 +118,15 @@ export function overlapScore(candidate: string, reference: string): number {
   return Math.round(((2 * precision * recall) / (precision + recall)) * 1000) / 10;
 }
 
+/**
+ * Answers with the BQ Sqwad AI Agent's own runtime. The Agent never uses the
+ * main application's OpenAI connection — see `agent-runtime.server.ts`.
+ */
 async function answerWithAgent(prompt: string): Promise<string> {
-  const { generateText } = await import("ai");
-  const { resolveChatModel, BQ_SYSTEM_PROMPT } = await import("./ai-gateway.server");
-  const { trainingPrompt } = await import("./training.server");
-  const resolved = resolveChatModel();
-  if (!resolved) throw new Error("No AI provider is available right now.");
-  const system = `${BQ_SYSTEM_PROMPT}${await trainingPrompt()}`;
-  const res = await generateText({
-    model: resolved.model as any,
-    system,
-    prompt,
-    maxRetries: 2,
-  });
-  return res.text ?? "";
+  const { agentAsk } = await import("./agent-runtime.server");
+  const res = await agentAsk({ prompt });
+  if (res.source !== "agent") throw new Error(res.error ?? "The Agent runtime is unavailable.");
+  return res.reply;
 }
 
 async function evaluate(
@@ -146,11 +141,12 @@ async function evaluate(
       total += overlapScore(answer, pair.reply);
       count += 1;
     } catch {
-      // A provider failure is not an evaluation result — skip the item.
+      // A runtime failure is not an evaluation result — skip the item.
     }
   }
   return { score: count ? Math.round((total / count) * 10) / 10 : 0, count };
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Jobs                                                                       */
@@ -269,10 +265,11 @@ export async function runTrainingJob(): Promise<TrainingJob> {
     await adminSetDoc(`${JOBS}/${id}`, base);
 
     // Distil the training set into reusable knowledge entries (RAG layer).
+    // This runs on the AGENT runtime (never the app's OpenAI connection).
     const { generateText } = await import("ai");
-    const { resolveChatModel } = await import("./ai-gateway.server");
-    const resolved = resolveChatModel({ complex: true });
-    if (!resolved) return fail("No AI provider is available to build the dataset.");
+    const { resolveAgentRuntime } = await import("./agent-runtime.server");
+    const { build: buildAgentModel, info: runtimeInfo } = resolveAgentRuntime();
+    if (!buildAgentModel) return fail(runtimeInfo.reason ?? "No Agent runtime is available to build the dataset.");
 
     const corpus = trainSet
       .slice(-60)
@@ -281,19 +278,17 @@ export async function runTrainingJob(): Promise<TrainingJob> {
       .slice(0, 40_000);
 
     const distilled = await generateText({
-      model: resolved.model as any,
+      model: buildAgentModel() as never,
       system:
         "You compress support transcripts into durable, factual knowledge entries for an assistant. Output STRICT JSON only: {\"entries\":[{\"title\":\"…\",\"content\":\"…\"}]} with at most 8 entries. Never include names, emails, phone numbers, IDs, credentials or any personal data. Skip anything that is not a durable, reusable fact or rule.",
       prompt: corpus,
       maxRetries: 2,
-    });
+    } as never);
 
     let entries: Array<{ title: string; content: string }> = [];
     try {
-      const json = distilled.text.slice(
-        distilled.text.indexOf("{"),
-        distilled.text.lastIndexOf("}") + 1,
-      );
+      const text = String((distilled as { text?: string }).text ?? "");
+      const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
       const parsed = JSON.parse(json) as { entries?: Array<{ title?: string; content?: string }> };
       entries = (parsed.entries ?? [])
         .map((e) => ({
@@ -309,6 +304,7 @@ export async function runTrainingJob(): Promise<TrainingJob> {
     if (entries.length === 0) return fail("No durable knowledge could be extracted from this data.");
 
     const training = await getTraining(true);
+    const previousKnowledge = training.knowledge;
     const now = new Date().toISOString();
     const added: KnowledgeEntry[] = entries.map((e, i) => ({
       id: `agent_${id}_${i}`,
@@ -318,7 +314,7 @@ export async function runTrainingJob(): Promise<TrainingJob> {
       updatedAt: now,
     }));
     // Keep the knowledge layer bounded so the system prompt stays usable.
-    const merged = [...training.knowledge, ...added].slice(-80);
+    const merged = [...previousKnowledge, ...added].slice(-80);
     await saveTraining({ ...training, knowledge: merged });
 
     base.knowledgeAdded = added.length;
@@ -328,8 +324,43 @@ export async function runTrainingJob(): Promise<TrainingJob> {
     const after = await evaluate(holdout);
     base.evalAfter = after.score;
 
+    const { snapshotVersion } = await import("./agent-versions.server");
+
+    // Regression gate: a measurably worse version is rolled back, not deployed.
+    if (after.count > 0 && before.count > 0 && after.score < before.score - 1) {
+      await saveTraining({ ...training, knowledge: previousKnowledge });
+      await snapshotVersion({
+        version: config.version,
+        knowledge: previousKnowledge,
+        status: "rejected",
+        evalScore: after.score,
+        evalBefore: before.score,
+        jobId: id,
+        note: `Rejected: evaluation regressed ${before.score}% → ${after.score}%. Knowledge layer restored.`,
+      });
+      const rejected = {
+        ...base,
+        status: "failed",
+        error: `Improvement rejected — evaluation regressed from ${before.score}% to ${after.score}%. The previous knowledge layer was restored.`,
+        progress: 100,
+        finishedAt: new Date().toISOString(),
+        durationMs: Date.now() - started,
+      };
+      await adminSetDoc(`${JOBS}/${id}`, rejected);
+      return jobFrom(rejected, id);
+    }
+
     const version = config.version + 1;
     await adminSetDoc(CONFIG_PATH, { version, updatedAt: now });
+    await snapshotVersion({
+      version,
+      knowledge: merged,
+      status: "deployed",
+      evalScore: after.count ? after.score : null,
+      evalBefore: before.count ? before.score : null,
+      jobId: id,
+      note: `${added.length} knowledge entries added from ${trainSet.length} eligible samples.`,
+    });
 
     const row = {
       ...base,
@@ -347,25 +378,141 @@ export async function runTrainingJob(): Promise<TrainingJob> {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Admin-approved material (upload → validate → filter → dataset)              */
+/* -------------------------------------------------------------------------- */
+
+export type MaterialKind = "text" | "document" | "image" | "audio" | "video";
+
+export type MaterialRecord = {
+  id: string;
+  title: string;
+  kind: MaterialKind;
+  chars: number;
+  redactions: number;
+  route: "rag" | "evaluation" | "multimodal" | "rejected";
+  reason: string;
+  createdAt: string;
+};
+
+/**
+ * Decides, honestly, what a piece of material is actually good for. Fine-tuning
+ * is never chosen: RAG/knowledge retrieval is the safer and sufficient method
+ * for this corpus, and no foundation model is fine-tuned by this platform.
+ */
+export function routeMaterial(kind: MaterialKind, text: string): MaterialRecord["route"] {
+  if (kind === "image" || kind === "audio" || kind === "video") return "multimodal";
+  const qa = /(^|\n)\s*(q:|question:)/i.test(text) && /(^|\n)\s*(a:|answer:)/i.test(text);
+  if (qa) return "evaluation";
+  return "rag";
+}
+
+/** Ingest one admin-approved item. Returns the stored record. */
+export async function ingestMaterial(input: {
+  title: string;
+  kind: MaterialKind;
+  /** Extracted text for text/document material, or a description for media. */
+  text: string;
+}): Promise<MaterialRecord> {
+  const id = `mat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const filtered = filterForTraining(input.text);
+  const now = new Date().toISOString();
+
+  if (!filtered.ok) {
+    const rejected: MaterialRecord = {
+      id,
+      title: input.title.slice(0, 140) || "Untitled",
+      kind: input.kind,
+      chars: 0,
+      redactions: filtered.redactions,
+      route: "rejected",
+      reason:
+        "Rejected by the privacy filter — it contained excluded data (credentials, payment or key material) or was too short to be useful.",
+      createdAt: now,
+    };
+    await adminSetDoc(`agentMaterialLog/${id}`, rejected);
+    return rejected;
+  }
+
+  const route = routeMaterial(input.kind, filtered.text);
+  const record: MaterialRecord = {
+    id,
+    title: input.title.slice(0, 140) || "Untitled",
+    kind: input.kind,
+    chars: filtered.text.length,
+    redactions: filtered.redactions,
+    route,
+    reason:
+      route === "evaluation"
+        ? "Contains question/answer pairs — stored for evaluation and retrieval."
+        : route === "multimodal"
+          ? "Media description stored for multimodal retrieval. Media itself is not used to fine-tune any model."
+          : "Stored in the Agent's retrieval (RAG) knowledge layer.",
+    createdAt: now,
+  };
+
+  const { AGENT_MATERIALS } = await import("./agent-runtime.server");
+  await adminSetDoc(`${AGENT_MATERIALS}/${id}`, {
+    id,
+    title: record.title,
+    kind: record.kind,
+    route,
+    content: filtered.text,
+    redactions: filtered.redactions,
+    createdAt: now,
+  });
+  await adminSetDoc(`agentMaterialLog/${id}`, record);
+  return record;
+}
+
+export async function listMaterials(limit = 25): Promise<MaterialRecord[]> {
+  const rows = await adminListDocs("agentMaterialLog").catch(
+    () => [] as Array<Record<string, unknown>>,
+  );
+  return rows
+    .map((row) => ({
+      id: String(row.id ?? ""),
+      title: String(row.title ?? ""),
+      kind: (row.kind as MaterialKind) ?? "text",
+      chars: Number(row.chars) || 0,
+      redactions: Number(row.redactions) || 0,
+      route: (row.route as MaterialRecord["route"]) ?? "rag",
+      reason: String(row.reason ?? ""),
+      createdAt: String(row.createdAt ?? ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+}
+
+/* -------------------------------------------------------------------------- */
 /* Lab overview                                                               */
 /* -------------------------------------------------------------------------- */
 
 export async function getAgentLabOverview() {
-  const [config, jobs, training, samples, health] = await Promise.all([
-    getAgentConfig(),
-    listTrainingJobs(8),
-    getTraining(true),
-    adminListDocs(SAMPLES).catch(() => [] as Array<Record<string, unknown>>),
-    import("./ai-gateway.server").then((m) => m.chatProviderDiagnostics()),
-  ]);
+  const [config, jobs, training, samples, health, diagnostics, versions, materials] =
+    await Promise.all([
+      getAgentConfig(),
+      listTrainingJobs(8),
+      getTraining(true),
+      adminListDocs(SAMPLES).catch(() => [] as Array<Record<string, unknown>>),
+      import("./ai-gateway.server").then((m) => m.chatProviderDiagnostics()),
+      import("./agent-runtime.server").then((m) => m.agentDiagnostics()),
+      import("./agent-versions.server").then((m) => m.listAgentVersions(12)),
+      listMaterials(20),
+    ]);
 
   const agentKnowledge = training.knowledge.filter((k) => k.id.startsWith("agent_"));
   const last = jobs[0] ?? null;
+  const failed = jobs.filter((j) => j.status === "failed").length;
 
   return {
     config,
     jobs,
     health,
+    diagnostics,
+    versions,
+    materials,
+    failedJobs: failed,
+    errorRate: jobs.length ? Math.round((failed / jobs.length) * 1000) / 10 : 0,
     knowledgeTotal: training.knowledge.length,
     knowledgeFromAgent: agentKnowledge.length,
     datasetSamples: samples.length,
@@ -378,35 +525,18 @@ export async function getAgentLabOverview() {
   };
 }
 
-/** Admin-only test of the agent as it is configured right now. */
+/** Admin-only test of the real Agent runtime (never OpenAI). */
 export async function testAgent(input: {
   prompt: string;
   imageDataUrl?: string;
-}): Promise<{ reply: string; ms: number; modelTier: string }> {
-  const started = Date.now();
-  const { generateText } = await import("ai");
-  const { resolveChatModel, BQ_SYSTEM_PROMPT } = await import("./ai-gateway.server");
-  const { trainingPrompt } = await import("./training.server");
-  const resolved = resolveChatModel({ complex: Boolean(input.imageDataUrl) });
-  if (!resolved) throw new Error("No AI provider is available right now.");
-  const system = `${BQ_SYSTEM_PROMPT}${await trainingPrompt()}`;
-
-  const res = await generateText({
-    model: resolved.model as any,
-    system,
-    messages: [
-      {
-        role: "user",
-        content: input.imageDataUrl
-          ? ([
-              { type: "text", text: input.prompt },
-              { type: "image", image: input.imageDataUrl },
-            ] as any)
-          : input.prompt,
-      },
-    ],
-    maxRetries: 2,
+  allowWeb?: boolean;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+}) {
+  const { agentAsk } = await import("./agent-runtime.server");
+  return agentAsk({
+    prompt: input.prompt,
+    ...(input.imageDataUrl ? { imageDataUrl: input.imageDataUrl } : {}),
+    ...(input.history ? { history: input.history } : {}),
+    allowWeb: input.allowWeb === true,
   });
-
-  return { reply: res.text ?? "", ms: Date.now() - started, modelTier: resolved.provider };
 }
