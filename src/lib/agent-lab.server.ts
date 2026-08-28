@@ -540,7 +540,3 @@ export async function testAgent(input: {
     allowWeb: input.allowWeb === true,
   });
 }
-
-
-  return { reply: res.text ?? "", ms: Date.now() - started, modelTier: resolved.provider };
-}
