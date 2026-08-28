@@ -144,18 +144,46 @@ export function ModuleTiles() {
     <div className="mx-auto grid w-full max-w-7xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {tiles.map((tile) => {
         const unlocked = tile.state?.unlocked === true;
+        const active = pressed === tile.key;
         return (
           <button
             key={tile.key}
             type="button"
-            onClick={() => void navigate({ to: unlocked ? tile.to : "/subscribe" })}
-            className="group flex items-center gap-3 rounded-2xl border border-border/60 bg-card/50 p-4 text-left transition-colors hover:border-neon/50 hover:bg-neon/5"
+            aria-label={`${tile.title} — ${unlocked ? "open" : "locked"}`}
+            data-active={active ? "true" : undefined}
+            onPointerDown={() => setPressed(tile.key)}
+            onPointerUp={() => setPressed(null)}
+            onPointerCancel={() => setPressed(null)}
+            onPointerLeave={() => setPressed(null)}
+            onClick={() => {
+              setPressed(tile.key);
+              void navigate({ to: unlocked ? tile.to : "/subscribe" });
+            }}
+            className={cn(
+              "group relative isolate flex touch-manipulation items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left",
+              "transition-[transform,box-shadow,border-color,background-color] duration-150 will-change-transform select-none",
+              "border-border/60 bg-card/50 hover:border-neon/50 hover:bg-neon/5",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon/60 focus-visible:ring-offset-0",
+              "active:scale-[0.985] active:border-neon/70 active:bg-neon/10",
+              active && "scale-[0.985] border-neon/70 bg-neon/10 shadow-[inset_0_0_0_1px_hsl(var(--neon)/0.45)]",
+            )}
+            style={{ WebkitTapHighlightColor: "transparent" }}
           >
+            {/* Glow stays inside the tile: clipped by overflow-hidden. */}
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-0 -z-10 rounded-2xl opacity-0 transition-opacity duration-200",
+                "bg-[radial-gradient(120%_120%_at_0%_0%,hsl(var(--neon)/0.18),transparent_60%)]",
+                "group-hover:opacity-100 group-active:opacity-100",
+                active && "opacity-100",
+              )}
+            />
             <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-neon/30 bg-neon/10 text-neon">
               <tile.icon className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-base font-bold text-white">
+              <span className="flex items-center gap-2 text-base font-bold text-foreground">
                 {tile.title}
                 {unlocked ? (
                   <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[10px] text-emerald-300">
