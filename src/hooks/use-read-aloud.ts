@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 import { cancelSpeech, createSpeechStream } from "@/lib/speech";
+import { readLocalVoiceSettings, speedRate } from "@/lib/voice-settings";
 import { useAuth } from "@/lib/auth-context";
 
 const STORAGE_KEY_BASE = "bq.readAloud";
