@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 import { cancelSpeech, createSpeechStream } from "@/lib/speech";
+import { readLocalVoiceSettings, speedRate } from "@/lib/voice-settings";
 import { useAuth } from "@/lib/auth-context";
 
 const STORAGE_KEY_BASE = "bq.readAloud";
@@ -57,16 +58,31 @@ export function useReadAloud(messages: UIMessage[], streaming: boolean) {
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant") return;
 
+    // Read aloud always uses the account's saved voice, language and speed —
+    // the same settings Live Voice speaks with, never a silent default voice.
+    const openStream = () => {
+      const saved = readLocalVoiceSettings();
+      return createSpeechStream({
+        voiceId: saved.voiceId,
+        lang: saved.language,
+        rate: speedRate(saved.speed),
+      });
+    };
+
     // A new assistant message always starts a fresh spoken session.
     if (messageIdRef.current !== last.id) {
       streamRef.current?.end();
       messageIdRef.current = last.id;
       spokenRef.current = "";
-      streamRef.current = createSpeechStream();
+      streamRef.current = openStream();
     }
     const full = textOf(last);
     if (full.length > spokenRef.current.length) {
-      streamRef.current?.push(full.slice(spokenRef.current.length));
+      const pending = full.slice(spokenRef.current.length);
+      // Text that lands after the stream was closed (the final server rewrite)
+      // still gets spoken instead of being silently dropped.
+      if (!streamRef.current) streamRef.current = openStream();
+      streamRef.current.push(pending);
       spokenRef.current = full;
     }
     if (!streaming) {
