@@ -26,6 +26,7 @@ import {
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getModuleAccess } from "@/lib/access.functions";
 import { useAuth } from "@/lib/auth-context";
+import { cn } from "@/lib/utils";
 
 type Access = Awaited<ReturnType<typeof getModuleAccess>>;
 
@@ -33,6 +34,7 @@ export function ModuleTiles() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [access, setAccess] = useState<Access | null>(null);
+  const [pressed, setPressed] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
