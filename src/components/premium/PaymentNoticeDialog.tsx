@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/pricing";
+import { PaymentBrandStrip } from "@/components/credits/PaymentMethods";
+
 
 export type PaymentPreview = {
   planName: string;
@@ -141,6 +143,9 @@ export function PaymentNoticeDialog({
               )}
               <li>The amount above does not change on the next screen.</li>
             </ul>
+
+            <PaymentBrandStrip />
+
 
             <div className="flex gap-2 rounded-2xl border border-neon/30 bg-neon/5 p-3">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-neon" />

@@ -370,3 +370,37 @@ export function PaymentMethods({
     </div>
   );
 }
+
+/**
+ * Read-only strip of the real brand marks, shown before the buyer is sent to
+ * the secure checkout page so they can see which methods are accepted.
+ */
+export function PaymentBrandStrip({ className }: { className?: string }) {
+  const applePay = useApplePaySupported();
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-white/90 px-3 py-2",
+        className,
+      )}
+      aria-label="Accepted payment methods"
+    >
+      <Visa />
+      <Mastercard />
+      <Verve />
+      <BankMark />
+      <TransferMark />
+      <UssdMark />
+      <MobileMoneyMark />
+      <span className="text-black">
+        <GooglePay />
+      </span>
+      {applePay ? (
+        <span className="text-black">
+          <ApplePay />
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
