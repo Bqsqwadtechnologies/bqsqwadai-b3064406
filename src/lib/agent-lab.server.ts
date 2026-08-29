@@ -288,11 +288,13 @@ export async function runTrainingJob(): Promise<TrainingJob> {
     await adminSetDoc(`${JOBS}/${id}`, base);
 
     // Distil the training set into reusable knowledge entries (RAG layer).
-    // This runs on the AGENT runtime (never the app's OpenAI connection).
-    const { generateText } = await import("ai");
-    const { resolveAgentRuntime } = await import("./agent-runtime.server");
+    // This runs on the AGENT runtime (OpenAI Responses API, server-side only).
+    // No foundation model is fine-tuned: changing information belongs in the
+    // retrieval layer, which is what this step builds.
+    const { resolveAgentRuntime, agentGenerate } = await import("./agent-runtime.server");
     const { build: buildAgentModel, info: runtimeInfo } = resolveAgentRuntime();
-    if (!buildAgentModel) return fail(runtimeInfo.reason ?? "No Agent runtime is available to build the dataset.");
+    if (!buildAgentModel)
+      return fail(runtimeInfo.reason ?? "No Agent runtime is available to build the dataset.");
 
     const corpus = trainSet
       .slice(-60)
@@ -300,13 +302,24 @@ export async function runTrainingJob(): Promise<TrainingJob> {
       .join("\n\n")
       .slice(0, 40_000);
 
-    const distilled = await generateText({
-      model: buildAgentModel() as never,
-      system:
-        "You compress support transcripts into durable, factual knowledge entries for an assistant. Output STRICT JSON only: {\"entries\":[{\"title\":\"…\",\"content\":\"…\"}]} with at most 8 entries. Never include names, emails, phone numbers, IDs, credentials or any personal data. Skip anything that is not a durable, reusable fact or rule.",
-      prompt: corpus,
-      maxRetries: 2,
-    } as never);
+    let distilledText = "";
+    try {
+      distilledText = await agentGenerate({
+        system:
+          "You compress support transcripts and approved documents into durable, factual knowledge entries for an assistant. Output STRICT JSON only: {\"entries\":[{\"title\":\"…\",\"content\":\"…\"}]} with at most 8 entries. Never include names, emails, phone numbers, IDs, credentials or any personal data. Skip anything that is not a durable, reusable fact or rule.",
+        messages: [{ role: "user", content: corpus }],
+        build: buildAgentModel,
+        responsesApi: runtimeInfo.responsesApi,
+      });
+    } catch (error) {
+      // The real provider error, at the exact failed stage.
+      return fail(
+        `Dataset build failed on ${runtimeInfo.label} (${runtimeInfo.modelId}): ${
+          error instanceof Error ? error.message : String(error)
+        }`.slice(0, 500),
+      );
+    }
+
 
     let entries: Array<{ title: string; content: string }> = [];
     try {
