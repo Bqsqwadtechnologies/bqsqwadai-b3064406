@@ -304,6 +304,39 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
             // dropped by the client, which is what killed every "Thinking" turn).
             const response = result.toUIMessageStreamResponse({
               originalMessages: uiMessages,
+              // Persist the EXACT messages the UI ended up with. This is the
+              // only place the complete accumulated assistant message exists.
+              onFinish: async ({ messages }) => {
+                if (uid === "GUEST") return;
+                try {
+                  const { writeChat } = await import("@/lib/chat.server");
+                  const finalMessages = (messages as any[]).map((m) => {
+                    if (m.role !== "assistant") return m;
+                    const text = (m.parts ?? [])
+                      .filter((p: any) => p?.type === "text")
+                      .map((p: any) => p.text)
+                      .join("");
+                    return { ...m, content: text };
+                  });
+                  // Attach any real generated image so it survives a reload.
+                  const last = finalMessages[finalMessages.length - 1];
+                  if (last?.role === "assistant" && generatedImages.length > 0) {
+                    last.parts = [
+                      ...(last.parts ?? []),
+                      ...generatedImages.map((img) => ({
+                        type: "file",
+                        mediaType: "image/png",
+                        filename: img.prompt.slice(0, 120),
+                        url: img.url,
+                      })),
+                    ];
+                  }
+                  await writeChat(uid, (chatId as string) || "default", finalMessages as any);
+                  logTrace(ctx, "Conversation persisted", { count: finalMessages.length });
+                } catch (e) {
+                  logError(ctx, "Conversation persistence failed", e);
+                }
+              },
               onError: (error) => {
                 logError(ctx, "UI stream error", error);
                 return error instanceof Error
@@ -311,6 +344,7 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                   : "Something went wrong. Please try again.";
               },
             });
+
             response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
             response.headers.set('X-Content-Type-Options', 'nosniff');
             response.headers.set('X-Request-Id', ctx.requestId);
