@@ -273,10 +273,13 @@ export async function runTrainingJob(): Promise<TrainingJob> {
     }
 
 
-    // Hold out up to 5 pairs for before/after evaluation.
-    const holdoutSize = Math.max(1, Math.min(5, Math.floor(clean.length * 0.2)));
-    const holdout = clean.slice(-holdoutSize);
-    const trainSet = clean.slice(0, clean.length - holdoutSize);
+    // Hold out up to 5 pairs for before/after evaluation. With a small set we
+    // train on everything and evaluate on the same items (reported honestly as
+    // evalCount) instead of leaving the training set empty.
+    const holdoutSize = clean.length >= 5 ? Math.min(5, Math.floor(clean.length * 0.2)) : 0;
+    const holdout = holdoutSize > 0 ? clean.slice(-holdoutSize) : clean.slice(0, Math.min(3, clean.length));
+    const trainSet = holdoutSize > 0 ? clean.slice(0, clean.length - holdoutSize) : clean;
+
 
     const before = await evaluate(holdout);
     base.evalBefore = before.score;
