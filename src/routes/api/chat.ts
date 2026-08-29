@@ -249,31 +249,23 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                         });
                       }
                       
-                      if (uid !== "GUEST") {
-                        const { writeChat } = await import("@/lib/chat.server");
-                        // Persist any real generated image alongside the reply so it
-                        // is still visible when the conversation is reopened.
-                        const imageParts = generatedImages.map((img) => ({
-                          type: "file",
-                          mediaType: "image/png",
-                          filename: img.prompt.slice(0, 120),
-                          url: img.url,
-                        }));
-                        await writeChat(uid, (chatId as string) || "default", [
-                          ...uiMessages, 
-                          { 
-                            role: "assistant", 
-                            content: res.text, 
-                            parts: [{ type: "text", text: res.text }, ...imageParts] 
-                          } as any
-                        ]);
-                      }
+                      // NOTE: conversation persistence happens in the UI-message
+                      // stream's own onFinish (below) so the saved reply is the
+                      // exact message the UI rendered. `res.text` only holds the
+                      // LAST step of a multi-step tool run, which is what made
+                      // completed answers reappear truncated after a refresh.
 
+                      // Full assistant text across every step of this turn.
+                      const fullText =
+                        ((res as any).steps ?? [])
+                          .map((s: any) => (typeof s?.text === "string" ? s.text : ""))
+                          .filter((t: string) => t.trim().length > 0)
+                          .join("\n\n") || (res.text ?? "");
 
                       // Optional AI Improvement Agent: writes nothing unless the
                       // admin switch is ON *and* this user opted in. Redaction
                       // happens inside recordImprovementSample.
-                      if (uid !== "GUEST" && res.text) {
+                      if (uid !== "GUEST" && fullText) {
                         const lastUser = [...uiMessages]
                           .reverse()
                           .find((m: any) => m.role === "user");
@@ -291,10 +283,11 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                           await recordImprovementSample({
                             uid,
                             prompt: promptText,
-                            reply: res.text,
+                            reply: fullText,
                           }).catch(() => false);
                         }
                       }
+
                     } catch (e) {
                       logError(ctx, "Post-stream tasks failed", e);
                     }
