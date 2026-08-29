@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/pricing";
+import { PaymentBrandStrip } from "@/components/credits/PaymentMethods";
+
 
 export type PaymentPreview = {
   planName: string;
