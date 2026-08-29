@@ -219,8 +219,35 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     const targetId = chatId || "default";
     if (messages.length > 0) {
       localStorage.setItem(`bq_chat_history_${targetId}`, JSON.stringify(messages));
+      localStorage.setItem("bq_chat_last_activity", String(Date.now()));
     }
   }, [messages, chatId]);
+
+  // Session expiration: after 20 minutes of inactivity the next visit starts a
+  // fresh conversation instead of silently continuing an old one.
+  useEffect(() => {
+    const SESSION_IDLE_MS = 20 * 60 * 1000;
+    const checkIdle = () => {
+      const raw = Number(localStorage.getItem("bq_chat_last_activity") ?? 0);
+      if (!raw) return;
+      if (Date.now() - raw < SESSION_IDLE_MS) return;
+      localStorage.setItem("bq_chat_last_activity", String(Date.now()));
+      const nextId = crypto.randomUUID();
+      void navigate({ to: "/chat", search: { c: nextId } });
+    };
+    checkIdle();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkIdle();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(checkIdle, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   const isBusy = status === "submitted" || status === "streaming";
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
