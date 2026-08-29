@@ -142,6 +142,9 @@ export function PaymentNoticeDialog({
               <li>The amount above does not change on the next screen.</li>
             </ul>
 
+            <PaymentBrandStrip />
+
+
             <div className="flex gap-2 rounded-2xl border border-neon/30 bg-neon/5 p-3">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-neon" />
               <p className="text-xs text-muted-foreground">
