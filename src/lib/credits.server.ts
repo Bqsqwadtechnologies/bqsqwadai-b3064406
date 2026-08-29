@@ -1369,10 +1369,10 @@ export async function reserveChatCredits(input: {
   admin: boolean;
   freeRemaining: number;
 }> {
-  const pricing = await getPricing();
-  const freeLimit = Math.max(0, Number(pricing.dailyLimits?.dailyFreeChatRequests ?? 5));
   const freeUsage = await getDailyChatUsage(input.uid);
+  const freeLimit = freeUsage.limit;
   const reservationId = newId();
+
 
   // Idempotent: if the same requestId already reserved/released, return that state.
   const existing = await findChatReservationByRequestId(input.requestId);
