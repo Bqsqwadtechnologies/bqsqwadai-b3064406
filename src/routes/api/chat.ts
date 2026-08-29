@@ -249,31 +249,23 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                         });
                       }
                       
-                      if (uid !== "GUEST") {
-                        const { writeChat } = await import("@/lib/chat.server");
-                        // Persist any real generated image alongside the reply so it
-                        // is still visible when the conversation is reopened.
-                        const imageParts = generatedImages.map((img) => ({
-                          type: "file",
-                          mediaType: "image/png",
-                          filename: img.prompt.slice(0, 120),
-                          url: img.url,
-                        }));
-                        await writeChat(uid, (chatId as string) || "default", [
-                          ...uiMessages, 
-                          { 
-                            role: "assistant", 
-                            content: res.text, 
-                            parts: [{ type: "text", text: res.text }, ...imageParts] 
-                          } as any
-                        ]);
-                      }
+                      // NOTE: conversation persistence happens in the UI-message
+                      // stream's own onFinish (below) so the saved reply is the
+                      // exact message the UI rendered. `res.text` only holds the
+                      // LAST step of a multi-step tool run, which is what made
+                      // completed answers reappear truncated after a refresh.
 
+                      // Full assistant text across every step of this turn.
+                      const fullText =
+                        ((res as any).steps ?? [])
+                          .map((s: any) => (typeof s?.text === "string" ? s.text : ""))
+                          .filter((t: string) => t.trim().length > 0)
+                          .join("\n\n") || (res.text ?? "");
 
                       // Optional AI Improvement Agent: writes nothing unless the
                       // admin switch is ON *and* this user opted in. Redaction
                       // happens inside recordImprovementSample.
-                      if (uid !== "GUEST" && res.text) {
+                      if (uid !== "GUEST" && fullText) {
                         const lastUser = [...uiMessages]
                           .reverse()
                           .find((m: any) => m.role === "user");
@@ -291,10 +283,11 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                           await recordImprovementSample({
                             uid,
                             prompt: promptText,
-                            reply: res.text,
+                            reply: fullText,
                           }).catch(() => false);
                         }
                       }
+
                     } catch (e) {
                       logError(ctx, "Post-stream tasks failed", e);
                     }
@@ -311,6 +304,39 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
             // dropped by the client, which is what killed every "Thinking" turn).
             const response = result.toUIMessageStreamResponse({
               originalMessages: uiMessages,
+              // Persist the EXACT messages the UI ended up with. This is the
+              // only place the complete accumulated assistant message exists.
+              onFinish: async ({ messages }) => {
+                if (uid === "GUEST") return;
+                try {
+                  const { writeChat } = await import("@/lib/chat.server");
+                  const finalMessages = (messages as any[]).map((m) => {
+                    if (m.role !== "assistant") return m;
+                    const text = (m.parts ?? [])
+                      .filter((p: any) => p?.type === "text")
+                      .map((p: any) => p.text)
+                      .join("");
+                    return { ...m, content: text };
+                  });
+                  // Attach any real generated image so it survives a reload.
+                  const last = finalMessages[finalMessages.length - 1];
+                  if (last?.role === "assistant" && generatedImages.length > 0) {
+                    last.parts = [
+                      ...(last.parts ?? []),
+                      ...generatedImages.map((img) => ({
+                        type: "file",
+                        mediaType: "image/png",
+                        filename: img.prompt.slice(0, 120),
+                        url: img.url,
+                      })),
+                    ];
+                  }
+                  await writeChat(uid, (chatId as string) || "default", finalMessages as any);
+                  logTrace(ctx, "Conversation persisted", { count: finalMessages.length });
+                } catch (e) {
+                  logError(ctx, "Conversation persistence failed", e);
+                }
+              },
               onError: (error) => {
                 logError(ctx, "UI stream error", error);
                 return error instanceof Error
@@ -318,6 +344,7 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                   : "Something went wrong. Please try again.";
               },
             });
+
             response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
             response.headers.set('X-Content-Type-Options', 'nosniff');
             response.headers.set('X-Request-Id', ctx.requestId);

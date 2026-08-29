@@ -1111,8 +1111,15 @@ export type DailyChatUsage = {
 };
 
 export async function getDailyChatUsage(uid: string): Promise<DailyChatUsage> {
+  // Launch policy: exactly 5 free AI requests per user per calendar day. A
+  // stale stored value (the old 15) can never widen the allowance.
+  const { DEFAULT_DAILY_LIMITS } = await import("./pricing");
   const pricing = await getPricing();
-  const limit = Math.max(0, Number(pricing.dailyLimits.dailyFreeChatRequests) || 0);
+  const stored = Number(pricing.dailyLimits?.dailyFreeChatRequests);
+  const limit = Number.isFinite(stored)
+    ? Math.max(0, Math.min(stored, DEFAULT_DAILY_LIMITS.dailyFreeChatRequests))
+    : DEFAULT_DAILY_LIMITS.dailyFreeChatRequests;
+
   const date = todayKey();
   const doc = await adminGetDoc(`dailyUsage/${uid}_${date}`);
   return {
@@ -1362,10 +1369,10 @@ export async function reserveChatCredits(input: {
   admin: boolean;
   freeRemaining: number;
 }> {
-  const pricing = await getPricing();
-  const freeLimit = Math.max(0, Number(pricing.dailyLimits?.dailyFreeChatRequests ?? 15));
   const freeUsage = await getDailyChatUsage(input.uid);
+  const freeLimit = freeUsage.limit;
   const reservationId = newId();
+
 
   // Idempotent: if the same requestId already reserved/released, return that state.
   const existing = await findChatReservationByRequestId(input.requestId);

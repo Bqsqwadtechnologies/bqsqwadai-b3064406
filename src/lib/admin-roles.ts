@@ -160,33 +160,35 @@ export const SENSITIVE_ACTIONS = [
 
 export type SensitiveAction = (typeof SENSITIVE_ACTIONS)[number];
 
+/**
+ * Two-admin approval is reserved for destructive account/business deletion.
+ * Configuration changes (security config, maintenance, access revoke) are
+ * audited but no longer require a second admin — the platform currently has a
+ * single authorized owner, so those gates blocked all routine administration.
+ */
 export const FOUR_EYES_ACTIONS: SensitiveAction[] = [
   "account.delete",
   "business.delete",
-  "access.revoke",
   "bulk.suspend",
-  "security.config",
-  "system.lockdown",
-  "system.maintenance",
 ];
+
 
 /**
  * Actions requiring Step-Up authentication (WebAuthn/Passkey or fresh TOTP)
  * within the last 5 minutes.
  */
+/**
+ * Step-up (passkey / emailed code / security question) is reserved for
+ * IRREVERSIBLE, destructive operations only. Routine administrative changes
+ * (pricing, roles, security config, maintenance, agent training) are protected
+ * by normal authentication + role authorization + audit logging instead — the
+ * extra prompt on every ordinary save was blocking day-to-day admin work.
+ */
 export const STEP_UP_ACTIONS: (SensitiveAction | AdminPermission)[] = [
-  "pricing.change",
-  "role.change",
   "account.delete",
   "business.delete",
-  "access.revoke",
-  "security.config",
-  "passkey.manage",
-  "pricing.manage",
-  "admins.manage",
-  "system.lockdown",
-  "system.maintenance",
 ];
+
 
 export const STEP_UP_MINUTES = 5;
 
