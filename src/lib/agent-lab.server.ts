@@ -536,6 +536,7 @@ export async function getAgentLabOverview() {
       import("./agent-versions.server").then((m) => m.listAgentVersions(12)),
       listMaterials(20),
     ]);
+  const alerts = await agentAlerts().catch(() => [] as AgentAlert[]);
 
   const agentKnowledge = training.knowledge.filter((k) => k.id.startsWith("agent_"));
   const last = jobs[0] ?? null;
@@ -543,6 +544,7 @@ export async function getAgentLabOverview() {
 
   return {
     config,
+    alerts,
     jobs,
     health,
     diagnostics,
