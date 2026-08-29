@@ -324,7 +324,6 @@ export async function agentAsk(input: AgentAskInput): Promise<AgentAnswer> {
     : "none — the Agent has no stored knowledge matching this question.";
 
   try {
-    const { generateText } = await import("ai");
     const messages: Array<Record<string, unknown>> = [];
     for (const turn of (input.history ?? []).slice(-8)) {
       messages.push({ role: turn.role, content: turn.content.slice(0, 4000) });
@@ -339,15 +338,14 @@ export async function agentAsk(input: AgentAskInput): Promise<AgentAnswer> {
         : `${input.prompt}\n\nRETRIEVED KNOWLEDGE:\n${knowledgeBlock}${webBlock}`,
     });
 
-    const res = await generateText({
-      model: build() as never,
+    const generated = await agentGenerate({
       system: AGENT_SYSTEM,
-      messages: messages as never,
-      maxRetries: 1,
-      temperature: 0.4,
-    } as never);
+      messages,
+      build,
+      responsesApi: info.responsesApi,
+    });
 
-    const reply = (res.text ?? "").trim();
+    const reply = generated;
     const { screenAnswer } = await import("./truthguard.server");
     return {
       ...base,
@@ -420,6 +418,6 @@ export async function agentDiagnostics() {
         "Offline inference requires an on-device model runtime (for example an ExecuTorch/llama.cpp/MediaPipe LLM build) bundled into the Android/iOS shell. None is installed, so the Agent cannot answer without a network connection.",
     },
     version: Number(version?.version) || 0,
-    usesOpenAi: false,
+    usesOpenAi: info.id === "openai-responses",
   };
 }
