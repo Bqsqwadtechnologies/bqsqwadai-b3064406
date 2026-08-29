@@ -16,7 +16,14 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
   if (attachments.length === 0) return null;
 
   return (
-    <div className={cn("flex w-full flex-wrap gap-2 px-3 pt-3", className)}>
+    <div
+      className={cn(
+        // Multiple files scroll horizontally so the composer never grows tall.
+        "flex w-full gap-2 overflow-x-auto overscroll-x-contain px-3 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
+    >
+
       {attachments.map((a) => (
         <div
           key={a.id}
