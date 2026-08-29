@@ -228,8 +228,15 @@ export async function runTrainingJob(): Promise<TrainingJob> {
   if (!config.trainingEnabled) return fail("Training is deactivated by the administrator.");
 
   try {
-    const rows = await adminListDocs(SAMPLES).catch(() => [] as Array<Record<string, unknown>>);
-    base.samplesSeen = rows.length;
+    // TWO eligible sources, both privacy-filtered:
+    //  1. consented user interactions (aiImprovementSamples)
+    //  2. admin-approved uploaded material (agentMaterials)
+    // Ignoring source 2 was the real reason "Training Failed" every time the
+    // admin uploaded documents but no consented conversations existed yet.
+    const [rows, materialRows] = await Promise.all([
+      adminListDocs(SAMPLES).catch(() => [] as Array<Record<string, unknown>>),
+      adminListDocs("agentMaterials").catch(() => [] as Array<Record<string, unknown>>),
+    ]);
 
     const clean: Array<{ prompt: string; reply: string }> = [];
     let rejected = 0;
@@ -242,16 +249,29 @@ export async function runTrainingJob(): Promise<TrainingJob> {
       }
       clean.push({ prompt: prompt.text, reply: reply.text });
     }
+    // Admin material becomes a (title → content) knowledge pair.
+    for (const row of materialRows) {
+      const title = String(row.title ?? "").trim();
+      const body = filterForTraining(String(row.content ?? ""));
+      if (!title || !body.ok) {
+        rejected += 1;
+        continue;
+      }
+      clean.push({ prompt: title, reply: body.text });
+    }
+
+    base.samplesSeen = rows.length + materialRows.length;
     base.samplesAccepted = clean.length;
     base.samplesRejected = rejected;
     base.progress = 25;
     await adminSetDoc(`${JOBS}/${id}`, base);
 
-    if (clean.length < 4) {
+    if (clean.length < 1) {
       return fail(
-        `Not enough eligible interactions yet (${clean.length}). At least 4 are needed to train and evaluate.`,
+        "Nothing eligible to process yet. Upload approved material in the Lab, or wait for consented conversations.",
       );
     }
+
 
     // Hold out up to 5 pairs for before/after evaluation.
     const holdoutSize = Math.max(1, Math.min(5, Math.floor(clean.length * 0.2)));
