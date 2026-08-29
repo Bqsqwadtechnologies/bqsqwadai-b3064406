@@ -153,7 +153,7 @@ export const DEFAULT_DAILY_LIMITS: DailyLimits = {
   fileUploads: 3,
   imageAnalysis: 3,
   homeworkHelp: 3,
-  dailyFreeChatRequests: 15,
+  dailyFreeChatRequests: 5,
 };
 
 export type CreditPackage = {

@@ -1363,7 +1363,7 @@ export async function reserveChatCredits(input: {
   freeRemaining: number;
 }> {
   const pricing = await getPricing();
-  const freeLimit = Math.max(0, Number(pricing.dailyLimits?.dailyFreeChatRequests ?? 15));
+  const freeLimit = Math.max(0, Number(pricing.dailyLimits?.dailyFreeChatRequests ?? 5));
   const freeUsage = await getDailyChatUsage(input.uid);
   const reservationId = newId();
 
