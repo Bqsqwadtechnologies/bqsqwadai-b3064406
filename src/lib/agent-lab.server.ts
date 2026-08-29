@@ -6,8 +6,9 @@
  * the BQ Sqwad AI Agent.
  *
  * Hard boundaries:
- *  - No OpenAI/Gemini foundation model is trained or fine-tuned, and no
- *    provider API key is read, changed or exposed here.
+ *  - No OpenAI foundation model is trained or fine-tuned. The Agent's
+ *    generation runs on the configured OpenAI account; improvement happens in
+ *    this platform's own retrieval/knowledge layer. No key is ever exposed.
  *  - Nothing is ingested unless the admin switch is on AND that user consented.
  *  - Every sample is re-redacted before it can reach the dataset; samples that
  *    still contain excluded data are rejected outright.
@@ -288,11 +289,13 @@ export async function runTrainingJob(): Promise<TrainingJob> {
     await adminSetDoc(`${JOBS}/${id}`, base);
 
     // Distil the training set into reusable knowledge entries (RAG layer).
-    // This runs on the AGENT runtime (never the app's OpenAI connection).
-    const { generateText } = await import("ai");
-    const { resolveAgentRuntime } = await import("./agent-runtime.server");
+    // This runs on the AGENT runtime (OpenAI Responses API, server-side only).
+    // No foundation model is fine-tuned: changing information belongs in the
+    // retrieval layer, which is what this step builds.
+    const { resolveAgentRuntime, agentGenerate } = await import("./agent-runtime.server");
     const { build: buildAgentModel, info: runtimeInfo } = resolveAgentRuntime();
-    if (!buildAgentModel) return fail(runtimeInfo.reason ?? "No Agent runtime is available to build the dataset.");
+    if (!buildAgentModel)
+      return fail(runtimeInfo.reason ?? "No Agent runtime is available to build the dataset.");
 
     const corpus = trainSet
       .slice(-60)
@@ -300,17 +303,28 @@ export async function runTrainingJob(): Promise<TrainingJob> {
       .join("\n\n")
       .slice(0, 40_000);
 
-    const distilled = await generateText({
-      model: buildAgentModel() as never,
-      system:
-        "You compress support transcripts into durable, factual knowledge entries for an assistant. Output STRICT JSON only: {\"entries\":[{\"title\":\"…\",\"content\":\"…\"}]} with at most 8 entries. Never include names, emails, phone numbers, IDs, credentials or any personal data. Skip anything that is not a durable, reusable fact or rule.",
-      prompt: corpus,
-      maxRetries: 2,
-    } as never);
+    let distilledText = "";
+    try {
+      distilledText = await agentGenerate({
+        system:
+          "You compress support transcripts and approved documents into durable, factual knowledge entries for an assistant. Output STRICT JSON only: {\"entries\":[{\"title\":\"…\",\"content\":\"…\"}]} with at most 8 entries. Never include names, emails, phone numbers, IDs, credentials or any personal data. Skip anything that is not a durable, reusable fact or rule.",
+        messages: [{ role: "user", content: corpus }],
+        build: buildAgentModel,
+        responsesApi: runtimeInfo.responsesApi,
+      });
+    } catch (error) {
+      // The real provider error, at the exact failed stage.
+      return fail(
+        `Dataset build failed on ${runtimeInfo.label} (${runtimeInfo.modelId}): ${
+          error instanceof Error ? error.message : String(error)
+        }`.slice(0, 500),
+      );
+    }
+
 
     let entries: Array<{ title: string; content: string }> = [];
     try {
-      const text = String((distilled as { text?: string }).text ?? "");
+      const text = distilledText;
       const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
       const parsed = JSON.parse(json) as { entries?: Array<{ title?: string; content?: string }> };
       entries = (parsed.entries ?? [])
@@ -522,6 +536,7 @@ export async function getAgentLabOverview() {
       import("./agent-versions.server").then((m) => m.listAgentVersions(12)),
       listMaterials(20),
     ]);
+  const alerts = await agentAlerts().catch(() => [] as AgentAlert[]);
 
   const agentKnowledge = training.knowledge.filter((k) => k.id.startsWith("agent_"));
   const last = jobs[0] ?? null;
@@ -529,6 +544,7 @@ export async function getAgentLabOverview() {
 
   return {
     config,
+    alerts,
     jobs,
     health,
     diagnostics,
@@ -548,7 +564,7 @@ export async function getAgentLabOverview() {
   };
 }
 
-/** Admin-only test of the real Agent runtime (never OpenAI). */
+/** Admin-only test of the real Agent runtime. */
 export async function testAgent(input: {
   prompt: string;
   imageDataUrl?: string;
@@ -562,4 +578,152 @@ export async function testAgent(input: {
     ...(input.history ? { history: input.history } : {}),
     allowWeb: input.allowWeb === true,
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Monitoring & alerts                                                        */
+/* -------------------------------------------------------------------------- */
+
+export type AgentAlert = {
+  id: string;
+  severity: "warning" | "critical";
+  title: string;
+  detail: string;
+};
+
+/** Latency above this (ms) on the Agent test path is reported as degraded. */
+export const AGENT_LATENCY_THRESHOLD_MS = 12_000;
+/** Failure share (%) across recent jobs that counts as a spike. */
+export const AGENT_FAILURE_SPIKE_PERCENT = 40;
+
+/**
+ * Real alerts derived from persisted job records and the live runtime — never
+ * synthetic. Rendered in the Lab and recorded as admin incidents so failures
+ * are noticed instead of sitting silently in a table.
+ */
+export async function agentAlerts(): Promise<AgentAlert[]> {
+  const jobs = await listTrainingJobs(10);
+  const alerts: AgentAlert[] = [];
+
+  const finished = jobs.filter((j) => j.status === "completed" || j.status === "failed");
+  const failed = finished.filter((j) => j.status === "failed");
+  const rate = finished.length ? (failed.length / finished.length) * 100 : 0;
+  if (finished.length >= 3 && rate >= AGENT_FAILURE_SPIKE_PERCENT) {
+    alerts.push({
+      id: "training-failure-spike",
+      severity: "critical",
+      title: `Training failure spike — ${Math.round(rate)}% of the last ${finished.length} jobs failed`,
+      detail: failed[0]?.error || "See the job list for the exact failed stage.",
+    });
+  }
+
+  const slow = finished.filter((j) => j.durationMs > 0 && j.durationMs > AGENT_LATENCY_THRESHOLD_MS * 10);
+  if (slow.length > 0) {
+    alerts.push({
+      id: "training-latency",
+      severity: "warning",
+      title: `${slow.length} training job(s) exceeded the expected duration`,
+      detail: `Slowest run took ${Math.round((slow[0]!.durationMs / 1000))}s.`,
+    });
+  }
+
+  const { resolveAgentRuntime } = await import("./agent-runtime.server");
+  const { info } = resolveAgentRuntime();
+  if (!info.available) {
+    alerts.push({
+      id: "runtime-unavailable",
+      severity: "critical",
+      title: "The Agent has no generation runtime",
+      detail: info.reason ?? "No provider credential is configured on the server.",
+    });
+  }
+
+  const truthFlags = await adminListDocs("agentTruthFlags").catch(
+    () => [] as Array<Record<string, unknown>>,
+  );
+  if (truthFlags.length >= 5) {
+    alerts.push({
+      id: "truthguard-flags",
+      severity: "warning",
+      title: `TruthGuard flagged ${truthFlags.length} Agent answers`,
+      detail: "Review the flagged answers before widening Agent access.",
+    });
+  }
+
+  for (const alert of alerts) {
+    await adminSetDoc(
+      `agentAlerts/${alert.id}`,
+      { ...alert, seenAt: new Date().toISOString() },
+      false,
+    ).catch(() => undefined);
+  }
+
+  return alerts;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Diagnostics export                                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Full, downloadable training + Agent diagnostics: job ids, dataset items
+ * processed, privacy-filter counts, evaluation outcomes and the complete error
+ * message of every failed job. Nothing is summarised away.
+ */
+export async function buildAgentDiagnosticsExport() {
+  const [config, jobs, versions, materials, diagnostics, alerts, samples] = await Promise.all([
+    getAgentConfig(),
+    listTrainingJobs(200),
+    import("./agent-versions.server").then((m) => m.listAgentVersions(50)),
+    listMaterials(200),
+    import("./agent-runtime.server").then((m) => m.agentDiagnostics()),
+    agentAlerts(),
+    adminListDocs(SAMPLES).catch(() => [] as Array<Record<string, unknown>>),
+  ]);
+
+  return {
+    generatedAt: new Date().toISOString(),
+    agent: {
+      active: config.active,
+      trainingEnabled: config.trainingEnabled,
+      version: config.version,
+      runtime: diagnostics.runtime,
+      usesOpenAi: diagnostics.usesOpenAi,
+      knowledgeChunks: diagnostics.knowledgeChunks,
+      knowledgeBytes: diagnostics.knowledgeBytes,
+      memories: diagnostics.memories,
+      offlineRuntime: diagnostics.offlineRuntime,
+    },
+    consentedSamplesAvailable: samples.length,
+    alerts,
+    jobs: jobs.map((j) => ({
+      jobId: j.id,
+      status: j.status,
+      startedAt: j.startedAt,
+      finishedAt: j.finishedAt,
+      durationMs: j.durationMs,
+      datasetItemsSeen: j.samplesSeen,
+      datasetItemsProcessed: j.samplesAccepted,
+      privacyFilterRejected: j.samplesRejected,
+      knowledgeEntriesAdded: j.knowledgeAdded,
+      evaluation: {
+        before: j.evalBefore,
+        after: j.evalAfter,
+        itemsEvaluated: j.evalCount,
+        outcome:
+          j.evalBefore === null || j.evalAfter === null
+            ? "not evaluated"
+            : j.evalAfter > j.evalBefore
+              ? "improved"
+              : j.evalAfter < j.evalBefore
+                ? "regressed"
+                : "unchanged",
+      },
+      version: j.version,
+      /** Complete, unabridged failure reason. */
+      error: j.error,
+    })),
+    versions,
+    materials,
+  };
 }

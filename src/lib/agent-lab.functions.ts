@@ -120,3 +120,12 @@ export const rollbackAdminAgentVersion = createServerFn({ method: "POST" })
     const { getAgentLabOverview } = await import("./agent-lab.server");
     return { result, overview: await getAgentLabOverview() };
   });
+
+/** Full training + Agent diagnostics export (admin only). */
+export const exportAdminAgentDiagnostics = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string() }).parse(data))
+  .handler(async ({ data }) => {
+    await requirePermission(data.idToken, "system.manage");
+    const { buildAgentDiagnosticsExport } = await import("./agent-lab.server");
+    return buildAgentDiagnosticsExport();
+  });
