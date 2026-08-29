@@ -323,7 +323,7 @@ export async function runTrainingJob(): Promise<TrainingJob> {
 
     let entries: Array<{ title: string; content: string }> = [];
     try {
-      const text = String((distilled as { text?: string }).text ?? "");
+      const text = distilledText;
       const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
       const parsed = JSON.parse(json) as { entries?: Array<{ title?: string; content?: string }> };
       entries = (parsed.entries ?? [])
