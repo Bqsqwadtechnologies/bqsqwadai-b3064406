@@ -160,15 +160,18 @@ export const SENSITIVE_ACTIONS = [
 
 export type SensitiveAction = (typeof SENSITIVE_ACTIONS)[number];
 
+/**
+ * Two-admin approval is reserved for destructive account/business deletion.
+ * Configuration changes (security config, maintenance, access revoke) are
+ * audited but no longer require a second admin — the platform currently has a
+ * single authorized owner, so those gates blocked all routine administration.
+ */
 export const FOUR_EYES_ACTIONS: SensitiveAction[] = [
   "account.delete",
   "business.delete",
-  "access.revoke",
   "bulk.suspend",
-  "security.config",
-  "system.lockdown",
-  "system.maintenance",
 ];
+
 
 /**
  * Actions requiring Step-Up authentication (WebAuthn/Passkey or fresh TOTP)
