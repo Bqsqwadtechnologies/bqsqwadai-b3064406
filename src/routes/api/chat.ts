@@ -124,6 +124,10 @@ export const Route = createFileRoute("/api/chat")({
           /** Images the model actually produced this turn (persisted with the reply). */
           const generatedImages: Array<{ url: string; prompt: string }> = [];
 
+          /** Videos the model actually produced this turn (persisted with the reply). */
+          const generatedVideos: Array<{ url: string; prompt: string }> = [];
+
+
           /** Images the user attached to the latest turn — used as edit input. */
           const editSources: Array<{ name: string; mimeType: string; dataUrl: string }> = [];
           for (const part of (routingProbe?.parts ?? []) as any[]) {
@@ -220,17 +224,116 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
 
+          // Real video generation — reuses the HeyGen studio pipeline (reserves
+          // credits, refunds on provider failure, stores the finished MP4 and
+          // records it in the user's generation history).
+          const generateVideo = tool({
+            description:
+              "Create a real, playable video and show it in the chat. Call this whenever the user asks to make, generate, create or render a video, clip, ad, explainer or talking presenter. Also call it when the user asks to edit a video they described.",
+            inputSchema: z.object({
+              prompt: z
+                .string()
+                .describe(
+                  "Full self-contained brief or spoken script for the video, in the language the user used",
+                ),
+              seconds: z
+                .number()
+                .min(4)
+                .max(120)
+                .optional()
+                .describe("Requested length in seconds; omit to let the script decide"),
+              aspect: z
+                .enum(["16:9", "9:16", "1:1"])
+                .optional()
+                .describe("9:16 for reels/shorts/TikTok, otherwise 16:9"),
+              presenter: z
+                .boolean()
+                .optional()
+                .describe("True only when the user explicitly wants an avatar/person speaking"),
+            }),
+            execute: async ({ prompt, seconds, aspect, presenter }) => {
+              if (typeof idToken !== "string" || idToken.length < 20) {
+                return { error: "Video generation needs you to be signed in to BQ Sqwad AI." };
+              }
+              try {
+                const { runHeygenStart, runHeygenCheck } = await import(
+                  "@/lib/heygen-actions.server"
+                );
+                const started = await runHeygenStart({
+                  idToken,
+                  typeId: presenter === true ? "avatar-iii" : "video-agent",
+                  quality: "1080p",
+                  aspect: aspect ?? "16:9",
+                  text: prompt,
+                  ...(seconds ? { seconds } : {}),
+                  requestId: `${ctx.requestId}-video`,
+                });
+                logTrace(ctx, "generate_video started", {
+                  jobId: started.jobId,
+                  credits: started.estimatedCredits,
+                });
+
+                // Poll server-side for a while so short renders come back inside
+                // this turn; longer ones hand the jobId to the chat UI, which
+                // keeps polling and swaps in the player when it is ready.
+                const deadline = Date.now() + 140_000;
+                let phase = "Generating";
+                let progress = 20;
+                while (Date.now() < deadline) {
+                  await new Promise((r) => setTimeout(r, 6000));
+                  const status: any = await runHeygenCheck({ idToken, jobId: started.jobId });
+                  if (status?.status === "ready" && status.record?.url) {
+                    generatedVideos.push({ url: status.record.url, prompt });
+                    logTrace(ctx, "generate_video ready", { jobId: started.jobId });
+                    return {
+                      ok: true,
+                      url: status.record.url,
+                      seconds: status.seconds,
+                      credits: status.credits,
+                      note: "The video player is already shown in the chat. Describe the video briefly; never paste the URL.",
+                    };
+                  }
+                  if (status?.status === "failed") {
+                    return {
+                      error:
+                        status.message ||
+                        "The video could not be rendered and your credits were refunded.",
+                    };
+                  }
+                  phase = status?.phase ?? phase;
+                  progress = Math.max(progress, Number(status?.progress ?? 0));
+                }
+                return {
+                  ok: true,
+                  jobId: started.jobId,
+                  stage: phase,
+                  progress,
+                  estimatedCredits: started.estimatedCredits,
+                  note: "The render is still running and the chat is already showing a live progress player. Tell the user it is rendering and that they will be notified when it is ready.",
+                };
+              } catch (e) {
+                const message = e instanceof Error ? e.message : "Video generation failed.";
+                logError(ctx, "generate_video failed", e);
+                return { error: message };
+              }
+            },
+          });
+
           try {
             logTrace(ctx, "Starting streamText", { modelId: MODEL_ID });
+
             const result = streamText({
               model: model as any,
               system: `${BQ_SYSTEM_PROMPT}
 
 WEB SEARCH: You have a real tool called web_search. Call it whenever the user asks for current, recent, or verifiable facts (news, prices, scores, events, "search the web"). Never claim you searched unless the tool actually returned results. When you use it, list the source links you used. If it returns an error or no results, say so plainly.
 
-IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.`,
+IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.
+
+VIDEO: You have a real tool called generate_video. Whenever the user asks you to create, make, generate, render or edit a video, clip, reel, ad or explainer, CALL generate_video with a complete brief or script. Never answer "your video has been created" without calling the tool. The chat renders the real player and the progress bar itself, so never paste a URL and never claim the video is ready unless the tool returned a url. If it returns a jobId instead, say the render is still running and that they will be notified when it is done. If it returns an error, report that error exactly.`,
               messages: modelMessages,
-              tools: { web_search: webSearch, generate_image: generateImage },
+              tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo },
+
               stopWhen: stepCountIs(6),
               maxRetries: 3,
 
@@ -331,8 +434,60 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
                       })),
                     ];
                   }
+                  // Attach any real generated video so the player survives a reload.
+                  if (last?.role === "assistant" && generatedVideos.length > 0) {
+                    last.parts = [
+                      ...(last.parts ?? []),
+                      ...generatedVideos.map((vid) => ({
+                        type: "file",
+                        mediaType: "video/mp4",
+                        filename: vid.prompt.slice(0, 120),
+                        url: vid.url,
+                      })),
+                    ];
+                  }
                   await writeChat(uid, (chatId as string) || "default", finalMessages as any);
                   logTrace(ctx, "Conversation persisted", { count: finalMessages.length });
+
+                  // Tell the user their result is ready (in-app history + push).
+                  try {
+                    const { notifyTaskComplete } = await import("@/lib/notifications.server");
+                    const link = `/chat?c=${encodeURIComponent((chatId as string) || "default")}`;
+                    if (generatedVideos.length > 0) {
+                      await notifyTaskComplete({
+                        uid,
+                        kind: "video",
+                        title: "Your video is ready",
+                        body: generatedVideos[0]!.prompt,
+                        link,
+                      });
+                    } else if (generatedImages.length > 0) {
+                      await notifyTaskComplete({
+                        uid,
+                        kind: "image",
+                        title: "Your image is ready",
+                        body: generatedImages[0]!.prompt,
+                        link,
+                      });
+                    } else {
+                      const replyText = (last?.parts ?? [])
+                        .filter((p: any) => p?.type === "text")
+                        .map((p: any) => p.text)
+                        .join(" ");
+                      if (replyText.trim().length > 0) {
+                        await notifyTaskComplete({
+                          uid,
+                          kind: "chat",
+                          title: "BQ Sqwad AI replied",
+                          body: replyText,
+                          link,
+                        });
+                      }
+                    }
+                  } catch (e) {
+                    logError(ctx, "Completion notification failed", e);
+                  }
+
                 } catch (e) {
                   logError(ctx, "Conversation persistence failed", e);
                 }
