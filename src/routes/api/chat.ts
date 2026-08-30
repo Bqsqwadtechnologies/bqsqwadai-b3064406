@@ -196,36 +196,104 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
 
-          // Real web search tool (Tavily server-side; the key never leaves the server).
-          const webSearch = tool({
+          // Real video generation — reuses the HeyGen studio pipeline (reserves
+          // credits, refunds on provider failure, stores the finished MP4 and
+          // records it in the user's generation history).
+          const generateVideo = tool({
             description:
-              "Search the live web. Use ONLY when the answer needs current, recent or verifiable information (news, prices, events, dates). Always cite the returned source URLs.",
+              "Create a real, playable video and show it in the chat. Call this whenever the user asks to make, generate, create or render a video, clip, ad, explainer or talking presenter. Also call it when the user asks to edit a video they described.",
             inputSchema: z.object({
-              query: z.string().describe("Focused search query"),
+              prompt: z
+                .string()
+                .describe(
+                  "Full self-contained brief or spoken script for the video, in the language the user used",
+                ),
+              seconds: z
+                .number()
+                .min(4)
+                .max(120)
+                .optional()
+                .describe("Requested length in seconds; omit to let the script decide"),
+              aspect: z
+                .enum(["16:9", "9:16", "1:1"])
+                .optional()
+                .describe("9:16 for reels/shorts/TikTok, otherwise 16:9"),
+              presenter: z
+                .boolean()
+                .optional()
+                .describe("True only when the user explicitly wants an avatar/person speaking"),
             }),
-            execute: async ({ query }) => {
+            execute: async ({ prompt, seconds, aspect, presenter }) => {
+              if (typeof idToken !== "string" || idToken.length < 20) {
+                return { error: "Video generation needs you to be signed in to BQ Sqwad AI." };
+              }
               try {
-                const { searchWeb } = await import("@/lib/search.server");
-                const res = await searchWeb(query, 5);
-                logTrace(ctx, "web_search executed", {
-                  provider: res.provider,
-                  count: res.results.length,
-                  limited: res.limited,
+                const { runHeygenStart, runHeygenCheck } = await import(
+                  "@/lib/heygen-actions.server"
+                );
+                const started = await runHeygenStart({
+                  idToken,
+                  typeId: presenter === true ? "avatar-iii" : "video-agent",
+                  quality: "1080p",
+                  aspect: aspect ?? "16:9",
+                  text: prompt,
+                  ...(seconds ? { seconds } : {}),
+                  requestId: `${ctx.requestId}-video`,
                 });
+                logTrace(ctx, "generate_video started", {
+                  jobId: started.jobId,
+                  credits: started.estimatedCredits,
+                });
+
+                // Poll server-side for a while so short renders come back inside
+                // this turn; longer ones hand the jobId to the chat UI, which
+                // keeps polling and swaps in the player when it is ready.
+                const deadline = Date.now() + 140_000;
+                let phase = "Generating";
+                let progress = 20;
+                while (Date.now() < deadline) {
+                  await new Promise((r) => setTimeout(r, 6000));
+                  const status: any = await runHeygenCheck({ idToken, jobId: started.jobId });
+                  if (status?.status === "ready" && status.record?.url) {
+                    generatedVideos.push({ url: status.record.url, prompt });
+                    logTrace(ctx, "generate_video ready", { jobId: started.jobId });
+                    return {
+                      ok: true,
+                      url: status.record.url,
+                      seconds: status.seconds,
+                      credits: status.credits,
+                      note: "The video player is already shown in the chat. Describe the video briefly; never paste the URL.",
+                    };
+                  }
+                  if (status?.status === "failed") {
+                    return {
+                      error:
+                        status.message ||
+                        "The video could not be rendered and your credits were refunded.",
+                    };
+                  }
+                  phase = status?.phase ?? phase;
+                  progress = Math.max(progress, Number(status?.progress ?? 0));
+                }
                 return {
-                  provider: res.provider,
-                  limited: res.limited,
-                  results: res.results,
+                  ok: true,
+                  jobId: started.jobId,
+                  stage: phase,
+                  progress,
+                  estimatedCredits: started.estimatedCredits,
+                  note: "The render is still running and the chat is already showing a live progress player. Tell the user it is rendering and that they will be notified when it is ready.",
                 };
               } catch (e) {
-                logError(ctx, "web_search failed", e);
-                return { error: "Web search is temporarily unavailable.", results: [] };
+                const message = e instanceof Error ? e.message : "Video generation failed.";
+                logError(ctx, "generate_video failed", e);
+                return { error: message };
               }
             },
           });
 
           try {
             logTrace(ctx, "Starting streamText", { modelId: MODEL_ID });
+
             const result = streamText({
               model: model as any,
               system: `${BQ_SYSTEM_PROMPT}
