@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { LogoLink } from "@/components/Logo";
 import { AppMenu } from "@/components/AppMenu";
 import { useAuth } from "@/lib/auth-context";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
 const links = [
   { to: "/", label: "Home" },
