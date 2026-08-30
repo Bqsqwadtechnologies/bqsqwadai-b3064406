@@ -434,8 +434,60 @@ VIDEO: You have a real tool called generate_video. Whenever the user asks you to
                       })),
                     ];
                   }
+                  // Attach any real generated video so the player survives a reload.
+                  if (last?.role === "assistant" && generatedVideos.length > 0) {
+                    last.parts = [
+                      ...(last.parts ?? []),
+                      ...generatedVideos.map((vid) => ({
+                        type: "file",
+                        mediaType: "video/mp4",
+                        filename: vid.prompt.slice(0, 120),
+                        url: vid.url,
+                      })),
+                    ];
+                  }
                   await writeChat(uid, (chatId as string) || "default", finalMessages as any);
                   logTrace(ctx, "Conversation persisted", { count: finalMessages.length });
+
+                  // Tell the user their result is ready (in-app history + push).
+                  try {
+                    const { notifyTaskComplete } = await import("@/lib/notifications.server");
+                    const link = `/chat?c=${encodeURIComponent((chatId as string) || "default")}`;
+                    if (generatedVideos.length > 0) {
+                      await notifyTaskComplete({
+                        uid,
+                        kind: "video",
+                        title: "Your video is ready",
+                        body: generatedVideos[0]!.prompt,
+                        link,
+                      });
+                    } else if (generatedImages.length > 0) {
+                      await notifyTaskComplete({
+                        uid,
+                        kind: "image",
+                        title: "Your image is ready",
+                        body: generatedImages[0]!.prompt,
+                        link,
+                      });
+                    } else {
+                      const replyText = (last?.parts ?? [])
+                        .filter((p: any) => p?.type === "text")
+                        .map((p: any) => p.text)
+                        .join(" ");
+                      if (replyText.trim().length > 0) {
+                        await notifyTaskComplete({
+                          uid,
+                          kind: "chat",
+                          title: "BQ Sqwad AI replied",
+                          body: replyText,
+                          link,
+                        });
+                      }
+                    }
+                  } catch (e) {
+                    logError(ctx, "Completion notification failed", e);
+                  }
+
                 } catch (e) {
                   logError(ctx, "Conversation persistence failed", e);
                 }
