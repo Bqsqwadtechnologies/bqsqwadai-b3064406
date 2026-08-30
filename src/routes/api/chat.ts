@@ -196,6 +196,34 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
 
+          // Real web search tool (Tavily server-side; the key never leaves the server).
+          const webSearch = tool({
+            description:
+              "Search the live web. Use ONLY when the answer needs current, recent or verifiable information (news, prices, events, dates). Always cite the returned source URLs.",
+            inputSchema: z.object({
+              query: z.string().describe("Focused search query"),
+            }),
+            execute: async ({ query }) => {
+              try {
+                const { searchWeb } = await import("@/lib/search.server");
+                const res = await searchWeb(query, 5);
+                logTrace(ctx, "web_search executed", {
+                  provider: res.provider,
+                  count: res.results.length,
+                  limited: res.limited,
+                });
+                return {
+                  provider: res.provider,
+                  limited: res.limited,
+                  results: res.results,
+                };
+              } catch (e) {
+                logError(ctx, "web_search failed", e);
+                return { error: "Web search is temporarily unavailable.", results: [] };
+              }
+            },
+          });
+
           // Real video generation — reuses the HeyGen studio pipeline (reserves
           // credits, refunds on provider failure, stores the finished MP4 and
           // records it in the user's generation history).
