@@ -328,9 +328,12 @@ export const Route = createFileRoute("/api/chat")({
 
 WEB SEARCH: You have a real tool called web_search. Call it whenever the user asks for current, recent, or verifiable facts (news, prices, scores, events, "search the web"). Never claim you searched unless the tool actually returned results. When you use it, list the source links you used. If it returns an error or no results, say so plainly.
 
-IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.`,
+IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.
+
+VIDEO: You have a real tool called generate_video. Whenever the user asks you to create, make, generate, render or edit a video, clip, reel, ad or explainer, CALL generate_video with a complete brief or script. Never answer "your video has been created" without calling the tool. The chat renders the real player and the progress bar itself, so never paste a URL and never claim the video is ready unless the tool returned a url. If it returns a jobId instead, say the render is still running and that they will be notified when it is done. If it returns an error, report that error exactly.`,
               messages: modelMessages,
-              tools: { web_search: webSearch, generate_image: generateImage },
+              tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo },
+
               stopWhen: stepCountIs(6),
               maxRetries: 3,
 
