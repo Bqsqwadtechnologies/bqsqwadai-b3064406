@@ -124,6 +124,10 @@ export const Route = createFileRoute("/api/chat")({
           /** Images the model actually produced this turn (persisted with the reply). */
           const generatedImages: Array<{ url: string; prompt: string }> = [];
 
+          /** Videos the model actually produced this turn (persisted with the reply). */
+          const generatedVideos: Array<{ url: string; prompt: string }> = [];
+
+
           /** Images the user attached to the latest turn — used as edit input. */
           const editSources: Array<{ name: string; mimeType: string; dataUrl: string }> = [];
           for (const part of (routingProbe?.parts ?? []) as any[]) {
