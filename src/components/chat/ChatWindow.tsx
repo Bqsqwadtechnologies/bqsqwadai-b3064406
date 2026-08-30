@@ -220,6 +220,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     if (messages.length > 0) {
       localStorage.setItem(`bq_chat_history_${targetId}`, JSON.stringify(messages));
       localStorage.setItem("bq_chat_last_activity", String(Date.now()));
+      localStorage.setItem("bq_chat_active_id", targetId);
     }
   }, [messages, chatId]);
 
