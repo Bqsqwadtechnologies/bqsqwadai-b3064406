@@ -29,7 +29,7 @@ function Visa() {
         fontSize="14"
         fontWeight="700"
         fontStyle="italic"
-        fill="#1A1F71"
+        fill="#EDEDED"
       >
         VISA
       </text>
@@ -240,7 +240,7 @@ const METHODS: Method[] = [
     title: "Debit / Credit card",
     subtitle: "Visa, Mastercard, Verve",
     marks: (
-      <div className="flex items-center gap-2 rounded-md bg-white px-2 py-1">
+      <div className="flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-2 py-1">
         <Visa />
         <Mastercard />
         <Verve />
@@ -268,7 +268,7 @@ const METHODS: Method[] = [
     title: "Apple Pay",
     subtitle: "Face ID / Touch ID",
     marks: (
-      <div className="rounded-md bg-white px-2 py-1 text-black">
+      <div className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-foreground">
         <ApplePay />
       </div>
     ),
@@ -278,7 +278,7 @@ const METHODS: Method[] = [
     title: "Google Pay",
     subtitle: "One-tap checkout",
     marks: (
-      <div className="rounded-md bg-white px-2 py-1 text-black">
+      <div className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-foreground">
         <GooglePay />
       </div>
     ),
@@ -380,7 +380,7 @@ export function PaymentBrandStrip({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-white/90 px-3 py-2",
+        "flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-3 py-2",
         className,
       )}
       aria-label="Accepted payment methods"
@@ -396,7 +396,7 @@ export function PaymentBrandStrip({ className }: { className?: string }) {
         <GooglePay />
       </span>
       {applePay ? (
-        <span className="text-black">
+        <span className="text-foreground">
           <ApplePay />
         </span>
       ) : null}
