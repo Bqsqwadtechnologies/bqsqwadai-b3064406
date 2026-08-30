@@ -392,7 +392,7 @@ export function PaymentBrandStrip({ className }: { className?: string }) {
       <TransferMark />
       <UssdMark />
       <MobileMoneyMark />
-      <span className="text-black">
+      <span className="text-foreground">
         <GooglePay />
       </span>
       {applePay ? (
