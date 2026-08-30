@@ -462,6 +462,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       chatId={chatId}
                     />
                   ))}
+                  {videoToolParts.map((p, i) => (
+                    <GeneratedVideo key={`vid-${m.id}-${i}`} {...toGeneratedVideoState(p)} />
+                  ))}
+                  {savedVideos.map((p, i) => (
+                    <GeneratedVideo
+                      key={`savedvid-${m.id}-${i}`}
+                      status="ready"
+                      url={p.url ?? p.data?.url}
+                      prompt={p.filename ?? p.data?.name}
+                    />
+                  ))}
+
                 </MessageContent>
                 {isAssistant && textContent && (
                   <MessageToolbar 
