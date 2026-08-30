@@ -418,9 +418,25 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     !String(p.url ?? p.data?.url).startsWith("["),
                 )
               : [];
+            // Live video-generation tool parts (this turn) …
+            const videoToolParts = parts.filter(
+              (p) =>
+                p.type === "tool-generate_video" ||
+                (p.type === "dynamic-tool" && p.toolName === "generate_video"),
+            );
+            // … and videos persisted with the saved assistant message.
+            const savedVideos = isAssistant
+              ? parts.filter(
+                  (p) =>
+                    p.type === "file" &&
+                    String(p.mediaType ?? p.data?.contentType ?? "").startsWith("video/") &&
+                    typeof (p.url ?? p.data?.url) === "string",
+                )
+              : [];
             const fileAttachments = parts
-              .filter((p) => p.type === 'file' && !savedImages.includes(p))
+              .filter((p) => p.type === 'file' && !savedImages.includes(p) && !savedVideos.includes(p))
               .map((p: any) => p.data ?? { name: p.filename ?? 'file', contentType: p.mediaType, url: p.url });
+
 
             return (
               <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
