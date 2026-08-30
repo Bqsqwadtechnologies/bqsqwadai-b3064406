@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { LogoLink } from "@/components/Logo";
 import { AppMenu } from "@/components/AppMenu";
 import { useAuth } from "@/lib/auth-context";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
 const links = [
   { to: "/", label: "Home" },
@@ -55,7 +56,9 @@ export function Navbar() {
             <div className="h-8 w-32 animate-pulse rounded-lg bg-muted/40" />
           ) : user ? (
             <>
+              <NotificationCenter />
               {isAdmin && (
+
                 <Button asChild variant="ghost" size="sm">
                   <Link to="/admin">
                     <Shield className="mr-2 size-4" />
