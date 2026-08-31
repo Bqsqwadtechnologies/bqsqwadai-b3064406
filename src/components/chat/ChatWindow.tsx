@@ -404,12 +404,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             const isAssistant = m.role === 'assistant';
             const parts = (m.parts ?? []) as any[];
 
-            // Live image-generation tool parts (this turn) …
-            const imageToolParts = parts.filter(
-              (p) =>
-                p.type === "tool-generate_image" ||
-                (p.type === "dynamic-tool" && p.toolName === "generate_image"),
-            );
+            // Live image-generation tool parts (this turn). Matched loosely so a
+            // renamed/dynamic tool part still renders a picture instead of text.
+            const imageToolParts = parts.filter((p) => {
+              const name = String(p.toolName ?? p.type ?? "");
+              if (!name.includes("generate_image") && !name.includes("image_generation")) return false;
+              return true;
+            });
             // … and images persisted with the saved assistant message.
             const savedImages = isAssistant
               ? parts.filter(
@@ -435,9 +436,34 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     typeof (p.url ?? p.data?.url) === "string",
                 )
               : [];
+            // Last-resort safety net: if a picture only ever arrived as a link
+            // inside the reply text, show the real image instead of a bare URL.
+            const knownImageUrls = new Set<string>([
+              ...imageToolParts.map((p: any) => String(p.output?.url ?? p.result?.url ?? "")),
+              ...savedImages.map((p: any) => String(p.url ?? p.data?.url ?? "")),
+            ]);
+            const textImageUrls = isAssistant
+              ? Array.from(
+                  new Set(
+                    (String(textContent).match(
+                      /(https?:\/\/[^\s)"']+|\/api\/file\/[^\s)"']+)/g,
+                    ) ?? []
+                  ).filter(
+                    (u) =>
+                      (u.includes("/api/file/") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u)) &&
+                      !knownImageUrls.has(u) &&
+                      !/\.(mp4|webm|mov)(\?|$)/i.test(u),
+                  ),
+                )
+              : [];
+            const displayText = textImageUrls
+              .reduce((acc, u) => acc.split(`(${u})`).join("").split(u).join(""), String(textContent))
+              .replace(/!\[[^\]]*\]\(\s*\)/g, "")
+              .trim();
             const fileAttachments = parts
               .filter((p) => p.type === 'file' && !savedImages.includes(p) && !savedVideos.includes(p))
               .map((p: any) => p.data ?? { name: p.filename ?? 'file', contentType: p.mediaType, url: p.url });
+
 
 
             return (
