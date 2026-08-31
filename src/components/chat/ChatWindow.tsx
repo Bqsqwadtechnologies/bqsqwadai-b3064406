@@ -153,6 +153,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     }
   });
 
+  // History must never overwrite a conversation that already has messages in
+  // the UI — that was wiping freshly generated images/videos off the screen.
+  const messagesRef = useRef<any[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages as any[];
+  }, [messages]);
+
   // RESTORATION: Load chat history on mount or when chatId changes
   useEffect(() => {
     let active = true;
@@ -162,7 +169,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       // 1. First, try to load from local storage for instant UI (offline/fast startup)
       try {
         const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
-        if (active && stored) {
+        if (active && stored && messagesRef.current.length === 0) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
             setMessages(parsed);
@@ -182,7 +189,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           if (active && chat?.messagesJson) {
             const parsed = JSON.parse(chat.messagesJson);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              setMessages(parsed);
+              // Only adopt the stored copy when it is not older/shorter than
+              // what the user is already looking at.
+              if (parsed.length >= messagesRef.current.length) setMessages(parsed);
               // Update local storage with the latest from server
               localStorage.setItem(`bq_chat_history_${targetId}`, chat.messagesJson);
             }
@@ -192,6 +201,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         }
       }
     };
+
     
     void loadHistory();
 
