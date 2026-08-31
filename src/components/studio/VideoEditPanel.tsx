@@ -253,6 +253,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
           sourceId: target.sourceId,
           width: analysed.width || undefined,
           height: analysed.height || undefined,
+          seconds: analysed.seconds || undefined,
         },
       })) as {
         sourceId: string;
