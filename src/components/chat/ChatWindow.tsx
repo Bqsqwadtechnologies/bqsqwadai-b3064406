@@ -153,6 +153,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     }
   });
 
+  // History must never overwrite a conversation that already has messages in
+  // the UI — that was wiping freshly generated images/videos off the screen.
+  const messagesRef = useRef<any[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages as any[];
+  }, [messages]);
+
   // RESTORATION: Load chat history on mount or when chatId changes
   useEffect(() => {
     let active = true;
@@ -162,7 +169,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       // 1. First, try to load from local storage for instant UI (offline/fast startup)
       try {
         const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
-        if (active && stored) {
+        if (active && stored && messagesRef.current.length === 0) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
             setMessages(parsed);
@@ -182,7 +189,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           if (active && chat?.messagesJson) {
             const parsed = JSON.parse(chat.messagesJson);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              setMessages(parsed);
+              // Only adopt the stored copy when it is not older/shorter than
+              // what the user is already looking at.
+              if (parsed.length >= messagesRef.current.length) setMessages(parsed);
               // Update local storage with the latest from server
               localStorage.setItem(`bq_chat_history_${targetId}`, chat.messagesJson);
             }
@@ -192,6 +201,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         }
       }
     };
+
     
     void loadHistory();
 
@@ -404,12 +414,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             const isAssistant = m.role === 'assistant';
             const parts = (m.parts ?? []) as any[];
 
-            // Live image-generation tool parts (this turn) …
-            const imageToolParts = parts.filter(
-              (p) =>
-                p.type === "tool-generate_image" ||
-                (p.type === "dynamic-tool" && p.toolName === "generate_image"),
-            );
+            // Live image-generation tool parts (this turn). Matched loosely so a
+            // renamed/dynamic tool part still renders a picture instead of text.
+            const imageToolParts = parts.filter((p) => {
+              const name = String(p.toolName ?? p.type ?? "");
+              if (!name.includes("generate_image") && !name.includes("image_generation")) return false;
+              return true;
+            });
             // … and images persisted with the saved assistant message.
             const savedImages = isAssistant
               ? parts.filter(
@@ -435,16 +446,41 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     typeof (p.url ?? p.data?.url) === "string",
                 )
               : [];
+            // Last-resort safety net: if a picture only ever arrived as a link
+            // inside the reply text, show the real image instead of a bare URL.
+            const knownImageUrls = new Set<string>([
+              ...imageToolParts.map((p: any) => String(p.output?.url ?? p.result?.url ?? "")),
+              ...savedImages.map((p: any) => String(p.url ?? p.data?.url ?? "")),
+            ]);
+            const textImageUrls = isAssistant
+              ? Array.from(
+                  new Set(
+                    (String(textContent).match(
+                      /(https?:\/\/[^\s)"']+|\/api\/file\/[^\s)"']+)/g,
+                    ) ?? []
+                  ).filter(
+                    (u) =>
+                      (u.includes("/api/file/") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u)) &&
+                      !knownImageUrls.has(u) &&
+                      !/\.(mp4|webm|mov)(\?|$)/i.test(u),
+                  ),
+                )
+              : [];
+            const displayText = textImageUrls
+              .reduce((acc, u) => acc.split(`(${u})`).join("").split(u).join(""), String(textContent))
+              .replace(/!\[[^\]]*\]\(\s*\)/g, "")
+              .trim();
             const fileAttachments = parts
               .filter((p) => p.type === 'file' && !savedImages.includes(p) && !savedVideos.includes(p))
               .map((p: any) => p.data ?? { name: p.filename ?? 'file', contentType: p.mediaType, url: p.url });
+
 
 
             return (
               <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <MessageContent attachments={fileAttachments}>
                   <div className="whitespace-pre-wrap text-white text-base leading-relaxed opacity-100 visible">
-                    {textContent}
+                    {isAssistant ? displayText : textContent}
                   </div>
                   {imageToolParts.map((p, i) => (
                     <GeneratedImage
@@ -464,6 +500,16 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       chatId={chatId}
                     />
                   ))}
+                  {textImageUrls.map((u, i) => (
+                    <GeneratedImage
+                      key={`texturl-${m.id}-${i}`}
+                      status="ready"
+                      url={u}
+                      messageId={m.id}
+                      chatId={chatId}
+                    />
+                  ))}
+
                   {videoToolParts.map((p, i) => (
                     <GeneratedVideo key={`vid-${m.id}-${i}`} {...toGeneratedVideoState(p)} />
                   ))}
