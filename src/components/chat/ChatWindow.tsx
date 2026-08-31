@@ -452,20 +452,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               ...imageToolParts.map((p: any) => String(p.output?.url ?? p.result?.url ?? "")),
               ...savedImages.map((p: any) => String(p.url ?? p.data?.url ?? "")),
             ]);
-            const textImageUrls = isAssistant
-              ? Array.from(
-                  new Set(
-                    (String(textContent).match(
-                      /(https?:\/\/[^\s)"']+|\/api\/file\/[^\s)"']+)/g,
-                    ) ?? []
-                  ).filter(
-                    (u) =>
-                      (u.includes("/api/file/") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u)) &&
-                      !knownImageUrls.has(u) &&
-                      !/\.(mp4|webm|mov)(\?|$)/i.test(u),
-                  ),
-                )
+            const matchedUrls = isAssistant
+              ? String(textContent).match(/(https?:\/\/[^\s)"']+|\/api\/file\/[^\s)"']+)/g) ?? []
               : [];
+            const textImageUrls = Array.from(new Set(matchedUrls)).filter(
+              (u) =>
+                (u.includes("/api/file/") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u)) &&
+                !knownImageUrls.has(u) &&
+                !/\.(mp4|webm|mov)(\?|$)/i.test(u),
+            );
             const displayText = textImageUrls
               .reduce((acc, u) => acc.split(`(${u})`).join("").split(u).join(""), String(textContent))
               .replace(/!\[[^\]]*\]\(\s*\)/g, "")

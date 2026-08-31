@@ -112,7 +112,10 @@ const registerSourceInput = auth.extend({
   sourceId: z.string().trim().min(6).max(80),
   width: z.number().min(1).max(16_000).optional(),
   height: z.number().min(1).max(16_000).optional(),
+  /** Browser-measured duration — authoritative over the stored placeholder. */
+  seconds: z.number().min(1).max(3600).optional(),
 });
+
 
 const videoEditInput = auth.extend({
   sourceId: z.string().trim().min(6).max(80),
@@ -127,10 +130,14 @@ const videoEditInput = auth.extend({
   detail: z.string().trim().max(600).default(""),
   quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
   requestId: z.string().trim().min(6).max(80),
+  /** Trim window (seconds) the user selected; defaults to the whole clip. */
+  trimStart: z.number().min(0).max(3600).optional(),
+  trimEnd: z.number().min(1).max(3600).optional(),
   /** One reference frame per processing pass, extracted in the browser. */
   frames: z.array(editFrame).min(1).max(40),
   backgroundFrame: editFrame.optional(),
 });
+
 
 const pdfInput = auth.extend({
   title: z.string().trim().min(2).max(140),

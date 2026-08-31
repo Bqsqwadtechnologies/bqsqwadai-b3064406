@@ -253,6 +253,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
           sourceId: target.sourceId,
           width: analysed.width || undefined,
           height: analysed.height || undefined,
+          seconds: analysed.seconds || undefined,
         },
       })) as {
         sourceId: string;
@@ -397,6 +398,10 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
           detail,
           quality,
           requestId: `${source.sourceId}-${operation}-${quality}`,
+          // Full clip today; the trim window is sent explicitly so the server
+          // charges and renders exactly the selected seconds.
+          trimStart: 0,
+          trimEnd: Math.max(1, Math.round(source.seconds ?? 1)),
           frames: source.frames.map((dataUrl, index) => ({
             name: `frame-${index}.jpg`,
             mimeType: "image/jpeg",
