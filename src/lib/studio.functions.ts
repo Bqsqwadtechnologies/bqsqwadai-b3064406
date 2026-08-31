@@ -112,7 +112,10 @@ const registerSourceInput = auth.extend({
   sourceId: z.string().trim().min(6).max(80),
   width: z.number().min(1).max(16_000).optional(),
   height: z.number().min(1).max(16_000).optional(),
+  /** Browser-measured duration — authoritative over the stored placeholder. */
+  seconds: z.number().min(1).max(3600).optional(),
 });
+
 
 const videoEditInput = auth.extend({
   sourceId: z.string().trim().min(6).max(80),
