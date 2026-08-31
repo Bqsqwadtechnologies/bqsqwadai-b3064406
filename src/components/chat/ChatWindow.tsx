@@ -470,7 +470,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <Message key={m.id} from={m.role} data-from={m.role} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <MessageContent attachments={fileAttachments}>
                   <div className="whitespace-pre-wrap text-white text-base leading-relaxed opacity-100 visible">
-                    {textContent}
+                    {isAssistant ? displayText : textContent}
                   </div>
                   {imageToolParts.map((p, i) => (
                     <GeneratedImage
@@ -490,6 +490,16 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       chatId={chatId}
                     />
                   ))}
+                  {textImageUrls.map((u, i) => (
+                    <GeneratedImage
+                      key={`texturl-${m.id}-${i}`}
+                      status="ready"
+                      url={u}
+                      messageId={m.id}
+                      chatId={chatId}
+                    />
+                  ))}
+
                   {videoToolParts.map((p, i) => (
                     <GeneratedVideo key={`vid-${m.id}-${i}`} {...toGeneratedVideoState(p)} />
                   ))}
