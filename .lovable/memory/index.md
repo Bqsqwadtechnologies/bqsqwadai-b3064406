@@ -9,3 +9,4 @@ Official automated/promotional accounts must never carry a public "official" lab
 - [Logo is fixed](mem://constraints/logo) — logo must never be redesigned, always the original on dark background
 - [Animation rules](mem://features/animation) — 20 credits/second cartoon pricing, official characters and IDs, LANDLY, admin-only official studio
 - [Referral program rules](mem://features/referral-program) — points, levels, leaderboards, tasks, reward types, unlabeled official automated accounts
+- [Video Training](mem://features/video-training) — Admin long-video upload, chunked pipeline, Gemini analysis, Agent knowledge approval
