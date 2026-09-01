@@ -113,6 +113,12 @@ const AdminAiAgentLab = lazy(() =>
   import("@/components/admin/AdminAiAgentLab").then((m) => ({ default: m.AdminAiAgentLab })),
 );
 
+const AdminVideoTraining = lazy(() =>
+  import("@/components/admin/AdminVideoTraining").then((m) => ({
+    default: m.AdminVideoTraining,
+  })),
+);
+
 
 const AdminConsentCenter = lazy(() =>
   import("@/components/admin/AdminConsentCenter").then((m) => ({ default: m.AdminConsentCenter })),
