@@ -56,3 +56,26 @@ export async function objectExists(
   if (!res.ok) return { exists: false, sizeBytes: 0 };
   return { exists: true, sizeBytes: Number(res.headers.get("content-length") ?? 0) };
 }
+
+/** Reads one stored object's bytes (server only — used to stream parts onward). */
+export async function downloadObject(path: string): Promise<ArrayBuffer> {
+  const { base, key } = storageConfig();
+  const res = await fetch(`${base}/storage/v1/object/${BUCKET}/${encodePath(path)}`, {
+    headers: { authorization: `Bearer ${key}`, apikey: key },
+  });
+  if (!res.ok) {
+    throw new Error(`Storage could not return ${path} (${res.status}).`);
+  }
+  return res.arrayBuffer();
+}
+
+/** Deletes stored objects (used when training material is removed). */
+export async function deleteObjects(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  const { base, key } = storageConfig();
+  await fetch(`${base}/storage/v1/object/${BUCKET}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${key}`, apikey: key, "content-type": "application/json" },
+    body: JSON.stringify({ prefixes: paths }),
+  }).catch(() => undefined);
+}
