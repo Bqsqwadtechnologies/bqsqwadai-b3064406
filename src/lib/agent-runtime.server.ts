@@ -70,20 +70,9 @@ export function resolveAgentRuntime(): {
     };
   }
 
-  const geminiKey = getGeminiApiKey();
-  if (geminiKey) {
-    const modelId = aiModelConfigSync().geminiChatModel;
-    return {
-      info: {
-        id: "gemini-direct",
-        label: "Agent runtime · Gemini (fallback)",
-        modelId,
-        responsesApi: false,
-        available: true,
-      },
-      build: () => createGeminiProvider(geminiKey)(modelId),
-    };
-  }
+  // Gemini is reserved for long-video analysis and phone/device commands only;
+  // it is never used as a chat/agent generation runtime.
+
 
   return {
     info: {
