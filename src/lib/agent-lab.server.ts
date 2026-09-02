@@ -521,6 +521,154 @@ export async function listMaterials(limit = 25): Promise<MaterialRecord[]> {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Unified training history                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * One chronological, database-backed feed of every training and evaluation
+ * activity: distillation jobs, ingested material, long-video training runs and
+ * version snapshots. Nothing here is derived from browser state, so the history
+ * survives refreshes and sessions.
+ */
+export type AgentActivityEntry = {
+  id: string;
+  at: string;
+  type: "training job" | "material" | "video training" | "version";
+  source: string;
+  status: string;
+  entries: number;
+  result: string;
+  version: number;
+};
+
+export async function listAgentActivity(limit = 60): Promise<AgentActivityEntry[]> {
+  const [jobs, materials, videos, versions] = await Promise.all([
+    listTrainingJobs(40),
+    listMaterials(40),
+    import("./video-training.server")
+      .then((m) => m.listVideoTrainings(30))
+      .catch(() => []),
+    import("./agent-versions.server")
+      .then((m) => m.listAgentVersions(30))
+      .catch(() => []),
+  ]);
+
+  const feed: AgentActivityEntry[] = [
+    ...jobs.map((job) => ({
+      id: `job-${job.id}`,
+      at: job.startedAt,
+      type: "training job" as const,
+      source: `${job.samplesSeen} consented samples`,
+      status: job.status,
+      entries: job.knowledgeAdded,
+      result:
+        job.error ||
+        (job.evalBefore !== null && job.evalAfter !== null
+          ? `eval ${job.evalBefore}% → ${job.evalAfter}%`
+          : "no evaluation"),
+      version: job.version,
+    })),
+    ...materials.map((m) => ({
+      id: `mat-${m.id}`,
+      at: m.createdAt,
+      type: "material" as const,
+      source: `${m.kind} · ${m.title}`,
+      status: m.route,
+      entries: m.route === "rejected" ? 0 : 1,
+      result: `${m.chars} chars · ${m.redactions} redactions · ${m.reason}`,
+      version: 0,
+    })),
+    ...videos.map((v) => ({
+      id: `vid-${v.id}`,
+      at: v.createdAt,
+      type: "video training" as const,
+      source: `${v.title || v.fileName} · ${Math.round(v.seconds / 60)} min`,
+      status: v.status,
+      entries: v.datasetEntries,
+      result:
+        v.error ||
+        `${v.transcriptChars} transcript chars · ${v.qaPairs} Q&A` +
+          (v.evalAfter !== null ? ` · eval ${v.evalBefore ?? 0}% → ${v.evalAfter}%` : ""),
+      version: v.version,
+    })),
+    ...versions.map((v) => ({
+      id: `ver-${v.id}`,
+      at: v.createdAt,
+      type: "version" as const,
+      source: v.note,
+      status: v.status,
+      entries: v.knowledgeCount,
+      result: v.evalScore === null ? "no evaluation" : `eval ${v.evalScore}%`,
+      version: v.version,
+    })),
+  ];
+
+  return feed.sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, limit);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Automatic retrieval verification                                           */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Builds evaluation questions automatically from the newest approved knowledge
+ * and asks them in a FRESH conversation (no history), so a pass proves the
+ * Agent really retrieves stored knowledge rather than remembering the chat.
+ */
+export async function verifyAgentRetrieval(): Promise<{
+  passed: number;
+  total: number;
+  score: number;
+  checks: Array<{ question: string; expectedFrom: string; score: number; passed: boolean; answer: string }>;
+}> {
+  const { loadAgentCorpus } = await import("./agent-runtime.server");
+  const corpus = await loadAgentCorpus();
+  const picks = corpus
+    .filter((c) => c.content.trim().length > 80)
+    .slice(0, 5);
+
+  const checks: Array<{
+    question: string;
+    expectedFrom: string;
+    score: number;
+    passed: boolean;
+    answer: string;
+  }> = [];
+
+  for (const chunk of picks) {
+    const question = `Using only the knowledge you have been given, what do you know about "${chunk.title}"? Answer with the facts you retrieved.`;
+    let answer = "";
+    try {
+      answer = await answerWithAgent(question);
+    } catch (error) {
+      answer = error instanceof Error ? error.message : "The Agent runtime is unavailable.";
+    }
+    const score = overlapScore(answer, chunk.content.slice(0, 2000));
+    checks.push({
+      question,
+      expectedFrom: chunk.title,
+      score,
+      passed: score >= 15,
+      answer: answer.slice(0, 600),
+    });
+  }
+
+  const passed = checks.filter((c) => c.passed).length;
+  const score = checks.length
+    ? Math.round((checks.reduce((sum, c) => sum + c.score, 0) / checks.length) * 10) / 10
+    : 0;
+  const record = {
+    id: `verify_${Date.now().toString(36)}`,
+    passed,
+    total: checks.length,
+    score,
+    createdAt: new Date().toISOString(),
+  };
+  await adminSetDoc(`agentVerifications/${record.id}`, record).catch(() => {});
+  return { passed, total: checks.length, score, checks };
+}
+
+/* -------------------------------------------------------------------------- */
 /* Lab overview                                                               */
 /* -------------------------------------------------------------------------- */
 
@@ -537,6 +685,10 @@ export async function getAgentLabOverview() {
       listMaterials(20),
     ]);
   const alerts = await agentAlerts().catch(() => [] as AgentAlert[]);
+  const activity = await listAgentActivity(60).catch(() => [] as AgentActivityEntry[]);
+  const video = await import("./agent-video.server");
+  const videoStatus = video.agentVideoConfigured();
+  const videos = await video.listAgentVideos(6).catch(() => []);
 
   const agentKnowledge = training.knowledge.filter((k) => k.id.startsWith("agent_"));
   const last = jobs[0] ?? null;
@@ -550,6 +702,9 @@ export async function getAgentLabOverview() {
     diagnostics,
     versions,
     materials,
+    activity,
+    videoStatus,
+    videos,
     failedJobs: failed,
     errorRate: jobs.length ? Math.round((failed / jobs.length) * 1000) / 10 : 0,
     knowledgeTotal: training.knowledge.length,
@@ -563,6 +718,7 @@ export async function getAgentLabOverview() {
         : null,
   };
 }
+
 
 /** Admin-only test of the real Agent runtime. */
 export async function testAgent(input: {
