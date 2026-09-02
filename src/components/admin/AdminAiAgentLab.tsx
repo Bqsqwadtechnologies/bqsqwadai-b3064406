@@ -1,3 +1,14 @@
+/**
+ * BQ Sqwad AI Agent — Admin Lab (admin-only).
+ *
+ * Layout: TOP = "Ask BQ Sqwad AI Agent" chat/testing (text, image, memory,
+ * video generation, retrieval verification). BELOW = status, controls,
+ * material ingestion, database-backed training history, jobs and versions.
+ *
+ * Every action calls a server function that re-verifies the administrator; no
+ * provider credential ever reaches the browser. Training improves this
+ * platform's own retrieval layer — it never fine-tunes a foundation model.
+ */
 import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,22 +28,28 @@ import {
   Play,
   ShieldCheck,
   Upload,
+  Video,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   getAdminAgentLab,
   ingestAdminAgentMaterial,
+  pollAdminAgentVideo,
   rollbackAdminAgentVersion,
   runAdminAgentTraining,
   saveAdminAgentMemory,
   setAdminAgentActive,
   setAdminAgentTraining,
+  startAdminAgentVideo,
   testAdminAgent,
+  verifyAdminAgentRetrieval,
 } from "@/lib/agent-lab.functions";
 
 type Overview = Awaited<ReturnType<typeof getAdminAgentLab>>;
 type Answer = Awaited<ReturnType<typeof testAdminAgent>>;
+type VideoJob = Awaited<ReturnType<typeof startAdminAgentVideo>>;
+type Verification = Awaited<ReturnType<typeof verifyAdminAgentRetrieval>>;
 
 export function AdminAiAgentLab() {
   const [data, setData] = useState<Overview | null>(null);
@@ -43,6 +60,8 @@ export function AdminAiAgentLab() {
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [turns, setTurns] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [reply, setReply] = useState<Answer | null>(null);
+  const [video, setVideo] = useState<VideoJob | null>(null);
+  const [verification, setVerification] = useState<Verification | null>(null);
   const [materialTitle, setMaterialTitle] = useState("");
   const [materialText, setMaterialText] = useState("");
   const [memoryTitle, setMemoryTitle] = useState("");
@@ -74,6 +93,31 @@ export function AdminAiAgentLab() {
     return unsub;
   }, []);
 
+  // Poll a running video job until it is ready or fails — real provider state.
+  useEffect(() => {
+    if (!video || video.status === "ready" || video.status === "failed") return;
+    let stop = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const next = await pollAdminAgentVideo({ data: { idToken: await token(), id: video.id } });
+          if (!stop) setVideo(next);
+        } catch (err) {
+          if (!stop)
+            setVideo({
+              ...video,
+              status: "failed",
+              error: err instanceof Error ? err.message : "Video generation failed.",
+            });
+        }
+      })();
+    }, 7000);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [video]);
+
   const act = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
     try {
@@ -98,148 +142,45 @@ export function AdminAiAgentLab() {
 
   return (
     <div className="space-y-6">
-      <Card className="panel border-primary/20 bg-primary/5">
+      {/* ================= TOP: Ask BQ Sqwad AI Agent ================= */}
+      <Card className="panel border-primary/30 bg-primary/5">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Brain className="size-5 text-primary" />
-            BQ Sqwad AI Agent Lab
+            Ask BQ Sqwad AI Agent
           </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 p-3">
-            <div>
-              <p className="text-sm font-semibold">
-                Agent · {config.active ? "Activated" : "Not activated"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Admin-only. Normal users cannot reach the Agent at all. Knowledge version v
-                {config.version}.
-              </p>
-            </div>
-            <Switch
-              checked={config.active}
-              disabled={busy !== null}
-              onCheckedChange={(value) =>
-                void act("active", async () => {
-                  setData(await setAdminAgentActive({ data: { idToken: await token(), active: value } }));
-                  toast.success(value ? "Agent activated." : "Agent deactivated.");
-                })
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 p-3">
-            <div>
-              <p className="text-sm font-semibold">
-                Training & ingestion · {config.trainingEnabled ? "On" : "Off"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Only consented, redacted interactions are ingested. Training keeps running until you
-                deactivate it here.
-              </p>
-            </div>
-            <Switch
-              checked={config.trainingEnabled}
-              disabled={busy !== null}
-              onCheckedChange={(value) =>
-                void act("training", async () => {
-                  setData(
-                    await setAdminAgentTraining({ data: { idToken: await token(), enabled: value } }),
-                  );
-                  toast.success(value ? "Training enabled." : "Training deactivated.");
-                })
-              }
-            />
-          </div>
           <p className="text-xs text-muted-foreground">
-            Pipeline: approved material / consented data → privacy filter → dataset → Agent
-            retrieval layer → evaluation → version → rollback if it regressed. No foundation model
-            is fine-tuned, and the Agent never uses the main app's OpenAI connection.
+            Admin-only. Ask questions, give instructions, attach an image, test memory across turns,
+            generate video and verify retrieval. The Agent answers strictly from its approved
+            knowledge and never invents requirements.
           </p>
-        </CardContent>
-      </Card>
-
-      {/* Live diagnostics */}
-      <Card className="panel">
-        <CardHeader>
-          <CardTitle className="text-sm font-bold tracking-widest text-muted-foreground uppercase">
-            Agent diagnostics
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 text-xs sm:grid-cols-2">
-          <Diag
-            label="Runtime"
-            ok={diagnostics.runtime.available}
-            value={
-              diagnostics.runtime.available
-                ? `${diagnostics.runtime.label} · ${diagnostics.runtime.modelId}`
-                : (diagnostics.runtime.reason ?? "Unavailable")
-            }
-          />
-          <Diag label="Uses OpenAI" ok={true} value="No — the Agent is fully separated" />
-          <Diag
-            label="Knowledge"
-            ok={diagnostics.knowledgeChunks > 0}
-            value={`${diagnostics.knowledgeChunks} chunks · ${(diagnostics.knowledgeBytes / 1024).toFixed(1)} KB (${diagnostics.materials} material, ${diagnostics.distilled} distilled, ${diagnostics.memories} memory)`}
-          />
-          <Diag
-            label="Web search"
-            ok={diagnostics.webSearch.available}
-            value={diagnostics.webSearch.note}
-          />
-          <Diag
-            label="Offline runtime"
-            ok={diagnostics.offlineRuntime.available}
-            value={diagnostics.offlineRuntime.reason}
-          />
-          <Diag
-            label="Job error rate"
-            ok={data.errorRate === 0}
-            value={`${data.errorRate}% (${data.failedJobs} failed of ${data.jobs.length})`}
-          />
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Stat icon={Database} label="Eligible samples" value={data.datasetSamples.toLocaleString()} />
-        <Stat
-          icon={ShieldCheck}
-          label="Agent knowledge"
-          value={String(data.knowledgeFromAgent)}
-          sub={`${data.knowledgeTotal} total entries`}
-        />
-        <Stat
-          icon={Activity}
-          label="Last evaluation"
-          value={lastJob?.evalAfter !== null && lastJob ? `${lastJob.evalAfter}%` : "—"}
-          sub={
-            data.improvementDelta === null
-              ? "No run yet"
-              : `${data.improvementDelta >= 0 ? "+" : ""}${data.improvementDelta} vs before`
-          }
-        />
-        <Stat
-          icon={FlaskConical}
-          label="Last job"
-          value={lastJob ? lastJob.status : "none"}
-          sub={
-            lastJob ? `${lastJob.samplesAccepted} accepted · ${lastJob.samplesRejected} filtered` : ""
-          }
-        />
-      </div>
-
-      {/* Agent tester */}
-      <Card className="panel">
-        <CardHeader>
-          <CardTitle className="text-sm font-bold tracking-widest text-muted-foreground uppercase">
-            BQ Sqwad AI Agent tester
-          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          {turns.length > 0 && (
+            <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border border-border/60 p-3">
+              {turns.map((turn, index) => (
+                <div
+                  key={`${turn.role}-${index}`}
+                  className={
+                    turn.role === "user"
+                      ? "rounded-lg bg-white/5 p-2 text-sm"
+                      : "rounded-lg border border-border/60 p-2 text-sm"
+                  }
+                >
+                  <p className="mb-1 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+                    {turn.role === "user" ? "Admin" : "BQ Sqwad AI Agent"}
+                  </p>
+                  <p className="whitespace-pre-wrap">{turn.content}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
           <Textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask the Agent anything — its answer, sources, latency and TruthGuard screening are shown below…"
-            className="min-h-24"
+            placeholder="Ask the Agent anything, or give it an instruction to follow exactly…"
+            className="min-h-24 w-full"
           />
           <div className="flex flex-wrap items-center gap-3">
             <Button
@@ -297,6 +238,49 @@ export function AdminAiAgentLab() {
             <Button size="sm" variant="silver" onClick={() => imageRef.current?.click()}>
               <Upload className="size-4" /> {imageDataUrl ? "Image attached" : "Attach image"}
             </Button>
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null || !prompt.trim() || !data.videoStatus.available}
+              title={data.videoStatus.note}
+              onClick={() =>
+                void act("video", async () => {
+                  const job = await startAdminAgentVideo({
+                    data: { idToken: await token(), prompt: prompt.trim(), seconds: 8 },
+                  });
+                  setVideo(job);
+                  toast.success("Video generation started.");
+                })
+              }
+            >
+              {busy === "video" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Video className="size-4" />
+              )}
+              Generate video
+            </Button>
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null}
+              onClick={() =>
+                void act("verify", async () => {
+                  const res = await verifyAdminAgentRetrieval({
+                    data: { idToken: await token() },
+                  });
+                  setVerification(res);
+                  toast.success(`Verification: ${res.passed}/${res.total} checks passed.`);
+                })
+              }
+            >
+              {busy === "verify" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <ShieldCheck className="size-4" />
+              )}
+              Verify retrieval (new conversation)
+            </Button>
             {turns.length > 0 && (
               <Button size="sm" variant="ghost" onClick={() => setTurns([])}>
                 Clear memory ({turns.length / 2} turns)
@@ -315,7 +299,6 @@ export function AdminAiAgentLab() {
                   {reply.coverage}% · {reply.webUsed ? "web used" : "no web"}
                 </span>
               </div>
-              <p className="text-sm whitespace-pre-wrap">{reply.reply}</p>
               {reply.error && <p className="text-xs text-destructive">{reply.error}</p>}
               {reply.used.length > 0 && (
                 <p className="text-[11px] text-muted-foreground">
@@ -336,8 +319,189 @@ export function AdminAiAgentLab() {
               )}
             </div>
           )}
+
+          {video && (
+            <div className="space-y-2 rounded-lg border border-border/60 p-3 text-xs">
+              <p className="flex items-center gap-2 font-semibold">
+                <Video className="size-4" /> Agent video · {video.stage || video.status} ·{" "}
+                {video.progress}%
+              </p>
+              {video.error && <p className="text-destructive">{video.error}</p>}
+              {video.status === "ready" && video.url && (
+                <video src={video.url} controls className="w-full rounded-lg" />
+              )}
+              {video.status !== "ready" && !video.error && (
+                <p className="text-muted-foreground">
+                  Rendering on the secure backend. HeyGen is never used for the Agent.
+                </p>
+              )}
+            </div>
+          )}
+          {!data.videoStatus.available && (
+            <p className="text-[11px] text-muted-foreground">{data.videoStatus.note}</p>
+          )}
+
+          {verification && (
+            <div className="space-y-2 rounded-lg border border-border/60 p-3 text-xs">
+              <p className="font-semibold">
+                Retrieval verification · {verification.passed}/{verification.total} passed · average
+                overlap {verification.score}%
+              </p>
+              {verification.checks.map((check) => (
+                <div key={check.question} className="rounded border border-border/60 p-2">
+                  <p className="flex items-center gap-2">
+                    <Badge variant={check.passed ? "default" : "destructive"}>
+                      {check.passed ? "pass" : "fail"}
+                    </Badge>
+                    <span className="text-muted-foreground">
+                      {check.expectedFrom} · {check.score}% overlap
+                    </span>
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{check.answer}</p>
+                </div>
+              ))}
+              {verification.total === 0 && (
+                <p className="text-muted-foreground">
+                  No approved knowledge exists yet, so there is nothing to verify.
+                </p>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      {/* ================= BELOW: status & controls ================= */}
+      <Card className="panel">
+        <CardHeader>
+          <CardTitle className="text-sm font-bold tracking-widest text-muted-foreground uppercase">
+            Agent status & controls
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 p-3">
+            <div>
+              <p className="text-sm font-semibold">
+                Agent · {config.active ? "Activated" : "Not activated"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Admin-only. Normal users cannot reach the Agent at all. Knowledge version v
+                {config.version}.
+              </p>
+            </div>
+            <Switch
+              checked={config.active}
+              disabled={busy !== null}
+              onCheckedChange={(value) =>
+                void act("active", async () => {
+                  setData(await setAdminAgentActive({ data: { idToken: await token(), active: value } }));
+                  toast.success(value ? "Agent activated." : "Agent deactivated.");
+                })
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 p-3">
+            <div>
+              <p className="text-sm font-semibold">
+                Training & ingestion · {config.trainingEnabled ? "On" : "Off"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Only consented, redacted interactions are ingested. Training keeps running until you
+                deactivate it here.
+              </p>
+            </div>
+            <Switch
+              checked={config.trainingEnabled}
+              disabled={busy !== null}
+              onCheckedChange={(value) =>
+                void act("training", async () => {
+                  setData(
+                    await setAdminAgentTraining({ data: { idToken: await token(), enabled: value } }),
+                  );
+                  toast.success(value ? "Training enabled." : "Training deactivated.");
+                })
+              }
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Pipeline: approved material / consented data → privacy filter → dataset → Agent
+            retrieval layer → evaluation → version → rollback if it regressed. No foundation model
+            is fine-tuned, so training changes what the Agent retrieves, not the underlying model.
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Live diagnostics */}
+      <Card className="panel">
+        <CardHeader>
+          <CardTitle className="text-sm font-bold tracking-widest text-muted-foreground uppercase">
+            Agent diagnostics
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 text-xs sm:grid-cols-2">
+          <Diag
+            label="Runtime"
+            ok={diagnostics.runtime.available}
+            value={
+              diagnostics.runtime.available
+                ? `${diagnostics.runtime.label} · ${diagnostics.runtime.modelId}`
+                : (diagnostics.runtime.reason ?? "Unavailable")
+            }
+          />
+          <Diag
+            label="Knowledge"
+            ok={diagnostics.knowledgeChunks > 0}
+            value={`${diagnostics.knowledgeChunks} chunks · ${(diagnostics.knowledgeBytes / 1024).toFixed(1)} KB (${diagnostics.materials} material, ${diagnostics.distilled} distilled, ${diagnostics.memories} memory)`}
+          />
+          <Diag
+            label="Video generation"
+            ok={data.videoStatus.available}
+            value={data.videoStatus.note}
+          />
+          <Diag
+            label="Web search"
+            ok={diagnostics.webSearch.available}
+            value={diagnostics.webSearch.note}
+          />
+          <Diag
+            label="Offline runtime"
+            ok={diagnostics.offlineRuntime.available}
+            value={diagnostics.offlineRuntime.reason}
+          />
+          <Diag
+            label="Job error rate"
+            ok={data.errorRate === 0}
+            value={`${data.errorRate}% (${data.failedJobs} failed of ${data.jobs.length})`}
+          />
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Stat icon={Database} label="Eligible samples" value={data.datasetSamples.toLocaleString()} />
+        <Stat
+          icon={ShieldCheck}
+          label="Agent knowledge"
+          value={String(data.knowledgeFromAgent)}
+          sub={`${data.knowledgeTotal} total entries`}
+        />
+        <Stat
+          icon={Activity}
+          label="Last evaluation"
+          value={lastJob?.evalAfter !== null && lastJob ? `${lastJob.evalAfter}%` : "—"}
+          sub={
+            data.improvementDelta === null
+              ? "No run yet"
+              : `${data.improvementDelta >= 0 ? "+" : ""}${data.improvementDelta} vs before`
+          }
+        />
+        <Stat
+          icon={FlaskConical}
+          label="Last job"
+          value={lastJob ? lastJob.status : "none"}
+          sub={
+            lastJob ? `${lastJob.samplesAccepted} accepted · ${lastJob.samplesRejected} filtered` : ""
+          }
+        />
+      </div>
 
       {/* Material upload */}
       <Card className="panel">
@@ -402,24 +566,6 @@ export function AdminAiAgentLab() {
               Validate & ingest
             </Button>
           </div>
-          {data.materials.length > 0 && (
-            <div className="space-y-1">
-              {data.materials.slice(0, 8).map((m) => (
-                <div
-                  key={m.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/60 p-2 text-[11px]"
-                >
-                  <span className="font-medium">{m.title}</span>
-                  <span className="text-muted-foreground">
-                    <Badge variant={m.route === "rejected" ? "destructive" : "secondary"}>
-                      {m.route}
-                    </Badge>{" "}
-                    {m.chars} chars · {m.redactions} redactions
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
           <div className="grid gap-2 border-t border-border/60 pt-3 sm:grid-cols-[1fr_2fr_auto]">
             <Input
               value={memoryTitle}
@@ -458,11 +604,11 @@ export function AdminAiAgentLab() {
         </CardContent>
       </Card>
 
-      {/* Training jobs */}
+      {/* ================= Training history (database-backed) ================= */}
       <Card className="panel">
         <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <CardTitle className="text-sm font-bold tracking-widest text-muted-foreground uppercase">
-            Training jobs
+          <CardTitle className="flex items-center gap-2 text-sm font-bold tracking-widest text-muted-foreground uppercase">
+            <History className="size-4" /> Training history
           </CardTitle>
           <Button
             size="sm"
@@ -484,37 +630,48 @@ export function AdminAiAgentLab() {
             Run training job
           </Button>
         </CardHeader>
-        <CardContent className="space-y-2">
-          {data.jobs.length === 0 && (
-            <p className="text-sm text-muted-foreground">No training job has been run yet.</p>
-          )}
-          {data.jobs.map((job) => (
-            <div
-              key={job.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 p-3 text-xs"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Badge variant={job.status === "completed" ? "default" : "secondary"}>
-                    {job.status}
-                  </Badge>
-                  <span className="font-mono">{job.id}</span>
+        <CardContent>
+          {data.activity.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No training or evaluation activity has been recorded yet.
+            </p>
+          ) : (
+            <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+              {data.activity.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border/60 p-3 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={
+                          ["failed", "rejected"].includes(entry.status)
+                            ? "destructive"
+                            : ["completed", "trained", "deployed"].includes(entry.status)
+                              ? "default"
+                              : "secondary"
+                        }
+                      >
+                        {entry.status}
+                      </Badge>
+                      <span className="font-semibold uppercase tracking-wider text-muted-foreground">
+                        {entry.type}
+                      </span>
+                      {entry.version > 0 && <span className="font-mono">v{entry.version}</span>}
+                    </div>
+                    <p className="text-muted-foreground">{entry.source}</p>
+                    <p className="text-muted-foreground">
+                      {entry.entries} entries · {entry.result}
+                    </p>
+                  </div>
+                  <span className="text-muted-foreground">
+                    {entry.at ? new Date(entry.at).toLocaleString() : ""}
+                  </span>
                 </div>
-                <p className="text-muted-foreground">
-                  {job.samplesSeen} seen · {job.samplesAccepted} accepted · {job.samplesRejected}{" "}
-                  filtered · {job.knowledgeAdded} entries ·{" "}
-                  {job.evalBefore !== null && job.evalAfter !== null
-                    ? `eval ${job.evalBefore}% → ${job.evalAfter}%`
-                    : "no evaluation"}
-                </p>
-                {job.error && <p className="text-destructive">{job.error}</p>}
-              </div>
-              <span className="text-muted-foreground">
-                {job.startedAt ? new Date(job.startedAt).toLocaleString() : ""}
-                {job.durationMs ? ` · ${(job.durationMs / 1000).toFixed(1)}s` : ""}
-              </span>
+              ))}
             </div>
-          ))}
+          )}
         </CardContent>
       </Card>
 
