@@ -96,6 +96,8 @@ type SourceInfo = {
   resolution: string;
   frames: string[];
   posterUrl: string;
+  /** Local object URL of the exact file the user chose, for real playback. */
+  previewUrl: string;
 };
 
 /** Read the duration, size and a reference frame every few seconds, in-browser. */
@@ -185,6 +187,8 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
   const [source, setSource] = useState<SourceInfo | null>(null);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const [uploadStage, setUploadStage] = useState("");
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
 
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -192,6 +196,8 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
   const [confirmOpen, setConfirmOpen] = useState(false);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const player = useRef<HTMLVideoElement | null>(null);
+  const previewUrlRef = useRef<string>("");
 
   useEffect(
     () => () => {
