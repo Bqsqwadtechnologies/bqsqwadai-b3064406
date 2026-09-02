@@ -23,14 +23,14 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { adminListDocs, adminSetDoc, adminGetDoc } from "./firebase-admin.server";
 import { getTraining } from "./training.server";
-import { getOpenAiApiKey } from "./ai-gateway.server";
+import { getOpenAiApiKey, getGeminiApiKey, createGeminiProvider } from "./ai-gateway.server";
 import { aiModelConfigSync, openAiModelForTier } from "./ai-models.server";
 
 export const AGENT_MATERIALS = "agentMaterials";
 export const AGENT_MEMORY = "agentMemory";
 
 export type AgentRuntimeInfo = {
-  id: "openai-responses" | "none";
+  id: "openai-responses" | "gemini" | "none";
   label: string;
   modelId: string;
   /** True when the runtime speaks the OpenAI Responses API. */
@@ -41,9 +41,9 @@ export type AgentRuntimeInfo = {
 };
 
 /**
- * Resolve the Agent's generation runtime. OpenAI (Responses API) is the only
- * generation runtime; Gemini is reserved exclusively for long-video analysis
- * and phone/device command interpretation.
+ * Resolve the Agent's generation runtime. OpenAI (Responses API) is the primary
+ * runtime; Gemini serves only as a fallback when no OpenAI credential is
+ * configured, so the Agent still answers instead of going dark.
  */
 export function resolveAgentRuntime(): {
   info: AgentRuntimeInfo;
@@ -65,9 +65,21 @@ export function resolveAgentRuntime(): {
     };
   }
 
-  // Gemini is reserved for long-video analysis and phone/device commands only;
-  // it is never used as a chat/agent generation runtime.
-
+  // Fallback runtime: Gemini. Used only when OpenAI is unavailable.
+  const geminiKey = getGeminiApiKey();
+  if (geminiKey) {
+    const modelId = aiModelConfigSync().geminiChatModel;
+    return {
+      info: {
+        id: "gemini",
+        label: "Agent runtime · Gemini (fallback)",
+        modelId,
+        responsesApi: false,
+        available: true,
+      },
+      build: () => createGeminiProvider(geminiKey)(modelId),
+    };
+  }
 
   return {
     info: {
@@ -77,7 +89,7 @@ export function resolveAgentRuntime(): {
       responsesApi: false,
       available: false,
       reason:
-        "No OpenAI credential is configured on the server, so the BQ Sqwad AI Agent has no generation runtime.",
+        "No OpenAI or Gemini credential is configured on the server, so the BQ Sqwad AI Agent has no generation runtime.",
     },
     build: null,
   };
@@ -87,6 +99,7 @@ export function resolveAgentRuntime(): {
 function createOpenAiResponsesModel(apiKey: string, modelId: string): unknown {
   return createOpenAI({ apiKey }).responses(modelId);
 }
+
 
 /**
  * Runs one Agent generation. Responses-API models are reasoning models, so the
