@@ -41,10 +41,9 @@ export type AgentRuntimeInfo = {
 };
 
 /**
- * Resolve the Agent's generation runtime. OpenAI (Responses API) is primary;
- * the direct Gemini key is only a fallback when no OpenAI credential is
- * configured, and it uses the admin-configured model id (never a hardcoded,
- * retired one).
+ * Resolve the Agent's generation runtime. OpenAI (Responses API) is the only
+ * generation runtime; Gemini is reserved exclusively for long-video analysis
+ * and phone/device command interpretation.
  */
 export function resolveAgentRuntime(): {
   info: AgentRuntimeInfo;
