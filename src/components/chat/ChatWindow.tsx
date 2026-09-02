@@ -309,7 +309,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         if (outcome.choices?.length) setCallChoices(outcome.choices);
         return;
       }
+
+      // --- Phone/device commands ("torch on", "call mum", "open maps") ------
+      // The fast local parser runs first; anything it does not recognise is
+      // interpreted by Gemini (device-command receiver only) and then executed
+      // by the Device Action Engine on this device. The reply is the REAL
+      // outcome, never a guess from a chat model.
+      const { handleSpokenDeviceCommand } = await import("@/lib/device/spoken");
+      const deviceOutcome = await handleSpokenDeviceCommand(text);
+      if (deviceOutcome) {
+        setInput("");
+        setIsTyping(false);
+        appendLocal("user", text);
+        appendLocal("assistant", deviceOutcome.spoken);
+        return;
+      }
     }
+
+
 
     
     // Optimistically update messages
