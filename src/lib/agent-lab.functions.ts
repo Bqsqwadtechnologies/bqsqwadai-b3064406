@@ -129,3 +129,41 @@ export const exportAdminAgentDiagnostics = createServerFn({ method: "POST" })
     const { buildAgentDiagnosticsExport } = await import("./agent-lab.server");
     return buildAgentDiagnosticsExport();
   });
+
+/* -------------------------------------------------------------------------- */
+/* Agent video generation + automatic verification (admin-only)               */
+/* -------------------------------------------------------------------------- */
+
+export const startAdminAgentVideo = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string(),
+        prompt: z.string().min(4).max(2000),
+        seconds: z.union([z.literal(4), z.literal(6), z.literal(8)]).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requirePermission(data.idToken, "system.manage");
+    const { startAgentVideo } = await import("./agent-video.server");
+    return startAgentVideo(data.prompt, data.seconds ?? 8);
+  });
+
+export const pollAdminAgentVideo = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ idToken: z.string(), id: z.string().min(3).max(120) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requirePermission(data.idToken, "system.manage");
+    const { pollAgentVideo } = await import("./agent-video.server");
+    return pollAgentVideo(data.id);
+  });
+
+export const verifyAdminAgentRetrieval = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string() }).parse(data))
+  .handler(async ({ data }) => {
+    await requirePermission(data.idToken, "system.manage");
+    const { verifyAgentRetrieval } = await import("./agent-lab.server");
+    return verifyAgentRetrieval();
+  });
