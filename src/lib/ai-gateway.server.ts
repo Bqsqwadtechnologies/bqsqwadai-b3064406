@@ -228,7 +228,9 @@ const BUILDERS: Array<{ id: ProviderId; build: (o: BuildOptions) => ResolvedChat
   { id: "openai", build: (o) => openAiModel(tierOf(o)) },
   // Fallbacks: Only if OpenAI fails or is skipped.
   { id: "lovable-gateway", build: gatewayModel },
-  { id: "google-gemini", build: () => (geminiQuotaAvailable() ? directGeminiModel() : null) },
+  // Gemini is intentionally NOT in the chat chain: it is reserved for
+  // long-video analysis and phone/device command interpretation only.
+
 ];
 
 export function resolveChatProviders(options: BuildOptions = {}): ResolvedChatModel[] {
