@@ -23,18 +23,14 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { adminListDocs, adminSetDoc, adminGetDoc } from "./firebase-admin.server";
 import { getTraining } from "./training.server";
-import {
-  createGeminiProvider,
-  getGeminiApiKey,
-  getOpenAiApiKey,
-} from "./ai-gateway.server";
+import { getOpenAiApiKey } from "./ai-gateway.server";
 import { aiModelConfigSync, openAiModelForTier } from "./ai-models.server";
 
 export const AGENT_MATERIALS = "agentMaterials";
 export const AGENT_MEMORY = "agentMemory";
 
 export type AgentRuntimeInfo = {
-  id: "openai-responses" | "gemini-direct" | "none";
+  id: "openai-responses" | "none";
   label: string;
   modelId: string;
   /** True when the runtime speaks the OpenAI Responses API. */
