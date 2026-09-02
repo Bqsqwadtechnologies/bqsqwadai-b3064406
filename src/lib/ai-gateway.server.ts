@@ -92,11 +92,19 @@ export function createLovableAiGatewayProvider(apiKey: string) {
 
 /**
  * Direct Google Gemini API (server-side only).
+ *
+ * Gemini is deliberately scoped to TWO jobs only: long-video analysis and
+ * structured phone/device command understanding. It is never used for chat.
  */
 export function getGeminiApiKey(): string | undefined {
-  const key = process.env.GEMINI_API_KEY ?? process.env.Geminiapikey;
+  const key =
+    process.env.GEMINI_API_KEY ??
+    process.env.Geminiapikey ??
+    process.env.Gemini_api_key ??
+    process.env.gemini_api_key;
   return key && key.trim().length > 0 ? key.trim() : undefined;
 }
+
 
 export function createGeminiProvider(apiKey: string) {
   return createGoogleGenerativeAI({ apiKey });
