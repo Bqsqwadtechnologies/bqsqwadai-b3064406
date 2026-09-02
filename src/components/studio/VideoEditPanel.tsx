@@ -96,6 +96,8 @@ type SourceInfo = {
   resolution: string;
   frames: string[];
   posterUrl: string;
+  /** Local object URL of the exact file the user chose, for real playback. */
+  previewUrl: string;
 };
 
 /** Read the duration, size and a reference frame every few seconds, in-browser. */
