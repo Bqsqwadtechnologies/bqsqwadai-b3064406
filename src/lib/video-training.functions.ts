@@ -112,3 +112,44 @@ export const getAdminVideoTrainingDetail = createServerFn({ method: "POST" })
     const { getVideoTrainingDetail } = await import("./video-training.server");
     return getVideoTrainingDetail(data.id);
   });
+
+/** Structured auto-approval / background-processing settings (admin only). */
+export const getAdminVideoTrainingSettings = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => withToken.parse(data))
+  .handler(async ({ data }) => {
+    await requirePermission(data.idToken, "system.manage");
+    const { getVideoTrainingSettings } = await import("./video-training.server");
+    return getVideoTrainingSettings();
+  });
+
+export const saveAdminVideoTrainingSettings = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    withToken
+      .extend({
+        autoApprove: z.boolean(),
+        minTranscriptChars: z.number().int().min(0).max(500_000),
+        minQaPairs: z.number().int().min(0).max(100),
+        maxAutoPerRun: z.number().int().min(1).max(10),
+        backgroundProcessing: z.boolean(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    await requirePermission(data.idToken, "system.manage");
+    const { saveVideoTrainingSettings } = await import("./video-training.server");
+    const { idToken: _idToken, ...values } = data;
+    return saveVideoTrainingSettings(values);
+  });
+
+/**
+ * Runs the persistent background worker once. The dashboard calls this too, but
+ * the scheduled `/api/public/video-training-worker` route keeps jobs moving when
+ * no administrator is signed in.
+ */
+export const runAdminVideoTrainingWorker = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => withToken.parse(data))
+  .handler(async ({ data }) => {
+    await requirePermission(data.idToken, "system.manage");
+    const { runVideoTrainingWorker } = await import("./video-training.server");
+    return runVideoTrainingWorker(6);
+  });
