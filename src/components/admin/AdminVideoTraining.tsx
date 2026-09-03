@@ -205,34 +205,51 @@ export function AdminVideoTraining() {
     return true;
   };
 
+  /** Uploads one video end-to-end and starts its pipeline. */
+  const uploadOne = async (source: File, label: string, seconds: number) => {
+    const idToken = await token();
+    const record = await beginAdminVideoTraining({
+      data: {
+        idToken,
+        title: label.trim() || source.name,
+        fileName: source.name,
+        mimeType: source.type,
+        sizeBytes: source.size,
+        seconds,
+      },
+    });
+    setData((prev) => (prev ? { ...prev, videos: [record, ...prev.videos] } : prev));
+    const uploaded = await uploadSlices(record, source, 0);
+    if (!uploaded) return false;
+    const validated = await completeAdminVideoUpload({ data: { idToken, id: record.id } });
+    if (validated.status !== "uploaded") {
+      toast.error(validated.stage || validated.error);
+      return false;
+    }
+    toast.success(`${record.title}: upload validated in secure storage. Processing…`);
+    void runPipeline(record.id);
+    return true;
+  };
+
   const startUpload = async () => {
     if (!file) return;
     setBusy("upload");
     try {
-      const idToken = await token();
-      const record = await beginAdminVideoTraining({
-        data: {
-          idToken,
-          title: title.trim() || file.name,
-          fileName: file.name,
-          mimeType: file.type,
-          sizeBytes: file.size,
-          seconds: fileSeconds,
-        },
-      });
-      setData((prev) => (prev ? { ...prev, videos: [record, ...prev.videos] } : prev));
-      const uploaded = await uploadSlices(record, file, 0);
-      if (!uploaded) return;
-      const validated = await completeAdminVideoUpload({ data: { idToken, id: record.id } });
-      if (validated.status !== "uploaded") {
-        toast.error(validated.stage || validated.error);
-        return;
-      }
-      toast.success("Upload validated in secure storage. Processing…");
+      const ok = await uploadOne(file, title, fileSeconds);
+      if (!ok) return;
       setFile(null);
       setTitle("");
       if (fileRef.current) fileRef.current.value = "";
-      void runPipeline(record.id);
+
+      // Bulk queue — each remaining video uploads after the previous one so
+      // bandwidth and storage stay predictable.
+      const pending = [...queue];
+      setQueue([]);
+      for (const next of pending) {
+        const seconds = await readDuration(next);
+        const done = await uploadOne(next, next.name.replace(/\.[^.]+$/, ""), seconds);
+        if (!done) break;
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Upload could not start.");
     } finally {
