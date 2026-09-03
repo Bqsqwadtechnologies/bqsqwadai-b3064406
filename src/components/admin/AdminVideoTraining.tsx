@@ -459,6 +459,83 @@ export function AdminVideoTraining() {
           )}
         </div>
 
+        {/* Background processing + auto-approval */}
+        <div className="space-y-3 rounded-lg border border-border/60 p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">Background processing &amp; auto-approval</p>
+            <Button size="sm" variant="outline" disabled={busy === "worker"} onClick={() => void runWorker()}>
+              {busy === "worker" ? "Running…" : "Run worker now"}
+            </Button>
+          </div>
+          <p className="text-muted-foreground">
+            Processing runs on the server, so long videos keep advancing after you close this page or
+            sign out. The scheduled worker advances every active job one bounded step per run.
+          </p>
+          {settings ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={settings.backgroundProcessing}
+                  onChange={(e) => void patchSettings({ backgroundProcessing: e.target.checked })}
+                />
+                <span>Keep processing in the background</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={settings.autoApprove}
+                  onChange={(e) => void patchSettings({ autoApprove: e.target.checked })}
+                />
+                <span>Auto-approve analysed videos that pass the thresholds</span>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-muted-foreground">Minimum transcript characters</span>
+                <Input
+                  type="number"
+                  min={0}
+                  value={settings.minTranscriptChars}
+                  onChange={(e) =>
+                    setSettings({ ...settings, minTranscriptChars: Number(e.target.value) || 0 })
+                  }
+                  onBlur={() => void patchSettings({ minTranscriptChars: settings.minTranscriptChars })}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-muted-foreground">Minimum Q&amp;A pairs</span>
+                <Input
+                  type="number"
+                  min={0}
+                  value={settings.minQaPairs}
+                  onChange={(e) => setSettings({ ...settings, minQaPairs: Number(e.target.value) || 0 })}
+                  onBlur={() => void patchSettings({ minQaPairs: settings.minQaPairs })}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-muted-foreground">Auto-approvals per worker run</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={settings.maxAutoPerRun}
+                  onChange={(e) =>
+                    setSettings({ ...settings, maxAutoPerRun: Number(e.target.value) || 1 })
+                  }
+                  onBlur={() => void patchSettings({ maxAutoPerRun: settings.maxAutoPerRun })}
+                />
+              </label>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">Loading settings…</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Auto-approval still runs the full regression gate: a candidate that scores below the
+            deployed Agent is rejected and the live knowledge layer is left untouched.
+          </p>
+        </div>
+
+
+
         {/* Upload */}
         <div className="space-y-3 rounded-lg border border-border/60 p-4">
           <Input
