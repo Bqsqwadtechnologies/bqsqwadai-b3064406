@@ -419,11 +419,11 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
           operation,
           detail,
           quality,
-          requestId: `${source.sourceId}-${operation}-${quality}`,
-          // Full clip today; the trim window is sent explicitly so the server
+          requestId: `${source.sourceId}-${operation}-${quality}-${Math.round(trimStart)}-${Math.round(trimEnd)}`,
+          // The exact window the admin selected in the player, so the server
           // charges and renders exactly the selected seconds.
-          trimStart: 0,
-          trimEnd: Math.max(1, Math.round(source.seconds ?? 1)),
+          trimStart: Math.max(0, Math.round(trimStart)),
+          trimEnd: Math.max(1, Math.round(trimEnd)),
           frames: source.frames.map((dataUrl, index) => ({
             name: `frame-${index}.jpg`,
             mimeType: "image/jpeg",
