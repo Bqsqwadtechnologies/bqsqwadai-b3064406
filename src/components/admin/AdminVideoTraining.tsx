@@ -85,6 +85,7 @@ export function AdminVideoTraining() {
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileSeconds, setFileSeconds] = useState(0);
+  const [queue, setQueue] = useState<File[]>([]);
   const [upload, setUpload] = useState<{ id: string; done: number; total: number } | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [question, setQuestion] = useState("");
