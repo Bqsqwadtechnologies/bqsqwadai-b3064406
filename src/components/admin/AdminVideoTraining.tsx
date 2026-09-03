@@ -157,6 +157,14 @@ export function AdminVideoTraining() {
     if (!title.trim()) setTitle(next.name.replace(/\.[^.]+$/, ""));
   };
 
+  /** Bulk selection: the first video is uploaded now, the rest queue behind it. */
+  const pickFiles = async (list: FileList | null) => {
+    const files = Array.from(list ?? []).filter((f) => f.type.startsWith("video/"));
+    setQueue(files.slice(1));
+    await pickFile(files[0] ?? null);
+    if (files.length > 1) toast.success(`${files.length} videos queued — they upload one by one.`);
+  };
+
   /** Slice-by-slice upload with per-slice retry; resumes from `fromIndex`. */
   const uploadSlices = async (record: Record_, source: File, fromIndex: number) => {
     setUpload({ id: record.id, done: fromIndex, total: record.partCount });
