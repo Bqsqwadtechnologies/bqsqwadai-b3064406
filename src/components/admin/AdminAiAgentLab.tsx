@@ -33,6 +33,7 @@ import {
 import { toast } from "sonner";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
+  exportAdminAgentDiagnostics,
   getAdminAgentLab,
   ingestAdminAgentMaterial,
   pollAdminAgentVideo,
@@ -50,6 +51,53 @@ type Overview = Awaited<ReturnType<typeof getAdminAgentLab>>;
 type Answer = Awaited<ReturnType<typeof testAdminAgent>>;
 type VideoJob = Awaited<ReturnType<typeof startAdminAgentVideo>>;
 type Verification = Awaited<ReturnType<typeof verifyAdminAgentRetrieval>>;
+type Diagnostics = Awaited<ReturnType<typeof exportAdminAgentDiagnostics>>;
+
+/** Saves a generated report to the admin's device. */
+function download(name: string, body: string, mime: string) {
+  const blob = new Blob([body], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** A partner-readable report built from the same server export. */
+function markdownReport(report: Diagnostics): string {
+  const lines: string[] = [
+    `# BQ Sqwad AI Agent — training report`,
+    ``,
+    `Generated: ${report.generatedAt}`,
+    `Agent runtime: ${report.agent.runtime} · knowledge chunks: ${report.agent.knowledgeChunks} · deployed version: v${report.agent.version}`,
+    `Consented samples available: ${report.consentedSamplesAvailable}`,
+    ``,
+    `## Active alerts`,
+    report.alerts.length
+      ? report.alerts.map((a) => `- **${a.severity}** — ${a.title}: ${a.detail}`).join("\n")
+      : `- none`,
+    ``,
+    `## Training jobs`,
+    `| Job | Status | Samples seen | Processed | Filtered out | Knowledge added | Eval before | Eval after | Outcome | Error |`,
+    `| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`,
+    ...report.jobs.map(
+      (j) =>
+        `| ${j.jobId} | ${j.status} | ${j.datasetItemsSeen} | ${j.datasetItemsProcessed} | ${j.privacyFilterRejected} | ${j.knowledgeEntriesAdded} | ${j.evaluation.before ?? "–"}% | ${j.evaluation.after ?? "–"}% | ${j.evaluation.outcome} | ${j.error || "–"} |`,
+    ),
+    ``,
+    `## Agent versions`,
+    ...report.versions.map(
+      (v) =>
+        `- v${v.version} — ${v.status} — eval ${v.evalScore ?? "–"}% (was ${v.evalBefore ?? "–"}%) — ${v.knowledgeCount} entries — ${v.note}`,
+    ),
+    ``,
+    `## Ingested material`,
+    ...report.materials.map((m) => `- ${m.createdAt} · ${m.kind} · ${m.title} → ${m.route}`),
+  ];
+  return lines.join("\n");
+}
+
 
 export function AdminAiAgentLab() {
   const [data, setData] = useState<Overview | null>(null);
@@ -367,6 +415,100 @@ export function AdminAiAgentLab() {
               )}
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* ============ Alerts & shareable diagnostics export ============ */}
+      <Card className="panel">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm font-bold tracking-widest text-muted-foreground uppercase">
+            <AlertTriangle className="size-4" /> Alerts & export
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {data.alerts.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              No active alerts. Training failures, latency spikes and a missing Agent runtime appear
+              here as soon as the server records them.
+            </p>
+          )}
+          {data.alerts.map((alert) => (
+            <div
+              key={alert.id}
+              className={`rounded-lg border p-3 text-xs ${
+                alert.severity === "critical"
+                  ? "border-red-500/40 bg-red-500/5 text-red-200"
+                  : "border-amber-500/40 bg-amber-500/5 text-amber-200"
+              }`}
+            >
+              <p className="font-semibold">{alert.title}</p>
+              <p className="opacity-80">{alert.detail}</p>
+            </div>
+          ))}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null}
+              onClick={() =>
+                void act("export-json", async () => {
+                  const report = await exportAdminAgentDiagnostics({
+                    data: { idToken: await token() },
+                  });
+                  download(
+                    `bq-agent-training-${new Date().toISOString().slice(0, 10)}.json`,
+                    JSON.stringify(report, null, 2),
+                    "application/json",
+                  );
+                  toast.success("Diagnostics exported as JSON.");
+                })
+              }
+            >
+              Download JSON
+            </Button>
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null}
+              onClick={() =>
+                void act("export-md", async () => {
+                  const report = await exportAdminAgentDiagnostics({
+                    data: { idToken: await token() },
+                  });
+                  download(
+                    `bq-agent-training-${new Date().toISOString().slice(0, 10)}.md`,
+                    markdownReport(report),
+                    "text/markdown",
+                  );
+                  toast.success("Partner report exported as Markdown.");
+                })
+              }
+            >
+              Download partner report
+            </Button>
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null}
+              onClick={() =>
+                void act("export-copy", async () => {
+                  const report = await exportAdminAgentDiagnostics({
+                    data: { idToken: await token() },
+                  });
+                  await navigator.clipboard.writeText(markdownReport(report));
+                  toast.success("Report copied to the clipboard.");
+                })
+              }
+            >
+              Copy to clipboard
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            The export contains every training job, its evaluation before/after scores, the exact
+            failure reason of failed jobs, ingested material and every Agent version. No credential
+            or personal data is included.
+          </p>
         </CardContent>
       </Card>
 

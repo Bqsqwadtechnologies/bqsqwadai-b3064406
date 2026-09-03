@@ -419,11 +419,11 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
           operation,
           detail,
           quality,
-          requestId: `${source.sourceId}-${operation}-${quality}`,
-          // Full clip today; the trim window is sent explicitly so the server
+          requestId: `${source.sourceId}-${operation}-${quality}-${Math.round(trimStart)}-${Math.round(trimEnd)}`,
+          // The exact window the admin selected in the player, so the server
           // charges and renders exactly the selected seconds.
-          trimStart: 0,
-          trimEnd: Math.max(1, Math.round(source.seconds ?? 1)),
+          trimStart: Math.max(0, Math.round(trimStart)),
+          trimEnd: Math.max(1, Math.round(trimEnd)),
           frames: source.frames.map((dataUrl, index) => ({
             name: `frame-${index}.jpg`,
             mimeType: "image/jpeg",
@@ -508,21 +508,60 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
         )}
 
         {source && (
-          <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-card/60 p-3">
-            {source.posterUrl && (
-              <img
-                src={source.posterUrl}
-                alt="First frame of the video you uploaded"
-                className="h-16 rounded border border-border/60"
-              />
-            )}
-            <div className="min-w-0 text-xs">
+          <div className="space-y-3 rounded-lg border border-border/60 bg-card/60 p-3">
+            {/* Real playback of the exact file that was uploaded. */}
+            <video
+              ref={player}
+              src={source.previewUrl}
+              poster={source.posterUrl || undefined}
+              controls
+              playsInline
+              preload="metadata"
+              onTimeUpdate={onTimeUpdate}
+              onLoadedMetadata={() => {
+                if (player.current) player.current.currentTime = trimStart;
+              }}
+              className="max-h-64 w-full rounded border border-border/60 bg-black"
+            />
+            <div className="text-xs">
               <p className="truncate text-sm font-medium">{source.name}</p>
               <p className="text-muted-foreground">
                 {source.durationLabel} · {formatFileSize(source.sizeBytes)} · {source.resolution}
               </p>
-              <p className="text-muted-foreground">
-                Your video is ready — {seconds} seconds at {VIDEO_EDIT_RATES[quality]} credits/s will be charged.
+            </div>
+
+            {/* Trim window — the only part that is rendered and charged. */}
+            <div className="space-y-2">
+              <Label className="text-xs">
+                Trim: {formatClock(Math.round(trimStart))} → {formatClock(Math.round(trimEnd))} (
+                {seconds}s)
+              </Label>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(1, Math.round(source.seconds) - 1)}
+                step={1}
+                value={Math.round(trimStart)}
+                aria-label="Trim start"
+                className="w-full"
+                onChange={(e) => {
+                  const next = Math.min(Number(e.target.value), trimEnd - 1);
+                  setTrimStart(Math.max(0, next));
+                  if (player.current) player.current.currentTime = Math.max(0, next);
+                }}
+              />
+              <input
+                type="range"
+                min={1}
+                max={Math.max(1, Math.round(source.seconds))}
+                step={1}
+                value={Math.round(trimEnd)}
+                aria-label="Trim end"
+                className="w-full"
+                onChange={(e) => setTrimEnd(Math.max(trimStart + 1, Number(e.target.value)))}
+              />
+              <p className="text-muted-foreground text-xs">
+                {seconds} seconds at {VIDEO_EDIT_RATES[quality]} credits/s will be charged.
               </p>
             </div>
           </div>

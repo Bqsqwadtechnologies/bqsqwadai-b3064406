@@ -85,6 +85,7 @@ export function AdminVideoTraining() {
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileSeconds, setFileSeconds] = useState(0);
+  const [queue, setQueue] = useState<File[]>([]);
   const [upload, setUpload] = useState<{ id: string; done: number; total: number } | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [question, setQuestion] = useState("");
@@ -157,6 +158,14 @@ export function AdminVideoTraining() {
     if (!title.trim()) setTitle(next.name.replace(/\.[^.]+$/, ""));
   };
 
+  /** Bulk selection: the first video is uploaded now, the rest queue behind it. */
+  const pickFiles = async (list: FileList | null) => {
+    const files = Array.from(list ?? []).filter((f) => f.type.startsWith("video/"));
+    setQueue(files.slice(1));
+    await pickFile(files[0] ?? null);
+    if (files.length > 1) toast.success(`${files.length} videos queued — they upload one by one.`);
+  };
+
   /** Slice-by-slice upload with per-slice retry; resumes from `fromIndex`. */
   const uploadSlices = async (record: Record_, source: File, fromIndex: number) => {
     setUpload({ id: record.id, done: fromIndex, total: record.partCount });
@@ -196,34 +205,51 @@ export function AdminVideoTraining() {
     return true;
   };
 
+  /** Uploads one video end-to-end and starts its pipeline. */
+  const uploadOne = async (source: File, label: string, seconds: number) => {
+    const idToken = await token();
+    const record = await beginAdminVideoTraining({
+      data: {
+        idToken,
+        title: label.trim() || source.name,
+        fileName: source.name,
+        mimeType: source.type,
+        sizeBytes: source.size,
+        seconds,
+      },
+    });
+    setData((prev) => (prev ? { ...prev, videos: [record, ...prev.videos] } : prev));
+    const uploaded = await uploadSlices(record, source, 0);
+    if (!uploaded) return false;
+    const validated = await completeAdminVideoUpload({ data: { idToken, id: record.id } });
+    if (validated.status !== "uploaded") {
+      toast.error(validated.stage || validated.error);
+      return false;
+    }
+    toast.success(`${record.title}: upload validated in secure storage. Processing…`);
+    void runPipeline(record.id);
+    return true;
+  };
+
   const startUpload = async () => {
     if (!file) return;
     setBusy("upload");
     try {
-      const idToken = await token();
-      const record = await beginAdminVideoTraining({
-        data: {
-          idToken,
-          title: title.trim() || file.name,
-          fileName: file.name,
-          mimeType: file.type,
-          sizeBytes: file.size,
-          seconds: fileSeconds,
-        },
-      });
-      setData((prev) => (prev ? { ...prev, videos: [record, ...prev.videos] } : prev));
-      const uploaded = await uploadSlices(record, file, 0);
-      if (!uploaded) return;
-      const validated = await completeAdminVideoUpload({ data: { idToken, id: record.id } });
-      if (validated.status !== "uploaded") {
-        toast.error(validated.stage || validated.error);
-        return;
-      }
-      toast.success("Upload validated in secure storage. Processing…");
+      const ok = await uploadOne(file, title, fileSeconds);
+      if (!ok) return;
       setFile(null);
       setTitle("");
       if (fileRef.current) fileRef.current.value = "";
-      void runPipeline(record.id);
+
+      // Bulk queue — each remaining video uploads after the previous one so
+      // bandwidth and storage stay predictable.
+      const pending = [...queue];
+      setQueue([]);
+      for (const next of pending) {
+        const seconds = await readDuration(next);
+        const done = await uploadOne(next, next.name.replace(/\.[^.]+$/, ""), seconds);
+        if (!done) break;
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Upload could not start.");
     } finally {
@@ -381,12 +407,19 @@ export function AdminVideoTraining() {
             ref={fileRef}
             type="file"
             accept="video/*"
-            onChange={(e) => void pickFile(e.target.files?.[0] ?? null)}
+            multiple
+            onChange={(e) => void pickFiles(e.target.files)}
           />
           {file && (
             <p className="text-sm text-muted-foreground">
               {file.name} · {bytes(file.size)} · {duration(fileSeconds)} ·{" "}
               {Math.ceil(file.size / (data?.partSize ?? 16 * 1024 * 1024))} slices
+            </p>
+          )}
+          {queue.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {queue.length} more video{queue.length === 1 ? "" : "s"} queued:{" "}
+              {queue.map((f) => f.name).join(", ")}
             </p>
           )}
           <Input

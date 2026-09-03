@@ -50,6 +50,12 @@ export const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
 /** Slices forwarded to the model per `advance` call (bounded memory + time). */
 const PARTS_PER_TRANSFER = 2;
 const GEMINI_BASE = "https://generativelanguage.googleapis.com";
+/**
+ * How many evaluation points a candidate may fall behind the deployed Agent
+ * before it is rejected. Measurement noise only — never widen this to let a
+ * weaker candidate through.
+ */
+const REGRESSION_TOLERANCE = 1;
 
 export type VideoTrainingStatus =
   | "uploading"
@@ -738,28 +744,59 @@ export async function approveVideoTraining(id: string): Promise<VideoTrainingRec
         enabled: true,
         updatedAt: now,
       }));
+    // Candidate first: the merged knowledge is evaluated BEFORE it is allowed
+    // to stay in production. If it regresses, production is restored exactly.
     const merged = [...previousKnowledge, ...distilled].slice(-80);
     await saveTraining({ ...training, knowledge: merged });
 
     await patch(id, {
-      stage: "Evaluating the improved Agent",
+      stage: "Evaluating the candidate Agent",
       datasetEntries: accepted.length,
       evalBefore: before.count ? before.score : null,
     });
 
     const after = evalPairs.length ? await evaluateQa(evalPairs) : { score: 0, count: 0 };
+    const beforeScore = before.count ? before.score : null;
+    const afterScore = after.count ? after.score : null;
+    // A candidate is only deployed when it does not regress the measured
+    // retrieval quality of the knowledge layer already in production.
+    const regressed =
+      beforeScore !== null && afterScore !== null && afterScore < beforeScore - REGRESSION_TOLERANCE;
 
     const { getAgentConfig } = await import("./agent-lab.server");
     const { snapshotVersion } = await import("./agent-versions.server");
     const config = await getAgentConfig();
     const version = config.version + 1;
+
+    if (regressed) {
+      // Atomic restore of the previously deployed knowledge layer.
+      await saveTraining({ ...training, knowledge: previousKnowledge });
+      await snapshotVersion({
+        version,
+        knowledge: merged,
+        status: "rejected",
+        evalScore: afterScore,
+        evalBefore: beforeScore,
+        jobId: id,
+        note: `Rejected candidate from video training "${label}": evaluation fell from ${beforeScore}% to ${afterScore}%. Production knowledge kept unchanged.`,
+      });
+      return await patch(id, {
+        status: "rejected",
+        stage: `Rejected — the candidate regressed (${beforeScore}% → ${afterScore}%)`,
+        datasetEntries: accepted.length,
+        evalBefore: beforeScore,
+        evalAfter: afterScore,
+        error: `Candidate rejected: retrieval quality fell from ${beforeScore}% to ${afterScore}%. The deployed Agent was left untouched.`,
+      });
+    }
+
     await adminSetDoc("config/bqAgent", { version, updatedAt: now });
     await snapshotVersion({
       version,
       knowledge: merged,
       status: "deployed",
-      evalScore: after.count ? after.score : null,
-      evalBefore: before.count ? before.score : null,
+      evalScore: afterScore,
+      evalBefore: beforeScore,
       jobId: id,
       note: `Video training "${label}": ${accepted.length} dataset entries, ${transcript.length} transcript characters.`,
     });
@@ -768,8 +805,8 @@ export async function approveVideoTraining(id: string): Promise<VideoTrainingRec
       status: "trained",
       stage: "Trained — the Agent can answer about this video",
       datasetEntries: accepted.length,
-      evalBefore: before.count ? before.score : null,
-      evalAfter: after.count ? after.score : null,
+      evalBefore: beforeScore,
+      evalAfter: afterScore,
       version,
       error: "",
     });
