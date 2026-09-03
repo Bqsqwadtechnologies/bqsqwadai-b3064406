@@ -238,6 +238,8 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
     }
     setSource(null);
     setUploadPercent(0);
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = URL.createObjectURL(file);
     try {
       setUploadStage("Analysing video…");
       const analysed = await extractFrames(file, (ratio) =>
