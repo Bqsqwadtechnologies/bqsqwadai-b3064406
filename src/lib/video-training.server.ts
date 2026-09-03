@@ -917,3 +917,150 @@ export async function getVideoTrainingDetail(id: string) {
     },
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Auto-approval settings + persistent background worker                      */
+/* -------------------------------------------------------------------------- */
+
+const SETTINGS_PATH = "config/videoTraining";
+
+export type VideoTrainingSettings = {
+  /** When true, an analysed video is trained without waiting for a click. */
+  autoApprove: boolean;
+  /** Minimum extracted transcript characters required for auto-approval. */
+  minTranscriptChars: number;
+  /** Minimum extracted question/answer pairs required for auto-approval. */
+  minQaPairs: number;
+  /** Auto-approve at most this many videos per worker run. */
+  maxAutoPerRun: number;
+  /** Keep advancing jobs while nobody is looking at the dashboard. */
+  backgroundProcessing: boolean;
+  updatedAt: string;
+};
+
+const DEFAULT_SETTINGS: VideoTrainingSettings = {
+  autoApprove: false,
+  minTranscriptChars: 2000,
+  minQaPairs: 3,
+  maxAutoPerRun: 1,
+  backgroundProcessing: true,
+  updatedAt: "",
+};
+
+export async function getVideoTrainingSettings(): Promise<VideoTrainingSettings> {
+  const row = (await adminGetDoc(SETTINGS_PATH).catch(() => null)) as Row | null;
+  if (!row) return { ...DEFAULT_SETTINGS };
+  const num = (v: unknown, fallback: number, min: number, max: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+  };
+  return {
+    autoApprove: row.autoApprove === true,
+    minTranscriptChars: num(row.minTranscriptChars, DEFAULT_SETTINGS.minTranscriptChars, 0, 500_000),
+    minQaPairs: num(row.minQaPairs, DEFAULT_SETTINGS.minQaPairs, 0, 100),
+    maxAutoPerRun: num(row.maxAutoPerRun, DEFAULT_SETTINGS.maxAutoPerRun, 1, 10),
+    backgroundProcessing: row.backgroundProcessing !== false,
+    updatedAt: String(row.updatedAt ?? ""),
+  };
+}
+
+export async function saveVideoTrainingSettings(
+  input: Partial<Omit<VideoTrainingSettings, "updatedAt">>,
+): Promise<VideoTrainingSettings> {
+  const current = await getVideoTrainingSettings();
+  const next: VideoTrainingSettings = {
+    ...current,
+    ...input,
+    updatedAt: new Date().toISOString(),
+  };
+  await adminSetDoc(SETTINGS_PATH, { ...next });
+  return getVideoTrainingSettings();
+}
+
+/** Statuses the worker keeps pushing forward without any admin present. */
+const ACTIVE_STATUSES: VideoTrainingStatus[] = [
+  "uploaded",
+  "transferring",
+  "processing",
+  "transcribing",
+];
+
+export type VideoTrainingWorkerResult = {
+  ran: boolean;
+  advanced: Array<{ id: string; from: VideoTrainingStatus; to: VideoTrainingStatus; stage: string }>;
+  autoApproved: string[];
+  skipped: number;
+  ranAt: string;
+  note: string;
+};
+
+/**
+ * Server-side background worker. It is safe to call repeatedly (cron, or the
+ * admin dashboard) and it does not depend on any browser being open, so a
+ * 2-hour video keeps processing after the administrator logs out.
+ *
+ * Each job advances exactly ONE bounded step per run, so no single request ever
+ * handles a whole video.
+ */
+export async function runVideoTrainingWorker(maxJobs = 6): Promise<VideoTrainingWorkerResult> {
+  const settings = await getVideoTrainingSettings();
+  const ranAt = new Date().toISOString();
+  if (!settings.backgroundProcessing) {
+    return {
+      ran: false,
+      advanced: [],
+      autoApproved: [],
+      skipped: 0,
+      ranAt,
+      note: "Background processing is switched off in the training settings.",
+    };
+  }
+
+  const all = await listVideoTrainings(200);
+  const active = all
+    .filter((v) => ACTIVE_STATUSES.includes(v.status))
+    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+    .slice(0, Math.max(1, maxJobs));
+
+  const advanced: VideoTrainingWorkerResult["advanced"] = [];
+  for (const job of active) {
+    try {
+      const next = await advanceVideoTraining(job.id);
+      advanced.push({ id: job.id, from: job.status, to: next.status, stage: next.stage });
+    } catch {
+      /* advanceVideoTraining already records real failures on the record */
+    }
+  }
+
+  const autoApproved: string[] = [];
+  if (settings.autoApprove) {
+    const ready = all
+      .filter(
+        (v) =>
+          v.status === "analyzed" &&
+          v.transcriptChars >= settings.minTranscriptChars &&
+          v.qaPairs >= settings.minQaPairs,
+      )
+      .slice(0, settings.maxAutoPerRun);
+    for (const job of ready) {
+      try {
+        const result = await approveVideoTraining(job.id);
+        // A regression-rejected candidate never reaches "trained"; report truthfully.
+        if (result.status === "trained" || result.status === "rejected") autoApproved.push(job.id);
+      } catch {
+        /* the record carries the real failure */
+      }
+    }
+  }
+
+  return {
+    ran: true,
+    advanced,
+    autoApproved,
+    skipped: all.filter((v) => ACTIVE_STATUSES.includes(v.status)).length - active.length,
+    ranAt,
+    note: settings.autoApprove
+      ? "Background processing on; analysed videos meeting the thresholds are trained automatically."
+      : "Background processing on; analysed videos wait for an administrator's approval.",
+  };
+}

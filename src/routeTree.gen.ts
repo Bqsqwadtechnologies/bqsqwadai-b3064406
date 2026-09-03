@@ -61,6 +61,7 @@ import { Route as AnimationOfficialRouteImport } from './routes/animation.offici
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
+import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/public/video-training-worker'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as ApiPublicReportRouteImport } from './routes/api/public/report'
 import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
@@ -333,6 +334,12 @@ const ApiPublicWebhookRoute = ApiPublicWebhookRouteImport.update({
   path: '/api/public/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVideoTrainingWorkerRoute =
+  ApiPublicVideoTrainingWorkerRouteImport.update({
+    id: '/api/public/video-training-worker',
+    path: '/api/public/video-training-worker',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
   id: '/api/public/telegram',
   path: '/api/public/telegram',
@@ -454,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
+  '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
@@ -518,6 +526,7 @@ export interface FileRoutesByTo {
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
+  '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
@@ -584,6 +593,7 @@ export interface FileRoutesById {
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
+  '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
 }
@@ -651,6 +661,7 @@ export interface FileRouteTypes {
     | '/api/public/referral-periods'
     | '/api/public/report'
     | '/api/public/telegram'
+    | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
   fileRoutesByTo: FileRoutesByTo
@@ -715,6 +726,7 @@ export interface FileRouteTypes {
     | '/api/public/referral-periods'
     | '/api/public/report'
     | '/api/public/telegram'
+    | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
   id:
@@ -780,6 +792,7 @@ export interface FileRouteTypes {
     | '/api/public/referral-periods'
     | '/api/public/report'
     | '/api/public/telegram'
+    | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
   fileRoutesById: FileRoutesById
@@ -843,6 +856,7 @@ export interface RootRouteChildren {
   ApiPublicReferralPeriodsRoute: typeof ApiPublicReferralPeriodsRoute
   ApiPublicReportRoute: typeof ApiPublicReportRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
+  ApiPublicVideoTrainingWorkerRoute: typeof ApiPublicVideoTrainingWorkerRoute
   ApiPublicWebhookRoute: typeof ApiPublicWebhookRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
 }
@@ -1213,6 +1227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/video-training-worker': {
+      id: '/api/public/video-training-worker'
+      path: '/api/public/video-training-worker'
+      fullPath: '/api/public/video-training-worker'
+      preLoaderRoute: typeof ApiPublicVideoTrainingWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram': {
       id: '/api/public/telegram'
       path: '/api/public/telegram'
@@ -1376,6 +1397,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicReferralPeriodsRoute: ApiPublicReferralPeriodsRoute,
   ApiPublicReportRoute: ApiPublicReportRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,
+  ApiPublicVideoTrainingWorkerRoute: ApiPublicVideoTrainingWorkerRoute,
   ApiPublicWebhookRoute: ApiPublicWebhookRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
 }
