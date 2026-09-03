@@ -202,6 +202,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
   useEffect(
     () => () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     },
     [],
   );
@@ -211,8 +212,18 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
   const { videoEditRates, videoEditMaxSeconds } = usePublicConfig();
   const maxEditSeconds = videoEditMaxSeconds || VIDEO_EDIT_MAX_SECONDS;
   const rate = videoEditingRate(quality, videoEditRates);
-  const seconds = source?.seconds ?? 0;
+  // Only the selected trim window is rendered, so only it is charged.
+  const seconds = source ? Math.max(1, Math.round(trimEnd - trimStart)) : 0;
   const cost = source ? videoEditingCost(quality, seconds, videoEditRates) : 0;
+
+  /** Keeps playback inside the selected trim window. */
+  const onTimeUpdate = () => {
+    const video = player.current;
+    if (!video || !source) return;
+    if (video.currentTime < trimStart - 0.25 || video.currentTime > trimEnd) {
+      video.currentTime = trimStart;
+    }
+  };
 
   /* ------------------------------- upload ------------------------------- */
 
@@ -227,6 +238,8 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
     }
     setSource(null);
     setUploadPercent(0);
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = URL.createObjectURL(file);
     try {
       setUploadStage("Analysing video…");
       const analysed = await extractFrames(file, (ratio) =>
@@ -279,7 +292,10 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
         resolution: registered.resolution,
         frames: analysed.frames,
         posterUrl: analysed.frames[0] ?? "",
+        previewUrl: previewUrlRef.current,
       });
+      setTrimStart(0);
+      setTrimEnd(Math.max(1, Math.round(registered.seconds || analysed.seconds || 1)));
       setUploadPercent(100);
       setUploadStage("Ready to edit");
     } catch (error) {
