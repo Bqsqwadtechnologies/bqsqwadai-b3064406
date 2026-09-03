@@ -370,6 +370,100 @@ export function AdminAiAgentLab() {
         </CardContent>
       </Card>
 
+      {/* ============ Alerts & shareable diagnostics export ============ */}
+      <Card className="panel">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm font-bold tracking-widest text-muted-foreground uppercase">
+            <AlertTriangle className="size-4" /> Alerts & export
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {data.alerts.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              No active alerts. Training failures, latency spikes and a missing Agent runtime appear
+              here as soon as the server records them.
+            </p>
+          )}
+          {data.alerts.map((alert) => (
+            <div
+              key={alert.id}
+              className={`rounded-lg border p-3 text-xs ${
+                alert.severity === "critical"
+                  ? "border-red-500/40 bg-red-500/5 text-red-200"
+                  : "border-amber-500/40 bg-amber-500/5 text-amber-200"
+              }`}
+            >
+              <p className="font-semibold">{alert.title}</p>
+              <p className="opacity-80">{alert.detail}</p>
+            </div>
+          ))}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null}
+              onClick={() =>
+                void act("export-json", async () => {
+                  const report = await exportAdminAgentDiagnostics({
+                    data: { idToken: await token() },
+                  });
+                  download(
+                    `bq-agent-training-${new Date().toISOString().slice(0, 10)}.json`,
+                    JSON.stringify(report, null, 2),
+                    "application/json",
+                  );
+                  toast.success("Diagnostics exported as JSON.");
+                })
+              }
+            >
+              Download JSON
+            </Button>
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null}
+              onClick={() =>
+                void act("export-md", async () => {
+                  const report = await exportAdminAgentDiagnostics({
+                    data: { idToken: await token() },
+                  });
+                  download(
+                    `bq-agent-training-${new Date().toISOString().slice(0, 10)}.md`,
+                    markdownReport(report),
+                    "text/markdown",
+                  );
+                  toast.success("Partner report exported as Markdown.");
+                })
+              }
+            >
+              Download partner report
+            </Button>
+            <Button
+              size="sm"
+              variant="silver"
+              disabled={busy !== null}
+              onClick={() =>
+                void act("export-copy", async () => {
+                  const report = await exportAdminAgentDiagnostics({
+                    data: { idToken: await token() },
+                  });
+                  await navigator.clipboard.writeText(markdownReport(report));
+                  toast.success("Report copied to the clipboard.");
+                })
+              }
+            >
+              Copy to clipboard
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            The export contains every training job, its evaluation before/after scores, the exact
+            failure reason of failed jobs, ingested material and every Agent version. No credential
+            or personal data is included.
+          </p>
+        </CardContent>
+      </Card>
+
       {/* ================= BELOW: status & controls ================= */}
       <Card className="panel">
         <CardHeader>
