@@ -292,7 +292,10 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
         resolution: registered.resolution,
         frames: analysed.frames,
         posterUrl: analysed.frames[0] ?? "",
+        previewUrl: previewUrlRef.current,
       });
+      setTrimStart(0);
+      setTrimEnd(Math.max(1, Math.round(registered.seconds || analysed.seconds || 1)));
       setUploadPercent(100);
       setUploadStage("Ready to edit");
     } catch (error) {
