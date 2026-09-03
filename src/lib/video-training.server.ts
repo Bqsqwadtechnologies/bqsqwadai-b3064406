@@ -50,6 +50,12 @@ export const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
 /** Slices forwarded to the model per `advance` call (bounded memory + time). */
 const PARTS_PER_TRANSFER = 2;
 const GEMINI_BASE = "https://generativelanguage.googleapis.com";
+/**
+ * How many evaluation points a candidate may fall behind the deployed Agent
+ * before it is rejected. Measurement noise only — never widen this to let a
+ * weaker candidate through.
+ */
+const REGRESSION_TOLERANCE = 1;
 
 export type VideoTrainingStatus =
   | "uploading"
