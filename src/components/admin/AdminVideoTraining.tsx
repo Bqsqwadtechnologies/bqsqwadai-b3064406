@@ -95,6 +95,7 @@ export function AdminVideoTraining() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<string>("");
+  const [settings, setSettings] = useState<Settings | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const polling = useRef<Set<string>>(new Set());
 
@@ -107,13 +108,65 @@ export function AdminVideoTraining() {
   const load = useCallback(async () => {
     try {
       const idToken = await token();
-      setData(await getAdminVideoTraining({ data: { idToken } }));
+      const [overview, config] = await Promise.all([
+        getAdminVideoTraining({ data: { idToken } }),
+        getAdminVideoTrainingSettings({ data: { idToken } }).catch(() => null),
+      ]);
+      setData(overview);
+      if (config) setSettings(config);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load video training.");
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const patchSettings = useCallback(
+    async (values: Partial<Omit<Settings, "updatedAt">>) => {
+      if (!settings) return;
+      const next = { ...settings, ...values };
+      setSettings(next);
+      try {
+        const idToken = await token();
+        const saved = await saveAdminVideoTrainingSettings({
+          data: {
+            idToken,
+            autoApprove: next.autoApprove,
+            minTranscriptChars: next.minTranscriptChars,
+            minQaPairs: next.minQaPairs,
+            maxAutoPerRun: next.maxAutoPerRun,
+            backgroundProcessing: next.backgroundProcessing,
+          },
+        });
+        setSettings(saved);
+      } catch (error) {
+        setSettings(settings);
+        toast.error(error instanceof Error ? error.message : "Could not save the settings.");
+      }
+    },
+    [settings],
+  );
+
+  const runWorker = useCallback(async () => {
+    setBusy("worker");
+    try {
+      const idToken = await token();
+      const result = await runAdminVideoTrainingWorker({ data: { idToken } });
+      toast.success(
+        result.ran
+          ? `Worker advanced ${result.advanced.length} job(s)${
+              result.autoApproved.length ? `, auto-processed ${result.autoApproved.length}` : ""
+            }.`
+          : result.note,
+      );
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The worker run failed.");
+    } finally {
+      setBusy(null);
+    }
+  }, [load]);
+
 
   useEffect(() => {
     void load();
