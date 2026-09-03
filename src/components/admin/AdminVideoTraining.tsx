@@ -37,14 +37,19 @@ import {
   getAdminVideoPartUrl,
   getAdminVideoTraining,
   getAdminVideoTrainingDetail,
+  getAdminVideoTrainingSettings,
   rejectAdminVideoTraining,
   retryAdminVideoTraining,
+  runAdminVideoTrainingWorker,
+  saveAdminVideoTrainingSettings,
 } from "@/lib/video-training.functions";
 import { testAdminAgent } from "@/lib/agent-lab.functions";
 
 type Overview = Awaited<ReturnType<typeof getAdminVideoTraining>>;
 type Record_ = Overview["videos"][number];
 type Detail = Awaited<ReturnType<typeof getAdminVideoTrainingDetail>>;
+type Settings = Awaited<ReturnType<typeof getAdminVideoTrainingSettings>>;
+
 
 const TERMINAL: Record_["status"][] = ["analyzed", "trained", "rejected", "failed"];
 
