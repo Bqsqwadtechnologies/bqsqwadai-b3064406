@@ -407,12 +407,19 @@ export function AdminVideoTraining() {
             ref={fileRef}
             type="file"
             accept="video/*"
-            onChange={(e) => void pickFile(e.target.files?.[0] ?? null)}
+            multiple
+            onChange={(e) => void pickFiles(e.target.files)}
           />
           {file && (
             <p className="text-sm text-muted-foreground">
               {file.name} · {bytes(file.size)} · {duration(fileSeconds)} ·{" "}
               {Math.ceil(file.size / (data?.partSize ?? 16 * 1024 * 1024))} slices
+            </p>
+          )}
+          {queue.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {queue.length} more video{queue.length === 1 ? "" : "s"} queued:{" "}
+              {queue.map((f) => f.name).join(", ")}
             </p>
           )}
           <Input
