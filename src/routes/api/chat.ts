@@ -61,8 +61,17 @@ export const Route = createFileRoute("/api/chat")({
           const { clampAssistantInput } = await import("@/lib/assistant.server");
           const { getMainChatModel } = await import("@/lib/main-chat.server");
           const { classifyRoutingTier } = await import("@/lib/ai-models.server");
+          const { sanitizeChatMessages, sanitizeAttachmentList } = await import(
+            "@/lib/chat-attachments"
+          );
 
-          const uiMessages = messages as UIMessage[];
+          // Never trust attachment URLs from the browser or from old stored
+          // records: one broken file reference must not crash the conversation.
+          const uiMessages = sanitizeChatMessages<UIMessage>(messages);
+          const safeAttachments = sanitizeAttachmentList(attachments);
+          if (uiMessages.length === 0) {
+            return new Response("Messages are required", { status: 400 });
+          }
           const routingProbe = [...uiMessages].reverse().find((m) => m.role === "user");
           const rawText = (routingProbe?.parts ?? [])
               .map((part) => (part.type === "text" ? (part as any).text : ""))
@@ -70,7 +79,8 @@ export const Route = createFileRoute("/api/chat")({
               .trim();
           
           let routingText = clampAssistantInput(rawText);
-          const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
+          const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || safeAttachments.length > 0) ?? false;
+
 
           const tier = classifyRoutingTier({
             text: routingText,
