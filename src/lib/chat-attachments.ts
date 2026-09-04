@@ -1,0 +1,182 @@
+/**
+ * Chat attachment hygiene (client-safe, used on BOTH sides).
+ *
+ * One malformed attachment in a stored conversation used to crash the whole
+ * chat request: `convertToModelMessages` throws on a file part with an empty,
+ * relative or otherwise unusable URL, so the user got no reply at all and the
+ * conversation stayed permanently broken.
+ *
+ * Everything here is defensive: valid attachments are preserved untouched,
+ * unusable ones are dropped (and replaced by a short, honest text note so the
+ * model still knows a file was once there). Attachment URLs coming from the
+ * browser are never trusted.
+ */
+
+const SUPPORTED_PREFIXES = ["image/", "audio/", "video/", "text/"];
+const SUPPORTED_EXACT = new Set([
+  "application/pdf",
+  "application/json",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/octet-stream",
+]);
+
+/** Supported media types only — anything else becomes a safe note. */
+export function isSupportedMediaType(mediaType: unknown): boolean {
+  if (typeof mediaType !== "string" || !mediaType.trim()) return false;
+  const type = mediaType.trim().toLowerCase();
+  return SUPPORTED_PREFIXES.some((p) => type.startsWith(p)) || SUPPORTED_EXACT.has(type);
+}
+
+/**
+ * A usable attachment URL is an absolute http(s) URL or an inline data: URL
+ * with real payload. Empty strings, relative paths ("/files/x.png"), blob:
+ * URLs (dead after a reload) and malformed values are rejected.
+ */
+export function isUsableAttachmentUrl(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  const value = url.trim();
+  if (value.length < 8) return false;
+
+  if (value.startsWith("data:")) {
+    const comma = value.indexOf(",");
+    return comma > 5 && value.length - comma > 32;
+  }
+
+  if (!/^https?:\/\//i.test(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return Boolean(parsed.hostname) && parsed.hostname.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+type AnyPart = Record<string, unknown>;
+
+function partUrl(part: AnyPart): unknown {
+  const data = part["data"] as AnyPart | undefined;
+  return part["url"] ?? data?.["url"];
+}
+
+function partMedia(part: AnyPart): unknown {
+  const data = part["data"] as AnyPart | undefined;
+  return part["mediaType"] ?? part["contentType"] ?? data?.["mediaType"] ?? data?.["contentType"];
+}
+
+function partName(part: AnyPart): string {
+  const data = part["data"] as AnyPart | undefined;
+  const name = part["filename"] ?? part["name"] ?? data?.["name"];
+  return typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : "a file";
+}
+
+/**
+ * Sanitizes one message's parts. Returns the cleaned parts array; file parts
+ * that cannot be used are replaced with a single short text note.
+ */
+export function sanitizeMessageParts(parts: unknown): AnyPart[] {
+  if (!Array.isArray(parts)) return [];
+  const clean: AnyPart[] = [];
+  const dropped: string[] = [];
+
+  for (const raw of parts) {
+    if (!raw || typeof raw !== "object") continue;
+    const part = raw as AnyPart;
+    const type = part["type"];
+
+    if (type !== "file") {
+      if (typeof type === "string") clean.push(part);
+      continue;
+    }
+
+    const url = partUrl(part);
+    const media = partMedia(part);
+    if (!isUsableAttachmentUrl(url) || !isSupportedMediaType(media)) {
+      dropped.push(partName(part));
+      continue;
+    }
+
+    // Normalise to the shape the AI SDK expects, so old records with the URL
+    // nested under `data` still work.
+    clean.push({
+      type: "file",
+      url: String(url).trim(),
+      mediaType: String(media).trim().toLowerCase(),
+      filename: partName(part),
+    });
+  }
+
+  if (dropped.length > 0) {
+    clean.push({
+      type: "text",
+      text: `[Note: ${dropped.length} earlier attachment${dropped.length > 1 ? "s" : ""} (${dropped
+        .slice(0, 3)
+        .join(", ")}) are no longer available and were skipped.]`,
+    });
+  }
+
+  return clean;
+}
+
+/**
+ * Sanitizes a whole conversation. Messages missing an id or role are repaired
+ * (never deleted) and messages left with nothing at all are dropped so the
+ * runtime cannot receive an empty turn.
+ */
+export function sanitizeChatMessages<T>(messages: unknown): T[] {
+  if (!Array.isArray(messages)) return [];
+  const seen = new Set<string>();
+  const out: AnyPart[] = [];
+
+  messages.forEach((raw, index) => {
+    if (!raw || typeof raw !== "object") return;
+    const message = { ...(raw as AnyPart) };
+    const role = message["role"];
+    if (role !== "user" && role !== "assistant" && role !== "system") return;
+
+    let parts = sanitizeMessageParts(message["parts"]);
+    if (parts.length === 0) {
+      const content = message["content"];
+      if (typeof content === "string" && content.trim()) {
+        parts = [{ type: "text", text: content }];
+      } else {
+        return;
+      }
+    }
+    message["parts"] = parts;
+
+    const id = message["id"];
+    let messageId = typeof id === "string" && id.trim() ? id.trim() : `m_${index}_${role}`;
+    while (seen.has(messageId)) messageId = `${messageId}_${index}`;
+    seen.add(messageId);
+    message["id"] = messageId;
+
+    if (!message["createdAt"]) message["createdAt"] = new Date();
+
+    out.push(message);
+  });
+
+  return out as T[];
+}
+
+/** Attachments sent alongside the latest turn, filtered the same way. */
+export function sanitizeAttachmentList(
+  attachments: unknown,
+): Array<{ name: string; contentType: string; url: string }> {
+  if (!Array.isArray(attachments)) return [];
+  const clean: Array<{ name: string; contentType: string; url: string }> = [];
+  for (const raw of attachments) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as AnyPart;
+    const url = item["url"];
+    const contentType = item["contentType"] ?? item["mediaType"];
+    if (!isUsableAttachmentUrl(url) || !isSupportedMediaType(contentType)) continue;
+    clean.push({
+      name: partName(item),
+      contentType: String(contentType).trim().toLowerCase(),
+      url: String(url).trim(),
+    });
+  }
+  return clean.slice(0, 10);
+}

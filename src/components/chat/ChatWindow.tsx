@@ -9,6 +9,7 @@ import { PromptInput, PromptInputTextarea, PromptInputSubmit, PromptInputFooter 
 import { Button } from "@/components/ui/button";
 import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2, SquareIcon } from "lucide-react";
 import { toast } from "sonner";
+import { sanitizeChatMessages } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useAuth } from "@/lib/auth-context";
@@ -170,8 +171,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       try {
         const stored = localStorage.getItem(`bq_chat_history_${targetId}`);
         if (active && stored && messagesRef.current.length === 0) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          const parsed = sanitizeChatMessages<any>(JSON.parse(stored));
+          if (parsed.length > 0) {
             setMessages(parsed);
           }
         }
@@ -187,8 +188,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           const { chat } = await getMyChat({ data: { idToken: token, chatId: targetId } });
           
           if (active && chat?.messagesJson) {
-            const parsed = JSON.parse(chat.messagesJson);
-            if (Array.isArray(parsed) && parsed.length > 0) {
+            const parsed = sanitizeChatMessages<any>(JSON.parse(chat.messagesJson));
+            if (parsed.length > 0) {
               // Only adopt the stored copy when it is not older/shorter than
               // what the user is already looking at.
               if (parsed.length >= messagesRef.current.length) setMessages(parsed);
@@ -236,31 +237,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     }
   }, [messages, chatId]);
 
-  // Session expiration: after 20 minutes of inactivity the next visit starts a
-  // fresh conversation instead of silently continuing an old one.
-  useEffect(() => {
-    const SESSION_IDLE_MS = 20 * 60 * 1000;
-    const checkIdle = () => {
-      const raw = Number(localStorage.getItem("bq_chat_last_activity") ?? 0);
-      if (!raw) return;
-      if (Date.now() - raw < SESSION_IDLE_MS) return;
-      localStorage.setItem("bq_chat_last_activity", String(Date.now()));
-      const nextId = crypto.randomUUID();
-      void navigate({ to: "/chat", search: { c: nextId } });
-    };
-    checkIdle();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") checkIdle();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setInterval(checkIdle, 60_000);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      window.clearInterval(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  // NOTE: the old 20-minute inactivity reset was removed. A conversation now
+  // stays open until the user explicitly starts, switches or deletes a chat.
 
   const isBusy = status === "submitted" || status === "streaming";
   const [lastUserMessage, setLastUserMessage] = useState<string>("");

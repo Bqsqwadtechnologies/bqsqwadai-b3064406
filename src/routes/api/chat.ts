@@ -61,8 +61,17 @@ export const Route = createFileRoute("/api/chat")({
           const { clampAssistantInput } = await import("@/lib/assistant.server");
           const { getMainChatModel } = await import("@/lib/main-chat.server");
           const { classifyRoutingTier } = await import("@/lib/ai-models.server");
+          const { sanitizeChatMessages, sanitizeAttachmentList } = await import(
+            "@/lib/chat-attachments"
+          );
 
-          const uiMessages = messages as UIMessage[];
+          // Never trust attachment URLs from the browser or from old stored
+          // records: one broken file reference must not crash the conversation.
+          const uiMessages = sanitizeChatMessages<UIMessage>(messages);
+          const safeAttachments = sanitizeAttachmentList(attachments);
+          if (uiMessages.length === 0) {
+            return new Response("Messages are required", { status: 400 });
+          }
           const routingProbe = [...uiMessages].reverse().find((m) => m.role === "user");
           const rawText = (routingProbe?.parts ?? [])
               .map((part) => (part.type === "text" ? (part as any).text : ""))
@@ -70,7 +79,8 @@ export const Route = createFileRoute("/api/chat")({
               .trim();
           
           let routingText = clampAssistantInput(rawText);
-          const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || (Array.isArray(attachments) && attachments.length > 0)) ?? false;
+          const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || safeAttachments.length > 0) ?? false;
+
 
           const tier = classifyRoutingTier({
             text: routingText,
@@ -119,7 +129,21 @@ export const Route = createFileRoute("/api/chat")({
             reservationId = reservation.reservationId;
           }
 
-          const modelMessages = await convertToModelMessages(trimHistory(uiMessages));
+          // Even after sanitising, conversion must never take the chat down:
+          // fall back to a text-only view of the history instead of a 500.
+          let modelMessages;
+          try {
+            modelMessages = await convertToModelMessages(trimHistory(uiMessages));
+          } catch (e) {
+            logError(ctx, "History conversion failed, retrying text-only", e);
+            const textOnly = trimHistory(uiMessages).map((m) => ({
+              ...m,
+              parts: (m.parts as any[]).filter((p: any) => p?.type === "text"),
+            })) as UIMessage[];
+            modelMessages = await convertToModelMessages(
+              textOnly.filter((m) => (m.parts as any[]).length > 0),
+            );
+          }
 
           /** Images the model actually produced this turn (persisted with the reply). */
           const generatedImages: Array<{ url: string; prompt: string }> = [];
@@ -139,7 +163,7 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
           }
-          for (const a of Array.isArray(attachments) ? attachments : []) {
+          for (const a of safeAttachments) {
             if (a?.contentType?.startsWith("image/") && a.url?.startsWith("data:")) {
               editSources.push({ name: a.name, mimeType: a.contentType, dataUrl: a.url });
             }

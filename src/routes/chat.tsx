@@ -25,26 +25,23 @@ export const Route = createFileRoute("/chat")({
   component: ChatPage,
 });
 
-const IDLE_MS = 20 * 60 * 1000;
 const ACTIVE_KEY = "bq_chat_active_id";
-const ACTIVITY_KEY = "bq_chat_last_activity";
 
 /**
- * Opening /chat without an explicit conversation id used to fall back to the
- * shared "default" conversation, which is why the app kept reopening a very old
- * chat. We now resume the last conversation only while it is still fresh
- * (inside the 20-minute idle window) and otherwise start a brand-new one.
+ * Opening /chat without an explicit conversation id resumes the last
+ * conversation the user was in. There is no inactivity window any more: a chat
+ * stays open until the user explicitly starts or switches to another one.
  */
 function resolveChatId(): string {
   try {
-    const last = Number(localStorage.getItem(ACTIVITY_KEY) ?? 0);
     const active = localStorage.getItem(ACTIVE_KEY);
-    if (active && last && Date.now() - last < IDLE_MS) return active;
+    if (active) return active;
   } catch {
     /* storage unavailable */
   }
   return crypto.randomUUID();
 }
+
 
 function ChatPage() {
   const { c } = Route.useSearch();
