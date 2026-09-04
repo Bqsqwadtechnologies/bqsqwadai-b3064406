@@ -17,26 +17,65 @@ export type SpokenDeviceOutcome = {
   result: DeviceActionResult;
 };
 
-/** Words that make a phone action plausible enough to spend one Gemini call. */
-const DEVICE_HINT =
-  /\b(torch|flash ?light|flash|brightness|volume|call|dial|ring|phone|message|text|map|maps|direction|nearby|camera|settings|open|share|alarm|timer|wifi|wi-fi|power off|shut ?down|location)\b/i;
+/**
+ * Explicit command-intent layer.
+ *
+ * A normal sentence that merely CONTAINS a word like "open", "call", "text",
+ * "camera", "location" or "settings" is NOT a device command — "Can you open a
+ * business account for me?" must go straight to BQ Sqwad AI. The remote
+ * interpreter is only consulted when the whole sentence is a short, direct
+ * instruction aimed at the phone itself.
+ */
+const QUESTION_OPENERS =
+  /^(can|could|would|will|do|does|did|is|are|was|were|should|who|what|why|how|when|where|which|tell|explain|help me understand|i want to know|please explain)\b/i;
+
+/** Things on the phone a command can actually target. */
+const DEVICE_TARGET =
+  /\b(torch|flash ?light|flash|brightness|screen light|volume|mute|dial|dialler|alarm|timer|wi-?fi|hotspot|bluetooth|my phone|maps?|directions?|nearby|near me|camera|phone settings|my location|where am i)\b/i;
+
+/** Direct imperative openings, e.g. "turn on ...", "open ...", "call mum". */
+const IMPERATIVE_START =
+  /^(turn|switch|open|launch|start|stop|kill|enable|disable|set|increase|decrease|lower|raise|dim|brighten|mute|unmute|call|dial|ring|text|message|share|post|navigate|take me to|show me|find|get me directions|where am i|power off|shut ?down|restart)\b/i;
+
+const INTERPRETER_TIMEOUT_MS = 4_000;
+
+function isLikelyDeviceCommand(text: string): boolean {
+  const clean = text.trim();
+  if (!clean || clean.length > 120) return false;
+  // A command is short and direct; long prose and questions are conversation.
+  if (clean.split(/\s+/).length > 12) return false;
+  if (clean.includes("?")) return false;
+  if (QUESTION_OPENERS.test(clean)) return false;
+  if (!IMPERATIVE_START.test(clean)) return false;
+  return DEVICE_TARGET.test(clean) || /^(call|dial|ring|text|message)\b/i.test(clean);
+}
 
 /**
- * Gemini is the device-command receiver: when the instant local parser does not
- * recognise the wording, the sentence is interpreted into one of the SAME
- * declared intents before anything is executed.
+ * The interpreter is the receiver of last resort: when the instant local parser
+ * does not recognise clear device wording, the sentence is turned into one of
+ * the SAME declared intents before anything is executed. It is bounded by a
+ * timeout and can never freeze the chat — any failure falls back to normal AI.
  */
 async function resolveIntents(text: string): Promise<DeviceIntent[]> {
   const local = parseDeviceSequence(text);
   if (local.length > 0) return local;
-  if (!DEVICE_HINT.test(text)) return [];
+  if (!isLikelyDeviceCommand(text)) return [];
   try {
-    const { intent } = await interpretDeviceCommand({ data: { text } });
-    return intent ? [intent] : [];
-  } catch {
+    const result = await Promise.race([
+      interpretDeviceCommand({ data: { text } }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), INTERPRETER_TIMEOUT_MS)),
+    ]);
+    if (!result) {
+      console.warn("[device] command interpretation timed out — falling back to AI chat");
+      return [];
+    }
+    return result.intent ? [result.intent] : [];
+  } catch (error) {
+    console.warn("[device] command interpretation failed — falling back to AI chat", error);
     return [];
   }
 }
+
 
 export async function handleSpokenDeviceCommand(text: string): Promise<SpokenDeviceOutcome | null> {
   const intents = await resolveIntents(text);
