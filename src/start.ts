@@ -73,8 +73,12 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
 // Start installs this automatically when src/start.ts is absent; defining the
 // file opts out, so re-add it explicitly to keep server functions protected
 // from cross-site requests.
+// Requests from the packaged Android app are identified by their own origin
+// plus a header a website cannot set cross-site without our permission, so they
+// are exempt; every browser request stays protected.
 const csrfMiddleware = createCsrfMiddleware({
-  filter: (ctx) => ctx.handlerType === "serverFn",
+  filter: (ctx) =>
+    ctx.handlerType === "serverFn" && nativeOrigin(ctx.request as Request) === null,
 });
 
 /**
@@ -99,5 +103,5 @@ const clientInfoMiddleware = createMiddleware({ type: "request" }).server(({ req
 
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware, clientInfoMiddleware],
+  requestMiddleware: [nativeCorsMiddleware, errorMiddleware, csrfMiddleware, clientInfoMiddleware],
 }));
