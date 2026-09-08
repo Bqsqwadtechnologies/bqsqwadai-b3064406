@@ -11,5 +11,8 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // The Android app ships the screens on the device, so the build also emits a
+    // client-only shell that boots the app without any page from the website.
+    spa: { enabled: true },
   },
 });
