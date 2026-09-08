@@ -21,14 +21,17 @@ const config: CapacitorConfig = {
     backgroundColor: "#000000",
   },
   server: {
-    // The shell loads the real, published application.
-    url: "https://bqsqwadai.com",
+    // The app opens straight into the chat screen — never the marketing page.
+    url: "https://bqsqwadai.com/chat",
     cleartext: false,
     androidScheme: "https",
     hostname: "bqsqwadai.com",
   },
   plugins: {
     SplashScreen: {
+      // No branding screen: the app goes straight to chat on launch.
+      launchShowDuration: 0,
+      launchAutoHide: true,
       backgroundColor: "#000000",
       showSpinner: false,
       androidSplashResourceName: "splash",
