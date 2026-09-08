@@ -51,5 +51,5 @@ const clientInfoMiddleware = createMiddleware({ type: "request" }).server(({ req
 
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [nativeCorsMiddleware, errorMiddleware, csrfMiddleware, clientInfoMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, clientInfoMiddleware],
 }));
