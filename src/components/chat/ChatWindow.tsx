@@ -31,6 +31,7 @@ import {
   runCallContact,
   callPickedContact,
 } from "@/lib/capabilities/call-contact";
+import { couldBeDeviceCommand } from "@/lib/device/gate";
 
 async function idToken(): Promise<string> {
   const auth = getFirebaseAuth();
@@ -293,8 +294,16 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       // interpreted by Gemini (device-command receiver only) and then executed
       // by the Device Action Engine on this device. The reply is the REAL
       // outcome, never a guess from a chat model.
-      const { handleSpokenDeviceCommand } = await import("@/lib/device/spoken");
-      const deviceOutcome = await handleSpokenDeviceCommand(text);
+      // Typed chat NEVER waits on the interpreter: the zero-cost gate below
+      // rejects ordinary sentences instantly ("Can you open a business account
+      // for me?" → normal AI). Only a clear instruction loads the engine, and
+      // even then only the instant local parser runs — no remote interpreter,
+      // no timeout, no freeze.
+      const deviceOutcome = couldBeDeviceCommand(text)
+        ? await import("@/lib/device/spoken").then((m) =>
+            m.handleSpokenDeviceCommand(text, { allowRemoteInterpreter: false }),
+          )
+        : null;
       if (deviceOutcome) {
         setInput("");
         setIsTyping(false);

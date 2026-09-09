@@ -30,19 +30,39 @@ export function isSupportedMediaType(mediaType: unknown): boolean {
 }
 
 /**
- * A usable attachment URL is an absolute http(s) URL or an inline data: URL
- * with real payload. Empty strings, relative paths ("/files/x.png"), blob:
- * URLs (dead after a reload) and malformed values are rejected.
+ * Media that BQ Sqwad AI itself stored (generated images, videos, posters,
+ * Studio files, Firebase Storage objects). These references are app-relative or
+ * use a storage scheme, so they are NOT public absolute URLs — but they are
+ * perfectly legitimate and must survive every reload. They are never dropped;
+ * on the server they are turned into absolute links against the app origin.
+ */
+export function isStoredMediaReference(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  const value = url.trim();
+  if (!value) return false;
+  if (/^gs:\/\//i.test(value)) return true;
+  // App-served signed media and storage paths ("/api/file/...", "/storage/...").
+  return value.startsWith("/") && !value.startsWith("//");
+}
+
+/**
+ * A usable attachment URL is an absolute http(s) URL, an inline data: URL with
+ * real payload, or a stored BQ Sqwad AI media reference. Only genuinely
+ * malformed values are rejected: empty strings, blob: URLs (dead after a
+ * reload), javascript: and anything unparseable.
  */
 export function isUsableAttachmentUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
   const value = url.trim();
-  if (value.length < 8) return false;
+  if (!value) return false;
+  if (/^(blob|javascript|about):/i.test(value)) return false;
 
   if (value.startsWith("data:")) {
     const comma = value.indexOf(",");
     return comma > 5 && value.length - comma > 32;
   }
+
+  if (isStoredMediaReference(value)) return true;
 
   if (!/^https?:\/\//i.test(value)) return false;
   try {
@@ -50,6 +70,22 @@ export function isUsableAttachmentUrl(url: unknown): url is string {
     return Boolean(parsed.hostname) && parsed.hostname.includes(".");
   } catch {
     return false;
+  }
+}
+
+/**
+ * Absolute form of an attachment URL. Stored BQ Sqwad AI media keeps its
+ * durable path and is only resolved against the app origin when an absolute
+ * link is required (model calls). `gs://` references stay untouched.
+ */
+export function resolveAttachmentUrl(url: string, origin?: string): string {
+  const value = url.trim();
+  if (!origin) return value;
+  if (!value.startsWith("/") || value.startsWith("//")) return value;
+  try {
+    return new URL(value, origin).toString();
+  } catch {
+    return value;
   }
 }
 
@@ -71,11 +107,34 @@ function partName(part: AnyPart): string {
   return typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : "a file";
 }
 
+/** Best-effort media type for stored media that lost its metadata. */
+function guessMediaType(url: string, name: string): string {
+  const probe = `${url.split("?")[0] ?? ""} ${name}`.toLowerCase();
+  if (/\.(png)\b/.test(probe)) return "image/png";
+  if (/\.(jpe?g)\b/.test(probe)) return "image/jpeg";
+  if (/\.(webp)\b/.test(probe)) return "image/webp";
+  if (/\.(gif)\b/.test(probe)) return "image/gif";
+  if (/\.(mp4|m4v)\b/.test(probe)) return "video/mp4";
+  if (/\.(webm)\b/.test(probe)) return "video/webm";
+  if (/\.(mp3|m4a|wav|ogg)\b/.test(probe)) return "audio/mpeg";
+  if (/\.(pdf)\b/.test(probe)) return "application/pdf";
+  return "application/octet-stream";
+}
+
+export type SanitizeOptions = {
+  /** When given, app-relative stored media links are made absolute. */
+  origin?: string;
+};
+
 /**
- * Sanitizes one message's parts. Returns the cleaned parts array; file parts
- * that cannot be used are replaced with a single short text note.
+ * Sanitizes one message's parts.
+ *
+ * Three distinct categories, deliberately treated differently:
+ *  1. malformed (empty / blob: / unparseable)      → discarded with a note
+ *  2. valid but momentarily unreachable            → KEPT (never fetched here)
+ *  3. stored BQ Sqwad AI media ("/api/file/…", gs:)→ KEPT, always
  */
-export function sanitizeMessageParts(parts: unknown): AnyPart[] {
+export function sanitizeMessageParts(parts: unknown, options: SanitizeOptions = {}): AnyPart[] {
   if (!Array.isArray(parts)) return [];
   const clean: AnyPart[] = [];
   const dropped: string[] = [];
@@ -92,18 +151,34 @@ export function sanitizeMessageParts(parts: unknown): AnyPart[] {
 
     const url = partUrl(part);
     const media = partMedia(part);
-    if (!isUsableAttachmentUrl(url) || !isSupportedMediaType(media)) {
+    if (!isUsableAttachmentUrl(url)) {
       dropped.push(partName(part));
       continue;
+    }
+
+    const rawUrl = String(url).trim();
+    const stored = isStoredMediaReference(rawUrl);
+    const name = partName(part);
+    // Missing/unknown metadata on stored media is repaired, never a reason to
+    // delete it. Only an uploaded file with an unsupported type is skipped.
+    let mediaType = isSupportedMediaType(media)
+      ? String(media).trim().toLowerCase()
+      : guessMediaType(rawUrl, name);
+    if (!isSupportedMediaType(mediaType)) {
+      if (!stored) {
+        dropped.push(name);
+        continue;
+      }
+      mediaType = "application/octet-stream";
     }
 
     // Normalise to the shape the AI SDK expects, so old records with the URL
     // nested under `data` still work.
     clean.push({
       type: "file",
-      url: String(url).trim(),
-      mediaType: String(media).trim().toLowerCase(),
-      filename: partName(part),
+      url: resolveAttachmentUrl(rawUrl, options.origin),
+      mediaType,
+      filename: name,
     });
   }
 
@@ -124,7 +199,7 @@ export function sanitizeMessageParts(parts: unknown): AnyPart[] {
  * (never deleted) and messages left with nothing at all are dropped so the
  * runtime cannot receive an empty turn.
  */
-export function sanitizeChatMessages<T>(messages: unknown): T[] {
+export function sanitizeChatMessages<T>(messages: unknown, options: SanitizeOptions = {}): T[] {
   if (!Array.isArray(messages)) return [];
   const seen = new Set<string>();
   const out: AnyPart[] = [];
@@ -135,7 +210,7 @@ export function sanitizeChatMessages<T>(messages: unknown): T[] {
     const role = message["role"];
     if (role !== "user" && role !== "assistant" && role !== "system") return;
 
-    let parts = sanitizeMessageParts(message["parts"]);
+    let parts = sanitizeMessageParts(message["parts"], options);
     if (parts.length === 0) {
       const content = message["content"];
       if (typeof content === "string" && content.trim()) {
@@ -163,6 +238,7 @@ export function sanitizeChatMessages<T>(messages: unknown): T[] {
 /** Attachments sent alongside the latest turn, filtered the same way. */
 export function sanitizeAttachmentList(
   attachments: unknown,
+  options: SanitizeOptions = {},
 ): Array<{ name: string; contentType: string; url: string }> {
   if (!Array.isArray(attachments)) return [];
   const clean: Array<{ name: string; contentType: string; url: string }> = [];
@@ -171,11 +247,17 @@ export function sanitizeAttachmentList(
     const item = raw as AnyPart;
     const url = item["url"];
     const contentType = item["contentType"] ?? item["mediaType"];
-    if (!isUsableAttachmentUrl(url) || !isSupportedMediaType(contentType)) continue;
+    if (!isUsableAttachmentUrl(url)) continue;
+    const rawUrl = String(url).trim();
+    const name = partName(item);
+    const type = isSupportedMediaType(contentType)
+      ? String(contentType).trim().toLowerCase()
+      : guessMediaType(rawUrl, name);
+    if (!isSupportedMediaType(type) && !isStoredMediaReference(rawUrl)) continue;
     clean.push({
-      name: partName(item),
-      contentType: String(contentType).trim().toLowerCase(),
-      url: String(url).trim(),
+      name,
+      contentType: type,
+      url: resolveAttachmentUrl(rawUrl, options.origin),
     });
   }
   return clean.slice(0, 10);
