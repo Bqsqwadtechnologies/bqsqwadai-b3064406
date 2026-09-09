@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { sanitizeChatMessages } from "@/lib/chat-attachments";
 import { couldBeDeviceCommand } from "@/lib/device/gate";
 
-const msg = (url: string, mediaType?: string) => [{
+const msg = (url: string, mediaType?: string, filename = "poster.png") => [{
   id: "a1", role: "assistant",
-  parts: [{ type: "file", url, ...(mediaType ? { mediaType } : {}) , filename: "poster.png" }],
+  parts: [{ type: "file", url, ...(mediaType ? { mediaType } : {}) , filename }],
 }];
 
 describe("stored media survives reload", () => {
@@ -13,7 +13,7 @@ describe("stored media survives reload", () => {
     expect(out[0].parts[0].type).toBe("file");
   });
   it("keeps generated video with no media type", () => {
-    const out = sanitizeChatMessages<any>(msg("/api/file/studio/u1/clip.mp4?t=abc"));
+    const out = sanitizeChatMessages<any>(msg("/api/file/studio/u1/clip.mp4?t=abc", undefined, "clip.mp4"));
     expect(out[0].parts[0].mediaType).toBe("video/mp4");
   });
   it("keeps gs:// references", () => {
