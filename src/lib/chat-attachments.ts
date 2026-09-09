@@ -238,6 +238,7 @@ export function sanitizeChatMessages<T>(messages: unknown, options: SanitizeOpti
 /** Attachments sent alongside the latest turn, filtered the same way. */
 export function sanitizeAttachmentList(
   attachments: unknown,
+  options: SanitizeOptions = {},
 ): Array<{ name: string; contentType: string; url: string }> {
   if (!Array.isArray(attachments)) return [];
   const clean: Array<{ name: string; contentType: string; url: string }> = [];
@@ -246,11 +247,17 @@ export function sanitizeAttachmentList(
     const item = raw as AnyPart;
     const url = item["url"];
     const contentType = item["contentType"] ?? item["mediaType"];
-    if (!isUsableAttachmentUrl(url) || !isSupportedMediaType(contentType)) continue;
+    if (!isUsableAttachmentUrl(url)) continue;
+    const rawUrl = String(url).trim();
+    const name = partName(item);
+    const type = isSupportedMediaType(contentType)
+      ? String(contentType).trim().toLowerCase()
+      : guessMediaType(rawUrl, name);
+    if (!isSupportedMediaType(type) && !isStoredMediaReference(rawUrl)) continue;
     clean.push({
-      name: partName(item),
-      contentType: String(contentType).trim().toLowerCase(),
-      url: String(url).trim(),
+      name,
+      contentType: type,
+      url: resolveAttachmentUrl(rawUrl, options.origin),
     });
   }
   return clean.slice(0, 10);
