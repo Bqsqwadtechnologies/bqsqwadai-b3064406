@@ -67,8 +67,11 @@ export const Route = createFileRoute("/api/chat")({
 
           // Never trust attachment URLs from the browser or from old stored
           // records: one broken file reference must not crash the conversation.
-          const uiMessages = sanitizeChatMessages<UIMessage>(messages);
-          const safeAttachments = sanitizeAttachmentList(attachments);
+          // Stored BQ Sqwad AI media ("/api/file/…") keeps its durable path in
+          // history and is only made absolute here, for the model call.
+          const appOrigin = new URL(request.url).origin;
+          const uiMessages = sanitizeChatMessages<UIMessage>(messages, { origin: appOrigin });
+          const safeAttachments = sanitizeAttachmentList(attachments, { origin: appOrigin });
           if (uiMessages.length === 0) {
             return new Response("Messages are required", { status: 400 });
           }
