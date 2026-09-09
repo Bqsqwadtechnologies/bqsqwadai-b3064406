@@ -13,7 +13,7 @@ const QUESTION_OPENERS =
 
 /** Something on the phone a command can actually target. */
 const DEVICE_TARGET =
-  /\b(torch|flash ?light|flash|brightness|screen light|volume|mute|dial|dialler|alarm|timer|wi-?fi|hotspot|bluetooth|my phone|maps?|directions?|nearby|near me|camera|phone settings|my location|where am i|whatsapp|youtube|instagram|facebook|telegram|spotify|gmail)\b/i;
+  /\b(torch|flash ?light|flash|brightness|screen light|volume|mute|dial|dialler|alarm|timer|wi-?fi|hotspot|bluetooth|my phone|maps?|directions?|nearby|near me|camera|phone settings|my location|where am i|settings|whatsapp|youtube|instagram|facebook|telegram|spotify|gmail)\b/i;
 
 /** Direct imperative openings, e.g. "turn on ...", "open maps", "call mum". */
 const IMPERATIVE_START =
