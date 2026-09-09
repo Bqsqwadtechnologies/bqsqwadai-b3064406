@@ -107,11 +107,34 @@ function partName(part: AnyPart): string {
   return typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : "a file";
 }
 
+/** Best-effort media type for stored media that lost its metadata. */
+function guessMediaType(url: string, name: string): string {
+  const probe = `${url.split("?")[0] ?? ""} ${name}`.toLowerCase();
+  if (/\.(png)\b/.test(probe)) return "image/png";
+  if (/\.(jpe?g)\b/.test(probe)) return "image/jpeg";
+  if (/\.(webp)\b/.test(probe)) return "image/webp";
+  if (/\.(gif)\b/.test(probe)) return "image/gif";
+  if (/\.(mp4|m4v)\b/.test(probe)) return "video/mp4";
+  if (/\.(webm)\b/.test(probe)) return "video/webm";
+  if (/\.(mp3|m4a|wav|ogg)\b/.test(probe)) return "audio/mpeg";
+  if (/\.(pdf)\b/.test(probe)) return "application/pdf";
+  return "application/octet-stream";
+}
+
+export type SanitizeOptions = {
+  /** When given, app-relative stored media links are made absolute. */
+  origin?: string;
+};
+
 /**
- * Sanitizes one message's parts. Returns the cleaned parts array; file parts
- * that cannot be used are replaced with a single short text note.
+ * Sanitizes one message's parts.
+ *
+ * Three distinct categories, deliberately treated differently:
+ *  1. malformed (empty / blob: / unparseable)      → discarded with a note
+ *  2. valid but momentarily unreachable            → KEPT (never fetched here)
+ *  3. stored BQ Sqwad AI media ("/api/file/…", gs:)→ KEPT, always
  */
-export function sanitizeMessageParts(parts: unknown): AnyPart[] {
+export function sanitizeMessageParts(parts: unknown, options: SanitizeOptions = {}): AnyPart[] {
   if (!Array.isArray(parts)) return [];
   const clean: AnyPart[] = [];
   const dropped: string[] = [];
@@ -128,18 +151,34 @@ export function sanitizeMessageParts(parts: unknown): AnyPart[] {
 
     const url = partUrl(part);
     const media = partMedia(part);
-    if (!isUsableAttachmentUrl(url) || !isSupportedMediaType(media)) {
+    if (!isUsableAttachmentUrl(url)) {
       dropped.push(partName(part));
       continue;
+    }
+
+    const rawUrl = String(url).trim();
+    const stored = isStoredMediaReference(rawUrl);
+    const name = partName(part);
+    // Missing/unknown metadata on stored media is repaired, never a reason to
+    // delete it. Only an uploaded file with an unsupported type is skipped.
+    let mediaType = isSupportedMediaType(media)
+      ? String(media).trim().toLowerCase()
+      : guessMediaType(rawUrl, name);
+    if (!isSupportedMediaType(mediaType)) {
+      if (!stored) {
+        dropped.push(name);
+        continue;
+      }
+      mediaType = "application/octet-stream";
     }
 
     // Normalise to the shape the AI SDK expects, so old records with the URL
     // nested under `data` still work.
     clean.push({
       type: "file",
-      url: String(url).trim(),
-      mediaType: String(media).trim().toLowerCase(),
-      filename: partName(part),
+      url: resolveAttachmentUrl(rawUrl, options.origin),
+      mediaType,
+      filename: name,
     });
   }
 
