@@ -31,6 +31,7 @@ import {
   runCallContact,
   callPickedContact,
 } from "@/lib/capabilities/call-contact";
+import { couldBeDeviceCommand } from "@/lib/device/gate";
 
 async function idToken(): Promise<string> {
   const auth = getFirebaseAuth();
