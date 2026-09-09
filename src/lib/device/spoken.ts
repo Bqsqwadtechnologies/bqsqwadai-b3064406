@@ -39,7 +39,7 @@ const IMPERATIVE_START =
 
 const INTERPRETER_TIMEOUT_MS = 4_000;
 
-function isLikelyDeviceCommand(text: string): boolean {
+export function isLikelyDeviceCommand(text: string): boolean {
   const clean = text.trim();
   if (!clean || clean.length > 120) return false;
   // A command is short and direct; long prose and questions are conversation.
