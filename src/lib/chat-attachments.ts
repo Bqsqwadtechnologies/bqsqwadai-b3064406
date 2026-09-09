@@ -210,7 +210,7 @@ export function sanitizeChatMessages<T>(messages: unknown, options: SanitizeOpti
     const role = message["role"];
     if (role !== "user" && role !== "assistant" && role !== "system") return;
 
-    let parts = sanitizeMessageParts(message["parts"]);
+    let parts = sanitizeMessageParts(message["parts"], options);
     if (parts.length === 0) {
       const content = message["content"];
       if (typeof content === "string" && content.trim()) {
