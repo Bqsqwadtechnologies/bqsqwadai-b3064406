@@ -56,9 +56,14 @@ export function isLikelyDeviceCommand(text: string): boolean {
  * the SAME declared intents before anything is executed. It is bounded by a
  * timeout and can never freeze the chat — any failure falls back to normal AI.
  */
-async function resolveIntents(text: string): Promise<DeviceIntent[]> {
+async function resolveIntents(
+  text: string,
+  allowRemoteInterpreter: boolean,
+): Promise<DeviceIntent[]> {
   const local = parseDeviceSequence(text);
   if (local.length > 0) return local;
+  // Typed chat passes `false`: no network round-trip, no timeout, no freeze.
+  if (!allowRemoteInterpreter) return [];
   if (!isLikelyDeviceCommand(text)) return [];
   try {
     const result = await Promise.race([
@@ -77,8 +82,11 @@ async function resolveIntents(text: string): Promise<DeviceIntent[]> {
 }
 
 
-export async function handleSpokenDeviceCommand(text: string): Promise<SpokenDeviceOutcome | null> {
-  const intents = await resolveIntents(text);
+export async function handleSpokenDeviceCommand(
+  text: string,
+  options: { allowRemoteInterpreter?: boolean } = {},
+): Promise<SpokenDeviceOutcome | null> {
+  const intents = await resolveIntents(text, options.allowRemoteInterpreter !== false);
   if (intents.length === 0) return null;
 
   const spokenParts: string[] = [];
