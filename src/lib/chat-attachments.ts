@@ -199,7 +199,7 @@ export function sanitizeMessageParts(parts: unknown, options: SanitizeOptions = 
  * (never deleted) and messages left with nothing at all are dropped so the
  * runtime cannot receive an empty turn.
  */
-export function sanitizeChatMessages<T>(messages: unknown): T[] {
+export function sanitizeChatMessages<T>(messages: unknown, options: SanitizeOptions = {}): T[] {
   if (!Array.isArray(messages)) return [];
   const seen = new Set<string>();
   const out: AnyPart[] = [];
