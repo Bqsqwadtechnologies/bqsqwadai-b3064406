@@ -30,19 +30,39 @@ export function isSupportedMediaType(mediaType: unknown): boolean {
 }
 
 /**
- * A usable attachment URL is an absolute http(s) URL or an inline data: URL
- * with real payload. Empty strings, relative paths ("/files/x.png"), blob:
- * URLs (dead after a reload) and malformed values are rejected.
+ * Media that BQ Sqwad AI itself stored (generated images, videos, posters,
+ * Studio files, Firebase Storage objects). These references are app-relative or
+ * use a storage scheme, so they are NOT public absolute URLs — but they are
+ * perfectly legitimate and must survive every reload. They are never dropped;
+ * on the server they are turned into absolute links against the app origin.
+ */
+export function isStoredMediaReference(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  const value = url.trim();
+  if (!value) return false;
+  if (/^gs:\/\//i.test(value)) return true;
+  // App-served signed media and storage paths ("/api/file/...", "/storage/...").
+  return value.startsWith("/") && !value.startsWith("//");
+}
+
+/**
+ * A usable attachment URL is an absolute http(s) URL, an inline data: URL with
+ * real payload, or a stored BQ Sqwad AI media reference. Only genuinely
+ * malformed values are rejected: empty strings, blob: URLs (dead after a
+ * reload), javascript: and anything unparseable.
  */
 export function isUsableAttachmentUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
   const value = url.trim();
-  if (value.length < 8) return false;
+  if (!value) return false;
+  if (/^(blob|javascript|about):/i.test(value)) return false;
 
   if (value.startsWith("data:")) {
     const comma = value.indexOf(",");
     return comma > 5 && value.length - comma > 32;
   }
+
+  if (isStoredMediaReference(value)) return true;
 
   if (!/^https?:\/\//i.test(value)) return false;
   try {
@@ -50,6 +70,22 @@ export function isUsableAttachmentUrl(url: unknown): url is string {
     return Boolean(parsed.hostname) && parsed.hostname.includes(".");
   } catch {
     return false;
+  }
+}
+
+/**
+ * Absolute form of an attachment URL. Stored BQ Sqwad AI media keeps its
+ * durable path and is only resolved against the app origin when an absolute
+ * link is required (model calls). `gs://` references stay untouched.
+ */
+export function resolveAttachmentUrl(url: string, origin?: string): string {
+  const value = url.trim();
+  if (!origin) return value;
+  if (!value.startsWith("/") || value.startsWith("//")) return value;
+  try {
+    return new URL(value, origin).toString();
+  } catch {
+    return value;
   }
 }
 
