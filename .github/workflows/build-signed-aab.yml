@@ -48,8 +48,6 @@ jobs:
             exit 1
           fi
 
-          echo "Signing: $AAB"
-
           jarsigner \
             -keystore "$RUNNER_TEMP/signing.keystore" \
             -storepass "$STORE_PASSWORD" \
