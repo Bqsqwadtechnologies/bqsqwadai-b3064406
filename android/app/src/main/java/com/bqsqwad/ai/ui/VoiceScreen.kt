@@ -25,15 +25,18 @@ import androidx.core.content.ContextCompat
 import com.bqsqwad.ai.Backend
 import com.bqsqwad.ai.ChatViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
 /**
- * Voice. Hold the button, speak, let go: the words are transcribed by the BQ
- * Sqwad AI backend, answered by the same assistant as the chat screen, and read
- * back out loud. The conversation is the same one the chat screen shows.
+ * Voice.
+ *
+ * The screen opens IDLE: the microphone is ready and nothing is spoken. It never
+ * reads out an answer that already existed in the conversation — opening,
+ * leaving and re-entering Voice makes no sound at all. Speech happens only for a
+ * reply to a turn the user just spoke on this screen (`awaitingReply`), so no
+ * lifecycle event, recomposition or restored chat state can trigger audio.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,44 +57,53 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { if (!granted) askPermission.launch(Manifest.permission.RECORD_AUDIO) }
 
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var recordingFile by remember { mutableStateOf<File?>(null) }
     var recording by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Tap the microphone and speak.") }
     var heard by remember { mutableStateOf("") }
 
+    /** Only a reply the user asked for on THIS screen is ever spoken. */
+    var awaitingReply by remember { mutableStateOf(false) }
+    var reply by remember { mutableStateOf("") }
+
     val tts = remember {
         var engine: TextToSpeech? = null
         engine = TextToSpeech(context) { engine?.language = Locale.getDefault() }
-        engine
+        engine!!
     }
     val player = remember { MediaPlayer() }
     DisposableEffect(Unit) {
         onDispose {
+            // Leaving Voice stops any audio immediately; nothing is left queued to
+            // resume the next time the screen is opened.
             runCatching { recorder?.release() }
+            runCatching { if (player.isPlaying) player.stop() }
             runCatching { player.release() }
+            runCatching { tts.stop() }
             runCatching { tts.shutdown() }
         }
     }
 
-    val lastAssistant = model.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
-    var spoken by remember { mutableStateOf("") }
-    LaunchedEffect(lastAssistant, model.streaming.value) {
-        if (!model.streaming.value && lastAssistant.isNotBlank() && lastAssistant != spoken) {
-            spoken = lastAssistant
-            status = "Speaking the answer."
-            val file = File(context.cacheDir, "reply_${System.currentTimeMillis()}.mp3")
-            val ok = runCatching { Backend.speak(lastAssistant, file) }.getOrDefault(false)
-            if (ok) {
-                runCatching {
-                    player.reset()
-                    player.setDataSource(file.absolutePath)
-                    player.prepare()
-                    player.start()
-                }.onFailure { tts.speak(lastAssistant, TextToSpeech.QUEUE_FLUSH, null, null) }
-            } else {
-                tts.speak(lastAssistant, TextToSpeech.QUEUE_FLUSH, null, null)
-            }
-            status = "Tap the microphone and speak."
-        }
+    val streaming = model.streaming.value
+    val latestAssistant = model.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
+
+    // Speaks ONLY when a turn started here has finished streaming.
+    LaunchedEffect(awaitingReply, streaming, latestAssistant) {
+        if (!awaitingReply || streaming || latestAssistant.isBlank()) return@LaunchedEffect
+        awaitingReply = false
+        reply = latestAssistant
+        status = "Speaking the answer."
+        val file = File(context.cacheDir, "reply_${System.currentTimeMillis()}.mp3")
+        val ok = runCatching { withContext(Dispatchers.IO) { Backend.speak(latestAssistant, file) } }
+            .getOrDefault(false)
+        val played = ok && runCatching {
+            player.reset()
+            player.setDataSource(file.absolutePath)
+            player.prepare()
+            player.start()
+        }.isSuccess
+        if (!played) tts.speak(latestAssistant, TextToSpeech.QUEUE_FLUSH, null, null)
+        status = "Tap the microphone and speak."
     }
 
     fun startRecording() {
@@ -99,14 +111,18 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
             askPermission.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
-        // A new answer interrupts the old one straight away (barge-in).
+        // Speaking again interrupts the current answer straight away (barge-in).
         runCatching { if (player.isPlaying) player.stop() }
         runCatching { tts.stop() }
 
         val file = File(context.cacheDir, "speech_${System.currentTimeMillis()}.m4a")
-        val created = @Suppress("DEPRECATION")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()
-        runCatching {
+        @Suppress("DEPRECATION")
+        val created = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(context)
+        } else {
+            MediaRecorder()
+        }
+        val prepared = runCatching {
             created.setAudioSource(MediaRecorder.AudioSource.MIC)
             created.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             created.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -115,15 +131,16 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
             created.setOutputFile(file.absolutePath)
             created.prepare()
             created.start()
-        }.onFailure {
+        }.isSuccess
+        if (!prepared) {
             status = "The microphone is not available right now."
             runCatching { created.release() }
             return
         }
         recorder = created
+        recordingFile = file
         recording = true
         status = "Listening… tap again when you are done."
-        recordingFile = file
     }
 
     fun stopRecording() {
@@ -135,6 +152,7 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
         }
         recorder = null
         val file = recordingFile ?: return
+        recordingFile = null
         status = "Working out what you said…"
         scope.launch {
             val text = runCatching { withContext(Dispatchers.IO) { Backend.transcribe(file) } }
@@ -149,6 +167,8 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
             }
             heard = text
             status = "Thinking…"
+            // From here — and only from here — the answer may be spoken.
+            awaitingReply = true
             model.send(text)
         }
     }
@@ -180,9 +200,9 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
                 Text(heard, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(20.dp))
             }
-            if (lastAssistant.isNotBlank()) {
+            if (reply.isNotBlank()) {
                 Text(
-                    lastAssistant,
+                    reply,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -212,6 +232,3 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
         }
     }
 }
-
-/** The file currently being recorded, kept outside composition on purpose. */
-private var recordingFile: File? = null
