@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.BqTheme
 import com.bqsqwad.ai.ui.CameraScreen
@@ -21,14 +24,22 @@ import com.google.firebase.auth.FirebaseAuth
 /**
  * The one and only screen container of the BQ Sqwad AI app.
  *
- * Everything the user sees is drawn natively by this activity: there is no
- * WebView, no Chrome Custom Tab and no browser. Tapping the launcher icon opens
- * BQ Sqwad AI directly. All AI work happens on the BQ Sqwad AI backend, reached
- * over HTTPS with the signed-in user's token.
+ * Everything the user sees is drawn natively by this activity with Jetpack
+ * Compose: there is no WebView, no Chrome Custom Tab and no browser. Navigation
+ * uses the real Android back stack (Navigation Compose), so the hardware Back
+ * button walks back through the screens the user actually visited and only
+ * leaves the app at the root screen.
  */
 class MainActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, CHAT, HISTORY, VOICE, CAMERA, SETTINGS }
+    private object Routes {
+        const val HOME = "home"
+        const val CHAT = "chat"
+        const val HISTORY = "history"
+        const val VOICE = "voice"
+        const val CAMERA = "camera"
+        const val SETTINGS = "settings"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,7 +47,6 @@ class MainActivity : ComponentActivity() {
             BqTheme {
                 val auth = remember { FirebaseAuth.getInstance() }
                 var signedIn by remember { mutableStateOf(auth.currentUser != null) }
-                var screen by remember { mutableStateOf(Screen.HOME) }
                 val model: ChatViewModel = viewModel()
 
                 if (!signedIn) {
@@ -44,61 +54,78 @@ class MainActivity : ComponentActivity() {
                     return@BqTheme
                 }
 
-                when (screen) {
-                    Screen.HOME -> HomeScreen(
-                        onOpenChat = { screen = Screen.CHAT },
-                        onNewChat = {
-                            model.startNewChat()
-                            screen = Screen.CHAT
-                        },
-                        onOpenHistory = { screen = Screen.HISTORY },
-                        onOpenVoice = { screen = Screen.VOICE },
-                        onOpenCamera = { screen = Screen.CAMERA },
-                        onOpenSettings = { screen = Screen.SETTINGS },
-                    )
+                val nav = rememberNavController()
+                // Back always means "the screen I came from". popBackStack() returns
+                // false only at the root, where Android's own default (finish the
+                // task) is exactly the wanted behaviour.
+                val back: () -> Unit = { nav.popBackStack() }
 
-                    Screen.CHAT -> ChatScreen(
-                        model = model,
-                        onOpenHistory = { screen = Screen.HISTORY },
-                        onOpenVoice = { screen = Screen.VOICE },
-                        onOpenCamera = { screen = Screen.CAMERA },
-                        onOpenSettings = { screen = Screen.SETTINGS },
-                    )
+                NavHost(navController = nav, startDestination = Routes.HOME) {
+                    composable(Routes.HOME) {
+                        HomeScreen(
+                            onOpenChat = { nav.navigate(Routes.CHAT) },
+                            onNewChat = {
+                                model.startNewChat()
+                                nav.navigate(Routes.CHAT)
+                            },
+                            onOpenHistory = { nav.navigate(Routes.HISTORY) },
+                            onOpenVoice = { nav.navigate(Routes.VOICE) },
+                            onOpenCamera = { nav.navigate(Routes.CAMERA) },
+                            onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                        )
+                    }
 
-                    Screen.HISTORY -> HistoryScreen(
-                        onBack = { screen = Screen.CHAT },
-                        onOpen = { id ->
-                            model.open(id)
-                            screen = Screen.CHAT
-                        },
-                        onNewChat = {
-                            model.startNewChat()
-                            screen = Screen.CHAT
-                        },
-                    )
+                    composable(Routes.CHAT) {
+                        ChatScreen(
+                            model = model,
+                            onOpenHistory = { nav.navigate(Routes.HISTORY) },
+                            onOpenVoice = { nav.navigate(Routes.VOICE) },
+                            onOpenCamera = { nav.navigate(Routes.CAMERA) },
+                            onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                        )
+                    }
 
-                    Screen.VOICE -> VoiceScreen(
-                        model = model,
-                        onBack = { screen = Screen.CHAT },
-                    )
+                    composable(Routes.HISTORY) {
+                        HistoryScreen(
+                            onBack = back,
+                            onOpen = { id ->
+                                model.open(id)
+                                nav.navigate(Routes.CHAT)
+                            },
+                            onNewChat = {
+                                model.startNewChat()
+                                nav.navigate(Routes.CHAT)
+                            },
+                        )
+                    }
 
-                    Screen.CAMERA -> CameraScreen(
-                        onBack = { screen = Screen.CHAT },
-                        onCaptured = { dataUrl, question ->
-                            model.send(question, dataUrl)
-                            screen = Screen.CHAT
-                        },
-                    )
+                    composable(Routes.VOICE) {
+                        VoiceScreen(model = model, onBack = back)
+                    }
 
-                    Screen.SETTINGS -> SettingsScreen(
-                        onBack = { screen = Screen.CHAT },
-                        onSignedOut = {
-                            auth.signOut()
-                            model.startNewChat()
-                            signedIn = false
-                            screen = Screen.HOME
-                        },
-                    )
+                    composable(Routes.CAMERA) {
+                        CameraScreen(
+                            onBack = back,
+                            onCaptured = { dataUrl, question ->
+                                model.send(question, dataUrl)
+                                // Replace the camera with the conversation that now
+                                // holds the photo, so Back does not reopen the camera.
+                                nav.popBackStack()
+                                nav.navigate(Routes.CHAT)
+                            },
+                        )
+                    }
+
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(
+                            onBack = back,
+                            onSignedOut = {
+                                auth.signOut()
+                                model.startNewChat()
+                                signedIn = false
+                            },
+                        )
+                    }
                 }
             }
         }

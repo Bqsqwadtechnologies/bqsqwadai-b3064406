@@ -109,6 +109,12 @@ dependencies {
     implementation "com.google.firebase:firebase-messaging"
     implementation "com.google.android.gms:play-services-auth:$playServicesAuthVersion"
 
+    // Kotlin coroutines: Backend.kt, ChatViewModel.kt, HistoryScreen.kt and
+    // VoiceScreen.kt use Dispatchers/launch/withContext. The -android artifact
+    // supplies Dispatchers.Main for the UI thread.
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
+
     implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
     implementation "io.coil-kt:coil-compose:$coilVersion"
 

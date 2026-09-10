@@ -14,6 +14,7 @@ ext {
     composeBomVersion = '2024.12.01'
     firebaseBomVersion = '33.7.0'
     playServicesAuthVersion = '21.3.0'
+    coroutinesVersion = '1.9.0'
     okhttpVersion = '4.12.0'
     coilVersion = '2.7.0'
     cameraxVersion = '1.4.1'
