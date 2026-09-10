@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import com.bqsqwad.ai.Backend
 import com.bqsqwad.ai.ChatViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
