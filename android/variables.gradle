@@ -2,7 +2,11 @@ ext {
     // Play Store version identity. Bump appVersionCode for every single upload.
     appVersionCode = 1
     appVersionName = '1.0.0'
-    minSdkVersion = 24
+    // Lowest level the current dependency set genuinely supports. firebase-auth
+    // 23.x (Firebase BoM 33.7.0) declares minSdk 23, so 23 is the floor; every
+    // other library here (Compose 2024.12, CameraX 1.4, activity 1.9, core-ktx
+    // 1.15, play-services-auth 21.3, navigation 2.8) supports 21.
+    minSdkVersion = 23
     compileSdkVersion = 36
     targetSdkVersion = 36
 

@@ -45,6 +45,12 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    // Some devices (TVs, a few tablets, emulators) have no microphone at all.
+    // Voice then explains itself instead of failing when the button is pressed.
+    val hasMicrophone = remember {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
+    }
+
     var granted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -55,7 +61,9 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
         ActivityResultContracts.RequestPermission(),
     ) { granted = it }
 
-    LaunchedEffect(Unit) { if (!granted) askPermission.launch(Manifest.permission.RECORD_AUDIO) }
+    LaunchedEffect(hasMicrophone) {
+        if (hasMicrophone && !granted) askPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
 
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
