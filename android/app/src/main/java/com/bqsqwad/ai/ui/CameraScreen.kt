@@ -42,6 +42,17 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
 
+    // Some Android devices (TVs, kiosk tablets, a few emulators) genuinely have no
+    // camera. The app still installs and runs on them; this screen simply explains
+    // itself instead of asking for a permission it can never use, or crashing when
+    // CameraX finds no device.
+    val hasCamera = remember {
+        val pm = context.packageManager
+        pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_CAMERA) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
+    }
+
     var granted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -51,7 +62,9 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     val askPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) askPermission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(hasCamera) {
+        if (hasCamera && !granted) askPermission.launch(Manifest.permission.CAMERA)
+    }
 
     var question by remember { mutableStateOf("") }
     var back by remember { mutableStateOf(true) }
