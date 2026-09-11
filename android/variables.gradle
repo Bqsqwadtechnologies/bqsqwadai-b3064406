@@ -1,7 +1,7 @@
 ext {
     // Play Store version identity. Bump appVersionCode for every single upload.
-    appVersionCode = 1
-    appVersionName = '1.0.0'
+    appVersionCode = 5
+    appVersionName = '4.7.0'
     minSdkVersion = 24
     compileSdkVersion = 36
     targetSdkVersion = 36
