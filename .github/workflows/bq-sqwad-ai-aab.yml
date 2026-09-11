@@ -71,10 +71,9 @@ jobs:
           name: bq-sqwad-ai-release-aab
           path: signed-output/bq-sqwad-ai-release.aab
           if-no-files-found: error
-
-      - name: Upload APK
+                - name: Find and upload APK
         uses: actions/upload-artifact@v4
         with:
           name: bq-sqwad-ai-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
