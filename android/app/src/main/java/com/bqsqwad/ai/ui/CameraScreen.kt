@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -42,6 +44,17 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
 
+    // Some Android devices (TVs, kiosk tablets, a few emulators) genuinely have no
+    // camera. The app still installs and runs on them; this screen simply explains
+    // itself instead of asking for a permission it can never use, or crashing when
+    // CameraX finds no device.
+    val hasCamera = remember {
+        val pm = context.packageManager
+        pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_CAMERA) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
+    }
+
     var granted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -51,7 +64,9 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     val askPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) askPermission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(hasCamera) {
+        if (hasCamera && !granted) askPermission.launch(Manifest.permission.CAMERA)
+    }
 
     var question by remember { mutableStateOf("") }
     var back by remember { mutableStateOf(true) }
@@ -63,9 +78,14 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     val imageCapture = remember { ImageCapture.Builder().build() }
     var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
 
-    LaunchedEffect(granted, back) {
-        if (!granted) return@LaunchedEffect
-        val provider = ProcessCameraProvider.getInstance(context).get()
+    LaunchedEffect(hasCamera, granted, back) {
+        if (!hasCamera || !granted) return@LaunchedEffect
+        val provider = runCatching {
+            withContext(Dispatchers.IO) { ProcessCameraProvider.getInstance(context).get() }
+        }.getOrElse {
+            status = "This device has no camera BQ Sqwad AI can use."
+            return@LaunchedEffect
+        }
         val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
         val selector =
             if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
@@ -109,11 +129,16 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (granted) {
+                if (hasCamera && granted) {
                     AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                 } else {
                     Text(
-                        "Allow camera access to show BQ Sqwad AI what you are looking at.",
+                        if (!hasCamera) {
+                            "This device has no camera. Everything else in BQ Sqwad AI — chat, " +
+                                "voice, history and your account — works as normal."
+                        } else {
+                            "Allow camera access to show BQ Sqwad AI what you are looking at."
+                        },
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
