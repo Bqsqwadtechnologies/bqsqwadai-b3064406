@@ -76,9 +76,14 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     val imageCapture = remember { ImageCapture.Builder().build() }
     var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
 
-    LaunchedEffect(granted, back) {
-        if (!granted) return@LaunchedEffect
-        val provider = ProcessCameraProvider.getInstance(context).get()
+    LaunchedEffect(hasCamera, granted, back) {
+        if (!hasCamera || !granted) return@LaunchedEffect
+        val provider = runCatching {
+            withContext(Dispatchers.IO) { ProcessCameraProvider.getInstance(context).get() }
+        }.getOrElse {
+            status = "This device has no camera BQ Sqwad AI can use."
+            return@LaunchedEffect
+        }
         val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
         val selector =
             if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
@@ -122,11 +127,16 @@ fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (granted) {
+                if (hasCamera && granted) {
                     AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                 } else {
                     Text(
-                        "Allow camera access to show BQ Sqwad AI what you are looking at.",
+                        if (!hasCamera) {
+                            "This device has no camera. Everything else in BQ Sqwad AI — chat, " +
+                                "voice, history and your account — works as normal."
+                        } else {
+                            "Allow camera access to show BQ Sqwad AI what you are looking at."
+                        },
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
