@@ -75,12 +75,38 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
     var awaitingReply by remember { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
 
-    val tts = remember {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context) { engine?.language = Locale.getDefault() }
-        engine!!
-    }
     val player = remember { MediaPlayer() }
+    val audioManager = remember {
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }
+    // The plain phone voice is created ONLY if the BQ Sqwad AI voice genuinely
+    // fails, so the two can never read the same answer at the same time.
+    var fallback by remember { mutableStateOf<TextToSpeech?>(null) }
+    var speaking by remember { mutableStateOf(false) }
+
+    fun releaseFocus() {
+        @Suppress("DEPRECATION")
+        runCatching { audioManager.abandonAudioFocus(null) }
+    }
+
+    fun takeFocus() {
+        @Suppress("DEPRECATION")
+        runCatching {
+            audioManager.requestAudioFocus(
+                null,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+            )
+        }
+    }
+
+    fun stopSpeaking() {
+        runCatching { if (player.isPlaying) player.stop() }
+        runCatching { fallback?.stop() }
+        speaking = false
+        releaseFocus()
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             // Leaving Voice stops any audio immediately; nothing is left queued to
@@ -88,31 +114,73 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
             runCatching { recorder?.release() }
             runCatching { if (player.isPlaying) player.stop() }
             runCatching { player.release() }
-            runCatching { tts.stop() }
-            runCatching { tts.shutdown() }
+            runCatching { fallback?.stop() }
+            runCatching { fallback?.shutdown() }
+            releaseFocus()
         }
     }
 
     val streaming = model.streaming.value
-    val latestAssistant = model.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
 
-    // Speaks ONLY when a turn started here has finished streaming.
-    LaunchedEffect(awaitingReply, streaming, latestAssistant) {
-        if (!awaitingReply || streaming || latestAssistant.isBlank()) return@LaunchedEffect
-        awaitingReply = false
-        reply = latestAssistant
-        status = "Speaking the answer."
+    /**
+     * Plays one answer, once. The BQ Sqwad AI voice is always tried first and is
+     * allowed to finish; the plain phone voice speaks only when that request
+     * genuinely fails, never alongside it.
+     */
+    suspend fun speakOnce(text: String) {
+        if (speaking) return
+        speaking = true
+        takeFocus()
         val file = File(context.cacheDir, "reply_${System.currentTimeMillis()}.mp3")
-        val ok = runCatching { withContext(Dispatchers.IO) { Backend.speak(latestAssistant, file) } }
+        val ok = runCatching { withContext(Dispatchers.IO) { Backend.speak(text, file) } }
             .getOrDefault(false)
         val played = ok && runCatching {
             player.reset()
             player.setDataSource(file.absolutePath)
+            player.setOnCompletionListener {
+                speaking = false
+                releaseFocus()
+                runCatching { file.delete() }
+            }
             player.prepare()
             player.start()
         }.isSuccess
-        if (!played) tts.speak(latestAssistant, TextToSpeech.QUEUE_FLUSH, null, null)
-        status = "Tap the microphone and speak."
+        if (played) return
+        runCatching { file.delete() }
+        val engine = fallback ?: TextToSpeech(context) { }.also {
+            it.language = Locale.getDefault()
+            fallback = it
+        }
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) {
+                speaking = false
+                releaseFocus()
+            }
+
+            @Deprecated("Required by the platform")
+            override fun onError(utteranceId: String?) {
+                speaking = false
+                releaseFocus()
+            }
+        })
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bq-reply")
+    }
+
+    // Speaks ONLY when a turn started here has finished streaming. Playback runs in
+    // the screen's own scope, so a later state change cannot cut the answer off
+    // half-way and drop it onto the plain phone voice.
+    LaunchedEffect(awaitingReply, streaming) {
+        if (!awaitingReply || streaming) return@LaunchedEffect
+        val answer = model.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
+        if (answer.isBlank()) return@LaunchedEffect
+        awaitingReply = false
+        reply = answer
+        status = "Speaking the answer."
+        scope.launch {
+            speakOnce(answer)
+            status = "Tap the microphone and speak."
+        }
     }
 
     fun startRecording() {
