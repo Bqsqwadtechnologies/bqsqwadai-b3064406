@@ -32,11 +32,9 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.keystore"
 
-      - name: Build release AAB and APK
+      - name: Build release AAB
         working-directory: android
-        run: |
-          ./gradlew bundleRelease
-          ./gradlew assembleRelease
+        run: ./gradlew bundleRelease
 
       - name: Sign AAB
         env:
@@ -70,10 +68,4 @@ jobs:
         with:
           name: bq-sqwad-ai-release-aab
           path: signed-output/bq-sqwad-ai-release.aab
-          if-no-files-found: error
-                - name: Find and upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: bq-sqwad-ai-release-apk
-          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
