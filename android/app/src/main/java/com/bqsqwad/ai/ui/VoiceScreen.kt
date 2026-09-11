@@ -1,11 +1,14 @@
 package com.bqsqwad.ai.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -189,8 +192,7 @@ fun VoiceScreen(model: ChatViewModel, onBack: () -> Unit) {
             return
         }
         // Speaking again interrupts the current answer straight away (barge-in).
-        runCatching { if (player.isPlaying) player.stop() }
-        runCatching { tts.stop() }
+        stopSpeaking()
 
         val file = File(context.cacheDir, "speech_${System.currentTimeMillis()}.m4a")
         @Suppress("DEPRECATION")
