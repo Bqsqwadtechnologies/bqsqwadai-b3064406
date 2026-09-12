@@ -30,6 +30,25 @@ def cfg = { String key, String fallback ->
     return (appProps[key] ?: System.getenv(key) ?: fallback).toString()
 }
 
+// Pull the OAuth web client id straight out of google-services.json when the file
+// is present, so Google sign-in works with no extra configuration step.
+def webClientIdFromServicesJson = ''
+try {
+    def servicesFile = file('google-services.json')
+    if (servicesFile.exists()) {
+        def parsed = new groovy.json.JsonSlurper().parseText(servicesFile.text)
+        parsed.client?.each { client ->
+            client.oauth_client?.each { oauth ->
+                if (oauth.client_type == 3 && !webClientIdFromServicesJson) {
+                    webClientIdFromServicesJson = oauth.client_id.toString()
+                }
+            }
+        }
+    }
+} catch (Exception e) {
+    logger.warn("Could not read the OAuth web client id from google-services.json: ${e.message}")
+}
+
 android {
     namespace = "com.bqsqwad.ai"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -49,10 +68,13 @@ android {
         buildConfigField "String", "FIREBASE_PROJECT_ID", "\"${cfg('BQ_FIREBASE_PROJECT_ID', 'bqsqwadai')}\""
         buildConfigField "String", "FIREBASE_SENDER_ID", "\"${cfg('BQ_FIREBASE_SENDER_ID', '848359744340')}\""
         buildConfigField "String", "FIREBASE_STORAGE_BUCKET", "\"${cfg('BQ_FIREBASE_STORAGE_BUCKET', 'bqsqwadai.firebasestorage.app')}\""
-        // Google sign-in needs this project's OAuth web client id plus the app's
-        // SHA-1 registered in Firebase. Empty = the button explains it is not
+        // Google sign-in needs this project's OAuth *web* client id (client_type 3)
+        // plus this app's SHA-1 registered in Firebase. It is read automatically
+        // from android/app/google-services.json when that file is present, and can
+        // otherwise be supplied through app.properties or the environment. It is a
+        // public identifier, never a secret. Empty = the button explains it is not
         // configured yet instead of failing silently.
-        buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg('BQ_GOOGLE_WEB_CLIENT_ID', '')}\""
+        buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg('BQ_GOOGLE_WEB_CLIENT_ID', webClientIdFromServicesJson)}\""
     }
     if (hasReleaseSigning) {
         signingConfigs {
@@ -114,6 +136,8 @@ dependencies {
     // supplies Dispatchers.Main for the UI thread.
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
+    // Lets Auth.kt await() Firebase/Play-services Tasks inside coroutines.
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:$coroutinesVersion"
 
     implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
     implementation "io.coil-kt:coil-compose:$coilVersion"
