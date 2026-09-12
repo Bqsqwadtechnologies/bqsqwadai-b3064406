@@ -18,21 +18,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.bqsqwad.ai.BuildConfig
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.android.gms.common.api.ApiException
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.GoogleAuthProvider
+import com.bqsqwad.ai.Auth
+import kotlinx.coroutines.launch
 
 /**
  * Sign in / create account. Uses the same BQ Sqwad AI accounts as the website:
  * an account made here works on bqsqwadai.com and the other way round.
+ *
+ * `onSignedIn` is only a hint for the caller; the real source of truth is the
+ * Firebase auth listener in MainActivity, so the app can never bounce back here
+ * after a successful sign-in.
  */
 @Composable
 fun AuthScreen(onSignedIn: () -> Unit) {
     val context = LocalContext.current
-    val auth = remember { FirebaseAuth.getInstance() }
+    val scope = rememberCoroutineScope()
 
     var creating by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
@@ -40,34 +40,23 @@ fun AuthScreen(onSignedIn: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    val googleClient = remember {
-        val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
-        if (clientId.isBlank()) null
-        else GoogleSignIn.getClient(
-            context,
-            GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestIdToken(clientId)
-                .requestEmail()
-                .build(),
-        )
-    }
+    val googleClient = remember { Auth.googleClient(context) }
 
     val googleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        if (result.resultCode != Activity.RESULT_OK) {
+        if (result.resultCode != Activity.RESULT_OK && result.data == null) {
+            // Chooser dismissed with Back: no error, just stop the spinner.
             busy = false
             return@rememberLauncherForActivityResult
         }
-        try {
-            val account = GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java)
-            val credential = GoogleAuthProvider.getCredential(account.idToken, null)
-            auth.signInWithCredential(credential)
-                .addOnSuccessListener { busy = false; onSignedIn() }
-                .addOnFailureListener { busy = false; message = it.localizedMessage }
-        } catch (e: ApiException) {
-            busy = false
-            message = "Google sign-in did not complete. Please try again."
+        scope.launch {
+            runCatching { Auth.completeGoogle(result.data) }
+                .onSuccess { busy = false; onSignedIn() }
+                .onFailure { failure ->
+                    busy = false
+                    message = if (failure is Auth.Cancelled) null else Auth.message(failure)
+                }
         }
     }
 
@@ -81,7 +70,13 @@ fun AuthScreen(onSignedIn: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("BQ Sqwad AI", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "The AI That Grows With You",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(10.dp))
             Text(
                 if (creating) "Create your account" else "Welcome back",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -94,6 +89,7 @@ fun AuthScreen(onSignedIn: () -> Unit) {
                 onValueChange = { email = it },
                 label = { Text("Email") },
                 singleLine = true,
+                enabled = !busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -103,6 +99,7 @@ fun AuthScreen(onSignedIn: () -> Unit) {
                 onValueChange = { password = it },
                 label = { Text("Password") },
                 singleLine = true,
+                enabled = !busy,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
@@ -110,7 +107,7 @@ fun AuthScreen(onSignedIn: () -> Unit) {
 
             message?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, color = MaterialTheme.colorScheme.error)
+                Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -122,14 +119,14 @@ fun AuthScreen(onSignedIn: () -> Unit) {
                     }
                     busy = true
                     message = null
-                    val task = if (creating) {
-                        auth.createUserWithEmailAndPassword(email.trim(), password)
-                    } else {
-                        auth.signInWithEmailAndPassword(email.trim(), password)
+                    scope.launch {
+                        runCatching {
+                            if (creating) Auth.createWithEmail(email, password)
+                            else Auth.signInWithEmail(email, password)
+                        }
+                            .onSuccess { busy = false; onSignedIn() }
+                            .onFailure { busy = false; message = Auth.message(it) }
                     }
-                    task
-                        .addOnSuccessListener { busy = false; onSignedIn() }
-                        .addOnFailureListener { busy = false; message = it.localizedMessage }
                 },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -143,31 +140,37 @@ fun AuthScreen(onSignedIn: () -> Unit) {
                 onClick = {
                     val client = googleClient
                     if (client == null) {
-                        message = "Google sign-in is not set up for the app yet. Use your email and password."
+                        message = "Google sign-in is not set up for this app build yet. Use your email and password for now."
                         return@OutlinedButton
                     }
                     busy = true
                     message = null
-                    googleLauncher.launch(client.signInIntent)
+                    // Clear any cached chooser state so the account list always shows.
+                    client.signOut().addOnCompleteListener {
+                        googleLauncher.launch(client.signInIntent)
+                    }
                 },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text("Continue with Google") }
 
             Spacer(Modifier.height(16.dp))
-            TextButton(onClick = { creating = !creating; message = null }) {
+            TextButton(onClick = { creating = !creating; message = null }, enabled = !busy) {
                 Text(if (creating) "I already have an account" else "Create a new account")
             }
             if (!creating) {
                 TextButton(
+                    enabled = !busy,
                     onClick = {
                         if (email.isBlank()) {
                             message = "Enter your email first, then tap reset."
                             return@TextButton
                         }
-                        auth.sendPasswordResetEmail(email.trim())
-                            .addOnSuccessListener { message = "Password reset email sent." }
-                            .addOnFailureListener { message = it.localizedMessage }
+                        scope.launch {
+                            runCatching { Auth.sendPasswordReset(email) }
+                                .onSuccess { message = "Password reset email sent." }
+                                .onFailure { message = Auth.message(it) }
+                        }
                     },
                 ) { Text("Forgot password") }
             }
