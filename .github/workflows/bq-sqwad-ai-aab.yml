@@ -32,6 +32,23 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.keystore"
 
+      # TEMPORARY DIAGNOSTIC — prints ONLY the certificate fingerprints for
+      # Firebase registration of com.bqsqwad.ai. No password, key or keystore
+      # bytes are ever printed. Delete this step once the SHA-1/SHA-256 are
+      # added to Firebase.
+      - name: Print signing certificate fingerprints
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          keytool -list -v \
+            -keystore "$RUNNER_TEMP/signing.keystore" \
+            -alias "$KEY_ALIAS" \
+            -storepass:env STORE_PASSWORD \
+            2>/dev/null \
+            | grep -E 'Alias name|Valid from|SHA1:|SHA256:'
+
+
       - name: Build release AAB
         working-directory: android
         run: ./gradlew bundleRelease
