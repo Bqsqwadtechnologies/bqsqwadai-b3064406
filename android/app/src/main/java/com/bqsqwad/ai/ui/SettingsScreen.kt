@@ -8,11 +8,15 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.bqsqwad.ai.Account
+import com.bqsqwad.ai.Auth
 import com.bqsqwad.ai.Backend
 import com.bqsqwad.ai.BuildConfig
+import kotlinx.coroutines.launch
 
 /** Profile and settings: who is signed in, live credits, plan and sign out. */
 @OptIn(ExperimentalMaterial3Api::class)
