@@ -114,6 +114,8 @@ dependencies {
     // supplies Dispatchers.Main for the UI thread.
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
+    // Lets Auth.kt await() Firebase/Play-services Tasks inside coroutines.
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:$coroutinesVersion"
 
     implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
     implementation "io.coil-kt:coil-compose:$coilVersion"

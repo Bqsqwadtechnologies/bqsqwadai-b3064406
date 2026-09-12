@@ -3,10 +3,13 @@ package com.bqsqwad.ai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -20,6 +23,7 @@ import com.bqsqwad.ai.ui.HomeScreen
 import com.bqsqwad.ai.ui.SettingsScreen
 import com.bqsqwad.ai.ui.VoiceScreen
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 
 /**
  * The one and only screen container of the BQ Sqwad AI app.
@@ -29,6 +33,10 @@ import com.google.firebase.auth.FirebaseAuth
  * uses the real Android back stack (Navigation Compose), so the hardware Back
  * button walks back through the screens the user actually visited and only
  * leaves the app at the root screen.
+ *
+ * Signed-in state comes from Firebase's own auth listener rather than a local
+ * flag, so a completed sign-in always lands on the real app and a session that
+ * Firebase restores on launch is honoured immediately.
  */
 class MainActivity : ComponentActivity() {
 
@@ -45,9 +53,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             BqTheme {
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
                 val auth = remember { FirebaseAuth.getInstance() }
                 var signedIn by remember { mutableStateOf(auth.currentUser != null) }
                 val model: ChatViewModel = viewModel()
+
+                // Single source of truth: whatever Firebase says right now.
+                DisposableEffect(auth) {
+                    val listener = FirebaseAuth.AuthStateListener { signedIn = it.currentUser != null }
+                    auth.addAuthStateListener(listener)
+                    onDispose { auth.removeAuthStateListener(listener) }
+                }
 
                 if (!signedIn) {
                     AuthScreen(onSignedIn = { signedIn = true })
@@ -120,9 +137,11 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             onBack = back,
                             onSignedOut = {
-                                auth.signOut()
-                                model.startNewChat()
-                                signedIn = false
+                                scope.launch {
+                                    Auth.signOut(context)
+                                    model.startNewChat()
+                                    // The auth listener flips `signedIn` itself.
+                                }
                             },
                         )
                     }
