@@ -22,8 +22,15 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<Account?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var needsPassword by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var deleteError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         account = runCatching { Backend.account() }.getOrNull()
