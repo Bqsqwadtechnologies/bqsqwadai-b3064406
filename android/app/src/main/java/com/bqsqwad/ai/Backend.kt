@@ -297,25 +297,37 @@ object Backend {
             val parts = row.optJSONArray("parts") ?: JSONArray()
             val text = StringBuilder()
             var image: String? = null
+            var video: String? = null
             for (partIndex in 0 until parts.length()) {
                 val part = parts.optJSONObject(partIndex) ?: continue
                 when (part.optString("type")) {
                     "text" -> text.append(part.optString("text"))
                     "file" -> {
                         val url = part.optString("url")
-                        if (url.startsWith("http") && image == null) image = url
+                        val kind = part.optString("mediaType")
+                        val isVideo = kind.startsWith("video") ||
+                            url.substringBefore('?').endsWith(".mp4", ignoreCase = true)
+                        if (url.startsWith("http")) {
+                            if (isVideo) {
+                                if (video == null) video = url
+                            } else if (image == null) {
+                                image = url
+                            }
+                        }
                     }
                 }
             }
-            if (text.isBlank() && image == null) continue
+            if (text.isBlank() && image == null && video == null) continue
             result.add(
                 ChatMessage(
                     id = row.optString("id").ifBlank { "m_$index" },
                     role = role,
                     text = text.toString(),
                     imageDataUrl = image,
+                    videoUrl = video,
                 ),
             )
+
         }
         return result
     }
