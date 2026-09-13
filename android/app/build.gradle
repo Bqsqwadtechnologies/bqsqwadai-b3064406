@@ -52,7 +52,7 @@ android {
         // Google sign-in needs this project's OAuth web client id plus the app's
         // SHA-1 registered in Firebase. Empty = the button explains it is not
         // configured yet instead of failing silently.
-        buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg('BQ_GOOGLE_WEB_CLIENT_ID', '')}\""
+        buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg('BQ_GOOGLE_WEB_CLIENT_ID', '848359744340-kk08ve8dlk9o80584ijl214d6h25m2gt.apps.googleusercontent.com')}\""
     }
     if (hasReleaseSigning) {
         signingConfigs {

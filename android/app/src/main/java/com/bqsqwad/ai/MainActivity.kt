@@ -3,9 +3,10 @@ package com.bqsqwad.ai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -46,11 +47,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             BqTheme {
                 val auth = remember { FirebaseAuth.getInstance() }
+                // The real Firebase session decides what is shown — never a local
+                // flag. Signing out, deleting the account or a token being revoked
+                // takes the user straight back to sign-in.
                 var signedIn by remember { mutableStateOf(auth.currentUser != null) }
+                DisposableEffect(auth) {
+                    val listener = FirebaseAuth.AuthStateListener { signedIn = it.currentUser != null }
+                    auth.addAuthStateListener(listener)
+                    onDispose { auth.removeAuthStateListener(listener) }
+                }
                 val model: ChatViewModel = viewModel()
 
                 if (!signedIn) {
-                    AuthScreen(onSignedIn = { signedIn = true })
+                    AuthScreen(onSignedIn = { signedIn = auth.currentUser != null })
                     return@BqTheme
                 }
 
@@ -60,9 +69,22 @@ class MainActivity : ComponentActivity() {
                 // task) is exactly the wanted behaviour.
                 val back: () -> Unit = { nav.popBackStack() }
 
+                /** Feature hub selection: live features open their own screen. */
+                val selectFeature: (AiFeature) -> Unit = { feature ->
+                    when (feature.mode) {
+                        AiMode.LIVE_VOICE -> nav.navigate(Routes.VOICE)
+                        AiMode.LIVE_CAMERA -> nav.navigate(Routes.CAMERA)
+                        else -> {
+                            model.setMode(feature.mode)
+                            nav.navigate(Routes.CHAT)
+                        }
+                    }
+                }
+
                 NavHost(navController = nav, startDestination = Routes.HOME) {
                     composable(Routes.HOME) {
                         HomeScreen(
+                            activeMode = model.mode.value,
                             onOpenChat = { nav.navigate(Routes.CHAT) },
                             onNewChat = {
                                 model.startNewChat()
@@ -72,6 +94,7 @@ class MainActivity : ComponentActivity() {
                             onOpenVoice = { nav.navigate(Routes.VOICE) },
                             onOpenCamera = { nav.navigate(Routes.CAMERA) },
                             onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                            onSelectFeature = selectFeature,
                         )
                     }
 
