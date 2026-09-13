@@ -110,6 +110,7 @@ object Backend {
         chatId: String,
         messages: List<ChatMessage>,
         deep: Boolean = false,
+        mode: String = "general",
         onDelta: (String) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val token = idTokenBlocking()
@@ -117,6 +118,8 @@ object Backend {
             .put("messages", messagesJson(messages))
             .put("chatId", chatId)
             .put("deep", deep)
+            .put("mode", mode)
+
             .toString()
             .toRequestBody(json)
 
