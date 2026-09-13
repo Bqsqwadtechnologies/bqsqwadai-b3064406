@@ -35,6 +35,3 @@ fun VideoPlayer(url: String, modifier: Modifier = Modifier) {
         },
     )
 }
-
-/** Kept so the surface type is referenced consistently on older devices. */
-private typealias PlayerSurface = SurfaceView
