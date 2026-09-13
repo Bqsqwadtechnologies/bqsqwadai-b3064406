@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,10 +64,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.bqsqwad.ai.AiMode
 import com.bqsqwad.ai.ChatMessage
 import com.bqsqwad.ai.ChatViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
     model: ChatViewModel,
@@ -368,7 +368,9 @@ private fun EmptyChat(
                         Icons.Default.Mic,
                         contentDescription = null
                     )
+
                     Spacer(Modifier.size(5.dp))
+
                     Text("Live Voice")
                 }
 
@@ -380,7 +382,9 @@ private fun EmptyChat(
                         Icons.Default.CameraAlt,
                         contentDescription = null
                     )
+
                     Spacer(Modifier.size(5.dp))
+
                     Text("Live Camera")
                 }
             }
@@ -671,6 +675,7 @@ private fun ChatComposer(
                         Icons.Default.Send,
                         contentDescription = "Send"
                     )
+                }
             }
         }
     }
