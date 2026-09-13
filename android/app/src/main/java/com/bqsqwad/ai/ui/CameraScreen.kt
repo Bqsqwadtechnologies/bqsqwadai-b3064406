@@ -1,27 +1,17 @@
 package com.bqsqwad.ai.ui
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.provider.Settings
-import android.view.Surface
-import android.view.WindowManager
+import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.Camera
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.FocusMeteringAction
-import androidx.camera.core.ImageCapture
-import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -32,31 +22,30 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.ScreenShare
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SwapCamera
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,24 +59,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.bqsqwad.ai.LiveCameraService
-import com.bqsqwad.ai.ScreenCaptureService
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
-import kotlin.math.max
-import kotlin.math.min
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
-@OptIn(ExperimentalMaterial3Api::class)
 @androidx.compose.runtime.Composable
 fun CameraScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -96,8 +82,8 @@ fun CameraScreen(
         mutableStateOf(
             ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
+                Manifest.permission.CAMERA,
+            ) == PackageManager.PERMISSION_GRANTED,
         )
     }
 
@@ -105,721 +91,731 @@ fun CameraScreen(
         mutableStateOf(
             ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED,
         )
     }
 
-    var frontCamera by remember { mutableStateOf(false) }
-    var torchOn by remember { mutableStateOf(false) }
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var aiWatching by remember { mutableStateOf(false) }
-    var voiceEnabled by remember { mutableStateOf(false) }
-    var screenVisionEnabled by remember { mutableStateOf(false) }
-    var showTools by remember { mutableStateOf(false) }
-    var showPermissionDialog by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Ready") }
-
-    var camera by remember { mutableStateOf<Camera?>(null) }
-    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-
-    val executor = remember {
-        Executors.newSingleThreadExecutor()
+    var showPermissionDialog by remember {
+        mutableStateOf(false)
     }
 
-    val permissionLauncher =
+    var aiEyesEnabled by remember {
+        mutableStateOf(true)
+    }
+
+    var voiceEnabled by remember {
+        mutableStateOf(false)
+    }
+
+    var screenVisionEnabled by remember {
+        mutableStateOf(false)
+    }
+
+    var torchEnabled by remember {
+        mutableStateOf(false)
+    }
+
+    var frontCamera by remember {
+        mutableStateOf(false)
+    }
+
+    var zoom by remember {
+        mutableFloatStateOf(1f)
+    }
+
+    var maxZoom by remember {
+        mutableFloatStateOf(1f)
+    }
+
+    var observation by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var scanning by remember {
+        mutableStateOf(false)
+    }
+
+    val previewView = remember {
+        PreviewView(context).apply {
+            implementationMode =
+                PreviewView.ImplementationMode.COMPATIBLE
+
+            scaleType =
+                PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+
+    val controller = remember {
+        LiveCameraController(
+            context = context,
+            lifecycleOwner = lifecycleOwner,
+        )
+    }
+
+    val cameraPermissionLauncher =
         rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()
-        ) { result ->
-            cameraGranted =
-                result[Manifest.permission.CAMERA] == true ||
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.CAMERA
-                    ) == PackageManager.PERMISSION_GRANTED
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
 
-            microphoneGranted =
-                result[Manifest.permission.RECORD_AUDIO] == true ||
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
+            cameraGranted = granted
 
-            if (!cameraGranted) {
+            if (!granted) {
                 showPermissionDialog = true
             }
         }
 
-    val screenCaptureLauncher =
+    val microphonePermissionLauncher =
         rememberLauncherForActivityResult(
-            ActivityResultContracts.StartActivityForResult()
-        ) { result ->
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
 
-            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-                screenVisionEnabled = true
+            microphoneGranted = granted
 
-                ScreenCaptureService.start(
-                    context = context,
-                    resultCode = result.resultCode,
-                    data = result.data!!
-                )
-
-                status = "Screen vision active"
-            } else {
-                screenVisionEnabled = false
-                status = "Screen capture cancelled"
+            if (granted) {
+                voiceEnabled = true
             }
         }
 
-    LaunchedEffect(Unit) {
-        if (!cameraGranted || !microphoneGranted) {
-            permissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.CAMERA,
-                    Manifest.permission.RECORD_AUDIO
-                )
-            )
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            executor.shutdown()
-        }
-    }
-
-    fun startLiveCamera() {
-        if (!cameraGranted) {
-            permissionLauncher.launch(
-                arrayOf(Manifest.permission.CAMERA)
-            )
-            return
-        }
-
-        aiWatching = true
-        status = "AI eyes active"
-
-        LiveCameraService.start(
-            context = context,
-            useFrontCamera = frontCamera
-        )
-
-        if (microphoneGranted) {
-            voiceEnabled = true
-        }
-    }
-
-    fun stopLiveCamera() {
-        aiWatching = false
-        voiceEnabled = false
-        status = "Camera stopped"
-
-        LiveCameraService.stop(context)
-    }
-
-    fun requestScreenVision() {
-        val manager =
-            context.getSystemService(
-                Context.MEDIA_PROJECTION_SERVICE
-            ) as android.media.projection.MediaProjectionManager
-
-        screenCaptureLauncher.launch(
-            manager.createScreenCaptureIntent()
-        )
-    }
-
-    fun stopScreenVision() {
-        screenVisionEnabled = false
-        ScreenCaptureService.stop(context)
-        status = "Screen vision stopped"
-    }
-
-    fun bindCamera(
-        previewView: PreviewView
-    ) {
-        val providerFuture =
-            ProcessCameraProvider.getInstance(context)
-
-        providerFuture.addListener(
-            {
-                val provider = providerFuture.get()
-
-                val selector =
-                    if (frontCamera) {
-                        CameraSelector.DEFAULT_FRONT_CAMERA
-                    } else {
-                        CameraSelector.DEFAULT_BACK_CAMERA
-                    }
-
-                if (!provider.hasCamera(selector)) {
-                    status = "Camera unavailable"
-                    return@addListener
-                }
-
-                val preview =
-                    Preview.Builder()
-                        .setTargetRotation(
-                            previewView.display?.rotation
-                                ?: Surface.ROTATION_0
-                        )
-                        .build()
-
-                val capture =
-                    ImageCapture.Builder()
-                        .setCaptureMode(
-                            ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
-                        )
-                        .setTargetRotation(
-                            previewView.display?.rotation
-                                ?: Surface.ROTATION_0
-                        )
-                        .build()
-
-                provider.unbindAll()
-
-                camera =
-                    provider.bindToLifecycle(
-                        lifecycleOwner,
-                        selector,
-                        preview,
-                        capture
-                    )
-
-                imageCapture = capture
-
-                preview.setSurfaceProvider(
-                    previewView.surfaceProvider
-                )
-
-                camera?.cameraControl?.setZoomRatio(zoom)
-
-                if (torchOn &&
-                    camera?.cameraInfo?.hasFlashUnit() == true
-                ) {
-                    camera?.cameraControl?.enableTorch(true)
-                }
-            },
-            ContextCompat.getMainExecutor(context)
-        )
-    }
-
-    fun captureAndAnalyze() {
-        val capture = imageCapture ?: return
-
-        status = "Scanning..."
-
-        val output =
-            ImageCapture.OutputFileOptions.Builder(
-                context.cacheDir.resolve(
-                    "live_camera_${System.currentTimeMillis()}.jpg"
-                )
-            ).build()
-
-        capture.takePicture(
-            output,
-            executor,
-            object : ImageCapture.OnImageSavedCallback {
-
-                override fun onImageSaved(
-                    outputFileResults:
-                    ImageCapture.OutputFileResults
-                ) {
-                    val uri =
-                        outputFileResults.savedUri
-
-                    val file =
-                        if (uri != null) {
-                            context.contentResolver
-                                .openInputStream(uri)
-                                ?.use { input ->
-                                    input.readBytes()
-                                }
-                        } else {
-                            null
-                        }
-
-                    if (file == null) {
-                        status = "Scan failed"
-                        return
-                    }
-
-                    val bitmap =
-                        BitmapFactory.decodeByteArray(
-                            file,
-                            0,
-                            file.size
-                        )
-
-                    if (bitmap == null) {
-                        status = "Invalid camera image"
-                        return
-                    }
-
-                    val compressed =
-                        bitmap.toDataUrl()
-
-                    LiveCameraVision.analyze(
-                        context = context,
-                        imageDataUrl = compressed,
-                        prompt =
-                            "Analyze what the AI Live Camera sees. " +
-                            "Identify useful visible objects, text, signs, " +
-                            "scene information and anything important. " +
-                            "Be concise and factual."
-                    ) { result ->
-                        status =
-                            result ?: "Vision analysis completed"
-                    }
-                }
-
-                override fun onError(
-                    exception: ImageCaptureException
-                ) {
-                    status =
-                        exception.message
-                            ?: "Camera capture failed"
-                }
-            }
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                MaterialTheme.colorScheme.background
-            )
+    /*
+     * Camera lifecycle.
+     *
+     * The camera is owned by this screen while the screen is active.
+     * The controller is released when this screen leaves composition.
+     */
+    DisposableEffect(
+        lifecycleOwner,
+        cameraGranted,
     ) {
 
         if (cameraGranted) {
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTransformGestures {
-                                _, _, zoomChange, _ ->
 
-                            val newZoom =
-                                zoom * zoomChange
+            controller.onCameraReady = { camera ->
 
-                            zoom =
-                                newZoom.coerceIn(
-                                    1f,
-                                    camera?.cameraInfo
-                                        ?.zoomState
-                                        ?.value
-                                        ?.maxZoomRatio
-                                        ?: 10f
-                                )
+                maxZoom =
+                    camera.cameraInfo
+                        .zoomState
+                        .value
+                        ?.maxZoomRatio
+                        ?: 1f
+            }
 
-                            camera?.cameraControl
-                                ?.setZoomRatio(zoom)
-                        }
-                    },
-                factory = {
-                    PreviewView(it).also { view ->
-                        view.scaleType =
-                            PreviewView.ScaleType.FILL_CENTER
+            controller.onObservation = { result ->
 
-                        bindCamera(view)
-                    }
-                },
-                update = { view ->
-                    bindCamera(view)
-                }
+                observation = result.text
+                scanning = false
+            }
+
+            controller.onError = { error ->
+
+                errorMessage =
+                    error.message
+                        ?: "Camera error."
+
+                scanning = false
+            }
+
+            controller.bind(
+                preview = previewView,
+                aiEyes = aiEyesEnabled,
             )
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .padding(16.dp)
-        ) {
+        onDispose {
 
+            controller.onCameraReady = null
+            controller.onObservation = null
+            controller.onError = null
+
+            controller.stop()
+        }
+    }
+
+    /*
+     * Keep AI-eyes state synchronized with the controller.
+     */
+    LaunchedEffect(aiEyesEnabled) {
+        controller.setAiEyesEnabled(aiEyesEnabled)
+    }
+
+    /*
+     * Full-screen immersive camera experience.
+     */
+    DisposableEffect(Unit) {
+
+        val window =
+            (context as? android.app.Activity)?.window
+
+        if (window != null) {
+
+            val controllerCompat =
+                WindowInsetsControllerCompat(
+                    window,
+                    window.decorView,
+                )
+
+            controllerCompat.hide(
+                WindowInsetsCompat.Type.statusBars() or
+                    WindowInsetsCompat.Type.navigationBars(),
+            )
+
+            WindowCompat.setDecorFitsSystemWindows(
+                window,
+                false,
+            )
+        }
+
+        onDispose {
+
+            if (window != null) {
+
+                val controllerCompat =
+                    WindowInsetsControllerCompat(
+                        window,
+                        window.decorView,
+                    )
+
+                controllerCompat.show(
+                    WindowInsetsCompat.Type.statusBars() or
+                        WindowInsetsCompat.Type.navigationBars(),
+                )
+
+                WindowCompat.setDecorFitsSystemWindows(
+                    window,
+                    true,
+                )
+            }
+        }
+    }
+
+    /*
+     * Initial permission request.
+     */
+    LaunchedEffect(Unit) {
+
+        if (!cameraGranted) {
+            cameraPermissionLauncher.launch(
+                Manifest.permission.CAMERA,
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+
+        if (cameraGranted) {
+
+            CameraPreview(
+                previewView = previewView,
+                controller = controller,
+                zoom = zoom,
+                maxZoom = maxZoom,
+                onZoomChange = {
+                    zoom = it
+                },
+            )
+
+            /*
+             * Dark camera gradient overlays.
+             */
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Color.Black.copy(alpha = 0.12f),
+                    ),
+            )
+
+            /*
+             * Top controls.
+             */
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 16.dp,
+                    ),
                 horizontalArrangement =
                     Arrangement.SpaceBetween,
                 verticalAlignment =
-                    Alignment.CenterVertically
+                    Alignment.CenterVertically,
             ) {
 
-                Surface(
-                    shape = RoundedCornerShape(30.dp)
+                CameraCircleButton(
+                    onClick = onBack,
                 ) {
-                    IconButton(
-                        onClick = onBack
-                    ) {
-                        Icon(
-                            Icons.Default.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
+                    Icon(
+                        Icons.Default.ArrowBack,
+                        contentDescription = "Back",
+                    )
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(30.dp)
+                    shape = RoundedCornerShape(50),
+                    color =
+                        Color.Black.copy(alpha = 0.58f),
                 ) {
+
                     Row(
                         modifier = Modifier.padding(
                             horizontal = 14.dp,
-                            vertical = 8.dp
+                            vertical = 8.dp,
                         ),
                         verticalAlignment =
-                            Alignment.CenterVertically
+                            Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.Default.Visibility,
-                            contentDescription = null
+
+                        LiveDot()
+
+                        Spacer(
+                            modifier = Modifier.width(8.dp),
+                        )
+
+                        Text(
+                            text = "AI LIVE CAMERA",
+                            color = Color.White,
+                            style =
+                                MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+
+                CameraCircleButton(
+                    onClick = {
+                        frontCamera = !frontCamera
+                        controller.switchCamera()
+                        torchEnabled = false
+                    },
+                ) {
+                    Icon(
+                        Icons.Default.SwapCamera,
+                        contentDescription = "Switch camera",
+                    )
+                }
+            }
+
+            /*
+             * AI observation card.
+             */
+            AnimatedVisibility(
+                visible = observation != null,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        top = 86.dp,
+                        start = 18.dp,
+                        end = 18.dp,
+                    ),
+            ) {
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            Color.Black.copy(alpha = 0.72f),
+                    ),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                    ) {
+
+                        Row(
+                            verticalAlignment =
+                                Alignment.CenterVertically,
+                        ) {
+
+                            Icon(
+                                Icons.Default.Visibility,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+
+                            Spacer(
+                                modifier = Modifier.width(8.dp),
+                            )
+
+                            Text(
+                                text = "BQ Sqwad AI sees",
+                                color = Color.White,
+                                style =
+                                    MaterialTheme.typography.labelLarge,
+                            )
+                        }
+
+                        Spacer(
+                            modifier = Modifier.height(8.dp),
+                        )
+
+                        Text(
+                            text = observation.orEmpty(),
+                            color = Color.White,
+                            style =
+                                MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+
+            /*
+             * Error card.
+             */
+            AnimatedVisibility(
+                visible = errorMessage != null,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(20.dp),
+            ) {
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            Color.Black.copy(alpha = 0.82f),
+                    ),
+                ) {
+
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                    ) {
+
+                        Text(
+                            text = errorMessage
+                                ?: "Camera error.",
+                            color = Color.White,
                         )
 
                         Spacer(
-                            Modifier.size(6.dp)
+                            modifier = Modifier.height(8.dp),
                         )
 
-                        Text(
-                            "AI LIVE CAMERA"
-                        )
-                    }
-                }
+                        TextButton(
+                            onClick = {
+                                errorMessage = null
+                            },
+                        ) {
 
-                Surface(
-                    shape = RoundedCornerShape(30.dp)
-                ) {
-                    IconButton(
-                        onClick = {
-                            showTools = true
-                        }
-                    ) {
-                        Icon(
-                            Icons.Default.CenterFocusStrong,
-                            contentDescription =
-                                "Camera tools"
-                        )
-                    }
-                }
-            }
-
-            Spacer(
-                Modifier.height(12.dp)
-            )
-
-            Surface(
-                shape = RoundedCornerShape(30.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = 14.dp,
-                        vertical = 8.dp
-                    ),
-                    verticalAlignment =
-                        Alignment.CenterVertically
-                ) {
-
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (aiWatching)
-                                    MaterialTheme.colorScheme.primary
-                                else
-                                    MaterialTheme.colorScheme.outline
+                            Text(
+                                text = "Dismiss",
+                                color = Color.White,
                             )
-                    )
-
-                    Spacer(
-                        Modifier.size(8.dp)
-                    )
-
-                    Text(status)
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(16.dp),
-            horizontalAlignment =
-                Alignment.CenterHorizontally
-        ) {
-
-            AnimatedVisibility(
-                visible = aiWatching
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp)
-                ) {
-                    Text(
-                        text =
-                            if (voiceEnabled)
-                                "AI eyes + voice active"
-                            else
-                                "AI eyes active",
-                        modifier = Modifier.padding(
-                            horizontal = 16.dp,
-                            vertical = 10.dp
-                        )
-                    )
-                }
-            }
-
-            Spacer(
-                Modifier.height(12.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.SpaceEvenly,
-                verticalAlignment =
-                    Alignment.CenterVertically
-            ) {
-
-                Surface(
-                    shape = CircleShape
-                ) {
-                    IconButton(
-                        onClick = {
-                            frontCamera = !frontCamera
-
-                            if (aiWatching) {
-                                LiveCameraService.setCamera(
-                                    context,
-                                    frontCamera
-                                )
-                            }
                         }
-                    ) {
-                        Icon(
-                            Icons.Default.Cameraswitch,
-                            contentDescription =
-                                "Switch camera"
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape
-                ) {
-                    IconButton(
-                        onClick = {
-                            torchOn = !torchOn
-
-                            camera?.cameraControl
-                                ?.enableTorch(torchOn)
-                        }
-                    ) {
-                        Icon(
-                            if (torchOn)
-                                Icons.Default.FlashOn
-                            else
-                                Icons.Default.FlashOff,
-                            contentDescription =
-                                "Torch"
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier.size(76.dp),
-                    shape = CircleShape
-                ) {
-                    IconButton(
-                        onClick = {
-                            if (aiWatching) {
-                                stopLiveCamera()
-                            } else {
-                                startLiveCamera()
-                            }
-                        }
-                    ) {
-                        Icon(
-                            if (aiWatching)
-                                Icons.Default.Stop
-                            else
-                                Icons.Default.Visibility,
-                            contentDescription =
-                                if (aiWatching)
-                                    "Stop AI eyes"
-                                else
-                                    "Start AI eyes",
-                            modifier =
-                                Modifier.size(34.dp)
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape
-                ) {
-                    IconButton(
-                        onClick = {
-                            captureAndAnalyze()
-                        }
-                    ) {
-                        Icon(
-                            Icons.Default.PhotoCamera,
-                            contentDescription =
-                                "Scan"
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape
-                ) {
-                    IconButton(
-                        onClick = {
-                            if (screenVisionEnabled) {
-                                stopScreenVision()
-                            } else {
-                                requestScreenVision()
-                            }
-                        }
-                    ) {
-                        Icon(
-                            Icons.Default.ScreenShare,
-                            contentDescription =
-                                "Screen vision"
-                        )
                     }
                 }
             }
 
-            Spacer(
-                Modifier.height(10.dp)
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth()
+            /*
+             * Right-side controls.
+             */
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 14.dp),
+                verticalArrangement =
+                    Arrangement.spacedBy(12.dp),
+                horizontalAlignment =
+                    Alignment.CenterHorizontally,
             ) {
+
+                CameraCircleButton(
+                    onClick = {
+                        aiEyesEnabled = !aiEyesEnabled
+                    },
+                ) {
+
+                    Icon(
+                        if (aiEyesEnabled) {
+                            Icons.Default.Visibility
+                        } else {
+                            Icons.Default.VisibilityOff
+                        },
+                        contentDescription =
+                            "AI eyes",
+                    )
+                }
+
+                CameraCircleButton(
+                    enabled = controller.hasTorch(),
+                    onClick = {
+                        torchEnabled = !torchEnabled
+                        controller.setTorch(torchEnabled)
+                    },
+                ) {
+
+                    Icon(
+                        if (torchEnabled) {
+                            Icons.Default.FlashOn
+                        } else {
+                            Icons.Default.FlashOff
+                        },
+                        contentDescription = "Torch",
+                    )
+                }
+
+                CameraCircleButton(
+                    onClick = {
+                        controller.focus(
+                            previewView.width / 2f,
+                            previewView.height / 2f,
+                        )
+                    },
+                ) {
+
+                    Icon(
+                        Icons.Default.CenterFocusStrong,
+                        contentDescription = "Focus",
+                    )
+                }
+
+                CameraCircleButton(
+                    onClick = {
+                        scanning = true
+                        controller.requestScan()
+                    },
+                ) {
+
+                    Icon(
+                        Icons.Default.PhotoCamera,
+                        contentDescription = "Scan",
+                    )
+                }
+            }
+
+            /*
+             * Zoom slider.
+             */
+            if (maxZoom > 1f) {
+
                 Column(
-                    modifier = Modifier.padding(12.dp)
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 10.dp),
+                    horizontalAlignment =
+                        Alignment.CenterHorizontally,
                 ) {
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement =
-                            Arrangement.SpaceBetween
-                    ) {
-                        Text("Zoom")
-
-                        Text(
-                            String.format(
-                                "%.1fx",
-                                zoom
-                            )
-                        )
-                    }
+                    Text(
+                        text = "${zoom.toInt()}×",
+                        color = Color.White,
+                        style =
+                            MaterialTheme.typography.labelMedium,
+                    )
 
                     Slider(
                         value = zoom,
                         onValueChange = {
                             zoom = it
-
-                            camera?.cameraControl
-                                ?.setZoomRatio(it)
+                            controller.setZoom(it)
                         },
-                        valueRange = 1f..(
-                            camera?.cameraInfo
-                                ?.zoomState
-                                ?.value
-                                ?.maxZoomRatio
-                                ?: 10f
-                        )
+                        valueRange = 1f..maxZoom,
+                        modifier = Modifier
+                            .height(160.dp)
+                            .width(40.dp),
                     )
                 }
             }
-        }
-    }
 
-    if (showTools) {
-        ModalBottomSheet(
-            onDismissRequest = {
-                showTools = false
-            }
-        ) {
+            /*
+             * Bottom controls.
+             */
             Column(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(20.dp)
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        bottom = 24.dp,
+                    ),
+                horizontalAlignment =
+                    Alignment.CenterHorizontally,
             ) {
 
-                Text(
-                    "AI Live Camera",
-                    style =
-                        MaterialTheme.typography.headlineSmall
-                )
-
-                Spacer(
-                    Modifier.height(8.dp)
-                )
-
-                Text(
-                    "AI vision can use the camera and, with explicit permission, your screen."
-                )
-
-                Spacer(
-                    Modifier.height(18.dp)
-                )
-
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        captureAndAnalyze()
-                        showTools = false
-                    }
+                /*
+                 * Status row.
+                 */
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color =
+                        Color.Black.copy(alpha = 0.62f),
                 ) {
-                    Text("SCAN & ASK AI")
+
+                    Row(
+                        modifier = Modifier.padding(
+                            horizontal = 14.dp,
+                            vertical = 8.dp,
+                        ),
+                        verticalAlignment =
+                            Alignment.CenterVertically,
+                    ) {
+
+                        Text(
+                            text = when {
+                                scanning ->
+                                    "Scanning…"
+
+                                screenVisionEnabled ->
+                                    "Camera + Screen vision"
+
+                                aiEyesEnabled ->
+                                    "AI eyes active"
+
+                                else ->
+                                    "Camera active"
+                            },
+                            color = Color.White,
+                            style =
+                                MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
 
                 Spacer(
-                    Modifier.height(10.dp)
+                    modifier = Modifier.height(16.dp),
                 )
 
-                Button(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        if (screenVisionEnabled) {
-                            stopScreenVision()
-                        } else {
-                            requestScreenVision()
+                    horizontalArrangement =
+                        Arrangement.SpaceEvenly,
+                    verticalAlignment =
+                        Alignment.CenterVertically,
+                ) {
+
+                    CameraCircleButton(
+                        onClick = {
+
+                            if (!microphoneGranted) {
+
+                                microphonePermissionLauncher
+                                    .launch(
+                                        Manifest.permission.RECORD_AUDIO,
+                                    )
+
+                            } else {
+
+                                voiceEnabled =
+                                    !voiceEnabled
+
+                                if (voiceEnabled) {
+                                    VoiceServiceBridge.start(
+                                        context,
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+
+                        Icon(
+                            if (voiceEnabled) {
+                                Icons.Default.Mic
+                            } else {
+                                Icons.Default.MicOff
+                            },
+                            contentDescription =
+                                "Voice",
+                        )
+                    }
+
+                    /*
+                     * Main scan button.
+                     */
+                    Box(
+                        modifier = Modifier
+                            .size(78.dp)
+                            .clip(CircleShape)
+                            .background(Color.White),
+                        contentAlignment =
+                            Alignment.Center,
+                    ) {
+
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Color.Black,
+                                ),
+                            contentAlignment =
+                                Alignment.Center,
+                        ) {
+
+                            IconButton(
+                                onClick = {
+                                    scanning = true
+                                    controller.requestScan()
+                                },
+                            ) {
+
+                                Icon(
+                                    Icons.Default.CenterFocusStrong,
+                                    contentDescription =
+                                        "Inspect scene",
+                                    tint = Color.White,
+                                    modifier =
+                                        Modifier.size(30.dp),
+                                )
+                            }
                         }
-
-                        showTools = false
                     }
-                ) {
-                    Text(
-                        if (screenVisionEnabled)
-                            "STOP SCREEN VISION"
-                        else
-                            "ENABLE SCREEN VISION"
-                    )
+
+                    CameraCircleButton(
+                        onClick = {
+                            screenVisionEnabled =
+                                !screenVisionEnabled
+
+                            if (screenVisionEnabled) {
+                                ScreenCaptureBridge.request(
+                                    context,
+                                )
+                            }
+                        },
+                    ) {
+
+                        Icon(
+                            Icons.Default.ScreenShare,
+                            contentDescription =
+                                "Screen vision",
+                        )
+                    }
                 }
 
                 Spacer(
-                    Modifier.height(10.dp)
+                    modifier = Modifier.height(10.dp),
                 )
 
                 Text(
-                    "Camera zoom supports the physical camera's available zoom range. Digital zoom cannot create detail that the camera sensor did not capture.",
+                    text =
+                        "BQ Sqwad AI • Visual intelligence",
+                    color =
+                        Color.White.copy(alpha = 0.75f),
                     style =
-                        MaterialTheme.typography.bodySmall
-                )
-
-                Spacer(
-                    Modifier.height(30.dp)
+                        MaterialTheme.typography.labelSmall,
                 )
             }
+
+        } else {
+
+            PermissionRequired(
+                onRequest = {
+                    cameraPermissionLauncher.launch(
+                        Manifest.permission.CAMERA,
+                    )
+                },
+                onBack = onBack,
+            )
         }
     }
 
     if (showPermissionDialog) {
+
         AlertDialog(
             onDismissRequest = {
                 showPermissionDialog = false
@@ -829,59 +825,266 @@ fun CameraScreen(
             },
             text = {
                 Text(
-                    "BQ Sqwad AI needs camera permission for AI Live Camera. Microphone permission is needed for voice interaction."
+                    "BQ Sqwad AI needs camera permission to use Live Camera.",
                 )
             },
             confirmButton = {
+
                 Button(
                     onClick = {
+
                         showPermissionDialog = false
 
-                        val intent =
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse(
-                                    "package:${context.packageName}"
-                                )
-                            )
-
-                        context.startActivity(intent)
-                    }
+                        cameraPermissionLauncher.launch(
+                            Manifest.permission.CAMERA,
+                        )
+                    },
                 ) {
-                    Text("OPEN SETTINGS")
+                    Text("Allow camera")
                 }
             },
             dismissButton = {
+
                 TextButton(
                     onClick = {
                         showPermissionDialog = false
-                    }
+                    },
                 ) {
-                    Text("CANCEL")
+                    Text("Not now")
                 }
-            }
+            },
         )
     }
 }
 
-private fun Bitmap.toDataUrl(): String {
-    val stream =
-        ByteArrayOutputStream()
+/**
+ * CameraX preview plus pinch-to-zoom and tap-to-focus.
+ */
+@androidx.compose.runtime.Composable
+private fun CameraPreview(
+    previewView: PreviewView,
+    controller: LiveCameraController,
+    zoom: Float,
+    maxZoom: Float,
+    onZoomChange: (Float) -> Unit,
+) {
 
-    compress(
-        Bitmap.CompressFormat.JPEG,
-        78,
-        stream
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = {
+            previewView
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(maxZoom) {
+
+                detectTransformGestures { centroid, pan, gestureZoom, rotation ->
+
+                    if (maxZoom > 1f) {
+
+                        val newZoom =
+                            (zoom * gestureZoom)
+                                .coerceIn(
+                                    1f,
+                                    maxZoom,
+                                )
+
+                        onZoomChange(newZoom)
+
+                        controller.setZoom(
+                            newZoom,
+                        )
+                    }
+                }
+            },
     )
 
-    val bytes =
-        stream.toByteArray()
+    /*
+     * Separate touch listener for reliable tap-to-focus.
+     */
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = {
 
-    val base64 =
-        android.util.Base64.encodeToString(
-            bytes,
-            android.util.Base64.NO_WRAP
+            android.view.View(
+                previewView.context,
+            ).apply {
+
+                setBackgroundColor(
+                    android.graphics.Color.TRANSPARENT,
+                )
+
+                setOnTouchListener { _, event ->
+
+                    if (
+                        event.action ==
+                        MotionEvent.ACTION_UP
+                    ) {
+
+                        controller.focus(
+                            event.x,
+                            event.y,
+                        )
+                    }
+
+                    false
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@androidx.compose.runtime.Composable
+private fun CameraCircleButton(
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    content: @androidx.compose.runtime.Composable () -> Unit,
+) {
+
+    Surface(
+        modifier = Modifier.size(50.dp),
+        shape = CircleShape,
+        color =
+            Color.Black.copy(alpha = 0.58f),
+        enabled = enabled,
+        onClick = onClick,
+    ) {
+
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment =
+                Alignment.Center,
+        ) {
+
+            content()
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun LiveDot() {
+
+    val transition =
+        rememberInfiniteTransition(
+            label = "live",
         )
 
-    return "data:image/jpeg;base64,$base64"
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(800),
+                repeatMode =
+                    androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+        label = "liveAlpha",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .clip(CircleShape)
+            .alpha(alpha)
+            .background(Color.White),
+    )
+}
+
+@androidx.compose.runtime.Composable
+private fun PermissionRequired(
+    onRequest: () -> Unit,
+    onBack: () -> Unit,
+) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .padding(28.dp),
+        verticalArrangement =
+            Arrangement.Center,
+        horizontalAlignment =
+            Alignment.CenterHorizontally,
+    ) {
+
+        Icon(
+            Icons.Default.PhotoCamera,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(54.dp),
+        )
+
+        Spacer(
+            modifier = Modifier.height(18.dp),
+        )
+
+        Text(
+            text = "AI Live Camera",
+            color = Color.White,
+            style =
+                MaterialTheme.typography.headlineSmall,
+        )
+
+        Spacer(
+            modifier = Modifier.height(8.dp),
+        )
+
+        Text(
+            text =
+                "Allow camera access so BQ Sqwad AI can use its visual intelligence.",
+            color =
+                Color.White.copy(alpha = 0.75f),
+            style =
+                MaterialTheme.typography.bodyMedium,
+        )
+
+        Spacer(
+            modifier = Modifier.height(22.dp),
+        )
+
+        Button(
+            onClick = onRequest,
+        ) {
+            Text("Allow camera")
+        }
+
+        TextButton(
+            onClick = onBack,
+        ) {
+            Text("Back")
+        }
+    }
+}
+
+/**
+ * Small bridge so CameraScreen does not duplicate the complete VoiceService.
+ *
+ * The existing VoiceService remains the voice engine for the app.
+ */
+private object VoiceServiceBridge {
+
+    fun start(
+        context: android.content.Context,
+    ) {
+
+        runCatching {
+            VoiceService.start(context)
+        }
+    }
+}
+
+/**
+ * Screen-capture bridge.
+ *
+ * ScreenCaptureService owns the actual MediaProjection session.
+ */
+private object ScreenCaptureBridge {
+
+    fun request(
+        context: android.content.Context,
+    ) {
+
+        runCatching {
+            ScreenCaptureService.requestPermission(context)
+        }
+    }
 }
