@@ -22,12 +22,35 @@ type ChatRequestBody = {
 
 const HISTORY_TURNS = 24;
 
+/**
+ * Feature focus lines. The native app and the chat UI can name the active BQ
+ * Sqwad AI feature; when they do, the assistant keeps that focus. An unknown or
+ * missing value simply means the general assistant.
+ */
+const MODE_FOCUS: Record<string, string> = {
+  business:
+    "ACTIVE FEATURE — AI BUSINESS: answer as a strategic enterprise adviser: markets, operations, growth, finance and risk, with concrete next steps.",
+  learning:
+    "ACTIVE FEATURE — AI LEARNING: teach the subject step by step, check understanding, and give worked examples and practice questions.",
+  lifematters:
+    "ACTIVE FEATURE — AI LIFE MATHIS: act as a calm, practical life-strategy adviser on decisions, relationships, money, health habits and planning.",
+  companion:
+    "ACTIVE FEATURE — AI COMPANIONS: be a warm, relatable companion. Listen first, keep replies human and never clinical.",
+  truthguard:
+    "ACTIVE FEATURE — TRUTHGUARD: verify claims. Use web_search for anything checkable, state a clear verdict, and list the sources.",
+  frontier:
+    "ACTIVE FEATURE — FRONTIER LAB: take hard problems slowly and rigorously; show the reasoning steps and state assumptions.",
+  studio:
+    "ACTIVE FEATURE — STUDIO: the user is making visual work. Prefer generate_image and generate_video for anything they ask to see.",
+};
+
 function trimHistory(messages: UIMessage[]): UIMessage[] {
   if (messages.length <= HISTORY_TURNS) return messages;
   const recent = messages.slice(-HISTORY_TURNS);
   while (recent.length > 1 && recent[0]?.role !== "user") recent.shift();
   return recent;
 }
+
 
 export const Route = createFileRoute("/api/chat")({
   server: {
