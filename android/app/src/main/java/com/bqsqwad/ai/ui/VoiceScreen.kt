@@ -2,6 +2,7 @@ package com.bqsqwad.ai.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
@@ -27,7 +28,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.bqsqwad.ai.VoiceService
-import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -49,6 +49,9 @@ fun VoiceScreen(
         mutableStateOf(false)
     }
 
+    /*
+     * Microphone permission.
+     */
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
@@ -56,26 +59,86 @@ fun VoiceScreen(
 
             if (granted) {
                 permissionDenied = false
-                VoiceService.start(context)
+                startLiveVoiceWithPermissions(
+                    context = context,
+                    startService = {
+                        VoiceService.start(context)
+                    },
+                    requestNotificationPermission = {
+                        notificationPermissionLauncher.launch(
+                            Manifest.permission.POST_NOTIFICATIONS
+                        )
+                    }
+                )
             } else {
                 permissionDenied = true
             }
         }
 
     /*
-     * Automatically start Live Voice once the screen is opened
+     * Android 13+ notification permission.
+     *
+     * The Live Voice foreground service still requires the
+     * microphone permission. Notification permission controls
+     * whether Android can show the normal notification UI.
+     */
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) {
+            /*
+             * Start the service after the notification permission
+             * dialog has completed.
+             *
+             * On Android versions below 13 this launcher is never used.
+             */
+            VoiceService.start(context)
+        }
+
+    /*
+     * Starts Live Voice and handles notification permission when
+     * the Android version supports it.
+     */
+    fun startLiveVoice() {
+
+        if (
+            Build.VERSION.SDK_INT >=
+            Build.VERSION_CODES.TIRAMISU
+        ) {
+
+            val notificationGranted =
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+
+            if (!notificationGranted) {
+
+                notificationPermissionLauncher.launch(
+                    Manifest.permission.POST_NOTIFICATIONS
+                )
+
+                return
+            }
+        }
+
+        VoiceService.start(context)
+    }
+
+    /*
+     * Automatically start Live Voice when this screen opens
      * and microphone permission has already been granted.
      */
     LaunchedEffect(Unit) {
 
-        val granted =
+        val microphoneGranted =
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.RECORD_AUDIO
             ) == PackageManager.PERMISSION_GRANTED
 
-        if (granted) {
-            VoiceService.start(context)
+        if (microphoneGranted) {
+            startLiveVoice()
         } else {
             permissionLauncher.launch(
                 Manifest.permission.RECORD_AUDIO
@@ -83,16 +146,18 @@ fun VoiceScreen(
         }
     }
 
+    /*
+     * IMPORTANT:
+     *
+     * We deliberately do NOT stop VoiceService here.
+     *
+     * Leaving this Compose screen therefore does not terminate
+     * the active Live Voice foreground service.
+     */
     DisposableEffect(Unit) {
 
         onDispose {
-            /*
-             * IMPORTANT:
-             * We intentionally do NOT stop the service here.
-             *
-             * This means leaving this screen does not automatically
-             * kill Live Voice.
-             */
+            // Live Voice intentionally continues running.
         }
     }
 
@@ -111,7 +176,7 @@ fun VoiceScreen(
     ) {
 
         /*
-         * Top controls
+         * Top controls.
          */
         Row(
             modifier = Modifier
@@ -154,7 +219,7 @@ fun VoiceScreen(
         }
 
         /*
-         * Living AI visual
+         * Living AI visual.
          */
         LivingVoiceVisual(
             rms = rms,
@@ -167,7 +232,7 @@ fun VoiceScreen(
         )
 
         /*
-         * Bottom controls
+         * Bottom controls.
          */
         Column(
             modifier = Modifier
@@ -181,24 +246,21 @@ fun VoiceScreen(
                 Alignment.CenterHorizontally
         ) {
 
-            when {
+            if (error != null) {
 
-                error != null -> {
+                Text(
+                    text = error ?: "",
+                    color = Color(0xFFFF8A8A),
+                    style = MaterialTheme.typography.bodyMedium
+                )
 
-                    Text(
-                        text = error ?: "",
-                        color = Color(0xFFFF8A8A),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    Spacer(
-                        Modifier.height(16.dp)
-                    )
-                }
+                Spacer(
+                    Modifier.height(16.dp)
+                )
             }
 
             /*
-             * Main microphone control.
+             * Main Live Voice control.
              */
             Box(
                 modifier = Modifier
@@ -213,18 +275,20 @@ fun VoiceScreen(
                     .clickable {
 
                         if (active) {
+
                             VoiceService.stop(context)
+
                         } else {
 
-                            val granted =
+                            val microphoneGranted =
                                 ContextCompat.checkSelfPermission(
                                     context,
                                     Manifest.permission.RECORD_AUDIO
                                 ) ==
                                     PackageManager.PERMISSION_GRANTED
 
-                            if (granted) {
-                                VoiceService.start(context)
+                            if (microphoneGranted) {
+                                startLiveVoice()
                             } else {
                                 permissionLauncher.launch(
                                     Manifest.permission.RECORD_AUDIO
@@ -258,12 +322,21 @@ fun VoiceScreen(
             Text(
                 text =
                     when {
-                        !active -> "Start Live Voice"
-                        speaking -> "BQ Sqwad AI is speaking"
-                        listening -> "Listening"
-                        else -> "Live"
+                        !active ->
+                            "Start Live Voice"
+
+                        speaking ->
+                            "BQ Sqwad AI is speaking"
+
+                        listening ->
+                            "Listening"
+
+                        else ->
+                            "Live"
                     },
-                color = Color.White.copy(alpha = 0.75f),
+                color = Color.White.copy(
+                    alpha = 0.75f
+                ),
                 style = MaterialTheme.typography.bodyMedium
             )
 
@@ -272,26 +345,35 @@ fun VoiceScreen(
             )
 
             Text(
-                text = "You can leave this screen while Live Voice stays active.",
-                color = Color.White.copy(alpha = 0.38f),
+                text =
+                    "You can leave this screen while Live Voice stays active.",
+                color = Color.White.copy(
+                    alpha = 0.38f
+                ),
                 style = MaterialTheme.typography.bodySmall
             )
         }
 
+        /*
+         * Microphone permission dialog.
+         */
         if (permissionDenied) {
 
             AlertDialog(
                 onDismissRequest = {
                     permissionDenied = false
                 },
+
                 title = {
                     Text("Microphone permission")
                 },
+
                 text = {
                     Text(
                         "BQ Sqwad AI needs microphone access for Live Voice."
                     )
                 },
+
                 confirmButton = {
 
                     TextButton(
@@ -307,6 +389,7 @@ fun VoiceScreen(
                         Text("Allow")
                     }
                 },
+
                 dismissButton = {
 
                     TextButton(
@@ -320,6 +403,38 @@ fun VoiceScreen(
             )
         }
     }
+}
+
+/*
+ * Handles starting the Live Voice service after microphone
+ * permission has been granted.
+ *
+ * This helper exists so the permission flow remains clean.
+ */
+private fun startLiveVoiceWithPermissions(
+    context: android.content.Context,
+    startService: () -> Unit,
+    requestNotificationPermission: () -> Unit
+) {
+
+    if (
+        Build.VERSION.SDK_INT >=
+        Build.VERSION_CODES.TIRAMISU
+    ) {
+
+        val notificationGranted =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+
+        if (!notificationGranted) {
+            requestNotificationPermission()
+            return
+        }
+    }
+
+    startService()
 }
 
 @Composable
@@ -361,7 +476,10 @@ private fun LivingVoiceVisual(
                     animation =
                         tween(
                             durationMillis =
-                                if (speaking) 850 else 1600,
+                                if (speaking)
+                                    850
+                                else
+                                    1600,
                             easing =
                                 FastOutSlowInEasing
                         ),
@@ -373,7 +491,10 @@ private fun LivingVoiceVisual(
 
     val energy =
         (0.75f + rms * 0.8f)
-            .coerceIn(0.75f, 1.55f)
+            .coerceIn(
+                0.75f,
+                1.55f
+            )
 
     Canvas(
         modifier = modifier
