@@ -1,3 +1,4 @@
+@file:Suppress("OPT_IN_USAGE")
 package com.bqsqwad.ai.ui
 
 import androidx.compose.foundation.layout.Arrangement
