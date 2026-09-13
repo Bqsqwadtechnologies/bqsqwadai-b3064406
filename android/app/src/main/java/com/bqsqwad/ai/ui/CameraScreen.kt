@@ -478,4 +478,287 @@ fun CameraScreen(
                                         },
                                     ) {
                                         Icon(
-                                  
+                                            Icons.Filled.PhotoCamera,
+                                            contentDescription = "Capture",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(34.dp),
+                                        )
+                                    }
+                                )
+
+                                Spacer(Modifier.width(20.dp))
+
+                                Button(
+                                    onClick = {
+                                        if (capturing) return@Button
+
+                                        val capture =
+                                            imageCapture
+                                                ?: return@Button
+
+                                        capturing = true
+
+                                        val file =
+                                            File.createTempFile(
+                                                "bq_ai_camera_",
+                                                ".jpg",
+                                                context.cacheDir,
+                                            )
+
+                                        val options =
+                                            ImageCapture.OutputFileOptions
+                                                .Builder(file)
+                                                .build()
+
+                                        capture.takePicture(
+                                            options,
+                                            ContextCompat.getMainExecutor(
+                                                context
+                                            ),
+                                            object :
+                                                ImageCapture.OnImageSavedCallback {
+
+                                                override fun onImageSaved(
+                                                    outputFileResults:
+                                                    ImageCapture.OutputFileResults
+                                                ) {
+                                                    capturing = false
+
+                                                    val dataUrl =
+                                                        fileToDataUrl(file)
+
+                                                    file.delete()
+
+                                                    onCaptured(
+                                                        dataUrl,
+                                                        question.trim()
+                                                            .ifBlank {
+                                                                "Analyze what you see."
+                                                            },
+                                                    )
+                                                }
+
+                                                override fun onError(
+                                                    exception:
+                                                    ImageCaptureException
+                                                ) {
+                                                    capturing = false
+                                                    cameraError =
+                                                        exception.message
+                                                            ?: "AI capture failed."
+                                                    file.delete()
+                                                }
+                                            },
+                                        )
+                                    },
+                                    enabled = !capturing,
+                                    shape = RoundedCornerShape(16.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Send,
+                                        contentDescription = null,
+                                    )
+
+                                    Spacer(Modifier.width(8.dp))
+
+                                    Text(
+                                        if (capturing)
+                                            "Processing…"
+                                        else
+                                            "Ask AI",
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+            } else {
+                CameraPermissionState(
+                    onGrant = {
+                        permissionLauncher.launch(
+                            Manifest.permission.CAMERA
+                        )
+                    },
+                    onBack = onBack,
+                )
+            }
+
+            if (cameraError != null) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(16.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.Black.copy(alpha = 0.75f),
+                ) {
+                    Text(
+                        cameraError ?: "",
+                        color = Color.White,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraAiOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+    ) {
+        // Professional viewfinder corners
+        CanvasCorners(
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 18.dp),
+            shape = RoundedCornerShape(50.dp),
+            color = Color.Black.copy(alpha = 0.5f),
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = 14.dp,
+                    vertical = 7.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Filled.AutoAwesome,
+                    contentDescription = null,
+                    tint = Color(0xFF64B5F6),
+                    modifier = Modifier.size(16.dp),
+                )
+
+                Spacer(Modifier.width(6.dp))
+
+                Text(
+                    "BQ SQWAD AI",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CanvasCorners(
+    modifier: Modifier,
+) {
+    androidx.compose.foundation.Canvas(
+        modifier = modifier,
+    ) {
+        val length = 55.dp.toPx()
+        val stroke = 4.dp.toPx()
+
+        val color = Color.White.copy(alpha = 0.85f)
+
+        // top-left
+        drawLine(color, androidx.compose.ui.geometry.Offset(0f, length),
+            androidx.compose.ui.geometry.Offset(0f, 0f), stroke)
+        drawLine(color, androidx.compose.ui.geometry.Offset(0f, 0f),
+            androidx.compose.ui.geometry.Offset(length, 0f), stroke)
+
+        // top-right
+        drawLine(color, androidx.compose.ui.geometry.Offset(size.width - length, 0f),
+            androidx.compose.ui.geometry.Offset(size.width, 0f), stroke)
+        drawLine(color, androidx.compose.ui.geometry.Offset(size.width, 0f),
+            androidx.compose.ui.geometry.Offset(size.width, length), stroke)
+
+        // bottom-left
+        drawLine(color, androidx.compose.ui.geometry.Offset(0f, size.height - length),
+            androidx.compose.ui.geometry.Offset(0f, size.height), stroke)
+        drawLine(color, androidx.compose.ui.geometry.Offset(0f, size.height),
+            androidx.compose.ui.geometry.Offset(length, size.height), stroke)
+
+        // bottom-right
+        drawLine(color, androidx.compose.ui.geometry.Offset(size.width - length, size.height),
+            androidx.compose.ui.geometry.Offset(size.width, size.height), stroke)
+        drawLine(color, androidx.compose.ui.geometry.Offset(size.width, size.height),
+            androidx.compose.ui.geometry.Offset(size.width, size.height - length), stroke)
+    }
+}
+
+@Composable
+private fun CameraPermissionState(
+    onGrant: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(30.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            Icons.Filled.PhotoCamera,
+            contentDescription = null,
+            modifier = Modifier.size(70.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+
+        Spacer(Modifier.height(18.dp))
+
+        Text(
+            "AI Live Camera",
+            style = MaterialTheme.typography.headlineSmall,
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            "Allow camera access so BQ Sqwad AI can understand images and what you show it.",
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        Button(onClick = onGrant) {
+            Text("Allow Camera")
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        IconButton(onClick = onBack) {
+            Icon(
+                Icons.Filled.ArrowBack,
+                contentDescription = "Back",
+            )
+        }
+    }
+}
+
+private fun fileToDataUrl(
+    file: File,
+): String {
+    val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+        ?: throw IllegalStateException("Unable to read captured image")
+
+    val rotated = bitmap
+
+    val output = ByteArrayOutputStream()
+
+    rotated.compress(
+        Bitmap.CompressFormat.JPEG,
+        82,
+        output,
+    )
+
+    val encoded = Base64.encodeToString(
+        output.toByteArray(),
+        Base64.NO_WRAP,
+    )
+
+    rotated.recycle()
+
+    return "data:image/jpeg;base64,$encoded"
+}
