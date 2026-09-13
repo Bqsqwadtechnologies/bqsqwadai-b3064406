@@ -17,11 +17,10 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
 
@@ -40,31 +39,6 @@ class VoiceService : Service() {
     private var running = false
     private var listening = false
     private var speaking = false
-
-    private val _rms =
-        MutableStateFlow(0f)
-
-    val rms = _rms
-
-    private val _active =
-        MutableStateFlow(false)
-
-    val active = _active
-
-    private val _speaking =
-        MutableStateFlow(false)
-
-    val speakingState = _speaking
-
-    private val _listening =
-        MutableStateFlow(false)
-
-    val listeningState = _listening
-
-    private val _error =
-        MutableStateFlow<String?>(null)
-
-    val error = _error
 
     private val conversation =
         mutableListOf<ChatMessage>()
@@ -107,8 +81,10 @@ class VoiceService : Service() {
     private fun createRecognizer() {
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+
             _error.value =
                 "Speech recognition is not available on this device."
+
             return
         }
 
@@ -121,22 +97,29 @@ class VoiceService : Service() {
                 override fun onReadyForSpeech(
                     params: android.os.Bundle?
                 ) {
+
                     listening = true
                     _listening.value = true
                 }
 
                 override fun onBeginningOfSpeech() {
+
                     stopPlayback()
                 }
 
                 override fun onRmsChanged(
                     rmsdB: Float
                 ) {
+
                     _rms.value =
-                        rmsdB.coerceIn(0f, 12f)
+                        rmsdB.coerceIn(
+                            0f,
+                            12f
+                        )
                 }
 
                 override fun onEndOfSpeech() {
+
                     listening = false
                     _listening.value = false
                 }
@@ -154,8 +137,11 @@ class VoiceService : Service() {
                             ?.trim()
 
                     if (!text.isNullOrBlank()) {
+
                         processSpeech(text)
+
                     } else {
+
                         restartListening()
                     }
                 }
@@ -377,7 +363,9 @@ class VoiceService : Service() {
     ) {
 
         if (!running || !file.exists()) {
+
             restartListening()
+
             return
         }
 
@@ -423,7 +411,6 @@ class VoiceService : Service() {
 
                 releasePlayer()
 
-                // Immediately return to conversation.
                 restartListening()
             }
 
@@ -582,8 +569,6 @@ class VoiceService : Service() {
         _speaking.value = false
         _rms.value = 0f
 
-        scope.coroutineContext.cancel()
-
         super.onDestroy()
     }
 
@@ -647,6 +632,43 @@ class VoiceService : Service() {
 
         const val ACTION_STOP =
             "com.bqsqwad.ai.action.STOP_LIVE_VOICE"
+
+        /*
+         * Public live voice state.
+         *
+         * These are companion properties so VoiceScreen can
+         * safely observe the running VoiceService instance.
+         */
+
+        private val _active =
+            MutableStateFlow(false)
+
+        val active =
+            _active
+
+        private val _listening =
+            MutableStateFlow(false)
+
+        val listeningState =
+            _listening
+
+        private val _speaking =
+            MutableStateFlow(false)
+
+        val speakingState =
+            _speaking
+
+        private val _rms =
+            MutableStateFlow(0f)
+
+        val rms =
+            _rms
+
+        private val _error =
+            MutableStateFlow<String?>(null)
+
+        val error =
+            _error
 
         fun start(
             context: Context
