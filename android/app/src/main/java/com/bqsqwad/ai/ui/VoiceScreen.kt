@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,7 +42,9 @@ import kotlin.math.max
 fun VoiceScreen(
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
+
+    val context =
+        LocalContext.current
 
     val active by
         VoiceService.active.collectAsState()
@@ -88,14 +89,17 @@ fun VoiceScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(18.dp)
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(18.dp)
     ) {
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier.fillMaxWidth(),
+            verticalAlignment =
+                Alignment.CenterVertically
         ) {
 
             IconButton(
@@ -105,22 +109,26 @@ fun VoiceScreen(
                 Icon(
                     imageVector =
                         Icons.Default.ArrowBack,
-                    contentDescription = "Back"
+                    contentDescription =
+                        "Back"
                 )
             }
 
             Column {
 
                 Text(
-                    text = "AI Live Voice",
+                    text =
+                        "AI Live Voice",
                     style =
-                        MaterialTheme.typography
+                        MaterialTheme
+                            .typography
                             .headlineSmall
                 )
 
                 Text(
                     text =
                         when {
+
                             speaking ->
                                 "BQ Sqwad AI is talking…"
 
@@ -131,21 +139,25 @@ fun VoiceScreen(
                                 "Live Voice is off"
                         },
                     style =
-                        MaterialTheme.typography
+                        MaterialTheme
+                            .typography
                             .bodyMedium
                 )
             }
         }
 
         Spacer(
-            modifier = Modifier.height(40.dp)
+            modifier =
+                Modifier.height(40.dp)
         )
 
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.Center
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            contentAlignment =
+                Alignment.Center
         ) {
 
             val level =
@@ -155,29 +167,30 @@ fun VoiceScreen(
                 )
 
             Box(
-                modifier = Modifier
-                    .size(190.dp)
-                    .scale(
-                        1f +
-                            level.coerceAtMost(
-                                0.35f
-                            )
-                    )
-                    .graphicsLayer {
+                modifier =
+                    Modifier
+                        .size(190.dp)
+                        .scale(
+                            1f +
+                                level.coerceAtMost(
+                                    0.35f
+                                )
+                        )
+                        .graphicsLayer {
 
-                        alpha =
-                            if (active) {
-                                1f
-                            } else {
-                                0.55f
-                            }
-                    }
-                    .background(
-                        MaterialTheme
-                            .colorScheme
-                            .primaryContainer,
-                        CircleShape
-                    ),
+                            alpha =
+                                if (active) {
+                                    1f
+                                } else {
+                                    0.55f
+                                }
+                        }
+                        .background(
+                            MaterialTheme
+                                .colorScheme
+                                .primaryContainer,
+                            CircleShape
+                        ),
                 contentAlignment =
                     Alignment.Center
             ) {
@@ -189,7 +202,8 @@ fun VoiceScreen(
                         } else {
                             Icons.Default.Stop
                         },
-                    contentDescription = null,
+                    contentDescription =
+                        null,
                     modifier =
                         Modifier.size(72.dp)
                 )
@@ -199,7 +213,8 @@ fun VoiceScreen(
         if (!error.isNullOrBlank()) {
 
             Text(
-                text = error ?: "",
+                text =
+                    error ?: "",
                 color =
                     MaterialTheme
                         .colorScheme
@@ -228,7 +243,8 @@ fun VoiceScreen(
                                 context,
                                 Manifest.permission.RECORD_AUDIO
                             ) ==
-                            PackageManager.PERMISSION_GRANTED
+                            PackageManager
+                                .PERMISSION_GRANTED
 
                     if (granted) {
 
@@ -259,22 +275,31 @@ fun VoiceScreen(
         }
 
         Spacer(
-            modifier = Modifier.height(12.dp)
+            modifier =
+                Modifier.height(12.dp)
         )
 
         Text(
             text =
                 if (active) {
+
                     if (speaking) {
-                        "BQ Sqwad AI is responding. When it finishes, you can continue speaking naturally."
+
+                        "BQ Sqwad AI is responding. You can continue naturally when it finishes."
+
                     } else {
+
                         "Speak naturally. BQ Sqwad AI will respond with its voice and continue the conversation."
                     }
+
                 } else {
+
                     "Have a natural voice conversation with BQ Sqwad AI."
                 },
             style =
-                MaterialTheme.typography.bodySmall
+                MaterialTheme
+                    .typography
+                    .bodySmall
         )
     }
 }
