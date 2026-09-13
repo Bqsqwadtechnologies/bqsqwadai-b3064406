@@ -1,5 +1,11 @@
 package com.bqsqwad.ai.ui
 
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,15 +18,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.bqsqwad.ai.AiMode
 import com.bqsqwad.ai.ChatMessage
 import com.bqsqwad.ai.ChatViewModel
+import com.bqsqwad.ai.R
 
 /**
  * The main chat screen: real streamed answers from the BQ Sqwad AI backend,
- * saved to the same conversation history the website shows.
+ * generated images and videos, attachments, credits and the feature hub — saved
+ * to the same conversation history the website shows.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,19 +43,70 @@ fun ChatScreen(
     onOpenCamera: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val context = LocalContext.current
     var draft by remember { mutableStateOf("") }
+    var pendingPhoto by remember { mutableStateOf<String?>(null) }
+    var hubOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val messages = model.messages
 
+    LaunchedEffect(Unit) { model.refreshCredits() }
+
+    val pickPhoto = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            val type = context.contentResolver.getType(uri) ?: "image/jpeg"
+            if (bytes != null && bytes.size < 6_000_000) {
+                pendingPhoto = "data:$type;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+            }
+        }
+    }
+
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    }
+
+    if (hubOpen) {
+        FeatureHubSheet(
+            activeMode = model.mode.value,
+            onDismiss = { hubOpen = false },
+            onSelect = { feature ->
+                hubOpen = false
+                when (feature.mode) {
+                    AiMode.LIVE_VOICE -> onOpenVoice()
+                    AiMode.LIVE_CAMERA -> onOpenCamera()
+                    else -> model.setMode(feature.mode)
+                }
+            },
+        )
     }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("BQ Sqwad AI", fontWeight = FontWeight.Bold) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.bq_logo),
+                            contentDescription = "BQ Sqwad AI",
+                            modifier = Modifier.size(28.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("BQ Sqwad AI", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                model.mode.value.label +
+                                    (model.credits.value?.let { " · $it credits" } ?: ""),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onOpenHistory) {
                         Icon(Icons.Filled.Menu, contentDescription = "Conversations")
@@ -51,7 +114,7 @@ fun ChatScreen(
                 },
                 actions = {
                     IconButton(onClick = { model.startNewChat() }) {
-                        Icon(Icons.Filled.Add, contentDescription = "New chat")
+                        Icon(Icons.Filled.AddComment, contentDescription = "New chat")
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Person, contentDescription = "Profile and settings")
@@ -65,24 +128,48 @@ fun ChatScreen(
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-                Column {
+                Column(Modifier.navigationBarsPadding().imePadding()) {
                     model.error.value?.let {
-                        Text(
-                            it,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                            if (model.canRetry.value) {
+                                TextButton(onClick = { model.retry() }) { Text("Retry") }
+                            }
+                        }
+                    }
+                    pendingPhoto?.let { photo ->
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = photo,
+                                contentDescription = "Attached photo",
+                                modifier = Modifier.size(56.dp),
+                            )
+                            TextButton(onClick = { pendingPhoto = null }) { Text("Remove") }
+                        }
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .navigationBarsPadding()
-                            .imePadding(),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        IconButton(onClick = onOpenCamera) {
-                            Icon(Icons.Filled.PhotoCamera, contentDescription = "Live camera")
+                        IconButton(onClick = { hubOpen = true }) {
+                            Icon(Icons.Filled.Add, contentDescription = "AI features")
+                        }
+                        IconButton(
+                            onClick = {
+                                pickPhoto.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                        ) {
+                            Icon(Icons.Filled.Image, contentDescription = "Attach a photo")
                         }
                         IconButton(onClick = onOpenVoice) {
                             Icon(Icons.Filled.Mic, contentDescription = "Voice")
@@ -95,14 +182,16 @@ fun ChatScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(24.dp),
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         FilledIconButton(
                             onClick = {
                                 val text = draft
+                                val photo = pendingPhoto
                                 draft = ""
-                                model.send(text)
+                                pendingPhoto = null
+                                model.send(text, photo)
                             },
-                            enabled = draft.isNotBlank() && !model.streaming.value,
+                            enabled = (draft.isNotBlank() || pendingPhoto != null) && !model.streaming.value,
                         ) {
                             Icon(Icons.Filled.ArrowUpward, contentDescription = "Send")
                         }
@@ -113,11 +202,21 @@ fun ChatScreen(
     ) { padding ->
         if (messages.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(24.dp),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.bq_logo),
+                        contentDescription = "BQ Sqwad AI",
+                        modifier = Modifier.size(96.dp),
+                    )
+                    Spacer(Modifier.height(16.dp))
                     Text("How can I help?", style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Ask anything, talk out loud, or show me something with the camera.",
+                        "Ask anything, attach a photo, search the web, or make an image or video. " +
+                            "Tap + to switch feature.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -161,12 +260,16 @@ private fun MessageBubble(message: ChatMessage) {
             message.imageDataUrl?.let { url ->
                 AsyncImage(
                     model = url,
-                    contentDescription = "Attached photo",
+                    contentDescription = "Image",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 240.dp)
+                        .heightIn(max = 260.dp)
                         .padding(bottom = 8.dp),
                 )
+            }
+            message.videoUrl?.let { url ->
+                VideoPlayer(url)
+                Spacer(Modifier.height(8.dp))
             }
             if (message.text.isNotBlank()) {
                 Text(
