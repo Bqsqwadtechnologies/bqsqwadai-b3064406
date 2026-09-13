@@ -1,6 +1,5 @@
 package com.bqsqwad.ai
 
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,56 +11,100 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.util.Base64
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
+import androidx.core.app.ServiceCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
+import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ScreenCaptureService : Service() {
 
-    private var projection: MediaProjection? = null
+    private val serviceScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default
+    )
+
+    private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
-    private val executor =
-        Executors.newSingleThreadExecutor()
+    private var screenWidth = 720
+    private var screenHeight = 1280
+    private var screenDensity = 1
 
-    private val processing =
-        AtomicBoolean(false)
+    private var lastAnalysisTime = 0L
+    private val analysisRunning = AtomicBoolean(false)
 
-    private var lastCapture =
-        0L
+    private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+            stopCapture()
+            stopSelf()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
-
         createNotificationChannel()
+    }
 
-        val notification =
-            NotificationCompat.Builder(
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int
+    ): Int {
+
+        when (intent?.action) {
+
+            ACTION_START -> {
+                val resultCode = intent.getIntExtra(
+                    EXTRA_RESULT_CODE,
+                    -1
+                )
+
+                val resultData = intent.getParcelableExtraCompat<Intent>(
+                    EXTRA_RESULT_DATA
+                )
+
+                if (resultCode == -1 || resultData == null) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+
+                startAsForegroundService()
+
+                startCapture(
+                    resultCode = resultCode,
+                    resultData = resultData
+                )
+            }
+
+            ACTION_STOP -> {
+                stopCapture()
+                stopSelf()
+            }
+        }
+
+        return START_NOT_STICKY
+    }
+
+    private fun startAsForegroundService() {
+        val notification = buildNotification()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceCompat.startForeground(
                 this,
-                CHANNEL_ID
-            )
-                .setContentTitle(
-                    "BQ Sqwad AI Screen Vision"
-                )
-                .setContentText(
-                    "Screen vision is active"
-                )
-                .setSmallIcon(
-                    android.R.drawable.ic_menu_view
-                )
-                .setOngoing(true)
-                .build()
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(
                 NOTIFICATION_ID,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
@@ -74,356 +117,430 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int
-    ): Int {
+    private fun startCapture(
+        resultCode: Int,
+        resultData: Intent
+    ) {
+        stopCapture()
 
-        if (
-            intent?.action == ACTION_STOP
-        ) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        val manager = getSystemService(
+            Context.MEDIA_PROJECTION_SERVICE
+        ) as MediaProjectionManager
 
-        val resultCode =
-            intent?.getIntExtra(
-                EXTRA_RESULT_CODE,
-                Activity.RESULT_CANCELED
+        try {
+            mediaProjection = manager.getMediaProjection(
+                resultCode,
+                resultData
             )
-                ?: Activity.RESULT_CANCELED
 
-        val data =
-            if (Build.VERSION.SDK_INT >= 33) {
-                intent?.getParcelableExtra(
-                    EXTRA_DATA,
-                    Intent::class.java
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                intent?.getParcelableExtra(
-                    EXTRA_DATA
-                )
+            val projection = mediaProjection ?: run {
+                stopSelf()
+                return
             }
 
-        if (
-            resultCode != Activity.RESULT_OK ||
-            data == null
-        ) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        startProjection(
-            resultCode,
-            data
-        )
-
-        return START_STICKY
-    }
-
-    private fun startProjection(
-        resultCode: Int,
-        data: Intent
-    ) {
-
-        if (projection != null) {
-            return
-        }
-
-        val manager =
-            getSystemService(
-                Context.MEDIA_PROJECTION_SERVICE
-            ) as MediaProjectionManager
-
-        projection =
-            manager.getMediaProjection(
-                resultCode,
-                data
+            projection.registerCallback(
+                projectionCallback,
+                null
             )
 
-        projection?.registerCallback(
-            object : MediaProjection.Callback() {
+            val metrics = resources.displayMetrics
 
-                override fun onStop() {
-                    stopSelf()
-                }
-            },
-            null
-        )
+            screenWidth = metrics.widthPixels.coerceAtMost(1440)
+            screenHeight = metrics.heightPixels.coerceAtMost(2560)
+            screenDensity = metrics.densityDpi
 
-        val metrics =
-            resources.displayMetrics
-
-        val width =
-            metrics.widthPixels
-
-        val height =
-            metrics.heightPixels
-
-        val density =
-            metrics.densityDpi
-
-        imageReader =
-            ImageReader.newInstance(
-                width,
-                height,
+            imageReader = ImageReader.newInstance(
+                screenWidth,
+                screenHeight,
                 PixelFormat.RGBA_8888,
                 2
             )
 
-        imageReader?.setOnImageAvailableListener(
-            { reader ->
+            imageReader?.setOnImageAvailableListener(
+                { reader ->
+                    processLatestImage(reader)
+                },
+                null
+            )
 
-                val now =
-                    System.currentTimeMillis()
-
-                if (
-                    now - lastCapture <
-                    CAPTURE_INTERVAL_MS
-                ) {
-                    reader.acquireLatestImage()
-                        ?.close()
-                    return@setOnImageAvailableListener
-                }
-
-                if (
-                    !processing.compareAndSet(
-                        false,
-                        true
-                    )
-                ) {
-                    reader.acquireLatestImage()
-                        ?.close()
-                    return@setOnImageAvailableListener
-                }
-
-                lastCapture = now
-
-                val image =
-                    reader.acquireLatestImage()
-
-                if (image == null) {
-                    processing.set(false)
-                    return@setOnImageAvailableListener
-                }
-
-                executor.execute {
-
-                    try {
-
-                        val plane =
-                            image.planes.first()
-
-                        val buffer =
-                            plane.buffer
-
-                        val pixelStride =
-                            plane.pixelStride
-
-                        val rowStride =
-                            plane.rowStride
-
-                        val rowPadding =
-                            rowStride -
-                                pixelStride * width
-
-                        val bitmapWidth =
-                            width +
-                                rowPadding /
-                                pixelStride
-
-                        val bitmap =
-                            Bitmap.createBitmap(
-                                bitmapWidth,
-                                height,
-                                Bitmap.Config.ARGB_8888
-                            )
-
-                        bitmap.copyPixelsFromBuffer(
-                            buffer
-                        )
-
-                        val cropped =
-                            Bitmap.createBitmap(
-                                bitmap,
-                                0,
-                                0,
-                                width,
-                                height
-                            )
-
-                        val output =
-                            ByteArrayOutputStream()
-
-                        cropped.compress(
-                            Bitmap.CompressFormat.JPEG,
-                            70,
-                            output
-                        )
-
-                        val base64 =
-                            android.util.Base64
-                                .encodeToString(
-                                    output.toByteArray(),
-                                    android.util.Base64.NO_WRAP
-                                )
-
-                        LiveCameraVision.analyze(
-                            context = this,
-                            imageDataUrl =
-                                "data:image/jpeg;base64,$base64",
-                            prompt =
-                                """
-                                You are BQ Sqwad AI's
-                                screen vision system.
-
-                                Analyze the visible device screen.
-
-                                Identify useful visible:
-                                - text
-                                - buttons
-                                - applications
-                                - pages
-                                - messages
-                                - errors
-                                - important visual information
-
-                                Do not invent anything that
-                                is not visible.
-
-                                Keep the observation concise.
-                                """.trimIndent()
-                        ) {
-                            processing.set(false)
-                        }
-
-                    } catch (_: Exception) {
-                        processing.set(false)
-                    } finally {
-                        image.close()
-                    }
-                }
-
-            },
-            null
-        )
-
-        virtualDisplay =
-            projection?.createVirtualDisplay(
+            virtualDisplay = projection.createVirtualDisplay(
                 "BQ Sqwad AI Screen Vision",
-                width,
-                height,
-                density,
+                screenWidth,
+                screenHeight,
+                screenDensity,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 imageReader?.surface,
                 null,
                 null
             )
-    }
 
-    private fun createNotificationChannel() {
+            _running.value = true
 
-        if (
-            Build.VERSION.SDK_INT >=
-            Build.VERSION_CODES.O
-        ) {
+        } catch (e: Exception) {
+            _error.value =
+                e.message ?: "Unable to start screen vision."
 
-            val channel =
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "BQ Sqwad AI Screen Vision",
-                    NotificationManager.IMPORTANCE_LOW
-                )
-
-            getSystemService(
-                NotificationManager::class.java
-            ).createNotificationChannel(
-                channel
-            )
+            stopCapture()
+            stopSelf()
         }
     }
 
-    override fun onDestroy() {
+    private fun processLatestImage(
+        reader: ImageReader
+    ) {
+        val image = try {
+            reader.acquireLatestImage()
+        } catch (_: Exception) {
+            null
+        } ?: return
 
-        virtualDisplay?.release()
+        try {
+            val now = System.currentTimeMillis()
+
+            if (now - lastAnalysisTime < ANALYSIS_INTERVAL_MS) {
+                return
+            }
+
+            if (!analysisRunning.compareAndSet(false, true)) {
+                return
+            }
+
+            lastAnalysisTime = now
+
+            val bitmap = imageToBitmap(image)
+
+            if (bitmap == null) {
+                analysisRunning.set(false)
+                return
+            }
+
+            serviceScope.launch {
+                try {
+                    analyzeScreen(bitmap)
+                } finally {
+                    bitmap.recycle()
+                    analysisRunning.set(false)
+                }
+            }
+
+        } finally {
+            image.close()
+        }
+    }
+
+    private suspend fun analyzeScreen(
+        bitmap: Bitmap
+    ) {
+        val userId = Backend.currentUserId()
+
+        if (userId == "anonymous") {
+            return
+        }
+
+        val dataUrl = LiveCameraVision.bitmapToDataUrl(
+            bitmap = bitmap,
+            quality = 72,
+            maxDimension = 1280
+        )
+
+        val observation = LiveCameraVision.analyze(
+            imageDataUrl = dataUrl,
+            instruction = SCREEN_INSTRUCTION
+        )
+
+        if (observation != null) {
+            _latestObservation.value = observation.text
+        }
+    }
+
+    private fun imageToBitmap(
+        image: Image
+    ): Bitmap? {
+
+        if (image.width <= 0 || image.height <= 0) {
+            return null
+        }
+
+        val plane = image.planes.firstOrNull()
+            ?: return null
+
+        val buffer: ByteBuffer = plane.buffer
+
+        val pixelStride = plane.pixelStride
+        val rowStride = plane.rowStride
+
+        if (pixelStride <= 0 || rowStride <= 0) {
+            return null
+        }
+
+        val rowPadding =
+            rowStride - pixelStride * image.width
+
+        val bitmapWidth =
+            image.width + rowPadding / pixelStride
+
+        val bitmap = try {
+            Bitmap.createBitmap(
+                bitmapWidth,
+                image.height,
+                Bitmap.Config.ARGB_8888
+            )
+        } catch (_: Exception) {
+            return null
+        }
+
+        try {
+            buffer.rewind()
+
+            bitmap.copyPixelsFromBuffer(buffer)
+
+            if (bitmapWidth != image.width) {
+                return Bitmap.createBitmap(
+                    bitmap,
+                    0,
+                    0,
+                    image.width,
+                    image.height
+                ).also {
+                    bitmap.recycle()
+                }
+            }
+
+            return bitmap
+
+        } catch (_: Exception) {
+            bitmap.recycle()
+            return null
+        }
+    }
+
+    private fun stopCapture() {
+        _running.value = false
+
+        try {
+            imageReader?.setOnImageAvailableListener(null, null)
+        } catch (_: Exception) {
+        }
+
+        try {
+            virtualDisplay?.release()
+        } catch (_: Exception) {
+        }
+
         virtualDisplay = null
 
-        imageReader?.close()
+        try {
+            imageReader?.close()
+        } catch (_: Exception) {
+        }
+
         imageReader = null
 
-        projection?.stop()
-        projection = null
+        try {
+            mediaProjection?.unregisterCallback(
+                projectionCallback
+            )
+        } catch (_: Exception) {
+        }
 
-        executor.shutdown()
+        try {
+            mediaProjection?.stop()
+        } catch (_: Exception) {
+        }
 
+        mediaProjection = null
+
+        analysisRunning.set(false)
+    }
+
+    private fun buildNotification(): Notification {
+        return NotificationCompat.Builder(
+            this,
+            CHANNEL_ID
+        )
+            .setSmallIcon(
+                android.R.drawable.ic_menu_view
+            )
+            .setContentTitle(
+                "BQ Sqwad AI"
+            )
+            .setContentText(
+                "AI screen vision is active"
+            )
+            .setOngoing(true)
+            .setCategory(
+                NotificationCompat.CATEGORY_SERVICE
+            )
+            .setPriority(
+                NotificationCompat.PRIORITY_LOW
+            )
+            .addAction(
+                0,
+                "Stop",
+                stopPendingIntent()
+            )
+            .build()
+    }
+
+    private fun stopPendingIntent(): android.app.PendingIntent {
+        val intent = Intent(
+            this,
+            ScreenCaptureService::class.java
+        ).apply {
+            action = ACTION_STOP
+        }
+
+        return android.app.PendingIntent.getService(
+            this,
+            9001,
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    android.app.PendingIntent.FLAG_IMMUTABLE
+                } else {
+                    0
+                }
+        )
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return
+        }
+
+        val manager = getSystemService(
+            Context.NOTIFICATION_SERVICE
+        ) as NotificationManager
+
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "BQ Sqwad AI Screen Vision",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description =
+                "Shows when BQ Sqwad AI screen vision is active."
+        }
+
+        manager.createNotificationChannel(channel)
+    }
+
+    override fun onDestroy() {
+        stopCapture()
+        serviceScope.cancel()
         super.onDestroy()
     }
 
-    override fun onBind(
-        intent: Intent?
-    ): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder? {
+        return null
+    }
 
     companion object {
 
+        const val ACTION_START =
+            "com.bqsqwad.ai.SCREEN_CAPTURE_START"
+
+        const val ACTION_STOP =
+            "com.bqsqwad.ai.SCREEN_CAPTURE_STOP"
+
+        const val EXTRA_RESULT_CODE =
+            "screen_result_code"
+
+        const val EXTRA_RESULT_DATA =
+            "screen_result_data"
+
         private const val CHANNEL_ID =
-            "bq_screen_vision"
+            "bq_sqwad_screen_vision"
 
         private const val NOTIFICATION_ID =
-            6202
+            4202
 
-        private const val CAPTURE_INTERVAL_MS =
-            5000L
+        private const val ANALYSIS_INTERVAL_MS =
+            8000L
 
-        private const val ACTION_STOP =
-            "BQ_SCREEN_VISION_STOP"
+        private const val SCREEN_INSTRUCTION = """
+            You are BQ Sqwad AI Screen Vision.
 
-        private const val EXTRA_RESULT_CODE =
-            "result_code"
+            Analyze only what is actually visible on the user's
+            permitted device screen.
 
-        private const val EXTRA_DATA =
-            "projection_data"
+            Help the user understand the screen, including visible
+            text, buttons, apps, pages, images, errors, menus,
+            documents, interfaces and other useful visual context.
+
+            Never invent information that is not visible.
+            Do not claim access to anything outside the captured screen.
+            Give a concise but useful description.
+        """
+
+        private val _running =
+            kotlinx.coroutines.flow.MutableStateFlow(false)
+
+        val running =
+            _running.asStateFlow()
+
+        private val _latestObservation =
+            kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+        val latestObservation =
+            _latestObservation.asStateFlow()
+
+        private val _error =
+            kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+        val error =
+            _error.asStateFlow()
 
         fun start(
             context: Context,
             resultCode: Int,
-            data: Intent
+            resultData: Intent
         ) {
+            val intent = Intent(
+                context,
+                ScreenCaptureService::class.java
+            ).apply {
+                action = ACTION_START
+                putExtra(
+                    EXTRA_RESULT_CODE,
+                    resultCode
+                )
+                putExtra(
+                    EXTRA_RESULT_DATA,
+                    resultData
+                )
+            }
 
-            val intent =
-                Intent(
-                    context,
-                    ScreenCaptureService::class.java
-                ).apply {
-
-                    putExtra(
-                        EXTRA_RESULT_CODE,
-                        resultCode
-                    )
-
-                    putExtra(
-                        EXTRA_DATA,
-                        data
-                    )
-                }
-
-            ContextCompat.startForegroundService(
+            androidx.core.content.ContextCompat.startForegroundService(
                 context,
                 intent
             )
         }
 
-        fun stop(
-            context: Context
-        ) {
+        fun stop(context: Context) {
+            val intent = Intent(
+                context,
+                ScreenCaptureService::class.java
+            ).apply {
+                action = ACTION_STOP
+            }
 
-            context.stopService(
-                Intent(
-                    context,
-                    ScreenCaptureService::class.java
-                )
-            )
+            context.startService(intent)
         }
+
+        fun clearObservation() {
+            _latestObservation.value = null
+        }
+    }
+}
+
+private inline fun <reified T : android.os.Parcelable>
+    Intent.getParcelableExtraCompat(
+        key: String
+    ): T? {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getParcelableExtra(key, T::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        getParcelableExtra(key)
     }
 }
