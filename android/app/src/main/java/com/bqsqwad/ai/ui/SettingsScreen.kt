@@ -7,6 +7,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,6 +22,9 @@ import com.bqsqwad.ai.BuildConfig
 fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
     var account by remember { mutableStateOf<Account?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleteNote by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         account = runCatching { Backend.account() }.getOrNull()
@@ -102,6 +107,47 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
             OutlinedButton(onClick = onSignedOut, modifier = Modifier.fillMaxWidth()) {
                 Text("Sign out")
             }
+
+            deleteNote?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Delete my account", color = Color(0xFFFF6B6B))
+            }
         }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete your account?") },
+            text = {
+                Text(
+                    "We will email you a confirmation link. Nothing is deleted until you open " +
+                        "that link, so your conversations and credits stay safe until then.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    scope.launch {
+                        val ok = runCatching { Backend.requestAccountDeletion() }.getOrDefault(false)
+                        deleteNote = if (ok) {
+                            "Check your email for the confirmation link."
+                        } else {
+                            "We could not start that request. Please try again."
+                        }
+                    }
+                }) { Text("Email me the link") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Keep my account") }
+            },
+        )
     }
 }
