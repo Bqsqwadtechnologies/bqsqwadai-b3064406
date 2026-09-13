@@ -10,9 +10,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- Foreground microphone service for Live Voice -->
+    <!-- Foreground services -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <!-- Notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -55,11 +57,7 @@
         android:name="android.hardware.location"
         android:required="false" />
 
-    <!--
-        Android 11+ package visibility.
-        Lets the assistant check whether supported apps are installed
-        before attempting to open or interact with them.
-    -->
+    <!-- Android 11+ package visibility -->
     <queries>
 
         <intent>
@@ -106,12 +104,7 @@
         android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
 
-        <!--
-            Main native Android activity.
-
-            BQ Sqwad AI is a fully native Jetpack Compose application.
-            No WebView, Trusted Web Activity or Chrome Custom Tab is used.
-        -->
+        <!-- Main native Android activity -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -126,10 +119,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!--
-                HTTPS deep links.
-                Website links can open inside the native application.
-            -->
+            <!-- HTTPS deep links -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -145,9 +135,7 @@
                     android:host="www.bqsqwadai.com" />
             </intent-filter>
 
-            <!--
-                BQ Sqwad custom scheme for payment/auth returns.
-            -->
+            <!-- BQ Sqwad custom scheme -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -159,22 +147,28 @@
 
         </activity>
 
-        <!--
-            Live Voice foreground service.
-
-            This allows the user-initiated Live Voice session to continue
-            while the app is in the background, subject to Android's
-            foreground-service and microphone rules.
-        -->
+        <!-- Live Voice foreground service -->
         <service
             android:name=".VoiceService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!--
-            Secure file sharing for attachments and generated media.
-        -->
+        <!-- AI Live Camera foreground service -->
+        <service
+            android:name=".LiveCameraService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
+
+        <!-- AI Live Camera screen-vision service -->
+        <service
+            android:name=".ScreenCaptureService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- Secure file sharing for attachments and generated media -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
