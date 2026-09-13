@@ -294,67 +294,106 @@ private fun EmptyChat(
     onCamera: () -> Unit
 ) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.surface,
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(
+                    horizontal = 24.dp,
+                    vertical = 28.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .size(92.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF0B3D91),
-                                Color(0xFF1565C0),
-                                Color(0xFF42A5F5)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "BQ",
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    style = MaterialTheme.typography.headlineMedium
-                )
-            }
 
-            Spacer(Modifier.height(18.dp))
-
-            Text(
-                "BQ Sqwad AI",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+            /*
+             * IMPORTANT:
+             * This uses the existing application launcher icon.
+             * It does NOT modify the launcher icon or APK configuration.
+             */
+            BqSqwadAppIcon(
+                modifier = Modifier.size(118.dp)
             )
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(22.dp))
 
-            Text("The AI That Grows With You")
+            Text(
+                text = "BQ Sqwad AI",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold
+            )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(7.dp))
 
-            Button(
-                onClick = onOpenFeatures,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = null
+            Text(
+                text = "The AI That Grows With You",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.height(28.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = 3.dp
                 )
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp)
+                ) {
+                    Text(
+                        text = "Your AI. Your World.",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
-                Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.height(5.dp))
 
-                Text("Explore AI Features")
+                    Text(
+                        text = "Chat, create, learn, solve problems and explore the BQ Sqwad AI experience.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Button(
+                        onClick = onOpenFeatures,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = null
+                        )
+
+                        Spacer(Modifier.size(8.dp))
+
+                        Text(
+                            text = "Explore AI Features",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -362,7 +401,8 @@ private fun EmptyChat(
             ) {
                 OutlinedButton(
                     onClick = onVoice,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(
                         Icons.Default.Mic,
@@ -376,7 +416,8 @@ private fun EmptyChat(
 
                 OutlinedButton(
                     onClick = onCamera,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(
                         Icons.Default.CameraAlt,
