@@ -1,72 +1,40 @@
 package com.bqsqwad.ai
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.ImageFormat
 import android.os.Build
 import android.os.IBinder
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.ImageProxy
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
-class LiveCameraService : Service(), LifecycleOwner {
+class LiveCameraService : Service() {
 
-    private lateinit var lifecycleRegistry: LifecycleRegistry
+    private val serviceScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private val cameraExecutor =
-        Executors.newSingleThreadExecutor()
-
-    private val processing =
-        AtomicBoolean(false)
-
-    private val lastAnalysis =
-        AtomicLong(0L)
-
-    private var useFrontCamera = false
-
-    override val lifecycle: Lifecycle
-        get() = lifecycleRegistry
+    private var running = false
 
     override fun onCreate() {
         super.onCreate()
-
-        lifecycleRegistry =
-            LifecycleRegistry(this)
-
-        lifecycleRegistry.handleLifecycleEvent(
-            Lifecycle.Event.ON_CREATE
-        )
-
         createNotificationChannel()
 
-        startForeground(
-            NOTIFICATION_ID,
-            buildNotification()
-        )
-
-        lifecycleRegistry.handleLifecycleEvent(
-            Lifecycle.Event.ON_START
-        )
-
-        bindCamera()
+        try {
+            startForeground(
+                NOTIFICATION_ID,
+                createNotification()
+            )
+        } catch (e: Exception) {
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(
@@ -76,396 +44,147 @@ class LiveCameraService : Service(), LifecycleOwner {
     ): Int {
 
         when (intent?.action) {
-
-            ACTION_STOP -> {
-                stopSelf()
-                return START_NOT_STICKY
-            }
-
-            ACTION_FRONT -> {
-                useFrontCamera = true
-                bindCamera()
-            }
-
-            ACTION_REAR -> {
-                useFrontCamera = false
-                bindCamera()
-            }
+            ACTION_START -> startCameraService()
+            ACTION_STOP -> stopCameraService()
         }
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
-    private fun bindCamera() {
+    private fun startCameraService() {
+        if (running) return
 
-        if (
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.CAMERA
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            stopSelf()
-            return
-        }
+        running = true
 
-        val providerFuture =
-            ProcessCameraProvider.getInstance(this)
+        LiveCameraContext.setCameraActive(true)
 
-        providerFuture.addListener(
-            {
-                try {
+        serviceScope.launch {
+            while (isActive && running) {
+                /*
+                 * The actual CameraX camera remains owned by the
+                 * camera screen/controller. This foreground service
+                 * keeps the Live Camera session represented while the
+                 * app is allowed to continue operating in the background.
+                 *
+                 * Vision analysis is performed by LiveCameraController
+                 * and LiveCameraVision when camera frames are available.
+                 */
 
-                    val provider =
-                        providerFuture.get()
-
-                    provider.unbindAll()
-
-                    val selector =
-                        if (useFrontCamera)
-                            CameraSelector.DEFAULT_FRONT_CAMERA
-                        else
-                            CameraSelector.DEFAULT_BACK_CAMERA
-
-                    if (!provider.hasCamera(selector)) {
-                        return@addListener
-                    }
-
-                    val analysis =
-                        ImageAnalysis.Builder()
-                            .setBackpressureStrategy(
-                                ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
-                            )
-                            .build()
-
-                    analysis.setAnalyzer(
-                        cameraExecutor
-                    ) { image ->
-
-                        analyzeFrame(image)
-                    }
-
-                    provider.bindToLifecycle(
-                        this,
-                        selector,
-                        analysis
-                    )
-
-                } catch (_: Exception) {
-                    stopSelf()
-                }
-            },
-            ContextCompat.getMainExecutor(this)
-        )
-    }
-
-    private fun analyzeFrame(
-        image: ImageProxy
-    ) {
-
-        val now =
-            System.currentTimeMillis()
-
-        // Don't continuously upload every frame.
-        // Vision sampling is intentionally throttled.
-        if (
-            now - lastAnalysis.get() <
-            ANALYSIS_INTERVAL_MS
-        ) {
-            image.close()
-            return
-        }
-
-        if (
-            !processing.compareAndSet(
-                false,
-                true
-            )
-        ) {
-            image.close()
-            return
-        }
-
-        lastAnalysis.set(now)
-
-        try {
-
-            val bitmap =
-                image.toBitmap()
-
-            val dataUrl =
-                bitmap.toVisionDataUrl()
-
-            LiveCameraVision.analyze(
-                context = this,
-                imageDataUrl = dataUrl,
-                prompt =
-                    """
-                    You are the visual perception system
-                    for BQ Sqwad AI Live Camera.
-
-                    Examine this camera frame.
-
-                    Report only useful changes or important
-                    visible information.
-
-                    Consider:
-                    - objects
-                    - people
-                    - signs
-                    - visible text
-                    - surroundings
-                    - road/environment information
-                    - documents
-                    - unusual changes
-
-                    Do not invent information.
-                    Be concise.
-                    """.trimIndent()
-            ) {
-                processing.set(false)
+                delay(1_000L)
             }
-
-        } catch (_: Exception) {
-            processing.set(false)
-        } finally {
-            image.close()
         }
     }
 
-    private fun createNotificationChannel() {
+    private fun stopCameraService() {
+        running = false
 
-        if (Build.VERSION.SDK_INT >=
-            Build.VERSION_CODES.O
-        ) {
+        LiveCameraContext.setCameraActive(false)
 
-            val channel =
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "BQ Sqwad AI Live Camera",
-                    NotificationManager.IMPORTANCE_LOW
-                )
-
-            channel.description =
-                "Shows when AI Live Camera is using the camera."
-
-            val manager =
-                getSystemService(
-                    NotificationManager::class.java
-                )
-
-            manager.createNotificationChannel(
-                channel
-            )
-        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
-    private fun buildNotification(): Notification {
-
-        val stopIntent =
-            Intent(
-                this,
-                LiveCameraService::class.java
-            ).apply {
-                action = ACTION_STOP
-            }
-
-        val stopPending =
-            PendingIntent.getService(
-                this,
-                20,
-                stopIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or
-                    PendingIntent.FLAG_IMMUTABLE
-            )
-
+    private fun createNotification(): Notification {
         return NotificationCompat.Builder(
             this,
             CHANNEL_ID
         )
-            .setContentTitle(
-                "BQ Sqwad AI Live Camera"
-            )
-            .setContentText(
-                "AI vision is active"
-            )
             .setSmallIcon(
                 android.R.drawable.ic_menu_camera
             )
+            .setContentTitle("BQ Sqwad AI")
+            .setContentText(
+                "AI Live Camera is active"
+            )
             .setOngoing(true)
-            .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                "Stop",
-                stopPending
+            .setCategory(
+                NotificationCompat.CATEGORY_SERVICE
+            )
+            .setPriority(
+                NotificationCompat.PRIORITY_LOW
             )
             .build()
     }
 
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return
+        }
+
+        val manager =
+            getSystemService(
+                NotificationManager::class.java
+            )
+
+        val channel =
+            NotificationChannel(
+                CHANNEL_ID,
+                "BQ Sqwad AI Live Camera",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description =
+                    "Keeps BQ Sqwad AI Live Camera active"
+            }
+
+        manager.createNotificationChannel(channel)
+    }
+
     override fun onDestroy() {
+        running = false
 
-        lifecycleRegistry.handleLifecycleEvent(
-            Lifecycle.Event.ON_STOP
-        )
+        LiveCameraContext.setCameraActive(false)
 
-        lifecycleRegistry.handleLifecycleEvent(
-            Lifecycle.Event.ON_DESTROY
-        )
-
-        cameraExecutor.shutdown()
+        serviceScope.cancel()
 
         super.onDestroy()
     }
 
     override fun onBind(
         intent: Intent?
-    ): IBinder? = null
+    ): IBinder? {
+        return null
+    }
 
     companion object {
 
         private const val CHANNEL_ID =
-            "bq_live_camera"
+            "bq_sqwad_live_camera"
 
         private const val NOTIFICATION_ID =
-            6201
+            4201
 
-        private const val ANALYSIS_INTERVAL_MS =
-            5000L
+        const val ACTION_START =
+            "com.bqsqwad.ai.action.START_LIVE_CAMERA"
 
-        private const val ACTION_STOP =
-            "BQ_CAMERA_STOP"
+        const val ACTION_STOP =
+            "com.bqsqwad.ai.action.STOP_LIVE_CAMERA"
 
-        private const val ACTION_FRONT =
-            "BQ_CAMERA_FRONT"
-
-        private const val ACTION_REAR =
-            "BQ_CAMERA_REAR"
-
-        fun start(
-            context: Context,
-            useFrontCamera: Boolean
-        ) {
-
+        fun start(context: android.content.Context) {
             val intent =
                 Intent(
                     context,
                     LiveCameraService::class.java
                 ).apply {
-                    action =
-                        if (useFrontCamera)
-                            ACTION_FRONT
-                        else
-                            ACTION_REAR
+                    action = ACTION_START
                 }
 
-            ContextCompat.startForegroundService(
-                context,
-                intent
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
         }
 
-        fun stop(
-            context: Context
-        ) {
-
-            context.stopService(
-                Intent(
-                    context,
-                    LiveCameraService::class.java
-                )
-            )
-        }
-
-        fun setCamera(
-            context: Context,
-            front: Boolean
-        ) {
-
+        fun stop(context: android.content.Context) {
             val intent =
                 Intent(
                     context,
                     LiveCameraService::class.java
                 ).apply {
-                    action =
-                        if (front)
-                            ACTION_FRONT
-                        else
-                            ACTION_REAR
+                    action = ACTION_STOP
                 }
 
-            ContextCompat.startForegroundService(
-                context,
-                intent
-            )
+            context.startService(intent)
         }
     }
-}
-
-private fun ImageProxy.toBitmap():
-    android.graphics.Bitmap {
-
-    val plane =
-        planes.firstOrNull()
-            ?: throw IllegalStateException(
-                "No image plane"
-            )
-
-    val buffer =
-        plane.buffer
-
-    val bytes =
-        ByteArray(buffer.remaining())
-
-    buffer.get(bytes)
-
-    return android.graphics.BitmapFactory
-        .decodeByteArray(
-            bytes,
-            0,
-            bytes.size
-        )
-        ?: throw IllegalStateException(
-            "Unable to decode frame"
-        )
-}
-
-private fun android.graphics.Bitmap
-    .toVisionDataUrl(): String {
-
-    val scaled =
-        if (
-            width > 1280 ||
-            height > 1280
-        ) {
-
-            val scale =
-                minOf(
-                    1280f / width,
-                    1280f / height
-                )
-
-            android.graphics.Bitmap
-                .createScaledBitmap(
-                    this,
-                    (width * scale).toInt(),
-                    (height * scale).toInt(),
-                    true
-                )
-
-        } else {
-            this
-        }
-
-    val output =
-        ByteArrayOutputStream()
-
-    scaled.compress(
-        android.graphics.Bitmap.CompressFormat.JPEG,
-        72,
-        output
-    )
-
-    return "data:image/jpeg;base64," +
-        android.util.Base64.encodeToString(
-            output.toByteArray(),
-            android.util.Base64.NO_WRAP
-        )
 }
