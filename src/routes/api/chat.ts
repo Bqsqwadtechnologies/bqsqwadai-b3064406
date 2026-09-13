@@ -12,6 +12,9 @@ type ChatRequestBody = {
   userName?: unknown;
   persona?: unknown;
   deep?: unknown;
+  /** Optional active feature/mode, e.g. "business" or "learning". */
+  mode?: unknown;
+
   idempotencyKey?: unknown;
   requestId?: unknown;
   attachments?: Array<{ name: string; contentType: string; url: string }>;
