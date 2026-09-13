@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.History
@@ -19,9 +20,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,22 +47,27 @@ fun HomeScreen(
             .fillMaxSize()
             .padding(20.dp)
     ) {
-
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(
+            modifier = Modifier.height(28.dp)
+        )
 
         Text(
             text = "BQ Sqwad AI",
             style = MaterialTheme.typography.headlineLarge
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(
+            modifier = Modifier.height(6.dp)
+        )
 
         Text(
             text = "The AI That Grows With You",
             style = MaterialTheme.typography.bodyLarge
         )
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(
+            modifier = Modifier.height(30.dp)
+        )
 
         Button(
             onClick = onOpenChat,
@@ -70,7 +76,9 @@ fun HomeScreen(
             Text("Start Chat")
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(
+            modifier = Modifier.height(12.dp)
+        )
 
         OutlinedButton(
             onClick = {
@@ -81,7 +89,9 @@ fun HomeScreen(
             Text("✦ Explore AI Features")
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(
+            modifier = Modifier.height(22.dp)
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -90,7 +100,10 @@ fun HomeScreen(
             HomeAction(
                 modifier = Modifier.weight(1f),
                 icon = {
-                    Icon(Icons.Default.History, null)
+                    Icon(
+                        Icons.Default.History,
+                        contentDescription = null
+                    )
                 },
                 text = "History",
                 onClick = onOpenHistory
@@ -99,14 +112,19 @@ fun HomeScreen(
             HomeAction(
                 modifier = Modifier.weight(1f),
                 icon = {
-                    Icon(Icons.Default.Mic, null)
+                    Icon(
+                        Icons.Default.Mic,
+                        contentDescription = null
+                    )
                 },
                 text = "Voice",
                 onClick = onOpenVoice
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(
+            modifier = Modifier.height(10.dp)
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -115,7 +133,10 @@ fun HomeScreen(
             HomeAction(
                 modifier = Modifier.weight(1f),
                 icon = {
-                    Icon(Icons.Default.CameraAlt, null)
+                    Icon(
+                        Icons.Default.CameraAlt,
+                        contentDescription = null
+                    )
                 },
                 text = "Camera",
                 onClick = onOpenCamera
@@ -124,7 +145,10 @@ fun HomeScreen(
             HomeAction(
                 modifier = Modifier.weight(1f),
                 icon = {
-                    Icon(Icons.Default.Settings, null)
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = null
+                    )
                 },
                 text = "Settings",
                 onClick = onOpenSettings
@@ -138,9 +162,9 @@ fun HomeScreen(
             onDismiss = {
                 showFeatures = false
             },
-            onSelectFeature = {
+            onSelectFeature = { feature ->
                 showFeatures = false
-                onSelectFeature(it)
+                onSelectFeature(feature)
             }
         )
     }
@@ -158,7 +182,11 @@ private fun HomeAction(
         modifier = modifier
     ) {
         icon()
-        Spacer(modifier = Modifier.padding(3.dp))
+
+        Spacer(
+            modifier = Modifier.size(4.dp)
+        )
+
         Text(text)
     }
 }
