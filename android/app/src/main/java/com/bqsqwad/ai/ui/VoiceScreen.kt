@@ -45,22 +45,30 @@ fun VoiceScreen(
 ) {
     val context = LocalContext.current
 
-    val active by VoiceService.active.collectAsState()
-    val listening by VoiceService.listeningState.collectAsState()
-    val speaking by VoiceService.speakingState.collectAsState()
-    val rms by VoiceService.rms.collectAsState()
-    val error by VoiceService.error.collectAsState()
+    val active by
+        VoiceService.active.collectAsState()
+
+    val speaking by
+        VoiceService.speakingState.collectAsState()
+
+    val rms by
+        VoiceService.rms.collectAsState()
+
+    val error by
+        VoiceService.error.collectAsState()
 
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { granted ->
+
             if (granted) {
                 VoiceService.start(context)
             }
         }
 
     LaunchedEffect(Unit) {
+
         val granted =
             ContextCompat.checkSelfPermission(
                 context,
@@ -68,8 +76,11 @@ fun VoiceScreen(
             ) == PackageManager.PERMISSION_GRANTED
 
         if (granted) {
+
             VoiceService.start(context)
+
         } else {
+
             permissionLauncher.launch(
                 Manifest.permission.RECORD_AUDIO
             )
@@ -86,29 +97,42 @@ fun VoiceScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+
             IconButton(
                 onClick = onBack
             ) {
+
                 Icon(
-                    imageVector = Icons.Default.ArrowBack,
+                    imageVector =
+                        Icons.Default.ArrowBack,
                     contentDescription = "Back"
                 )
             }
 
             Column {
+
                 Text(
                     text = "AI Live Voice",
-                    style = MaterialTheme.typography.headlineSmall
+                    style =
+                        MaterialTheme.typography
+                            .headlineSmall
                 )
 
                 Text(
-                    text = when {
-                        speaking -> "Speaking…"
-                        listening -> "Listening…"
-                        active -> "Ready"
-                        else -> "Inactive"
-                    },
-                    style = MaterialTheme.typography.bodyMedium
+                    text =
+                        when {
+                            speaking ->
+                                "BQ Sqwad AI is talking…"
+
+                            active ->
+                                "Talk naturally"
+
+                            else ->
+                                "Live Voice is off"
+                        },
+                    style =
+                        MaterialTheme.typography
+                            .bodyMedium
                 )
             }
         }
@@ -125,15 +149,22 @@ fun VoiceScreen(
         ) {
 
             val level =
-                max(0f, rms / 10f)
+                max(
+                    0f,
+                    rms / 10f
+                )
 
             Box(
                 modifier = Modifier
                     .size(190.dp)
                     .scale(
-                        1f + level.coerceAtMost(0.35f)
+                        1f +
+                            level.coerceAtMost(
+                                0.35f
+                            )
                     )
                     .graphicsLayer {
+
                         alpha =
                             if (active) {
                                 1f
@@ -142,11 +173,15 @@ fun VoiceScreen(
                             }
                     }
                     .background(
-                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme
+                            .colorScheme
+                            .primaryContainer,
                         CircleShape
                     ),
-                contentAlignment = Alignment.Center
+                contentAlignment =
+                    Alignment.Center
             ) {
+
                 Icon(
                     imageVector =
                         if (active) {
@@ -155,49 +190,70 @@ fun VoiceScreen(
                             Icons.Default.Stop
                         },
                     contentDescription = null,
-                    modifier = Modifier.size(72.dp)
+                    modifier =
+                        Modifier.size(72.dp)
                 )
             }
         }
 
         if (!error.isNullOrBlank()) {
+
             Text(
                 text = error ?: "",
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(
-                    vertical = 8.dp
-                )
+                color =
+                    MaterialTheme
+                        .colorScheme
+                        .error,
+                modifier =
+                    Modifier.padding(
+                        vertical = 8.dp
+                    )
             )
         }
 
         Button(
             onClick = {
+
                 if (active) {
-                    VoiceService.stop(context)
+
+                    VoiceService.stop(
+                        context
+                    )
+
                 } else {
+
                     val granted =
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.RECORD_AUDIO
-                        ) == PackageManager.PERMISSION_GRANTED
+                        ContextCompat
+                            .checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO
+                            ) ==
+                            PackageManager.PERMISSION_GRANTED
 
                     if (granted) {
-                        VoiceService.start(context)
+
+                        VoiceService.start(
+                            context
+                        )
+
                     } else {
+
                         permissionLauncher.launch(
                             Manifest.permission.RECORD_AUDIO
                         )
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier =
+                Modifier.fillMaxWidth()
         ) {
+
             Text(
                 text =
                     if (active) {
-                        "Stop Live Voice"
+                        "End Conversation"
                     } else {
-                        "Start Live Voice"
+                        "Start Conversation"
                     }
             )
         }
@@ -208,9 +264,17 @@ fun VoiceScreen(
 
         Text(
             text =
-                "Talk naturally with BQ Sqwad AI. " +
-                "The microphone stays active while Live Voice is running.",
-            style = MaterialTheme.typography.bodySmall
+                if (active) {
+                    if (speaking) {
+                        "BQ Sqwad AI is responding. When it finishes, you can continue speaking naturally."
+                    } else {
+                        "Speak naturally. BQ Sqwad AI will respond with its voice and continue the conversation."
+                    }
+                } else {
+                    "Have a natural voice conversation with BQ Sqwad AI."
+                },
+            style =
+                MaterialTheme.typography.bodySmall
         )
     }
 }
