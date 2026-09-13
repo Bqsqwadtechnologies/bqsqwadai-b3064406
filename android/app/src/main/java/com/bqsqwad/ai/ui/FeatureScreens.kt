@@ -1,6 +1,5 @@
 package com.bqsqwad.ai.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,18 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
@@ -35,12 +35,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,7 +60,7 @@ private fun FeatureScreenShell(
     subtitle: String,
     icon: ImageVector,
     onBack: () -> Unit,
-    content: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -83,13 +88,13 @@ private fun FeatureScreenShell(
 
                         Column {
                             Text(
-                                text = title,
+                                title,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
                             )
 
                             Text(
-                                text = subtitle,
+                                subtitle,
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -110,21 +115,7 @@ private fun FeatureScreenShell(
             )
         },
     ) { padding ->
-        contentWithPadding(content, padding)
-    }
-}
-
-@Composable
-private fun contentWithPadding(
-    content: @Composable () -> Unit,
-    padding: PaddingValues,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding),
-    ) {
-        content()
+        content(padding)
     }
 }
 
@@ -132,57 +123,64 @@ private fun contentWithPadding(
 fun BusinessScreen(
     onBack: () -> Unit,
 ) {
+    var prompt by remember { mutableStateOf("") }
+
     FeatureScreenShell(
         title = "AI Business",
         subtitle = "Your intelligent business workspace",
         icon = Icons.Filled.BusinessCenter,
         onBack = onBack,
-    ) {
+    ) { padding ->
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                FeatureHero(
-                    title = "Build your AI business assistant",
-                    description = "Configure how BQ Sqwad AI understands your business and helps you handle customer communication.",
+                WorkspaceHero(
+                    title = "Build with AI",
+                    description = "Plan your business, create customer responses, write marketing content and solve business problems with BQ Sqwad AI.",
                     icon = Icons.Filled.BusinessCenter,
                 )
             }
 
             item {
-                BusinessActionCard(
-                    title = "Business profile",
-                    description = "Set your business name, description, industry and operating information.",
+                WorkspaceInput(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    placeholder = "What do you need help with?",
+                    buttonText = "Ask Business AI",
+                    icon = Icons.Filled.Send,
+                    onClick = {
+                        // Connected to the real Business backend in the next integration pass.
+                    },
                 )
             }
 
             item {
-                BusinessActionCard(
-                    title = "AI instructions",
-                    description = "Define how your business assistant should communicate with customers.",
+                Text(
+                    "Business tools",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
                 )
             }
 
-            item {
-                BusinessActionCard(
-                    title = "Customer support",
-                    description = "Prepare the AI to answer common customer questions and support requests.",
+            items(
+                listOf(
+                    "Business strategy" to "Develop plans, ideas and growth strategies.",
+                    "Customer support" to "Create professional customer replies and support workflows.",
+                    "Marketing" to "Create campaigns, product descriptions and promotional content.",
+                    "Business knowledge" to "Organize information your AI business assistant can use.",
+                    "Communication" to "Prepare professional emails, messages and announcements.",
                 )
-            }
-
-            item {
-                BusinessActionCard(
-                    title = "Connected channels",
-                    description = "Manage supported communication channels and integrations.",
-                )
-            }
-
-            item {
-                BusinessActionCard(
-                    title = "Knowledge",
-                    description = "Add business information the AI can use when responding to customers.",
+            ) { (title, description) ->
+                ActionCard(
+                    title = title,
+                    description = description,
+                    icon = Icons.Filled.AutoAwesome,
                 )
             }
         }
@@ -193,50 +191,64 @@ fun BusinessScreen(
 fun LearningScreen(
     onBack: () -> Unit,
 ) {
+    var prompt by remember { mutableStateOf("") }
+
     FeatureScreenShell(
         title = "AI Learning",
-        subtitle = "Learn with your personal AI tutor",
+        subtitle = "Your personal AI tutor",
         icon = Icons.Filled.School,
         onBack = onBack,
-    ) {
+    ) { padding ->
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                FeatureHero(
-                    title = "Your learning workspace",
-                    description = "Choose subjects, study topics and build a learning experience around your goals.",
+                WorkspaceHero(
+                    title = "Learn anything",
+                    description = "Understand difficult topics, study lessons, practice questions and build your knowledge step by step.",
                     icon = Icons.Filled.School,
                 )
             }
 
             item {
-                BusinessActionCard(
-                    title = "Choose a subject",
-                    description = "Organize your learning by subject and topic.",
+                WorkspaceInput(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    placeholder = "What do you want to learn?",
+                    buttonText = "Start Learning",
+                    icon = Icons.Filled.School,
+                    onClick = {
+                        // Connected to the real Learning backend in the next integration pass.
+                    },
                 )
             }
 
             item {
-                BusinessActionCard(
-                    title = "Learning materials",
-                    description = "Work with notes, documents and other study materials.",
+                Text(
+                    "Learning tools",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
                 )
             }
 
-            item {
-                BusinessActionCard(
-                    title = "Practice",
-                    description = "Use AI-generated explanations, questions and practice sessions.",
+            items(
+                listOf(
+                    "Explain a topic" to "Get clear explanations at the level you need.",
+                    "Practice questions" to "Test your understanding with generated practice.",
+                    "Study materials" to "Work with your notes and learning materials.",
+                    "Study plan" to "Create a structured plan around your learning goals.",
+                    "Progress" to "Keep track of your learning journey.",
                 )
-            }
-
-            item {
-                BusinessActionCard(
-                    title = "Progress",
-                    description = "Keep track of what you have learned and what needs more practice.",
+            ) { (title, description) ->
+                ActionCard(
+                    title = title,
+                    description = description,
+                    icon = Icons.Filled.CheckCircle,
                 )
             }
         }
@@ -252,31 +264,35 @@ fun CompanionScreen(
         subtitle = "Personal AI experiences",
         icon = Icons.Filled.Favorite,
         onBack = onBack,
-    ) {
+    ) { padding ->
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                FeatureHero(
-                    title = "Choose your AI companion",
-                    description = "Explore dedicated AI personalities and experiences.",
+                WorkspaceHero(
+                    title = "Your AI companion",
+                    description = "Choose and personalize an AI experience designed around the way you want to interact.",
                     icon = Icons.Filled.Favorite,
                 )
             }
 
-            item {
-                BusinessActionCard(
-                    title = "Companion settings",
-                    description = "Configure your preferred companion experience.",
+            items(
+                listOf(
+                    "Companion personality" to "Customize the personality and communication style.",
+                    "Conversation preferences" to "Choose how your companion communicates with you.",
+                    "Memory" to "Manage information your companion is allowed to remember.",
+                    "Companion settings" to "Manage your personal AI experience.",
                 )
-            }
-
-            item {
-                BusinessActionCard(
-                    title = "Conversation preferences",
-                    description = "Control how your companion interacts with you.",
+            ) { (title, description) ->
+                ActionCard(
+                    title = title,
+                    description = description,
+                    icon = Icons.Filled.Favorite,
                 )
             }
         }
@@ -287,36 +303,55 @@ fun CompanionScreen(
 fun LifeMattersScreen(
     onBack: () -> Unit,
 ) {
+    var prompt by remember { mutableStateOf("") }
+
     FeatureScreenShell(
         title = "AI Life Mathis",
         subtitle = "Strategic life intelligence",
         icon = Icons.Filled.Explore,
         onBack = onBack,
-    ) {
+    ) { padding ->
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                FeatureHero(
-                    title = "Think through important decisions",
-                    description = "A dedicated space for planning, reasoning and personal decision support.",
+                WorkspaceHero(
+                    title = "Think. Plan. Decide.",
+                    description = "Use AI to organize goals, compare options and think through important decisions.",
                     icon = Icons.Filled.Explore,
                 )
             }
 
             item {
-                BusinessActionCard(
-                    title = "Start a life plan",
-                    description = "Break a goal into practical steps and decisions.",
+                WorkspaceInput(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    placeholder = "What are you thinking about?",
+                    buttonText = "Think With AI",
+                    icon = Icons.Filled.Explore,
+                    onClick = {
+                        // Connected to Life Mathis backend in the integration pass.
+                    },
                 )
             }
 
-            item {
-                BusinessActionCard(
-                    title = "Decision workspace",
-                    description = "Compare options and reason through difficult choices.",
+            items(
+                listOf(
+                    "Goal planning" to "Turn an important goal into practical steps.",
+                    "Decision workspace" to "Compare choices and organize your thinking.",
+                    "Life planning" to "Build structured plans for major goals.",
+                    "Reflection" to "Organize thoughts and identify useful next steps.",
+                )
+            ) { (title, description) ->
+                ActionCard(
+                    title = title,
+                    description = description,
+                    icon = Icons.Filled.Explore,
                 )
             }
         }
@@ -327,36 +362,54 @@ fun LifeMattersScreen(
 fun TruthGuardScreen(
     onBack: () -> Unit,
 ) {
+    var claim by remember { mutableStateOf("") }
+
     FeatureScreenShell(
         title = "TruthGuard AI",
         subtitle = "Verify information",
         icon = Icons.Filled.VerifiedUser,
         onBack = onBack,
-    ) {
+    ) { padding ->
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                FeatureHero(
-                    title = "Check a claim",
-                    description = "Analyze information and identify claims that need verification.",
+                WorkspaceHero(
+                    title = "Check information",
+                    description = "Examine claims, identify information that needs verification and organize evidence.",
                     icon = Icons.Filled.VerifiedUser,
                 )
             }
 
             item {
-                BusinessActionCard(
-                    title = "Claim verification",
-                    description = "Enter information you want the system to examine.",
+                WorkspaceInput(
+                    value = claim,
+                    onValueChange = { claim = it },
+                    placeholder = "Enter a claim to examine",
+                    buttonText = "Check Claim",
+                    icon = Icons.Filled.VerifiedUser,
+                    onClick = {
+                        // Connected to TruthGuard backend in the integration pass.
+                    },
                 )
             }
 
-            item {
-                BusinessActionCard(
-                    title = "Verification history",
-                    description = "Review previous verification sessions.",
+            items(
+                listOf(
+                    "Claim verification" to "Analyze a statement that you want to investigate.",
+                    "Source checking" to "Review information and supporting sources.",
+                    "Verification history" to "Review previous verification sessions.",
+                )
+            ) { (title, description) ->
+                ActionCard(
+                    title = title,
+                    description = description,
+                    icon = Icons.Filled.VerifiedUser,
                 )
             }
         }
@@ -367,36 +420,54 @@ fun TruthGuardScreen(
 fun FrontierScreen(
     onBack: () -> Unit,
 ) {
+    var prompt by remember { mutableStateOf("") }
+
     FeatureScreenShell(
         title = "Frontier Lab",
-        subtitle = "Advanced reasoning workspace",
+        subtitle = "Advanced AI workspace",
         icon = Icons.Filled.Science,
         onBack = onBack,
-    ) {
+    ) { padding ->
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                FeatureHero(
+                WorkspaceHero(
                     title = "Explore harder problems",
-                    description = "A dedicated workspace for deeper reasoning and advanced tasks.",
+                    description = "A dedicated workspace for advanced reasoning, research and experimental AI tasks.",
                     icon = Icons.Filled.Science,
                 )
             }
 
             item {
-                BusinessActionCard(
-                    title = "New research task",
-                    description = "Start a structured advanced reasoning session.",
+                WorkspaceInput(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    placeholder = "Describe the problem",
+                    buttonText = "Start Research",
+                    icon = Icons.Filled.Science,
+                    onClick = {
+                        // Connected to Frontier backend in the integration pass.
+                    },
                 )
             }
 
-            item {
-                BusinessActionCard(
-                    title = "Saved work",
-                    description = "Return to previous Frontier Lab sessions.",
+            items(
+                listOf(
+                    "Advanced reasoning" to "Work through complex problems step by step.",
+                    "Research task" to "Create a structured research workspace.",
+                    "Saved work" to "Return to previous Frontier sessions.",
+                )
+            ) { (title, description) ->
+                ActionCard(
+                    title = title,
+                    description = description,
+                    icon = Icons.Filled.Science,
                 )
             }
         }
@@ -412,45 +483,52 @@ fun StudioScreen(
         subtitle = "Create images, videos and visual content",
         icon = Icons.Filled.VideoLibrary,
         onBack = onBack,
-    ) {
+    ) { padding ->
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                FeatureHero(
+                WorkspaceHero(
                     title = "BQ Sqwad Studio",
-                    description = "Your dedicated creative workspace for AI-generated visual content.",
+                    description = "Create and manage AI-generated visual content from one professional creative workspace.",
                     icon = Icons.Filled.VideoLibrary,
                 )
             }
 
             item {
-                StudioActionCard(
+                ActionCard(
                     title = "Create video",
-                    description = "Start a new AI video creation project.",
+                    description = "Generate a new AI video project.",
+                    icon = Icons.Filled.VideoLibrary,
                 )
             }
 
             item {
-                StudioActionCard(
+                ActionCard(
                     title = "Create image",
                     description = "Create AI-generated visual content.",
+                    icon = Icons.Filled.Image,
                 )
             }
 
             item {
-                StudioActionCard(
+                ActionCard(
                     title = "My creations",
                     description = "View your generated images and videos.",
+                    icon = Icons.Filled.VideoLibrary,
                 )
             }
 
             item {
-                StudioActionCard(
+                ActionCard(
                     title = "Projects",
                     description = "Continue working on saved creative projects.",
+                    icon = Icons.Filled.Science,
                 )
             }
         }
@@ -458,7 +536,7 @@ fun StudioScreen(
 }
 
 @Composable
-private fun FeatureHero(
+private fun WorkspaceHero(
     title: String,
     description: String,
     icon: ImageVector,
@@ -470,11 +548,9 @@ private fun FeatureHero(
             containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
         ),
     ) {
-        Column(
-            modifier = Modifier.padding(22.dp),
-        ) {
+        Column(Modifier.padding(22.dp)) {
             Surface(
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(50.dp),
                 shape = RoundedCornerShape(15.dp),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
             ) {
@@ -507,15 +583,59 @@ private fun FeatureHero(
 }
 
 @Composable
-private fun BusinessActionCard(
-    title: String,
-    description: String,
+private fun WorkspaceInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    buttonText: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(placeholder) },
+                minLines = 3,
+                maxLines = 6,
+                shape = RoundedCornerShape(16.dp),
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Button(
+                onClick = onClick,
+                enabled = value.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Icon(icon, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(buttonText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
         ),
     ) {
         Row(
@@ -525,13 +645,13 @@ private fun BusinessActionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(44.dp),
                 shape = RoundedCornerShape(13.dp),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Filled.CheckCircle,
+                        icon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -541,71 +661,18 @@ private fun BusinessActionCard(
             Spacer(Modifier.width(14.dp))
 
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold)
+                Text(
+                    title,
+                    fontWeight = FontWeight.Bold,
+                )
+
                 Spacer(Modifier.height(4.dp))
+
                 Text(
                     description,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-
-            Icon(
-                Icons.Filled.Add,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StudioActionCard(
-    title: String,
-    description: String,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.VideoLibrary,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-
-                Spacer(Modifier.width(12.dp))
-
-                Text(
-                    title,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(14.dp))
-
-            Button(
-                onClick = { },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Text("Open")
             }
         }
     }
