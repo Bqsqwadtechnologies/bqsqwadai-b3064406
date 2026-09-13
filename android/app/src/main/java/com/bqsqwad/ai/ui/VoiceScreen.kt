@@ -1,18 +1,13 @@
 package com.bqsqwad.ai.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -29,315 +24,524 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.bqsqwad.ai.VoiceService
+import kotlinx.coroutines.delay
+import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun VoiceScreen(
-    onBack: () -> Unit
+    onClose: () -> Unit
 ) {
-    val context = LocalContext.current
 
-    var microphoneGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-        )
+    val context =
+        androidx.compose.ui.platform.LocalContext.current
+
+    val active by VoiceService.active.collectAsState()
+    val listening by VoiceService.listening.collectAsState()
+    val speaking by VoiceService.speaking.collectAsState()
+    val rms by VoiceService.rms.collectAsState()
+    val error by VoiceService.error.collectAsState()
+
+    var permissionDenied by remember {
+        mutableStateOf(false)
     }
 
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { granted ->
-            microphoneGranted = granted
 
             if (granted) {
-                startVoiceService(context)
+                permissionDenied = false
+                VoiceService.start(context)
+            } else {
+                permissionDenied = true
             }
         }
 
-    DisposableEffect(Unit) {
-        VoiceService.uiVisible = true
+    /*
+     * Automatically start Live Voice once the screen is opened
+     * and microphone permission has already been granted.
+     */
+    LaunchedEffect(Unit) {
 
-        if (microphoneGranted) {
-            startVoiceService(context)
-        }
+        val granted =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
 
-        onDispose {
-            VoiceService.uiVisible = false
+        if (granted) {
+            VoiceService.start(context)
+        } else {
+            permissionLauncher.launch(
+                Manifest.permission.RECORD_AUDIO
+            )
         }
     }
 
-    val rms by VoiceService.rms.collectAsState()
-    val active by VoiceService.active.collectAsState()
+    DisposableEffect(Unit) {
+
+        onDispose {
+            /*
+             * IMPORTANT:
+             * We intentionally do NOT stop the service here.
+             *
+             * This means leaving this screen does not automatically
+             * kill Live Voice.
+             */
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF071A38),
-                        Color(0xFF020713),
-                        Color.Black
-                    ),
-                    radius = 1200f
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF02040A),
+                        Color(0xFF071126),
+                        Color(0xFF02040A)
+                    )
                 )
             )
     ) {
 
-        // Extremely minimal top controls.
-        IconButton(
-            onClick = onBack,
+        /*
+         * Top controls
+         */
+        Row(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(12.dp)
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 20.dp,
+                    vertical = 18.dp
+                ),
+            horizontalArrangement =
+                Arrangement.SpaceBetween,
+            verticalAlignment =
+                Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close",
-                tint = Color.White.copy(alpha = 0.82f)
-            )
+
+            Column {
+
+                Text(
+                    text = "BQ Sqwad AI",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White
+                )
+
+                Text(
+                    text = "LIVE VOICE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF7FA8FF)
+                )
+            }
+
+            IconButton(
+                onClick = onClose
+            ) {
+
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close",
+                    tint = Color.White
+                )
+            }
         }
 
+        /*
+         * Living AI visual
+         */
         LivingVoiceVisual(
             rms = rms,
-            active = active,
-            modifier = Modifier.align(Alignment.Center)
+            listening = listening,
+            speaking = speaking,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(430.dp)
         )
 
         /*
-         * This is deliberately NOT a status label.
-         *
-         * Before activation it is simply an unobtrusive microphone control.
-         * Once active, the visual becomes the interface.
+         * Bottom controls
          */
-        if (!active) {
-            Surface(
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 24.dp,
+                    vertical = 30.dp
+                ),
+            horizontalAlignment =
+                Alignment.CenterHorizontally
+        ) {
+
+            when {
+
+                error != null -> {
+
+                    Text(
+                        text = error ?: "",
+                        color = Color(0xFFFF8A8A),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    Spacer(
+                        Modifier.height(16.dp)
+                    )
+                }
+            }
+
+            /*
+             * Main microphone control.
+             */
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 48.dp)
-                    .size(68.dp),
-                shape = CircleShape,
-                color = Color(0xFF0B6CFF).copy(alpha = 0.92f)
-            ) {
-                IconButton(
-                    onClick = {
-                        if (microphoneGranted) {
-                            startVoiceService(context)
+                    .size(82.dp)
+                    .background(
+                        if (active)
+                            Color(0xFF153B82)
+                        else
+                            Color(0xFF10213D),
+                        CircleShape
+                    )
+                    .clickable {
+
+                        if (active) {
+                            VoiceService.stop(context)
                         } else {
+
+                            val granted =
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) ==
+                                    PackageManager.PERMISSION_GRANTED
+
+                            if (granted) {
+                                VoiceService.start(context)
+                            } else {
+                                permissionLauncher.launch(
+                                    Manifest.permission.RECORD_AUDIO
+                                )
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+
+                Icon(
+                    imageVector =
+                        if (active)
+                            Icons.Default.Stop
+                        else
+                            Icons.Default.Mic,
+                    contentDescription =
+                        if (active)
+                            "Stop Live Voice"
+                        else
+                            "Start Live Voice",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            Spacer(
+                Modifier.height(14.dp)
+            )
+
+            Text(
+                text =
+                    when {
+                        !active -> "Start Live Voice"
+                        speaking -> "BQ Sqwad AI is speaking"
+                        listening -> "Listening"
+                        else -> "Live"
+                    },
+                color = Color.White.copy(alpha = 0.75f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Spacer(
+                Modifier.height(8.dp)
+            )
+
+            Text(
+                text = "You can leave this screen while Live Voice stays active.",
+                color = Color.White.copy(alpha = 0.38f),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        if (permissionDenied) {
+
+            AlertDialog(
+                onDismissRequest = {
+                    permissionDenied = false
+                },
+                title = {
+                    Text("Microphone permission")
+                },
+                text = {
+                    Text(
+                        "BQ Sqwad AI needs microphone access for Live Voice."
+                    )
+                },
+                confirmButton = {
+
+                    TextButton(
+                        onClick = {
+
+                            permissionDenied = false
+
                             permissionLauncher.launch(
                                 Manifest.permission.RECORD_AUDIO
                             )
                         }
+                    ) {
+                        Text("Allow")
                     }
-                ) {
-                    Icon(
-                        Icons.Default.Mic,
-                        contentDescription = "Start",
-                        tint = Color.White
-                    )
-                }
-            }
-        } else {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 48.dp)
-                    .size(58.dp),
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.42f)
-            ) {
-                IconButton(
-                    onClick = {
-                        VoiceService.stop(context)
+                },
+                dismissButton = {
+
+                    TextButton(
+                        onClick = {
+                            permissionDenied = false
+                        }
+                    ) {
+                        Text("Cancel")
                     }
-                ) {
-                    Icon(
-                        Icons.Default.Stop,
-                        contentDescription = "Stop",
-                        tint = Color.White.copy(alpha = 0.82f)
-                    )
                 }
-            }
+            )
         }
     }
-}
-
-private fun startVoiceService(context: android.content.Context) {
-    val intent = Intent(context, VoiceService::class.java)
-
-    ContextCompat.startForegroundService(
-        context,
-        intent
-    )
 }
 
 @Composable
 private fun LivingVoiceVisual(
     rms: Float,
-    active: Boolean,
+    listening: Boolean,
+    speaking: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "voice")
 
-    val breathing by infinite.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 2400,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathing"
-    )
+    val infinite =
+        rememberInfiniteTransition(
+            label = "voice_visual"
+        )
 
-    val normalized = rms.coerceIn(0f, 1f)
+    val rotation by
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation =
+                        tween(
+                            durationMillis = 14000,
+                            easing = LinearEasing
+                        ),
+                    repeatMode =
+                        RepeatMode.Restart
+                ),
+            label = "rotation"
+        )
 
-    val scale =
-        breathing +
-            normalized * 0.42f
+    val pulse by
+        infinite.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.08f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation =
+                        tween(
+                            durationMillis =
+                                if (speaking) 850 else 1600,
+                            easing =
+                                FastOutSlowInEasing
+                        ),
+                    repeatMode =
+                        RepeatMode.Reverse
+                ),
+            label = "pulse"
+        )
 
-    Box(
+    val energy =
+        (0.75f + rms * 0.8f)
+            .coerceIn(0.75f, 1.55f)
+
+    Canvas(
         modifier = modifier
-            .size(340.dp)
-            .scale(scale),
-        contentAlignment = Alignment.Center
     ) {
 
-        Canvas(
-            modifier = Modifier.fillMaxSize()
-        ) {
-
-            val center = Offset(
+        val center =
+            Offset(
                 size.width / 2f,
                 size.height / 2f
             )
 
-            val base = size.minDimension * 0.21f
+        val baseRadius =
+            size.minDimension * 0.20f
 
-            // Large soft outer energy field.
-            for (i in 5 downTo 1) {
-                val radius =
-                    base +
-                        i * 32f +
-                        normalized * (i * 18f)
+        /*
+         * Outer atmospheric glow rings.
+         */
+        for (i in 5 downTo 1) {
 
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF1587FF).copy(
-                                alpha = 0.055f + normalized * 0.035f
-                            ),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius
-                    ),
-                    radius = radius,
-                    center = center
-                )
-            }
+            val radius =
+                baseRadius *
+                    (1f + i * 0.17f) *
+                    energy
 
-            // Voice-reactive rings.
-            for (i in 0 until 4) {
-                val radius =
-                    base +
-                        i * 28f +
-                        normalized * (25f + i * 8f)
-
-                drawCircle(
-                    color = Color(
-                        0xFF3BA5FF
-                    ).copy(
-                        alpha =
-                            if (active)
-                                0.10f - i * 0.018f
-                            else
-                                0.055f - i * 0.008f
-                    ),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(
-                        width = 2.2f
-                    )
-                )
-            }
-
-            // Organic moving particles.
-            val time = System.currentTimeMillis() / 900.0
-
-            for (i in 0 until 32) {
-                val angle =
-                    time * (0.18 + i * 0.003) +
-                        i * 0.82
-
-                val distance =
-                    base +
-                        48f +
-                        (i % 6) * 15f +
-                        normalized * 45f
-
-                val wobble =
-                    sin(time * 1.7 + i) * 8f
-
-                val x =
-                    center.x +
-                        kotlin.math.cos(angle) *
-                        (distance + wobble)
-
-                val y =
-                    center.y +
-                        kotlin.math.sin(angle) *
-                        (distance + wobble)
-
-                val radius =
-                    1.5f +
-                        normalized * 2.8f +
-                        (i % 3)
-
-                drawCircle(
-                    color = Color.White.copy(
-                        alpha =
-                            0.22f +
-                                normalized * 0.45f
-                    ),
-                    radius = radius,
-                    center = Offset(x, y)
-                )
-            }
-
-            // Core.
             drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        Color(0xFF8ED4FF).copy(alpha = 0.95f),
-                        Color(0xFF147BFF).copy(alpha = 0.90f),
-                        Color(0xFF063B9A).copy(alpha = 0.75f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = base * 1.8f
+                color = Color(
+                    0.15f,
+                    0.40f,
+                    1f,
+                    0.035f * (6 - i)
                 ),
-                radius = base * 1.8f,
-                center = center
+                radius = radius,
+                center = center,
+                style = Stroke(
+                    width = 2f + i
+                )
             )
+        }
+
+        /*
+         * Rotating particles.
+         */
+        val particleCount = 34
+
+        for (i in 0 until particleCount) {
+
+            val angle =
+                Math.toRadians(
+                    (
+                        rotation +
+                            i *
+                            (360f / particleCount)
+                        ).toDouble()
+                )
+
+            val distance =
+                baseRadius *
+                    (
+                        1.45f +
+                            ((i * 17) % 11) / 10f
+                    ) *
+                    energy
+
+            val x =
+                center.x +
+                    cos(angle).toFloat() *
+                    distance
+
+            val y =
+                center.y +
+                    sin(angle).toFloat() *
+                    distance
+
+            val particleSize =
+                (
+                    2f +
+                        ((i % 4) * 1.4f)
+                ) *
+                    (0.7f + rms)
 
             drawCircle(
-                color = Color.White.copy(
-                    alpha = 0.65f + normalized * 0.30f
+                color = Color(
+                    0.32f,
+                    0.62f,
+                    1f,
+                    0.35f
                 ),
-                radius = base * 0.48f +
-                    normalized * 18f,
-                center = center
+                radius = particleSize,
+                center = Offset(x, y)
+            )
+        }
+
+        /*
+         * Main living orb.
+         */
+        val orbRadius =
+            baseRadius *
+                pulse *
+                energy
+
+        drawCircle(
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFB8D9FF),
+                        Color(0xFF3C8DFF),
+                        Color(0xFF1746A2),
+                        Color(0xFF071126)
+                    ),
+                    center = center,
+                    radius = orbRadius * 1.7f
+                ),
+            radius = orbRadius,
+            center = center
+        )
+
+        /*
+         * Inner core.
+         */
+        drawCircle(
+            color =
+                Color.White.copy(
+                    alpha =
+                        0.15f +
+                            rms * 0.35f
+                ),
+            radius =
+                orbRadius * 0.45f,
+            center = center
+        )
+
+        /*
+         * Active listening ring.
+         */
+        if (listening) {
+
+            drawCircle(
+                color =
+                    Color(0xFF72B5FF).copy(
+                        alpha = 0.8f
+                    ),
+                radius =
+                    orbRadius * 1.22f,
+                center = center,
+                style =
+                    Stroke(
+                        width = 4f
+                    )
+            )
+        }
+
+        /*
+         * Speaking ring.
+         */
+        if (speaking) {
+
+            drawCircle(
+                color =
+                    Color.White.copy(
+                        alpha = 0.7f
+                    ),
+                radius =
+                    orbRadius * 1.35f,
+                center = center,
+                style =
+                    Stroke(
+                        width = 3f
+                    )
             )
         }
     }
