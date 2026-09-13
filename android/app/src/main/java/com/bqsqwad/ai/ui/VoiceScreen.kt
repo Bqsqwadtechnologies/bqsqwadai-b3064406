@@ -1,219 +1,191 @@
 package com.bqsqwad.ai.ui
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.compose.ui.platform.LocalContext
 import com.bqsqwad.ai.VoiceService
+import kotlin.math.max
 
 @Composable
 fun VoiceScreen(
     onBack: () -> Unit
 ) {
-    val context =
-        LocalContext.current
+    val context = LocalContext.current
 
-    var hasMicPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-        )
-    }
+    val active by VoiceService.active.collectAsState()
+    val listening by VoiceService.listening.collectAsState()
+    val speaking by VoiceService.speaking.collectAsState()
+    val rms by VoiceService.rms.collectAsState()
+    val error by VoiceService.error.collectAsState()
 
-    var active by remember {
-        mutableStateOf(false)
-    }
-
-    val permissionLauncher =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) {
-            hasMicPermission = it
-
-            if (it) {
-                VoiceService.start(context)
-                active = true
-            }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            VoiceService.start(context)
         }
+    }
 
     LaunchedEffect(Unit) {
-        if (!hasMicPermission) {
-            permissionLauncher.launch(
-                Manifest.permission.RECORD_AUDIO
-            )
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (granted) {
+            VoiceService.start(context)
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            if (!active) return@onDispose
-        }
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxSize()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(18.dp)
     ) {
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Color(0xFF05070B)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Back"
                 )
-                .padding(20.dp),
-            horizontalAlignment =
-                Alignment.CenterHorizontally,
-            verticalArrangement =
-                Arrangement.SpaceBetween
+            }
+
+            Column {
+                Text(
+                    text = "AI Live Voice",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+
+                Text(
+                    text = when {
+                        speaking -> "Speaking…"
+                        listening -> "Listening…"
+                        active -> "Ready"
+                        else -> "Inactive"
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(40.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center
         ) {
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment =
-                    Alignment.CenterVertically
-            ) {
+            val level = max(0f, rms / 10f)
 
-                IconButton(
-                    onClick = {
-                        VoiceService.stop(context)
-                        active = false
-                        onBack()
+            Box(
+                modifier = Modifier
+                    .size(190.dp)
+                    .scale(1f + level.coerceAtMost(0.35f))
+                    .graphicsLayer {
+                        alpha = if (active) 1f else 0.55f
                     }
-                ) {
-                    Icon(
-                        Icons.Default.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-
-                Text(
-                    "AI Live Voice",
-                    color = Color.White,
-                    style =
-                        MaterialTheme.typography
-                            .headlineSmall
-                )
-            }
-
-            Column(
-                horizontalAlignment =
-                    Alignment.CenterHorizontally
+                    .background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-
                 Icon(
-                    if (active)
+                    imageVector = if (active) {
                         Icons.Default.Mic
-                    else
-                        Icons.Default.MicOff,
+                    } else {
+                        Icons.Default.Stop
+                    },
                     contentDescription = null,
-                    modifier = Modifier.size(110.dp),
-                    tint =
-                        if (active)
-                            Color.White
-                        else
-                            Color.Gray
-                )
-
-                Spacer(
-                    modifier = Modifier.size(24.dp)
-                )
-
-                Text(
-                    if (active)
-                        "BQ Sqwad AI is listening"
-                    else
-                        "Live Voice is off",
-                    color = Color.White,
-                    style =
-                        MaterialTheme.typography
-                            .titleLarge
-                )
-
-                Spacer(
-                    modifier = Modifier.size(8.dp)
-                )
-
-                Text(
-                    if (active)
-                        "Speak naturally. BQ Sqwad AI will respond."
-                    else
-                        "Turn on the microphone to begin.",
-                    color = Color.Gray
+                    modifier = Modifier.size(72.dp)
                 )
             }
+        }
 
-            IconButton(
-                onClick = {
+        if (!error.isNullOrBlank()) {
+            Text(
+                text = error ?: "",
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
 
-                    if (!hasMicPermission) {
+        Button(
+            onClick = {
+                if (active) {
+                    VoiceService.stop(context)
+                } else {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+
+                    if (granted) {
+                        VoiceService.start(context)
+                    } else {
                         permissionLauncher.launch(
                             Manifest.permission.RECORD_AUDIO
                         )
-                        return@IconButton
                     }
-
-                    active = !active
-
-                    if (active) {
-                        VoiceService.start(context)
-                    } else {
-                        VoiceService.stop(context)
-                    }
-                },
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Color(0xFF173A63)
-                    )
-            ) {
-                Icon(
-                    if (active)
-                        Icons.Default.Mic
-                    else
-                        Icons.Default.MicOff,
-                    contentDescription =
-                        "Toggle voice",
-                    tint = Color.White,
-                    modifier = Modifier.size(38.dp)
-                )
-            }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (active) {
+                    "Stop Live Voice"
+                } else {
+                    "Start Live Voice"
+                }
+            )
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Talk naturally with BQ Sqwad AI. The microphone stays active while Live Voice is running.",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
