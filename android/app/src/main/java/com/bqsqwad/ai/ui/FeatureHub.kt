@@ -1,150 +1,219 @@
 package com.bqsqwad.ai.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.bqsqwad.ai.AiFeature
 import com.bqsqwad.ai.AiMode
-import com.bqsqwad.ai.AI_FEATURES
+import com.bqsqwad.ai.Features
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeatureHub(
+fun FeatureHubSheet(
     activeMode: AiMode,
-    onFeatureSelected: (AiFeature) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSelectFeature: (AiFeature) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = 20.dp,
-                end = 20.dp,
-                bottom = 28.dp
-            )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.navigationBarsPadding()
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 20.dp)
+        ) {
 
-        Text(
-            "BQ Sqwad AI Features",
-            modifier = Modifier.padding(
-                top = 8.dp,
-                bottom = 6.dp
-            )
-        )
-
-        Text(
-            "Choose an AI experience"
-        )
-
-        Spacer(
-            modifier = Modifier.size(12.dp)
-        )
-
-        LazyColumn {
-            items(
-                AI_FEATURES,
-                key = { it.id }
-            ) { feature ->
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onFeatureSelected(feature)
-                        }
-                        .padding(vertical = 14.dp),
-                    verticalAlignment =
-                        Alignment.CenterVertically
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f)
                 ) {
-
-                    Icon(
-                        iconFor(feature.mode),
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp)
+                    Text(
+                        text = "BQ Sqwad AI",
+                        style = MaterialTheme.typography.headlineSmall
                     )
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 14.dp)
-                    ) {
+                    Text(
+                        text = "AI Features",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
 
-                        Text(feature.title)
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close"
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp),
+                shape = RoundedCornerShape(18.dp),
+                tonalElevation = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = iconFor(activeMode),
+                        contentDescription = null
+                    )
+
+                    Spacer(modifier = Modifier.padding(6.dp))
+
+                    Column {
+                        Text(
+                            text = "Active",
+                            style = MaterialTheme.typography.labelMedium
+                        )
 
                         Text(
-                            feature.description
+                            text = activeMode.label,
+                            style = MaterialTheme.typography.titleMedium
                         )
                     }
+                }
+            }
 
-                    if (
-                        feature.mode == activeMode
-                    ) {
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription =
-                                "Active"
-                        )
-                    }
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    items = Features.all,
+                    key = { it.id }
+                ) { feature ->
+
+                    FeatureRow(
+                        feature = feature,
+                        selected = feature.mode == activeMode,
+                        onClick = {
+                            onSelectFeature(feature)
+                            onDismiss()
+                        }
+                    )
                 }
             }
         }
     }
 }
 
-private fun iconFor(
-    mode: AiMode
-) =
-    when (mode) {
-        AiMode.LIVE_VOICE ->
-            Icons.Default.Mic
+@Composable
+private fun FeatureRow(
+    feature: AiFeature,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = if (selected) 3.dp else 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
 
-        AiMode.LIVE_CAMERA ->
-            Icons.Default.CameraAlt
+            Box(
+                modifier = Modifier
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(14.dp)
+                    )
+                    .padding(11.dp)
+            ) {
+                Icon(
+                    imageVector = iconFor(feature.mode),
+                    contentDescription = null
+                )
+            }
 
-        AiMode.BUSINESS ->
-            Icons.Default.Business
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 13.dp)
+            ) {
+                Text(
+                    text = feature.name,
+                    style = MaterialTheme.typography.titleMedium
+                )
 
-        AiMode.LEARNING ->
-            Icons.Default.MenuBook
+                Spacer(modifier = Modifier.height(2.dp))
 
-        AiMode.COMPANION ->
-            Icons.Default.Groups
-
-        AiMode.LIFEMATTERS ->
-            Icons.Default.Star
-
-        AiMode.TRUTHGUARD ->
-            Icons.Default.Security
-
-        AiMode.STUDIO ->
-            Icons.Default.Videocam
-
-        AiMode.FRONTIER ->
-            Icons.Default.Settings
-
-        else ->
-            Icons.Default.Chat
+                Text(
+                    text = feature.description,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
+
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 28.dp)
+    )
+}
+
+private fun iconFor(mode: AiMode): ImageVector {
+    return when (mode) {
+        AiMode.LIVE_VOICE -> Icons.Default.Mic
+        AiMode.LIVE_CAMERA -> Icons.Default.CameraAlt
+        AiMode.BUSINESS -> Icons.Default.Storefront
+        AiMode.LEARNING -> Icons.Default.MenuBook
+        AiMode.COMPANION -> Icons.Default.Person
+        AiMode.TRUTHGUARD -> Icons.Default.Security
+        AiMode.STUDIO -> Icons.Default.VideoLibrary
+        AiMode.FRONTIER -> Icons.Default.Psychology
+        AiMode.LIFEMATTERS -> Icons.Default.AutoAwesome
+        AiMode.GENERAL -> Icons.Default.AutoAwesome
+    }
+}
