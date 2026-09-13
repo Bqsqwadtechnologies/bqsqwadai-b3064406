@@ -17,9 +17,11 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.util.UUID
 
@@ -40,34 +42,29 @@ class VoiceService : Service() {
     private var speaking = false
 
     private val _rms =
-        kotlinx.coroutines.flow.MutableStateFlow(0f)
+        MutableStateFlow(0f)
 
-    val rms =
-        _rms
+    val rms = _rms
 
     private val _active =
-        kotlinx.coroutines.flow.MutableStateFlow(false)
+        MutableStateFlow(false)
 
-    val active =
-        _active
+    val active = _active
 
     private val _speaking =
-        kotlinx.coroutines.flow.MutableStateFlow(false)
+        MutableStateFlow(false)
 
-    val speakingState =
-        _speaking
+    val speakingState = _speaking
 
     private val _listening =
-        kotlinx.coroutines.flow.MutableStateFlow(false)
+        MutableStateFlow(false)
 
-    val listeningState =
-        _listening
+    val listeningState = _listening
 
     private val _error =
-        kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        MutableStateFlow<String?>(null)
 
-    val error =
-        _error
+    val error = _error
 
     private val conversation =
         mutableListOf<ChatMessage>()
@@ -108,6 +105,7 @@ class VoiceService : Service() {
     }
 
     private fun createRecognizer() {
+
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             _error.value =
                 "Speech recognition is not available on this device."
@@ -135,10 +133,7 @@ class VoiceService : Service() {
                     rmsdB: Float
                 ) {
                     _rms.value =
-                        rmsdB.coerceIn(
-                            0f,
-                            12f
-                        )
+                        rmsdB.coerceIn(0f, 12f)
                 }
 
                 override fun onEndOfSpeech() {
@@ -149,6 +144,7 @@ class VoiceService : Service() {
                 override fun onResults(
                     results: android.os.Bundle?
                 ) {
+
                     val text =
                         results
                             ?.getStringArrayList(
@@ -167,6 +163,7 @@ class VoiceService : Service() {
                 override fun onError(
                     errorCode: Int
                 ) {
+
                     listening = false
                     _listening.value = false
 
@@ -175,18 +172,10 @@ class VoiceService : Service() {
                     }
                 }
 
-                override fun onBufferReceived(
-                    buffer: ByteArray?
-                ) = Unit
-
-                override fun onEvent(
-                    eventType: Int,
-                    params: android.os.Bundle?
-                ) = Unit
-
                 override fun onPartialResults(
                     partialResults: android.os.Bundle?
                 ) {
+
                     val partial =
                         partialResults
                             ?.getStringArrayList(
@@ -198,11 +187,21 @@ class VoiceService : Service() {
                         stopPlayback()
                     }
                 }
+
+                override fun onBufferReceived(
+                    buffer: ByteArray?
+                ) = Unit
+
+                override fun onEvent(
+                    eventType: Int,
+                    params: android.os.Bundle?
+                ) = Unit
             }
         )
     }
 
     private fun startListening() {
+
         if (running) return
 
         running = true
@@ -210,34 +209,36 @@ class VoiceService : Service() {
         _active.value = true
         _error.value = null
 
-        LiveCameraContext.setCameraActive(
-            LiveCameraContext.cameraActive.value
-        )
-
         requestAudioFocus()
 
         restartListening()
     }
 
     private fun restartListening() {
+
         if (!running) return
 
         scope.launch {
+
             try {
+
                 recognizer?.cancel()
 
                 val intent =
                     Intent(
                         RecognizerIntent.ACTION_RECOGNIZE_SPEECH
                     ).apply {
+
                         putExtra(
                             RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                         )
+
                         putExtra(
                             RecognizerIntent.EXTRA_PARTIAL_RESULTS,
                             true
                         )
+
                         putExtra(
                             RecognizerIntent.EXTRA_MAX_RESULTS,
                             1
@@ -247,6 +248,7 @@ class VoiceService : Service() {
                 recognizer?.startListening(intent)
 
             } catch (e: Exception) {
+
                 _error.value =
                     e.message
                         ?: "Unable to start voice recognition."
@@ -257,6 +259,7 @@ class VoiceService : Service() {
     private fun processSpeech(
         text: String
     ) {
+
         if (!running) return
 
         val userMessage =
@@ -270,7 +273,9 @@ class VoiceService : Service() {
         conversation.add(userMessage)
 
         scope.launch {
+
             try {
+
                 val answer =
                     StringBuilder()
 
@@ -280,6 +285,7 @@ class VoiceService : Service() {
                     deep = false,
                     mode = AiMode.LIVE_VOICE.id
                 ) { delta ->
+
                     answer.append(delta)
                 }
 
@@ -300,9 +306,14 @@ class VoiceService : Service() {
                     )
 
                     speakResponse(response)
+
+                } else {
+
+                    restartListening()
                 }
 
             } catch (e: Exception) {
+
                 _error.value =
                     e.message
                         ?: "Voice request failed."
@@ -315,6 +326,7 @@ class VoiceService : Service() {
     private fun speakResponse(
         text: String
     ) {
+
         if (!running) return
 
         scope.launch(Dispatchers.IO) {
@@ -326,6 +338,7 @@ class VoiceService : Service() {
                 )
 
             try {
+
                 val success =
                     Backend.speak(
                         text,
@@ -333,7 +346,11 @@ class VoiceService : Service() {
                     )
 
                 if (!success || !outputFile.exists()) {
-                    restartListening()
+
+                    launch(Dispatchers.Main) {
+                        restartListening()
+                    }
+
                     return@launch
                 }
 
@@ -342,7 +359,9 @@ class VoiceService : Service() {
                 }
 
             } catch (e: Exception) {
+
                 launch(Dispatchers.Main) {
+
                     _error.value =
                         e.message
                             ?: "Unable to play the AI voice."
@@ -356,6 +375,7 @@ class VoiceService : Service() {
     private fun playFile(
         file: File
     ) {
+
         if (!running || !file.exists()) {
             restartListening()
             return
@@ -364,6 +384,7 @@ class VoiceService : Service() {
         stopPlayback()
 
         try {
+
             val player =
                 MediaPlayer()
 
@@ -383,12 +404,15 @@ class VoiceService : Service() {
             )
 
             player.setOnPreparedListener {
+
                 speaking = true
                 _speaking.value = true
+
                 it.start()
             }
 
             player.setOnCompletionListener {
+
                 speaking = false
                 _speaking.value = false
 
@@ -398,27 +422,37 @@ class VoiceService : Service() {
                 }
 
                 releasePlayer()
+
+                // Immediately return to conversation.
                 restartListening()
             }
 
             player.setOnErrorListener { _, _, _ ->
+
                 speaking = false
                 _speaking.value = false
+
                 releasePlayer()
+
                 restartListening()
+
                 true
             }
 
             mediaPlayer = player
+
             player.prepareAsync()
 
-        } catch (e: Exception) {
+        } catch (_: Exception) {
+
             releasePlayer()
+
             restartListening()
         }
     }
 
     private fun stopPlayback() {
+
         try {
             mediaPlayer?.stop()
         } catch (_: Exception) {
@@ -431,6 +465,7 @@ class VoiceService : Service() {
     }
 
     private fun releasePlayer() {
+
         try {
             mediaPlayer?.reset()
         } catch (_: Exception) {
@@ -445,7 +480,9 @@ class VoiceService : Service() {
     }
 
     private fun requestAudioFocus() {
-        val manager = audioManager ?: return
+
+        val manager =
+            audioManager ?: return
 
         if (Build.VERSION.SDK_INT >= 26) {
 
@@ -470,6 +507,7 @@ class VoiceService : Service() {
             manager.requestAudioFocus(request)
 
         } else {
+
             @Suppress("DEPRECATION")
             manager.requestAudioFocus(
                 null,
@@ -480,19 +518,25 @@ class VoiceService : Service() {
     }
 
     private fun abandonAudioFocus() {
-        val manager = audioManager ?: return
+
+        val manager =
+            audioManager ?: return
 
         if (Build.VERSION.SDK_INT >= 26) {
+
             audioFocusRequest?.let {
                 manager.abandonAudioFocusRequest(it)
             }
+
         } else {
+
             @Suppress("DEPRECATION")
             manager.abandonAudioFocus(null)
         }
     }
 
     private fun stopListening() {
+
         running = false
 
         try {
@@ -501,6 +545,7 @@ class VoiceService : Service() {
         }
 
         stopPlayback()
+
         abandonAudioFocus()
 
         listening = false
@@ -508,12 +553,17 @@ class VoiceService : Service() {
         _active.value = false
         _listening.value = false
         _speaking.value = false
+        _rms.value = 0f
 
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopForeground(
+            STOP_FOREGROUND_REMOVE
+        )
+
         stopSelf()
     }
 
     override fun onDestroy() {
+
         running = false
 
         try {
@@ -524,11 +574,15 @@ class VoiceService : Service() {
         recognizer = null
 
         stopPlayback()
+
         abandonAudioFocus()
 
         _active.value = false
         _listening.value = false
         _speaking.value = false
+        _rms.value = 0f
+
+        scope.coroutineContext.cancel()
 
         super.onDestroy()
     }
@@ -538,6 +592,7 @@ class VoiceService : Service() {
     ): IBinder? = null
 
     private fun createChannel() {
+
         if (Build.VERSION.SDK_INT < 26) return
 
         val manager =
@@ -555,6 +610,7 @@ class VoiceService : Service() {
     }
 
     private fun notification(): Notification {
+
         return NotificationCompat.Builder(
             this,
             CHANNEL_ID
@@ -563,10 +619,10 @@ class VoiceService : Service() {
                 android.R.drawable.ic_btn_speak_now
             )
             .setContentTitle(
-                "BQ Sqwad AI Live Voice"
+                "BQ Sqwad AI"
             )
             .setContentText(
-                "Listening for your voice"
+                "Live conversation is active"
             )
             .setOngoing(true)
             .setCategory(
@@ -592,7 +648,9 @@ class VoiceService : Service() {
         const val ACTION_STOP =
             "com.bqsqwad.ai.action.STOP_LIVE_VOICE"
 
-        fun start(context: Context) {
+        fun start(
+            context: Context
+        ) {
 
             val intent =
                 Intent(
@@ -603,13 +661,20 @@ class VoiceService : Service() {
                 }
 
             if (Build.VERSION.SDK_INT >= 26) {
-                context.startForegroundService(intent)
+
+                context.startForegroundService(
+                    intent
+                )
+
             } else {
+
                 context.startService(intent)
             }
         }
 
-        fun stop(context: Context) {
+        fun stop(
+            context: Context
+        ) {
 
             val intent =
                 Intent(
