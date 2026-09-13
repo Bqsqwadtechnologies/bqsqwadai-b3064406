@@ -15,13 +15,18 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** One turn in a conversation. `imageDataUrl` is set for photos taken in the app. */
+/**
+ * One turn in a conversation. `imageDataUrl` is a photo the user attached or an
+ * image BQ Sqwad AI generated; `videoUrl` is a video it rendered.
+ */
 data class ChatMessage(
     val id: String,
     val role: String,
     val text: String,
     val imageDataUrl: String? = null,
+    val videoUrl: String? = null,
 )
+
 
 /** A saved conversation as listed in history. */
 data class ChatSummary(
@@ -105,6 +110,7 @@ object Backend {
         chatId: String,
         messages: List<ChatMessage>,
         deep: Boolean = false,
+        mode: String = "general",
         onDelta: (String) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val token = idTokenBlocking()
@@ -112,6 +118,8 @@ object Backend {
             .put("messages", messagesJson(messages))
             .put("chatId", chatId)
             .put("deep", deep)
+            .put("mode", mode)
+
             .toString()
             .toRequestBody(json)
 
@@ -289,25 +297,37 @@ object Backend {
             val parts = row.optJSONArray("parts") ?: JSONArray()
             val text = StringBuilder()
             var image: String? = null
+            var video: String? = null
             for (partIndex in 0 until parts.length()) {
                 val part = parts.optJSONObject(partIndex) ?: continue
                 when (part.optString("type")) {
                     "text" -> text.append(part.optString("text"))
                     "file" -> {
                         val url = part.optString("url")
-                        if (url.startsWith("http") && image == null) image = url
+                        val kind = part.optString("mediaType")
+                        val isVideo = kind.startsWith("video") ||
+                            url.substringBefore('?').endsWith(".mp4", ignoreCase = true)
+                        if (url.startsWith("http")) {
+                            if (isVideo) {
+                                if (video == null) video = url
+                            } else if (image == null) {
+                                image = url
+                            }
+                        }
                     }
                 }
             }
-            if (text.isBlank() && image == null) continue
+            if (text.isBlank() && image == null && video == null) continue
             result.add(
                 ChatMessage(
                     id = row.optString("id").ifBlank { "m_$index" },
                     role = role,
                     text = text.toString(),
                     imageDataUrl = image,
+                    videoUrl = video,
                 ),
             )
+
         }
         return result
     }
