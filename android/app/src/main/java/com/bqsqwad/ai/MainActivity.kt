@@ -14,97 +14,153 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.BqTheme
+import com.bqsqwad.ai.ui.BusinessScreen
 import com.bqsqwad.ai.ui.CameraScreen
 import com.bqsqwad.ai.ui.ChatScreen
+import com.bqsqwad.ai.ui.CompanionScreen
+import com.bqsqwad.ai.ui.FeatureHubSheet
+import com.bqsqwad.ai.ui.FrontierScreen
 import com.bqsqwad.ai.ui.HistoryScreen
 import com.bqsqwad.ai.ui.HomeScreen
+import com.bqsqwad.ai.ui.LearningScreen
+import com.bqsqwad.ai.ui.LifeMattersScreen
 import com.bqsqwad.ai.ui.SettingsScreen
+import com.bqsqwad.ai.ui.StudioScreen
+import com.bqsqwad.ai.ui.TruthGuardScreen
 import com.bqsqwad.ai.ui.VoiceScreen
 import com.google.firebase.auth.FirebaseAuth
 
-/**
- * The one and only screen container of the BQ Sqwad AI app.
- *
- * Everything the user sees is drawn natively by this activity with Jetpack
- * Compose: there is no WebView, no Chrome Custom Tab and no browser. Navigation
- * uses the real Android back stack (Navigation Compose), so the hardware Back
- * button walks back through the screens the user actually visited and only
- * leaves the app at the root screen.
- */
 class MainActivity : ComponentActivity() {
 
     private object Routes {
-        const val HOME = "home"
         const val CHAT = "chat"
         const val HISTORY = "history"
         const val VOICE = "voice"
         const val CAMERA = "camera"
         const val SETTINGS = "settings"
+        const val BUSINESS = "business"
+        const val LEARNING = "learning"
+        const val COMPANION = "companion"
+        const val LIFEMATTERS = "lifematters"
+        const val TRUTHGUARD = "truthguard"
+        const val FRONTIER = "frontier"
+        const val STUDIO = "studio"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
             BqTheme {
                 val auth = remember { FirebaseAuth.getInstance() }
-                // The real Firebase session decides what is shown — never a local
-                // flag. Signing out, deleting the account or a token being revoked
-                // takes the user straight back to sign-in.
-                var signedIn by remember { mutableStateOf(auth.currentUser != null) }
-                DisposableEffect(auth) {
-                    val listener = FirebaseAuth.AuthStateListener { signedIn = it.currentUser != null }
-                    auth.addAuthStateListener(listener)
-                    onDispose { auth.removeAuthStateListener(listener) }
+
+                var signedIn by remember {
+                    mutableStateOf(auth.currentUser != null)
                 }
+
+                DisposableEffect(auth) {
+                    val listener = FirebaseAuth.AuthStateListener {
+                        signedIn = it.currentUser != null
+                    }
+
+                    auth.addAuthStateListener(listener)
+
+                    onDispose {
+                        auth.removeAuthStateListener(listener)
+                    }
+                }
+
                 val model: ChatViewModel = viewModel()
 
                 if (!signedIn) {
-                    AuthScreen(onSignedIn = { signedIn = auth.currentUser != null })
+                    AuthScreen(
+                        onSignedIn = {
+                            signedIn = auth.currentUser != null
+                        },
+                    )
                     return@BqTheme
                 }
 
                 val nav = rememberNavController()
-                // Back always means "the screen I came from". popBackStack() returns
-                // false only at the root, where Android's own default (finish the
-                // task) is exactly the wanted behaviour.
-                val back: () -> Unit = { nav.popBackStack() }
 
-                /** Feature hub selection: live features open their own screen. */
-                val selectFeature: (AiFeature) -> Unit = { feature ->
+                val back: () -> Unit = {
+                    nav.popBackStack()
+                }
+
+                val openFeature: (AiFeature) -> Unit = { feature ->
                     when (feature.mode) {
-                        AiMode.LIVE_VOICE -> nav.navigate(Routes.VOICE)
-                        AiMode.LIVE_CAMERA -> nav.navigate(Routes.CAMERA)
-                        else -> {
-                            model.setMode(feature.mode)
+
+                        AiMode.GENERAL -> {
+                            model.setMode(AiMode.GENERAL)
                             nav.navigate(Routes.CHAT)
+                        }
+
+                        AiMode.LIVE_VOICE -> {
+                            nav.navigate(Routes.VOICE)
+                        }
+
+                        AiMode.LIVE_CAMERA -> {
+                            nav.navigate(Routes.CAMERA)
+                        }
+
+                        AiMode.BUSINESS -> {
+                            model.setMode(AiMode.BUSINESS)
+                            nav.navigate(Routes.BUSINESS)
+                        }
+
+                        AiMode.LEARNING -> {
+                            model.setMode(AiMode.LEARNING)
+                            nav.navigate(Routes.LEARNING)
+                        }
+
+                        AiMode.COMPANION -> {
+                            model.setMode(AiMode.COMPANION)
+                            nav.navigate(Routes.COMPANION)
+                        }
+
+                        AiMode.LIFEMATTERS -> {
+                            model.setMode(AiMode.LIFEMATTERS)
+                            nav.navigate(Routes.LIFEMATTERS)
+                        }
+
+                        AiMode.TRUTHGUARD -> {
+                            model.setMode(AiMode.TRUTHGUARD)
+                            nav.navigate(Routes.TRUTHGUARD)
+                        }
+
+                        AiMode.FRONTIER -> {
+                            model.setMode(AiMode.FRONTIER)
+                            nav.navigate(Routes.FRONTIER)
+                        }
+
+                        AiMode.STUDIO -> {
+                            model.setMode(AiMode.STUDIO)
+                            nav.navigate(Routes.STUDIO)
                         }
                     }
                 }
 
-                NavHost(navController = nav, startDestination = Routes.HOME) {
-                    composable(Routes.HOME) {
-                        HomeScreen(
-                            activeMode = model.mode.value,
-                            onOpenChat = { nav.navigate(Routes.CHAT) },
-                            onNewChat = {
-                                model.startNewChat()
-                                nav.navigate(Routes.CHAT)
-                            },
-                            onOpenHistory = { nav.navigate(Routes.HISTORY) },
-                            onOpenVoice = { nav.navigate(Routes.VOICE) },
-                            onOpenCamera = { nav.navigate(Routes.CAMERA) },
-                            onOpenSettings = { nav.navigate(Routes.SETTINGS) },
-                            onSelectFeature = selectFeature,
-                        )
-                    }
+                NavHost(
+                    navController = nav,
+                    startDestination = Routes.CHAT,
+                ) {
 
                     composable(Routes.CHAT) {
                         ChatScreen(
                             model = model,
-                            onOpenHistory = { nav.navigate(Routes.HISTORY) },
-                            onOpenVoice = { nav.navigate(Routes.VOICE) },
-                            onOpenCamera = { nav.navigate(Routes.CAMERA) },
-                            onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                            onOpenHistory = {
+                                nav.navigate(Routes.HISTORY)
+                            },
+                            onOpenVoice = {
+                                nav.navigate(Routes.VOICE)
+                            },
+                            onOpenCamera = {
+                                nav.navigate(Routes.CAMERA)
+                            },
+                            onOpenSettings = {
+                                nav.navigate(Routes.SETTINGS)
+                            },
+                            onSelectFeature = openFeature,
                         )
                     }
 
@@ -123,7 +179,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable(Routes.VOICE) {
-                        VoiceScreen(model = model, onBack = back)
+                        VoiceScreen(
+                            model = model,
+                            onBack = back,
+                        )
                     }
 
                     composable(Routes.CAMERA) {
@@ -131,8 +190,6 @@ class MainActivity : ComponentActivity() {
                             onBack = back,
                             onCaptured = { dataUrl, question ->
                                 model.send(question, dataUrl)
-                                // Replace the camera with the conversation that now
-                                // holds the photo, so Back does not reopen the camera.
                                 nav.popBackStack()
                                 nav.navigate(Routes.CHAT)
                             },
@@ -148,6 +205,34 @@ class MainActivity : ComponentActivity() {
                                 signedIn = false
                             },
                         )
+                    }
+
+                    composable(Routes.BUSINESS) {
+                        BusinessScreen(onBack = back)
+                    }
+
+                    composable(Routes.LEARNING) {
+                        LearningScreen(onBack = back)
+                    }
+
+                    composable(Routes.COMPANION) {
+                        CompanionScreen(onBack = back)
+                    }
+
+                    composable(Routes.LIFEMATTERS) {
+                        LifeMattersScreen(onBack = back)
+                    }
+
+                    composable(Routes.TRUTHGUARD) {
+                        TruthGuardScreen(onBack = back)
+                    }
+
+                    composable(Routes.FRONTIER) {
+                        FrontierScreen(onBack = back)
+                    }
+
+                    composable(Routes.STUDIO) {
+                        StudioScreen(onBack = back)
                     }
                 }
             }
