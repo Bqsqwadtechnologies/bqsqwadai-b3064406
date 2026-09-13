@@ -4,11 +4,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -18,10 +20,8 @@ import com.bqsqwad.ai.ui.BusinessScreen
 import com.bqsqwad.ai.ui.CameraScreen
 import com.bqsqwad.ai.ui.ChatScreen
 import com.bqsqwad.ai.ui.CompanionScreen
-import com.bqsqwad.ai.ui.FeatureHubSheet
 import com.bqsqwad.ai.ui.FrontierScreen
 import com.bqsqwad.ai.ui.HistoryScreen
-import com.bqsqwad.ai.ui.HomeScreen
 import com.bqsqwad.ai.ui.LearningScreen
 import com.bqsqwad.ai.ui.LifeMattersScreen
 import com.bqsqwad.ai.ui.SettingsScreen
@@ -52,15 +52,17 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             BqTheme {
-                val auth = remember { FirebaseAuth.getInstance() }
+                val auth = remember {
+                    FirebaseAuth.getInstance()
+                }
 
                 var signedIn by remember {
                     mutableStateOf(auth.currentUser != null)
                 }
 
                 DisposableEffect(auth) {
-                    val listener = FirebaseAuth.AuthStateListener {
-                        signedIn = it.currentUser != null
+                    val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                        signedIn = firebaseAuth.currentUser != null
                     }
 
                     auth.addAuthStateListener(listener)
@@ -72,170 +74,296 @@ class MainActivity : ComponentActivity() {
 
                 val model: ChatViewModel = viewModel()
 
+                /*
+                 * Signed-out users always see authentication.
+                 *
+                 * The Firebase AuthStateListener remains the source of truth,
+                 * so a session restored by Firebase is handled automatically.
+                 */
                 if (!signedIn) {
                     AuthScreen(
                         onSignedIn = {
                             signedIn = auth.currentUser != null
-                        },
+                        }
                     )
                     return@BqTheme
                 }
 
-                val nav = rememberNavController()
+                val navController = rememberNavController()
 
-                val back: () -> Unit = {
-                    nav.popBackStack()
+                val goToChat: () -> Unit = {
+                    navController.navigateToChat()
                 }
 
+                val goBack: () -> Unit = {
+                    if (!navController.popBackStack()) {
+                        navController.navigateToChat()
+                    }
+                }
+
+                /*
+                 * Feature Hub → native destination.
+                 *
+                 * Every feature keeps its correct AiMode so that Chat/Backend
+                 * receives the same mode identifiers used by the website.
+                 */
                 val openFeature: (AiFeature) -> Unit = { feature ->
+
                     when (feature.mode) {
 
                         AiMode.GENERAL -> {
                             model.setMode(AiMode.GENERAL)
-                            nav.navigate(Routes.CHAT)
+                            goToChat()
                         }
 
                         AiMode.LIVE_VOICE -> {
-                            nav.navigate(Routes.VOICE)
+                            model.setMode(AiMode.LIVE_VOICE)
+                            navController.navigateSingle(Routes.VOICE)
                         }
 
                         AiMode.LIVE_CAMERA -> {
-                            nav.navigate(Routes.CAMERA)
+                            model.setMode(AiMode.LIVE_CAMERA)
+                            navController.navigateSingle(Routes.CAMERA)
                         }
 
                         AiMode.BUSINESS -> {
                             model.setMode(AiMode.BUSINESS)
-                            nav.navigate(Routes.BUSINESS)
+                            navController.navigateSingle(Routes.BUSINESS)
                         }
 
                         AiMode.LEARNING -> {
                             model.setMode(AiMode.LEARNING)
-                            nav.navigate(Routes.LEARNING)
+                            navController.navigateSingle(Routes.LEARNING)
                         }
 
                         AiMode.COMPANION -> {
                             model.setMode(AiMode.COMPANION)
-                            nav.navigate(Routes.COMPANION)
+                            navController.navigateSingle(Routes.COMPANION)
                         }
 
                         AiMode.LIFEMATTERS -> {
                             model.setMode(AiMode.LIFEMATTERS)
-                            nav.navigate(Routes.LIFEMATTERS)
+                            navController.navigateSingle(Routes.LIFEMATTERS)
                         }
 
                         AiMode.TRUTHGUARD -> {
                             model.setMode(AiMode.TRUTHGUARD)
-                            nav.navigate(Routes.TRUTHGUARD)
+                            navController.navigateSingle(Routes.TRUTHGUARD)
                         }
 
                         AiMode.FRONTIER -> {
                             model.setMode(AiMode.FRONTIER)
-                            nav.navigate(Routes.FRONTIER)
+                            navController.navigateSingle(Routes.FRONTIER)
                         }
 
                         AiMode.STUDIO -> {
                             model.setMode(AiMode.STUDIO)
-                            nav.navigate(Routes.STUDIO)
+                            navController.navigateSingle(Routes.STUDIO)
                         }
                     }
                 }
 
                 NavHost(
-                    navController = nav,
+                    navController = navController,
                     startDestination = Routes.CHAT,
                 ) {
 
+                    /*
+                     * MAIN CHAT
+                     */
                     composable(Routes.CHAT) {
                         ChatScreen(
                             model = model,
+
                             onOpenHistory = {
-                                nav.navigate(Routes.HISTORY)
+                                navController.navigateSingle(Routes.HISTORY)
                             },
+
                             onOpenVoice = {
-                                nav.navigate(Routes.VOICE)
+                                model.setMode(AiMode.LIVE_VOICE)
+                                navController.navigateSingle(Routes.VOICE)
                             },
+
                             onOpenCamera = {
-                                nav.navigate(Routes.CAMERA)
+                                model.setMode(AiMode.LIVE_CAMERA)
+                                navController.navigateSingle(Routes.CAMERA)
                             },
+
                             onOpenSettings = {
-                                nav.navigate(Routes.SETTINGS)
+                                navController.navigateSingle(Routes.SETTINGS)
                             },
+
                             onSelectFeature = openFeature,
                         )
                     }
 
+                    /*
+                     * CHAT HISTORY
+                     */
                     composable(Routes.HISTORY) {
                         HistoryScreen(
-                            onBack = back,
+                            onBack = goBack,
+
                             onOpen = { id ->
                                 model.open(id)
-                                nav.navigate(Routes.CHAT)
+                                goToChat()
                             },
+
                             onNewChat = {
                                 model.startNewChat()
-                                nav.navigate(Routes.CHAT)
+                                goToChat()
                             },
                         )
                     }
 
+                    /*
+                     * AI LIVE VOICE
+                     */
                     composable(Routes.VOICE) {
                         VoiceScreen(
                             model = model,
-                            onBack = back,
+                            onBack = goBack,
                         )
                     }
 
+                    /*
+                     * AI LIVE CAMERA
+                     */
                     composable(Routes.CAMERA) {
                         CameraScreen(
-                            onBack = back,
+                            onBack = goBack,
+
                             onCaptured = { dataUrl, question ->
-                                model.send(question, dataUrl)
-                                nav.popBackStack()
-                                nav.navigate(Routes.CHAT)
+                                /*
+                                 * Send the captured image/question through the
+                                 * existing ChatViewModel/backend.
+                                 */
+                                model.send(
+                                    text = question,
+                                    imageDataUrl = dataUrl,
+                                )
+
+                                /*
+                                 * Return to the existing Chat destination
+                                 * instead of creating another Chat destination.
+                                 */
+                                goToChat()
                             },
                         )
                     }
 
+                    /*
+                     * SETTINGS
+                     */
                     composable(Routes.SETTINGS) {
                         SettingsScreen(
-                            onBack = back,
+                            onBack = goBack,
+
                             onSignedOut = {
-                                auth.signOut()
+                                /*
+                                 * Clear the current local chat state before
+                                 * leaving the authenticated experience.
+                                 */
                                 model.startNewChat()
+
+                                auth.signOut()
+
+                                /*
+                                 * Firebase AuthStateListener will also update
+                                 * signedIn. Setting it immediately makes the
+                                 * UI transition instant.
+                                 */
                                 signedIn = false
                             },
                         )
                     }
 
+                    /*
+                     * AI BUSINESS
+                     */
                     composable(Routes.BUSINESS) {
-                        BusinessScreen(onBack = back)
+                        BusinessScreen(
+                            onBack = goBack,
+                        )
                     }
 
+                    /*
+                     * AI LEARNING
+                     */
                     composable(Routes.LEARNING) {
-                        LearningScreen(onBack = back)
+                        LearningScreen(
+                            onBack = goBack,
+                        )
                     }
 
+                    /*
+                     * AI COMPANIONS
+                     */
                     composable(Routes.COMPANION) {
-                        CompanionScreen(onBack = back)
+                        CompanionScreen(
+                            onBack = goBack,
+                        )
                     }
 
+                    /*
+                     * AI LIFE MATHIS
+                     */
                     composable(Routes.LIFEMATTERS) {
-                        LifeMattersScreen(onBack = back)
+                        LifeMattersScreen(
+                            onBack = goBack,
+                        )
                     }
 
+                    /*
+                     * TRUTHGUARD AI
+                     */
                     composable(Routes.TRUTHGUARD) {
-                        TruthGuardScreen(onBack = back)
+                        TruthGuardScreen(
+                            onBack = goBack,
+                        )
                     }
 
+                    /*
+                     * FRONTIER LAB
+                     */
                     composable(Routes.FRONTIER) {
-                        FrontierScreen(onBack = back)
+                        FrontierScreen(
+                            onBack = goBack,
+                        )
                     }
 
+                    /*
+                     * STUDIO
+                     */
                     composable(Routes.STUDIO) {
-                        StudioScreen(onBack = back)
+                        StudioScreen(
+                            onBack = goBack,
+                        )
                     }
                 }
             }
+        }
+    }
+
+    /*
+     * Navigate to Chat without stacking multiple Chat destinations.
+     */
+    private fun NavHostController.navigateToChat() {
+        navigate(Routes.CHAT) {
+            popUpTo(graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    /*
+     * Open a feature screen only once.
+     */
+    private fun NavHostController.navigateSingle(route: String) {
+        navigate(route) {
+            launchSingleTop = true
         }
     }
 }
