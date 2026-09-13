@@ -1,6 +1,10 @@
 name: BQ Sqwad AI APK Preview
 
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -30,16 +34,67 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.keystore"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is missing."
+            exit 1
+          fi
+
+          printf '%s' "$KEYSTORE_BASE64" \
+            | base64 --decode \
+            > "$RUNNER_TEMP/signing.keystore"
+
+          test -s "$RUNNER_TEMP/signing.keystore"
+
+      - name: Verify signing key
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "ERROR: Signing secrets are incomplete."
+            exit 1
+          fi
+
+          keytool -list \
+            -keystore "$RUNNER_TEMP/signing.keystore" \
+            -alias "$KEY_ALIAS" \
+            -storepass:env STORE_PASSWORD \
+            > /dev/null
+
+          echo "Signing keystore verified."
 
       - name: Build release APK
         working-directory: android
         run: ./gradlew assembleRelease
 
       - name: Find APK
+        id: find_apk
         run: |
-          echo "APK files found:"
-          find android -type f -name "*.apk" -print
+          APK=$(find android/app/build/outputs/apk/release \
+            -maxdepth 1 \
+            -type f \
+            -name "*.apk" \
+            | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: Release APK was not found."
+            echo "Available APK files:"
+            find android -type f -name "*.apk" -print
+            exit 1
+          fi
+
+          echo "APK found: $APK"
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Align APK
+        run: |
+          APK="${{ steps.find_apk.outputs.path }}"
+          ALIGNED="$RUNNER_TEMP/bq-sqwad-ai-aligned.apk"
+
+          zipalign -f -p 4 "$APK" "$ALIGNED"
+
+          test -f "$ALIGNED"
+          echo "APK alignment completed."
 
       - name: Sign APK
         env:
@@ -47,26 +102,34 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          APK=$(find android -type f -path '*/build/outputs/apk/release/*.apk' | head -n 1)
+          ALIGNED="$RUNNER_TEMP/bq-sqwad-ai-aligned.apk"
+          SIGNED="$RUNNER_TEMP/bq-sqwad-ai-release.apk"
 
-          if [ -z "$APK" ]; then
-            echo "ERROR: Release APK was not found."
-            exit 1
-          fi
+          apksigner sign \
+            --ks "$RUNNER_TEMP/signing.keystore" \
+            --ks-pass "pass:$STORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --out "$SIGNED" \
+            "$ALIGNED"
 
-          jarsigner \
-            -keystore "$RUNNER_TEMP/signing.keystore" \
-            -storepass "$STORE_PASSWORD" \
-            -keypass "$KEY_PASSWORD" \
-            -sigalg SHA256withRSA \
-            -digestalg SHA-256 \
-            "$APK" \
-            "$KEY_ALIAS"
+          test -f "$SIGNED"
 
-          jarsigner -verify "$APK"
+      - name: Verify APK signature
+        run: |
+          apksigner verify --verbose \
+            "$RUNNER_TEMP/bq-sqwad-ai-release.apk"
 
+          echo "APK signature verification passed."
+
+      - name: Prepare APK artifact
+        run: |
           mkdir -p signed-output
-          cp "$APK" signed-output/bq-sqwad-ai-release.apk
+
+          cp "$RUNNER_TEMP/bq-sqwad-ai-release.apk" \
+            signed-output/bq-sqwad-ai-release.apk
+
+          ls -lh signed-output/bq-sqwad-ai-release.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -74,3 +137,4 @@ jobs:
           name: bq-sqwad-ai-release-apk
           path: signed-output/bq-sqwad-ai-release.apk
           if-no-files-found: error
+          retention-days: 14
