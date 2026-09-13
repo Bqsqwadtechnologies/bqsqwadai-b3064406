@@ -24,11 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.bqsqwad.ai.AiMode
 import com.bqsqwad.ai.ChatMessage
 import com.bqsqwad.ai.ChatViewModel
 import com.bqsqwad.ai.R
-
 /**
  * The main chat screen: real streamed answers from the BQ Sqwad AI backend,
  * generated images and videos, attachments, credits and the feature hub — saved
@@ -42,7 +40,9 @@ fun ChatScreen(
     onOpenVoice: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenSettings: () -> Unit,
-) {
+    onSelectFeature: (com.bqsqwad.ai.AiFeature) -> Unit,
+)
+ {
     val context = LocalContext.current
     var draft by remember { mutableStateOf("") }
     var pendingPhoto by remember { mutableStateOf<String?>(null) }
@@ -73,14 +73,10 @@ fun ChatScreen(
         FeatureHubSheet(
             activeMode = model.mode.value,
             onDismiss = { hubOpen = false },
-            onSelect = { feature ->
-                hubOpen = false
-                when (feature.mode) {
-                    AiMode.LIVE_VOICE -> onOpenVoice()
-                    AiMode.LIVE_CAMERA -> onOpenCamera()
-                    else -> model.setMode(feature.mode)
-                }
-            },
+         onSelect = { feature ->
+    hubOpen = false
+    onSelectFeature(feature)
+},   
         )
     }
 
