@@ -1,180 +1,481 @@
 package com.bqsqwad.ai.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.util.Base64
+import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.FlipCameraAndroid
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.min
 
-/**
- * Live camera. Point the phone at something, take the photo and ask about it —
- * the picture goes to the BQ Sqwad AI assistant, which answers in the chat.
- * Flip and flash both work on the real camera.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CameraScreen(onBack: () -> Unit, onCaptured: (String, String) -> Unit) {
+fun CameraScreen(
+    onBack: () -> Unit,
+    onCaptured: (String, String) -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val executor = remember { Executors.newSingleThreadExecutor() }
 
-    var granted by remember {
+    var hasPermission by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED,
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
         )
     }
-    val askPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) askPermission.launch(Manifest.permission.CAMERA) }
 
-    var question by remember { mutableStateOf("") }
-    var back by remember { mutableStateOf(true) }
-    var torch by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
 
-    val previewView = remember { PreviewView(context) }
-    val imageCapture = remember { ImageCapture.Builder().build() }
-    var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
-
-    LaunchedEffect(granted, back) {
-        if (!granted) return@LaunchedEffect
-        val provider = ProcessCameraProvider.getInstance(context).get()
-        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-        val selector =
-            if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
-        runCatching {
-            provider.unbindAll()
-            camera = provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
-            camera?.cameraControl?.enableTorch(torch)
-        }.onFailure { status = "The camera could not be started." }
+    var lensFacing by remember {
+        mutableStateOf(CameraSelector.LENS_FACING_BACK)
     }
 
-    LaunchedEffect(torch) { runCatching { camera?.cameraControl?.enableTorch(torch) } }
-    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
+    var torchOn by remember { mutableStateOf(false) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var question by remember { mutableStateOf("") }
+    var capturing by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            hasPermission = granted
+
+            if (!granted) {
+                cameraError = "Camera permission is required for AI Live Camera."
+            }
+        }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            camera?.cameraControl?.enableTorch(false)
+        }
+    }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Black,
         topBar = {
             TopAppBar(
-                title = { Text("Live camera") },
+                title = {
+                    Column {
+                        Text(
+                            "AI Live Camera",
+                            color = Color.White,
+                        )
+
+                        Text(
+                            "See the world with BQ Sqwad AI",
+                            color = Color.White.copy(alpha = 0.65f),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { torch = !torch }) {
+                    IconButton(
+                        onClick = {
+                            val current = camera ?: return@IconButton
+
+                            if (current.cameraInfo.hasFlashUnit()) {
+                                torchOn = !torchOn
+                                current.cameraControl.enableTorch(torchOn)
+                            }
+                        },
+                    ) {
                         Icon(
-                            if (torch) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                            contentDescription = "Flash",
+                            if (torchOn)
+                                Icons.Filled.FlashOn
+                            else
+                                Icons.Filled.FlashOff,
+                            contentDescription = "Torch",
+                            tint = if (torchOn)
+                                Color(0xFFFFD54F)
+                            else
+                                Color.White,
                         )
                     }
-                    IconButton(onClick = { back = !back }) {
-                        Icon(Icons.Filled.Cameraswitch, contentDescription = "Flip camera")
+
+                    IconButton(
+                        onClick = {
+                            lensFacing =
+                                if (lensFacing ==
+                                    CameraSelector.LENS_FACING_BACK
+                                ) {
+                                    CameraSelector.LENS_FACING_FRONT
+                                } else {
+                                    CameraSelector.LENS_FACING_BACK
+                                }
+
+                            torchOn = false
+                        },
+                    ) {
+                        Icon(
+                            Icons.Filled.FlipCameraAndroid,
+                            contentDescription = "Switch camera",
+                            tint = Color.White,
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (granted) {
-                    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-                } else {
-                    Text(
-                        "Allow camera access to show BQ Sqwad AI what you are looking at.",
-                        modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(Color.Black),
+        ) {
+
+            if (hasPermission) {
+
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, _, zoomChange, _ ->
+                                val next =
+                                    (zoom * zoomChange).coerceIn(1f, 8f)
+
+                                zoom = next
+                                camera?.cameraControl
+                                    ?.setZoomRatio(next)
+                            }
+                        },
+                    factory = {
+                        PreviewView(it).apply {
+                            implementationMode =
+                                PreviewView.ImplementationMode.COMPATIBLE
+
+                            scaleType =
+                                PreviewView.ScaleType.FILL_CENTER
+                        }
+                    },
+                    update = {
+                        previewView = it
+                    },
+                )
+
+                LaunchedEffect(
+                    hasPermission,
+                    lensFacing,
+                    previewView,
+                ) {
+                    val view = previewView ?: return@LaunchedEffect
+
+                    val providerFuture =
+                        ProcessCameraProvider.getInstance(context)
+
+                    providerFuture.addListener(
+                        {
+                            try {
+                                val provider =
+                                    providerFuture.get()
+
+                                provider.unbindAll()
+
+                                val selector =
+                                    CameraSelector.Builder()
+                                        .requireLensFacing(lensFacing)
+                                        .build()
+
+                                if (!provider.isCameraInfoSupported(selector)) {
+                                    cameraError =
+                                        "This camera is not available."
+                                    return@addListener
+                                }
+
+                                val preview =
+                                    Preview.Builder()
+                                        .build()
+                                        .also {
+                                            it.setSurfaceProvider(
+                                                view.surfaceProvider
+                                            )
+                                        }
+
+                                val capture =
+                                    ImageCapture.Builder()
+                                        .setCaptureMode(
+                                            ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                                        )
+                                        .build()
+
+                                val boundCamera =
+                                    provider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        selector,
+                                        preview,
+                                        capture,
+                                    )
+
+                                camera = boundCamera
+                                imageCapture = capture
+
+                                torchOn = false
+                                zoom = 1f
+
+                            } catch (e: Exception) {
+                                cameraError =
+                                    e.message ?: "Unable to start camera."
+                            }
+                        },
+                        ContextCompat.getMainExecutor(context),
                     )
                 }
-            }
 
-            status?.let {
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-            }
+                // AI visual center
+                CameraAiOverlay()
 
-            Row(
-                Modifier.fillMaxWidth().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    value = question,
-                    onValueChange = { question = it },
-                    placeholder = { Text("What should I look at?") },
-                    modifier = Modifier.weight(1f),
-                    maxLines = 3,
-                )
-                FilledIconButton(
-                    enabled = granted && !busy,
-                    onClick = {
-                        busy = true
-                        status = null
-                        val file = File(context.cacheDir, "shot_${System.currentTimeMillis()}.jpg")
-                        imageCapture.takePicture(
-                            ImageCapture.OutputFileOptions.Builder(file).build(),
-                            executor,
-                            object : ImageCapture.OnImageSavedCallback {
-                                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                                    val encoded = Base64.encodeToString(
-                                        file.readBytes(),
-                                        Base64.NO_WRAP,
-                                    )
-                                    file.delete()
-                                    busy = false
-                                    onCaptured(
-                                        "data:image/jpeg;base64,$encoded",
-                                        question.ifBlank { "What is in this photo?" },
-                                    )
-                                }
-
-                                override fun onError(exception: ImageCaptureException) {
-                                    busy = false
-                                    status = "The photo could not be taken. Please try again."
-                                }
-                            },
-                        )
-                    },
-                    modifier = Modifier.size(56.dp),
+                // Zoom indicator
+                AnimatedVisibility(
+                    visible = zoom > 1.01f,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = 130.dp),
                 ) {
-                    Icon(Icons.Filled.PhotoCamera, contentDescription = "Take photo and ask")
+                    Surface(
+                        shape = RoundedCornerShape(50.dp),
+                        color = Color.Black.copy(alpha = 0.55f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 14.dp,
+                                vertical = 8.dp,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Filled.ZoomIn,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+
+                            Spacer(Modifier.width(6.dp))
+
+                            Text(
+                                "${"%.1f".format(zoom)}×",
+                                color = Color.White,
+                            )
+                        }
+                    }
                 }
-            }
-        }
-    }
-}
+
+                // Bottom controls
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                ) {
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.Black.copy(alpha = 0.68f),
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = question,
+                                onValueChange = { question = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = {
+                                    Text(
+                                        "Ask BQ Sqwad AI about what you see",
+                                        color = Color.White.copy(alpha = 0.55f),
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color(0xFF64B5F6),
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        Icons.Filled.Mic,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.7f),
+                                    )
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            )
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement =
+                                    Arrangement.Center,
+                                verticalAlignment =
+                                    Alignment.CenterVertically,
+                            ) {
+                                // Capture
+                                Surface(
+                                    modifier = Modifier.size(78.dp),
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.15f),
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            if (capturing) return@IconButton
+
+                                            val capture =
+                                                imageCapture
+                                                    ?: return@IconButton
+
+                                            capturing = true
+
+                                            val file =
+                                                File.createTempFile(
+                                                    "bq_camera_",
+                                                    ".jpg",
+                                                    context.cacheDir,
+                                                )
+
+                                            val options =
+                                                ImageCapture.OutputFileOptions
+                                                    .Builder(file)
+                                                    .build()
+
+                                            capture.takePicture(
+                                                options,
+                                                ContextCompat.getMainExecutor(
+                                                    context
+                                                ),
+                                                object :
+                                                    ImageCapture.OnImageSavedCallback {
+
+                                                    override fun onImageSaved(
+                                                        outputFileResults:
+                                                        ImageCapture.OutputFileResults
+                                                    ) {
+                                                        capturing = false
+
+                                                        val dataUrl =
+                                                            fileToDataUrl(
+                                                                file
+                                                            )
+
+                                                        file.delete()
+
+                                                        onCaptured(
+                                                            dataUrl,
+                                                            question.trim()
+                                                                .ifBlank {
+                                                                    "What can you see in this image?"
+                                                                },
+                                                        )
+                                                    }
+
+                                                    override fun onError(
+                                                        exception:
+                                                        ImageCaptureException
+                                                    ) {
+                                                        capturing = false
+                                                        cameraError =
+                                                            exception.message
+                                                                ?: "Capture failed."
+                                                        file.delete()
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    ) {
+                                        Icon(
+                                  
