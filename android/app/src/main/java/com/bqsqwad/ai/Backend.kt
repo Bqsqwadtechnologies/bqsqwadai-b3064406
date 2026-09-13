@@ -15,13 +15,18 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** One turn in a conversation. `imageDataUrl` is set for photos taken in the app. */
+/**
+ * One turn in a conversation. `imageDataUrl` is a photo the user attached or an
+ * image BQ Sqwad AI generated; `videoUrl` is a video it rendered.
+ */
 data class ChatMessage(
     val id: String,
     val role: String,
     val text: String,
     val imageDataUrl: String? = null,
+    val videoUrl: String? = null,
 )
+
 
 /** A saved conversation as listed in history. */
 data class ChatSummary(
