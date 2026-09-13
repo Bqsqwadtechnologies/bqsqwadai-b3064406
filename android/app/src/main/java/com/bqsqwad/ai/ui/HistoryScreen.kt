@@ -38,6 +38,7 @@ import com.bqsqwad.ai.Backend
 import com.bqsqwad.ai.ChatSummary
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
