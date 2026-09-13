@@ -1,19 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <path
-        android:fillColor="#050B16"
-        android:pathData="M0,0h108v108h-108z" />
-
-    <path
-        android:fillColor="#1565C0"
-        android:pathData="M54,10A44,44 0,1 0,54 98A44,44 0,1 0,54 10" />
-
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,30h22c12,0 19,7 19,17 0,7 -3,12 -9,15l11,16h-13l-9,-13h-8v13h-13zM47,41v13h8c5,0 8,-2 8,-7 0,-4 -3,-6 -8,-6z" />
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/bq_sqwad_logo"
+    android:gravity="center" />
