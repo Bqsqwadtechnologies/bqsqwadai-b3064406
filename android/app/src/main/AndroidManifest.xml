@@ -32,10 +32,10 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
-    <!-- Alarms and timers via the system clock app -->
+    <!-- Alarms and timers -->
     <uses-permission android:name="android.permission.SET_ALARM" />
 
-    <!-- Optional: system brightness, only after the user allows it in Settings -->
+    <!-- System brightness -->
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -57,7 +57,7 @@
         android:name="android.hardware.location"
         android:required="false" />
 
-    <!-- Android 11+ package visibility -->
+    <!-- Android package visibility -->
     <queries>
 
         <intent>
@@ -147,28 +147,28 @@
 
         </activity>
 
-        <!-- Live Voice foreground service -->
+        <!-- AI Live Voice -->
         <service
             android:name=".VoiceService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- AI Live Camera foreground service -->
+        <!-- AI Live Camera -->
         <service
             android:name=".LiveCameraService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="camera" />
 
-        <!-- AI Live Camera screen-vision service -->
+        <!-- AI Live Camera screen vision -->
         <service
             android:name=".ScreenCaptureService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
-        <!-- Secure file sharing for attachments and generated media -->
+        <!-- Secure file sharing -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
