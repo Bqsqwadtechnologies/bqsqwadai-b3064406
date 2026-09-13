@@ -46,29 +46,33 @@ fun VoiceScreen(
     val context = LocalContext.current
 
     val active by VoiceService.active.collectAsState()
-    val listening by VoiceService.listening.collectAsState()
-    val speaking by VoiceService.speaking.collectAsState()
+    val listening by VoiceService.listeningState.collectAsState()
+    val speaking by VoiceService.speakingState.collectAsState()
     val rms by VoiceService.rms.collectAsState()
     val error by VoiceService.error.collectAsState()
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            VoiceService.start(context)
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                VoiceService.start(context)
+            }
         }
-    }
 
     LaunchedEffect(Unit) {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
+        val granted =
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
 
         if (granted) {
             VoiceService.start(context)
         } else {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            permissionLauncher.launch(
+                Manifest.permission.RECORD_AUDIO
+            )
         }
     }
 
@@ -82,7 +86,9 @@ fun VoiceScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack
+            ) {
                 Icon(
                     imageVector = Icons.Default.ArrowBack,
                     contentDescription = "Back"
@@ -107,7 +113,9 @@ fun VoiceScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(
+            modifier = Modifier.height(40.dp)
+        )
 
         Box(
             modifier = Modifier
@@ -116,14 +124,22 @@ fun VoiceScreen(
             contentAlignment = Alignment.Center
         ) {
 
-            val level = max(0f, rms / 10f)
+            val level =
+                max(0f, rms / 10f)
 
             Box(
                 modifier = Modifier
                     .size(190.dp)
-                    .scale(1f + level.coerceAtMost(0.35f))
+                    .scale(
+                        1f + level.coerceAtMost(0.35f)
+                    )
                     .graphicsLayer {
-                        alpha = if (active) 1f else 0.55f
+                        alpha =
+                            if (active) {
+                                1f
+                            } else {
+                                0.55f
+                            }
                     }
                     .background(
                         MaterialTheme.colorScheme.primaryContainer,
@@ -132,11 +148,12 @@ fun VoiceScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (active) {
-                        Icons.Default.Mic
-                    } else {
-                        Icons.Default.Stop
-                    },
+                    imageVector =
+                        if (active) {
+                            Icons.Default.Mic
+                        } else {
+                            Icons.Default.Stop
+                        },
                     contentDescription = null,
                     modifier = Modifier.size(72.dp)
                 )
@@ -147,7 +164,9 @@ fun VoiceScreen(
             Text(
                 text = error ?: "",
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 8.dp)
+                modifier = Modifier.padding(
+                    vertical = 8.dp
+                )
             )
         }
 
@@ -156,10 +175,11 @@ fun VoiceScreen(
                 if (active) {
                     VoiceService.stop(context)
                 } else {
-                    val granted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
+                    val granted =
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
 
                     if (granted) {
                         VoiceService.start(context)
@@ -173,18 +193,23 @@ fun VoiceScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                if (active) {
-                    "Stop Live Voice"
-                } else {
-                    "Start Live Voice"
-                }
+                text =
+                    if (active) {
+                        "Stop Live Voice"
+                    } else {
+                        "Start Live Voice"
+                    }
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(
+            modifier = Modifier.height(12.dp)
+        )
 
         Text(
-            text = "Talk naturally with BQ Sqwad AI. The microphone stays active while Live Voice is running.",
+            text =
+                "Talk naturally with BQ Sqwad AI. " +
+                "The microphone stays active while Live Voice is running.",
             style = MaterialTheme.typography.bodySmall
         )
     }
