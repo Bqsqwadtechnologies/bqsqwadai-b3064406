@@ -1,4 +1,3 @@
-@file:Suppress("OPT_IN_USAGE")
 package com.bqsqwad.ai.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +15,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,6 +39,7 @@ import com.bqsqwad.ai.Backend
 import com.bqsqwad.ai.ChatSummary
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
@@ -80,6 +81,7 @@ fun HistoryScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+
         topBar = {
             TopAppBar(
                 title = {
@@ -88,26 +90,29 @@ fun HistoryScreen(
                         fontWeight = FontWeight.Bold
                     )
                 },
+
                 navigationIcon = {
                     IconButton(
                         onClick = onBack
                     ) {
                         Icon(
-                            Icons.Default.ArrowBack,
+                            imageVector = Icons.Default.ArrowBack,
                             contentDescription = "Back"
                         )
                     }
                 },
+
                 actions = {
                     IconButton(
                         onClick = onNewChat
                     ) {
                         Icon(
-                            Icons.Default.Add,
+                            imageVector = Icons.Default.Add,
                             contentDescription = "New chat"
                         )
                     }
                 },
+
                 colors = TopAppBarDefaults.topAppBarColors()
             )
         }
@@ -146,6 +151,7 @@ fun HistoryScreen(
             }
 
             LazyColumn(
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -158,41 +164,64 @@ fun HistoryScreen(
                         onClick = {
                             onOpen(chat.id)
                         },
+
                         modifier = Modifier.fillMaxWidth(),
+
                         colors = CardDefaults.cardColors(
                             containerColor =
                                 MaterialTheme.colorScheme.surface
                         )
                     ) {
+
                         Row(
-                            modifier = Modifier.padding(
-                                start = 16.dp,
-                                end = 4.dp,
-                                top = 12.dp,
-                                bottom = 12.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = 16.dp,
+                                    end = 4.dp,
+                                    top = 12.dp,
+                                    bottom = 12.dp
+                                ),
+
+                            verticalAlignment =
+                                Alignment.CenterVertically
                         ) {
 
                             Column(
                                 modifier = Modifier.weight(1f)
                             ) {
+
                                 Text(
                                     text = chat.title.ifBlank {
                                         "New chat"
                                     },
-                                    fontWeight = FontWeight.SemiBold,
+
+                                    fontWeight =
+                                        FontWeight.SemiBold,
+
                                     maxLines = 1
                                 )
 
                                 if (chat.preview.isNotBlank()) {
+
                                     Text(
                                         text = chat.preview,
-                                        color = MaterialTheme
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2
+
+                                        color =
+                                            MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+
+                                        style =
+                                            MaterialTheme
+                                                .typography
+                                                .bodySmall,
+
+                                        maxLines = 2,
+
+                                        modifier = Modifier.padding(
+                                            top = 3.dp
+                                        )
                                     )
                                 }
                             }
@@ -200,8 +229,13 @@ fun HistoryScreen(
                             IconButton(
                                 onClick = {
                                     scope.launch {
+
                                         runCatching {
                                             Backend.deleteChat(chat.id)
+                                        }.onFailure {
+                                            error =
+                                                it.message
+                                                    ?: "Unable to delete conversation."
                                         }
 
                                         reload()
@@ -209,11 +243,16 @@ fun HistoryScreen(
                                 }
                             ) {
                                 Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Delete conversation",
-                                    tint = MaterialTheme
-                                        .colorScheme
-                                        .onSurfaceVariant
+                                    imageVector =
+                                        Icons.Default.Delete,
+
+                                    contentDescription =
+                                        "Delete conversation",
+
+                                    tint =
+                                        MaterialTheme
+                                            .colorScheme
+                                            .onSurfaceVariant
                                 )
                             }
                         }
