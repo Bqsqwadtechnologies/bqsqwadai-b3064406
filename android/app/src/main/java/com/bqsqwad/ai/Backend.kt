@@ -27,7 +27,6 @@ data class ChatMessage(
     val videoUrl: String? = null,
 )
 
-
 /** A saved conversation as listed in history. */
 data class ChatSummary(
     val id: String,
@@ -70,16 +69,38 @@ object Backend {
     /** Fresh Firebase ID token, or null when nobody is signed in. */
     private fun idTokenBlocking(): String? {
         val user = FirebaseAuth.getInstance().currentUser ?: return null
-        return runCatching { Tasks.await(user.getIdToken(false)).token }.getOrNull()
+        return runCatching {
+            Tasks.await(user.getIdToken(false)).token
+        }.getOrNull()
+    }
+
+    /**
+     * Returns the Firebase UID of the currently signed-in user.
+     *
+     * Used by Live Camera and other native AI sessions to keep their
+     * temporary session/context identifiers tied to the signed-in account.
+     */
+    fun currentUserId(): String {
+        return FirebaseAuth
+            .getInstance()
+            .currentUser
+            ?.uid
+            ?: "anonymous"
     }
 
     private fun Request.Builder.auth(token: String?): Request.Builder =
-        if (token.isNullOrBlank()) this else header("Authorization", "Bearer $token")
+        if (token.isNullOrBlank()) {
+            this
+        } else {
+            header("Authorization", "Bearer $token")
+        }
 
     private fun messagesJson(messages: List<ChatMessage>): JSONArray {
         val array = JSONArray()
+
         for (message in messages) {
             val parts = JSONArray()
+
             if (!message.imageDataUrl.isNullOrBlank()) {
                 parts.put(
                     JSONObject()
@@ -89,9 +110,15 @@ object Backend {
                         .put("url", message.imageDataUrl),
                 )
             }
+
             if (message.text.isNotBlank()) {
-                parts.put(JSONObject().put("type", "text").put("text", message.text))
+                parts.put(
+                    JSONObject()
+                        .put("type", "text")
+                        .put("text", message.text),
+                )
             }
+
             array.put(
                 JSONObject()
                     .put("id", message.id)
@@ -99,6 +126,7 @@ object Backend {
                     .put("parts", parts),
             )
         }
+
         return array
     }
 
@@ -113,13 +141,14 @@ object Backend {
         mode: String = "general",
         onDelta: (String) -> Unit,
     ): String = withContext(Dispatchers.IO) {
+
         val token = idTokenBlocking()
+
         val body = JSONObject()
             .put("messages", messagesJson(messages))
             .put("chatId", chatId)
             .put("deep", deep)
             .put("mode", mode)
-
             .toString()
             .toRequestBody(json)
 
@@ -131,56 +160,118 @@ object Backend {
             .build()
 
         client.newCall(request).execute().use { response ->
+
             if (!response.isSuccessful) {
                 val detail = response.body?.string()?.take(300).orEmpty()
+
                 throw BackendException(
                     when (response.code) {
                         401 -> "Please sign in again."
                         402 -> "You are out of credits."
                         429 -> "Too many requests right now. Please try again shortly."
-                        else -> if (detail.isNotBlank()) detail else "The assistant is unavailable right now."
+                        else -> {
+                            if (detail.isNotBlank()) {
+                                detail
+                            } else {
+                                "The assistant is unavailable right now."
+                            }
+                        }
                     },
                 )
             }
 
-            val source = response.body?.source() ?: throw BackendException("Empty response.")
+            val source = response.body?.source()
+                ?: throw BackendException("Empty response.")
+
             val full = StringBuilder()
+
             while (true) {
                 val line = source.readUtf8Line() ?: break
-                if (!line.startsWith("data:")) continue
-                val payload = line.removePrefix("data:").trim()
-                if (payload.isEmpty() || payload == "[DONE]") continue
-                val event = runCatching { JSONObject(payload) }.getOrNull() ?: continue
+
+                if (!line.startsWith("data:")) {
+                    continue
+                }
+
+                val payload = line
+                    .removePrefix("data:")
+                    .trim()
+
+                if (payload.isEmpty() || payload == "[DONE]") {
+                    continue
+                }
+
+                val event = runCatching {
+                    JSONObject(payload)
+                }.getOrNull() ?: continue
+
                 when (event.optString("type")) {
+
                     "text-delta" -> {
-                        val delta = event.optString("delta", event.optString("textDelta"))
+                        val delta = event.optString(
+                            "delta",
+                            event.optString("textDelta"),
+                        )
+
                         if (delta.isNotEmpty()) {
                             full.append(delta)
                             onDelta(delta)
                         }
                     }
-                    "error" -> throw BackendException(
-                        event.optString("errorText").ifBlank { "The assistant stopped unexpectedly." },
-                    )
+
+                    "error" -> {
+                        throw BackendException(
+                            event.optString("errorText")
+                                .ifBlank {
+                                    "The assistant stopped unexpectedly."
+                                },
+                        )
+                    }
                 }
             }
+
             full.toString()
         }
     }
 
     /** History list, newest first, shared with the website. */
     suspend fun listChats(): List<ChatSummary> = withContext(Dispatchers.IO) {
-        val token = idTokenBlocking() ?: return@withContext emptyList()
-        val request = Request.Builder().url("$ORIGIN/api/native/chats").auth(token).get().build()
+
+        val token = idTokenBlocking()
+            ?: return@withContext emptyList()
+
+        val request = Request.Builder()
+            .url("$ORIGIN/api/native/chats")
+            .auth(token)
+            .get()
+            .build()
+
         client.newCall(request).execute().use { response ->
+
             val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw BackendException(errorOf(text, "Could not load your conversations."))
-            val array = JSONObject(text).optJSONArray("chats") ?: JSONArray()
+
+            if (!response.isSuccessful) {
+                throw BackendException(
+                    errorOf(
+                        text,
+                        "Could not load your conversations.",
+                    ),
+                )
+            }
+
+            val array = JSONObject(text)
+                .optJSONArray("chats")
+                ?: JSONArray()
+
             (0 until array.length()).map { index ->
+
                 val row = array.getJSONObject(index)
+
                 ChatSummary(
                     id = row.optString("id"),
-                    title = row.optString("title", "New chat"),
+                    title = row.optString(
+                        "title",
+                        "New chat",
+                    ),
                     preview = row.optString("preview"),
                     updatedAt = row.optString("updatedAt"),
                 )
@@ -189,52 +280,104 @@ object Backend {
     }
 
     /** Loads the full messages of one saved conversation. */
-    suspend fun loadChat(chatId: String): List<ChatMessage> = withContext(Dispatchers.IO) {
-        val token = idTokenBlocking() ?: return@withContext emptyList()
+    suspend fun loadChat(
+        chatId: String,
+    ): List<ChatMessage> = withContext(Dispatchers.IO) {
+
+        val token = idTokenBlocking()
+            ?: return@withContext emptyList()
+
         val request = Request.Builder()
             .url("$ORIGIN/api/native/chats?chatId=$chatId")
             .auth(token)
             .get()
             .build()
+
         client.newCall(request).execute().use { response ->
+
             val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw BackendException(errorOf(text, "Could not open that conversation."))
-            val stored = JSONObject(text).optJSONObject("chat")?.optString("messagesJson") ?: "[]"
+
+            if (!response.isSuccessful) {
+                throw BackendException(
+                    errorOf(
+                        text,
+                        "Could not open that conversation.",
+                    ),
+                )
+            }
+
+            val stored = JSONObject(text)
+                .optJSONObject("chat")
+                ?.optString("messagesJson")
+                ?: "[]"
+
             parseStoredMessages(stored)
         }
     }
 
     /** Saves the conversation so it appears on the website too. */
-    suspend fun saveChat(chatId: String, messages: List<ChatMessage>) = withContext(Dispatchers.IO) {
-        val token = idTokenBlocking() ?: return@withContext
+    suspend fun saveChat(
+        chatId: String,
+        messages: List<ChatMessage>,
+    ) = withContext(Dispatchers.IO) {
+
+        val token = idTokenBlocking()
+            ?: return@withContext
+
         val body = JSONObject()
             .put("chatId", chatId)
             .put("messages", messagesJson(messages))
             .toString()
             .toRequestBody(json)
-        val request = Request.Builder().url("$ORIGIN/api/native/chats").auth(token).post(body).build()
+
+        val request = Request.Builder()
+            .url("$ORIGIN/api/native/chats")
+            .auth(token)
+            .post(body)
+            .build()
+
         client.newCall(request).execute().close()
     }
 
-    suspend fun deleteChat(chatId: String) = withContext(Dispatchers.IO) {
-        val token = idTokenBlocking() ?: return@withContext
+    suspend fun deleteChat(
+        chatId: String,
+    ) = withContext(Dispatchers.IO) {
+
+        val token = idTokenBlocking()
+            ?: return@withContext
+
         val request = Request.Builder()
             .url("$ORIGIN/api/native/chats?chatId=$chatId")
             .auth(token)
             .delete()
             .build()
+
         client.newCall(request).execute().close()
     }
 
     /** Profile plus live credit balance. */
     suspend fun account(): Account? = withContext(Dispatchers.IO) {
-        val token = idTokenBlocking() ?: return@withContext null
-        val request = Request.Builder().url("$ORIGIN/api/native/me").auth(token).get().build()
+
+        val token = idTokenBlocking()
+            ?: return@withContext null
+
+        val request = Request.Builder()
+            .url("$ORIGIN/api/native/me")
+            .auth(token)
+            .get()
+            .build()
+
         client.newCall(request).execute().use { response ->
+
             val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) return@withContext null
+
+            if (!response.isSuccessful) {
+                return@withContext null
+            }
+
             val row = JSONObject(text)
             val credits = row.optJSONObject("credits")
+
             Account(
                 uid = row.optString("uid"),
                 email = row.optString("email"),
@@ -242,7 +385,10 @@ object Backend {
                 photo = row.optString("photo"),
                 isAdmin = row.optBoolean("isAdmin"),
                 credits = credits?.optInt("total") ?: 0,
-                plan = credits?.optString("plan", "free") ?: "free",
+                plan = credits?.optString(
+                    "plan",
+                    "free",
+                ) ?: "free",
             )
         }
     }
@@ -251,77 +397,174 @@ object Backend {
      * Asks BQ Sqwad AI to delete this account. Nothing is deleted straight away:
      * the same confirmation email the website sends has to be opened first.
      */
-    suspend fun requestAccountDeletion(): Boolean = withContext(Dispatchers.IO) {
-        val token = idTokenBlocking() ?: return@withContext false
-        val request = Request.Builder().url("$ORIGIN/api/native/me").auth(token).delete().build()
-        client.newCall(request).execute().use { response -> response.isSuccessful }
-    }
+    suspend fun requestAccountDeletion(): Boolean =
+        withContext(Dispatchers.IO) {
 
+            val token = idTokenBlocking()
+                ?: return@withContext false
 
+            val request = Request.Builder()
+                .url("$ORIGIN/api/native/me")
+                .auth(token)
+                .delete()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                response.isSuccessful
+            }
+        }
 
     /** Speech to text for the Voice screen. Returns what the user said. */
-    suspend fun transcribe(audio: File): String = withContext(Dispatchers.IO) {
+    suspend fun transcribe(
+        audio: File,
+    ): String = withContext(Dispatchers.IO) {
+
         val token = idTokenBlocking()
+
         val form = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart(
                 "file",
                 audio.name,
-                audio.asRequestBody("audio/mp4".toMediaType()),
+                audio.asRequestBody(
+                    "audio/mp4".toMediaType(),
+                ),
             )
             .build()
-        val request = Request.Builder().url("$ORIGIN/api/transcribe").auth(token).post(form).build()
+
+        val request = Request.Builder()
+            .url("$ORIGIN/api/transcribe")
+            .auth(token)
+            .post(form)
+            .build()
+
         client.newCall(request).execute().use { response ->
+
             val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw BackendException(errorOf(text, "Could not hear that. Please try again."))
+
+            if (!response.isSuccessful) {
+                throw BackendException(
+                    errorOf(
+                        text,
+                        "Could not hear that. Please try again.",
+                    ),
+                )
+            }
+
             JSONObject(text).optString("text")
         }
     }
 
     /**
-     * Text to speech. Writes the spoken audio to `target` and returns true; a
-     * false result means the backend has no voice engine available, and the
+     * Text to speech. Writes the spoken audio to `target` and returns true;
+     * a false result means the backend has no voice engine available, and the
      * caller falls back to the device's own voice.
      */
-    suspend fun speak(text: String, target: File): Boolean = withContext(Dispatchers.IO) {
+    suspend fun speak(
+        text: String,
+        target: File,
+    ): Boolean = withContext(Dispatchers.IO) {
+
         val token = idTokenBlocking()
-        val body = JSONObject().put("text", text.take(4000)).toString().toRequestBody(json)
-        val request = Request.Builder().url("$ORIGIN/api/tts").auth(token).post(body).build()
+
+        val body = JSONObject()
+            .put("text", text.take(4000))
+            .toString()
+            .toRequestBody(json)
+
+        val request = Request.Builder()
+            .url("$ORIGIN/api/tts")
+            .auth(token)
+            .post(body)
+            .build()
+
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@withContext false
-            val bytes = response.body?.bytes() ?: return@withContext false
+
+            if (!response.isSuccessful) {
+                return@withContext false
+            }
+
+            val bytes = response.body?.bytes()
+                ?: return@withContext false
+
             target.writeBytes(bytes)
+
             true
         }
     }
 
-    private fun errorOf(payload: String, fallback: String): String =
-        runCatching { JSONObject(payload).optString("error").ifBlank { fallback } }.getOrDefault(fallback)
+    private fun errorOf(
+        payload: String,
+        fallback: String,
+    ): String =
+        runCatching {
+            JSONObject(payload)
+                .optString("error")
+                .ifBlank { fallback }
+        }.getOrDefault(fallback)
 
     /** Reads the website's stored message format back into app messages. */
-    private fun parseStoredMessages(stored: String): List<ChatMessage> {
-        val array = runCatching { JSONArray(stored) }.getOrNull() ?: return emptyList()
+    private fun parseStoredMessages(
+        stored: String,
+    ): List<ChatMessage> {
+
+        val array = runCatching {
+            JSONArray(stored)
+        }.getOrNull() ?: return emptyList()
+
         val result = mutableListOf<ChatMessage>()
+
         for (index in 0 until array.length()) {
-            val row = array.optJSONObject(index) ?: continue
+
+            val row = array.optJSONObject(index)
+                ?: continue
+
             val role = row.optString("role")
-            if (role != "user" && role != "assistant") continue
-            val parts = row.optJSONArray("parts") ?: JSONArray()
+
+            if (role != "user" && role != "assistant") {
+                continue
+            }
+
+            val parts = row.optJSONArray("parts")
+                ?: JSONArray()
+
             val text = StringBuilder()
+
             var image: String? = null
             var video: String? = null
+
             for (partIndex in 0 until parts.length()) {
-                val part = parts.optJSONObject(partIndex) ?: continue
+
+                val part = parts.optJSONObject(partIndex)
+                    ?: continue
+
                 when (part.optString("type")) {
-                    "text" -> text.append(part.optString("text"))
+
+                    "text" -> {
+                        text.append(
+                            part.optString("text"),
+                        )
+                    }
+
                     "file" -> {
+
                         val url = part.optString("url")
                         val kind = part.optString("mediaType")
-                        val isVideo = kind.startsWith("video") ||
-                            url.substringBefore('?').endsWith(".mp4", ignoreCase = true)
+
+                        val isVideo =
+                            kind.startsWith("video") ||
+                                url.substringBefore("?")
+                                    .endsWith(
+                                        ".mp4",
+                                        ignoreCase = true,
+                                    )
+
                         if (url.startsWith("http")) {
+
                             if (isVideo) {
-                                if (video == null) video = url
+                                if (video == null) {
+                                    video = url
+                                }
                             } else if (image == null) {
                                 image = url
                             }
@@ -329,18 +572,27 @@ object Backend {
                     }
                 }
             }
-            if (text.isBlank() && image == null && video == null) continue
+
+            if (
+                text.isBlank() &&
+                image == null &&
+                video == null
+            ) {
+                continue
+            }
+
             result.add(
                 ChatMessage(
-                    id = row.optString("id").ifBlank { "m_$index" },
+                    id = row.optString("id")
+                        .ifBlank { "m_$index" },
                     role = role,
                     text = text.toString(),
                     imageDataUrl = image,
                     videoUrl = video,
                 ),
             )
-
         }
+
         return result
     }
 }
