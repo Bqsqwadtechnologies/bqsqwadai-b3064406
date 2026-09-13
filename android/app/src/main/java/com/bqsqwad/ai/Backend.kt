@@ -247,6 +247,18 @@ object Backend {
         }
     }
 
+    /**
+     * Asks BQ Sqwad AI to delete this account. Nothing is deleted straight away:
+     * the same confirmation email the website sends has to be opened first.
+     */
+    suspend fun requestAccountDeletion(): Boolean = withContext(Dispatchers.IO) {
+        val token = idTokenBlocking() ?: return@withContext false
+        val request = Request.Builder().url("$ORIGIN/api/native/me").auth(token).delete().build()
+        client.newCall(request).execute().use { response -> response.isSuccessful }
+    }
+
+
+
     /** Speech to text for the Voice screen. Returns what the user said. */
     suspend fun transcribe(audio: File): String = withContext(Dispatchers.IO) {
         val token = idTokenBlocking()
