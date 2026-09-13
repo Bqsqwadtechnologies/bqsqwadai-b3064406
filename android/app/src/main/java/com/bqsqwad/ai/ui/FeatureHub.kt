@@ -1,9 +1,7 @@
 package com.bqsqwad.ai.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,19 +18,19 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,18 +43,18 @@ import com.bqsqwad.ai.Features
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeatureHubSheet(
-    activeMode: AiMode,
+    activeMode: AiMode = AiMode.GENERAL,
     onDismiss: () -> Unit,
     onSelectFeature: (AiFeature) -> Unit
 ) {
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.navigationBarsPadding()
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 20.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp)
         ) {
 
             Row(
@@ -74,20 +72,25 @@ fun FeatureHubSheet(
                     )
 
                     Text(
-                        text = "AI Features",
-                        style = MaterialTheme.typography.bodyMedium
+                        text = "Explore AI Features",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss
+                ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        Icons.Default.Close,
                         contentDescription = "Close"
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
 
             Surface(
                 modifier = Modifier
@@ -105,11 +108,13 @@ fun FeatureHubSheet(
                         contentDescription = null
                     )
 
-                    Spacer(modifier = Modifier.padding(6.dp))
+                    Spacer(
+                        modifier = Modifier.padding(6.dp)
+                    )
 
                     Column {
                         Text(
-                            text = "Active",
+                            text = "Active mode",
                             style = MaterialTheme.typography.labelMedium
                         )
 
@@ -121,10 +126,12 @@ fun FeatureHubSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
 
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 items(
                     items = Features.all,
@@ -136,7 +143,6 @@ fun FeatureHubSheet(
                         selected = feature.mode == activeMode,
                         onClick = {
                             onSelectFeature(feature)
-                            onDismiss()
                         }
                     )
                 }
@@ -164,17 +170,14 @@ private fun FeatureRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
 
-            Box(
-                modifier = Modifier
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(14.dp)
-                    )
-                    .padding(11.dp)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Icon(
                     imageVector = iconFor(feature.mode),
-                    contentDescription = null
+                    contentDescription = null,
+                    modifier = Modifier.padding(11.dp)
                 )
             }
 
@@ -188,11 +191,14 @@ private fun FeatureRow(
                     style = MaterialTheme.typography.titleMedium
                 )
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(
+                    modifier = Modifier.height(2.dp)
+                )
 
                 Text(
                     text = feature.description,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -203,17 +209,38 @@ private fun FeatureRow(
     )
 }
 
-private fun iconFor(mode: AiMode): ImageVector {
+private fun iconFor(
+    mode: AiMode
+): ImageVector {
     return when (mode) {
-        AiMode.LIVE_VOICE -> Icons.Default.Mic
-        AiMode.LIVE_CAMERA -> Icons.Default.CameraAlt
-        AiMode.BUSINESS -> Icons.Default.Storefront
-        AiMode.LEARNING -> Icons.Default.MenuBook
-        AiMode.COMPANION -> Icons.Default.Person
-        AiMode.TRUTHGUARD -> Icons.Default.Security
-        AiMode.STUDIO -> Icons.Default.VideoLibrary
-        AiMode.FRONTIER -> Icons.Default.Psychology
-        AiMode.LIFEMATTERS -> Icons.Default.AutoAwesome
-        AiMode.GENERAL -> Icons.Default.AutoAwesome
+        AiMode.GENERAL ->
+            Icons.Default.AutoAwesome
+
+        AiMode.LIVE_VOICE ->
+            Icons.Default.Mic
+
+        AiMode.LIVE_CAMERA ->
+            Icons.Default.CameraAlt
+
+        AiMode.BUSINESS ->
+            Icons.Default.Storefront
+
+        AiMode.STUDIO ->
+            Icons.Default.VideoLibrary
+
+        AiMode.LIFEMATTERS ->
+            Icons.Default.AutoAwesome
+
+        AiMode.LEARNING ->
+            Icons.Default.MenuBook
+
+        AiMode.COMPANION ->
+            Icons.Default.Person
+
+        AiMode.FRONTIER ->
+            Icons.Default.Psychology
+
+        AiMode.TRUTHGUARD ->
+            Icons.Default.Security
     }
 }
