@@ -3,23 +3,21 @@ package com.bqsqwad.ai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavHostController
 import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.CameraScreen
 import com.bqsqwad.ai.ui.ChatScreen
+import com.bqsqwad.ai.ui.FeatureHubSheet
 import com.bqsqwad.ai.ui.HistoryScreen
 import com.bqsqwad.ai.ui.HomeScreen
 import com.bqsqwad.ai.ui.SettingsScreen
 import com.bqsqwad.ai.ui.VoiceScreen
+import com.bqsqwad.ai.ui.theme.BqSqwadAiTheme
 import com.google.firebase.auth.FirebaseAuth
 
 private object Routes {
@@ -29,6 +27,7 @@ private object Routes {
     const val VOICE = "voice"
     const val CAMERA = "camera"
     const val SETTINGS = "settings"
+    const val AUTH = "auth"
 }
 
 class MainActivity : ComponentActivity() {
@@ -37,77 +36,97 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            val navController = rememberNavController()
-            val chatModel = remember { ChatViewModel() }
+            BqSqwadAiTheme {
 
-            var signedIn by remember {
-                mutableStateOf(
-                    FirebaseAuth.getInstance().currentUser != null
-                )
-            }
+                val navController = rememberNavController()
 
-            LaunchedEffect(Unit) {
-                FirebaseAuth.getInstance()
-                    .addAuthStateListener { auth ->
-                        signedIn = auth.currentUser != null
+                val chatModel = remember {
+                    ChatViewModel()
+                }
+
+                val firebaseUser =
+                    FirebaseAuth.getInstance().currentUser
+
+                /*
+                 * IMPORTANT:
+                 *
+                 * A signed-in user now enters the actual
+                 * BQ Sqwad AI experience directly.
+                 *
+                 * The old Home/landing screen remains available
+                 * through navigation, but it is no longer forced
+                 * in front of the AI experience at launch.
+                 */
+                val startDestination =
+                    if (firebaseUser != null) {
+                        Routes.CHAT
+                    } else {
+                        Routes.AUTH
                     }
-            }
 
-            if (!signedIn) {
-                AuthScreen(
-                    onSignedIn = {
-                        signedIn = true
-                        navController.navigate(Routes.HOME) {
-                            popUpTo(0)
-                            launchSingleTop = true
-                        }
-                    }
-                )
-            } else {
                 AppNavigation(
                     navController = navController,
                     chatModel = chatModel,
-                    onSignedOut = {
-                        FirebaseAuth.getInstance().signOut()
-                        chatModel.startNewChat()
-                        signedIn = false
-                    }
+                    startDestination = startDestination
                 )
             }
         }
     }
 }
 
-@Composable
+@androidx.compose.runtime.Composable
 private fun AppNavigation(
     navController: NavHostController,
     chatModel: ChatViewModel,
-    onSignedOut: () -> Unit
+    startDestination: String
 ) {
+
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME
+        startDestination = startDestination
     ) {
 
+        composable(Routes.AUTH) {
+
+            AuthScreen(
+                onAuthenticated = {
+                    navController.navigate(Routes.CHAT) {
+                        popUpTo(Routes.AUTH) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
         composable(Routes.HOME) {
+
             HomeScreen(
                 onOpenChat = {
                     navController.navigate(Routes.CHAT)
                 },
+
                 onOpenHistory = {
                     navController.navigate(Routes.HISTORY)
                 },
+
                 onOpenVoice = {
                     navController.navigate(Routes.VOICE)
                 },
+
                 onOpenCamera = {
                     navController.navigate(Routes.CAMERA)
                 },
+
                 onOpenSettings = {
                     navController.navigate(Routes.SETTINGS)
                 },
+
                 onSelectFeature = { feature ->
+
                     when (feature.mode) {
+
                         AiMode.LIVE_VOICE -> {
                             navController.navigate(Routes.VOICE)
                         }
@@ -118,6 +137,7 @@ private fun AppNavigation(
 
                         else -> {
                             chatModel.setMode(feature.mode)
+
                             navController.navigate(Routes.CHAT)
                         }
                     }
@@ -126,22 +146,34 @@ private fun AppNavigation(
         }
 
         composable(Routes.CHAT) {
+
             ChatScreen(
                 model = chatModel,
+
+                onBack = {
+                    navController.navigate(Routes.HOME)
+                },
+
                 onOpenHistory = {
                     navController.navigate(Routes.HISTORY)
                 },
+
                 onOpenVoice = {
                     navController.navigate(Routes.VOICE)
                 },
+
                 onOpenCamera = {
                     navController.navigate(Routes.CAMERA)
                 },
+
                 onOpenSettings = {
                     navController.navigate(Routes.SETTINGS)
                 },
+
                 onSelectFeature = { feature ->
+
                     when (feature.mode) {
+
                         AiMode.LIVE_VOICE -> {
                             navController.navigate(Routes.VOICE)
                         }
@@ -159,22 +191,34 @@ private fun AppNavigation(
         }
 
         composable(Routes.HISTORY) {
+
             HistoryScreen(
                 onBack = {
                     navController.popBackStack()
                 },
-                onOpen = { id ->
-                    chatModel.open(id)
-                    navController.navigate(Routes.CHAT)
+
+                onOpen = { chatId ->
+
+                    chatModel.openChat(chatId)
+
+                    navController.navigate(Routes.CHAT) {
+                        launchSingleTop = true
+                    }
                 },
+
                 onNewChat = {
+
                     chatModel.startNewChat()
-                    navController.navigate(Routes.CHAT)
+
+                    navController.navigate(Routes.CHAT) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }
 
         composable(Routes.VOICE) {
+
             VoiceScreen(
                 onBack = {
                     navController.popBackStack()
@@ -183,6 +227,7 @@ private fun AppNavigation(
         }
 
         composable(Routes.CAMERA) {
+
             CameraScreen(
                 onBack = {
                     navController.popBackStack()
@@ -191,11 +236,11 @@ private fun AppNavigation(
         }
 
         composable(Routes.SETTINGS) {
+
             SettingsScreen(
                 onBack = {
                     navController.popBackStack()
-                },
-                onSignedOut = onSignedOut
+                }
             )
         }
     }
