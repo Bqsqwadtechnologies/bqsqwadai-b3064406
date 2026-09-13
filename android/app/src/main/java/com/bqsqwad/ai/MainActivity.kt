@@ -3,6 +3,7 @@ package com.bqsqwad.ai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +16,6 @@ import androidx.navigation.compose.rememberNavController
 import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.CameraScreen
 import com.bqsqwad.ai.ui.ChatScreen
-import com.bqsqwad.ai.ui.FeatureHubSheet
 import com.bqsqwad.ai.ui.HistoryScreen
 import com.bqsqwad.ai.ui.HomeScreen
 import com.bqsqwad.ai.ui.SettingsScreen
@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
             val chatModel = remember { ChatViewModel() }
 
             var signedIn by remember {
-                mutableStateOf(FirebaseAuth.getInstance().currentUser != null)
+                mutableStateOf(
+                    FirebaseAuth.getInstance().currentUser != null
+                )
             }
 
             LaunchedEffect(Unit) {
@@ -76,7 +78,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun AppNavigation(
     navController: NavHostController,
     chatModel: ChatViewModel,
@@ -106,8 +108,14 @@ private fun AppNavigation(
                 },
                 onSelectFeature = { feature ->
                     when (feature.mode) {
-                        AiMode.LIVE_VOICE -> navController.navigate(Routes.VOICE)
-                        AiMode.LIVE_CAMERA -> navController.navigate(Routes.CAMERA)
+                        AiMode.LIVE_VOICE -> {
+                            navController.navigate(Routes.VOICE)
+                        }
+
+                        AiMode.LIVE_CAMERA -> {
+                            navController.navigate(Routes.CAMERA)
+                        }
+
                         else -> {
                             chatModel.setMode(feature.mode)
                             navController.navigate(Routes.CHAT)
@@ -134,9 +142,17 @@ private fun AppNavigation(
                 },
                 onSelectFeature = { feature ->
                     when (feature.mode) {
-                        AiMode.LIVE_VOICE -> navController.navigate(Routes.VOICE)
-                        AiMode.LIVE_CAMERA -> navController.navigate(Routes.CAMERA)
-                        else -> chatModel.setMode(feature.mode)
+                        AiMode.LIVE_VOICE -> {
+                            navController.navigate(Routes.VOICE)
+                        }
+
+                        AiMode.LIVE_CAMERA -> {
+                            navController.navigate(Routes.CAMERA)
+                        }
+
+                        else -> {
+                            chatModel.setMode(feature.mode)
+                        }
                     }
                 }
             )
@@ -147,7 +163,7 @@ private fun AppNavigation(
                 onBack = {
                     navController.popBackStack()
                 },
-                onOpenChat = { id ->
+                onOpen = { id ->
                     chatModel.open(id)
                     navController.navigate(Routes.CHAT)
                 },
