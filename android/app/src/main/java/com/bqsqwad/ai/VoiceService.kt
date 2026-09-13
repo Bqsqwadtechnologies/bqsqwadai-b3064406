@@ -1,67 +1,96 @@
-package com.bqsqwad.ai
+package com.bqsqwad.ai.voice
 
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
+import com.bqsqwad.ai.AiMode
+import com.bqsqwad.ai.Backend
+import com.bqsqwad.ai.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.io.File
+import java.util.Locale
 import java.util.UUID
+import kotlin.math.max
 
 class VoiceService : Service() {
 
-    private val scope =
+    companion object {
+        private const val CHANNEL_ID = "bq_sqwad_live_voice"
+        private const val NOTIFICATION_ID = 4207
+
+        private const val ACTION_STOP =
+            "com.bqsqwad.ai.voice.STOP"
+
+        private val _active = MutableStateFlow(false)
+        val active: StateFlow<Boolean> = _active
+
+        private val _listening = MutableStateFlow(false)
+        val listeningState: StateFlow<Boolean> = _listening
+
+        private val _speaking = MutableStateFlow(false)
+        val speakingState: StateFlow<Boolean> = _speaking
+
+        private val _rms = MutableStateFlow(0f)
+        val rms: StateFlow<Float> = _rms
+
+        private val _error = MutableStateFlow<String?>(null)
+        val error: StateFlow<String?> = _error
+    }
+
+    private val serviceScope =
         CoroutineScope(
             SupervisorJob() + Dispatchers.Main.immediate
         )
 
-    private var recognizer: SpeechRecognizer? = null
+    private var speechRecognizer: SpeechRecognizer? = null
     private var mediaPlayer: MediaPlayer? = null
+
+    private var recognitionIntent: Intent? = null
+
+    private var sessionJob: Job? = null
+    private var restartJob: Job? = null
+
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
 
-    private var running = false
-    private var listening = false
-    private var speaking = false
-
-    private val conversation =
-        mutableListOf<ChatMessage>()
-
-    private val sessionId =
+    private var sessionId =
         "voice_${UUID.randomUUID()}"
+
+    private var stopping = false
+    private var currentlyProcessing = false
 
     override fun onCreate() {
         super.onCreate()
 
-        createChannel()
-
-        startForeground(
-            NOTIFICATION_ID,
-            notification()
-        )
+        createNotificationChannel()
 
         audioManager =
-            getSystemService(
-                Context.AUDIO_SERVICE
-            ) as AudioManager
+            getSystemService(AUDIO_SERVICE) as AudioManager
 
+        buildRecognitionIntent()
         createRecognizer()
+        requestAudioFocus()
+
+        _error.value = null
     }
 
     override fun onStartCommand(
@@ -70,63 +99,133 @@ class VoiceService : Service() {
         startId: Int
     ): Int {
 
-        when (intent?.action) {
-            ACTION_START -> startListening()
-            ACTION_STOP -> stopListening()
+        if (intent?.action == ACTION_STOP) {
+            stopVoiceSession()
+            return START_NOT_STICKY
         }
+
+        startForeground(
+            NOTIFICATION_ID,
+            buildNotification()
+        )
+
+        stopping = false
+        _active.value = true
+
+        if (speechRecognizer == null) {
+            createRecognizer()
+        }
+
+        startListening()
 
         return START_NOT_STICKY
     }
 
+    private fun buildRecognitionIntent() {
+        recognitionIntent =
+            Intent(
+                RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+            ).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                )
+
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE,
+                    Locale.getDefault()
+                )
+
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,
+                    Locale.getDefault()
+                )
+
+                putExtra(
+                    RecognizerIntent.EXTRA_PARTIAL_RESULTS,
+                    true
+                )
+
+                putExtra(
+                    RecognizerIntent.EXTRA_MAX_RESULTS,
+                    3
+                )
+
+                putExtra(
+                    RecognizerIntent.EXTRA_CALLING_PACKAGE,
+                    packageName
+                )
+            }
+    }
+
     private fun createRecognizer() {
-
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-
             _error.value =
-                "Speech recognition is not available on this device."
-
+                "Voice recognition is unavailable on this device."
             return
         }
 
-        recognizer =
+        speechRecognizer?.destroy()
+
+        speechRecognizer =
             SpeechRecognizer.createSpeechRecognizer(this)
 
-        recognizer?.setRecognitionListener(
+        speechRecognizer?.setRecognitionListener(
             object : RecognitionListener {
 
-                override fun onReadyForSpeech(
-                    params: android.os.Bundle?
-                ) {
-
-                    listening = true
-                    _listening.value = true
+                override fun onReadyForSpeech(params: Bundle?) {
+                    if (!stopping && !_speaking.value) {
+                        _listening.value = true
+                    }
                 }
 
                 override fun onBeginningOfSpeech() {
+                    /*
+                     * BARGE-IN:
+                     * The moment the user starts speaking,
+                     * stop any AI audio immediately.
+                     */
+                    stopAiSpeechImmediately()
 
-                    stopPlayback()
+                    _listening.value = true
+                    _speaking.value = false
+                    _error.value = null
                 }
 
-                override fun onRmsChanged(
-                    rmsdB: Float
-                ) {
-
+                override fun onRmsChanged(rmsdB: Float) {
                     _rms.value =
-                        rmsdB.coerceIn(
+                        max(
                             0f,
-                            12f
+                            rmsdB
                         )
                 }
 
-                override fun onEndOfSpeech() {
+                override fun onBufferReceived(
+                    buffer: ByteArray?
+                ) = Unit
 
-                    listening = false
+                override fun onEndOfSpeech() {
                     _listening.value = false
+                    _rms.value = 0f
+                }
+
+                override fun onError(error: Int) {
+                    _listening.value = false
+                    _rms.value = 0f
+
+                    if (
+                        !stopping &&
+                        !currentlyProcessing
+                    ) {
+                        scheduleListeningRestart()
+                    }
                 }
 
                 override fun onResults(
-                    results: android.os.Bundle?
+                    results: Bundle?
                 ) {
+                    _listening.value = false
+                    _rms.value = 0f
 
                     val text =
                         results
@@ -135,250 +234,172 @@ class VoiceService : Service() {
                             )
                             ?.firstOrNull()
                             ?.trim()
+                            .orEmpty()
 
-                    if (!text.isNullOrBlank()) {
-
-                        processSpeech(text)
-
+                    if (text.isNotBlank()) {
+                        handleUserSpeech(text)
                     } else {
-
-                        restartListening()
-                    }
-                }
-
-                override fun onError(
-                    errorCode: Int
-                ) {
-
-                    listening = false
-                    _listening.value = false
-
-                    if (running) {
-                        restartListening()
+                        scheduleListeningRestart()
                     }
                 }
 
                 override fun onPartialResults(
-                    partialResults: android.os.Bundle?
+                    partialResults: Bundle?
                 ) {
-
-                    val partial =
-                        partialResults
-                            ?.getStringArrayList(
-                                SpeechRecognizer.RESULTS_RECOGNITION
-                            )
-                            ?.firstOrNull()
-
-                    if (!partial.isNullOrBlank()) {
-                        stopPlayback()
-                    }
+                    /*
+                     * Deliberately not displayed.
+                     * Partial recognition is used only internally
+                     * by the speech engine.
+                     */
                 }
-
-                override fun onBufferReceived(
-                    buffer: ByteArray?
-                ) = Unit
 
                 override fun onEvent(
                     eventType: Int,
-                    params: android.os.Bundle?
+                    params: Bundle?
                 ) = Unit
             }
         )
     }
 
     private fun startListening() {
+        if (stopping || currentlyProcessing) return
 
-        if (running) return
+        val recognizer = speechRecognizer
+            ?: return
 
-        running = true
+        val intent =
+            recognitionIntent
+                ?: return
 
-        _active.value = true
+        try {
+            recognizer.cancel()
+
+            _listening.value = false
+
+            recognizer.startListening(intent)
+        } catch (_: Exception) {
+            scheduleListeningRestart()
+        }
+    }
+
+    private fun handleUserSpeech(text: String) {
+        if (stopping) return
+        if (currentlyProcessing) return
+
+        currentlyProcessing = true
+        _listening.value = false
+        _speaking.value = false
         _error.value = null
 
-        requestAudioFocus()
+        sessionJob?.cancel()
 
-        restartListening()
-    }
+        sessionJob =
+            serviceScope.launch(Dispatchers.IO) {
 
-    private fun restartListening() {
-
-        if (!running) return
-
-        scope.launch {
-
-            try {
-
-                recognizer?.cancel()
-
-                val intent =
-                    Intent(
-                        RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-                    ).apply {
-
-                        putExtra(
-                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                try {
+                    val messages =
+                        listOf(
+                            Backend.ChatMessage(
+                                role = "user",
+                                content = text
+                            )
                         )
 
-                        putExtra(
-                            RecognizerIntent.EXTRA_PARTIAL_RESULTS,
-                            true
-                        )
+                    val response =
+                        StringBuilder()
 
-                        putExtra(
-                            RecognizerIntent.EXTRA_MAX_RESULTS,
-                            1
-                        )
+                    Backend.streamChat(
+                        chatId = sessionId,
+                        messages = messages,
+                        deep = false,
+                        mode = AiMode.LIVE_VOICE.id
+                    ) { delta ->
+                        response.append(delta)
                     }
 
-                recognizer?.startListening(intent)
+                    val finalText =
+                        response
+                            .toString()
+                            .trim()
 
-            } catch (e: Exception) {
-
-                _error.value =
-                    e.message
-                        ?: "Unable to start voice recognition."
-            }
-        }
-    }
-
-    private fun processSpeech(
-        text: String
-    ) {
-
-        if (!running) return
-
-        val userMessage =
-            ChatMessage(
-                id =
-                    "voice_u_${System.currentTimeMillis()}",
-                role = "user",
-                text = text
-            )
-
-        conversation.add(userMessage)
-
-        scope.launch {
-
-            try {
-
-                val answer =
-                    StringBuilder()
-
-                Backend.streamChat(
-                    chatId = sessionId,
-                    messages = conversation.toList(),
-                    deep = false,
-                    mode = AiMode.LIVE_VOICE.id
-                ) { delta ->
-
-                    answer.append(delta)
-                }
-
-                val response =
-                    answer
-                        .toString()
-                        .trim()
-
-                if (response.isNotBlank()) {
-
-                    conversation.add(
-                        ChatMessage(
-                            id =
-                                "voice_a_${System.currentTimeMillis()}",
-                            role = "assistant",
-                            text = response
-                        )
-                    )
-
-                    speakResponse(response)
-
-                } else {
-
-                    restartListening()
-                }
-
-            } catch (e: Exception) {
-
-                _error.value =
-                    e.message
-                        ?: "Voice request failed."
-
-                restartListening()
-            }
-        }
-    }
-
-    private fun speakResponse(
-        text: String
-    ) {
-
-        if (!running) return
-
-        scope.launch(Dispatchers.IO) {
-
-            val outputFile =
-                File(
-                    cacheDir,
-                    "voice_${System.currentTimeMillis()}.mp3"
-                )
-
-            try {
-
-                val success =
-                    Backend.speak(
-                        text,
-                        outputFile
-                    )
-
-                if (!success || !outputFile.exists()) {
-
-                    launch(Dispatchers.Main) {
-                        restartListening()
+                    if (
+                        finalText.isNotBlank() &&
+                        !stopping
+                    ) {
+                        speakResponse(finalText)
+                    } else {
+                        currentlyProcessing = false
+                        scheduleListeningRestart()
                     }
 
-                    return@launch
-                }
-
-                launch(Dispatchers.Main) {
-                    playFile(outputFile)
-                }
-
-            } catch (e: Exception) {
-
-                launch(Dispatchers.Main) {
-
+                } catch (t: Throwable) {
                     _error.value =
-                        e.message
-                            ?: "Unable to play the AI voice."
+                        t.message
+                            ?.take(120)
 
-                    restartListening()
+                    currentlyProcessing = false
+
+                    scheduleListeningRestart()
                 }
             }
-        }
     }
 
-    private fun playFile(
-        file: File
-    ) {
+    private fun speakResponse(text: String) {
 
-        if (!running || !file.exists()) {
-
-            restartListening()
-
+        if (stopping) {
+            currentlyProcessing = false
             return
         }
 
-        stopPlayback()
+        serviceScope.launch(Dispatchers.Main.immediate) {
+
+            try {
+                stopAiSpeechImmediately()
+
+                _speaking.value = true
+                _listening.value = false
+
+                val audioUrl =
+                    Backend.speak(
+                        text = text,
+                        target = "voice"
+                    )
+
+                if (
+                    audioUrl.isNullOrBlank() ||
+                    stopping
+                ) {
+                    _speaking.value = false
+                    currentlyProcessing = false
+                    scheduleListeningRestart()
+                    return@launch
+                }
+
+                playAudio(audioUrl)
+
+            } catch (t: Throwable) {
+
+                _speaking.value = false
+                currentlyProcessing = false
+
+                _error.value =
+                    t.message
+                        ?.take(120)
+
+                scheduleListeningRestart()
+            }
+        }
+    }
+
+    private fun playAudio(url: String) {
+
+        stopAiSpeechImmediately()
 
         try {
-
             val player =
                 MediaPlayer()
 
-            player.setDataSource(
-                file.absolutePath
-            )
+            mediaPlayer = player
 
             player.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -391,55 +412,67 @@ class VoiceService : Service() {
                     .build()
             )
 
+            player.setDataSource(url)
+
             player.setOnPreparedListener {
+                if (stopping) {
+                    stopAiSpeechImmediately()
+                    return@setOnPreparedListener
+                }
 
-                speaking = true
                 _speaking.value = true
-
                 it.start()
             }
 
             player.setOnCompletionListener {
-
-                speaking = false
                 _speaking.value = false
-
-                try {
-                    file.delete()
-                } catch (_: Exception) {
-                }
+                currentlyProcessing = false
 
                 releasePlayer()
 
-                restartListening()
+                scheduleListeningRestart(
+                    delayMillis = 120
+                )
             }
 
             player.setOnErrorListener { _, _, _ ->
 
-                speaking = false
                 _speaking.value = false
+                currentlyProcessing = false
 
                 releasePlayer()
 
-                restartListening()
+                scheduleListeningRestart(
+                    delayMillis = 200
+                )
 
                 true
             }
 
-            mediaPlayer = player
-
             player.prepareAsync()
 
-        } catch (_: Exception) {
+        } catch (t: Throwable) {
+
+            _speaking.value = false
+            currentlyProcessing = false
 
             releasePlayer()
 
-            restartListening()
+            _error.value =
+                t.message
+                    ?.take(120)
+
+            scheduleListeningRestart()
         }
     }
 
-    private fun stopPlayback() {
-
+    /**
+     * Immediately interrupts BQ Sqwad AI speech.
+     *
+     * This is intentionally called when Android's speech recognizer
+     * detects the user beginning to speak.
+     */
+    private fun stopAiSpeechImmediately() {
         try {
             mediaPlayer?.stop()
         } catch (_: Exception) {
@@ -447,12 +480,10 @@ class VoiceService : Service() {
 
         releasePlayer()
 
-        speaking = false
         _speaking.value = false
     }
 
     private fun releasePlayer() {
-
         try {
             mediaPlayer?.reset()
         } catch (_: Exception) {
@@ -466,12 +497,35 @@ class VoiceService : Service() {
         mediaPlayer = null
     }
 
+    private fun scheduleListeningRestart(
+        delayMillis: Long = 450
+    ) {
+        if (stopping) return
+        if (currentlyProcessing) return
+
+        restartJob?.cancel()
+
+        restartJob =
+            serviceScope.launch(Dispatchers.Main.immediate) {
+
+                kotlinx.coroutines.delay(delayMillis)
+
+                if (
+                    !stopping &&
+                    !currentlyProcessing
+                ) {
+                    startListening()
+                }
+            }
+    }
+
     private fun requestAudioFocus() {
 
         val manager =
-            audioManager ?: return
+            audioManager
+                ?: return
 
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
             val request =
                 AudioFocusRequest.Builder(
@@ -487,6 +541,16 @@ class VoiceService : Service() {
                             )
                             .build()
                     )
+                    .setAcceptsDelayedFocusGain(true)
+                    .setOnAudioFocusChangeListener { change ->
+
+                        if (
+                            change ==
+                            AudioManager.AUDIOFOCUS_LOSS
+                        ) {
+                            stopAiSpeechImmediately()
+                        }
+                    }
                     .build()
 
             audioFocusRequest = request
@@ -497,7 +561,14 @@ class VoiceService : Service() {
 
             @Suppress("DEPRECATION")
             manager.requestAudioFocus(
-                null,
+                { change ->
+                    if (
+                        change ==
+                        AudioManager.AUDIOFOCUS_LOSS
+                    ) {
+                        stopAiSpeechImmediately()
+                    }
+                },
                 AudioManager.STREAM_MUSIC,
                 AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
             )
@@ -507,9 +578,10 @@ class VoiceService : Service() {
     private fun abandonAudioFocus() {
 
         val manager =
-            audioManager ?: return
+            audioManager
+                ?: return
 
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
             audioFocusRequest?.let {
                 manager.abandonAudioFocusRequest(it)
@@ -522,92 +594,74 @@ class VoiceService : Service() {
         }
     }
 
-    private fun stopListening() {
+    private fun stopVoiceSession() {
 
-        running = false
+        stopping = true
+
+        restartJob?.cancel()
+        sessionJob?.cancel()
 
         try {
-            recognizer?.cancel()
+            speechRecognizer?.cancel()
         } catch (_: Exception) {
         }
 
-        stopPlayback()
-
-        abandonAudioFocus()
-
-        listening = false
+        stopAiSpeechImmediately()
 
         _active.value = false
         _listening.value = false
         _speaking.value = false
         _rms.value = 0f
+        _error.value = null
 
-        stopForeground(
-            STOP_FOREGROUND_REMOVE
-        )
+        currentlyProcessing = false
+
+        stopForeground(STOP_FOREGROUND_REMOVE)
 
         stopSelf()
     }
 
-    override fun onDestroy() {
+    private fun createNotificationChannel() {
 
-        running = false
+        if (
+            Build.VERSION.SDK_INT >=
+            Build.VERSION_CODES.O
+        ) {
 
-        try {
-            recognizer?.destroy()
-        } catch (_: Exception) {
+            val channel =
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "BQ Sqwad AI Live Voice",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description =
+                        "Keeps BQ Sqwad AI Live Voice active."
+                    setShowBadge(false)
+                }
+
+            val manager =
+                getSystemService(
+                    NotificationManager::class.java
+                )
+
+            manager.createNotificationChannel(channel)
         }
-
-        recognizer = null
-
-        stopPlayback()
-
-        abandonAudioFocus()
-
-        _active.value = false
-        _listening.value = false
-        _speaking.value = false
-        _rms.value = 0f
-
-        super.onDestroy()
     }
 
-    override fun onBind(
-        intent: Intent?
-    ): IBinder? = null
-
-    private fun createChannel() {
-
-        if (Build.VERSION.SDK_INT < 26) return
-
-        val manager =
-            getSystemService(
-                NotificationManager::class.java
-            )
-
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                "BQ Sqwad AI Live Voice",
-                NotificationManager.IMPORTANCE_LOW
-            )
-        )
-    }
-
-    private fun notification(): Notification {
+    private fun buildNotification(): Notification {
 
         return NotificationCompat.Builder(
             this,
             CHANNEL_ID
         )
             .setSmallIcon(
-                android.R.drawable.ic_btn_speak_now
+                R.drawable.ic_launcher_foreground
             )
             .setContentTitle(
                 "BQ Sqwad AI"
             )
             .setContentText(
-                "Live conversation is active"
+                "Live Voice conversation is active"
             )
             .setOngoing(true)
             .setCategory(
@@ -619,94 +673,36 @@ class VoiceService : Service() {
             .build()
     }
 
-    companion object {
+    override fun onDestroy() {
 
-        private const val CHANNEL_ID =
-            "bq_sqwad_live_voice"
+        stopping = true
 
-        private const val NOTIFICATION_ID =
-            4203
+        restartJob?.cancel()
+        sessionJob?.cancel()
 
-        const val ACTION_START =
-            "com.bqsqwad.ai.action.START_LIVE_VOICE"
-
-        const val ACTION_STOP =
-            "com.bqsqwad.ai.action.STOP_LIVE_VOICE"
-
-        /*
-         * Public live voice state.
-         *
-         * These are companion properties so VoiceScreen can
-         * safely observe the running VoiceService instance.
-         */
-
-        private val _active =
-            MutableStateFlow(false)
-
-        val active =
-            _active
-
-        private val _listening =
-            MutableStateFlow(false)
-
-        val listeningState =
-            _listening
-
-        private val _speaking =
-            MutableStateFlow(false)
-
-        val speakingState =
-            _speaking
-
-        private val _rms =
-            MutableStateFlow(0f)
-
-        val rms =
-            _rms
-
-        private val _error =
-            MutableStateFlow<String?>(null)
-
-        val error =
-            _error
-
-        fun start(
-            context: Context
-        ) {
-
-            val intent =
-                Intent(
-                    context,
-                    VoiceService::class.java
-                ).apply {
-                    action = ACTION_START
-                }
-
-            if (Build.VERSION.SDK_INT >= 26) {
-
-                context.startForegroundService(
-                    intent
-                )
-
-            } else {
-
-                context.startService(intent)
-            }
+        try {
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
         }
 
-        fun stop(
-            context: Context
-        ) {
+        speechRecognizer = null
 
-            val intent =
-                Intent(
-                    context,
-                    VoiceService::class.java
-                ).apply {
-                    action = ACTION_STOP
-                }
+        stopAiSpeechImmediately()
 
-            context.startService(intent)
-        }
+        abandonAudioFocus()
+
+        _active.value = false
+        _listening.value = false
+        _speaking.value = false
+        _rms.value = 0f
+
+        serviceScope.cancel()
+
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? {
+        return null
     }
 }
