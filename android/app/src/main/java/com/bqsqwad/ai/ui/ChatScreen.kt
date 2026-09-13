@@ -1,7 +1,7 @@
 package com.bqsqwad.ai.ui
 
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -21,36 +21,33 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SmallTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,14 +63,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import coil.compose.AsyncImage
+import com.bqsqwad.ai.AiMode
 import com.bqsqwad.ai.ChatMessage
 import com.bqsqwad.ai.ChatViewModel
-import com.bqsqwad.ai.Features
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
     model: ChatViewModel,
@@ -81,7 +75,7 @@ fun ChatScreen(
     onOpenVoice: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onSelectFeature: (String) -> Unit = {}
+    onSelectFeature: (com.bqsqwad.ai.AiFeature) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -90,35 +84,34 @@ fun ChatScreen(
     var showMenu by remember { mutableStateOf(false) }
     var selectedImage by remember { mutableStateOf<String?>(null) }
 
-    /*
-     * IMPORTANT:
-     * LocalContext.current is intentionally captured ABOVE this callback.
-     * It must not be called from inside the ActivityResult callback.
-     */
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
+
         if (uri == null) return@rememberLauncherForActivityResult
 
         runCatching {
             val resolver = context.contentResolver
+            val mime = resolver.getType(uri) ?: return@runCatching
 
-            val mimeType = resolver.getType(uri)
-            if (mimeType?.startsWith("image/") != true) {
+            if (!mime.startsWith("image/")) {
                 return@runCatching
             }
 
-            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+            val bytes = resolver.openInputStream(uri)
+                ?.use { it.readBytes() }
                 ?: return@runCatching
 
-            if (bytes.isEmpty()) return@runCatching
+            if (bytes.isEmpty()) {
+                return@runCatching
+            }
 
-            val encoded = android.util.Base64.encodeToString(
+            val encoded = Base64.encodeToString(
                 bytes,
-                android.util.Base64.NO_WRAP
+                Base64.NO_WRAP
             )
 
-            selectedImage = "data:${mimeType};base64,$encoded"
+            selectedImage = "data:$mime;base64,$encoded"
         }
     }
 
@@ -128,7 +121,7 @@ fun ChatScreen(
 
     Scaffold(
         topBar = {
-            SmallTopAppBar(
+            TopAppBar(
                 title = {
                     Column {
                         Text(
@@ -137,28 +130,25 @@ fun ChatScreen(
                         )
 
                         Text(
-                            text = when (model.mode.value) {
-                                com.bqsqwad.ai.AiMode.GENERAL -> "The AI That Grows With You"
-                                else -> model.mode.value.id
-                                    .replace("-", " ")
-                                    .replaceFirstChar { it.uppercase() }
-                            },
+                            text = model.mode.value.label,
                             style = MaterialTheme.typography.labelSmall
                         )
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onOpenHistory) {
+                    IconButton(
+                        onClick = onOpenHistory
+                    ) {
                         Icon(
-                            imageVector = Icons.Default.Menu,
+                            Icons.Default.Menu,
                             contentDescription = "History"
                         )
                     }
                 },
                 actions = {
-                    model.credits.value?.let {
+                    model.credits.value?.let { credits ->
                         Text(
-                            text = "₿ $it",
+                            text = "₿ $credits",
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(horizontal = 6.dp)
                         )
@@ -170,11 +160,12 @@ fun ChatScreen(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.Default.MoreVert,
+                            Icons.Default.MoreVert,
                             contentDescription = "More"
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors()
             )
         },
         bottomBar = {
@@ -208,14 +199,15 @@ fun ChatScreen(
                     }
                 }
             )
-        },
-        modifier = Modifier.fillMaxSize()
+        }
     ) { padding ->
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
+
             if (model.messages.isEmpty()) {
                 EmptyChat(
                     onOpenFeatures = {
@@ -226,8 +218,7 @@ fun ChatScreen(
                 )
             } else {
                 MessageList(
-                    messages = model.messages,
-                    modifier = Modifier.fillMaxSize()
+                    messages = model.messages
                 )
             }
 
@@ -235,13 +226,13 @@ fun ChatScreen(
                 StreamingIndicator(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 82.dp)
+                        .padding(bottom = 88.dp)
                 )
             }
 
-            model.error.value?.let { error ->
+            model.error.value?.let { message ->
                 ErrorBanner(
-                    message = error,
+                    message = message,
                     canRetry = model.canRetry.value,
                     onRetry = model::retry,
                     onDismiss = {
@@ -255,6 +246,9 @@ fun ChatScreen(
 
             if (showMenu) {
                 ChatMenu(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
                     onDismiss = {
                         showMenu = false
                     },
@@ -281,17 +275,13 @@ fun ChatScreen(
 
     if (showFeatures) {
         FeatureHubSheet(
+            activeMode = model.mode.value,
             onDismiss = {
                 showFeatures = false
             },
             onSelectFeature = { feature ->
                 showFeatures = false
-
-                when (feature.id) {
-                    "live-voice" -> onOpenVoice()
-                    "live-camera" -> onOpenCamera()
-                    else -> onSelectFeature(feature.id)
-                }
+                onSelectFeature(feature)
             }
         )
     }
@@ -304,12 +294,12 @@ private fun EmptyChat(
     onCamera: () -> Unit
 ) {
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.Center)
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -329,45 +319,42 @@ private fun EmptyChat(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "BQ",
+                    "BQ",
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,
                     style = MaterialTheme.typography.headlineMedium
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
             Text(
-                text = "BQ Sqwad AI",
+                "BQ Sqwad AI",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
-            Text(
-                text = "The AI That Grows With You",
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Text("The AI That Grows With You")
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp))
 
             Button(
                 onClick = onOpenFeatures,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
+                    Icons.Default.Add,
                     contentDescription = null
                 )
 
-                Spacer(modifier = Modifier.size(8.dp))
+                Spacer(Modifier.size(8.dp))
 
                 Text("Explore AI Features")
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -378,12 +365,10 @@ private fun EmptyChat(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Mic,
+                        Icons.Default.Mic,
                         contentDescription = null
                     )
-
-                    Spacer(modifier = Modifier.size(5.dp))
-
+                    Spacer(Modifier.size(5.dp))
                     Text("Live Voice")
                 }
 
@@ -392,12 +377,10 @@ private fun EmptyChat(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CameraAlt,
+                        Icons.Default.CameraAlt,
                         contentDescription = null
                     )
-
-                    Spacer(modifier = Modifier.size(5.dp))
-
+                    Spacer(Modifier.size(5.dp))
                     Text("Live Camera")
                 }
             }
@@ -407,16 +390,16 @@ private fun EmptyChat(
 
 @Composable
 private fun MessageList(
-    messages: List<ChatMessage>,
-    modifier: Modifier = Modifier
+    messages: List<ChatMessage>
 ) {
     LazyColumn(
-        modifier = modifier.padding(horizontal = 12.dp),
-        reverseLayout = false,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
         items(
@@ -427,7 +410,7 @@ private fun MessageList(
         }
 
         item {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -436,11 +419,11 @@ private fun MessageList(
 private fun MessageBubble(
     message: ChatMessage
 ) {
-    val isUser = message.role == "user"
+    val user = message.role == "user"
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isUser) {
+        horizontalArrangement = if (user) {
             Arrangement.End
         } else {
             Arrangement.Start
@@ -448,11 +431,11 @@ private fun MessageBubble(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(
-                if (isUser) 0.88f else 0.94f
+                if (user) 0.88f else 0.94f
             ),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(
-                containerColor = if (isUser) {
+                containerColor = if (user) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
@@ -472,14 +455,14 @@ private fun MessageBubble(
                     )
 
                     if (message.text.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
 
                 if (message.text.isNotBlank()) {
                     Text(
-                        text = message.text,
-                        color = if (isUser) {
+                        message.text,
+                        color = if (user) {
                             Color.White
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -493,7 +476,7 @@ private fun MessageBubble(
 
 @Composable
 private fun StreamingIndicator(
-    modifier: Modifier = Modifier
+    modifier: Modifier
 ) {
     Card(
         modifier = modifier,
@@ -511,7 +494,7 @@ private fun StreamingIndicator(
                 strokeWidth = 2.dp
             )
 
-            Spacer(modifier = Modifier.size(8.dp))
+            Spacer(Modifier.size(8.dp))
 
             Text("BQ Sqwad AI is thinking…")
         }
@@ -524,26 +507,26 @@ private fun ErrorBanner(
     canRetry: Boolean,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp)
+            Modifier.padding(12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = message,
+                    message,
                     modifier = Modifier.weight(1f)
                 )
 
                 IconButton(onClick = onDismiss) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        Icons.Default.Close,
                         contentDescription = "Dismiss"
                     )
                 }
@@ -575,12 +558,11 @@ private fun ChatComposer(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(
-                start = 10.dp,
-                end = 10.dp,
-                top = 6.dp,
-                bottom = 8.dp
+                horizontal = 10.dp,
+                vertical = 8.dp
             )
     ) {
+
         selectedImage?.let { image ->
             Card(
                 modifier = Modifier
@@ -589,7 +571,7 @@ private fun ChatComposer(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(8.dp),
+                    Modifier.padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AsyncImage(
@@ -601,7 +583,7 @@ private fun ChatComposer(
                     )
 
                     Text(
-                        text = "Image attached",
+                        "Image attached",
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 10.dp)
@@ -609,8 +591,8 @@ private fun ChatComposer(
 
                     IconButton(onClick = onRemoveImage) {
                         Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Remove image"
+                            Icons.Default.Close,
+                            contentDescription = "Remove"
                         )
                     }
                 }
@@ -626,8 +608,8 @@ private fun ChatComposer(
                 enabled = !streaming
             ) {
                 Icon(
-                    imageVector = Icons.Default.AttachFile,
-                    contentDescription = "Attach image"
+                    Icons.Default.AttachFile,
+                    contentDescription = "Attach"
                 )
             }
 
@@ -636,8 +618,8 @@ private fun ChatComposer(
                 enabled = !streaming
             ) {
                 Icon(
-                    imageVector = Icons.Default.CameraAlt,
-                    contentDescription = "Live Camera"
+                    Icons.Default.CameraAlt,
+                    contentDescription = "Camera"
                 )
             }
 
@@ -661,7 +643,7 @@ private fun ChatComposer(
                 shape = RoundedCornerShape(22.dp)
             )
 
-            Spacer(modifier = Modifier.size(4.dp))
+            Spacer(Modifier.size(4.dp))
 
             if (streaming) {
                 IconButton(
@@ -669,24 +651,26 @@ private fun ChatComposer(
                     enabled = false
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Stop,
+                        Icons.Default.Stop,
                         contentDescription = "Generating"
                     )
                 }
-            } else if (text.isBlank() && selectedImage == null) {
+            } else if (
+                text.isBlank() &&
+                selectedImage == null
+            ) {
                 IconButton(onClick = onVoice) {
                     Icon(
-                        imageVector = Icons.Default.Mic,
-                        contentDescription = "Live Voice"
+                        Icons.Default.Mic,
+                        contentDescription = "Voice"
                     )
                 }
             } else {
                 IconButton(onClick = onSend) {
                     Icon(
-                        imageVector = Icons.Default.Send,
+                        Icons.Default.Send,
                         contentDescription = "Send"
                     )
-                }
             }
         }
     }
@@ -694,6 +678,7 @@ private fun ChatComposer(
 
 @Composable
 private fun ChatMenu(
+    modifier: Modifier,
     onDismiss: () -> Unit,
     onHistory: () -> Unit,
     onFeatures: () -> Unit,
@@ -701,13 +686,11 @@ private fun ChatMenu(
     onNewChat: () -> Unit
 ) {
     Card(
-        modifier = Modifier
-            .padding(top = 8.dp, end = 8.dp)
-            .alignTopEnd(),
+        modifier = modifier,
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 6.dp)
+            Modifier.padding(vertical = 6.dp)
         ) {
             MenuItem("New chat", onNewChat)
             MenuItem("AI Features", onFeatures)
@@ -724,7 +707,7 @@ private fun MenuItem(
     onClick: () -> Unit
 ) {
     Text(
-        text = title,
+        title,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -734,103 +717,3 @@ private fun MenuItem(
             )
     )
 }
-
-@Composable
-private fun FeatureHubSheet(
-    onDismiss: () -> Unit,
-    onSelectFeature: (com.bqsqwad.ai.AiFeature) -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = 18.dp,
-                    end = 18.dp,
-                    bottom = 30.dp
-                )
-        ) {
-            Text(
-                text = "BQ Sqwad AI",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "Explore your AI features",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-            )
-
-            Features.all.forEach { feature ->
-                FeatureRow(
-                    feature = feature,
-                    onClick = {
-                        onSelectFeature(feature)
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FeatureRow(
-    feature: com.bqsqwad.ai.AiFeature,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(15.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(15.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(
-                        MaterialTheme.colorScheme.primaryContainer
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = feature.icon,
-                    style = MaterialTheme.typography.titleLarge
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            ) {
-                Text(
-                    text = feature.name,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = feature.description,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-    }
-}
-
-One important correction: this file assumes your existing "Features.kt" contains "Features.all" and "AiFeature" exactly as we set them up. It also deliberately captures "LocalContext.current" before the picker callback, fixing the compiler error you hit.
-
-If your workflow is already running, don't restart it just because you're reading this. If you haven't committed this replacement yet, replace the file, commit/push, and then run the workflow again.
