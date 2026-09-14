@@ -23,11 +23,25 @@ jobs:
       - name: Set up Android
         uses: android-actions/setup-android@v3
 
-      - name: Install Android Build Tools
+      - name: Accept Android SDK licenses
         run: |
-          sdkmanager "platform-tools" "build-tools;35.0.0"
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Verify Android tools
+        run: |
+          adb version
+          zipalign -h > /dev/null
+          apksigner version
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -71,7 +85,7 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease --stacktrace
 
       - name: Find APK
         id: find_apk
