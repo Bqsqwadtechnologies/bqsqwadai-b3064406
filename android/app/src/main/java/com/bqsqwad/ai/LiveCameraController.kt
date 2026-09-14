@@ -95,7 +95,6 @@ class LiveCameraController(
                         providerFuture.get()
 
                     cameraProvider = provider
-
                     bindCamera(provider)
 
                 } catch (e: Exception) {
@@ -236,7 +235,9 @@ class LiveCameraController(
                         released ||
                         !aiEyesEnabled
                     ) {
-                        bitmap.recycle()
+                        if (!bitmap.isRecycled) {
+                            bitmap.recycle()
+                        }
                         return@launch
                     }
 
@@ -247,7 +248,9 @@ class LiveCameraController(
                             maxDimension = MAX_IMAGE_DIMENSION
                         )
 
-                    bitmap.recycle()
+                    if (!bitmap.isRecycled) {
+                        bitmap.recycle()
+                    }
 
                     val observation =
                         LiveCameraVision.analyze(
@@ -610,7 +613,7 @@ class LiveCameraController(
             val output =
                 ByteArrayOutputStream()
 
-            val compressed: Boolean =
+            val compressed =
                 yuvImage.compressToJpeg(
                     Rect(
                         0,
@@ -622,7 +625,13 @@ class LiveCameraController(
                     output
                 )
 
-            if (!compressed) {
+            /*
+             * compressToJpeg() returns Boolean?.
+             *
+             * Convert the nullable result to a definite Boolean
+             * before continuing.
+             */
+            if (compressed != true) {
                 return null
             }
 
@@ -639,10 +648,7 @@ class LiveCameraController(
                     0,
                     jpegBytes.size
                 )
-
-            if (decoded == null) {
-                return null
-            }
+                    ?: return null
 
             rotateBitmap(
                 decoded,
@@ -724,8 +730,11 @@ class LiveCameraController(
                     outputOffset + 1 <
                     nv21.size
                 ) {
+                    /*
+                     * NV21 requires V then U.
+                     */
                     nv21[outputOffset++] =
-                        vBuffer.get(uIndex)
+                        vBuffer.get(vIndex)
 
                     nv21[outputOffset++] =
                         uBuffer.get(uIndex)
