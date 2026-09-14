@@ -29,10 +29,12 @@ export const Route = createFileRoute("/api/native/consent")({
           | null;
         if (!body) return nativeError("A consent choice is required.", 400);
 
-        const improvement =
-          body.aiImprovement === "accepted" || body.aiImprovement === "rejected"
-            ? body.aiImprovement
-            : undefined;
+        const improvement: "accepted" | "rejected" | undefined =
+          body.aiImprovement === "accepted"
+            ? "accepted"
+            : body.aiImprovement === "rejected"
+              ? "rejected"
+              : undefined;
         const update = {
           ...(body.privacyAccepted === true ? { privacyAccepted: true } : {}),
           ...(improvement ? { aiImprovement: improvement } : {}),
