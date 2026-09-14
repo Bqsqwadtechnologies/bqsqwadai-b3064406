@@ -117,6 +117,30 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => checkoutInput.parse(data))
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
+    // One authoritative checkout path, shared with the native app.
+    const { startCheckout } = await import("./checkout.server");
+    return startCheckout({
+      uid: user.uid,
+      email: user.email,
+      kind: data.kind,
+      planId: data.planId,
+      ...(data.promoCode ? { promoCode: data.promoCode } : {}),
+      origin: data.origin,
+      autoRenew: data.autoRenew === true,
+    });
+  });
+
+/** Legacy inline implementation, replaced by checkout.server.ts. */
+const unusedLegacyCheckout = async (data: {
+  idToken: string;
+  kind: "subscription";
+  planId: string;
+  promoCode?: string;
+  origin: string;
+  autoRenew?: boolean;
+}) => {
+  {
+    const user = await requireUser(data.idToken);
     const credits = await import("./credits.server");
     const paystack = await import("./paystack.server");
     const pricing = await credits.getPricing();

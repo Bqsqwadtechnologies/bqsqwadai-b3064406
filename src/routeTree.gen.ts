@@ -76,6 +76,7 @@ import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/refe
 import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
 import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
+import { Route as ApiNativeCheckoutRouteImport } from './routes/api/native/checkout'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
@@ -419,6 +420,11 @@ const ApiNativeConsentRoute = ApiNativeConsentRouteImport.update({
   path: '/api/native/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeCheckoutRoute = ApiNativeCheckoutRouteImport.update({
+  id: '/api/native/checkout',
+  path: '/api/native/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeChatsRoute = ApiNativeChatsRouteImport.update({
   id: '/api/native/chats',
   path: '/api/native/chats',
@@ -489,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
+  '/api/native/checkout': typeof ApiNativeCheckoutRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
@@ -560,6 +567,7 @@ export interface FileRoutesByTo {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
+  '/api/native/checkout': typeof ApiNativeCheckoutRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
@@ -633,6 +641,7 @@ export interface FileRoutesById {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
+  '/api/native/checkout': typeof ApiNativeCheckoutRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
@@ -707,6 +716,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/chats'
+    | '/api/native/checkout'
     | '/api/native/consent'
     | '/api/native/me'
     | '/api/native/pricing'
@@ -778,6 +788,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/chats'
+    | '/api/native/checkout'
     | '/api/native/consent'
     | '/api/native/me'
     | '/api/native/pricing'
@@ -850,6 +861,7 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/chats'
+    | '/api/native/checkout'
     | '/api/native/consent'
     | '/api/native/me'
     | '/api/native/pricing'
@@ -920,6 +932,7 @@ export interface RootRouteChildren {
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiNativeBillingRoute: typeof ApiNativeBillingRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
+  ApiNativeCheckoutRoute: typeof ApiNativeCheckoutRoute
   ApiNativeConsentRoute: typeof ApiNativeConsentRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
   ApiNativePricingRoute: typeof ApiNativePricingRoute
@@ -1410,6 +1423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/checkout': {
+      id: '/api/native/checkout'
+      path: '/api/native/checkout'
+      fullPath: '/api/native/checkout'
+      preLoaderRoute: typeof ApiNativeCheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/chats': {
       id: '/api/native/chats'
       path: '/api/native/chats'
@@ -1509,6 +1529,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiNativeBillingRoute: ApiNativeBillingRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
+  ApiNativeCheckoutRoute: ApiNativeCheckoutRoute,
   ApiNativeConsentRoute: ApiNativeConsentRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,
   ApiNativePricingRoute: ApiNativePricingRoute,
