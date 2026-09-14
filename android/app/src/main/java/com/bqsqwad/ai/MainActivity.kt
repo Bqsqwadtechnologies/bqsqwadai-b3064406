@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -24,9 +25,7 @@ import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
 
-    override fun onCreate(
-        savedInstanceState: Bundle?
-    ) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
@@ -38,18 +37,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BqSqwadApp() {
 
-    val navController =
-        rememberNavController()
+    val navController = rememberNavController()
 
-    val auth =
-        remember {
-            FirebaseAuth.getInstance()
-        }
+    val auth = remember {
+        FirebaseAuth.getInstance()
+    }
 
-    val chatModel =
-        remember {
-            ChatViewModel()
-        }
+    val chatModel = remember {
+        ChatViewModel()
+    }
 
     val startDestination =
         if (auth.currentUser != null) {
@@ -71,14 +67,27 @@ private fun BqSqwadApp() {
             composable(Routes.AUTH) {
 
                 AuthScreen(
+
                     onSignedIn = {
 
                         navController.navigate(
                             Routes.CHAT
                         ) {
-                            popUpTo(
-                                Routes.AUTH
-                            ) {
+                            popUpTo(Routes.AUTH) {
+                                inclusive = true
+                            }
+
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onSignedOut = {
+                        FirebaseAuth.getInstance().signOut()
+
+                        navController.navigate(
+                            Routes.AUTH
+                        ) {
+                            popUpTo(0) {
                                 inclusive = true
                             }
 
@@ -195,10 +204,6 @@ private fun BqSqwadApp() {
 
                     onOpen = { chatId ->
 
-                        /*
-                         * ChatViewModel uses open(),
-                         * not openChat().
-                         */
                         chatModel.open(chatId)
 
                         navController.navigate(
@@ -295,10 +300,9 @@ private fun BqSqwadApp() {
                     },
 
                     onConnectChannel = {
-                        // Native Business channel
-                        // connection wiring will be
-                        // connected to the authenticated
-                        // backend endpoint.
+                        // Business channel connection
+                        // will use the authenticated
+                        // native backend.
                     },
 
                     onOpenKnowledge = {
@@ -331,7 +335,7 @@ private fun BqSqwadApp() {
  */
 private fun openFeature(
     feature: AiFeature,
-    navController: androidx.navigation.NavHostController,
+    navController: NavHostController,
     chatModel: ChatViewModel
 ) {
 
@@ -385,30 +389,21 @@ private fun openFeature(
  */
 private object Routes {
 
-    const val AUTH =
-        "auth"
+    const val AUTH = "auth"
 
-    const val HOME =
-        "home"
+    const val HOME = "home"
 
-    const val CHAT =
-        "chat"
+    const val CHAT = "chat"
 
-    const val HISTORY =
-        "history"
+    const val HISTORY = "history"
 
-    const val VOICE =
-        "voice"
+    const val VOICE = "voice"
 
-    const val CAMERA =
-        "camera"
+    const val CAMERA = "camera"
 
-    const val SETTINGS =
-        "settings"
+    const val SETTINGS = "settings"
 
-    const val COMPANION =
-        "companion"
+    const val COMPANION = "companion"
 
-    const val BUSINESS =
-        "business"
+    const val BUSINESS = "business"
 }
