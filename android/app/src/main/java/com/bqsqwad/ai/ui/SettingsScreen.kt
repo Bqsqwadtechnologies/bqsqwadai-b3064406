@@ -150,6 +150,16 @@ fun SettingsScreen(
                                 account?.credits ?: 0
                             }"
                         )
+
+                        Spacer(
+                            modifier = Modifier.height(10.dp)
+                        )
+
+                        Button(
+                            onClick = onOpenCredits
+                        ) {
+                            Text("Credits, plans & receipts")
+                        }
                     }
                 }
 
