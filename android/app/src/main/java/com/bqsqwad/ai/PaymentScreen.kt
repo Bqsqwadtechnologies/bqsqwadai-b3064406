@@ -1,7 +1,6 @@
 package com.bqsqwad.ai
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +35,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -46,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +65,7 @@ fun PaymentScreen(
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var pricing by remember {
         mutableStateOf<PaymentPricing?>(null)
@@ -100,7 +102,7 @@ fun PaymentScreen(
     /*
      * Load the server's current pricing.
      *
-     * Prices are never hard-coded here.
+     * Prices remain completely server-authoritative.
      */
     LaunchedEffect(Unit) {
         loading = true
@@ -123,8 +125,8 @@ fun PaymentScreen(
     }
 
     /*
-     * Whenever the selected plan changes, ask the server for
-     * the authoritative payment preview.
+     * Whenever the selected plan changes, request the authoritative
+     * payment preview from the server.
      */
     LaunchedEffect(selectedPlan?.id) {
         val plan = selectedPlan ?: return@LaunchedEffect
@@ -188,19 +190,16 @@ fun PaymentScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                    .padding(
+                        horizontal = 18.dp,
+                        vertical = 8.dp
+                    )
             ) {
 
-                /*
-                 * Security header
-                 */
                 SecurePaymentHeader()
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                /*
-                 * Error
-                 */
                 errorMessage?.let { message ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -220,9 +219,6 @@ fun PaymentScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                /*
-                 * Success
-                 */
                 successMessage?.let { message ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -233,10 +229,12 @@ fun PaymentScreen(
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment =
+                                Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector =
+                                    Icons.Default.CheckCircle,
                                 contentDescription = null
                             )
 
@@ -249,9 +247,6 @@ fun PaymentScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                /*
-                 * Plan selection
-                 */
                 Text(
                     text = "Choose your plan",
                     style = MaterialTheme.typography.titleLarge,
@@ -272,6 +267,7 @@ fun PaymentScreen(
                                     selectedPlan = plan
                                     preview = null
                                     successMessage = null
+                                    errorMessage = null
                                 }
                             }
                         )
@@ -281,9 +277,6 @@ fun PaymentScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                /*
-                 * Authoritative payment conversion
-                 */
                 selectedPlan?.let { plan ->
 
                     Text(
@@ -303,9 +296,6 @@ fun PaymentScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                /*
-                 * Payment methods
-                 */
                 Text(
                     text = "Supported payment methods",
                     style = MaterialTheme.typography.titleLarge,
@@ -317,7 +307,8 @@ fun PaymentScreen(
                 Text(
                     text = "Available payment methods are confirmed by the secure checkout.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color =
+                        MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -326,29 +317,27 @@ fun PaymentScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                /*
-                 * Currency explanation
-                 */
                 CurrencyConversionNotice()
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                /*
-                 * Checkout
-                 */
                 Button(
                     onClick = {
                         val plan = selectedPlan ?: return@Button
+
+                        if (checkoutLoading) {
+                            return@Button
+                        }
 
                         checkoutLoading = true
                         errorMessage = null
                         successMessage = null
 
                         /*
-                         * Checkout is initialized by the BQ Sqwad server.
-                         * Android never talks directly to Paystack.
+                         * Hosted checkout is initialized by the BQ Sqwad
+                         * server. Android never talks directly to Paystack.
                          */
-                        kotlinx.coroutines.MainScope().launch {
+                        scope.launch {
                             runCatching {
                                 repository.startCheckout(
                                     planId = plan.id,
@@ -366,12 +355,17 @@ fun PaymentScreen(
                                     errorMessage =
                                         "The secure checkout address is invalid."
                                 } else {
-                                    context.startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            uri
+                                    try {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                uri
+                                            )
                                         )
-                                    )
+                                    } catch (e: Exception) {
+                                        errorMessage =
+                                            "Unable to open secure checkout."
+                                    }
                                 }
 
                             }.onFailure {
@@ -420,14 +414,12 @@ fun PaymentScreen(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color =
+                        MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                /*
-                 * Security information
-                 */
                 SecurityInformation()
 
                 Spacer(modifier = Modifier.height(30.dp))
@@ -471,7 +463,8 @@ private fun SecurePaymentHeader() {
                     Text(
                         text = "Protected payment processing",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color =
+                            MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -515,10 +508,11 @@ private fun PaymentPlanCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor =
-                if (selected)
+                if (selected) {
                     MaterialTheme.colorScheme.primaryContainer
-                else
+                } else {
                     MaterialTheme.colorScheme.surface
+                }
         )
     ) {
         Column(
@@ -527,8 +521,10 @@ private fun PaymentPlanCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement =
+                    Arrangement.SpaceBetween,
+                verticalAlignment =
+                    Alignment.CenterVertically
             ) {
                 Text(
                     text = plan.name,
@@ -548,7 +544,8 @@ private fun PaymentPlanCard(
                                 horizontal = 10.dp,
                                 vertical = 5.dp
                             ),
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color =
+                            MaterialTheme.colorScheme.onPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -566,26 +563,26 @@ private fun PaymentPlanCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            plan.monthlyPriceUsd?.let {
+            plan.monthlyPriceUsd?.let { price ->
                 Text(
-                    text = "$${formatUsd(it)} / month",
+                    text = "$${formatUsd(price)} / month",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            plan.yearlyPriceUsd?.let {
+            plan.yearlyPriceUsd?.let { price ->
                 Text(
-                    text = "$${formatUsd(it)} / year",
+                    text = "$${formatUsd(price)} / year",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
 
-            if (plan.credits != null) {
+            plan.credits?.let { credits ->
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "${plan.credits} BQ credits",
+                    text = "$credits BQ credits",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -660,36 +657,38 @@ private fun PaymentSummaryCard(
                 }
             } else if (preview != null) {
 
-                /*
-                 * These values come from the server's payment preview.
-                 */
                 SummaryRow(
                     label = "Plan",
-                    value = preview.planName
+                    value = preview.planName ?: plan.name
                 )
 
-                SummaryRow(
-                    label = "Listed price",
-                    value =
-                        "${preview.listedCurrency} ${
-                            formatAmount(preview.listedAmount)
-                        }"
-                )
+                preview.listedAmount?.let { amount ->
+                    SummaryRow(
+                        label = "Listed price",
+                        value = buildAmountText(
+                            currency = preview.listedCurrency,
+                            amount = amount
+                        )
+                    )
+                }
 
-                SummaryRow(
-                    label = "Payment currency",
-                    value =
-                        "${preview.settlementCurrency} ${
-                            formatAmount(preview.settlementAmount)
-                        }"
-                )
+                preview.settlementAmount?.let { amount ->
+                    SummaryRow(
+                        label = "Payment currency",
+                        value = buildAmountText(
+                            currency = preview.settlementCurrency,
+                            amount = amount
+                        )
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                     text = "The final settlement amount is calculated securely by BQ Sqwad AI's payment server using the current configured conversion rules.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color =
+                        MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(
@@ -710,11 +709,13 @@ private fun SummaryRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement =
+            Arrangement.SpaceBetween
     ) {
         Text(
             text = label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color =
+                MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Text(
@@ -731,15 +732,14 @@ private fun SummaryRow(
 
 @Composable
 private fun PaymentMethodsRow() {
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement =
+            Arrangement.spacedBy(10.dp)
     ) {
         BqPaymentMethods.supportedPreview.forEach { method ->
-
             PaymentMethodLogo(
                 id = method.id,
                 name = method.name
@@ -770,11 +770,15 @@ private fun PaymentMethodLogo(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment =
+                Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 72.dp, height = 42.dp)
+                    .size(
+                        width = 72.dp,
+                        height = 42.dp
+                    )
                     .clip(RoundedCornerShape(8.dp))
                     .background(
                         MaterialTheme.colorScheme.surfaceVariant
@@ -831,7 +835,7 @@ private fun CurrencyConversionNotice() {
                 Spacer(modifier = Modifier.height(5.dp))
 
                 Text(
-                    text = "Your BQ Sqwad AI price is displayed in USD. Before checkout, the server calculates the applicable settlement amount in the supported Paystack settlement currency, such as NGN, using the configured payment conversion.",
+                    text = "Your BQ Sqwad AI price is displayed in USD. Before checkout, the server calculates the applicable settlement amount in the supported Paystack settlement currency using the configured payment conversion.",
                     style = MaterialTheme.typography.bodySmall
                 )
 
@@ -879,11 +883,17 @@ private fun SecurityInformation() {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            SecurityPoint("Payment verification happens on the server.")
+            SecurityPoint(
+                "Payment verification happens on the server."
+            )
 
-            SecurityPoint("BQ Sqwad AI does not expose payment credentials to the app.")
+            SecurityPoint(
+                "BQ Sqwad AI does not expose payment credentials to the app."
+            )
 
-            SecurityPoint("Your account is credited only after successful server-side verification.")
+            SecurityPoint(
+                "Your account is credited only after successful server-side verification."
+            )
         }
     }
 }
@@ -918,9 +928,31 @@ private fun SecurityPoint(
 /* -------------------------------------------------------------------------- */
 
 private fun formatUsd(value: Double): String {
-    return String.format("%.2f", value)
+    return String.format(
+        Locale.US,
+        "%.2f",
+        value
+    )
 }
 
 private fun formatAmount(value: Double): String {
-    return String.format("%.2f", value)
+    return String.format(
+        Locale.US,
+        "%.2f",
+        value
+    )
+}
+
+private fun buildAmountText(
+    currency: String?,
+    amount: Double
+): String {
+    val safeCurrency =
+        currency?.takeIf { it.isNotBlank() } ?: ""
+
+    return if (safeCurrency.isBlank()) {
+        formatAmount(amount)
+    } else {
+        "$safeCurrency ${formatAmount(amount)}"
+    }
 }
