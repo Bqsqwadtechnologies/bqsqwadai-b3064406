@@ -10,7 +10,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-
 import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.BusinessScreen
 import com.bqsqwad.ai.ui.CameraScreen
@@ -20,7 +19,6 @@ import com.bqsqwad.ai.ui.HistoryScreen
 import com.bqsqwad.ai.ui.HomeScreen
 import com.bqsqwad.ai.ui.SettingsScreen
 import com.bqsqwad.ai.ui.VoiceScreen
-
 import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
@@ -67,27 +65,12 @@ private fun BqSqwadApp() {
             composable(Routes.AUTH) {
 
                 AuthScreen(
-
                     onSignedIn = {
 
                         navController.navigate(
                             Routes.CHAT
                         ) {
                             popUpTo(Routes.AUTH) {
-                                inclusive = true
-                            }
-
-                            launchSingleTop = true
-                        }
-                    },
-
-                    onSignedOut = {
-                        FirebaseAuth.getInstance().signOut()
-
-                        navController.navigate(
-                            Routes.AUTH
-                        ) {
-                            popUpTo(0) {
                                 inclusive = true
                             }
 
@@ -256,8 +239,24 @@ private fun BqSqwadApp() {
             composable(Routes.SETTINGS) {
 
                 SettingsScreen(
+
                     onBack = {
                         navController.popBackStack()
+                    },
+
+                    onSignedOut = {
+
+                        auth.signOut()
+
+                        navController.navigate(
+                            Routes.AUTH
+                        ) {
+                            popUpTo(0) {
+                                inclusive = true
+                            }
+
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -390,20 +389,12 @@ private fun openFeature(
 private object Routes {
 
     const val AUTH = "auth"
-
     const val HOME = "home"
-
     const val CHAT = "chat"
-
     const val HISTORY = "history"
-
     const val VOICE = "voice"
-
     const val CAMERA = "camera"
-
     const val SETTINGS = "settings"
-
     const val COMPANION = "companion"
-
     const val BUSINESS = "business"
 }
