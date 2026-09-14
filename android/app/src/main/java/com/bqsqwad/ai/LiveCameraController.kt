@@ -587,14 +587,14 @@ class LiveCameraController(
     private fun imageProxyToBitmap(
         image: ImageProxy
     ): Bitmap? {
-        return try {
-            if (
-                image.format !=
-                ImageFormat.YUV_420_888
-            ) {
-                return null
-            }
+        if (
+            image.format !=
+            ImageFormat.YUV_420_888
+        ) {
+            return null
+        }
 
+        return try {
             val nv21 =
                 yuv420ToNv21(image)
 
@@ -610,11 +610,7 @@ class LiveCameraController(
             val output =
                 ByteArrayOutputStream()
 
-            /*
-             * Do not use a nullable success result here.
-             * YuvImage.compressToJpeg() returns Boolean.
-             */
-            val compressed =
+            val compressed: Boolean =
                 yuvImage.compressToJpeg(
                     Rect(
                         0,
@@ -637,15 +633,19 @@ class LiveCameraController(
                 return null
             }
 
-            val bitmap =
+            val decoded =
                 BitmapFactory.decodeByteArray(
                     jpegBytes,
                     0,
                     jpegBytes.size
-                ) ?: return null
+                )
+
+            if (decoded == null) {
+                return null
+            }
 
             rotateBitmap(
-                bitmap,
+                decoded,
                 image.imageInfo.rotationDegrees
             )
 
@@ -725,7 +725,7 @@ class LiveCameraController(
                     nv21.size
                 ) {
                     nv21[outputOffset++] =
-                        vBuffer.get(vIndex)
+                        vBuffer.get(uIndex)
 
                     nv21[outputOffset++] =
                         uBuffer.get(uIndex)
