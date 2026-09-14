@@ -88,7 +88,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             _error
 
         fun start(context: Context) {
-
             val intent =
                 Intent(
                     context,
@@ -98,7 +97,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 }
 
             try {
-
                 if (
                     Build.VERSION.SDK_INT >=
                     Build.VERSION_CODES.O
@@ -107,13 +105,9 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                         intent
                     )
                 } else {
-                    context.startService(
-                        intent
-                    )
+                    context.startService(intent)
                 }
-
             } catch (t: Throwable) {
-
                 _error.value =
                     t.message
                         ?.take(160)
@@ -122,7 +116,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         }
 
         fun stop(context: Context) {
-
             val intent =
                 Intent(
                     context,
@@ -132,11 +125,8 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 }
 
             try {
-
                 context.startService(intent)
-
             } catch (_: Exception) {
-
                 try {
                     context.stopService(
                         Intent(
@@ -165,11 +155,8 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
     private var recognitionIntent:
         Intent? = null
 
-    private var sessionJob:
-        Job? = null
-
-    private var restartJob:
-        Job? = null
+    private var sessionJob: Job? = null
+    private var restartJob: Job? = null
 
     private var audioManager:
         AudioManager? = null
@@ -177,30 +164,18 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
     private var audioFocusRequest:
         AudioFocusRequest? = null
 
-    /**
-     * One persistent voice conversation.
-     */
     private var sessionId =
         "voice_${UUID.randomUUID()}"
 
-    /**
-     * Keeps recent turns so Live Voice behaves like a real conversation.
-     */
     private val conversation =
         mutableListOf<ChatMessage>()
 
     private var stopping = false
-
     private var currentlyProcessing = false
-
     private var recognizerStarting = false
-
     private var ttsReady = false
-
     private var pendingSpeech: String? = null
-
-    private var lastRecognitionError =
-        0
+    private var lastRecognitionError = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -213,24 +188,15 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             ) as AudioManager
 
         buildRecognitionIntent()
-
         createRecognizer()
-
         initializeTextToSpeech()
-
         requestAudioFocus()
 
         _error.value = null
     }
 
-    // -------------------------------------------------------------------------
-    // Text-to-speech
-    // -------------------------------------------------------------------------
-
     private fun initializeTextToSpeech() {
-
         try {
-
             textToSpeech =
                 TextToSpeech(
                     applicationContext,
@@ -238,9 +204,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 )
 
             configureTextToSpeech()
-
         } catch (t: Throwable) {
-
             ttsReady = false
 
             _error.value =
@@ -251,20 +215,16 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun configureTextToSpeech() {
-
         textToSpeech?.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
 
                 override fun onStart(
                     utteranceId: String?
                 ) {
-
                     serviceScope.launch(
                         Dispatchers.Main.immediate
                     ) {
-
                         if (!stopping) {
-
                             _speaking.value = true
                             _listening.value = false
                             _rms.value = 0f
@@ -275,18 +235,13 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 override fun onDone(
                     utteranceId: String?
                 ) {
-
                     serviceScope.launch(
                         Dispatchers.Main.immediate
                     ) {
-
                         if (!stopping) {
-
                             _speaking.value = false
                             currentlyProcessing = false
-
                             requestAudioFocus()
-
                             scheduleListeningRestart(
                                 LISTEN_RESTART_DELAY
                             )
@@ -297,13 +252,10 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 override fun onError(
                     utteranceId: String?
                 ) {
-
                     serviceScope.launch(
                         Dispatchers.Main.immediate
                     ) {
-
                         if (!stopping) {
-
                             _speaking.value = false
                             currentlyProcessing = false
 
@@ -322,28 +274,20 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         )
     }
 
-    override fun onInit(
-        status: Int
-    ) {
-
+    override fun onInit(status: Int) {
         serviceScope.launch(
             Dispatchers.Main.immediate
         ) {
-
             if (
                 status !=
                 TextToSpeech.SUCCESS
             ) {
-
                 ttsReady = false
-
                 _error.value =
                     "Voice output is unavailable."
 
                 currentlyProcessing = false
-
                 scheduleListeningRestart()
-
                 return@launch
             }
 
@@ -359,44 +303,28 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     TextToSpeech.LANG_NOT_SUPPORTED
 
             if (!ttsReady) {
-
                 _error.value =
                     "Voice output language is unavailable."
 
                 currentlyProcessing = false
-
                 scheduleListeningRestart()
-
                 return@launch
             }
 
-            textToSpeech?.setSpeechRate(
-                1.0f
-            )
+            textToSpeech?.setSpeechRate(1.0f)
+            textToSpeech?.setPitch(1.0f)
 
-            textToSpeech?.setPitch(
-                1.0f
-            )
-
-            val queued =
-                pendingSpeech
-
+            val queued = pendingSpeech
             pendingSpeech = null
 
             if (
                 queued != null &&
                 !stopping
             ) {
-                speakWithDeviceTts(
-                    queued
-                )
+                speakWithDeviceTts(queued)
             }
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Service lifecycle
-    // -------------------------------------------------------------------------
 
     override fun onStartCommand(
         intent: Intent?,
@@ -404,70 +332,49 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         startId: Int
     ): Int {
 
-        if (
-            intent?.action ==
-            ACTION_STOP
-        ) {
-
+        if (intent?.action == ACTION_STOP) {
             stopVoiceSession()
-
             return START_NOT_STICKY
         }
 
         try {
-
             startForeground(
                 NOTIFICATION_ID,
                 buildNotification()
             )
-
         } catch (t: Throwable) {
-
             _error.value =
                 t.message
                     ?.take(160)
                     ?: "Unable to start Live Voice."
 
             stopSelf()
-
             return START_NOT_STICKY
         }
 
         stopping = false
-
         _active.value = true
         _error.value = null
 
-        if (
-            speechRecognizer == null
-        ) {
+        if (speechRecognizer == null) {
             createRecognizer()
         }
 
-        if (
-            textToSpeech == null
-        ) {
+        if (textToSpeech == null) {
             initializeTextToSpeech()
         }
 
         requestAudioFocus()
-
         scheduleListeningRestart(150L)
 
         return START_NOT_STICKY
     }
 
-    // -------------------------------------------------------------------------
-    // Speech recognition
-    // -------------------------------------------------------------------------
-
     private fun buildRecognitionIntent() {
-
         recognitionIntent =
             Intent(
                 RecognizerIntent.ACTION_RECOGNIZE_SPEECH
             ).apply {
-
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
@@ -501,13 +408,11 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun createRecognizer() {
-
         if (
             !SpeechRecognizer.isRecognitionAvailable(
                 this
             )
         ) {
-
             speechRecognizer = null
 
             _error.value =
@@ -529,7 +434,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         speechRecognizer = null
 
         try {
-
             speechRecognizer =
                 SpeechRecognizer.createSpeechRecognizer(
                     applicationContext
@@ -538,9 +442,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             speechRecognizer?.setRecognitionListener(
                 createRecognitionListener()
             )
-
         } catch (t: Throwable) {
-
             speechRecognizer = null
 
             _error.value =
@@ -558,7 +460,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             override fun onReadyForSpeech(
                 params: Bundle?
             ) {
-
                 recognizerStarting = false
 
                 if (
@@ -566,19 +467,15 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     !_speaking.value &&
                     !currentlyProcessing
                 ) {
-
                     _listening.value = true
                     _error.value = null
                 }
             }
 
             override fun onBeginningOfSpeech() {
-
                 recognizerStarting = false
 
-                if (stopping) {
-                    return
-                }
+                if (stopping) return
 
                 stopAiSpeechImmediately()
 
@@ -591,9 +488,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             override fun onRmsChanged(
                 rmsdB: Float
             ) {
-
                 if (!stopping) {
-
                     _rms.value =
                         max(
                             0f,
@@ -607,9 +502,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             ) = Unit
 
             override fun onEndOfSpeech() {
-
                 recognizerStarting = false
-
                 _listening.value = false
                 _rms.value = 0f
             }
@@ -617,12 +510,9 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             override fun onError(
                 error: Int
             ) {
-
                 recognizerStarting = false
-
                 _listening.value = false
                 _rms.value = 0f
-
                 lastRecognitionError = error
 
                 if (
@@ -632,19 +522,12 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     return
                 }
 
-                /*
-                 * Android's recognizer can return transient errors after
-                 * silence, audio-focus changes or immediately after TTS.
-                 * Recreate it after repeated failures rather than leaving
-                 * Live Voice permanently dead.
-                 */
                 if (
                     error ==
                     SpeechRecognizer.ERROR_CLIENT ||
                     error ==
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY
                 ) {
-
                     recreateRecognizerLater()
                     return
                 }
@@ -655,9 +538,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             override fun onResults(
                 results: Bundle?
             ) {
-
                 recognizerStarting = false
-
                 _listening.value = false
                 _rms.value = 0f
 
@@ -674,11 +555,9 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     stopping ||
                     text.isBlank()
                 ) {
-
                     if (!stopping) {
                         scheduleListeningRestart()
                     }
-
                     return
                 }
 
@@ -697,7 +576,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening() {
-
         if (
             stopping ||
             currentlyProcessing ||
@@ -707,34 +585,25 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
-        var recognizer =
-            speechRecognizer
-
-        val intent =
-            recognitionIntent
+        var recognizer = speechRecognizer
+        val intent = recognitionIntent
 
         if (intent == null) {
             buildRecognitionIntent()
         }
 
         if (recognizer == null) {
-
             createRecognizer()
-
-            recognizer =
-                speechRecognizer
+            recognizer = speechRecognizer
         }
 
         val finalRecognizer =
-            recognizer
-                ?: return
+            recognizer ?: return
 
         val finalIntent =
-            recognitionIntent
-                ?: return
+            recognitionIntent ?: return
 
         try {
-
             recognizerStarting = true
 
             try {
@@ -750,24 +619,16 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             finalRecognizer.startListening(
                 finalIntent
             )
-
         } catch (_: Throwable) {
-
             recognizerStarting = false
-
             _listening.value = false
 
-            scheduleListeningRestart(
-                800L
-            )
+            scheduleListeningRestart(800L)
         }
     }
 
     private fun recreateRecognizerLater() {
-
-        if (stopping) {
-            return
-        }
+        if (stopping) return
 
         restartJob?.cancel()
 
@@ -775,12 +636,9 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             serviceScope.launch(
                 Dispatchers.Main.immediate
             ) {
-
                 delay(700L)
 
-                if (stopping) {
-                    return@launch
-                }
+                if (stopping) return@launch
 
                 try {
                     speechRecognizer?.cancel()
@@ -806,14 +664,9 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             }
     }
 
-    // -------------------------------------------------------------------------
-    // Conversation / AI
-    // -------------------------------------------------------------------------
-
     private fun handleUserSpeech(
         text: String
     ) {
-
         if (
             stopping ||
             currentlyProcessing
@@ -839,14 +692,8 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 text = text
             )
 
-        conversation.add(
-            userMessage
-        )
+        conversation.add(userMessage)
 
-        /*
-         * Keep enough context for a natural conversation without allowing
-         * the request to grow indefinitely.
-         */
         val requestMessages =
             conversation
                 .takeLast(
@@ -858,9 +705,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             serviceScope.launch(
                 Dispatchers.IO
             ) {
-
                 try {
-
                     val response =
                         StringBuilder()
 
@@ -870,10 +715,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                         deep = false,
                         mode = AiMode.LIVE_VOICE.id
                     ) { delta ->
-
-                        response.append(
-                            delta
-                        )
+                        response.append(delta)
                     }
 
                     val finalText =
@@ -881,10 +723,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                             .toString()
                             .trim()
 
-                    if (
-                        finalText.isBlank()
-                    ) {
-
+                    if (finalText.isBlank()) {
                         conversation.remove(
                             userMessage
                         )
@@ -895,7 +734,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                             "The AI returned an empty response."
 
                         scheduleListeningRestart()
-
                         return@launch
                     }
 
@@ -920,18 +758,12 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     }
 
                     if (!stopping) {
-
-                        speakResponse(
-                            finalText
-                        )
-
+                        speakResponse(finalText)
                     } else {
-
                         currentlyProcessing = false
                     }
 
                 } catch (t: Throwable) {
-
                     conversation.remove(
                         userMessage
                     )
@@ -939,62 +771,40 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     currentlyProcessing = false
 
                     if (!stopping) {
-
                         _error.value =
                             t.message
                                 ?.take(180)
                                 ?: "Voice request failed."
 
-                        scheduleListeningRestart(
-                            900L
-                        )
+                        scheduleListeningRestart(900L)
                     }
                 }
             }
     }
 
-    // -------------------------------------------------------------------------
-    // AI speech
-    // -------------------------------------------------------------------------
-
     private fun speakResponse(
         text: String
     ) {
-
         if (stopping) {
-
             currentlyProcessing = false
-
             return
         }
 
         serviceScope.launch(
             Dispatchers.Main.immediate
         ) {
-
             try {
-
                 stopAiSpeechImmediately()
 
                 if (!ttsReady) {
-
                     pendingSpeech = text
-
                     _speaking.value = false
-
-                    /*
-                     * TTS initialization is asynchronous. Do not mark the
-                     * request as finished until the queued response is spoken.
-                     */
                     return@launch
                 }
 
-                speakWithDeviceTts(
-                    text
-                )
+                speakWithDeviceTts(text)
 
             } catch (t: Throwable) {
-
                 _speaking.value = false
                 currentlyProcessing = false
 
@@ -1011,7 +821,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
     private fun speakWithDeviceTts(
         text: String
     ) {
-
         if (
             stopping ||
             !ttsReady ||
@@ -1041,7 +850,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             result ==
             TextToSpeech.ERROR
         ) {
-
             _speaking.value = false
             currentlyProcessing = false
 
@@ -1053,7 +861,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun stopAiSpeechImmediately() {
-
         try {
             textToSpeech?.stop()
         } catch (_: Exception) {
@@ -1062,15 +869,10 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         _speaking.value = false
     }
 
-    // -------------------------------------------------------------------------
-    // Restart control
-    // -------------------------------------------------------------------------
-
     private fun scheduleListeningRestart(
         delayMillis: Long =
             LISTEN_RESTART_DELAY
     ) {
-
         if (
             stopping ||
             currentlyProcessing
@@ -1084,7 +886,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             serviceScope.launch(
                 Dispatchers.Main.immediate
             ) {
-
                 delay(delayMillis)
 
                 if (
@@ -1092,38 +893,25 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     !currentlyProcessing &&
                     !_speaking.value
                 ) {
-
                     startListening()
                 }
             }
     }
 
-    // -------------------------------------------------------------------------
-    // Audio focus
-    // -------------------------------------------------------------------------
-
     private fun requestAudioFocus() {
-
         val manager =
-            audioManager
-                ?: return
+            audioManager ?: return
 
         try {
-
             if (
                 Build.VERSION.SDK_INT >=
                 Build.VERSION_CODES.O
             ) {
-
                 val existing =
                     audioFocusRequest
 
                 if (existing != null) {
-
-                    manager.requestAudioFocus(
-                        existing
-                    )
-
+                    manager.requestAudioFocus(existing)
                     return
                 }
 
@@ -1141,15 +929,11 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                                 )
                                 .build()
                         )
-                        .setAcceptsDelayedFocusGain(
-                            true
-                        )
+                        .setAcceptsDelayedFocusGain(true)
                         .setOnAudioFocusChangeListener { change ->
-
                             serviceScope.launch(
                                 Dispatchers.Main.immediate
                             ) {
-
                                 if (
                                     change ==
                                     AudioManager.AUDIOFOCUS_LOSS
@@ -1160,19 +944,14 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                         }
                         .build()
 
-                audioFocusRequest =
-                    request
+                audioFocusRequest = request
 
-                manager.requestAudioFocus(
-                    request
-                )
+                manager.requestAudioFocus(request)
 
             } else {
-
                 @Suppress("DEPRECATION")
                 manager.requestAudioFocus(
                     { change ->
-
                         if (
                             change ==
                             AudioManager.AUDIOFOCUS_LOSS
@@ -1184,49 +963,28 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
                 )
             }
-
         } catch (_: Throwable) {
         }
     }
 
     private fun abandonAudioFocus() {
-
         val manager =
-            audioManager
-                ?: return
+            audioManager ?: return
 
         try {
-
             if (
                 Build.VERSION.SDK_INT >=
                 Build.VERSION_CODES.O
             ) {
-
                 audioFocusRequest?.let {
-                    manager.abandonAudioFocusRequest(
-                        it
-                    )
+                    manager.abandonAudioFocusRequest(it)
                 }
-
-            } else {
-
-                /*
-                 * There is no reliable listener reference retained for the
-                 * deprecated API path, so simply release focus through the
-                 * modern lifecycle when possible.
-                 */
             }
-
         } catch (_: Throwable) {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Stop / destroy
-    // -------------------------------------------------------------------------
-
     private fun stopVoiceSession() {
-
         stopping = true
 
         restartJob?.cancel()
@@ -1257,7 +1015,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         }
 
         pendingSpeech = null
-
         conversation.clear()
 
         _active.value = false
@@ -1274,13 +1031,10 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             Build.VERSION.SDK_INT >=
             Build.VERSION_CODES.N
         ) {
-
             stopForeground(
                 STOP_FOREGROUND_REMOVE
             )
-
         } else {
-
             @Suppress("DEPRECATION")
             stopForeground(true)
         }
@@ -1288,24 +1042,17 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         stopSelf()
     }
 
-    // -------------------------------------------------------------------------
-    // Notification
-    // -------------------------------------------------------------------------
-
     private fun createNotificationChannel() {
-
         if (
             Build.VERSION.SDK_INT >=
             Build.VERSION_CODES.O
         ) {
-
             val channel =
                 NotificationChannel(
                     CHANNEL_ID,
                     "BQ Sqwad AI Live Voice",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-
                     description =
                         "Keeps BQ Sqwad AI Live Voice active."
 
@@ -1314,15 +1061,12 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
 
             getSystemService(
                 NotificationManager::class.java
-            ).createNotificationChannel(
-                channel
-            )
+            ).createNotificationChannel(channel)
         }
     }
 
     private fun buildNotification():
         Notification {
-
         return NotificationCompat.Builder(
             this,
             CHANNEL_ID
@@ -1346,12 +1090,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             .build()
     }
 
-    // -------------------------------------------------------------------------
-    // Final cleanup
-    // -------------------------------------------------------------------------
-
     override fun onDestroy() {
-
         stopping = true
 
         restartJob?.cancel()
@@ -1384,7 +1123,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         abandonAudioFocus()
 
         conversation.clear()
-
         pendingSpeech = null
 
         _active.value = false
