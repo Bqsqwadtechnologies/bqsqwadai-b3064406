@@ -117,97 +117,19 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => checkoutInput.parse(data))
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
-    const credits = await import("./credits.server");
-    const paystack = await import("./paystack.server");
-    const pricing = await credits.getPricing();
-
-    const origin = safeOrigin(data.origin);
-    if (!origin) throw new Error("Invalid return address.");
-
-    let planName = "";
-    let baseCredits = 0;
-    let price = 0;
-    let period: string | undefined;
-    {
-      const plan = pricing.subscriptions.find((p) => p.id === data.planId && p.enabled);
-      if (!plan) throw new Error("That plan is no longer available.");
-      planName = `${plan.name} — ${plan.period}`;
-      baseCredits = plan.credits;
-      price = plan.price;
-      period = plan.period;
-    }
-
-    // Promotions: percentage discount only. Bonus credits do not exist.
-    let promoCode: string | undefined;
-    if (data.promoCode) {
-      const promo = pricing.promotions.find(
-        (p) => p.enabled && p.code.toUpperCase() === data.promoCode!.toUpperCase(),
-      );
-      if (!promo) throw new Error("That promo code is not valid.");
-      if (promo.expiresAt && new Date(promo.expiresAt).getTime() < Date.now()) {
-        throw new Error("That promo code has expired.");
-      }
-      promoCode = promo.code.toUpperCase();
-      price = Math.max(0.5, Number((price * (1 - promo.discountPercent / 100)).toFixed(2)));
-    }
-
-    const reference = `BQ${Date.now().toString(36).toUpperCase()}${Math.random()
-      .toString(36)
-      .slice(2, 8)
-      .toUpperCase()}`;
-    const receiptNo = receiptNumber();
-
-    // The published price is USD. Paystack is charged in the currency its
-    // account actually supports (PAYSTACK_CURRENCY, NGN by default) using the
-    // server-side rate table — never a client-supplied currency or amount.
-    const settlement = paystack.settlementAmount(price, pricing.currency, null);
-
-    await credits.recordPurchase(
-      {
-        uid: user.uid,
-        email: user.email ?? "",
-        kind: data.kind,
-        planId: data.planId,
-        planName,
-        credits: baseCredits,
-        amount: settlement.amount,
-        currency: settlement.currency,
-        status: "pending",
-        provider: "paystack",
-        promoCode,
-        receiptNo,
-        reference,
-        ...(period ? { period: period as never } : {}),
-        autoRenew: data.autoRenew === true,
-      },
-      reference,
-    );
-
-    const init = await paystack.initializeTransaction({
-      email: user.email ?? `${user.uid}@bqsqwad.ai`,
-      amount: settlement.amount,
-      currency: settlement.currency,
-      reference,
-      callbackUrl: `${origin}/credits?reference=${reference}`,
-      metadata: {
-        uid: user.uid,
-        planId: data.planId,
-        kind: data.kind,
-        credits: baseCredits,
-        receiptNo,
-      },
+    // One authoritative checkout path, shared with the native app.
+    const { startCheckout } = await import("./checkout.server");
+    return startCheckout({
+      uid: user.uid,
+      email: user.email,
+      kind: data.kind,
+      planId: data.planId,
+      ...(data.promoCode ? { promoCode: data.promoCode } : {}),
+      origin: data.origin,
+      autoRenew: data.autoRenew === true,
     });
-
-    return {
-      checkoutUrl: init.authorization_url,
-      reference,
-      receiptNo,
-      amount: settlement.amount,
-      currency: settlement.currency,
-      credits: baseCredits,
-      planName,
-    };
   });
+
 
 /**
  * Verifies a Paystack reference against Paystack's API and delivers credits
@@ -221,68 +143,9 @@ export const confirmPaystackPayment = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
-    const credits = await import("./credits.server");
-    const paystack = await import("./paystack.server");
-
-    const purchase = await credits.getPurchase(data.reference);
-    if (!purchase) throw new Error("We could not find that order.");
-    if (purchase.uid !== user.uid) throw new Error("This order belongs to another account.");
-
-    if (purchase.fulfilledAt) {
-      return {
-        status: "completed" as const,
-        alreadyFulfilled: true,
-        balance: await credits.getBalance(user.uid),
-        purchase,
-      };
-    }
-
-    const verified = await paystack.verifyTransaction(data.reference);
-    if (verified.status !== "success") {
-      await credits.setPurchaseStatus(data.reference, "failed");
-      return {
-        status: "failed" as const,
-        alreadyFulfilled: false,
-        balance: await credits.getBalance(user.uid),
-        purchase,
-      };
-    }
-
-    if (verified.currency.toUpperCase() !== purchase.currency.toUpperCase()) {
-      await credits.setPurchaseStatus(data.reference, "failed");
-      throw new Error("The payment currency does not match this order. Please contact support.");
-    }
-
-    // Guard against tampering: the amount actually paid must match the order.
-    const paid = paystack.fromSubunits(verified.amount);
-    if (paid + 0.01 < purchase.amount) {
-      await credits.setPurchaseStatus(data.reference, "failed");
-      throw new Error("The amount paid does not match this order. Please contact support.");
-    }
-
-    await credits.fulfilPurchase(data.reference, {
-      note: `Paystack ${verified.channel ?? "card"} · ${purchase.receiptNo}`,
-    });
-
-    try {
-      const { rewardFirstPayment } = await import("./referrals.server");
-      await rewardFirstPayment(user.uid);
-      const { recordSubscribedReferral } = await import("./referral-program.server");
-      await recordSubscribedReferral({
-        inviteeUid: user.uid,
-        planId: purchase.planId,
-        reference: data.reference,
-      });
-    } catch (error) {
-      console.error("referral reward failed", error);
-    }
-
-    return {
-      status: "completed" as const,
-      alreadyFulfilled: false,
-      balance: await credits.getBalance(user.uid),
-      purchase: { ...purchase, status: "completed" as const },
-    };
+    // One authoritative verification path, shared with the native app.
+    const { confirmCheckout } = await import("./checkout.server");
+    return confirmCheckout({ uid: user.uid, reference: data.reference });
   });
 
 /** Receipts / invoices for the signed-in user. */
