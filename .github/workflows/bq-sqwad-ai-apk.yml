@@ -20,28 +20,38 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Accept Android SDK licenses
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
+          yes | sdkmanager --licenses > /dev/null
+          echo "Android SDK licenses accepted."
 
-      - name: Install Android SDK packages
+      - name: Install required Android SDK packages
         run: |
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "Required Android SDK packages installed."
 
-      - name: Verify Android tools
+      - name: Add Android tools to PATH
         run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Verify Android SDK
+        run: |
+          sdkmanager --list_installed | grep -E \
+            "platform-tools|platforms;android-35|build-tools;35.0.0" || true
+
           adb version
           zipalign -h > /dev/null
           apksigner version
+
+          echo "Android SDK verification completed."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
