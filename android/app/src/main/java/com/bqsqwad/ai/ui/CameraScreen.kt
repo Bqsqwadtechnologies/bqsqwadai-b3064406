@@ -1,7 +1,11 @@
 package com.bqsqwad.ai.ui
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
@@ -41,18 +45,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+
 import com.bqsqwad.ai.LiveCameraController
 import com.bqsqwad.ai.LiveCameraService
 import com.bqsqwad.ai.ScreenCaptureService
@@ -88,7 +91,9 @@ fun CameraScreen(
     var voice by remember { mutableStateOf(false) }
     var screenVision by remember { mutableStateOf(false) }
     var observation by remember { mutableStateOf<String?>(null) }
-    var controller by remember { mutableStateOf<LiveCameraController?>(null) }
+    var controller by remember {
+        mutableStateOf<LiveCameraController?>(null)
+    }
 
     val cameraPermissionLauncher =
         rememberLauncherForActivityResult(
@@ -112,13 +117,14 @@ fun CameraScreen(
         rememberLauncherForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
-            if (result.resultCode == android.app.Activity.RESULT_OK) {
+            if (result.resultCode == Activity.RESULT_OK) {
                 result.data?.let { data ->
                     ScreenCaptureService.start(
                         context,
                         result.resultCode,
                         data
                     )
+
                     screenVision = true
                 }
             }
@@ -186,13 +192,17 @@ fun CameraScreen(
                     style = MaterialTheme.typography.headlineSmall
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(
+                    modifier = Modifier.height(16.dp)
+                )
 
                 Text(
                     text = "BQ Sqwad AI needs camera access for Live Camera."
                 )
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(
+                    modifier = Modifier.height(20.dp)
+                )
 
                 Button(
                     onClick = {
@@ -268,9 +278,11 @@ fun CameraScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
+                IconButton(
+                    onClick = onBack
+                ) {
                     Icon(
-                        Icons.Default.ArrowBack,
+                        imageVector = Icons.Default.ArrowBack,
                         contentDescription = "Back",
                         tint = Color.White
                     )
@@ -302,7 +314,7 @@ fun CameraScreen(
                     }
                 ) {
                     Icon(
-                        Icons.Default.Search,
+                        imageVector = Icons.Default.Search,
                         contentDescription = "AI Eyes",
                         tint = if (aiEyes) {
                             Color.White
@@ -356,7 +368,7 @@ fun CameraScreen(
                     )
             ) {
                 Icon(
-                    Icons.Default.FlashOn,
+                    imageVector = Icons.Default.FlashOn,
                     contentDescription = "Torch",
                     tint = if (torch) {
                         Color.White
@@ -378,7 +390,7 @@ fun CameraScreen(
                     )
             ) {
                 Icon(
-                    Icons.Default.Search,
+                    imageVector = Icons.Default.Search,
                     contentDescription = "Scan",
                     tint = Color.White
                 )
@@ -396,7 +408,7 @@ fun CameraScreen(
                     )
             ) {
                 Icon(
-                    Icons.Default.Refresh,
+                    imageVector = Icons.Default.Refresh,
                     contentDescription = "Switch camera",
                     tint = Color.White
                 )
@@ -446,8 +458,8 @@ fun CameraScreen(
                     if (!screenVision) {
                         val manager =
                             context.getSystemService(
-                                android.content.Context.MEDIA_PROJECTION_SERVICE
-                            ) as android.media.projection.MediaProjectionManager
+                                Context.MEDIA_PROJECTION_SERVICE
+                            ) as MediaProjectionManager
 
                         projectionLauncher.launch(
                             manager.createScreenCaptureIntent()
@@ -465,7 +477,7 @@ fun CameraScreen(
                     )
             ) {
                 Icon(
-                    Icons.Default.ScreenShare,
+                    imageVector = Icons.Default.ScreenShare,
                     contentDescription = "Screen vision",
                     tint = if (screenVision) {
                         Color.White
