@@ -414,6 +414,101 @@ object Backend {
             }
         }
 
+    /**
+     * Shared reader for the small read-only account endpoints below.
+     *
+     * Every one of them returns the exact same records the website shows, so
+     * the app never calculates prices, credits or rewards on the phone.
+     */
+    private fun getJson(
+        path: String,
+        authenticated: Boolean,
+    ): JSONObject? {
+        val token = if (authenticated) {
+            idTokenBlocking() ?: return null
+        } else {
+            null
+        }
+
+        val request = Request.Builder()
+            .url("$ORIGIN$path")
+            .auth(token)
+            .get()
+            .build()
+
+        return client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful || text.isBlank()) {
+                null
+            } else {
+                runCatching { JSONObject(text) }.getOrNull()
+            }
+        }
+    }
+
+    /** Live prices and plans, exactly as the admin dashboard has set them. */
+    suspend fun pricing(): JSONObject? = withContext(Dispatchers.IO) {
+        getJson("/api/native/pricing", authenticated = false)
+            ?.optJSONObject("pricing")
+    }
+
+    /** Receipts, credit history and the caller's current plan access. */
+    suspend fun billing(): JSONObject? = withContext(Dispatchers.IO) {
+        getJson("/api/native/billing", authenticated = true)
+    }
+
+    /** The caller's own referral code, points, history and rewards. */
+    suspend fun referrals(): JSONObject? = withContext(Dispatchers.IO) {
+        getJson("/api/native/referrals", authenticated = true)
+    }
+
+    /** Current privacy wording plus the choices this account has recorded. */
+    suspend fun consent(): JSONObject? = withContext(Dispatchers.IO) {
+        getJson("/api/native/consent", authenticated = true)
+    }
+
+    /**
+     * Records an explicit privacy choice. Optional consent stays off unless the
+     * person accepts it, and the choice is stored on the account, so it shows
+     * up on the website too.
+     */
+    suspend fun saveConsent(
+        privacyAccepted: Boolean? = null,
+        aiImprovement: String? = null,
+        analyticsCookies: Boolean? = null,
+        preferenceCookies: Boolean? = null,
+    ): Boolean = withContext(Dispatchers.IO) {
+
+        val token = idTokenBlocking()
+            ?: return@withContext false
+
+        val payload = JSONObject()
+        if (privacyAccepted == true) payload.put("privacyAccepted", true)
+        if (aiImprovement == "accepted" || aiImprovement == "rejected") {
+            payload.put("aiImprovement", aiImprovement)
+        }
+        if (analyticsCookies != null || preferenceCookies != null) {
+            payload.put(
+                "cookies",
+                JSONObject()
+                    .put("analytics", analyticsCookies == true)
+                    .put("preferences", preferenceCookies == true),
+            )
+        }
+        if (payload.length() == 0) return@withContext false
+
+        val request = Request.Builder()
+            .url("$ORIGIN/api/native/consent")
+            .auth(token)
+            .post(payload.toString().toRequestBody(json))
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            response.isSuccessful
+        }
+    }
+
+
     /** Speech to text for the Voice screen. Returns what the user said. */
     suspend fun transcribe(
         audio: File,
