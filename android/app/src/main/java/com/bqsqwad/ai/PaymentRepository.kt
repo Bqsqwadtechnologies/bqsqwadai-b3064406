@@ -22,111 +22,235 @@ import org.json.JSONObject
  */
 object PaymentRepository {
 
+    // -------------------------------------------------------------------------
+    // Pricing / billing
+    // -------------------------------------------------------------------------
+
+    suspend fun getPricing(): PaymentPricing =
+        withContext(Dispatchers.IO) {
+            parsePricing(Backend.pricing())
+        }
+
+    suspend fun getBilling(): BillingState =
+        withContext(Dispatchers.IO) {
+            parseBilling(Backend.billing())
+        }
+
+    suspend fun refresh(): PaymentSnapshot =
+        withContext(Dispatchers.IO) {
+
+            val pricingResponse =
+                Backend.pricing()
+
+            val billingResponse =
+                Backend.billing()
+
+            PaymentSnapshot(
+                pricing = parsePricing(pricingResponse),
+                billing = parseBilling(billingResponse)
+            )
+        }
+
+    // -------------------------------------------------------------------------
+    // Server payment status
+    // -------------------------------------------------------------------------
+
     /**
-     * Existing pricing endpoint exposed by Backend.kt.
+     * Returns the server-authoritative payment configuration.
+     */
+    suspend fun getPaymentStatus(): JSONObject =
+        withContext(Dispatchers.IO) {
+            Backend.paymentStatus()
+        }
+
+    /**
+     * Returns the user's server-side payment receipts.
+     */
+    suspend fun getReceipts(): JSONObject =
+        withContext(Dispatchers.IO) {
+            Backend.paymentReceipts()
+        }
+
+    /**
+     * Returns the user's recurring subscriptions.
+     */
+    suspend fun getSubscriptions(): JSONObject =
+        withContext(Dispatchers.IO) {
+            Backend.subscriptions()
+        }
+
+    // -------------------------------------------------------------------------
+    // Payment preview
+    // -------------------------------------------------------------------------
+
+    /**
+     * Gets the authoritative payment preview from the server.
      *
-     * The response is converted into the native PaymentPricing model.
-     */
-    suspend fun getPricing(): PaymentPricing = withContext(Dispatchers.IO) {
-        val response = Backend.pricing()
-        parsePricing(response)
-    }
-
-    /**
-     * Existing billing endpoint exposed by Backend.kt.
+     * The Android app does not calculate:
+     * - final price
+     * - exchange rate
+     * - settlement amount
+     * - Paystack amount
      *
-     * The response is converted into BillingState.
+     * Those remain server-side.
      */
-    suspend fun getBilling(): BillingState = withContext(Dispatchers.IO) {
-        val response = Backend.billing()
-        parseBilling(response)
+    suspend fun previewPayment(
+        planId: String,
+        promoCode: String? = null,
+    ): PaymentPreview {
+
+        val response =
+            Backend.paymentPreview(
+                planId = planId,
+                promoCode = promoCode
+            )
+
+        return parsePaymentPreview(response)
     }
 
+    // -------------------------------------------------------------------------
+    // Hosted Paystack checkout
+    // -------------------------------------------------------------------------
+
     /**
-     * Refreshes both pricing and billing information.
+     * Starts the existing server-side Paystack checkout.
      *
-     * Useful after:
-     * - app launch
-     * - returning from payment
-     * - successful verification
-     * - subscription changes
+     * The server creates the transaction.
+     * Android only receives the hosted checkout URL/reference.
      */
-    suspend fun refresh(): PaymentSnapshot = withContext(Dispatchers.IO) {
-        val pricingResponse = Backend.pricing()
-        val billingResponse = Backend.billing()
+    suspend fun startCheckout(
+        planId: String,
+        promoCode: String? = null,
+        autoRenew: Boolean? = null,
+    ): CheckoutSession =
+        withContext(Dispatchers.IO) {
 
-        PaymentSnapshot(
-            pricing = parsePricing(pricingResponse),
-            billing = parseBilling(billingResponse)
-        )
-    }
+            val response =
+                Backend.startPaymentCheckout(
+                    planId = planId,
+                    promoCode = promoCode,
+                    autoRenew = autoRenew
+                )
+
+            parseCheckoutSession(response)
+        }
 
     /**
-     * Opens a server-provided checkout URL.
+     * Starts the existing recurring subscription checkout engine.
+     */
+    suspend fun startSubscriptionCheckout(
+        planId: String,
+    ): CheckoutSession =
+        withContext(Dispatchers.IO) {
+
+            val response =
+                Backend.startSubscriptionCheckout(
+                    planId = planId
+                )
+
+            parseCheckoutSession(response)
+        }
+
+    // -------------------------------------------------------------------------
+    // Payment confirmation
+    // -------------------------------------------------------------------------
+
+    /**
+     * Sends the payment reference to the server.
      *
-     * This method does NOT create a Paystack transaction itself.
-     * Checkout creation must be connected to the exact existing
-     * website/server payment function once its native contract is
-     * confirmed.
-     */
-    fun checkoutUri(url: String): Uri? {
-        if (url.isBlank()) return null
-
-        return runCatching {
-            Uri.parse(url)
-        }.getOrNull()
-    }
-
-    /**
-     * Validates a Paystack return/reference without performing
-     * verification locally.
+     * IMPORTANT:
+     * This does NOT verify Paystack locally.
      *
-     * Actual verification MUST remain server-side.
+     * The server performs:
+     * - ownership check
+     * - Paystack verification
+     * - amount/currency validation
+     * - idempotency
+     * - credit fulfilment
+     * - subscription fulfilment
      */
-    fun extractPaymentReference(uri: Uri?): String? {
-        if (uri == null) return null
+    suspend fun confirmPayment(
+        reference: String,
+    ): PaymentVerification =
+        withContext(Dispatchers.IO) {
 
-        val candidates = listOf(
-            uri.getQueryParameter("reference"),
-            uri.getQueryParameter("trxref"),
-            uri.getQueryParameter("ref")
-        )
+            val response =
+                Backend.confirmPayment(
+                    reference = reference
+                )
 
-        return candidates
-            .firstOrNull { !it.isNullOrBlank() }
-            ?.trim()
-    }
+            parsePaymentVerification(response)
+        }
 
     /**
-     * Detects the subscription-reference convention already used
-     * by the website.
+     * Confirms a recurring subscription payment on the server.
      */
-    fun isSubscriptionReference(reference: String?): Boolean {
-        return reference
-            ?.trim()
-            ?.uppercase()
-            ?.startsWith("BQSUB-") == true
-    }
+    suspend fun confirmSubscription(
+        reference: String,
+    ): PaymentVerification =
+        withContext(Dispatchers.IO) {
+
+            val response =
+                Backend.confirmSubscription(
+                    reference = reference
+                )
+
+            parsePaymentVerification(response)
+        }
+
+    // -------------------------------------------------------------------------
+    // Subscription management
+    // -------------------------------------------------------------------------
+
+    suspend fun cancelSubscription(
+        planId: String,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            Backend.cancelSubscription(
+                planId = planId
+            )
+        }
+
+    suspend fun setAutoRenew(
+        enabled: Boolean,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            Backend.setPaymentAutoRenew(
+                enabled = enabled
+            )
+        }
+
+    // -------------------------------------------------------------------------
+    // Account / post-payment refresh
+    // -------------------------------------------------------------------------
 
     /**
-     * Returns the current user's account state through Backend.kt.
+     * Returns the current server-owned account.
      *
-     * This is useful after payment verification because credits,
-     * plan and account state are server-owned.
+     * Nullable because Backend.account() can legitimately return null
+     * when the server cannot load the account.
      */
-    suspend fun getAccount(): Account = withContext(Dispatchers.IO) {
-        Backend.account()
-    }
+    suspend fun getAccount(): Account? =
+        withContext(Dispatchers.IO) {
+            Backend.account()
+        }
 
     /**
-     * Refreshes billing + account information after a successful
-     * payment verification.
+     * Refreshes billing + account + pricing after payment.
      */
     suspend fun refreshAfterPayment(): PaymentSnapshot =
         withContext(Dispatchers.IO) {
-            val billingResponse = Backend.billing()
-            val account = Backend.account()
-            val pricingResponse = Backend.pricing()
+
+            val billingResponse =
+                Backend.billing()
+
+            val account =
+                Backend.account()
+
+            val pricingResponse =
+                Backend.pricing()
 
             PaymentSnapshot(
                 pricing = parsePricing(pricingResponse),
@@ -135,47 +259,341 @@ object PaymentRepository {
             )
         }
 
-    private fun parsePricing(root: JSONObject): PaymentPricing {
-        val pricing = root.optJSONObject("pricing")
-            ?: root
+    // -------------------------------------------------------------------------
+    // Checkout / callback utilities
+    // -------------------------------------------------------------------------
 
-        val currency = pricing.optString(
-            "currency",
-            "USD"
-        ).ifBlank { "USD" }
+    /**
+     * Opens a server-provided HTTPS checkout URL.
+     *
+     * This only parses the URL.
+     * It does not perform payment-provider communication.
+     */
+    fun checkoutUri(url: String): Uri? {
 
-        val plans = mutableListOf<PaymentPlan>()
-        val packages = mutableListOf<CreditPackage>()
+        if (url.isBlank()) {
+            return null
+        }
 
-        val planArray = firstArray(
-            pricing,
-            "plans",
-            "subscriptionPlans",
-            "subscriptions"
+        return runCatching {
+
+            val uri =
+                Uri.parse(url)
+
+            if (
+                uri.scheme.equals(
+                    "https",
+                    ignoreCase = true
+                ) &&
+                !uri.host.isNullOrBlank()
+            ) {
+                uri
+            } else {
+                null
+            }
+
+        }.getOrNull()
+    }
+
+    /**
+     * Extracts a reference from the hosted-checkout callback.
+     *
+     * This is only extraction.
+     * Verification remains server-side.
+     */
+    fun extractPaymentReference(
+        uri: Uri?,
+    ): String? {
+
+        if (uri == null) {
+            return null
+        }
+
+        val candidates =
+            listOf(
+                uri.getQueryParameter(
+                    "reference"
+                ),
+                uri.getQueryParameter(
+                    "trxref"
+                ),
+                uri.getQueryParameter(
+                    "ref"
+                )
+            )
+
+        return candidates
+            .asSequence()
+            .map {
+                it?.trim()
+            }
+            .firstOrNull {
+                !it.isNullOrBlank()
+            }
+    }
+
+    /**
+     * Detects the recurring subscription reference convention
+     * already used by the website.
+     */
+    fun isSubscriptionReference(
+        reference: String?,
+    ): Boolean {
+
+        return reference
+            ?.trim()
+            ?.uppercase()
+            ?.startsWith("BQSUB-") == true
+    }
+
+    /**
+     * Determines whether the callback looks like the website's
+     * credits callback.
+     */
+    fun isCreditsCallback(
+        uri: Uri?,
+    ): Boolean {
+
+        if (uri == null) {
+            return false
+        }
+
+        return uri.path
+            ?.trimEnd('/')
+            ?.equals(
+                "/credits",
+                ignoreCase = true
+            ) == true &&
+            !extractPaymentReference(uri)
+                .isNullOrBlank()
+    }
+
+    // -------------------------------------------------------------------------
+    // Parsing
+    // -------------------------------------------------------------------------
+
+    private fun parsePaymentPreview(
+        root: JSONObject,
+    ): PaymentPreview {
+
+        val preview =
+            root.optJSONObject("preview")
+                ?: root
+
+        return PaymentPreview(
+            planId =
+                preview.optStringOrNull(
+                    "planId"
+                ),
+            planName =
+                preview.optStringOrNull(
+                    "planName"
+                ) ?: preview.optStringOrNull(
+                    "name"
+                ),
+            cycle =
+                preview.optStringOrNull(
+                    "cycle"
+                ),
+            listedAmount =
+                preview.optNullableDouble(
+                    "listedAmount",
+                    "price",
+                    "amount"
+                ),
+            listedCurrency =
+                preview.optStringOrNull(
+                    "listedCurrency",
+                    "currency"
+                ),
+            settlementAmount =
+                preview.optNullableDouble(
+                    "settlementAmount"
+                ),
+            settlementCurrency =
+                preview.optStringOrNull(
+                    "settlementCurrency"
+                ),
+            converted =
+                preview.optBoolean(
+                    "converted",
+                    false
+                ),
+            cards =
+                preview.optBoolean(
+                    "cards",
+                    false
+                ),
+            otherMethods =
+                parseStringList(
+                    preview.optJSONArray(
+                        "otherMethods"
+                    )
+                )
         )
+    }
+
+    private fun parseCheckoutSession(
+        root: JSONObject,
+    ): CheckoutSession {
+
+        val checkout =
+            root.optJSONObject("checkout")
+                ?: root
+
+        return CheckoutSession(
+            checkoutUrl =
+                checkout.optStringOrNull(
+                    "checkoutUrl"
+                ) ?: checkout.optStringOrNull(
+                    "url"
+                ),
+            reference =
+                checkout.optStringOrNull(
+                    "reference"
+                ),
+            receipt =
+                checkout.optStringOrNull(
+                    "receipt"
+                ),
+            amount =
+                checkout.optNullableDouble(
+                    "amount"
+                ),
+            currency =
+                checkout.optStringOrNull(
+                    "currency"
+                ),
+            credits =
+                checkout.optNullableLong(
+                    "credits"
+                ),
+            plan =
+                checkout.optStringOrNull(
+                    "plan"
+                )
+        )
+    }
+
+    private fun parsePaymentVerification(
+        root: JSONObject,
+    ): PaymentVerification {
+
+        val result =
+            root.optJSONObject("result")
+                ?: root
+
+        val balanceObject =
+            result.optJSONObject(
+                "balance"
+            )
+
+        return PaymentVerification(
+            status =
+                result.optString(
+                    "status",
+                    if (
+                        result.optBoolean(
+                            "ok",
+                            false
+                        )
+                    ) {
+                        "completed"
+                    } else {
+                        "unknown"
+                    }
+                ),
+            reference =
+                result.optStringOrNull(
+                    "reference"
+                ),
+            balance =
+                balanceObject?.optNullableLong(
+                    "total",
+                    "balance"
+                ) ?: result.optNullableLong(
+                    "balance"
+                ),
+            purchaseId =
+                result.optStringOrNull(
+                    "purchaseId"
+                ),
+            message =
+                result.optStringOrNull(
+                    "message"
+                )
+        )
+    }
+
+    private fun parsePricing(
+        root: JSONObject?,
+    ): PaymentPricing {
+
+        val source =
+            root ?: JSONObject()
+
+        val pricing =
+            source.optJSONObject("pricing")
+                ?: source
+
+        val currency =
+            pricing.optString(
+                "currency",
+                "USD"
+            ).ifBlank {
+                "USD"
+            }
+
+        val plans =
+            mutableListOf<PaymentPlan>()
+
+        val packages =
+            mutableListOf<CreditPackage>()
+
+        val planArray =
+            firstArray(
+                pricing,
+                "plans",
+                "subscriptionPlans",
+                "subscriptions"
+            )
 
         if (planArray != null) {
-            for (i in 0 until planArray.length()) {
-                val item = planArray.optJSONObject(i)
-                    ?: continue
+
+            for (
+                i in
+                0 until planArray.length()
+            ) {
+
+                val item =
+                    planArray.optJSONObject(i)
+                        ?: continue
 
                 plans += parsePlan(item)
             }
         }
 
-        val packageArray = firstArray(
-            pricing,
-            "creditPackages",
-            "packages",
-            "credits"
-        )
+        val packageArray =
+            firstArray(
+                pricing,
+                "creditPackages",
+                "packages",
+                "credits"
+            )
 
         if (packageArray != null) {
-            for (i in 0 until packageArray.length()) {
-                val item = packageArray.optJSONObject(i)
-                    ?: continue
 
-                packages += parseCreditPackage(item)
+            for (
+                i in
+                0 until packageArray.length()
+            ) {
+
+                val item =
+                    packageArray.optJSONObject(i)
+                        ?: continue
+
+                packages +=
+                    parseCreditPackage(item)
             }
         }
 
@@ -186,14 +604,27 @@ object PaymentRepository {
         )
     }
 
-    private fun parsePlan(item: JSONObject): PaymentPlan {
-        val features = mutableListOf<String>()
+    private fun parsePlan(
+        item: JSONObject,
+    ): PaymentPlan {
 
-        val featureArray = item.optJSONArray("features")
+        val features =
+            mutableListOf<String>()
+
+        val featureArray =
+            item.optJSONArray(
+                "features"
+            )
 
         if (featureArray != null) {
-            for (i in 0 until featureArray.length()) {
-                val value = featureArray.optString(i)
+
+            for (
+                i in
+                0 until featureArray.length()
+            ) {
+
+                val value =
+                    featureArray.optString(i)
 
                 if (value.isNotBlank()) {
                     features += value
@@ -208,39 +639,50 @@ object PaymentRepository {
             ),
             name = item.optString(
                 "name",
-                item.optString("title", "Plan")
+                item.optString(
+                    "title",
+                    "Plan"
+                )
             ),
             description = item.optString(
                 "description",
                 ""
             ),
-            monthlyPriceUsd = item.optNullableDouble(
-                "monthlyPriceUsd",
-                "monthlyUsd",
-                "monthlyPrice"
-            ),
-            yearlyPriceUsd = item.optNullableDouble(
-                "yearlyPriceUsd",
-                "yearlyUsd",
-                "yearlyPrice"
-            ),
-            credits = item.optNullableLong(
-                "credits",
-                "creditAmount"
-            ),
+            monthlyPriceUsd =
+                item.optNullableDouble(
+                    "monthlyPriceUsd",
+                    "monthlyUsd",
+                    "monthlyPrice"
+                ),
+            yearlyPriceUsd =
+                item.optNullableDouble(
+                    "yearlyPriceUsd",
+                    "yearlyUsd",
+                    "yearlyPrice"
+                ),
+            credits =
+                item.optNullableLong(
+                    "credits",
+                    "creditAmount"
+                ),
             features = features,
-            popular = item.optBoolean(
-                "popular",
-                false
-            ),
-            active = item.optBoolean(
-                "active",
-                true
-            )
+            popular =
+                item.optBoolean(
+                    "popular",
+                    false
+                ),
+            active =
+                item.optBoolean(
+                    "active",
+                    true
+                )
         )
     }
 
-    private fun parseCreditPackage(item: JSONObject): CreditPackage {
+    private fun parseCreditPackage(
+        item: JSONObject,
+    ): CreditPackage {
+
         return CreditPackage(
             id = item.optString(
                 "id",
@@ -248,60 +690,104 @@ object PaymentRepository {
             ),
             name = item.optString(
                 "name",
-                item.optString("title", "Credits")
+                item.optString(
+                    "title",
+                    "Credits"
+                )
             ),
-            credits = item.optLong(
-                "credits",
-                item.optLong("amount", 0L)
-            ),
-            priceUsd = item.optNullableDouble(
-                "priceUsd",
-                "usdPrice",
-                "price"
-            ),
-            description = item.optString(
-                "description",
-                ""
-            ),
-            active = item.optBoolean(
-                "active",
-                true
-            )
+            credits =
+                item.optLong(
+                    "credits",
+                    item.optLong(
+                        "amount",
+                        0L
+                    )
+                ),
+            priceUsd =
+                item.optNullableDouble(
+                    "priceUsd",
+                    "usdPrice",
+                    "price"
+                ),
+            description =
+                item.optString(
+                    "description",
+                    ""
+                ),
+            active =
+                item.optBoolean(
+                    "active",
+                    true
+                )
         )
     }
 
-    private fun parseBilling(root: JSONObject): BillingState {
-        val billing = root.optJSONObject("billing")
-            ?: root
+    private fun parseBilling(
+        root: JSONObject?,
+    ): BillingState {
 
-        val creditsObject = billing.optJSONObject("credits")
+        val source =
+            root ?: JSONObject()
 
-        val credits = when {
-            creditsObject != null ->
-                creditsObject.optLong(
-                    "total",
-                    creditsObject.optLong("balance", 0L)
-                )
+        val billing =
+            source.optJSONObject(
+                "billing"
+            ) ?: source
 
-            billing.has("credits") ->
-                billing.optLong("credits", 0L)
+        val creditsObject =
+            billing.optJSONObject(
+                "credits"
+            )
 
-            else -> 0L
-        }
+        val credits =
+            when {
 
-        val plan = when {
-            !billing.optString("plan").isNullOrBlank() ->
-                billing.optString("plan")
+                creditsObject != null ->
+                    creditsObject.optLong(
+                        "total",
+                        creditsObject.optLong(
+                            "balance",
+                            0L
+                        )
+                    )
 
-            creditsObject != null ->
-                creditsObject.optString("plan", "free")
+                billing.has("credits") ->
+                    billing.optLong(
+                        "credits",
+                        0L
+                    )
 
-            else -> "free"
-        }
+                else ->
+                    0L
+            }
+
+        val plan =
+            when {
+
+                billing.optString(
+                    "plan"
+                ).isNotBlank() ->
+                    billing.optString(
+                        "plan"
+                    )
+
+                creditsObject != null ->
+                    creditsObject.optString(
+                        "plan",
+                        "free"
+                    )
+
+                else ->
+                    "free"
+            }
 
         val subscription =
-            billing.optJSONObject("subscription")
-                ?: billing.optJSONObject("currentSubscription")
+            billing.optJSONObject(
+                "subscription"
+            )
+                ?: billing.optJSONObject(
+                    "currentSubscription"
+                )
 
         val transactions =
             parseTransactions(
@@ -315,14 +801,25 @@ object PaymentRepository {
 
         return BillingState(
             credits = credits,
-            plan = plan.ifBlank { "free" },
+            plan =
+                plan.ifBlank {
+                    "free"
+                },
             subscriptionStatus =
-                subscription?.optStringOrNull("status"),
+                subscription?.optStringOrNull(
+                    "status"
+                ),
             subscriptionCycle =
-                subscription?.optStringOrNull("cycle"),
+                subscription?.optStringOrNull(
+                    "cycle"
+                ),
             subscriptionEndsAt =
-                subscription?.optStringOrNull("endsAt")
-                    ?: subscription?.optStringOrNull("endDate"),
+                subscription?.optStringOrNull(
+                    "endsAt"
+                )
+                    ?: subscription?.optStringOrNull(
+                        "endDate"
+                    ),
             paymentReady =
                 billing.optBoolean(
                     "paymentReady",
@@ -331,30 +828,45 @@ object PaymentRepository {
                         false
                     )
                 ),
-            transactions = transactions
+            transactions =
+                transactions
         )
     }
 
     private fun parseTransactions(
-        array: JSONArray?
+        array: JSONArray?,
     ): List<PaymentTransaction> {
 
-        if (array == null) return emptyList()
+        if (array == null) {
+            return emptyList()
+        }
 
-        val result = mutableListOf<PaymentTransaction>()
+        val result =
+            mutableListOf<PaymentTransaction>()
 
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i)
-                ?: continue
+        for (
+            i in
+            0 until array.length()
+        ) {
+
+            val item =
+                array.optJSONObject(i)
+                    ?: continue
 
             result += PaymentTransaction(
                 id = item.optString(
                     "id",
-                    item.optString("transactionId")
+                    item.optString(
+                        "transactionId"
+                    )
                 ),
                 reference =
-                    item.optStringOrNull("reference")
-                        ?: item.optStringOrNull("ref"),
+                    item.optStringOrNull(
+                        "reference"
+                    )
+                        ?: item.optStringOrNull(
+                            "ref"
+                        ),
                 type = item.optString(
                     "type",
                     "payment"
@@ -363,17 +875,28 @@ object PaymentRepository {
                     "status",
                     "unknown"
                 ),
-                amount = item.optNullableDouble(
-                    "amount"
-                ),
+                amount =
+                    item.optNullableDouble(
+                        "amount"
+                    ),
                 currency =
-                    item.optStringOrNull("currency"),
+                    item.optStringOrNull(
+                        "currency"
+                    ),
                 description =
-                    item.optStringOrNull("description")
-                        ?: item.optStringOrNull("reason"),
+                    item.optStringOrNull(
+                        "description"
+                    )
+                        ?: item.optStringOrNull(
+                            "reason"
+                        ),
                 createdAt =
-                    item.optStringOrNull("createdAt")
-                        ?: item.optStringOrNull("created_at")
+                    item.optStringOrNull(
+                        "createdAt"
+                    )
+                        ?: item.optStringOrNull(
+                            "created_at"
+                        )
             )
         }
 
@@ -382,10 +905,13 @@ object PaymentRepository {
 
     private fun firstArray(
         json: JSONObject,
-        vararg names: String
+        vararg names: String,
     ): JSONArray? {
+
         for (name in names) {
-            val array = json.optJSONArray(name)
+
+            val array =
+                json.optJSONArray(name)
 
             if (array != null) {
                 return array
@@ -395,30 +921,74 @@ object PaymentRepository {
         return null
     }
 
-    private fun JSONObject.optStringOrNull(
-        key: String
-    ): String? {
-        val value = optString(key, "")
-            .trim()
+    private fun parseStringList(
+        array: JSONArray?,
+    ): List<String> {
 
-        return value.ifBlank { null }
+        if (array == null) {
+            return emptyList()
+        }
+
+        val result =
+            mutableListOf<String>()
+
+        for (
+            i in
+            0 until array.length()
+        ) {
+
+            val value =
+                array.optString(i)
+                    .trim()
+
+            if (value.isNotBlank()) {
+                result += value
+            }
+        }
+
+        return result
+    }
+
+    private fun JSONObject.optStringOrNull(
+        vararg keys: String,
+    ): String? {
+
+        for (key in keys) {
+
+            val value =
+                optString(
+                    key,
+                    ""
+                ).trim()
+
+            if (value.isNotBlank()) {
+                return value
+            }
+        }
+
+        return null
     }
 
     private fun JSONObject.optNullableDouble(
-        vararg keys: String
+        vararg keys: String,
     ): Double? {
+
         for (key in keys) {
-            if (!has(key)) continue
 
-            val value = opt(key)
+            if (!has(key)) {
+                continue
+            }
 
-            when (value) {
-                is Number -> return value.toDouble()
+            when (val value = opt(key)) {
 
-                is String -> {
+                is Number ->
+                    return value.toDouble()
+
+                is String ->
                     value.toDoubleOrNull()
-                        ?.let { return it }
-                }
+                        ?.let {
+                            return it
+                        }
             }
         }
 
@@ -426,20 +996,25 @@ object PaymentRepository {
     }
 
     private fun JSONObject.optNullableLong(
-        vararg keys: String
+        vararg keys: String,
     ): Long? {
+
         for (key in keys) {
-            if (!has(key)) continue
 
-            val value = opt(key)
+            if (!has(key)) {
+                continue
+            }
 
-            when (value) {
-                is Number -> return value.toLong()
+            when (val value = opt(key)) {
 
-                is String -> {
+                is Number ->
+                    return value.toLong()
+
+                is String ->
                     value.toLongOrNull()
-                        ?.let { return it }
-                }
+                        ?.let {
+                            return it
+                        }
             }
         }
 
@@ -447,8 +1022,24 @@ object PaymentRepository {
     }
 }
 
+/**
+ * Server-authoritative payment preview.
+ */
+data class PaymentPreview(
+    val planId: String? = null,
+    val planName: String? = null,
+    val cycle: String? = null,
+    val listedAmount: Double? = null,
+    val listedCurrency: String? = null,
+    val settlementAmount: Double? = null,
+    val settlementCurrency: String? = null,
+    val converted: Boolean = false,
+    val cards: Boolean = false,
+    val otherMethods: List<String> = emptyList(),
+)
+
 data class PaymentSnapshot(
     val pricing: PaymentPricing,
     val billing: BillingState,
-    val account: Account? = null
+    val account: Account? = null,
 )
