@@ -72,8 +72,10 @@ import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
+import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
+import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 
 const VoiceRoute = VoiceRouteImport.update({
@@ -395,6 +397,11 @@ const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
   path: '/api/public/billing-renew',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativePricingRoute = ApiNativePricingRouteImport.update({
+  id: '/api/native/pricing',
+  path: '/api/native/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
   id: '/api/native/me',
   path: '/api/native/me',
@@ -403,6 +410,11 @@ const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
 const ApiNativeChatsRoute = ApiNativeChatsRouteImport.update({
   id: '/api/native/chats',
   path: '/api/native/chats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeBillingRoute = ApiNativeBillingRouteImport.update({
+  id: '/api/native/billing',
+  path: '/api/native/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
@@ -463,8 +475,10 @@ export interface FileRoutesByFullPath {
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
+  '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
@@ -530,8 +544,10 @@ export interface FileRoutesByTo {
   '/animation': typeof AnimationIndexRoute
   '/learn': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
+  '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
@@ -599,8 +615,10 @@ export interface FileRoutesById {
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
+  '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
@@ -669,8 +687,10 @@ export interface FileRouteTypes {
     | '/animation/'
     | '/learn/'
     | '/api/file/$'
+    | '/api/native/billing'
     | '/api/native/chats'
     | '/api/native/me'
+    | '/api/native/pricing'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
@@ -736,8 +756,10 @@ export interface FileRouteTypes {
     | '/animation'
     | '/learn'
     | '/api/file/$'
+    | '/api/native/billing'
     | '/api/native/chats'
     | '/api/native/me'
+    | '/api/native/pricing'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
@@ -804,8 +826,10 @@ export interface FileRouteTypes {
     | '/animation/'
     | '/learn/'
     | '/api/file/$'
+    | '/api/native/billing'
     | '/api/native/chats'
     | '/api/native/me'
+    | '/api/native/pricing'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/credit-reconcile'
@@ -870,8 +894,10 @@ export interface RootRouteChildren {
   RefCodeRoute: typeof RefCodeRoute
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
+  ApiNativeBillingRoute: typeof ApiNativeBillingRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
+  ApiNativePricingRoute: typeof ApiNativePricingRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
@@ -1330,6 +1356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBillingRenewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/pricing': {
+      id: '/api/native/pricing'
+      path: '/api/native/pricing'
+      fullPath: '/api/native/pricing'
+      preLoaderRoute: typeof ApiNativePricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/me': {
       id: '/api/native/me'
       path: '/api/native/me'
@@ -1342,6 +1375,13 @@ declare module '@tanstack/react-router' {
       path: '/api/native/chats'
       fullPath: '/api/native/chats'
       preLoaderRoute: typeof ApiNativeChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/billing': {
+      id: '/api/native/billing'
+      path: '/api/native/billing'
+      fullPath: '/api/native/billing'
+      preLoaderRoute: typeof ApiNativeBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/file/$': {
@@ -1427,8 +1467,10 @@ const rootRouteChildren: RootRouteChildren = {
   RefCodeRoute: RefCodeRoute,
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
+  ApiNativeBillingRoute: ApiNativeBillingRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,
+  ApiNativePricingRoute: ApiNativePricingRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
