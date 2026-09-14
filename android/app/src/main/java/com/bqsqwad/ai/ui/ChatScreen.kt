@@ -17,10 +17,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -42,7 +43,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,10 +60,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.bqsqwad.ai.AiFeature
 import com.bqsqwad.ai.ChatMessage
 import com.bqsqwad.ai.ChatViewModel
 
@@ -75,7 +77,7 @@ fun ChatScreen(
     onOpenVoice: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onSelectFeature: (com.bqsqwad.ai.AiFeature) -> Unit = {}
+    onSelectFeature: (AiFeature) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -88,13 +90,15 @@ fun ChatScreen(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
 
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            return@rememberLauncherForActivityResult
+        }
 
         runCatching {
             val resolver = context.contentResolver
-            val mime = resolver.getType(uri) ?: return@runCatching
+            val mime = resolver.getType(uri)
 
-            if (!mime.startsWith("image/")) {
+            if (mime == null || !mime.startsWith("image/")) {
                 return@runCatching
             }
 
@@ -112,6 +116,23 @@ fun ChatScreen(
             )
 
             selectedImage = "data:$mime;base64,$encoded"
+        }
+    }
+
+    fun sendMessage() {
+        val message = text.trim()
+
+        if (
+            message.isNotBlank() ||
+            selectedImage != null
+        ) {
+            model.send(
+                text = message,
+                imageDataUrl = selectedImage
+            )
+
+            text = ""
+            selectedImage = null
         }
     }
 
@@ -141,7 +162,7 @@ fun ChatScreen(
                     ) {
                         Icon(
                             Icons.Default.Menu,
-                            contentDescription = "History"
+                            contentDescription = "Chat history"
                         )
                     }
                 },
@@ -168,6 +189,7 @@ fun ChatScreen(
                 colors = TopAppBarDefaults.topAppBarColors()
             )
         },
+
         bottomBar = {
             ChatComposer(
                 text = text,
@@ -183,20 +205,7 @@ fun ChatScreen(
                 onVoice = onOpenVoice,
                 onCamera = onOpenCamera,
                 onSend = {
-                    val message = text.trim()
-
-                    if (
-                        message.isNotBlank() ||
-                        selectedImage != null
-                    ) {
-                        model.send(
-                            text = message,
-                            imageDataUrl = selectedImage
-                        )
-
-                        text = ""
-                        selectedImage = null
-                    }
+                    sendMessage()
                 }
             )
         }
@@ -226,7 +235,7 @@ fun ChatScreen(
                 StreamingIndicator(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 88.dp)
+                        .padding(bottom = 110.dp)
                 )
             }
 
@@ -317,16 +326,13 @@ private fun EmptyChat(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            /*
-             * IMPORTANT:
-             * This uses the existing application launcher icon.
-             * It does NOT modify the launcher icon or APK configuration.
-             */
             BqSqwadAppIcon(
                 modifier = Modifier.size(118.dp)
             )
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(
+                modifier = Modifier.height(22.dp)
+            )
 
             Text(
                 text = "BQ Sqwad AI",
@@ -334,7 +340,9 @@ private fun EmptyChat(
                 fontWeight = FontWeight.ExtraBold
             )
 
-            Spacer(Modifier.height(7.dp))
+            Spacer(
+                modifier = Modifier.height(7.dp)
+            )
 
             Text(
                 text = "The AI That Grows With You",
@@ -342,7 +350,9 @@ private fun EmptyChat(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(
+                modifier = Modifier.height(28.dp)
+            )
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -363,7 +373,9 @@ private fun EmptyChat(
                         fontWeight = FontWeight.Bold
                     )
 
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(
+                        modifier = Modifier.height(5.dp)
+                    )
 
                     Text(
                         text = "Chat, create, learn, solve problems and explore the BQ Sqwad AI experience.",
@@ -371,7 +383,9 @@ private fun EmptyChat(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(
+                        modifier = Modifier.height(16.dp)
+                    )
 
                     Button(
                         onClick = onOpenFeatures,
@@ -383,7 +397,9 @@ private fun EmptyChat(
                             contentDescription = null
                         )
 
-                        Spacer(Modifier.size(8.dp))
+                        Spacer(
+                            modifier = Modifier.size(8.dp)
+                        )
 
                         Text(
                             text = "Explore AI Features",
@@ -393,7 +409,9 @@ private fun EmptyChat(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -409,7 +427,9 @@ private fun EmptyChat(
                         contentDescription = null
                     )
 
-                    Spacer(Modifier.size(5.dp))
+                    Spacer(
+                        modifier = Modifier.size(5.dp)
+                    )
 
                     Text("Live Voice")
                 }
@@ -424,7 +444,9 @@ private fun EmptyChat(
                         contentDescription = null
                     )
 
-                    Spacer(Modifier.size(5.dp))
+                    Spacer(
+                        modifier = Modifier.size(5.dp)
+                    )
 
                     Text("Live Camera")
                 }
@@ -444,7 +466,9 @@ private fun MessageList(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Spacer(Modifier.height(8.dp))
+            Spacer(
+                modifier = Modifier.height(8.dp)
+            )
         }
 
         items(
@@ -455,7 +479,9 @@ private fun MessageList(
         }
 
         item {
-            Spacer(Modifier.height(12.dp))
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
         }
     }
 }
@@ -490,23 +516,28 @@ private fun MessageBubble(
             Column(
                 modifier = Modifier.padding(14.dp)
             ) {
+
                 message.imageDataUrl?.let { image ->
                     AsyncImage(
                         model = image,
                         contentDescription = "Attached image",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(
+                                RoundedCornerShape(12.dp)
+                            )
                     )
 
                     if (message.text.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(
+                            modifier = Modifier.height(8.dp)
+                        )
                     }
                 }
 
                 if (message.text.isNotBlank()) {
                     Text(
-                        message.text,
+                        text = message.text,
                         color = if (user) {
                             Color.White
                         } else {
@@ -539,7 +570,9 @@ private fun StreamingIndicator(
                 strokeWidth = 2.dp
             )
 
-            Spacer(Modifier.size(8.dp))
+            Spacer(
+                modifier = Modifier.size(8.dp)
+            )
 
             Text("BQ Sqwad AI is thinking…")
         }
@@ -559,17 +592,19 @@ private fun ErrorBanner(
         shape = RoundedCornerShape(14.dp)
     ) {
         Column(
-            Modifier.padding(12.dp)
+            modifier = Modifier.padding(12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    message,
+                    text = message,
                     modifier = Modifier.weight(1f)
                 )
 
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss
+                ) {
                     Icon(
                         Icons.Default.Close,
                         contentDescription = "Dismiss"
@@ -578,7 +613,9 @@ private fun ErrorBanner(
             }
 
             if (canRetry) {
-                TextButton(onClick = onRetry) {
+                TextButton(
+                    onClick = onRetry
+                ) {
                     Text("Try again")
                 }
             }
@@ -586,6 +623,23 @@ private fun ErrorBanner(
     }
 }
 
+/*
+ * Full-width BQ Sqwad AI composer.
+ *
+ * Layout:
+ *
+ * ┌──────────────────────────────────────────────┐
+ * │ 📎  uploaded image                    X      │
+ * ├──────────────────────────────────────────────┤
+ * │                                              │
+ * │  📎   Message BQ Sqwad AI...          🎤 ➤  │
+ * │  📷                                          │
+ * │                                              │
+ * └──────────────────────────────────────────────┘
+ *
+ * The text area grows vertically as the user types.
+ * Upload and microphone stay inside the left side.
+ */
 @Composable
 private fun ChatComposer(
     text: String,
@@ -598,124 +652,222 @@ private fun ChatComposer(
     onCamera: () -> Unit,
     onSend: () -> Unit
 ) {
-    Column(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(
-                horizontal = 10.dp,
-                vertical = 8.dp
-            )
+                horizontal = 8.dp,
+                vertical = 6.dp
+            ),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 6.dp
+        )
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp)
+        ) {
 
-        selectedImage?.let { image ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    Modifier.padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            /*
+             * Uploaded image automatically appears
+             * at the TOP of the composer.
+             */
+            selectedImage?.let { image ->
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            MaterialTheme.colorScheme.surfaceVariant
+                    )
                 ) {
-                    AsyncImage(
-                        model = image,
-                        contentDescription = "Selected image",
+                    Row(
                         modifier = Modifier
-                            .size(54.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                    )
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
 
-                    Text(
-                        "Image attached",
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 10.dp)
-                    )
+                        AsyncImage(
+                            model = image,
+                            contentDescription = "Uploaded image",
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(
+                                    RoundedCornerShape(12.dp)
+                                )
+                        )
 
-                    IconButton(onClick = onRemoveImage) {
+                        Spacer(
+                            modifier = Modifier.width(10.dp)
+                        )
+
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Image attached",
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                text = "Ready to send",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onRemoveImage,
+                            enabled = !streaming
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Remove image"
+                            )
+                        }
+                    }
+                }
+            }
+
+            /*
+             * Main input area.
+             *
+             * Left side:
+             * upload + camera + voice-to-text
+             *
+             * Center:
+             * vertically growing text
+             *
+             * Right:
+             * send
+             */
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom
+            ) {
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+
+                    IconButton(
+                        onClick = onAttach,
+                        enabled = !streaming
+                    ) {
                         Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Remove"
+                            Icons.Default.AttachFile,
+                            contentDescription = "Upload file"
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onCamera,
+                        enabled = !streaming
+                    ) {
+                        Icon(
+                            Icons.Default.CameraAlt,
+                            contentDescription = "Camera"
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onVoice,
+                        enabled = !streaming
+                    ) {
+                        Icon(
+                            Icons.Default.Mic,
+                            contentDescription = "Voice to text"
                         )
                     }
                 }
-            }
-        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            IconButton(
-                onClick = onAttach,
-                enabled = !streaming
-            ) {
-                Icon(
-                    Icons.Default.AttachFile,
-                    contentDescription = "Attach"
+                Spacer(
+                    modifier = Modifier.width(6.dp)
                 )
-            }
 
-            IconButton(
-                onClick = onCamera,
-                enabled = !streaming
-            ) {
-                Icon(
-                    Icons.Default.CameraAlt,
-                    contentDescription = "Camera"
-                )
-            }
+                /*
+                 * BasicTextField is used here so the input
+                 * can grow naturally vertically without
+                 * forcing the composer to become a fixed
+                 * horizontal one-line box.
+                 */
+                BasicTextField(
+                    value = text,
+                    onValueChange = onTextChange,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(
+                            vertical = 12.dp,
+                            horizontal = 4.dp
+                        ),
+                    enabled = !streaming,
+                    textStyle = TextStyle(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = MaterialTheme.typography.bodyLarge.fontSize
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Send
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            onSend()
+                        }
+                    ),
+                    maxLines = 6,
+                    decorationBox = { innerTextField ->
 
-            OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
-                modifier = Modifier.weight(1f),
-                enabled = !streaming,
-                placeholder = {
-                    Text("Message BQ Sqwad AI…")
-                },
-                maxLines = 5,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Send
-                ),
-                keyboardActions = KeyboardActions(
-                    onSend = {
-                        onSend()
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+
+                            if (text.isBlank()) {
+                                Text(
+                                    text = "Message BQ Sqwad AI…",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            innerTextField()
+                        }
                     }
-                ),
-                shape = RoundedCornerShape(22.dp)
-            )
+                )
 
-            Spacer(Modifier.size(4.dp))
+                Spacer(
+                    modifier = Modifier.width(4.dp)
+                )
 
-            if (streaming) {
-                IconButton(
-                    onClick = {},
-                    enabled = false
-                ) {
-                    Icon(
-                        Icons.Default.Stop,
-                        contentDescription = "Generating"
-                    )
-                }
-            } else if (
-                text.isBlank() &&
-                selectedImage == null
-            ) {
-                IconButton(onClick = onVoice) {
-                    Icon(
-                        Icons.Default.Mic,
-                        contentDescription = "Voice"
-                    )
-                }
-            } else {
-                IconButton(onClick = onSend) {
-                    Icon(
-                        Icons.Default.Send,
-                        contentDescription = "Send"
-                    )
+                if (streaming) {
+                    IconButton(
+                        onClick = {},
+                        enabled = false
+                    ) {
+                        Icon(
+                            Icons.Default.Stop,
+                            contentDescription = "Generating"
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = onSend,
+                        enabled =
+                            text.isNotBlank() ||
+                            selectedImage != null
+                    ) {
+                        Icon(
+                            Icons.Default.Send,
+                            contentDescription = "Send"
+                        )
+                    }
                 }
             }
         }
@@ -736,13 +888,32 @@ private fun ChatMenu(
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(
-            Modifier.padding(vertical = 6.dp)
+            modifier = Modifier.padding(vertical = 6.dp)
         ) {
-            MenuItem("New chat", onNewChat)
-            MenuItem("AI Features", onFeatures)
-            MenuItem("Chat history", onHistory)
-            MenuItem("Settings", onSettings)
-            MenuItem("Close", onDismiss)
+            MenuItem(
+                title = "New chat",
+                onClick = onNewChat
+            )
+
+            MenuItem(
+                title = "AI Features",
+                onClick = onFeatures
+            )
+
+            MenuItem(
+                title = "Chat history",
+                onClick = onHistory
+            )
+
+            MenuItem(
+                title = "Settings",
+                onClick = onSettings
+            )
+
+            MenuItem(
+                title = "Close",
+                onClick = onDismiss
+            )
         }
     }
 }
@@ -753,10 +924,12 @@ private fun MenuItem(
     onClick: () -> Unit
 ) {
     Text(
-        title,
+        text = title,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(
+                onClick = onClick
+            )
             .padding(
                 horizontal = 20.dp,
                 vertical = 13.dp
