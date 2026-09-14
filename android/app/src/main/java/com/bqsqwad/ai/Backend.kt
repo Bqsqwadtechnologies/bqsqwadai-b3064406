@@ -509,6 +509,69 @@ object Backend {
     }
 
 
+    /**
+     * Asks the server to create a payment for a plan or credit package.
+     *
+     * The phone never states a price and never handles card details: the server
+     * decides the amount from the live pricing record and returns the payment
+     * provider's own secure page, which we open outside the app.
+     */
+    suspend fun startCheckout(
+        kind: String,
+        planId: String,
+        promoCode: String? = null,
+        autoRenew: Boolean = false,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+
+        val token = idTokenBlocking()
+            ?: return@withContext null
+
+        val payload = JSONObject()
+            .put("action", "start")
+            .put("kind", kind)
+            .put("planId", planId)
+            .put("autoRenew", autoRenew)
+        if (!promoCode.isNullOrBlank()) payload.put("promoCode", promoCode.trim())
+
+        postCheckout(token, payload)
+    }
+
+    /**
+     * Asks the server to check a payment reference with the provider and, if the
+     * money really arrived, add the credits. Safe to call more than once.
+     */
+    suspend fun confirmCheckout(
+        reference: String,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+
+        val token = idTokenBlocking()
+            ?: return@withContext null
+
+        postCheckout(
+            token,
+            JSONObject()
+                .put("action", "confirm")
+                .put("reference", reference),
+        )
+    }
+
+    private fun postCheckout(
+        token: String,
+        payload: JSONObject,
+    ): JSONObject? {
+
+        val request = Request.Builder()
+            .url("$ORIGIN/api/native/checkout")
+            .auth(token)
+            .post(payload.toString().toRequestBody(json))
+            .build()
+
+        return client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (text.isBlank()) null else runCatching { JSONObject(text) }.getOrNull()
+        }
+    }
+
     /** Speech to text for the Voice screen. Returns what the user said. */
     suspend fun transcribe(
         audio: File,
