@@ -7,7 +7,6 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.YuvImage
 import android.util.Log
-import android.view.Surface
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
@@ -40,25 +39,21 @@ class LiveCameraController(
 
     companion object {
         private const val TAG = "LiveCameraController"
-
         private const val ANALYSIS_INTERVAL_MS = 8_000L
-
         private const val JPEG_QUALITY = 82
-
         private const val MAX_IMAGE_DIMENSION = 1280
     }
 
-    private val context = previewView.context.applicationContext
+    private val context =
+        previewView.context.applicationContext
 
     private var cameraProvider: ProcessCameraProvider? = null
-
     private var camera: Camera? = null
 
     private var cameraSelector =
         CameraSelector.DEFAULT_BACK_CAMERA
 
     private var preview: Preview? = null
-
     private var imageAnalysis: ImageAnalysis? = null
 
     private val cameraExecutor: ExecutorService =
@@ -66,13 +61,10 @@ class LiveCameraController(
 
     private val scope =
         CoroutineScope(
-            SupervisorJob() + Dispatchers.Main.immediate
+            SupervisorJob() +
+                Dispatchers.Main.immediate
         )
 
-    /**
-     * Prevents multiple camera frames from being analyzed
-     * simultaneously.
-     */
     private val analyzing =
         AtomicBoolean(false)
 
@@ -99,7 +91,8 @@ class LiveCameraController(
                 if (released) return@addListener
 
                 try {
-                    val provider = providerFuture.get()
+                    val provider =
+                        providerFuture.get()
 
                     cameraProvider = provider
 
@@ -128,11 +121,7 @@ class LiveCameraController(
         if (released) return
 
         try {
-            /*
-             * Stop the previous analyzer before rebinding.
-             */
             imageAnalysis?.clearAnalyzer()
-
             provider.unbindAll()
 
             preview =
@@ -154,7 +143,6 @@ class LiveCameraController(
                     )
                     .build()
                     .also { analysis ->
-
                         analysis.setAnalyzer(
                             cameraExecutor
                         ) { imageProxy ->
@@ -170,9 +158,6 @@ class LiveCameraController(
                     imageAnalysis
                 )
 
-            /*
-             * Start the first AI scan immediately.
-             */
             lastAnalysisTime = 0L
             forceNextAnalysis = true
 
@@ -201,12 +186,12 @@ class LiveCameraController(
     private fun analyzeFrame(
         imageProxy: ImageProxy
     ) {
-        try {
-            if (released || !aiEyesEnabled) {
-                imageProxy.close()
-                return
-            }
+        if (released || !aiEyesEnabled) {
+            imageProxy.close()
+            return
+        }
 
+        try {
             val now =
                 System.currentTimeMillis()
 
@@ -232,11 +217,7 @@ class LiveCameraController(
                 return
             }
 
-            /*
-             * Consume the forced scan request.
-             */
             forceNextAnalysis = false
-
             lastAnalysisTime = now
 
             val bitmap =
@@ -251,7 +232,10 @@ class LiveCameraController(
 
             scope.launch(Dispatchers.IO) {
                 try {
-                    if (released || !aiEyesEnabled) {
+                    if (
+                        released ||
+                        !aiEyesEnabled
+                    ) {
                         bitmap.recycle()
                         return@launch
                     }
@@ -274,7 +258,9 @@ class LiveCameraController(
                         observation != null &&
                         observation.text.isNotBlank()
                     ) {
-                        launch(Dispatchers.Main) {
+                        scope.launch(
+                            Dispatchers.Main.immediate
+                        ) {
                             if (released) return@launch
 
                             LiveCameraContext
@@ -298,7 +284,9 @@ class LiveCameraController(
                         e
                     )
 
-                    launch(Dispatchers.Main) {
+                    scope.launch(
+                        Dispatchers.Main.immediate
+                    ) {
                         if (!released) {
                             reportError(
                                 e.message
@@ -333,15 +321,10 @@ class LiveCameraController(
         }
     }
 
-    /**
-     * Forces the next available camera frame to be sent
-     * to the AI immediately.
-     */
     fun requestScan() {
         if (released) return
 
         forceNextAnalysis = true
-
         lastAnalysisTime = 0L
     }
 
@@ -354,7 +337,6 @@ class LiveCameraController(
 
         if (!enabled) {
             forceNextAnalysis = false
-
             LiveCameraContext.clearObservation()
         } else {
             lastAnalysisTime = 0L
@@ -362,9 +344,8 @@ class LiveCameraController(
         }
     }
 
-    fun isAiEyesEnabled(): Boolean {
-        return aiEyesEnabled
-    }
+    fun isAiEyesEnabled(): Boolean =
+        aiEyesEnabled
 
     fun switchCamera() {
         if (released) return
@@ -387,9 +368,7 @@ class LiveCameraController(
     fun setTorch(
         enabled: Boolean
     ) {
-        camera?.cameraControl?.enableTorch(
-            enabled
-        )
+        camera?.cameraControl?.enableTorch(enabled)
     }
 
     fun toggleTorch() {
@@ -495,20 +474,18 @@ class LiveCameraController(
             return
         }
 
-        val factory =
-            previewView.meteringPointFactory
-
         val point =
-            factory.createPoint(
-                x.coerceIn(
-                    0f,
-                    previewView.width.toFloat()
-                ),
-                y.coerceIn(
-                    0f,
-                    previewView.height.toFloat()
+            previewView.meteringPointFactory
+                .createPoint(
+                    x.coerceIn(
+                        0f,
+                        previewView.width.toFloat()
+                    ),
+                    y.coerceIn(
+                        0f,
+                        previewView.height.toFloat()
+                    )
                 )
-            )
 
         val action =
             FocusMeteringAction.Builder(
@@ -533,35 +510,30 @@ class LiveCameraController(
         )
     }
 
-    fun getZoomRatio(): Float {
-        return camera
+    fun getZoomRatio(): Float =
+        camera
             ?.cameraInfo
             ?.zoomState
             ?.value
             ?.zoomRatio
             ?: 1f
-    }
 
-    fun hasFlash(): Boolean {
-        return camera
+    fun hasFlash(): Boolean =
+        camera
             ?.cameraInfo
             ?.hasFlashUnit()
             == true
-    }
 
-    fun isFrontCamera(): Boolean {
-        return cameraSelector ==
+    fun isFrontCamera(): Boolean =
+        cameraSelector ==
             CameraSelector.DEFAULT_FRONT_CAMERA
-    }
 
     fun stop() {
         if (released) return
 
         try {
             imageAnalysis?.clearAnalyzer()
-
             cameraProvider?.unbindAll()
-
         } catch (e: Exception) {
             Log.w(
                 TAG,
@@ -575,7 +547,6 @@ class LiveCameraController(
         imageAnalysis = null
 
         analyzing.set(false)
-
         forceNextAnalysis = false
 
         LiveCameraContext.setCameraActive(false)
@@ -589,9 +560,7 @@ class LiveCameraController(
 
         try {
             imageAnalysis?.clearAnalyzer()
-
             cameraProvider?.unbindAll()
-
         } catch (e: Exception) {
             Log.w(
                 TAG,
@@ -606,23 +575,15 @@ class LiveCameraController(
         cameraProvider = null
 
         analyzing.set(false)
-
         forceNextAnalysis = false
 
         LiveCameraContext.setCameraActive(false)
         LiveCameraContext.clearObservation()
 
         scope.cancel()
-
         cameraExecutor.shutdownNow()
     }
 
-    /**
-     * Converts CameraX YUV_420_888 frames to a Bitmap.
-     *
-     * This implementation correctly respects rowStride and
-     * pixelStride for all three image planes.
-     */
     private fun imageProxyToBitmap(
         image: ImageProxy
     ): Bitmap? {
@@ -649,7 +610,11 @@ class LiveCameraController(
             val output =
                 ByteArrayOutputStream()
 
-            val success =
+            /*
+             * Do not use a nullable success result here.
+             * YuvImage.compressToJpeg() returns Boolean.
+             */
+            val compressed =
                 yuvImage.compressToJpeg(
                     Rect(
                         0,
@@ -661,7 +626,7 @@ class LiveCameraController(
                     output
                 )
 
-            if (!success) {
+            if (!compressed) {
                 return null
             }
 
@@ -677,13 +642,11 @@ class LiveCameraController(
                     jpegBytes,
                     0,
                     jpegBytes.size
-                )
-                    ?: return null
+                ) ?: return null
 
             rotateBitmap(
-                bitmap = bitmap,
-                rotationDegrees =
-                    image.imageInfo.rotationDegrees
+                bitmap,
+                image.imageInfo.rotationDegrees
             )
 
         } catch (e: Exception) {
@@ -697,81 +660,49 @@ class LiveCameraController(
         }
     }
 
-    /**
-     * Correctly converts YUV_420_888 into NV21 while
-     * respecting arbitrary row/pixel strides.
-     */
     private fun yuv420ToNv21(
         image: ImageProxy
     ): ByteArray {
         val width = image.width
         val height = image.height
 
-        val ySize =
-            width * height
-
-        val uvSize =
-            width * height / 2
+        val ySize = width * height
+        val uvSize = width * height / 2
 
         val nv21 =
-            ByteArray(
-                ySize + uvSize
-            )
+            ByteArray(ySize + uvSize)
 
-        val planes =
-            image.planes
+        val planes = image.planes
 
-        /*
-         * Y plane.
-         */
         copyPlane(
             plane = planes[0],
             width = width,
             height = height,
             output = nv21,
-            outputOffset = 0,
-            outputPixelStride = 1
+            outputOffset = 0
         )
 
-        /*
-         * CameraX YUV 420 chroma planes are half
-         * resolution.
-         */
         val chromaWidth =
             (width + 1) / 2
 
         val chromaHeight =
             (height + 1) / 2
 
-        val uPlane =
-            planes[1]
+        val uPlane = planes[1]
+        val vPlane = planes[2]
 
-        val vPlane =
-            planes[2]
+        val uBuffer = uPlane.buffer
+        val vBuffer = vPlane.buffer
 
-        val uBuffer =
-            uPlane.buffer
+        val uRowStride = uPlane.rowStride
+        val vRowStride = vPlane.rowStride
 
-        val vBuffer =
-            vPlane.buffer
+        val uPixelStride = uPlane.pixelStride
+        val vPixelStride = vPlane.pixelStride
 
-        val uRowStride =
-            uPlane.rowStride
-
-        val vRowStride =
-            vPlane.rowStride
-
-        val uPixelStride =
-            uPlane.pixelStride
-
-        val vPixelStride =
-            vPlane.pixelStride
-
-        var outputOffset =
-            ySize
+        var outputOffset = ySize
 
         for (row in 0 until chromaHeight) {
-
             val uRowStart =
                 row * uRowStride
 
@@ -779,7 +710,6 @@ class LiveCameraController(
                 row * vRowStride
 
             for (col in 0 until chromaWidth) {
-
                 val uIndex =
                     uRowStart +
                         col * uPixelStride
@@ -794,10 +724,6 @@ class LiveCameraController(
                     outputOffset + 1 <
                     nv21.size
                 ) {
-
-                    /*
-                     * NV21 requires V then U.
-                     */
                     nv21[outputOffset++] =
                         vBuffer.get(vIndex)
 
@@ -815,28 +741,19 @@ class LiveCameraController(
         width: Int,
         height: Int,
         output: ByteArray,
-        outputOffset: Int,
-        outputPixelStride: Int
+        outputOffset: Int
     ) {
-        val buffer =
-            plane.buffer
+        val buffer = plane.buffer
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
 
-        val rowStride =
-            plane.rowStride
-
-        val pixelStride =
-            plane.pixelStride
-
-        var outputIndex =
-            outputOffset
+        var outputIndex = outputOffset
 
         for (row in 0 until height) {
-
             val rowStart =
                 row * rowStride
 
             for (col in 0 until width) {
-
                 val index =
                     rowStart +
                         col * pixelStride
@@ -858,15 +775,6 @@ class LiveCameraController(
         bitmap: Bitmap,
         rotationDegrees: Int
     ): Bitmap {
-
-        /*
-         * rotationDegrees comes from CameraX and is already
-         * expressed as 0/90/180/270 degrees.
-         *
-         * Do NOT compare it with Surface.ROTATION_0,
-         * because Surface.ROTATION_0 is a display rotation
-         * constant, not an angle.
-         */
         val normalizedRotation =
             ((rotationDegrees % 360) + 360) % 360
 
@@ -891,12 +799,10 @@ class LiveCameraController(
                 matrix,
                 true
             ).also { rotated ->
-
                 if (rotated !== bitmap) {
                     bitmap.recycle()
                 }
             }
-
         } catch (e: Exception) {
             Log.w(
                 TAG,
@@ -911,8 +817,8 @@ class LiveCameraController(
     private fun reportError(
         message: String
     ) {
-        if (released) return
-
-        onError(message)
+        if (!released) {
+            onError(message)
+        }
     }
 }
