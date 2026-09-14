@@ -1,5 +1,6 @@
 package com.bqsqwad.ai
 
+import android.net.Uri
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
@@ -10,14 +11,18 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
- * One turn in a conversation. `imageDataUrl` is a photo the user attached or an
- * image BQ Sqwad AI generated; `videoUrl` is a video it rendered.
+ * One turn in a conversation.
+ *
+ * imageDataUrl may contain a user-selected image/data URL.
+ * videoUrl contains a rendered or stored video URL.
  */
 data class ChatMessage(
     val id: String,
@@ -27,7 +32,7 @@ data class ChatMessage(
     val videoUrl: String? = null,
 )
 
-/** A saved conversation as listed in history. */
+/** A saved conversation listed in history. */
 data class ChatSummary(
     val id: String,
     val title: String,
@@ -35,7 +40,7 @@ data class ChatSummary(
     val updatedAt: String,
 )
 
-/** Account details and the live credit balance. */
+/** Account details and current credit balance. */
 data class Account(
     val uid: String,
     val email: String,
@@ -49,36 +54,54 @@ data class Account(
 class BackendException(message: String) : Exception(message)
 
 /**
- * The app's only connection to BQ Sqwad AI.
+ * The native app's connection to the BQ Sqwad AI backend.
  *
- * Every request carries the signed-in user's Firebase ID token, and the backend
- * does all the work it already does for the website: model routing, credits,
- * tools, history and safety. The app holds no keys and makes no direct provider
- * calls.
+ * Provider API keys remain server-side.
+ * Native requests authenticate with the Firebase ID token.
  */
 object Backend {
+
     private const val ORIGIN = BuildConfig.BACKEND_ORIGIN
-    private val json = "application/json; charset=utf-8".toMediaType()
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(300, TimeUnit.SECONDS)
-        .writeTimeout(120, TimeUnit.SECONDS)
-        .build()
+    private val json =
+        "application/json; charset=utf-8".toMediaType()
 
-    /** Fresh Firebase ID token, or null when nobody is signed in. */
-    private fun idTokenBlocking(): String? {
-        val user = FirebaseAuth.getInstance().currentUser ?: return null
+    private val client =
+        OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(300, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .callTimeout(330, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+
+    // -------------------------------------------------------------------------
+    // Authentication
+    // -------------------------------------------------------------------------
+
+    /**
+     * Gets the current Firebase ID token.
+     *
+     * forceRefresh=false is used normally.
+     * A 401 response causes the caller to request a refreshed token.
+     */
+    private fun idTokenBlocking(
+        forceRefresh: Boolean = false,
+    ): String? {
+
+        val user =
+            FirebaseAuth.getInstance().currentUser
+                ?: return null
+
         return runCatching {
-            Tasks.await(user.getIdToken(false)).token
+            Tasks.await(
+                user.getIdToken(forceRefresh)
+            ).token
         }.getOrNull()
     }
 
     /**
-     * Returns the Firebase UID of the currently signed-in user.
-     *
-     * Used by Live Camera and other native AI sessions to keep their
-     * temporary session/context identifiers tied to the signed-in account.
+     * Firebase UID of the currently signed-in user.
      */
     fun currentUserId(): String {
         return FirebaseAuth
@@ -88,51 +111,197 @@ object Backend {
             ?: "anonymous"
     }
 
-    private fun Request.Builder.auth(token: String?): Request.Builder =
-        if (token.isNullOrBlank()) {
-            this
-        } else {
-            header("Authorization", "Bearer $token")
+    /**
+     * Adds authentication to a request when a token exists.
+     */
+    private fun Request.Builder.auth(
+        token: String?,
+    ): Request.Builder {
+
+        if (!token.isNullOrBlank()) {
+            header(
+                "Authorization",
+                "Bearer $token",
+            )
         }
 
-    private fun messagesJson(messages: List<ChatMessage>): JSONArray {
+        return this
+    }
+
+    /**
+     * Creates a request with the current Firebase token.
+     */
+    private fun requestWithAuth(
+        builder: Request.Builder,
+        forceRefresh: Boolean = false,
+    ): Request {
+
+        val token =
+            idTokenBlocking(forceRefresh)
+
+        return builder
+            .auth(token)
+            .build()
+    }
+
+    /**
+     * Executes an authenticated request and retries once after refreshing
+     * the Firebase token when the server returns 401.
+     */
+    private fun executeAuthenticated(
+        builderFactory: (String?) -> Request,
+    ): Response {
+
+        var token = idTokenBlocking(false)
+
+        var response =
+            client.newCall(
+                builderFactory(token)
+            ).execute()
+
+        if (response.code == 401) {
+
+            response.close()
+
+            token = idTokenBlocking(true)
+
+            if (token.isNullOrBlank()) {
+                throw BackendException(
+                    "Your session has expired. Please sign in again."
+                )
+            }
+
+            response =
+                client.newCall(
+                    builderFactory(token)
+                ).execute()
+        }
+
+        return response
+    }
+
+    // -------------------------------------------------------------------------
+    // Chat message conversion
+    // -------------------------------------------------------------------------
+
+    private fun messagesJson(
+        messages: List<ChatMessage>,
+    ): JSONArray {
+
         val array = JSONArray()
 
         for (message in messages) {
+
             val parts = JSONArray()
 
             if (!message.imageDataUrl.isNullOrBlank()) {
+
                 parts.put(
                     JSONObject()
                         .put("type", "file")
-                        .put("mediaType", "image/jpeg")
-                        .put("filename", "photo.jpg")
-                        .put("url", message.imageDataUrl),
+                        .put(
+                            "mediaType",
+                            detectImageMediaType(
+                                message.imageDataUrl
+                            )
+                        )
+                        .put(
+                            "filename",
+                            "photo.jpg"
+                        )
+                        .put(
+                            "url",
+                            message.imageDataUrl
+                        )
                 )
             }
 
             if (message.text.isNotBlank()) {
+
                 parts.put(
                     JSONObject()
                         .put("type", "text")
-                        .put("text", message.text),
+                        .put(
+                            "text",
+                            message.text
+                        )
+                )
+            }
+
+            if (!message.videoUrl.isNullOrBlank()) {
+
+                parts.put(
+                    JSONObject()
+                        .put("type", "file")
+                        .put(
+                            "mediaType",
+                            "video/mp4"
+                        )
+                        .put(
+                            "filename",
+                            "video.mp4"
+                        )
+                        .put(
+                            "url",
+                            message.videoUrl
+                        )
                 )
             }
 
             array.put(
                 JSONObject()
-                    .put("id", message.id)
-                    .put("role", message.role)
-                    .put("parts", parts),
+                    .put(
+                        "id",
+                        message.id
+                    )
+                    .put(
+                        "role",
+                        message.role
+                    )
+                    .put(
+                        "parts",
+                        parts
+                    )
             )
         }
 
         return array
     }
 
+    private fun detectImageMediaType(
+        value: String,
+    ): String {
+
+        val lower =
+            value.lowercase()
+
+        return when {
+            lower.startsWith("data:image/png") ->
+                "image/png"
+
+            lower.startsWith("data:image/webp") ->
+                "image/webp"
+
+            lower.startsWith("data:image/gif") ->
+                "image/gif"
+
+            lower.startsWith("data:image/heic") ->
+                "image/heic"
+
+            lower.startsWith("data:image/heif") ->
+                "image/heif"
+
+            else ->
+                "image/jpeg"
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Main AI chat
+    // -------------------------------------------------------------------------
+
     /**
-     * Streams an assistant reply. `onDelta` is called with each new piece of
-     * text as it arrives, exactly like the website's typing effect.
+     * Streams an assistant reply from /api/chat.
      */
     suspend fun streamChat(
         chatId: String,
@@ -142,525 +311,923 @@ object Backend {
         onDelta: (String) -> Unit,
     ): String = withContext(Dispatchers.IO) {
 
-        val token = idTokenBlocking()
+        if (FirebaseAuth.getInstance().currentUser == null) {
+            throw BackendException(
+                "Please sign in to use BQ Sqwad AI."
+            )
+        }
 
-        val body = JSONObject()
-            .put("messages", messagesJson(messages))
-            .put("chatId", chatId)
-            .put("deep", deep)
-            .put("mode", mode)
-            .toString()
-            .toRequestBody(json)
-
-        val request = Request.Builder()
-            .url("$ORIGIN/api/chat")
-            .auth(token)
-            .header("Accept", "text/event-stream")
-            .post(body)
-            .build()
-
-        client.newCall(request).execute().use { response ->
-
-            if (!response.isSuccessful) {
-                val detail = response.body?.string()?.take(300).orEmpty()
-
-                throw BackendException(
-                    when (response.code) {
-                        401 -> "Please sign in again."
-                        402 -> "You are out of credits."
-                        429 -> "Too many requests right now. Please try again shortly."
-                        else -> {
-                            if (detail.isNotBlank()) {
-                                detail
-                            } else {
-                                "The assistant is unavailable right now."
-                            }
-                        }
-                    },
+        val body =
+            JSONObject()
+                .put(
+                    "messages",
+                    messagesJson(messages)
                 )
-            }
+                .put(
+                    "chatId",
+                    chatId
+                )
+                .put(
+                    "deep",
+                    deep
+                )
+                .put(
+                    "mode",
+                    mode
+                )
+                .toString()
+                .toRequestBody(json)
 
-            val source = response.body?.source()
-                ?: throw BackendException("Empty response.")
+        val encodedChatId =
+            Uri.encode(chatId)
 
-            val full = StringBuilder()
+        val requestBuilder =
+            Request.Builder()
+                .url("$ORIGIN/api/chat")
+                .header(
+                    "Accept",
+                    "text/event-stream"
+                )
+                .header(
+                    "Cache-Control",
+                    "no-cache"
+                )
+                .post(body)
 
-            while (true) {
-                val line = source.readUtf8Line() ?: break
+        client.newCall(
+            requestWithAuth(requestBuilder)
+        ).execute().use { firstResponse ->
 
-                if (!line.startsWith("data:")) {
-                    continue
+            val response =
+                if (firstResponse.code == 401) {
+
+                    firstResponse.close()
+
+                    val refreshedToken =
+                        idTokenBlocking(true)
+                            ?: throw BackendException(
+                                "Your session has expired. Please sign in again."
+                            )
+
+                    client.newCall(
+                        Request.Builder()
+                            .url(
+                                "$ORIGIN/api/chat"
+                            )
+                            .header(
+                                "Accept",
+                                "text/event-stream"
+                            )
+                            .header(
+                                "Cache-Control",
+                                "no-cache"
+                            )
+                            .header(
+                                "Authorization",
+                                "Bearer $refreshedToken"
+                            )
+                            .post(body)
+                            .build()
+                    ).execute()
+
+                } else {
+                    firstResponse
                 }
 
-                val payload = line
+            if (response !== firstResponse) {
+
+                response.use {
+                    parseStreamingResponse(
+                        response = it,
+                        onDelta = onDelta,
+                    )
+                }
+
+            } else {
+
+                parseStreamingResponse(
+                    response = response,
+                    onDelta = onDelta,
+                )
+            }
+        }
+    }
+
+    /**
+     * Parses the BQ Sqwad AI streaming response.
+     */
+    private fun parseStreamingResponse(
+        response: Response,
+        onDelta: (String) -> Unit,
+    ): String {
+
+        if (!response.isSuccessful) {
+
+            val detail =
+                response.body
+                    ?.string()
+                    ?.take(500)
+                    .orEmpty()
+
+            throw BackendException(
+                backendErrorMessage(
+                    response.code,
+                    detail,
+                    "The assistant is unavailable right now."
+                )
+            )
+        }
+
+        val source =
+            response.body?.source()
+                ?: throw BackendException(
+                    "Empty response from the assistant."
+                )
+
+        val full =
+            StringBuilder()
+
+        var sawStreamEvent = false
+
+        while (true) {
+
+            val line =
+                source.readUtf8Line()
+                    ?: break
+
+            if (!line.startsWith("data:")) {
+                continue
+            }
+
+            sawStreamEvent = true
+
+            val payload =
+                line
                     .removePrefix("data:")
                     .trim()
 
-                if (payload.isEmpty() || payload == "[DONE]") {
-                    continue
-                }
-
-                val event = runCatching {
-                    JSONObject(payload)
-                }.getOrNull() ?: continue
-
-                when (event.optString("type")) {
-
-                    "text-delta" -> {
-                        val delta = event.optString(
-                            "delta",
-                            event.optString("textDelta"),
-                        )
-
-                        if (delta.isNotEmpty()) {
-                            full.append(delta)
-                            onDelta(delta)
-                        }
-                    }
-
-                    "error" -> {
-                        throw BackendException(
-                            event.optString("errorText")
-                                .ifBlank {
-                                    "The assistant stopped unexpectedly."
-                                },
-                        )
-                    }
-                }
+            if (
+                payload.isEmpty() ||
+                payload == "[DONE]"
+            ) {
+                continue
             }
 
-            full.toString()
+            val event =
+                runCatching {
+                    JSONObject(payload)
+                }.getOrNull()
+                    ?: continue
+
+            val type =
+                event.optString("type")
+
+            when (type) {
+
+                "text-delta",
+                "textDelta",
+                "delta" -> {
+
+                    val delta =
+                        event.optString(
+                            "delta",
+                            event.optString(
+                                "textDelta",
+                                event.optString("text")
+                            )
+                        )
+
+                    if (delta.isNotEmpty()) {
+
+                        full.append(delta)
+
+                        onDelta(delta)
+                    }
+                }
+
+                "error",
+                "error-event" -> {
+
+                    val message =
+                        event.optString(
+                            "errorText"
+                        ).ifBlank {
+                            event.optString(
+                                "error"
+                            )
+                        }.ifBlank {
+                            event.optString(
+                                "message"
+                            )
+                        }.ifBlank {
+                            "The assistant stopped unexpectedly."
+                        }
+
+                    throw BackendException(message)
+                }
+
+                "finish",
+                "finish-step",
+                "message-finish",
+                "done" -> {
+                    // Stream finished normally.
+                }
+            }
         }
+
+        if (
+            sawStreamEvent &&
+            full.isEmpty()
+        ) {
+            throw BackendException(
+                "The assistant returned an empty response."
+            )
+        }
+
+        if (!sawStreamEvent) {
+            throw BackendException(
+                "The assistant returned no stream data."
+            )
+        }
+
+        return full.toString()
     }
 
-    /** History list, newest first, shared with the website. */
-    suspend fun listChats(): List<ChatSummary> = withContext(Dispatchers.IO) {
+    // -------------------------------------------------------------------------
+    // History
+    // -------------------------------------------------------------------------
 
-        val token = idTokenBlocking()
-            ?: return@withContext emptyList()
+    suspend fun listChats():
+        List<ChatSummary> = withContext(Dispatchers.IO) {
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/native/chats")
-            .auth(token)
-            .get()
-            .build()
+        val response =
+            executeAuthenticated { token ->
 
-        client.newCall(request).execute().use { response ->
+                Request.Builder()
+                    .url(
+                        "$ORIGIN/api/native/chats"
+                    )
+                    .auth(token)
+                    .get()
+                    .build()
+            }
 
-            val text = response.body?.string().orEmpty()
+        response.use {
 
-            if (!response.isSuccessful) {
+            val text =
+                it.body?.string().orEmpty()
+
+            if (!it.isSuccessful) {
+
                 throw BackendException(
                     errorOf(
                         text,
-                        "Could not load your conversations.",
-                    ),
+                        "Could not load your conversations."
+                    )
                 )
             }
 
-            val array = JSONObject(text)
-                .optJSONArray("chats")
-                ?: JSONArray()
+            val array =
+                runCatching {
+                    JSONObject(text)
+                        .optJSONArray("chats")
+                }.getOrNull()
+                    ?: JSONArray()
 
-            (0 until array.length()).map { index ->
+            (0 until array.length()).mapNotNull { index ->
 
-                val row = array.getJSONObject(index)
+                val row =
+                    array.optJSONObject(index)
+                        ?: return@mapNotNull null
+
+                val id =
+                    row.optString("id")
+
+                if (id.isBlank()) {
+                    return@mapNotNull null
+                }
 
                 ChatSummary(
-                    id = row.optString("id"),
+                    id = id,
                     title = row.optString(
                         "title",
-                        "New chat",
+                        "New chat"
                     ),
-                    preview = row.optString("preview"),
-                    updatedAt = row.optString("updatedAt"),
+                    preview = row.optString(
+                        "preview"
+                    ),
+                    updatedAt = row.optString(
+                        "updatedAt"
+                    ),
                 )
             }
         }
     }
 
-    /** Loads the full messages of one saved conversation. */
     suspend fun loadChat(
         chatId: String,
-    ): List<ChatMessage> = withContext(Dispatchers.IO) {
+    ): List<ChatMessage> =
+        withContext(Dispatchers.IO) {
 
-        val token = idTokenBlocking()
-            ?: return@withContext emptyList()
+            val encoded =
+                Uri.encode(chatId)
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/native/chats?chatId=$chatId")
-            .auth(token)
-            .get()
-            .build()
+            val response =
+                executeAuthenticated { token ->
 
-        client.newCall(request).execute().use { response ->
+                    Request.Builder()
+                        .url(
+                            "$ORIGIN/api/native/chats?chatId=$encoded"
+                        )
+                        .auth(token)
+                        .get()
+                        .build()
+                }
 
-            val text = response.body?.string().orEmpty()
+            response.use {
 
-            if (!response.isSuccessful) {
-                throw BackendException(
-                    errorOf(
-                        text,
-                        "Could not open that conversation.",
-                    ),
-                )
+                val text =
+                    it.body?.string().orEmpty()
+
+                if (!it.isSuccessful) {
+
+                    throw BackendException(
+                        errorOf(
+                            text,
+                            "Could not open that conversation."
+                        )
+                    )
+                }
+
+                val stored =
+                    runCatching {
+                        JSONObject(text)
+                            .optJSONObject("chat")
+                            ?.optString(
+                                "messagesJson"
+                            )
+                    }.getOrNull()
+                        ?: "[]"
+
+                parseStoredMessages(stored)
             }
-
-            val stored = JSONObject(text)
-                .optJSONObject("chat")
-                ?.optString("messagesJson")
-                ?: "[]"
-
-            parseStoredMessages(stored)
         }
-    }
 
-    /** Saves the conversation so it appears on the website too. */
     suspend fun saveChat(
         chatId: String,
         messages: List<ChatMessage>,
-    ) = withContext(Dispatchers.IO) {
+    ): Boolean =
+        withContext(Dispatchers.IO) {
 
-        val token = idTokenBlocking()
-            ?: return@withContext
+            val body =
+                JSONObject()
+                    .put(
+                        "chatId",
+                        chatId
+                    )
+                    .put(
+                        "messages",
+                        messagesJson(messages)
+                    )
+                    .toString()
+                    .toRequestBody(json)
 
-        val body = JSONObject()
-            .put("chatId", chatId)
-            .put("messages", messagesJson(messages))
-            .toString()
-            .toRequestBody(json)
+            val response =
+                executeAuthenticated { token ->
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/native/chats")
-            .auth(token)
-            .post(body)
-            .build()
+                    Request.Builder()
+                        .url(
+                            "$ORIGIN/api/native/chats"
+                        )
+                        .auth(token)
+                        .post(body)
+                        .build()
+                }
 
-        client.newCall(request).execute().close()
-    }
+            response.use {
+                it.isSuccessful
+            }
+        }
 
     suspend fun deleteChat(
         chatId: String,
-    ) = withContext(Dispatchers.IO) {
+    ): Boolean =
+        withContext(Dispatchers.IO) {
 
-        val token = idTokenBlocking()
-            ?: return@withContext
+            val encoded =
+                Uri.encode(chatId)
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/native/chats?chatId=$chatId")
-            .auth(token)
-            .delete()
-            .build()
+            val response =
+                executeAuthenticated { token ->
 
-        client.newCall(request).execute().close()
-    }
+                    Request.Builder()
+                        .url(
+                            "$ORIGIN/api/native/chats?chatId=$encoded"
+                        )
+                        .auth(token)
+                        .delete()
+                        .build()
+                }
 
-    /** Profile plus live credit balance. */
-    suspend fun account(): Account? = withContext(Dispatchers.IO) {
+            response.use {
+                it.isSuccessful
+            }
+        }
 
-        val token = idTokenBlocking()
-            ?: return@withContext null
+    // -------------------------------------------------------------------------
+    // Account
+    // -------------------------------------------------------------------------
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/native/me")
-            .auth(token)
-            .get()
-            .build()
+    suspend fun account():
+        Account? = withContext(Dispatchers.IO) {
 
-        client.newCall(request).execute().use { response ->
+        val response =
+            executeAuthenticated { token ->
 
-            val text = response.body?.string().orEmpty()
+                Request.Builder()
+                    .url(
+                        "$ORIGIN/api/native/me"
+                    )
+                    .auth(token)
+                    .get()
+                    .build()
+            }
 
-            if (!response.isSuccessful) {
+        response.use {
+
+            if (!it.isSuccessful) {
                 return@withContext null
             }
 
-            val row = JSONObject(text)
-            val credits = row.optJSONObject("credits")
+            val text =
+                it.body?.string().orEmpty()
+
+            val row =
+                runCatching {
+                    JSONObject(text)
+                }.getOrNull()
+                    ?: return@withContext null
+
+            val credits =
+                row.optJSONObject("credits")
 
             Account(
                 uid = row.optString("uid"),
                 email = row.optString("email"),
                 name = row.optString("name"),
                 photo = row.optString("photo"),
-                isAdmin = row.optBoolean("isAdmin"),
-                credits = credits?.optInt("total") ?: 0,
-                plan = credits?.optString(
-                    "plan",
-                    "free",
-                ) ?: "free",
+                isAdmin = row.optBoolean(
+                    "isAdmin"
+                ),
+                credits =
+                    credits?.optInt(
+                        "total"
+                    ) ?: 0,
+                plan =
+                    credits?.optString(
+                        "plan",
+                        "free"
+                    ) ?: "free",
             )
         }
     }
 
     /**
-     * Asks BQ Sqwad AI to delete this account. Nothing is deleted straight away:
-     * the same confirmation email the website sends has to be opened first.
+     * Requests account deletion through the website's backend.
      */
-    suspend fun requestAccountDeletion(): Boolean =
-        withContext(Dispatchers.IO) {
+    suspend fun requestAccountDeletion():
+        Boolean = withContext(Dispatchers.IO) {
 
-            val token = idTokenBlocking()
-                ?: return@withContext false
+        val response =
+            executeAuthenticated { token ->
 
-            val request = Request.Builder()
-                .url("$ORIGIN/api/native/me")
-                .auth(token)
-                .delete()
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                response.isSuccessful
+                Request.Builder()
+                    .url(
+                        "$ORIGIN/api/native/me"
+                    )
+                    .auth(token)
+                    .delete()
+                    .build()
             }
-        }
 
-    /**
-     * Shared reader for the small read-only account endpoints below.
-     *
-     * Every one of them returns the exact same records the website shows, so
-     * the app never calculates prices, credits or rewards on the phone.
-     */
+        response.use {
+            it.isSuccessful
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Generic JSON GET
+    // -------------------------------------------------------------------------
+
     private fun getJson(
         path: String,
         authenticated: Boolean,
     ): JSONObject? {
-        val token = if (authenticated) {
-            idTokenBlocking() ?: return null
-        } else {
-            null
-        }
 
-        val request = Request.Builder()
-            .url("$ORIGIN$path")
-            .auth(token)
-            .get()
-            .build()
+        val requestBuilder =
+            Request.Builder()
+                .url("$ORIGIN$path")
+                .get()
 
-        return client.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful || text.isBlank()) {
+        val response =
+            if (authenticated) {
+
+                executeAuthenticated { token ->
+                    requestBuilder
+                        .auth(token)
+                        .build()
+                }
+
+            } else {
+
+                client.newCall(
+                    requestBuilder.build()
+                ).execute()
+            }
+
+        return response.use {
+
+            val text =
+                it.body?.string().orEmpty()
+
+            if (
+                !it.isSuccessful ||
+                text.isBlank()
+            ) {
                 null
             } else {
-                runCatching { JSONObject(text) }.getOrNull()
+                runCatching {
+                    JSONObject(text)
+                }.getOrNull()
             }
         }
     }
 
-    /** Live prices and plans, exactly as the admin dashboard has set them. */
-    suspend fun pricing(): JSONObject? = withContext(Dispatchers.IO) {
-        getJson("/api/native/pricing", authenticated = false)
-            ?.optJSONObject("pricing")
+    // -------------------------------------------------------------------------
+    // Pricing / billing / referrals / consent
+    // -------------------------------------------------------------------------
+
+    suspend fun pricing():
+        JSONObject? = withContext(Dispatchers.IO) {
+
+        getJson(
+            "/api/native/pricing",
+            authenticated = false
+        )?.optJSONObject("pricing")
     }
 
-    /** Receipts, credit history and the caller's current plan access. */
-    suspend fun billing(): JSONObject? = withContext(Dispatchers.IO) {
-        getJson("/api/native/billing", authenticated = true)
+    suspend fun billing():
+        JSONObject? = withContext(Dispatchers.IO) {
+
+        getJson(
+            "/api/native/billing",
+            authenticated = true
+        )
     }
 
-    /** The caller's own referral code, points, history and rewards. */
-    suspend fun referrals(): JSONObject? = withContext(Dispatchers.IO) {
-        getJson("/api/native/referrals", authenticated = true)
+    suspend fun referrals():
+        JSONObject? = withContext(Dispatchers.IO) {
+
+        getJson(
+            "/api/native/referrals",
+            authenticated = true
+        )
     }
 
-    /** Current privacy wording plus the choices this account has recorded. */
-    suspend fun consent(): JSONObject? = withContext(Dispatchers.IO) {
-        getJson("/api/native/consent", authenticated = true)
+    suspend fun consent():
+        JSONObject? = withContext(Dispatchers.IO) {
+
+        getJson(
+            "/api/native/consent",
+            authenticated = true
+        )
     }
 
-    /**
-     * Records an explicit privacy choice. Optional consent stays off unless the
-     * person accepts it, and the choice is stored on the account, so it shows
-     * up on the website too.
-     */
     suspend fun saveConsent(
         privacyAccepted: Boolean? = null,
         aiImprovement: String? = null,
         analyticsCookies: Boolean? = null,
         preferenceCookies: Boolean? = null,
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean =
+        withContext(Dispatchers.IO) {
 
-        val token = idTokenBlocking()
-            ?: return@withContext false
+            val token =
+                idTokenBlocking(false)
+                    ?: return@withContext false
 
-        val payload = JSONObject()
-        if (privacyAccepted == true) payload.put("privacyAccepted", true)
-        if (aiImprovement == "accepted" || aiImprovement == "rejected") {
-            payload.put("aiImprovement", aiImprovement)
-        }
-        if (analyticsCookies != null || preferenceCookies != null) {
-            payload.put(
-                "cookies",
+            val payload =
                 JSONObject()
-                    .put("analytics", analyticsCookies == true)
-                    .put("preferences", preferenceCookies == true),
-            )
+
+            if (privacyAccepted != null) {
+                payload.put(
+                    "privacyAccepted",
+                    privacyAccepted
+                )
+            }
+
+            if (
+                aiImprovement == "accepted" ||
+                aiImprovement == "rejected"
+            ) {
+                payload.put(
+                    "aiImprovement",
+                    aiImprovement
+                )
+            }
+
+            if (
+                analyticsCookies != null ||
+                preferenceCookies != null
+            ) {
+
+                payload.put(
+                    "cookies",
+                    JSONObject()
+                        .put(
+                            "analytics",
+                            analyticsCookies == true
+                        )
+                        .put(
+                            "preferences",
+                            preferenceCookies == true
+                        )
+                )
+            }
+
+            if (payload.length() == 0) {
+                return@withContext false
+            }
+
+            val body =
+                payload
+                    .toString()
+                    .toRequestBody(json)
+
+            val response =
+                executeAuthenticated { refreshedToken ->
+
+                    Request.Builder()
+                        .url(
+                            "$ORIGIN/api/native/consent"
+                        )
+                        .auth(
+                            refreshedToken ?: token
+                        )
+                        .post(body)
+                        .build()
+                }
+
+            response.use {
+                it.isSuccessful
+            }
         }
-        if (payload.length() == 0) return@withContext false
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/native/consent")
-            .auth(token)
-            .post(payload.toString().toRequestBody(json))
-            .build()
+    // -------------------------------------------------------------------------
+    // Speech-to-text
+    // -------------------------------------------------------------------------
 
-        client.newCall(request).execute().use { response ->
-            response.isSuccessful
-        }
-    }
-
-
-    /** Speech to text for the Voice screen. Returns what the user said. */
+    /**
+     * Sends an audio recording to the existing website transcription endpoint.
+     */
     suspend fun transcribe(
         audio: File,
     ): String = withContext(Dispatchers.IO) {
 
-        val token = idTokenBlocking()
-
-        val form = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart(
-                "file",
-                audio.name,
-                audio.asRequestBody(
-                    "audio/mp4".toMediaType(),
-                ),
+        if (!audio.exists()) {
+            throw BackendException(
+                "The audio recording could not be found."
             )
-            .build()
+        }
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/transcribe")
-            .auth(token)
-            .post(form)
-            .build()
+        if (audio.length() <= 0L) {
+            throw BackendException(
+                "The audio recording is empty."
+            )
+        }
 
-        client.newCall(request).execute().use { response ->
+        val form =
+            MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart(
+                    "file",
+                    audio.name,
+                    audio.asRequestBody(
+                        "audio/mp4".toMediaType()
+                    )
+                )
+                .build()
 
-            val text = response.body?.string().orEmpty()
+        val response =
+            executeAuthenticated { token ->
 
-            if (!response.isSuccessful) {
+                Request.Builder()
+                    .url(
+                        "$ORIGIN/api/transcribe"
+                    )
+                    .auth(token)
+                    .post(form)
+                    .build()
+            }
+
+        response.use {
+
+            val text =
+                it.body?.string().orEmpty()
+
+            if (!it.isSuccessful) {
+
                 throw BackendException(
                     errorOf(
                         text,
-                        "Could not hear that. Please try again.",
-                    ),
+                        "Could not hear that. Please try again."
+                    )
                 )
             }
 
-            JSONObject(text).optString("text")
+            val result =
+                runCatching {
+                    JSONObject(text)
+                }.getOrNull()
+                    ?: throw BackendException(
+                        "The transcription service returned an invalid response."
+                    )
+
+            val transcript =
+                result.optString("text")
+
+            if (transcript.isBlank()) {
+                throw BackendException(
+                    "I couldn't detect any speech in that recording."
+                )
+            }
+
+            transcript
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Text-to-speech
+    // -------------------------------------------------------------------------
+
     /**
-     * Text to speech. Writes the spoken audio to `target` and returns true;
-     * a false result means the backend has no voice engine available, and the
-     * caller falls back to the device's own voice.
+     * Requests server-side speech audio and writes it to target.
+     *
+     * VoiceService may fall back to Android TTS if this returns false.
      */
     suspend fun speak(
         text: String,
         target: File,
     ): Boolean = withContext(Dispatchers.IO) {
 
-        val token = idTokenBlocking()
+        if (text.isBlank()) {
+            return@withContext false
+        }
 
-        val body = JSONObject()
-            .put("text", text.take(4000))
-            .toString()
-            .toRequestBody(json)
+        val body =
+            JSONObject()
+                .put(
+                    "text",
+                    text.take(4000)
+                )
+                .toString()
+                .toRequestBody(json)
 
-        val request = Request.Builder()
-            .url("$ORIGIN/api/tts")
-            .auth(token)
-            .post(body)
-            .build()
+        val response =
+            executeAuthenticated { token ->
 
-        client.newCall(request).execute().use { response ->
+                Request.Builder()
+                    .url(
+                        "$ORIGIN/api/tts"
+                    )
+                    .auth(token)
+                    .post(body)
+                    .build()
+            }
 
-            if (!response.isSuccessful) {
+        response.use {
+
+            if (!it.isSuccessful) {
                 return@withContext false
             }
 
-            val bytes = response.body?.bytes()
-                ?: return@withContext false
+            val bytes =
+                it.body?.bytes()
+                    ?: return@withContext false
 
-            target.writeBytes(bytes)
+            if (bytes.isEmpty()) {
+                return@withContext false
+            }
 
-            true
+            runCatching {
+                target.parentFile?.mkdirs()
+                target.writeBytes(bytes)
+            }.isSuccess
         }
     }
 
-    private fun errorOf(
-        payload: String,
-        fallback: String,
-    ): String =
-        runCatching {
-            JSONObject(payload)
-                .optString("error")
-                .ifBlank { fallback }
-        }.getOrDefault(fallback)
+    // -------------------------------------------------------------------------
+    // Stored-message parsing
+    // -------------------------------------------------------------------------
 
-    /** Reads the website's stored message format back into app messages. */
     private fun parseStoredMessages(
         stored: String,
     ): List<ChatMessage> {
 
-        val array = runCatching {
-            JSONArray(stored)
-        }.getOrNull() ?: return emptyList()
+        val array =
+            runCatching {
+                JSONArray(stored)
+            }.getOrNull()
+                ?: return emptyList()
 
-        val result = mutableListOf<ChatMessage>()
+        val result =
+            mutableListOf<ChatMessage>()
 
         for (index in 0 until array.length()) {
 
-            val row = array.optJSONObject(index)
-                ?: continue
+            val row =
+                array.optJSONObject(index)
+                    ?: continue
 
-            val role = row.optString("role")
+            val role =
+                row.optString("role")
 
-            if (role != "user" && role != "assistant") {
+            if (
+                role != "user" &&
+                role != "assistant"
+            ) {
                 continue
             }
 
-            val parts = row.optJSONArray("parts")
-                ?: JSONArray()
+            val parts =
+                row.optJSONArray("parts")
+                    ?: JSONArray()
 
-            val text = StringBuilder()
+            val text =
+                StringBuilder()
 
             var image: String? = null
             var video: String? = null
 
-            for (partIndex in 0 until parts.length()) {
+            for (
+                partIndex in
+                0 until parts.length()
+            ) {
 
-                val part = parts.optJSONObject(partIndex)
-                    ?: continue
+                val part =
+                    parts.optJSONObject(
+                        partIndex
+                    ) ?: continue
 
-                when (part.optString("type")) {
+                when (
+                    part.optString("type")
+                ) {
 
                     "text" -> {
+
                         text.append(
-                            part.optString("text"),
+                            part.optString("text")
                         )
                     }
 
                     "file" -> {
 
-                        val url = part.optString("url")
-                        val kind = part.optString("mediaType")
+                        val url =
+                            part.optString("url")
+
+                        val mediaType =
+                            part.optString(
+                                "mediaType"
+                            )
+
+                        if (
+                            url.isBlank() ||
+                            !url.startsWith("http")
+                        ) {
+                            continue
+                        }
+
+                        val lowerUrl =
+                            url.substringBefore("?")
+                                .lowercase()
 
                         val isVideo =
-                            kind.startsWith("video") ||
-                                url.substringBefore("?")
-                                    .endsWith(
-                                        ".mp4",
-                                        ignoreCase = true,
-                                    )
+                            mediaType.startsWith(
+                                "video/"
+                            ) ||
+                                lowerUrl.endsWith(".mp4") ||
+                                lowerUrl.endsWith(".webm") ||
+                                lowerUrl.endsWith(".mov") ||
+                                lowerUrl.endsWith(".m4v")
 
-                        if (url.startsWith("http")) {
+                        if (isVideo) {
 
-                            if (isVideo) {
-                                if (video == null) {
-                                    video = url
-                                }
-                            } else if (image == null) {
+                            if (video == null) {
+                                video = url
+                            }
+
+                        } else {
+
+                            if (image == null) {
                                 image = url
                             }
                         }
@@ -678,16 +1245,117 @@ object Backend {
 
             result.add(
                 ChatMessage(
-                    id = row.optString("id")
-                        .ifBlank { "m_$index" },
+                    id =
+                        row.optString("id")
+                            .ifBlank {
+                                "m_$index"
+                            },
                     role = role,
                     text = text.toString(),
                     imageDataUrl = image,
                     videoUrl = video,
-                ),
+                )
             )
         }
 
         return result
+    }
+
+    // -------------------------------------------------------------------------
+    // Error handling
+    // -------------------------------------------------------------------------
+
+    private fun backendErrorMessage(
+        code: Int,
+        detail: String,
+        fallback: String,
+    ): String {
+
+        return when (code) {
+
+            400 ->
+                errorOf(
+                    detail,
+                    "The request could not be processed."
+                )
+
+            401 ->
+                "Please sign in again."
+
+            402 ->
+                "You are out of credits."
+
+            403 ->
+                "You do not have permission to use this feature."
+
+            404 ->
+                "The requested BQ Sqwad AI service was not found."
+
+            408 ->
+                "The request timed out. Please try again."
+
+            409 ->
+                errorOf(
+                    detail,
+                    "The request conflicts with another operation."
+                )
+
+            429 ->
+                "Too many requests right now. Please try again shortly."
+
+            in 500..599 ->
+                "BQ Sqwad AI is temporarily unavailable. Please try again."
+
+            else ->
+                errorOf(
+                    detail,
+                    fallback
+                )
+        }
+    }
+
+    private fun errorOf(
+        payload: String,
+        fallback: String,
+    ): String {
+
+        if (payload.isBlank()) {
+            return fallback
+        }
+
+        return runCatching {
+
+            val objectPayload =
+                JSONObject(payload)
+
+            objectPayload
+                .optString("error")
+                .ifBlank {
+                    objectPayload.optString(
+                        "message"
+                    )
+                }
+                .ifBlank {
+                    objectPayload.optString(
+                        "errorText"
+                    )
+                }
+                .ifBlank {
+                    fallback
+                }
+
+        }.getOrElse {
+
+            payload
+                .trim()
+                .replace(
+                    Regex("\\s+"),
+                    " "
+                )
+                .take(500)
+                .ifBlank {
+                    fallback
+                }
+        }
     }
 }
