@@ -5,6 +5,7 @@ import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.util.UUID
 
 object LiveCameraVision {
 
@@ -18,31 +19,53 @@ object LiveCameraVision {
         quality: Int = 78,
         maxDimension: Int = 1280
     ): String {
-        val scaled = scaleBitmap(
-            bitmap,
-            maxDimension
-        )
-
-        val output =
-            ByteArrayOutputStream()
-
-        scaled.compress(
-            Bitmap.CompressFormat.JPEG,
-            quality.coerceIn(40, 95),
-            output
-        )
-
-        if (scaled !== bitmap) {
-            scaled.recycle()
+        require(!bitmap.isRecycled) {
+            "Camera frame bitmap is no longer valid."
         }
 
-        val encoded =
-            Base64.encodeToString(
-                output.toByteArray(),
-                Base64.NO_WRAP
+        val safeMaxDimension =
+            maxDimension.coerceIn(320, 2048)
+
+        val safeQuality =
+            quality.coerceIn(40, 95)
+
+        val scaled =
+            scaleBitmap(
+                bitmap = bitmap,
+                maxDimension = safeMaxDimension
             )
 
-        return "data:image/jpeg;base64,$encoded"
+        return try {
+            ByteArrayOutputStream().use { output ->
+                val compressed =
+                    scaled.compress(
+                        Bitmap.CompressFormat.JPEG,
+                        safeQuality,
+                        output
+                    )
+
+                if (!compressed) {
+                    throw IllegalStateException(
+                        "Unable to encode camera frame."
+                    )
+                }
+
+                val encoded =
+                    Base64.encodeToString(
+                        output.toByteArray(),
+                        Base64.NO_WRAP
+                    )
+
+                "data:image/jpeg;base64,$encoded"
+            }
+        } finally {
+            if (
+                scaled !== bitmap &&
+                !scaled.isRecycled
+            ) {
+                scaled.recycle()
+            }
+        }
     }
 
     suspend fun analyze(
@@ -51,14 +74,21 @@ object LiveCameraVision {
     ): Observation? = withContext(Dispatchers.IO) {
 
         if (imageDataUrl.isBlank()) {
-            return@withContext null
+            throw IllegalArgumentException(
+                "Camera image is empty."
+            )
         }
 
         val userId =
             Backend.currentUserId()
 
-        if (userId == "anonymous") {
-            return@withContext null
+        if (
+            userId.isBlank() ||
+            userId == "anonymous"
+        ) {
+            throw IllegalStateException(
+                "Please sign in to use AI Live Camera."
+            )
         }
 
         val sessionId =
@@ -66,8 +96,7 @@ object LiveCameraVision {
 
         val message =
             ChatMessage(
-                id =
-                    "vision_${System.currentTimeMillis()}",
+                id = "vision_${UUID.randomUUID()}",
                 role = "user",
                 text = instruction,
                 imageDataUrl = imageDataUrl
@@ -76,20 +105,15 @@ object LiveCameraVision {
         val response =
             StringBuilder()
 
-        val success =
-            runCatching {
-                Backend.streamChat(
-                    chatId = sessionId,
-                    messages = listOf(message),
-                    deep = false,
-                    mode = AiMode.LIVE_CAMERA.id
-                ) { delta ->
-                    response.append(delta)
-                }
-            }.isSuccess
-
-        if (!success) {
-            return@withContext null
+        Backend.streamChat(
+            chatId = sessionId,
+            messages = listOf(message),
+            deep = false,
+            mode = AiMode.LIVE_CAMERA.id
+        ) { delta ->
+            if (delta.isNotEmpty()) {
+                response.append(delta)
+            }
         }
 
         val result =
@@ -98,7 +122,9 @@ object LiveCameraVision {
                 .trim()
 
         if (result.isBlank()) {
-            return@withContext null
+            throw IllegalStateException(
+                "BQ Sqwad AI returned an empty camera response."
+            )
         }
 
         Observation(
@@ -118,6 +144,15 @@ object LiveCameraVision {
             bitmap.height
 
         if (
+            width <= 0 ||
+            height <= 0
+        ) {
+            throw IllegalArgumentException(
+                "Invalid camera frame dimensions."
+            )
+        }
+
+        if (
             width <= maxDimension &&
             height <= maxDimension
         ) {
@@ -126,8 +161,8 @@ object LiveCameraVision {
 
         val scale =
             minOf(
-                maxDimension.toFloat() / width,
-                maxDimension.toFloat() / height
+                maxDimension.toFloat() / width.toFloat(),
+                maxDimension.toFloat() / height.toFloat()
             )
 
         val newWidth =
@@ -148,24 +183,30 @@ object LiveCameraVision {
         )
     }
 
-    private val DEFAULT_INSTRUCTION =
-        """
+    private const val DEFAULT_INSTRUCTION = """
         You are BQ Sqwad AI Live Camera.
 
-        Act as the user's visual AI eyes.
+        You are the user's visual AI eyes.
 
-        Carefully examine the supplied camera frame and describe
-        only what is genuinely visible.
+        Examine the supplied camera frame carefully and respond only
+        from information that can actually be seen.
 
-        Identify useful objects, people, readable text, signs,
-        surroundings, actions, colors, approximate scene context,
-        and anything important to the user.
+        Identify useful visible objects, people, surroundings,
+        actions, colors, signs, readable text, and relevant scene
+        details.
 
-        Do not invent details that cannot be seen.
+        Do not guess or invent details.
 
-        Keep the observation concise but useful because it may be
-        used as real-time visual context for a voice conversation.
+        If an object, person, word, or situation cannot be identified
+        confidently, say that it is unclear or uncertain.
 
-        If something is uncertain, clearly say that it is uncertain.
-        """.trimIndent()
+        Keep the response concise and natural because this is a
+        real-time camera conversation.
+
+        If the frame contains readable text, report the text when
+        it can be read reliably.
+
+        If there is nothing useful to report, briefly explain what
+        is visible rather than inventing an observation.
+    """
 }
