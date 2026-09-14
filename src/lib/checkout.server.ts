@@ -45,7 +45,7 @@ function safeOrigin(origin: string): string {
  */
 export async function startCheckout(input: {
   uid: string;
-  email?: string | undefined;
+  email?: string | null | undefined;
   kind: CheckoutKind;
   planId: string;
   promoCode?: string | undefined;
