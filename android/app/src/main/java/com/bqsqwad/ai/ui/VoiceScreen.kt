@@ -2,7 +2,6 @@ package com.bqsqwad.ai.ui
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,15 +33,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -56,90 +55,102 @@ import kotlin.math.max
 fun VoiceScreen(
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context =
+        LocalContext.current
 
-    val active by VoiceService.active.collectAsState()
-    val listeningState by VoiceService.listeningState.collectAsState()
-    val speaking by VoiceService.speakingState.collectAsState()
-    val rms by VoiceService.rms.collectAsState()
-    val error by VoiceService.error.collectAsState()
+    val active by
+        VoiceService.active.collectAsState()
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            startVoiceService(context)
+    val listeningState by
+        VoiceService.listeningState.collectAsState()
+
+    val speaking by
+        VoiceService.speakingState.collectAsState()
+
+    val rms by
+        VoiceService.rms.collectAsState()
+
+    val error by
+        VoiceService.error.collectAsState()
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            contract =
+                ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                startVoiceService(context)
+            }
         }
-    }
 
     LaunchedEffect(Unit) {
         val microphoneGranted =
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
+            ) ==
+                PackageManager.PERMISSION_GRANTED
 
         if (microphoneGranted) {
             startVoiceService(context)
         } else {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            permissionLauncher.launch(
+                Manifest.permission.RECORD_AUDIO
+            )
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            // VoiceService is intentionally independent of this screen.
-            // Leaving the screen does not automatically terminate the
-            // foreground conversation.
+            /*
+             * Live Voice intentionally continues independently
+             * of this screen.
+             */
         }
     }
 
-    val statusText = remember(
-        active,
-        listeningState,
-        speaking,
-        error
-    ) {
-        when {
-            !error.isNullOrBlank() ->
-                "Voice unavailable"
+    val statusText =
+        remember(
+            active,
+            listeningState,
+            speaking,
+            error
+        ) {
+            when {
+                !error.isNullOrBlank() ->
+                    "Voice unavailable"
 
-            speaking ->
-                "BQ Sqwad AI is speaking"
+                speaking ->
+                    "BQ Sqwad AI is speaking"
 
-            listeningState.equals("listening", ignoreCase = true) ->
-                "Listening..."
+                listeningState ->
+                    "Listening..."
 
-            listeningState.equals("starting", ignoreCase = true) ->
-                "Starting voice..."
+                active ->
+                    "Voice conversation active"
 
-            listeningState.equals("processing", ignoreCase = true) ->
-                "Thinking..."
-
-            active ->
-                "Voice conversation active"
-
-            else ->
-                "Starting AI Live Voice..."
+                else ->
+                    "Starting AI Live Voice..."
+            }
         }
-    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Color(0xFF050914)
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF030611),
-                            Color(0xFF071225),
-                            Color(0xFF030611)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF030611),
+                                Color(0xFF071225),
+                                Color(0xFF030611)
+                            )
                         )
                     )
-                )
         ) {
 
             VoiceAmbientBackground(
@@ -148,43 +159,56 @@ fun VoiceScreen(
             )
 
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(
-                        horizontal = 24.dp,
-                        vertical = 18.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding()
+                        .padding(
+                            horizontal = 24.dp,
+                            vertical = 18.dp
+                        ),
+                horizontalAlignment =
+                    Alignment.CenterHorizontally
             ) {
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier =
+                        Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween,
+                    verticalAlignment =
+                        Alignment.CenterVertically
                 ) {
 
                     IconButton(
                         onClick = onBack
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = Color.White.copy(alpha = 0.82f)
+                            imageVector =
+                                Icons.Default.Close,
+                            contentDescription =
+                                "Close",
+                            tint =
+                                Color.White.copy(
+                                    alpha = 0.82f
+                                )
                         )
                     }
 
                     BqSqwadAppIcon(
-                        modifier = Modifier.size(38.dp)
+                        modifier =
+                            Modifier.size(38.dp)
                     )
 
                     Spacer(
-                        modifier = Modifier.size(48.dp)
+                        modifier =
+                            Modifier.size(48.dp)
                     )
                 }
 
                 Spacer(
-                    modifier = Modifier.weight(1f)
+                    modifier =
+                        Modifier.weight(1f)
                 )
 
                 ProfessionalVoiceOrb(
@@ -194,62 +218,90 @@ fun VoiceScreen(
                 )
 
                 Spacer(
-                    modifier = Modifier.size(26.dp)
+                    modifier =
+                        Modifier.size(26.dp)
                 )
 
                 Text(
                     text = "AI Live Voice",
                     color = Color.White,
-                    style = MaterialTheme.typography.headlineSmall
+                    style =
+                        MaterialTheme.typography
+                            .headlineSmall
                 )
 
                 Spacer(
-                    modifier = Modifier.size(8.dp)
+                    modifier =
+                        Modifier.size(8.dp)
                 )
 
                 Text(
                     text = statusText,
-                    color = if (!error.isNullOrBlank()) {
-                        Color(0xFFFF8A8A)
-                    } else {
-                        Color.White.copy(alpha = 0.62f)
-                    },
-                    style = MaterialTheme.typography.bodyMedium
+                    color =
+                        if (!error.isNullOrBlank()) {
+                            Color(0xFFFF8A8A)
+                        } else {
+                            Color.White.copy(
+                                alpha = 0.62f
+                            )
+                        },
+                    style =
+                        MaterialTheme.typography
+                            .bodyMedium
                 )
 
                 Spacer(
-                    modifier = Modifier.weight(1f)
+                    modifier =
+                        Modifier.weight(1f)
                 )
 
                 Surface(
-                    modifier = Modifier
-                        .size(68.dp)
-                        .clip(CircleShape),
+                    modifier =
+                        Modifier
+                            .size(68.dp)
+                            .clip(CircleShape),
                     shape = CircleShape,
-                    color = if (speaking) {
-                        Color(0xFF287CF7).copy(alpha = 0.18f)
-                    } else {
-                        Color.White.copy(alpha = 0.08f)
-                    }
+                    color =
+                        if (speaking) {
+                            Color(0xFF287CF7)
+                                .copy(alpha = 0.18f)
+                        } else {
+                            Color.White.copy(
+                                alpha = 0.08f
+                            )
+                        }
                 ) {
                     Box(
-                        contentAlignment = Alignment.Center
+                        contentAlignment =
+                            Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Mic,
-                            contentDescription = "Microphone",
-                            tint = when {
-                                speaking -> Color(0xFF8BC7FF)
-                                active -> Color.White
-                                else -> Color.White.copy(alpha = 0.45f)
-                            },
-                            modifier = Modifier.size(27.dp)
+                            imageVector =
+                                Icons.Default.Mic,
+                            contentDescription =
+                                "Microphone",
+                            tint =
+                                when {
+                                    speaking ->
+                                        Color(0xFF8BC7FF)
+
+                                    active ->
+                                        Color.White
+
+                                    else ->
+                                        Color.White.copy(
+                                            alpha = 0.45f
+                                        )
+                                },
+                            modifier =
+                                Modifier.size(27.dp)
                         )
                     }
                 }
 
                 Spacer(
-                    modifier = Modifier.size(18.dp)
+                    modifier =
+                        Modifier.size(18.dp)
                 )
 
                 Surface(
@@ -258,72 +310,65 @@ fun VoiceScreen(
                         onBack()
                     },
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.07f)
+                    color =
+                        Color.White.copy(
+                            alpha = 0.07f
+                        )
                 ) {
                     Text(
                         text = "End Conversation",
-                        modifier = Modifier.padding(
-                            horizontal = 25.dp,
-                            vertical = 13.dp
-                        ),
-                        color = Color.White.copy(alpha = 0.88f),
-                        style = MaterialTheme.typography.labelLarge
+                        modifier =
+                            Modifier.padding(
+                                horizontal = 25.dp,
+                                vertical = 13.dp
+                            ),
+                        color =
+                            Color.White.copy(
+                                alpha = 0.88f
+                            ),
+                        style =
+                            MaterialTheme.typography
+                                .labelLarge
                     )
                 }
 
                 if (!error.isNullOrBlank()) {
                     Spacer(
-                        modifier = Modifier.size(12.dp)
+                        modifier =
+                            Modifier.size(12.dp)
                     )
 
                     Text(
                         text = error.orEmpty(),
-                        color = Color(0xFFFF8A8A),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.alpha(0.85f)
+                        color =
+                            Color(0xFFFF8A8A),
+                        style =
+                            MaterialTheme.typography
+                                .labelSmall,
+                        modifier =
+                            Modifier.alpha(0.85f)
                     )
                 }
 
                 Spacer(
-                    modifier = Modifier.size(10.dp)
+                    modifier =
+                        Modifier.size(10.dp)
                 )
             }
         }
     }
 }
 
-private fun startVoiceService(context: Context) {
-    val intent = Intent(
-        context,
-        VoiceService::class.java
-    ).apply {
-        action = VoiceService.ACTION_START
-    }
-
-    ContextCompat.startForegroundService(
-        context,
-        intent
-    )
+private fun startVoiceService(
+    context: Context
+) {
+    VoiceService.start(context)
 }
 
-private fun stopVoiceService(context: Context) {
-    val intent = Intent(
-        context,
-        VoiceService::class.java
-    ).apply {
-        action = VoiceService.ACTION_STOP
-    }
-
-    try {
-        context.startService(intent)
-    } catch (_: Exception) {
-        context.stopService(
-            Intent(
-                context,
-                VoiceService::class.java
-            )
-        )
-    }
+private fun stopVoiceService(
+    context: Context
+) {
+    VoiceService.stop(context)
 }
 
 @Composable
@@ -332,120 +377,159 @@ private fun ProfessionalVoiceOrb(
     speaking: Boolean,
     active: Boolean
 ) {
-    val infiniteTransition = rememberInfiniteTransition(
-        label = "voice_orb"
-    )
+    val infiniteTransition =
+        rememberInfiniteTransition(
+            label = "voice_orb"
+        )
 
-    val breathing by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 1800,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathing"
-    )
+    val breathing by
+        infiniteTransition.animateFloat(
+            initialValue = 0.96f,
+            targetValue = 1.04f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation =
+                        tween(
+                            durationMillis = 1800,
+                            easing =
+                                FastOutSlowInEasing
+                        ),
+                    repeatMode =
+                        RepeatMode.Reverse
+                ),
+            label = "breathing"
+        )
 
     val audioLevel =
         (max(0f, rms) / 12f)
             .coerceIn(0f, 1f)
 
     val pulse =
-        if (speaking || audioLevel > 0.03f) {
-            1f + audioLevel * 0.24f
+        if (
+            speaking ||
+            audioLevel > 0.03f
+        ) {
+            1f +
+                audioLevel * 0.24f
         } else {
             1f
         }
 
     Box(
-        modifier = Modifier.size(310.dp),
-        contentAlignment = Alignment.Center
+        modifier =
+            Modifier.size(310.dp),
+        contentAlignment =
+            Alignment.Center
     ) {
 
         Canvas(
-            modifier = Modifier.fillMaxSize()
+            modifier =
+                Modifier.fillMaxSize()
         ) {
-            val centerX = size.width / 2f
-            val centerY = size.height / 2f
-            val baseRadius = size.minDimension * 0.25f
+            val centerX =
+                size.width / 2f
 
-            val rings = listOf(
-                1.85f to 0.07f,
-                1.55f to 0.10f,
-                1.32f to 0.14f
-            )
+            val centerY =
+                size.height / 2f
+
+            val baseRadius =
+                size.minDimension * 0.25f
+
+            val rings =
+                listOf(
+                    1.85f to 0.07f,
+                    1.55f to 0.10f,
+                    1.32f to 0.14f
+                )
 
             rings.forEach { (scale, ringAlpha) ->
                 drawCircle(
-                    color = Color(0xFF3B82F6)
-                        .copy(alpha = ringAlpha),
-                    radius = baseRadius *
-                        scale *
-                        pulse,
-                    center = androidx.compose.ui.geometry.Offset(
-                        centerX,
-                        centerY
-                    ),
-                    style = androidx.compose.ui.graphics
-                        .drawscope
-                        .Stroke(
-                            width = 2.dp.toPx()
-                        )
+                    color =
+                        Color(0xFF3B82F6)
+                            .copy(
+                                alpha = ringAlpha
+                            ),
+                    radius =
+                        baseRadius *
+                            scale *
+                            pulse,
+                    center =
+                        androidx.compose.ui.geometry
+                            .Offset(
+                                centerX,
+                                centerY
+                            ),
+                    style =
+                        androidx.compose.ui.graphics
+                            .drawscope
+                            .Stroke(
+                                width =
+                                    2.dp.toPx()
+                            )
                 )
             }
         }
 
         Box(
-            modifier = Modifier
-                .size(172.dp)
-                .alpha(
-                    if (active) {
-                        1f
-                    } else {
-                        0.72f
-                    }
-                )
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF8BC7FF),
-                            Color(0xFF287CF7),
-                            Color(0xFF0A2A70),
-                            Color(0xFF030916)
-                        )
-                    ),
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-
-            Box(
-                modifier = Modifier
-                    .size(
-                        (
-                            132.dp *
-                                breathing *
-                                pulse
-                            ).coerceAtMost(155.dp)
+            modifier =
+                Modifier
+                    .size(172.dp)
+                    .alpha(
+                        if (active) {
+                            1f
+                        } else {
+                            0.72f
+                        }
                     )
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color(0xFF56A8FF)
-                                    .copy(alpha = 0.13f),
-                                Color.Transparent
-                            )
+                            colors =
+                                listOf(
+                                    Color(0xFF8BC7FF),
+                                    Color(0xFF287CF7),
+                                    Color(0xFF0A2A70),
+                                    Color(0xFF030916)
+                                )
                         ),
                         shape = CircleShape
-                    )
+                    ),
+            contentAlignment =
+                Alignment.Center
+        ) {
+
+            Box(
+                modifier =
+                    Modifier
+                        .size(
+                            (
+                                132.dp *
+                                    breathing *
+                                    pulse
+                            ).coerceAtMost(
+                                155.dp
+                            )
+                        )
+                        .background(
+                            Brush.radialGradient(
+                                colors =
+                                    listOf(
+                                        Color.White.copy(
+                                            alpha = 0.24f
+                                        ),
+                                        Color(0xFF56A8FF)
+                                            .copy(
+                                                alpha = 0.13f
+                                            ),
+                                        Color.Transparent
+                                    )
+                            ),
+                            shape = CircleShape
+                        )
             )
 
             BqSqwadAppIcon(
-                modifier = Modifier.size(76.dp)
+                modifier =
+                    Modifier.size(76.dp)
             )
         }
     }
@@ -461,36 +545,50 @@ private fun VoiceAmbientBackground(
             .coerceIn(0f, 1f)
 
     Canvas(
-        modifier = Modifier.fillMaxSize()
+        modifier =
+            Modifier.fillMaxSize()
     ) {
         val alpha =
             if (speaking) {
-                0.08f + intensity * 0.12f
+                0.08f +
+                    intensity * 0.12f
             } else {
                 0.045f
             }
 
         drawCircle(
-            color = Color(0xFF1677FF)
-                .copy(alpha = alpha),
-            radius = size.minDimension * 0.43f,
-            center = androidx.compose.ui.geometry.Offset(
-                size.width / 2f,
-                size.height * 0.48f
-            )
+            color =
+                Color(0xFF1677FF)
+                    .copy(alpha = alpha),
+            radius =
+                size.minDimension * 0.43f,
+            center =
+                androidx.compose.ui.geometry
+                    .Offset(
+                        size.width / 2f,
+                        size.height * 0.48f
+                    )
         )
 
         drawLine(
-            color = Color.White.copy(alpha = 0.025f),
-            start = androidx.compose.ui.geometry.Offset(
-                size.width * 0.08f,
-                size.height * 0.48f
-            ),
-            end = androidx.compose.ui.geometry.Offset(
-                size.width * 0.92f,
-                size.height * 0.48f
-            ),
-            strokeWidth = 1.dp.toPx(),
+            color =
+                Color.White.copy(
+                    alpha = 0.025f
+                ),
+            start =
+                androidx.compose.ui.geometry
+                    .Offset(
+                        size.width * 0.08f,
+                        size.height * 0.48f
+                    ),
+            end =
+                androidx.compose.ui.geometry
+                    .Offset(
+                        size.width * 0.92f,
+                        size.height * 0.48f
+                    ),
+            strokeWidth =
+                1.dp.toPx(),
             cap = StrokeCap.Round
         )
     }
