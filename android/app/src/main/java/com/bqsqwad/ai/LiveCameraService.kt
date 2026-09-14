@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
@@ -12,19 +13,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class LiveCameraService : Service() {
 
     private val serviceScope =
-        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.Main.immediate
+        )
 
     private var running = false
 
     override fun onCreate() {
         super.onCreate()
+
         createNotificationChannel()
 
         try {
@@ -32,7 +34,7 @@ class LiveCameraService : Service() {
                 NOTIFICATION_ID,
                 createNotification()
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             stopSelf()
         }
     }
@@ -44,47 +46,100 @@ class LiveCameraService : Service() {
     ): Int {
 
         when (intent?.action) {
-            ACTION_START -> startCameraService()
-            ACTION_STOP -> stopCameraService()
+            ACTION_START -> {
+                startCameraSession()
+            }
+
+            ACTION_STOP -> {
+                stopCameraSession()
+            }
+
+            else -> {
+                /*
+                 * If Android recreates the service without an action,
+                 * do not accidentally start a new camera session.
+                 */
+            }
         }
 
         return START_NOT_STICKY
     }
 
-    private fun startCameraService() {
-        if (running) return
+    private fun startCameraSession() {
+        if (running) {
+            LiveCameraContext.setCameraActive(true)
+            return
+        }
 
         running = true
 
         LiveCameraContext.setCameraActive(true)
 
-        serviceScope.launch {
-            while (isActive && running) {
-                /*
-                 * The actual CameraX camera remains owned by the
-                 * camera screen/controller. This foreground service
-                 * keeps the Live Camera session represented while the
-                 * app is allowed to continue operating in the background.
-                 *
-                 * Vision analysis is performed by LiveCameraController
-                 * and LiveCameraVision when camera frames are available.
-                 */
+        updateNotification(
+            title = "BQ Sqwad AI",
+            text = "AI Live Camera is active"
+        )
 
-                delay(1_000L)
-            }
+        /*
+         * CameraX and frame analysis remain owned by CameraScreen/
+         * LiveCameraController.
+         *
+         * This service owns the lifetime of the Live Camera session.
+         * It does NOT attempt to open a second camera here.
+         *
+         * Vision requests must be triggered by the camera controller
+         * when an actual frame is available.
+         */
+        serviceScope.launch(Dispatchers.Main.immediate) {
+            if (!running) return@launch
+
+            LiveCameraContext.setCameraActive(true)
         }
     }
 
-    private fun stopCameraService() {
+    private fun stopCameraSession() {
+        if (!running) {
+            LiveCameraContext.setCameraActive(false)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+
         running = false
 
         LiveCameraContext.setCameraActive(false)
+
+        updateNotification(
+            title = "BQ Sqwad AI",
+            text = "AI Live Camera stopped"
+        )
 
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    private fun createNotification(): Notification {
+    private fun updateNotification(
+        title: String,
+        text: String
+    ) {
+        val notificationManager =
+            getSystemService(
+                NotificationManager::class.java
+            )
+
+        notificationManager.notify(
+            NOTIFICATION_ID,
+            createNotification(
+                title = title,
+                text = text
+            )
+        )
+    }
+
+    private fun createNotification(
+        title: String = "BQ Sqwad AI",
+        text: String = "AI Live Camera is active"
+    ): Notification {
         return NotificationCompat.Builder(
             this,
             CHANNEL_ID
@@ -92,17 +147,16 @@ class LiveCameraService : Service() {
             .setSmallIcon(
                 android.R.drawable.ic_menu_camera
             )
-            .setContentTitle("BQ Sqwad AI")
-            .setContentText(
-                "AI Live Camera is active"
-            )
-            .setOngoing(true)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(running)
             .setCategory(
                 NotificationCompat.CATEGORY_SERVICE
             )
             .setPriority(
                 NotificationCompat.PRIORITY_LOW
             )
+            .setOnlyAlertOnce(true)
             .build()
     }
 
@@ -116,15 +170,15 @@ class LiveCameraService : Service() {
                 NotificationManager::class.java
             )
 
-        val channel =
-            NotificationChannel(
-                CHANNEL_ID,
-                "BQ Sqwad AI Live Camera",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description =
-                    "Keeps BQ Sqwad AI Live Camera active"
-            }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "BQ Sqwad AI Live Camera",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description =
+                "BQ Sqwad AI Live Camera session"
+            setShowBadge(false)
+        }
 
         manager.createNotificationChannel(channel)
     }
@@ -159,7 +213,7 @@ class LiveCameraService : Service() {
         const val ACTION_STOP =
             "com.bqsqwad.ai.action.STOP_LIVE_CAMERA"
 
-        fun start(context: android.content.Context) {
+        fun start(context: Context) {
             val intent =
                 Intent(
                     context,
@@ -175,7 +229,7 @@ class LiveCameraService : Service() {
             }
         }
 
-        fun stop(context: android.content.Context) {
+        fun stop(context: Context) {
             val intent =
                 Intent(
                     context,
@@ -184,7 +238,16 @@ class LiveCameraService : Service() {
                     action = ACTION_STOP
                 }
 
-            context.startService(intent)
+            try {
+                context.startService(intent)
+            } catch (_: Exception) {
+                context.stopService(
+                    Intent(
+                        context,
+                        LiveCameraService::class.java
+                    )
+                )
+            }
         }
     }
 }
