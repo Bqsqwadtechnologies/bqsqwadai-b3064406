@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +25,7 @@ import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Knowledge
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Settings
@@ -40,6 +41,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -53,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bqsqwad.ai.ui.theme.BqSqwadAiTheme
 
 private data class BusinessChannel(
     val id: String,
@@ -152,105 +153,104 @@ fun BusinessScreen(
         )
     }
 
-    BqSqwadAiTheme {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = "AI Business",
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Your business communication command center",
-                                fontSize = 12.sp
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text(
-                                text = "‹",
-                                fontSize = 32.sp
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                Icons.Outlined.Settings,
-                                contentDescription = "Business settings"
-                            )
-                        }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "AI Business",
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            text = "Your business communication command center",
+                            fontSize = 12.sp
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Text(
+                            text = "‹",
+                            fontSize = 32.sp
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = "Business settings"
+                        )
+                    }
+                }
+            )
+        }
+    ) { padding ->
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 28.dp
+            )
+        ) {
+
+            item {
+                BusinessHeroCard()
+            }
+
+            item {
+                AutomationCard(
+                    enabled = autoReplyEnabled,
+                    onEnabledChange = {
+                        autoReplyEnabled = it
                     }
                 )
             }
-        ) { padding ->
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 12.dp,
-                    bottom = 28.dp
+            item {
+                SectionTitle("Business workspace")
+            }
+
+            item {
+                WorkspaceGrid(
+                    onOpenInbox = onOpenInbox,
+                    onOpenKnowledge = onOpenKnowledge,
+                    onOpenCustomers = onOpenCustomers,
+                    onOpenAnalytics = onOpenAnalytics
                 )
-            ) {
+            }
 
-                item {
-                    BusinessHeroCard()
-                }
+            item {
+                SectionTitle("Connect customer channels")
+            }
 
-                item {
-                    AutomationCard(
-                        enabled = autoReplyEnabled,
-                        onEnabledChange = {
-                            autoReplyEnabled = it
-                        }
-                    )
-                }
+            items(channels) { channel ->
+                ChannelCard(
+                    channel = channel,
+                    onClick = {
+                        onConnectChannel(channel.id)
+                    }
+                )
+            }
 
-                item {
-                    SectionTitle("Business workspace")
-                }
+            item {
+                SectionTitle("AI business tools")
+            }
 
-                item {
-                    WorkspaceGrid(
-                        onOpenInbox = onOpenInbox,
-                        onOpenKnowledge = onOpenKnowledge,
-                        onOpenCustomers = onOpenCustomers,
-                        onOpenAnalytics = onOpenAnalytics
-                    )
-                }
+            items(tools) { tool ->
+                ToolCard(tool)
+            }
 
-                item {
-                    SectionTitle("Connect customer channels")
-                }
-
-                items(channels) { channel ->
-                    ChannelCard(
-                        channel = channel,
-                        onClick = {
-                            onConnectChannel(channel.id)
-                        }
-                    )
-                }
-
-                item {
-                    SectionTitle("AI business tools")
-                }
-
-                items(tools) { tool ->
-                    ToolCard(tool)
-                }
-
-                item {
-                    BusinessSafetyCard()
-                }
+            item {
+                BusinessSafetyCard()
             }
         }
     }
@@ -277,7 +277,7 @@ private fun BusinessHeroCard() {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Outlined.Business,
+                    imageVector = Icons.Outlined.Business,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary
                 )
@@ -298,7 +298,7 @@ private fun BusinessHeroCard() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    Icons.Outlined.AutoAwesome,
+                    imageVector = Icons.Outlined.AutoAwesome,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -341,7 +341,7 @@ private fun AutomationCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Outlined.SmartToy,
+                        imageVector = Icons.Outlined.SmartToy,
                         contentDescription = null
                     )
                 }
@@ -352,19 +352,21 @@ private fun AutomationCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        "Automatic AI replies",
+                        text = "Automatic AI replies",
                         fontWeight = FontWeight.Bold
                     )
+
                     Text(
-                        if (enabled)
+                        text = if (enabled) {
                             "AI can automatically respond using approved training."
-                        else
-                            "Automatic responses are paused.",
+                        } else {
+                            "Automatic responses are paused."
+                        },
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
 
-                androidx.compose.material3.Switch(
+                Switch(
                     checked = enabled,
                     onCheckedChange = onEnabledChange
                 )
@@ -401,7 +403,7 @@ private fun WorkspaceGrid(
         )
 
         WorkspaceCard(
-            icon = Icons.Outlined.Knowledge,
+            icon = Icons.Outlined.MenuBook,
             title = "Knowledge Vault",
             description = "Train the business AI",
             onClick = onOpenKnowledge
@@ -441,7 +443,7 @@ private fun WorkspaceCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                icon,
+                imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(28.dp)
             )
@@ -452,17 +454,18 @@ private fun WorkspaceCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    title,
+                    text = title,
                     fontWeight = FontWeight.Bold
                 )
+
                 Text(
-                    description,
+                    text = description,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
 
             Text(
-                "›",
+                text = "›",
                 fontSize = 28.sp
             )
         }
@@ -477,7 +480,10 @@ private fun ChannelCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = channel.available, onClick = onClick),
+            .clickable(
+                enabled = channel.available,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(20.dp)
     ) {
         Row(
@@ -488,17 +494,19 @@ private fun ChannelCard(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    when (channel.id) {
+                    imageVector = when (channel.id) {
                         "email" -> Icons.Outlined.Email
-                        "website" -> Icons.Outlined.Chat
-                        "whatsapp" -> Icons.Outlined.Chat
                         "facebook" -> Icons.Outlined.Groups
                         "instagram" -> Icons.Outlined.AutoAwesome
+                        "whatsapp" -> Icons.Outlined.Chat
                         "telegram" -> Icons.Outlined.Chat
+                        "website" -> Icons.Outlined.Chat
                         else -> Icons.Outlined.Chat
                     },
                     contentDescription = null
@@ -511,11 +519,12 @@ private fun ChannelCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    channel.name,
+                    text = channel.name,
                     fontWeight = FontWeight.Bold
                 )
+
                 Text(
-                    channel.description,
+                    text = channel.description,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -525,7 +534,7 @@ private fun ChannelCard(
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Text(
-                    "Connect",
+                    text = "Connect",
                     modifier = Modifier.padding(
                         horizontal = 12.dp,
                         vertical = 7.dp
@@ -551,7 +560,7 @@ private fun ToolCard(
             verticalAlignment = Alignment.Top
         ) {
             Icon(
-                Icons.Outlined.Tune,
+                imageVector = Icons.Outlined.Tune,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp)
             )
@@ -560,14 +569,14 @@ private fun ToolCard(
 
             Column {
                 Text(
-                    tool.title,
+                    text = tool.title,
                     fontWeight = FontWeight.Bold
                 )
 
                 Spacer(Modifier.height(4.dp))
 
                 Text(
-                    tool.description,
+                    text = tool.description,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -589,7 +598,7 @@ private fun BusinessSafetyCard() {
             verticalAlignment = Alignment.Top
         ) {
             Icon(
-                Icons.Outlined.SupportAgent,
+                imageVector = Icons.Outlined.SupportAgent,
                 contentDescription = null
             )
 
@@ -597,14 +606,14 @@ private fun BusinessSafetyCard() {
 
             Column {
                 Text(
-                    "Human escalation",
+                    text = "Human escalation",
                     fontWeight = FontWeight.Bold
                 )
 
                 Spacer(Modifier.height(4.dp))
 
                 Text(
-                    "Businesses can define when conversations should be handed to a human instead of being handled automatically."
+                    text = "Businesses can define when conversations should be handed to a human instead of being handled automatically."
                 )
             }
         }
