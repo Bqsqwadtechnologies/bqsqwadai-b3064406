@@ -1,13 +1,16 @@
 package com.bqsqwad.ai.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,14 +40,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +54,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.bqsqwad.ai.AiMode
 
 data class BqCompanion(
     val id: String,
@@ -129,14 +129,13 @@ fun CompanionScreen(
         mutableStateOf(BqCompanions.all.first())
     }
 
-    val background =
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFF030611),
-                Color(0xFF071225),
-                Color(0xFF030611)
-            )
+    val background = Brush.verticalGradient(
+        listOf(
+            Color(0xFF030611),
+            Color(0xFF071225),
+            Color(0xFF030611)
         )
+    )
 
     Box(
         modifier = Modifier
@@ -162,9 +161,7 @@ fun CompanionScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
-                IconButton(
-                    onClick = onBack
-                ) {
+                IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
                         contentDescription = "Back",
@@ -200,17 +197,11 @@ fun CompanionScreen(
                     .padding(horizontal = 20.dp)
             ) {
 
-                Spacer(
-                    modifier = Modifier.size(16.dp)
-                )
+                Spacer(Modifier.size(16.dp))
 
-                CompanionHero(
-                    selected = selected
-                )
+                CompanionHero(selected = selected)
 
-                Spacer(
-                    modifier = Modifier.size(18.dp)
-                )
+                Spacer(Modifier.size(18.dp))
 
                 Text(
                     text = "Choose a companion",
@@ -219,9 +210,7 @@ fun CompanionScreen(
                     fontWeight = FontWeight.SemiBold
                 )
 
-                Spacer(
-                    modifier = Modifier.size(10.dp)
-                )
+                Spacer(Modifier.size(10.dp))
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -242,9 +231,7 @@ fun CompanionScreen(
                     }
                 }
 
-                Spacer(
-                    modifier = Modifier.size(12.dp)
-                )
+                Spacer(Modifier.size(12.dp))
 
                 Button(
                     onClick = {
@@ -263,9 +250,7 @@ fun CompanionScreen(
                         contentDescription = null
                     )
 
-                    Spacer(
-                        modifier = Modifier.size(8.dp)
-                    )
+                    Spacer(Modifier.size(8.dp))
 
                     Text(
                         text = "Start with ${selected.name}"
@@ -280,17 +265,16 @@ fun CompanionScreen(
 private fun CompanionHero(
     selected: BqCompanion
 ) {
-    val infinite =
-        rememberInfiniteTransition(
-            label = "companion_hero"
-        )
+    val infinite = rememberInfiniteTransition(
+        label = "companion_hero"
+    )
 
     val scale by infinite.animateFloat(
         initialValue = 0.97f,
         targetValue = 1.03f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                1800,
+                durationMillis = 1800,
                 easing = FastOutSlowInEasing
             ),
             repeatMode = RepeatMode.Reverse
@@ -331,28 +315,24 @@ private fun CompanionHero(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Icon(
-                        imageVector =
-                            when (selected.iconType) {
-                                CompanionIconType.AI ->
-                                    Icons.Default.AutoAwesome
+                        imageVector = when (selected.iconType) {
+                            CompanionIconType.AI ->
+                                Icons.Default.AutoAwesome
 
-                                CompanionIconType.PERSON ->
-                                    Icons.Default.Person
+                            CompanionIconType.PERSON ->
+                                Icons.Default.Person
 
-                                CompanionIconType.CHAT ->
-                                    Icons.Default.Chat
-                            },
+                            CompanionIconType.CHAT ->
+                                Icons.Default.Chat
+                        },
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(34.dp)
                     )
                 }
 
-                Spacer(
-                    modifier = Modifier.size(16.dp)
-                )
+                Spacer(Modifier.size(16.dp))
 
                 Column(
                     modifier = Modifier.weight(1f)
@@ -371,9 +351,7 @@ private fun CompanionHero(
                         style = MaterialTheme.typography.labelMedium
                     )
 
-                    Spacer(
-                        modifier = Modifier.size(5.dp)
-                    )
+                    Spacer(Modifier.size(5.dp))
 
                     Text(
                         text = selected.description,
@@ -392,10 +370,20 @@ private fun CompanionCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val borderAlpha by animateColorAsState(
-        targetValue =
-            if (selected) 0.8f else 0f,
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (selected) 0.8f else 0f,
+        animationSpec = tween(250),
         label = "companion_border"
+    )
+
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            companion.color.copy(alpha = 0.12f)
+        } else {
+            Color.White.copy(alpha = 0.045f)
+        },
+        animationSpec = tween(250),
+        label = "companion_container"
     )
 
     Card(
@@ -405,25 +393,20 @@ private fun CompanionCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor =
-                if (selected) {
-                    companion.color.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.045f)
-                }
-        ),
-        border =
-            androidx.compose.foundation.BorderStroke(
-                width = 1.dp,
-                color = companion.color.copy(
-                    alpha = borderAlpha
-                )
-            )
+            containerColor = containerColor
+        )
     ) {
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .border(
+                    width = 1.dp,
+                    color = companion.color.copy(
+                        alpha = borderAlpha
+                    ),
+                    shape = RoundedCornerShape(20.dp)
+                )
                 .padding(15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -438,26 +421,23 @@ private fun CompanionCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector =
-                        when (companion.iconType) {
-                            CompanionIconType.AI ->
-                                Icons.Default.AutoAwesome
+                    imageVector = when (companion.iconType) {
+                        CompanionIconType.AI ->
+                            Icons.Default.AutoAwesome
 
-                            CompanionIconType.PERSON ->
-                                Icons.Default.Person
+                        CompanionIconType.PERSON ->
+                            Icons.Default.Person
 
-                            CompanionIconType.CHAT ->
-                                Icons.Default.Chat
-                        },
+                        CompanionIconType.CHAT ->
+                            Icons.Default.Chat
+                    },
                     contentDescription = null,
                     tint = companion.color,
                     modifier = Modifier.size(23.dp)
                 )
             }
 
-            Spacer(
-                modifier = Modifier.size(13.dp)
-            )
+            Spacer(Modifier.size(13.dp))
 
             Column(
                 modifier = Modifier.weight(1f)
