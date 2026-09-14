@@ -613,6 +613,11 @@ class LiveCameraController(
             val output =
                 ByteArrayOutputStream()
 
+            /*
+             * Some Android/Kotlin dependency combinations expose
+             * compressToJpeg() as nullable Boolean. Keep the
+             * nullable result local and explicitly test it.
+             */
             val compressed =
                 yuvImage.compressToJpeg(
                     Rect(
@@ -625,18 +630,15 @@ class LiveCameraController(
                     output
                 )
 
-            /*
-             * compressToJpeg() returns Boolean?.
-             *
-             * Convert the nullable result to a definite Boolean
-             * before continuing.
-             */
             if (compressed != true) {
+                output.close()
                 return null
             }
 
             val jpegBytes =
                 output.toByteArray()
+
+            output.close()
 
             if (jpegBytes.isEmpty()) {
                 return null
@@ -731,7 +733,7 @@ class LiveCameraController(
                     nv21.size
                 ) {
                     /*
-                     * NV21 requires V then U.
+                     * NV21 stores chroma as V then U.
                      */
                     nv21[outputOffset++] =
                         vBuffer.get(vIndex)
