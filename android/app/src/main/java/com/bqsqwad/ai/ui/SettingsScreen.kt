@@ -34,7 +34,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onSignedOut: () -> Unit
+    onSignedOut: () -> Unit,
+    onOpenCredits: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
 
@@ -150,6 +151,16 @@ fun SettingsScreen(
                                 account?.credits ?: 0
                             }"
                         )
+
+                        Spacer(
+                            modifier = Modifier.height(10.dp)
+                        )
+
+                        Button(
+                            onClick = onOpenCredits
+                        ) {
+                            Text("Credits, plans & receipts")
+                        }
                     }
                 }
 

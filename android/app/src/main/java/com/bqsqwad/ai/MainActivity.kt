@@ -15,6 +15,7 @@ import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.CameraScreen
 import com.bqsqwad.ai.ui.ChatScreen
 import com.bqsqwad.ai.ui.CompanionScreen
+import com.bqsqwad.ai.ui.CreditsScreen
 import com.bqsqwad.ai.ui.HistoryScreen
 import com.bqsqwad.ai.ui.HomeScreen
 import com.bqsqwad.ai.ui.SettingsScreen
@@ -244,6 +245,29 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             onBack = {
                                 navController.popBackStack()
+                            },
+                            onSignedOut = {
+                                navController.navigate(
+                                    Routes.AUTH
+                                ) {
+                                    popUpTo(0) {
+                                        inclusive = true
+                                    }
+                                }
+                            },
+                            onOpenCredits = {
+                                navController.navigate(
+                                    Routes.CREDITS
+                                )
+                            }
+                        )
+                    }
+
+                    composable(Routes.CREDITS) {
+
+                        CreditsScreen(
+                            onBack = {
+                                navController.popBackStack()
                             }
                         )
                     }
@@ -282,4 +306,5 @@ private object Routes {
     const val CAMERA = "camera"
     const val SETTINGS = "settings"
     const val COMPANION = "companion"
+    const val CREDITS = "credits"
 }
