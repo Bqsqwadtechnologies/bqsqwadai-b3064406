@@ -33,15 +33,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.clip
+import androidx.compose.ui.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -74,14 +72,17 @@ fun VoiceScreen(
         VoiceService.error.collectAsState()
 
     val permissionLauncher =
-        rememberLauncherForActivityResult(
-            contract =
-                ActivityResultContracts.RequestPermission()
-        ) { granted ->
-            if (granted) {
-                startVoiceService(context)
+        androidx.activity.compose
+            .rememberLauncherForActivityResult(
+                contract =
+                    androidx.activity.result.contract
+                        .ActivityResultContracts
+                        .RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    startVoiceService(context)
+                }
             }
-        }
 
     LaunchedEffect(Unit) {
         val microphoneGranted =
@@ -97,15 +98,6 @@ fun VoiceScreen(
             permissionLauncher.launch(
                 Manifest.permission.RECORD_AUDIO
             )
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            /*
-             * Live Voice intentionally continues independently
-             * of this screen.
-             */
         }
     }
 
@@ -255,11 +247,15 @@ fun VoiceScreen(
                         Modifier.weight(1f)
                 )
 
+                /*
+                 * Microphone control.
+                 *
+                 * Surface's shape handles the circular form;
+                 * no Modifier.clip extension is required.
+                 */
                 Surface(
                     modifier =
-                        Modifier
-                            .size(68.dp)
-                            .clip(CircleShape),
+                        Modifier.size(68.dp),
                     shape = CircleShape,
                     color =
                         if (speaking) {
