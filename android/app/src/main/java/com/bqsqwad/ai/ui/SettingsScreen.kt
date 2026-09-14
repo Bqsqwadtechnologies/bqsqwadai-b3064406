@@ -34,7 +34,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onSignedOut: () -> Unit
+    onSignedOut: () -> Unit,
+    onOpenCredits: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
 
