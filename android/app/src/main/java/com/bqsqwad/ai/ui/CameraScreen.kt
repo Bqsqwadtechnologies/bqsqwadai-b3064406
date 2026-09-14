@@ -1,7 +1,6 @@
 package com.bqsqwad.ai.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,11 +27,13 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,19 +47,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.viewinterop.AndroidView
-import com.bqsqwad.ai.LiveCameraContext
 import com.bqsqwad.ai.LiveCameraController
 import com.bqsqwad.ai.LiveCameraService
 import com.bqsqwad.ai.ScreenCaptureService
-import com.bqsqwad.ai.VoiceService
-import com.bqsqwad.ai.R
+import com.bqsqwad.ai.voice.VoiceService
 
-@androidx.compose.runtime.Composable
+@Composable
 fun CameraScreen(
     onBack: () -> Unit
 ) {
@@ -83,13 +82,25 @@ fun CameraScreen(
         )
     }
 
-    var aiEyes by remember { mutableStateOf(true) }
-    var torch by remember { mutableStateOf(false) }
-    var voice by remember { mutableStateOf(false) }
-    var screenVision by remember { mutableStateOf(false) }
-    var frontCamera by remember { mutableStateOf(false) }
-    var zoom by remember { mutableStateOf(1f) }
-    var observation by remember { mutableStateOf<String?>(null) }
+    var aiEyes by remember {
+        mutableStateOf(true)
+    }
+
+    var torch by remember {
+        mutableStateOf(false)
+    }
+
+    var voice by remember {
+        mutableStateOf(false)
+    }
+
+    var screenVision by remember {
+        mutableStateOf(false)
+    }
+
+    var observation by remember {
+        mutableStateOf<String?>(null)
+    }
 
     var controller by remember {
         mutableStateOf<LiveCameraController?>(null)
@@ -98,15 +109,19 @@ fun CameraScreen(
     val cameraPermissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) {
-            hasCameraPermission = it
+        ) { granted ->
+            hasCameraPermission = granted
         }
 
     val micPermissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) {
-            hasMicPermission = it
+        ) { granted ->
+            hasMicPermission = granted
+
+            if (!granted) {
+                voice = false
+            }
         }
 
     val projectionLauncher =
@@ -133,6 +148,7 @@ fun CameraScreen(
         }
 
     LaunchedEffect(Unit) {
+
         if (!hasCameraPermission) {
             cameraPermissionLauncher.launch(
                 Manifest.permission.CAMERA
@@ -163,9 +179,12 @@ fun CameraScreen(
                 }
             }
 
-        lifecycleOwner.lifecycle.addObserver(observer)
+        lifecycleOwner.lifecycle.addObserver(
+            observer
+        )
 
         onDispose {
+
             lifecycleOwner.lifecycle.removeObserver(
                 observer
             )
@@ -189,6 +208,7 @@ fun CameraScreen(
         Surface(
             modifier = Modifier.fillMaxSize()
         ) {
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -218,7 +238,7 @@ fun CameraScreen(
                     modifier = Modifier.height(20.dp)
                 )
 
-                androidx.compose.material3.Button(
+                Button(
                     onClick = {
                         cameraPermissionLauncher.launch(
                             Manifest.permission.CAMERA
@@ -241,14 +261,18 @@ fun CameraScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
+
                     detectTapGestures { offset ->
+
                         controller?.tapToFocus(
                             offset.x,
                             offset.y
                         )
                     }
                 },
+
             factory = {
+
                 PreviewView(context).also { preview ->
 
                     preview.scaleType =
@@ -268,11 +292,13 @@ fun CameraScreen(
                             }
                         )
 
-                    controller = newController
+                    controller =
+                        newController
 
                     newController.start()
                 }
             },
+
             update = {}
         )
 
@@ -281,7 +307,9 @@ fun CameraScreen(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .background(
-                    Color.Black.copy(alpha = 0.48f)
+                    Color.Black.copy(
+                        alpha = 0.48f
+                    )
                 )
                 .padding(
                     top = 32.dp,
@@ -300,6 +328,7 @@ fun CameraScreen(
                 IconButton(
                     onClick = onBack
                 ) {
+
                     Icon(
                         Icons.Default.ArrowBack,
                         contentDescription = "Back",
@@ -310,35 +339,42 @@ fun CameraScreen(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
+
                     Text(
-                        "AI Live Camera",
+                        text = "AI Live Camera",
                         color = Color.White,
                         style =
                             MaterialTheme.typography.titleLarge
                     )
 
                     Text(
-                        if (aiEyes)
-                            "AI eyes active"
-                        else
-                            "Camera only",
-                        color = Color.White.copy(
-                            alpha = 0.7f
-                        )
+                        text =
+                            if (aiEyes)
+                                "AI eyes active"
+                            else
+                                "Camera only",
+                        color =
+                            Color.White.copy(
+                                alpha = 0.7f
+                            )
                     )
                 }
 
                 IconButton(
                     onClick = {
+
                         aiEyes = !aiEyes
+
                         controller?.setAiEyesEnabled(
                             aiEyes
                         )
                     }
                 ) {
+
                     Icon(
                         Icons.Default.Search,
-                        contentDescription = "AI Eyes",
+                        contentDescription =
+                            "AI Eyes",
                         tint =
                             if (aiEyes)
                                 Color.White
@@ -356,9 +392,10 @@ fun CameraScreen(
                     .fillMaxWidth()
                     .padding(16.dp)
                     .align(Alignment.BottomCenter),
-                color = Color.Black.copy(
-                    alpha = 0.78f
-                ),
+                color =
+                    Color.Black.copy(
+                        alpha = 0.78f
+                    ),
                 shape =
                     MaterialTheme.shapes.large
             ) {
@@ -366,7 +403,8 @@ fun CameraScreen(
                 Text(
                     text = text,
                     color = Color.White,
-                    modifier = Modifier.padding(16.dp)
+                    modifier =
+                        Modifier.padding(16.dp)
                 )
             }
         }
@@ -386,16 +424,24 @@ fun CameraScreen(
 
             IconButton(
                 onClick = {
+
                     torch = !torch
-                    controller?.setTorch(torch)
+
+                    controller?.setTorch(
+                        torch
+                    )
                 },
+
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
                     .background(
-                        Color.Black.copy(alpha = 0.55f)
+                        Color.Black.copy(
+                            alpha = 0.55f
+                        )
                     )
             ) {
+
                 Icon(
                     Icons.Default.FlashOn,
                     contentDescription = "Torch",
@@ -411,13 +457,17 @@ fun CameraScreen(
                 onClick = {
                     controller?.requestScan()
                 },
+
                 modifier = Modifier
                     .size(60.dp)
                     .clip(CircleShape)
                     .background(
-                        Color.Black.copy(alpha = 0.7f)
+                        Color.Black.copy(
+                            alpha = 0.7f
+                        )
                     )
             ) {
+
                 Icon(
                     Icons.Default.Search,
                     contentDescription = "Scan",
@@ -427,19 +477,23 @@ fun CameraScreen(
 
             IconButton(
                 onClick = {
-                    frontCamera = !frontCamera
                     controller?.switchCamera()
                 },
+
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
                     .background(
-                        Color.Black.copy(alpha = 0.55f)
+                        Color.Black.copy(
+                            alpha = 0.55f
+                        )
                     )
             ) {
+
                 Icon(
                     Icons.Default.Refresh,
-                    contentDescription = "Switch camera",
+                    contentDescription =
+                        "Switch camera",
                     tint = Color.White
                 )
             }
@@ -448,33 +502,46 @@ fun CameraScreen(
                 onClick = {
 
                     if (!hasMicPermission) {
+
                         micPermissionLauncher.launch(
                             Manifest.permission.RECORD_AUDIO
                         )
+
                         return@IconButton
                     }
 
                     voice = !voice
 
                     if (voice) {
-                        VoiceService.start(context)
+                        VoiceService.start(
+                            context
+                        )
                     } else {
-                        VoiceService.stop(context)
+                        VoiceService.stop(
+                            context
+                        )
                     }
                 },
+
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
                     .background(
-                        Color.Black.copy(alpha = 0.55f)
+                        Color.Black.copy(
+                            alpha = 0.55f
+                        )
                     )
             ) {
+
                 Icon(
                     if (voice)
                         Icons.Default.Mic
                     else
                         Icons.Default.MicOff,
-                    contentDescription = "Voice",
+
+                    contentDescription =
+                        "Voice",
+
                     tint =
                         if (voice)
                             Color.White
@@ -485,6 +552,7 @@ fun CameraScreen(
 
             IconButton(
                 onClick = {
+
                     if (!screenVision) {
 
                         val manager =
@@ -498,23 +566,30 @@ fun CameraScreen(
                         )
 
                     } else {
+
                         ScreenCaptureService.stop(
                             context
                         )
+
                         screenVision = false
                     }
                 },
+
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
                     .background(
-                        Color.Black.copy(alpha = 0.55f)
+                        Color.Black.copy(
+                            alpha = 0.55f
+                        )
                     )
             ) {
+
                 Icon(
                     Icons.Default.ScreenShare,
                     contentDescription =
                         "Screen vision",
+
                     tint =
                         if (screenVision)
                             Color.White
