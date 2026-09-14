@@ -15,7 +15,6 @@ import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -79,12 +78,6 @@ object Backend {
     // Authentication
     // -------------------------------------------------------------------------
 
-    /**
-     * Gets the current Firebase ID token.
-     *
-     * forceRefresh=false is used normally.
-     * A 401 response causes the caller to request a refreshed token.
-     */
     private fun idTokenBlocking(
         forceRefresh: Boolean = false,
     ): String? {
@@ -100,9 +93,6 @@ object Backend {
         }.getOrNull()
     }
 
-    /**
-     * Firebase UID of the currently signed-in user.
-     */
     fun currentUserId(): String {
         return FirebaseAuth
             .getInstance()
@@ -111,9 +101,6 @@ object Backend {
             ?: "anonymous"
     }
 
-    /**
-     * Adds authentication to a request when a token exists.
-     */
     private fun Request.Builder.auth(
         token: String?,
     ): Request.Builder {
@@ -128,9 +115,6 @@ object Backend {
         return this
     }
 
-    /**
-     * Creates a request with the current Firebase token.
-     */
     private fun requestWithAuth(
         builder: Request.Builder,
         forceRefresh: Boolean = false,
@@ -181,7 +165,7 @@ object Backend {
     }
 
     // -------------------------------------------------------------------------
-    // Chat message conversion
+    // Main AI chat
     // -------------------------------------------------------------------------
 
     private fun messagesJson(
@@ -250,18 +234,9 @@ object Backend {
 
             array.put(
                 JSONObject()
-                    .put(
-                        "id",
-                        message.id
-                    )
-                    .put(
-                        "role",
-                        message.role
-                    )
-                    .put(
-                        "parts",
-                        parts
-                    )
+                    .put("id", message.id)
+                    .put("role", message.role)
+                    .put("parts", parts)
             )
         }
 
@@ -300,9 +275,6 @@ object Backend {
     // Main AI chat
     // -------------------------------------------------------------------------
 
-    /**
-     * Streams an assistant reply from /api/chat.
-     */
     suspend fun streamChat(
         chatId: String,
         messages: List<ChatMessage>,
@@ -337,9 +309,6 @@ object Backend {
                 )
                 .toString()
                 .toRequestBody(json)
-
-        val encodedChatId =
-            Uri.encode(chatId)
 
         val requestBuilder =
             Request.Builder()
@@ -413,9 +382,6 @@ object Backend {
         }
     }
 
-    /**
-     * Parses the BQ Sqwad AI streaming response.
-     */
     private fun parseStreamingResponse(
         response: Response,
         onDelta: (String) -> Unit,
@@ -792,9 +758,6 @@ object Backend {
         }
     }
 
-    /**
-     * Requests account deletion through the website's backend.
-     */
     suspend fun requestAccountDeletion():
         Boolean = withContext(Dispatchers.IO) {
 
@@ -859,6 +822,64 @@ object Backend {
                 runCatching {
                     JSONObject(text)
                 }.getOrNull()
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Generic authenticated JSON POST
+    // -------------------------------------------------------------------------
+
+    private fun postJson(
+        path: String,
+        payload: JSONObject,
+    ): JSONObject {
+
+        val body =
+            payload
+                .toString()
+                .toRequestBody(json)
+
+        val response =
+            executeAuthenticated { token ->
+
+                Request.Builder()
+                    .url("$ORIGIN$path")
+                    .auth(token)
+                    .header(
+                        "Accept",
+                        "application/json"
+                    )
+                    .post(body)
+                    .build()
+            }
+
+        response.use {
+
+            val text =
+                it.body?.string().orEmpty()
+
+            if (!it.isSuccessful) {
+
+                throw BackendException(
+                    backendErrorMessage(
+                        it.code,
+                        text,
+                        "The payment request could not be completed."
+                    )
+                )
+            }
+
+            return runCatching {
+                if (text.isBlank()) {
+                    JSONObject()
+                } else {
+                    JSONObject(text)
+                }
+            }.getOrElse {
+                throw BackendException(
+                    "The payment server returned an invalid response."
+                )
             }
         }
     }
@@ -983,12 +1004,312 @@ object Backend {
         }
 
     // -------------------------------------------------------------------------
-    // Speech-to-text
+    // Native payment API
     // -------------------------------------------------------------------------
 
     /**
-     * Sends an audio recording to the existing website transcription endpoint.
+     * Returns the server's payment configuration/status.
+     *
+     * Android does not calculate or decide payment amounts.
      */
+    suspend fun paymentStatus():
+        JSONObject = withContext(Dispatchers.IO) {
+
+        val response =
+            getJson(
+                "/api/native/payments?action=status",
+                authenticated = true
+            )
+
+        response
+            ?: throw BackendException(
+                "Could not load payment information."
+            )
+    }
+
+    /**
+     * Returns the user's receipts from the server.
+     */
+    suspend fun paymentReceipts():
+        JSONObject = withContext(Dispatchers.IO) {
+
+        val response =
+            getJson(
+                "/api/native/payments?action=receipts",
+                authenticated = true
+            )
+
+        response
+            ?: throw BackendException(
+                "Could not load your payment receipts."
+            )
+    }
+
+    /**
+     * Returns the user's recurring subscriptions.
+     */
+    suspend fun subscriptions():
+        JSONObject = withContext(Dispatchers.IO) {
+
+        val response =
+            getJson(
+                "/api/native/payments?action=subscriptions",
+                authenticated = true
+            )
+
+        response
+            ?: throw BackendException(
+                "Could not load your subscriptions."
+            )
+    }
+
+    /**
+     * Gets the live server-side payment preview.
+     *
+     * planId and promoCode are inputs only.
+     * The server remains authoritative for price, currency,
+     * conversion and settlement.
+     */
+    suspend fun paymentPreview(
+        planId: String,
+        promoCode: String? = null,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            if (planId.isBlank()) {
+                throw BackendException(
+                    "A payment plan is required."
+                )
+            }
+
+            val payload =
+                JSONObject()
+                    .put(
+                        "action",
+                        "preview"
+                    )
+                    .put(
+                        "planId",
+                        planId
+                    )
+
+            if (!promoCode.isNullOrBlank()) {
+                payload.put(
+                    "promoCode",
+                    promoCode
+                )
+            }
+
+            postJson(
+                "/api/native/payments",
+                payload
+            )
+        }
+
+    /**
+     * Starts the existing hosted Paystack checkout.
+     *
+     * No Paystack secret or payment verification occurs in Android.
+     */
+    suspend fun startPaymentCheckout(
+        planId: String,
+        promoCode: String? = null,
+        autoRenew: Boolean? = null,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            if (planId.isBlank()) {
+                throw BackendException(
+                    "A payment plan is required."
+                )
+            }
+
+            val payload =
+                JSONObject()
+                    .put(
+                        "action",
+                        "checkout"
+                    )
+                    .put(
+                        "planId",
+                        planId
+                    )
+
+            if (!promoCode.isNullOrBlank()) {
+                payload.put(
+                    "promoCode",
+                    promoCode
+                )
+            }
+
+            if (autoRenew != null) {
+                payload.put(
+                    "autoRenew",
+                    autoRenew
+                )
+            }
+
+            postJson(
+                "/api/native/payments",
+                payload
+            )
+        }
+
+    /**
+     * Sends a Paystack reference to the server.
+     *
+     * The server performs the actual verification and fulfilment.
+     */
+    suspend fun confirmPayment(
+        reference: String,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            if (reference.isBlank()) {
+                throw BackendException(
+                    "Payment reference is required."
+                )
+            }
+
+            val payload =
+                JSONObject()
+                    .put(
+                        "action",
+                        "confirm"
+                    )
+                    .put(
+                        "reference",
+                        reference
+                    )
+
+            postJson(
+                "/api/native/payments",
+                payload
+            )
+        }
+
+    /**
+     * Starts the existing recurring Paystack subscription engine.
+     */
+    suspend fun startSubscriptionCheckout(
+        planId: String,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            if (planId.isBlank()) {
+                throw BackendException(
+                    "A subscription plan is required."
+                )
+            }
+
+            val payload =
+                JSONObject()
+                    .put(
+                        "action",
+                        "subscription_checkout"
+                    )
+                    .put(
+                        "planId",
+                        planId
+                    )
+
+            postJson(
+                "/api/native/payments",
+                payload
+            )
+        }
+
+    /**
+     * Confirms a recurring subscription reference on the server.
+     */
+    suspend fun confirmSubscription(
+        reference: String,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            if (reference.isBlank()) {
+                throw BackendException(
+                    "Payment reference is required."
+                )
+            }
+
+            val payload =
+                JSONObject()
+                    .put(
+                        "action",
+                        "subscription_confirm"
+                    )
+                    .put(
+                        "reference",
+                        reference
+                    )
+
+            postJson(
+                "/api/native/payments",
+                payload
+            )
+        }
+
+    /**
+     * Cancels an existing recurring subscription through the server.
+     */
+    suspend fun cancelSubscription(
+        planId: String,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            if (planId.isBlank()) {
+                throw BackendException(
+                    "A subscription plan is required."
+                )
+            }
+
+            val payload =
+                JSONObject()
+                    .put(
+                        "action",
+                        "subscription_cancel"
+                    )
+                    .put(
+                        "planId",
+                        planId
+                    )
+
+            postJson(
+                "/api/native/payments",
+                payload
+            )
+        }
+
+    /**
+     * Changes auto-renew through the existing website payment backend.
+     */
+    suspend fun setPaymentAutoRenew(
+        enabled: Boolean,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            val payload =
+                JSONObject()
+                    .put(
+                        "action",
+                        "auto_renew"
+                    )
+                    .put(
+                        "enabled",
+                        enabled
+                    )
+
+            postJson(
+                "/api/native/payments",
+                payload
+            )
+        }
+
+    // -------------------------------------------------------------------------
+    // Speech-to-text
+    // -------------------------------------------------------------------------
+
     suspend fun transcribe(
         audio: File,
     ): String = withContext(Dispatchers.IO) {
@@ -1069,11 +1390,6 @@ object Backend {
     // Text-to-speech
     // -------------------------------------------------------------------------
 
-    /**
-     * Requests server-side speech audio and writes it to target.
-     *
-     * VoiceService may fall back to Android TTS if this returns false.
-     */
     suspend fun speak(
         text: String,
         target: File,
