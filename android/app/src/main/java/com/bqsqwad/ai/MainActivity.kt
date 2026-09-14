@@ -22,385 +22,224 @@ import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
 
-    override fun onCreate(
-        savedInstanceState: Bundle?
-    ) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MaterialTheme {
-                BqSqwadApp()
-            }
+            BqSqwadApp()
         }
     }
 }
 
 @Composable
 private fun BqSqwadApp() {
-
-    val navController =
-        rememberNavController()
-
-    val auth =
-        remember {
-            FirebaseAuth.getInstance()
-        }
-
-    val chatModel =
-        remember {
-            ChatViewModel()
-        }
-
-    val user =
-        auth.currentUser
+    val navController = rememberNavController()
+    val auth = remember { FirebaseAuth.getInstance() }
+    val chatModel = remember { ChatViewModel() }
 
     val startDestination =
-        if (user != null) {
+        if (auth.currentUser != null) {
             Routes.CHAT
         } else {
             Routes.AUTH
         }
 
-    NavHost(
-        navController = navController,
-        startDestination = startDestination
-    ) {
+    MaterialTheme {
+        NavHost(
+            navController = navController,
+            startDestination = startDestination
+        ) {
 
-        /*
-         * AUTH
-         */
-        composable(Routes.AUTH) {
-
-            AuthScreen(
-                onSignedIn = {
-
-                    navController.navigate(
-                        Routes.CHAT
-                    ) {
-                        popUpTo(
-                            Routes.AUTH
-                        ) {
-                            inclusive = true
-                        }
-
-                        launchSingleTop = true
-                    }
-                },
-
-                onSignedOut = {
-
-                    navController.navigate(
-                        Routes.AUTH
-                    ) {
-                        popUpTo(0)
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
-        /*
-         * HOME
-         */
-        composable(Routes.HOME) {
-
-            HomeScreen(
-
-                onOpenChat = {
-                    navController.navigate(
-                        Routes.CHAT
-                    )
-                },
-
-                onOpenHistory = {
-                    navController.navigate(
-                        Routes.HISTORY
-                    )
-                },
-
-                onOpenVoice = {
-                    navController.navigate(
-                        Routes.VOICE
-                    )
-                },
-
-                onOpenCamera = {
-                    navController.navigate(
-                        Routes.CAMERA
-                    )
-                },
-
-                onOpenSettings = {
-                    navController.navigate(
-                        Routes.SETTINGS
-                    )
-                },
-
-                onSelectFeature = { feature ->
-
-                    when (feature.mode) {
-
-                        AiMode.LIVE_VOICE -> {
-
-                            navController.navigate(
-                                Routes.VOICE
-                            )
-                        }
-
-                        AiMode.LIVE_CAMERA -> {
-
-                            navController.navigate(
-                                Routes.CAMERA
-                            )
-                        }
-
-                        AiMode.COMPANION -> {
-
-                            navController.navigate(
-                                Routes.COMPANION
-                            )
-                        }
-
-                        AiMode.BUSINESS -> {
-
-                            navController.navigate(
-                                Routes.BUSINESS
-                            )
-                        }
-
-                        else -> {
-
-                            chatModel.setMode(
-                                feature.mode
-                            )
-
-                            navController.navigate(
-                                Routes.CHAT
-                            )
+            composable(Routes.AUTH) {
+                AuthScreen(
+                    onSignedIn = {
+                        navController.navigate(Routes.CHAT) {
+                            popUpTo(Routes.AUTH) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
                         }
                     }
-                }
-            )
-        }
+                )
+            }
 
-        /*
-         * MAIN CHAT
-         */
-        composable(Routes.CHAT) {
+            composable(Routes.HOME) {
+                HomeScreen(
+                    onOpenChat = {
+                        navController.navigate(Routes.CHAT)
+                    },
+                    onOpenHistory = {
+                        navController.navigate(Routes.HISTORY)
+                    },
+                    onOpenVoice = {
+                        navController.navigate(Routes.VOICE)
+                    },
+                    onOpenCamera = {
+                        navController.navigate(Routes.CAMERA)
+                    },
+                    onOpenSettings = {
+                        navController.navigate(Routes.SETTINGS)
+                    },
+                    onSelectFeature = { feature ->
+                        openFeature(
+                            feature = feature,
+                            navController = navController,
+                            chatModel = chatModel
+                        )
+                    }
+                )
+            }
 
-            ChatScreen(
+            composable(Routes.CHAT) {
+                ChatScreen(
+                    model = chatModel,
+                    onOpenHistory = {
+                        navController.navigate(Routes.HISTORY)
+                    },
+                    onOpenVoice = {
+                        navController.navigate(Routes.VOICE)
+                    },
+                    onOpenCamera = {
+                        navController.navigate(Routes.CAMERA)
+                    },
+                    onOpenSettings = {
+                        navController.navigate(Routes.SETTINGS)
+                    },
+                    onSelectFeature = { feature ->
+                        openFeature(
+                            feature = feature,
+                            navController = navController,
+                            chatModel = chatModel
+                        )
+                    }
+                )
+            }
 
-                model = chatModel,
+            composable(Routes.HISTORY) {
+                HistoryScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onOpen = { chatId ->
+                        chatModel.openChat(chatId)
 
-                onOpenHistory = {
-                    navController.navigate(
-                        Routes.HISTORY
-                    )
-                },
-
-                onOpenVoice = {
-                    navController.navigate(
-                        Routes.VOICE
-                    )
-                },
-
-                onOpenCamera = {
-                    navController.navigate(
-                        Routes.CAMERA
-                    )
-                },
-
-                onOpenSettings = {
-                    navController.navigate(
-                        Routes.SETTINGS
-                    )
-                },
-
-                onSelectFeature = { feature ->
-
-                    when (feature.mode) {
-
-                        AiMode.LIVE_VOICE -> {
-
-                            navController.navigate(
-                                Routes.VOICE
-                            )
+                        navController.navigate(Routes.CHAT) {
+                            launchSingleTop = true
                         }
+                    },
+                    onNewChat = {
+                        chatModel.startNewChat()
 
-                        AiMode.LIVE_CAMERA -> {
-
-                            navController.navigate(
-                                Routes.CAMERA
-                            )
-                        }
-
-                        AiMode.COMPANION -> {
-
-                            navController.navigate(
-                                Routes.COMPANION
-                            )
-                        }
-
-                        AiMode.BUSINESS -> {
-
-                            navController.navigate(
-                                Routes.BUSINESS
-                            )
-                        }
-
-                        else -> {
-
-                            chatModel.setMode(
-                                feature.mode
-                            )
+                        navController.navigate(Routes.CHAT) {
+                            launchSingleTop = true
                         }
                     }
-                }
-            )
-        }
+                )
+            }
 
-        /*
-         * HISTORY
-         */
-        composable(Routes.HISTORY) {
-
-            HistoryScreen(
-
-                onBack = {
-                    navController.popBackStack()
-                },
-
-                onOpen = { chatId ->
-
-                    chatModel.open(
-                        chatId
-                    )
-
-                    navController.navigate(
-                        Routes.CHAT
-                    )
-                },
-
-                onNewChat = {
-
-                    chatModel.startNewChat()
-
-                    navController.navigate(
-                        Routes.CHAT
-                    )
-                }
-            )
-        }
-
-        /*
-         * LIVE VOICE
-         */
-        composable(Routes.VOICE) {
-
-            VoiceScreen(
-                onBack = {
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        /*
-         * LIVE CAMERA
-         */
-        composable(Routes.CAMERA) {
-
-            CameraScreen(
-                onBack = {
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        /*
-         * SETTINGS
-         */
-        composable(Routes.SETTINGS) {
-
-            SettingsScreen(
-                onBack = {
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        /*
-         * AI COMPANION
-         */
-        composable(Routes.COMPANION) {
-
-            CompanionScreen(
-
-                onBack = {
-                    navController.popBackStack()
-                },
-
-                onOpenChat = { _ ->
-
-                    chatModel.setMode(
-                        AiMode.COMPANION
-                    )
-
-                    navController.navigate(
-                        Routes.CHAT
-                    ) {
-                        launchSingleTop = true
+            composable(Routes.VOICE) {
+                VoiceScreen(
+                    onBack = {
+                        navController.popBackStack()
                     }
-                }
-            )
+                )
+            }
+
+            composable(Routes.CAMERA) {
+                CameraScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(Routes.COMPANION) {
+                CompanionScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onOpenChat = {
+                        chatModel.setMode(AiMode.COMPANION)
+
+                        navController.navigate(Routes.CHAT) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            composable(Routes.BUSINESS) {
+                BusinessScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onConnectChannel = {
+                        // Business connection wiring will use
+                        // the authenticated native business endpoint.
+                    },
+                    onOpenKnowledge = {
+                        // Business Knowledge Vault
+                    },
+                    onOpenInbox = {
+                        // Business unified inbox
+                    },
+                    onOpenCustomers = {
+                        // Business customers / leads
+                    },
+                    onOpenAnalytics = {
+                        // Business intelligence
+                    },
+                    onOpenSettings = {
+                        // Business settings
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun openFeature(
+    feature: AiFeature,
+    navController: androidx.navigation.NavHostController,
+    chatModel: ChatViewModel
+) {
+    when (feature.mode) {
+
+        AiMode.LIVE_VOICE -> {
+            navController.navigate(Routes.VOICE)
         }
 
-        /*
-         * AI BUSINESS
-         *
-         * The screen itself will be fixed separately.
-         * Backend connection comes after the Android
-         * compile errors are cleared.
-         */
-        composable(Routes.BUSINESS) {
+        AiMode.LIVE_CAMERA -> {
+            navController.navigate(Routes.CAMERA)
+        }
 
-            BusinessScreen(
+        AiMode.COMPANION -> {
+            navController.navigate(Routes.COMPANION)
+        }
 
-                onBack = {
-                    navController.popBackStack()
-                },
+        AiMode.BUSINESS -> {
+            navController.navigate(Routes.BUSINESS)
+        }
 
-                onConnectChannel = {
-                    // Business backend wiring comes next.
-                },
+        else -> {
+            chatModel.setMode(feature.mode)
 
-                onOpenKnowledge = {
-                    // Business backend wiring comes next.
-                },
-
-                onOpenInbox = {
-                    // Business backend wiring comes next.
-                },
-
-                onOpenCustomers = {
-                    // Business backend wiring comes next.
-                },
-
-                onOpenAnalytics = {
-                    // Business backend wiring comes next.
-                },
-
-                onOpenSettings = {
-                    navController.navigate(
-                        Routes.SETTINGS
-                    )
-                }
-            )
+            navController.navigate(Routes.CHAT) {
+                launchSingleTop = true
+            }
         }
     }
 }
 
 private object Routes {
-
     const val AUTH = "auth"
     const val HOME = "home"
     const val CHAT = "chat"
