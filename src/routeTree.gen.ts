@@ -77,6 +77,7 @@ import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricin
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
 import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
+import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 
@@ -424,6 +425,11 @@ const ApiNativeChatsRoute = ApiNativeChatsRouteImport.update({
   path: '/api/native/chats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeBusinessRoute = ApiNativeBusinessRouteImport.update({
+  id: '/api/native/business',
+  path: '/api/native/business',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeBillingRoute = ApiNativeBillingRouteImport.update({
   id: '/api/native/billing',
   path: '/api/native/billing',
@@ -488,6 +494,7 @@ export interface FileRoutesByFullPath {
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
+  '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
@@ -559,6 +566,7 @@ export interface FileRoutesByTo {
   '/learn': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
+  '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
@@ -632,6 +640,7 @@ export interface FileRoutesById {
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
+  '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
@@ -706,6 +715,7 @@ export interface FileRouteTypes {
     | '/learn/'
     | '/api/file/$'
     | '/api/native/billing'
+    | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/me'
@@ -777,6 +787,7 @@ export interface FileRouteTypes {
     | '/learn'
     | '/api/file/$'
     | '/api/native/billing'
+    | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/me'
@@ -849,6 +860,7 @@ export interface FileRouteTypes {
     | '/learn/'
     | '/api/file/$'
     | '/api/native/billing'
+    | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/me'
@@ -919,6 +931,7 @@ export interface RootRouteChildren {
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiNativeBillingRoute: typeof ApiNativeBillingRoute
+  ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
   ApiNativeConsentRoute: typeof ApiNativeConsentRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
@@ -1417,6 +1430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/business': {
+      id: '/api/native/business'
+      path: '/api/native/business'
+      fullPath: '/api/native/business'
+      preLoaderRoute: typeof ApiNativeBusinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/billing': {
       id: '/api/native/billing'
       path: '/api/native/billing'
@@ -1508,6 +1528,7 @@ const rootRouteChildren: RootRouteChildren = {
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiNativeBillingRoute: ApiNativeBillingRoute,
+  ApiNativeBusinessRoute: ApiNativeBusinessRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
   ApiNativeConsentRoute: ApiNativeConsentRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,
