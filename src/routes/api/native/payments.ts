@@ -85,11 +85,7 @@ async function handleGet(request: Request) {
     const origin = requestOrigin(request);
 
     if (action === "status") {
-      const result = await getPaymentStatus({
-        data: {
-          idToken,
-        },
-      });
+      const result = await getPaymentStatus();
 
       return json({
         ok: true,
@@ -127,11 +123,7 @@ async function handleGet(request: Request) {
     }
 
     if (action === "methods") {
-      const result = await getPaymentStatus({
-        data: {
-          idToken,
-        },
-      });
+      const result = await getPaymentStatus();
 
       return json({
         ok: true,

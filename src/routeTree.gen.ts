@@ -74,6 +74,7 @@ import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/b
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
 import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
+import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payments'
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
 import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
@@ -410,6 +411,11 @@ const ApiNativePricingRoute = ApiNativePricingRouteImport.update({
   path: '/api/native/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativePaymentsRoute = ApiNativePaymentsRouteImport.update({
+  id: '/api/native/payments',
+  path: '/api/native/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
   id: '/api/native/me',
   path: '/api/native/me',
@@ -498,6 +504,7 @@ export interface FileRoutesByFullPath {
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
@@ -570,6 +577,7 @@ export interface FileRoutesByTo {
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
@@ -644,6 +652,7 @@ export interface FileRoutesById {
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
@@ -719,6 +728,7 @@ export interface FileRouteTypes {
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/me'
+    | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
     | '/api/public/billing-renew'
@@ -791,6 +801,7 @@ export interface FileRouteTypes {
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/me'
+    | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
     | '/api/public/billing-renew'
@@ -864,6 +875,7 @@ export interface FileRouteTypes {
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/me'
+    | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
     | '/api/public/billing-renew'
@@ -935,6 +947,7 @@ export interface RootRouteChildren {
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
   ApiNativeConsentRoute: typeof ApiNativeConsentRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
+  ApiNativePaymentsRoute: typeof ApiNativePaymentsRoute
   ApiNativePricingRoute: typeof ApiNativePricingRoute
   ApiNativeReferralsRoute: typeof ApiNativeReferralsRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
@@ -1409,6 +1422,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativePricingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/payments': {
+      id: '/api/native/payments'
+      path: '/api/native/payments'
+      fullPath: '/api/native/payments'
+      preLoaderRoute: typeof ApiNativePaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/me': {
       id: '/api/native/me'
       path: '/api/native/me'
@@ -1532,6 +1552,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativeChatsRoute: ApiNativeChatsRoute,
   ApiNativeConsentRoute: ApiNativeConsentRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,
+  ApiNativePaymentsRoute: ApiNativePaymentsRoute,
   ApiNativePricingRoute: ApiNativePricingRoute,
   ApiNativeReferralsRoute: ApiNativeReferralsRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
