@@ -1,7 +1,6 @@
 package com.bqsqwad.ai
 
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
@@ -10,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.bqsqwad.ai.ui.AdminControlScreen
 import com.bqsqwad.ai.ui.AuthScreen
+import com.bqsqwad.ai.ui.BqTheme
 import com.bqsqwad.ai.ui.BusinessCatalogScreen
 import com.bqsqwad.ai.ui.BusinessScreen
 import com.bqsqwad.ai.ui.CameraScreen
@@ -37,7 +37,7 @@ private fun BqSqwadApp() {
     val chatModel = remember { ChatViewModel() }
     val startDestination = if (auth.currentUser != null) Routes.CHAT else Routes.AUTH
 
-    MaterialTheme {
+    BqTheme {
         NavHost(navController = navController, startDestination = startDestination) {
             composable(Routes.AUTH) {
                 AuthScreen(onSignedIn = {
