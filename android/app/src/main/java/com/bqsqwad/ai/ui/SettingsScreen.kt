@@ -30,19 +30,23 @@ import com.bqsqwad.ai.Backend
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
+private const val ADMIN_EMAIL = "isaacoshiomole0@gmail.com"
+
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onSignedOut: () -> Unit,
     onOpenBilling: () -> Unit,
+    onOpenAdmin: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-
     var account by remember { mutableStateOf<com.bqsqwad.ai.Account?>(null) }
     var notifications by remember { mutableStateOf(true) }
     var showDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val signedInEmail = FirebaseAuth.getInstance().currentUser?.email?.trim()?.lowercase()
+    val isConfiguredAdmin = signedInEmail == ADMIN_EMAIL
 
     LaunchedEffect(Unit) {
         account = runCatching { Backend.account() }.getOrNull()
@@ -50,9 +54,7 @@ fun SettingsScreen(
 
     Surface(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp)
+            modifier = Modifier.fillMaxSize().padding(20.dp)
         ) {
             item {
                 Row(
@@ -90,6 +92,13 @@ fun SettingsScreen(
                     Text("Plans & billing")
                 }
 
+                if (isConfiguredAdmin) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(onClick = onOpenAdmin, modifier = Modifier.fillMaxWidth()) {
+                        Text("Admin Control Center")
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
                 Text("Preferences", style = MaterialTheme.typography.titleLarge)
                 Spacer(modifier = Modifier.height(8.dp))
@@ -97,19 +106,14 @@ fun SettingsScreen(
 
             item {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Notifications")
                         Text("Allow BQ Sqwad AI notifications.")
                     }
-                    Switch(
-                        checked = notifications,
-                        onCheckedChange = { notifications = it }
-                    )
+                    Switch(checked = notifications, onCheckedChange = { notifications = it })
                 }
 
                 Divider()
@@ -125,18 +129,14 @@ fun SettingsScreen(
                         onSignedOut()
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sign out")
-                }
+                ) { Text("Sign out") }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 TextButton(
                     onClick = { showDelete = true },
                     enabled = !deleting,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Delete account", color = MaterialTheme.colorScheme.error)
-                }
+                ) { Text("Delete account", color = MaterialTheme.colorScheme.error) }
             }
 
             message?.let { text ->
@@ -168,12 +168,11 @@ fun SettingsScreen(
                         deleting = true
                         message = null
                         scope.launch {
-                            val success = runCatching {
-                                Backend.requestAccountDeletion()
-                            }.getOrElse {
-                                message = it.message ?: "Could not delete the account."
-                                false
-                            }
+                            val success = runCatching { Backend.requestAccountDeletion() }
+                                .getOrElse {
+                                    message = it.message ?: "Could not delete the account."
+                                    false
+                                }
                             deleting = false
                             if (success) {
                                 showDelete = false
@@ -182,15 +181,10 @@ fun SettingsScreen(
                             }
                         }
                     }
-                ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(
-                    enabled = !deleting,
-                    onClick = { showDelete = false }
-                ) { Text("Cancel") }
+                TextButton(enabled = !deleting, onClick = { showDelete = false }) { Text("Cancel") }
             }
         )
     }
