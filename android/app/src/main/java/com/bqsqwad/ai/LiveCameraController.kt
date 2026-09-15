@@ -50,7 +50,7 @@ private val context =
 private var cameraProvider: ProcessCameraProvider? = null
 private var camera: Camera? = null
 
-private var cameraSelector =
+private var cameraSelector: CameraSelector =
     CameraSelector.DEFAULT_BACK_CAMERA
 
 private var preview: Preview? = null
@@ -69,26 +69,30 @@ private val analyzing =
     AtomicBoolean(false)
 
 @Volatile
-private var aiEyesEnabled = true
+private var aiEyesEnabled: Boolean = true
 
 @Volatile
-private var lastAnalysisTime = 0L
+private var lastAnalysisTime: Long = 0L
 
 @Volatile
-private var forceNextAnalysis = false
+private var forceNextAnalysis: Boolean = false
 
 @Volatile
-private var released = false
+private var released: Boolean = false
 
 fun start() {
-    if (released) return
+    if (released) {
+        return
+    }
 
     val providerFuture =
         ProcessCameraProvider.getInstance(context)
 
     providerFuture.addListener(
         {
-            if (released) return@addListener
+            if (released) {
+                return@addListener
+            }
 
             try {
                 val provider =
@@ -117,22 +121,25 @@ fun start() {
 private fun bindCamera(
     provider: ProcessCameraProvider
 ) {
-    if (released) return
+    if (released) {
+        return
+    }
 
     try {
         imageAnalysis?.clearAnalyzer()
         provider.unbindAll()
 
-        preview =
+        val newPreview =
             Preview.Builder()
                 .build()
-                .also { previewUseCase ->
-                    previewUseCase.setSurfaceProvider(
-                        previewView.surfaceProvider
-                    )
-                }
 
-        imageAnalysis =
+        newPreview.setSurfaceProvider(
+            previewView.surfaceProvider
+        )
+
+        preview = newPreview
+
+        val newAnalysis =
             ImageAnalysis.Builder()
                 .setBackpressureStrategy(
                     ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
@@ -141,20 +148,21 @@ private fun bindCamera(
                     ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888
                 )
                 .build()
-                .also { analysis ->
-                    analysis.setAnalyzer(
-                        cameraExecutor
-                    ) { imageProxy ->
-                        analyzeFrame(imageProxy)
-                    }
-                }
+
+        newAnalysis.setAnalyzer(
+            cameraExecutor
+        ) { imageProxy ->
+            analyzeFrame(imageProxy)
+        }
+
+        imageAnalysis = newAnalysis
 
         camera =
             provider.bindToLifecycle(
                 lifecycleOwner,
                 cameraSelector,
-                preview,
-                imageAnalysis
+                newPreview,
+                newAnalysis
             )
 
         lastAnalysisTime = 0L
@@ -194,7 +202,7 @@ private fun analyzeFrame(
         val now =
             System.currentTimeMillis()
 
-        val forced =
+        val forced: Boolean =
             forceNextAnalysis
 
         if (
@@ -206,12 +214,13 @@ private fun analyzeFrame(
             return
         }
 
-        if (
-            !analyzing.compareAndSet(
+        val started =
+            analyzing.compareAndSet(
                 false,
                 true
             )
-        ) {
+
+        if (!started) {
             imageProxy.close()
             return
         }
@@ -219,7 +228,7 @@ private fun analyzeFrame(
         forceNextAnalysis = false
         lastAnalysisTime = now
 
-        val bitmap =
+        val bitmap: Bitmap? =
             imageProxyToBitmap(imageProxy)
 
         imageProxy.close()
@@ -238,6 +247,7 @@ private fun analyzeFrame(
                     if (!bitmap.isRecycled) {
                         bitmap.recycle()
                     }
+
                     return@launch
                 }
 
@@ -264,7 +274,9 @@ private fun analyzeFrame(
                     scope.launch(
                         Dispatchers.Main.immediate
                     ) {
-                        if (released) return@launch
+                        if (released) {
+                            return@launch
+                        }
 
                         LiveCameraContext
                             .updateCameraObservation(
@@ -325,7 +337,9 @@ private fun analyzeFrame(
 }
 
 fun requestScan() {
-    if (released) return
+    if (released) {
+        return
+    }
 
     forceNextAnalysis = true
     lastAnalysisTime = 0L
@@ -334,7 +348,9 @@ fun requestScan() {
 fun setAiEyesEnabled(
     enabled: Boolean
 ) {
-    if (released) return
+    if (released) {
+        return
+    }
 
     aiEyesEnabled = enabled
 
@@ -347,11 +363,14 @@ fun setAiEyesEnabled(
     }
 }
 
-fun isAiEyesEnabled(): Boolean =
-    aiEyesEnabled
+fun isAiEyesEnabled(): Boolean {
+    return aiEyesEnabled
+}
 
 fun switchCamera() {
-    if (released) return
+    if (released) {
+        return
+    }
 
     cameraSelector =
         if (
@@ -363,7 +382,10 @@ fun switchCamera() {
             CameraSelector.DEFAULT_BACK_CAMERA
         }
 
-    cameraProvider?.let { provider ->
+    val provider =
+        cameraProvider
+
+    if (provider != null) {
         bindCamera(provider)
     }
 }
@@ -375,16 +397,17 @@ fun setTorch(
 }
 
 fun toggleTorch() {
-    val current =
+    val currentState =
         camera
             ?.cameraInfo
             ?.torchState
             ?.value
 
-    setTorch(
-        current !=
+    val enabled =
+        currentState !=
             androidx.camera.core.TorchState.ON
-    )
+
+    setTorch(enabled)
 }
 
 fun setZoom(
@@ -513,26 +536,34 @@ fun focusCenter() {
     )
 }
 
-fun getZoomRatio(): Float =
-    camera
-        ?.cameraInfo
-        ?.zoomState
-        ?.value
-        ?.zoomRatio
-        ?: 1f
+fun getZoomRatio(): Float {
+    val state =
+        camera
+            ?.cameraInfo
+            ?.zoomState
+            ?.value
 
-fun hasFlash(): Boolean =
-    camera
-        ?.cameraInfo
-        ?.hasFlashUnit()
-        == true
+    return state?.zoomRatio ?: 1f
+}
 
-fun isFrontCamera(): Boolean =
-    cameraSelector ==
+fun hasFlash(): Boolean {
+    val currentCamera =
+        camera ?: return false
+
+    return currentCamera
+        .cameraInfo
+        .hasFlashUnit()
+}
+
+fun isFrontCamera(): Boolean {
+    return cameraSelector ==
         CameraSelector.DEFAULT_FRONT_CAMERA
+}
 
 fun stop() {
-    if (released) return
+    if (released) {
+        return
+    }
 
     try {
         imageAnalysis?.clearAnalyzer()
@@ -557,7 +588,9 @@ fun stop() {
 }
 
 fun release() {
-    if (released) return
+    if (released) {
+        return
+    }
 
     released = true
 
@@ -607,41 +640,42 @@ private fun imageProxyToBitmap(
                 null
             )
 
-        val jpegBytes =
+        val jpegBytes: ByteArray =
             ByteArrayOutputStream().use { output ->
-                yuvImage.compressToJpeg(
-                    Rect(
-                        0,
-                        0,
-                        image.width,
-                        image.height
-                    ),
-                    JPEG_QUALITY,
-                    output
-                )
+                val compressed: Boolean =
+                    yuvImage.compressToJpeg(
+                        Rect(
+                            0,
+                            0,
+                            image.width,
+                            image.height
+                        ),
+                        JPEG_QUALITY,
+                        output
+                    )
 
-                output.toByteArray()
+                if (!compressed) {
+                    ByteArray(0)
+                } else {
+                    output.toByteArray()
+                }
             }
 
         if (jpegBytes.isEmpty()) {
-            null
-        } else {
-            val bitmap =
-                BitmapFactory.decodeByteArray(
-                    jpegBytes,
-                    0,
-                    jpegBytes.size
-                )
-
-            if (bitmap == null) {
-                null
-            } else {
-                rotateBitmap(
-                    bitmap,
-                    image.imageInfo.rotationDegrees
-                )
-            }
+            return null
         }
+
+        val bitmap =
+            BitmapFactory.decodeByteArray(
+                jpegBytes,
+                0,
+                jpegBytes.size
+            ) ?: return null
+
+        return rotateBitmap(
+            bitmap,
+            image.imageInfo.rotationDegrees
+        )
 
     } catch (e: Exception) {
         Log.e(
