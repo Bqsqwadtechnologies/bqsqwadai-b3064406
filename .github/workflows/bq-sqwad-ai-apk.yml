@@ -54,13 +54,31 @@ jobs:
       - name: Verify Android SDK
         shell: bash
         run: |
+          set -e
+
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
 
           sdkmanager --version
           adb version
+
+          echo "Android 35 platform:"
           ls -la "$ANDROID_HOME/platforms/android-35"
+
+          echo "Build Tools 35.0.0:"
           ls -la "$ANDROID_HOME/build-tools/35.0.0"
+
+          echo "Checking required Android tools:"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+          echo "zipalign:"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -h >/dev/null
+
+          echo "apksigner:"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
+
+          echo "Required Android build tools are available."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -72,7 +90,10 @@ jobs:
       - name: Restore signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        shell: bash
         run: |
+          set -e
+
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "ERROR: KEYSTORE_BASE64 secret is missing."
             exit 1
@@ -84,11 +105,16 @@ jobs:
 
           test -s "$RUNNER_TEMP/signing.keystore"
 
+          echo "Signing keystore restored."
+
       - name: Verify signing key
         env:
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        shell: bash
         run: |
+          set -e
+
           if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
             echo "ERROR: Signing secrets are incomplete."
             exit 1
@@ -104,12 +130,26 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
-
-      - name: Find APK
-        id: find_apk
+        shell: bash
         run: |
-          APK=$(find android/app/build/outputs/apk/release \
+          set -e
+
+          ./gradlew --no-daemon assembleRelease
+
+          echo "Gradle release build completed."
+
+      - name: Find release APK
+        id: find_apk
+        shell: bash
+        run: |
+          set -e
+
+          RELEASE_DIR="android/app/build/outputs/apk/release"
+
+          echo "Release directory:"
+          ls -la "$RELEASE_DIR"
+
+          APK=$(find "$RELEASE_DIR" \
             -maxdepth 1 \
             -type f \
             -name "*.apk" \
@@ -117,34 +157,103 @@ jobs:
 
           if [ -z "$APK" ]; then
             echo "ERROR: Release APK was not found."
-            echo "Available APK files:"
+
+            echo "All APK files in project:"
             find android -type f -name "*.apk" -print
+
             exit 1
           fi
 
-          echo "APK found: $APK"
+          echo "Release APK found:"
+          echo "$APK"
+
           echo "path=$APK" >> "$GITHUB_OUTPUT"
 
-      - name: Align APK
+      - name: Align release APK
+        shell: bash
         run: |
+          set -e
+
           APK="${{ steps.find_apk.outputs.path }}"
           ALIGNED="$RUNNER_TEMP/bq-sqwad-ai-aligned.apk"
 
-          zipalign -f -p 4 "$APK" "$ALIGNED"
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
 
-          test -f "$ALIGNED"
-          echo "APK alignment completed."
+          echo "Input APK:"
+          echo "$APK"
 
-      - name: Sign APK
+          echo "zipalign:"
+          echo "$ZIPALIGN"
+
+          if [ ! -x "$ZIPALIGN" ]; then
+            echo "ERROR: zipalign executable was not found."
+
+            echo "Available zipalign executables:"
+            find "$ANDROID_HOME/build-tools" \
+              -type f \
+              -name "zipalign" \
+              -print
+
+            exit 1
+          fi
+
+          "$ZIPALIGN" \
+            -f \
+            -p \
+            4 \
+            "$APK" \
+            "$ALIGNED"
+
+          test -s "$ALIGNED"
+
+          echo "APK alignment completed successfully."
+
+          ls -lh "$ALIGNED"
+
+      - name: Sign release APK
         env:
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        shell: bash
         run: |
+          set -e
+
           ALIGNED="$RUNNER_TEMP/bq-sqwad-ai-aligned.apk"
           SIGNED="$RUNNER_TEMP/bq-sqwad-ai-release.apk"
 
-          apksigner sign \
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "ERROR: apksigner executable was not found."
+
+            echo "Available apksigner executables:"
+            find "$ANDROID_HOME/build-tools" \
+              -type f \
+              -name "apksigner" \
+              -print
+
+            exit 1
+          fi
+
+          if [ -z "$STORE_PASSWORD" ]; then
+            echo "ERROR: KEYSTORE_PASSWORD secret is missing."
+            exit 1
+          fi
+
+          if [ -z "$KEY_PASSWORD" ]; then
+            echo "ERROR: KEY_PASSWORD secret is missing."
+            exit 1
+          fi
+
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "ERROR: KEY_ALIAS secret is missing."
+            exit 1
+          fi
+
+          test -s "$ALIGNED"
+
+          "$APKSIGNER" sign \
             --ks "$RUNNER_TEMP/signing.keystore" \
             --ks-pass "pass:$STORE_PASSWORD" \
             --key-pass "pass:$KEY_PASSWORD" \
@@ -152,22 +261,58 @@ jobs:
             --out "$SIGNED" \
             "$ALIGNED"
 
-          test -f "$SIGNED"
+          test -s "$SIGNED"
 
-      - name: Verify APK signature
+          echo "APK signing completed successfully."
+
+          ls -lh "$SIGNED"
+
+      - name: Verify signed APK
+        shell: bash
         run: |
-          apksigner verify --verbose \
-            "$RUNNER_TEMP/bq-sqwad-ai-release.apk"
+          set -e
 
-          echo "Signing verification passed."
+          SIGNED="$RUNNER_TEMP/bq-sqwad-ai-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+          test -s "$SIGNED"
+          test -x "$APKSIGNER"
+
+          "$APKSIGNER" verify \
+            --verbose \
+            "$SIGNED"
+
+          echo "APK signature verification passed."
+
+      - name: Verify APK alignment
+        shell: bash
+        run: |
+          set -e
+
+          SIGNED="$RUNNER_TEMP/bq-sqwad-ai-release.apk"
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+
+          "$ZIPALIGN" \
+            -c \
+            -P 4 \
+            "$SIGNED"
+
+          echo "APK alignment verification passed."
 
       - name: Prepare APK artifact
+        shell: bash
         run: |
+          set -e
+
           mkdir -p signed-output
 
-          cp "$RUNNER_TEMP/bq-sqwad-ai-release.apk" \
+          cp \
+            "$RUNNER_TEMP/bq-sqwad-ai-release.apk" \
             signed-output/bq-sqwad-ai-release.apk
 
+          test -s signed-output/bq-sqwad-ai-release.apk
+
+          echo "Final APK:"
           ls -lh signed-output/bq-sqwad-ai-release.apk
 
       - name: Upload APK
