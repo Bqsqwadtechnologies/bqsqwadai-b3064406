@@ -587,6 +587,14 @@ class LiveCameraController(
         cameraExecutor.shutdownNow()
     }
 
+    /**
+     * Converts CameraX YUV_420_888 frames to Bitmap.
+     *
+     * The JPEG compression result is deliberately ignored.
+     * This avoids relying on the platform/Kotlin signature of
+     * YuvImage.compressToJpeg(), which can differ between
+     * Android API/dependency combinations.
+     */
     private fun imageProxyToBitmap(
         image: ImageProxy
     ): Bitmap? {
@@ -596,6 +604,8 @@ class LiveCameraController(
         ) {
             return null
         }
+
+        var decoded: Bitmap? = null
 
         return try {
             val nv21 =
@@ -610,46 +620,36 @@ class LiveCameraController(
                     null
                 )
 
-            val output =
-                ByteArrayOutputStream()
-
-            /*
-             * Do not use the Boolean returned by compressToJpeg().
-             *
-             * Different Android/Kotlin dependency combinations
-             * can expose this return value as Boolean?, which
-             * caused the previous compilation failure.
-             *
-             * The generated JPEG bytes are the actual result
-             * we need, so validate those instead.
-             */
-            yuvImage.compressToJpeg(
-                Rect(
-                    0,
-                    0,
-                    image.width,
-                    image.height
-                ),
-                JPEG_QUALITY,
-                output
-            )
-
             val jpegBytes =
-                output.toByteArray()
+                ByteArrayOutputStream().use { output ->
+                    yuvImage.compressToJpeg(
+                        Rect(
+                            0,
+                            0,
+                            image.width,
+                            image.height
+                        ),
+                        JPEG_QUALITY,
+                        output
+                    )
 
-            output.close()
+                    output.toByteArray()
+                }
 
             if (jpegBytes.isEmpty()) {
                 return null
             }
 
-            val decoded =
+            decoded =
                 BitmapFactory.decodeByteArray(
                     jpegBytes,
                     0,
                     jpegBytes.size
                 )
-                    ?: return null
+
+            if (decoded == null) {
+                return null
+            }
 
             rotateBitmap(
                 decoded,
@@ -657,6 +657,12 @@ class LiveCameraController(
             )
 
         } catch (e: Exception) {
+            decoded?.let {
+                if (!it.isRecycled) {
+                    it.recycle()
+                }
+            }
+
             Log.e(
                 TAG,
                 "Failed converting camera frame",
