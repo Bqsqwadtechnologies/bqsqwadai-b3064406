@@ -5,8 +5,10 @@ package com.bqsqwad.ai
  *
  * Important:
  * - Prices/amounts are supplied by the server.
- * - The Android client never contains Paystack secret credentials.
+ * - The Android client never contains payment-provider secret credentials.
  * - Payment verification must always happen server-side.
+ * - Payment methods are returned by the server preview/hosted checkout and
+ *   are never hard-coded in the Android client.
  */
 
 data class PaymentPlan(
@@ -81,50 +83,10 @@ data class PaymentVerification(
 )
 
 /**
- * Payment methods displayed by the native payment UI.
- *
- * These are presentation labels only. The actual methods available
- * during checkout are determined by the configured payment provider.
- */
-data class PaymentMethod(
-    val id: String,
-    val name: String,
-    val description: String = ""
-)
-
-object BqPaymentMethods {
-
-    val supportedPreview = listOf(
-        PaymentMethod(
-            id = "visa",
-            name = "Visa",
-            description = "Pay with a Visa card"
-        ),
-        PaymentMethod(
-            id = "mastercard",
-            name = "Mastercard",
-            description = "Pay with a Mastercard"
-        ),
-        PaymentMethod(
-            id = "verve",
-            name = "Verve",
-            description = "Pay with a Verve card"
-        ),
-        PaymentMethod(
-            id = "amex",
-            name = "American Express",
-            description = "Pay with an American Express card"
-        )
-    )
-}
-
-/**
  * Used by the UI while a payment operation is running.
  */
 sealed class PaymentUiState {
-
     data object Idle : PaymentUiState()
-
     data object Loading : PaymentUiState()
 
     data class Success(
