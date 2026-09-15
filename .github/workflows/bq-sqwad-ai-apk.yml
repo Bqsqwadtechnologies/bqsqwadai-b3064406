@@ -62,23 +62,17 @@ jobs:
           sdkmanager --version
           adb version
 
-          echo "Checking Android platform..."
-          test -d "$ANDROID_HOME/platforms/android-35"
-          echo "Android 35 platform is installed."
-
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
 
-          echo "Checking Build Tools..."
+          test -d "$ANDROID_HOME/platforms/android-35"
           test -d "$BUILD_TOOLS"
-
-          echo "Checking zipalign..."
           test -x "$BUILD_TOOLS/zipalign"
-          "$BUILD_TOOLS/zipalign" -v
-
-          echo "Checking apksigner..."
           test -x "$BUILD_TOOLS/apksigner"
-          "$BUILD_TOOLS/apksigner" version
 
+          echo "Android 35 platform is installed."
+          echo "Build Tools 35.0.0 are installed."
+          echo "zipalign is available."
+          echo "apksigner is available."
           echo "Android SDK verification completed successfully."
 
       - name: Set up Gradle
@@ -192,7 +186,7 @@ jobs:
           test -x "$ZIPALIGN"
           test -s "$APK"
 
-          echo "Aligning APK..."
+          echo "Aligning release APK..."
 
           "$ZIPALIGN" \
             -f \
@@ -238,7 +232,7 @@ jobs:
             exit 1
           fi
 
-          echo "Signing APK..."
+          echo "Signing release APK..."
 
           "$APKSIGNER" sign \
             --ks "$RUNNER_TEMP/signing.keystore" \
