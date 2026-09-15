@@ -10,6 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import com.bqsqwad.ai.ui.AdminControlScreen
 import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.BqTheme
+import com.bqsqwad.ai.ui.BusinessAdvancedScreen
 import com.bqsqwad.ai.ui.BusinessCatalogScreen
 import com.bqsqwad.ai.ui.BusinessScreen
 import com.bqsqwad.ai.ui.CameraScreen
@@ -114,11 +115,15 @@ private fun BqSqwadApp() {
             composable(Routes.BUSINESS) {
                 BusinessCatalogScreen(
                     onBack = { navController.popBackStack() },
-                    onOpenWorkspace = { navController.navigate(Routes.BUSINESS_WORKSPACE) }
+                    onOpenWorkspace = { navController.navigate(Routes.BUSINESS_WORKSPACE) },
+                    onOpenAdvanced = { navController.navigate(Routes.BUSINESS_ADVANCED) }
                 )
             }
             composable(Routes.BUSINESS_WORKSPACE) {
                 BusinessScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.BUSINESS_ADVANCED) {
+                BusinessAdvancedScreen(onBack = { navController.popBackStack() })
             }
         }
     }
@@ -156,4 +161,5 @@ private object Routes {
     const val COMPANION = "companion"
     const val BUSINESS = "business"
     const val BUSINESS_WORKSPACE = "business-workspace"
+    const val BUSINESS_ADVANCED = "business-advanced"
 }
