@@ -111,10 +111,19 @@ class ChatViewModel : ViewModel() {
                 syncAfterReply()
                 refreshCredits()
             } catch (e: Exception) {
-                error.value = e.message ?: "Something went wrong. Please try again."
+                val backendMessage = e.message.orEmpty()
+                error.value = if (
+                    backendMessage.contains("out of credits", ignoreCase = true) ||
+                    backendMessage.contains("insufficient credits", ignoreCase = true) ||
+                    backendMessage.contains("not enough credits", ignoreCase = true)
+                ) {
+                    "You’re out of credits. Buy more credits or upgrade your plan."
+                } else {
+                    backendMessage.ifBlank { "Something went wrong. Please try again." }
+                }
                 messages.removeAt(replyIndex)
                 messages.removeAt(replyIndex - 1)
-                canRetry.value = true
+                canRetry.value = false
             } finally {
                 streaming.value = false
             }
