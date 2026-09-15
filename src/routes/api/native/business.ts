@@ -128,7 +128,9 @@ async function runAction(user: NativeUser, input: z.infer<typeof actionSchema>) 
 
   switch (input.action) {
     case "saveAssistant": {
-      const assistant = await workspace.saveAssistant(user.uid, access, {
+      const assistant = await workspace.saveAssistant(
+        user.uid,
+        {
         ...(input.id ? { id: input.id } : {}),
         name: input.name,
         department: input.department ?? "",
@@ -137,7 +139,9 @@ async function runAction(user: NativeUser, input: z.infer<typeof actionSchema>) 
         language: "en",
         allowedDomains: [],
         enabled: input.enabled,
-      });
+        },
+        user,
+      );
       return { assistant, assistants: await workspace.listAssistants(user.uid) };
     }
 
@@ -146,7 +150,9 @@ async function runAction(user: NativeUser, input: z.infer<typeof actionSchema>) 
       if (!existing || (existing.ownerUid !== user.uid && !user.isAdmin)) {
         throw new Error("Assistant not found.");
       }
-      const assistant = await workspace.saveAssistant(user.uid, access, {
+      const assistant = await workspace.saveAssistant(
+        user.uid,
+        {
         id: existing.id,
         name: existing.name,
         department: existing.department,
@@ -155,7 +161,9 @@ async function runAction(user: NativeUser, input: z.infer<typeof actionSchema>) 
         language: existing.language,
         allowedDomains: existing.allowedDomains,
         enabled: input.enabled,
-      });
+        },
+        user,
+      );
       return { assistant, assistants: await workspace.listAssistants(user.uid) };
     }
 
