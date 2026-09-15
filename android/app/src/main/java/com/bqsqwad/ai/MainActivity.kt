@@ -18,6 +18,7 @@ import com.bqsqwad.ai.ui.CompanionScreen
 import com.bqsqwad.ai.ui.HistoryScreen
 import com.bqsqwad.ai.ui.HomeScreen
 import com.bqsqwad.ai.ui.LandlyCharactersScreen
+import com.bqsqwad.ai.ui.LegalScreen
 import com.bqsqwad.ai.ui.SettingsScreen
 import com.bqsqwad.ai.ui.VoiceScreen
 import com.google.firebase.auth.FirebaseAuth
@@ -88,6 +89,7 @@ private fun BqSqwadApp() {
                     onBack = { navController.popBackStack() },
                     onOpenBilling = { navController.navigate(Routes.BILLING) },
                     onOpenAdmin = { navController.navigate(Routes.ADMIN) },
+                    onOpenLegal = { navController.navigate(Routes.LEGAL) },
                     onSignedOut = {
                         auth.signOut()
                         navController.navigate(Routes.AUTH) {
@@ -98,6 +100,7 @@ private fun BqSqwadApp() {
                 )
             }
             composable(Routes.BILLING) { PaymentScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.LEGAL) { LegalScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.ADMIN) { AdminControlScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.COMPANION) {
                 CompanionScreen(
@@ -148,6 +151,7 @@ private object Routes {
     const val CHARACTERS = "characters"
     const val SETTINGS = "settings"
     const val BILLING = "billing"
+    const val LEGAL = "legal"
     const val ADMIN = "admin"
     const val COMPANION = "companion"
     const val BUSINESS = "business"
