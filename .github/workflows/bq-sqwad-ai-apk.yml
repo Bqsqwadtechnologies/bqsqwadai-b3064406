@@ -62,30 +62,33 @@ jobs:
           sdkmanager --version
           adb version
 
-          echo "Android 35 platform:"
-          ls -la "$ANDROID_HOME/platforms/android-35"
+          echo "Checking Android platform..."
+          test -d "$ANDROID_HOME/platforms/android-35"
+          echo "Android 35 platform is installed."
 
-          echo "Build Tools 35.0.0:"
-          ls -la "$ANDROID_HOME/build-tools/35.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
 
-          echo "Checking required Android tools:"
-          test -x "$ANDROID_HOME/build-tools/35.0.0/zipalign"
-          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo "Checking Build Tools..."
+          test -d "$BUILD_TOOLS"
 
-          echo "zipalign:"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -h >/dev/null
+          echo "Checking zipalign..."
+          test -x "$BUILD_TOOLS/zipalign"
+          "$BUILD_TOOLS/zipalign" -v
 
-          echo "apksigner:"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
+          echo "Checking apksigner..."
+          test -x "$BUILD_TOOLS/apksigner"
+          "$BUILD_TOOLS/apksigner" version
 
-          echo "Required Android build tools are available."
+          echo "Android SDK verification completed successfully."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Make Gradle executable
         working-directory: android
-        run: chmod +x ./gradlew
+        shell: bash
+        run: |
+          chmod +x ./gradlew
 
       - name: Restore signing keystore
         env:
@@ -115,8 +118,13 @@ jobs:
         run: |
           set -e
 
-          if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "ERROR: Signing secrets are incomplete."
+          if [ -z "$STORE_PASSWORD" ]; then
+            echo "ERROR: KEYSTORE_PASSWORD secret is missing."
+            exit 1
+          fi
+
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "ERROR: KEY_ALIAS secret is missing."
             exit 1
           fi
 
@@ -136,7 +144,7 @@ jobs:
 
           ./gradlew --no-daemon assembleRelease
 
-          echo "Gradle release build completed."
+          echo "Release APK build completed successfully."
 
       - name: Find release APK
         id: find_apk
@@ -146,8 +154,10 @@ jobs:
 
           RELEASE_DIR="android/app/build/outputs/apk/release"
 
-          echo "Release directory:"
-          ls -la "$RELEASE_DIR"
+          if [ ! -d "$RELEASE_DIR" ]; then
+            echo "ERROR: Release output directory was not found."
+            exit 1
+          fi
 
           APK=$(find "$RELEASE_DIR" \
             -maxdepth 1 \
@@ -158,7 +168,7 @@ jobs:
           if [ -z "$APK" ]; then
             echo "ERROR: Release APK was not found."
 
-            echo "All APK files in project:"
+            echo "APK files currently present:"
             find android -type f -name "*.apk" -print
 
             exit 1
@@ -179,23 +189,10 @@ jobs:
 
           ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
 
-          echo "Input APK:"
-          echo "$APK"
+          test -x "$ZIPALIGN"
+          test -s "$APK"
 
-          echo "zipalign:"
-          echo "$ZIPALIGN"
-
-          if [ ! -x "$ZIPALIGN" ]; then
-            echo "ERROR: zipalign executable was not found."
-
-            echo "Available zipalign executables:"
-            find "$ANDROID_HOME/build-tools" \
-              -type f \
-              -name "zipalign" \
-              -print
-
-            exit 1
-          fi
+          echo "Aligning APK..."
 
           "$ZIPALIGN" \
             -f \
@@ -207,7 +204,6 @@ jobs:
           test -s "$ALIGNED"
 
           echo "APK alignment completed successfully."
-
           ls -lh "$ALIGNED"
 
       - name: Sign release APK
@@ -224,17 +220,8 @@ jobs:
 
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-          if [ ! -x "$APKSIGNER" ]; then
-            echo "ERROR: apksigner executable was not found."
-
-            echo "Available apksigner executables:"
-            find "$ANDROID_HOME/build-tools" \
-              -type f \
-              -name "apksigner" \
-              -print
-
-            exit 1
-          fi
+          test -x "$APKSIGNER"
+          test -s "$ALIGNED"
 
           if [ -z "$STORE_PASSWORD" ]; then
             echo "ERROR: KEYSTORE_PASSWORD secret is missing."
@@ -251,7 +238,7 @@ jobs:
             exit 1
           fi
 
-          test -s "$ALIGNED"
+          echo "Signing APK..."
 
           "$APKSIGNER" sign \
             --ks "$RUNNER_TEMP/signing.keystore" \
@@ -264,7 +251,6 @@ jobs:
           test -s "$SIGNED"
 
           echo "APK signing completed successfully."
-
           ls -lh "$SIGNED"
 
       - name: Verify signed APK
@@ -292,9 +278,13 @@ jobs:
           SIGNED="$RUNNER_TEMP/bq-sqwad-ai-release.apk"
           ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
 
+          test -s "$SIGNED"
+          test -x "$ZIPALIGN"
+
           "$ZIPALIGN" \
             -c \
             -P 4 \
+            4 \
             "$SIGNED"
 
           echo "APK alignment verification passed."
@@ -308,12 +298,12 @@ jobs:
 
           cp \
             "$RUNNER_TEMP/bq-sqwad-ai-release.apk" \
-            signed-output/bq-sqwad-ai-release.apk
+            "signed-output/bq-sqwad-ai-release.apk"
 
-          test -s signed-output/bq-sqwad-ai-release.apk
+          test -s "signed-output/bq-sqwad-ai-release.apk"
 
-          echo "Final APK:"
-          ls -lh signed-output/bq-sqwad-ai-release.apk
+          echo "Final signed APK:"
+          ls -lh "signed-output/bq-sqwad-ai-release.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
