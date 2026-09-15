@@ -1,6 +1,5 @@
 package com.bqsqwad.ai
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -8,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.bqsqwad.ai.ui.AdminControlScreen
 import com.bqsqwad.ai.ui.AuthScreen
 import com.bqsqwad.ai.ui.BusinessCatalogScreen
 import com.bqsqwad.ai.ui.BusinessScreen
@@ -44,7 +44,6 @@ private fun BqSqwadApp() {
                     }
                 })
             }
-
             composable(Routes.HOME) {
                 HomeScreen(
                     onOpenChat = { navController.navigate(Routes.CHAT) { launchSingleTop = true } },
@@ -55,7 +54,6 @@ private fun BqSqwadApp() {
                     onSelectFeature = { feature -> openFeature(feature, navController, chatModel) }
                 )
             }
-
             composable(Routes.CHAT) {
                 ChatScreen(
                     model = chatModel,
@@ -66,7 +64,6 @@ private fun BqSqwadApp() {
                     onSelectFeature = { feature -> openFeature(feature, navController, chatModel) }
                 )
             }
-
             composable(Routes.HISTORY) {
                 HistoryScreen(
                     onBack = { navController.popBackStack() },
@@ -80,19 +77,13 @@ private fun BqSqwadApp() {
                     }
                 )
             }
-
-            composable(Routes.VOICE) {
-                VoiceScreen(onBack = { navController.popBackStack() })
-            }
-
-            composable(Routes.CAMERA) {
-                CameraScreen(onBack = { navController.popBackStack() })
-            }
-
+            composable(Routes.VOICE) { VoiceScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.CAMERA) { CameraScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenBilling = { navController.navigate(Routes.BILLING) },
+                    onOpenAdmin = { navController.navigate(Routes.ADMIN) },
                     onSignedOut = {
                         auth.signOut()
                         navController.navigate(Routes.AUTH) {
@@ -102,11 +93,8 @@ private fun BqSqwadApp() {
                     }
                 )
             }
-
-            composable(Routes.BILLING) {
-                PaymentScreen(onBack = { navController.popBackStack() })
-            }
-
+            composable(Routes.BILLING) { PaymentScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.ADMIN) { AdminControlScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.COMPANION) {
                 CompanionScreen(
                     onBack = { navController.popBackStack() },
@@ -116,16 +104,12 @@ private fun BqSqwadApp() {
                     }
                 )
             }
-
-            // The catalogue is the Business entry point so the native app always
-            // shows server-controlled plans and capabilities before the workspace.
             composable(Routes.BUSINESS) {
                 BusinessCatalogScreen(
                     onBack = { navController.popBackStack() },
                     onOpenWorkspace = { navController.navigate(Routes.BUSINESS_WORKSPACE) }
                 )
             }
-
             composable(Routes.BUSINESS_WORKSPACE) {
                 BusinessScreen(onBack = { navController.popBackStack() })
             }
@@ -159,6 +143,7 @@ private object Routes {
     const val CAMERA = "camera"
     const val SETTINGS = "settings"
     const val BILLING = "billing"
+    const val ADMIN = "admin"
     const val COMPANION = "companion"
     const val BUSINESS = "business"
     const val BUSINESS_WORKSPACE = "business-workspace"
