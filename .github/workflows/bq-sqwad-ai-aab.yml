@@ -77,7 +77,11 @@ jobs:
         working-directory: android
         run: ./gradlew clean
 
+      # Captures the FULL compiler output so every error is visible after one
+      # run, instead of stopping at the first failure.
       - name: Build release AAB
+        id: build_aab
+        continue-on-error: true
         working-directory: android
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/signing.keystore
@@ -85,7 +89,66 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew bundleRelease --stacktrace
+          set +e
+          ./gradlew bundleRelease --stacktrace --continue \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+          STATUS=${PIPESTATUS[0]}
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Report compiler errors
+        if: always()
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          test -f "$LOG" || exit 0
+
+          # Kotlin: "e: file:///path/File.kt:12:5 message"
+          # Java:   "/path/File.java:12: error: message"
+          grep -E '^e: file://|: error: |^ERROR:|FAILURE: ' "$LOG" \
+            | sed -E 's#^e: file://##' \
+            | sort -u \
+            > "$RUNNER_TEMP/errors.txt" || true
+
+          if [ ! -s "$RUNNER_TEMP/errors.txt" ]; then
+            echo "No compiler errors detected in the build log."
+            exit 0
+          fi
+
+          {
+            echo "## Android build errors"
+            echo ""
+            CURRENT=""
+            while IFS= read -r LINE; do
+              FILE=$(echo "$LINE" | cut -d: -f1)
+              if [ "$FILE" != "$CURRENT" ]; then
+                CURRENT="$FILE"
+                echo ""
+                echo "### $CURRENT"
+                echo ""
+              fi
+              echo "- ${LINE#"$FILE":}"
+            done < "$RUNNER_TEMP/errors.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "----- grouped compiler errors -----"
+          cat "$RUNNER_TEMP/errors.txt"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bq-sqwad-ai-build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Warnings never fail the build; only a non-zero Gradle status does.
+      - name: Fail on build errors
+        if: steps.build_aab.outputs.status != '0'
+        run: |
+          echo "Gradle exited with ${{ steps.build_aab.outputs.status }}."
+          echo "See the grouped compiler errors above."
+          exit 1
 
       - name: Locate release AAB
         id: locate_aab
