@@ -27,6 +27,58 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+          accept-android-sdk-licenses: false
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          SDK_EXIT=${PIPESTATUS[1]}
+          set -o pipefail
+
+          if [ "$SDK_EXIT" -ne 0 ]; then
+            echo "Android SDK license acceptance failed."
+            exit "$SDK_EXIT"
+          fi
+
+          echo "Android SDK licenses accepted."
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -e
+
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Verify Android SDK
+        shell: bash
+        run: |
+          set -e
+
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+
+          sdkmanager --version
+          adb version
+
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -d "$BUILD_TOOLS"
+          test -x "$BUILD_TOOLS/zipalign"
+          test -x "$BUILD_TOOLS/apksigner"
+
+          echo "Android 35 platform is installed."
+          echo "Build Tools 35.0.0 are installed."
+          echo "zipalign is available."
+          echo "apksigner is available."
+          echo "Android SDK verification completed successfully."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
