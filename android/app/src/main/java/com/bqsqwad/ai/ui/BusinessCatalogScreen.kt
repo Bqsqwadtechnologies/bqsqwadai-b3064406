@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
  * It consumes the same /api/native/business snapshot used by the Business
  * workspace so pricing/features remain controlled by the website backend.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@ExperimentalMaterial3Api
 @Composable
 fun BusinessCatalogScreen(
     onBack: () -> Unit,
