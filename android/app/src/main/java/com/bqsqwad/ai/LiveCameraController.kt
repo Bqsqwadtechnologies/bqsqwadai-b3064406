@@ -614,26 +614,25 @@ class LiveCameraController(
                 ByteArrayOutputStream()
 
             /*
-             * Some Android/Kotlin dependency combinations expose
-             * compressToJpeg() as nullable Boolean. Keep the
-             * nullable result local and explicitly test it.
+             * Do not use the Boolean returned by compressToJpeg().
+             *
+             * Different Android/Kotlin dependency combinations
+             * can expose this return value as Boolean?, which
+             * caused the previous compilation failure.
+             *
+             * The generated JPEG bytes are the actual result
+             * we need, so validate those instead.
              */
-            val compressed =
-                yuvImage.compressToJpeg(
-                    Rect(
-                        0,
-                        0,
-                        image.width,
-                        image.height
-                    ),
-                    JPEG_QUALITY,
-                    output
-                )
-
-            if (compressed != true) {
-                output.close()
-                return null
-            }
+            yuvImage.compressToJpeg(
+                Rect(
+                    0,
+                    0,
+                    image.width,
+                    image.height
+                ),
+                JPEG_QUALITY,
+                output
+            )
 
             val jpegBytes =
                 output.toByteArray()
