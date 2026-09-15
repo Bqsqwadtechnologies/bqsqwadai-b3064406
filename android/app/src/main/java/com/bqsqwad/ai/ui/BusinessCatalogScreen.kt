@@ -42,18 +42,13 @@ import com.bqsqwad.ai.business.BusinessWorkspace
 import com.bqsqwad.ai.business.HttpBusinessRepository
 import kotlinx.coroutines.launch
 
-/**
- * Server-driven Business catalogue.
- *
- * The native app does not hard-code Business prices or entitlements here.
- * It consumes the same /api/native/business snapshot used by the Business
- * workspace so pricing/features remain controlled by the website backend.
- */
-@ExperimentalMaterial3Api
+/** Server-driven Business catalogue; the backend remains authoritative. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BusinessCatalogScreen(
     onBack: () -> Unit,
     onOpenWorkspace: () -> Unit,
+    onOpenAdvanced: () -> Unit,
     repository: BusinessRepository = HttpBusinessRepository()
 ) {
     val scope = rememberCoroutineScope()
@@ -66,14 +61,8 @@ fun BusinessCatalogScreen(
         error = null
         scope.launch {
             repository.getWorkspace().fold(
-                onSuccess = {
-                    workspace = it
-                    loading = false
-                },
-                onFailure = {
-                    error = it.message ?: "Unable to load Business plans."
-                    loading = false
-                }
+                onSuccess = { workspace = it; loading = false },
+                onFailure = { error = it.message ?: "Unable to load Business plans."; loading = false }
             )
         }
     }
@@ -85,38 +74,30 @@ fun BusinessCatalogScreen(
             TopAppBar(
                 title = { Text("AI Business") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
-                    }
+                    IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    IconButton(onClick = { load() }, enabled = !loading) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
-                    }
+                    IconButton(onClick = ::load, enabled = !loading) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh") }
                 }
             )
         }
     ) { padding ->
         if (loading && workspace == null) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
+            Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 CircularProgressIndicator()
             }
             return@Scaffold
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            Modifier.fillMaxSize().padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             error?.let { message ->
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Text(message, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(message, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
                     }
                 }
             }
@@ -159,14 +140,14 @@ fun BusinessCatalogScreen(
                             Text("Included & unlocked capabilities", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Spacer(Modifier.height(8.dp))
                             if (current.features.isEmpty()) Text("No Business capabilities are currently unlocked for this account.")
-                            else current.features.forEach { feature -> Text("• $feature", modifier = Modifier.padding(vertical = 3.dp)) }
+                            else current.features.forEach { feature -> Text("• $feature", Modifier.padding(vertical = 3.dp)) }
                         }
                     }
                 }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onOpenWorkspace, modifier = Modifier.weight(1f)) { Text("Open Business workspace") }
-                        OutlinedButton(onClick = { load() }, enabled = !loading) { Text("Refresh") }
+                        Button(onClick = onOpenWorkspace, modifier = Modifier.weight(1f)) { Text("Open workspace") }
+                        OutlinedButton(onClick = onOpenAdvanced) { Text("Advanced") }
                     }
                 }
             }
@@ -174,4 +155,5 @@ fun BusinessCatalogScreen(
     }
 }
 
-private fun formatMoney(currency: String, value: Double): String = if (value <= 0.0) "Contact sales" else "${currency.uppercase()} ${"%,.2f".format(java.util.Locale.US, value)}"
+private fun formatMoney(currency: String, value: Double): String =
+    if (value <= 0.0) "Contact sales" else "${currency.uppercase()} ${"%,.2f".format(java.util.Locale.US, value)}"
