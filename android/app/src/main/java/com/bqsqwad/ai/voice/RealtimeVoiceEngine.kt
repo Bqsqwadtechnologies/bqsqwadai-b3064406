@@ -11,10 +11,13 @@ import kotlin.math.sqrt
 /**
  * Native low-latency voice capture layer.
  *
- * It continuously captures 16 kHz mono PCM, applies a lightweight adaptive
- * energy gate, keeps a short pre-roll, and emits a complete WAV at the end of
- * each spoken turn. The network layer remains server-authoritative: callers
- * send the WAV to the existing transcription/voice-turn endpoints.
+ * It continuously captures 16 kHz mono PCM, uses an adaptive noise floor and
+ * fast endpointing, keeps a short pre-roll, and emits a complete WAV at the
+ * end of each spoken turn. The network layer remains server-authoritative:
+ * callers send the WAV to the existing transcription/AI turn endpoints.
+ *
+ * The endpointing values intentionally mirror the website voice engine's fast
+ * response mode so native and web Live Voice behave consistently.
  */
 class RealtimeVoiceEngine(
     private val outputDirectory: File,
@@ -27,9 +30,14 @@ class RealtimeVoiceEngine(
         private const val CHANNEL = AudioFormat.CHANNEL_IN_MONO
         private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
         private const val PRE_ROLL_MS = 240
-        private const val END_SILENCE_MS = 600
+        private const val END_SILENCE_MS = 480
+        private const val SHORT_END_SILENCE_MS = 720
+        private const val SHORT_UTTERANCE_MS = 1_200
         private const val MIN_SPEECH_MS = 220
         private const val MAX_TURN_MS = 45_000
+        private const val SPEECH_FLOOR = 0.012f
+        private const val SPEECH_MARGIN = 2.2f
+        private const val INITIAL_NOISE_FLOOR = 0.006f
     }
 
     private val running = AtomicBoolean(false)
@@ -45,10 +53,26 @@ class RealtimeVoiceEngine(
         }
         val bufferSize = maxOf(minBuffer, SAMPLE_RATE / 5)
         val audio = try {
-            AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL, ENCODING, bufferSize)
-        } catch (t: Throwable) {
-            onError(t.message?.take(160) ?: "Unable to open the microphone.")
-            return false
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                SAMPLE_RATE,
+                CHANNEL,
+                ENCODING,
+                bufferSize,
+            )
+        } catch (_: Throwable) {
+            try {
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    SAMPLE_RATE,
+                    CHANNEL,
+                    ENCODING,
+                    bufferSize,
+                )
+            } catch (t: Throwable) {
+                onError(t.message?.take(160) ?: "Unable to open the microphone.")
+                return false
+            }
         }
         if (audio.state != AudioRecord.STATE_INITIALIZED) {
             audio.release()
@@ -92,6 +116,7 @@ class RealtimeVoiceEngine(
         var speechMs = 0L
         var silenceMs = 0L
         var turnStart = 0L
+        var noiseFloor = INITIAL_NOISE_FLOOR
 
         try {
             while (running.get()) {
@@ -100,7 +125,15 @@ class RealtimeVoiceEngine(
                 val level = rmsLevel(buffer, count)
                 onLevel(level)
                 val chunkMs = (count.toLong() * 1000L / (SAMPLE_RATE * 2L)).coerceAtLeast(1L)
-                val isSpeech = level >= 0.035f
+
+                // Learn the ambient floor only while the user is not speaking.
+                // This prevents quiet rooms from being treated as speech while
+                // still allowing low-volume speech to cross the adaptive gate.
+                if (!speechActive) {
+                    noiseFloor = (noiseFloor * 0.95f + level * 0.05f).coerceIn(0.002f, 0.08f)
+                }
+                val speechThreshold = maxOf(SPEECH_FLOOR, noiseFloor * SPEECH_MARGIN)
+                val isSpeech = level >= speechThreshold
 
                 if (!speechActive) {
                     // Keep the most recent audio so the first syllables survive endpointing.
@@ -130,7 +163,12 @@ class RealtimeVoiceEngine(
                     speechMs += chunkMs
                     if (isSpeech) silenceMs = 0 else silenceMs += chunkMs
                     val tooLong = System.currentTimeMillis() - turnStart >= MAX_TURN_MS
-                    if ((silenceMs >= END_SILENCE_MS && speechMs >= MIN_SPEECH_MS) || tooLong) {
+                    val endpointSilence = if (speechMs < SHORT_UTTERANCE_MS) {
+                        SHORT_END_SILENCE_MS
+                    } else {
+                        END_SILENCE_MS
+                    }
+                    if ((silenceMs >= endpointSilence && speechMs >= MIN_SPEECH_MS) || tooLong) {
                         if (speechMs >= MIN_SPEECH_MS) emitTurn(speech.toByteArray())
                         speech.clear()
                         speechActive = false
@@ -190,7 +228,10 @@ class RealtimeVoiceEngine(
         putShort(34, 16)
         putAscii(36, "data")
         putInt(40, dataLength)
-        java.io.RandomAccessFile(file, "rw").use { raf -> raf.seek(0); raf.write(header) }
+        java.io.RandomAccessFile(file, "rw").use { raf ->
+            raf.seek(0)
+            raf.write(header)
+        }
     }
 
     private fun rmsLevel(bytes: ByteArray, count: Int): Float {
