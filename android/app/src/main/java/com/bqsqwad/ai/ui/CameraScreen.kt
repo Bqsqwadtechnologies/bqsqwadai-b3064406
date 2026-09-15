@@ -46,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -345,6 +344,7 @@ fun CameraScreen(
                         )
 
                     controller.value = newController
+
                     newController.start()
                 }
             },
@@ -741,8 +741,7 @@ private fun CameraControlButton(
         shape = CircleShape,
         color =
             if (active) {
-                Color(0xFF287CF7)
-                    .copy(alpha = 0.82f)
+                Color(0xFF287CF7).copy(alpha = 0.82f)
             } else {
                 Color.Black.copy(alpha = 0.58f)
             },
