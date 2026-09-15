@@ -1,7 +1,6 @@
 package com.bqsqwad.ai.ui
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +40,7 @@ import com.bqsqwad.ai.PaymentPlan
 import com.bqsqwad.ai.PaymentPricing
 import com.bqsqwad.ai.PaymentRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +49,7 @@ fun BillingScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var pricing by remember { mutableStateOf<PaymentPricing?>(null) }
     var billingText by remember { mutableStateOf("Loading your billing status…") }
@@ -114,10 +116,7 @@ fun BillingScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = billingText,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text(billingText, style = MaterialTheme.typography.bodyMedium)
             }
 
             error?.let { message ->
@@ -163,15 +162,15 @@ fun BillingScreen(
                     onSubscribe = {
                         busyPlanId = plan.id
                         error = null
-                        kotlinx.coroutines.MainScope().launch {
+                        scope.launch {
                             try {
-                                val checkout = PaymentRepository.startCheckout(plan.id)
+                                val checkout = withContext(Dispatchers.IO) {
+                                    PaymentRepository.startCheckout(plan.id)
+                                }
                                 val uri = PaymentRepository.checkoutUri(checkout.authorizationUrl)
                                     ?: throw IllegalStateException("The billing service returned an invalid checkout URL.")
                                 context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, uri).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
+                                    Intent(Intent.ACTION_VIEW, uri)
                                 )
                             } catch (t: Throwable) {
                                 error = t.message ?: "Could not start checkout."
@@ -193,7 +192,7 @@ fun BillingScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "The checkout page shows every payment method currently enabled by the server/provider for your account and currency. The app does not hard-code or process payment credentials.",
+                            "The hosted checkout shows the payment methods currently enabled by the server/provider for your account and currency. The app does not hard-code or process payment credentials.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(10.dp))
@@ -245,15 +244,9 @@ private fun PlanCard(
             }
 
             Spacer(Modifier.height(10.dp))
-            plan.monthlyPriceUsd?.let {
-                Text("Monthly: $currency ${formatAmount(it)}")
-            }
-            plan.yearlyPriceUsd?.let {
-                Text("Yearly: $currency ${formatAmount(it)}")
-            }
-            plan.credits?.let {
-                Text("Credits: $it")
-            }
+            plan.monthlyPriceUsd?.let { Text("Monthly: $currency ${formatAmount(it)}") }
+            plan.yearlyPriceUsd?.let { Text("Yearly: $currency ${formatAmount(it)}") }
+            plan.credits?.let { Text("Credits: $it") }
 
             plan.features.take(5).forEach { feature ->
                 Spacer(Modifier.height(4.dp))
