@@ -40,14 +40,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.clip
+import androidx.compose.ui.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -109,6 +108,8 @@ fun CameraScreen(
             if (!granted) {
                 cameraError =
                     "Camera permission is required for AI Live Camera."
+            } else {
+                cameraError = null
             }
         }
 
@@ -122,6 +123,8 @@ fun CameraScreen(
                 voice = false
                 cameraError =
                     "Microphone permission is required for voice interaction."
+            } else {
+                cameraError = null
             }
         }
 
@@ -129,7 +132,6 @@ fun CameraScreen(
         rememberLauncherForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
-
             if (result.resultCode == Activity.RESULT_OK) {
                 val data = result.data
 
@@ -285,7 +287,6 @@ fun CameraScreen(
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
-
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
@@ -299,7 +300,6 @@ fun CameraScreen(
                 },
             factory = {
                 PreviewView(context).also { preview ->
-
                     preview.scaleType =
                         PreviewView.ScaleType.FILL_CENTER
 
@@ -320,10 +320,16 @@ fun CameraScreen(
                                     voice &&
                                     hasMicPermission
                                 ) {
-                                    VoiceService.speak(
-                                        context,
-                                        text
-                                    )
+                                    try {
+                                        VoiceService.speak(
+                                            context,
+                                            text
+                                        )
+                                    } catch (e: Exception) {
+                                        cameraError =
+                                            e.message
+                                                ?: "Unable to speak the camera response."
+                                    }
                                 }
                             },
 
@@ -339,7 +345,6 @@ fun CameraScreen(
                         )
 
                     controller.value = newController
-
                     newController.start()
                 }
             },
@@ -434,8 +439,11 @@ fun CameraScreen(
                         imageVector = Icons.Default.Search,
                         contentDescription = "AI Eyes",
                         tint =
-                            if (aiEyes) Color.White
-                            else Color.Gray
+                            if (aiEyes) {
+                                Color.White
+                            } else {
+                                Color.Gray
+                            }
                     )
                 }
             }
@@ -575,7 +583,6 @@ fun CameraScreen(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             CameraControlButton(
                 active = torch,
                 icon = {
@@ -653,7 +660,6 @@ fun CameraScreen(
                     )
                 },
                 onClick = {
-
                     if (!hasMicPermission) {
                         micPermissionLauncher.launch(
                             Manifest.permission.RECORD_AUDIO
@@ -664,9 +670,20 @@ fun CameraScreen(
                     voice = !voice
 
                     if (voice) {
-                        VoiceService.start(context)
+                        try {
+                            VoiceService.start(context)
+                            cameraError = null
+                        } catch (e: Exception) {
+                            voice = false
+                            cameraError =
+                                e.message
+                                    ?: "Unable to start voice interaction."
+                        }
                     } else {
-                        VoiceService.stop(context)
+                        try {
+                            VoiceService.stop(context)
+                        } catch (_: Exception) {
+                        }
                     }
                 }
             )
@@ -682,16 +699,26 @@ fun CameraScreen(
                 },
                 onClick = {
                     if (!screenVision) {
-                        val manager =
-                            context.getSystemService(
-                                Context.MEDIA_PROJECTION_SERVICE
-                            ) as MediaProjectionManager
+                        try {
+                            val manager =
+                                context.getSystemService(
+                                    Context.MEDIA_PROJECTION_SERVICE
+                                ) as MediaProjectionManager
 
-                        projectionLauncher.launch(
-                            manager.createScreenCaptureIntent()
-                        )
+                            projectionLauncher.launch(
+                                manager.createScreenCaptureIntent()
+                            )
+                        } catch (e: Exception) {
+                            cameraError =
+                                e.message
+                                    ?: "Unable to start screen vision."
+                        }
                     } else {
-                        ScreenCaptureService.stop(context)
+                        try {
+                            ScreenCaptureService.stop(context)
+                        } catch (_: Exception) {
+                        }
+
                         screenVision = false
                     }
                 }
