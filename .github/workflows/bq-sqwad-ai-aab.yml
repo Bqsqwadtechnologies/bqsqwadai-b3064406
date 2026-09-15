@@ -38,19 +38,16 @@ jobs:
           yes | sdkmanager --licenses >/dev/null
           SDK_EXIT=${PIPESTATUS[1]}
           set -o pipefail
-
           if [ "$SDK_EXIT" -ne 0 ]; then
             echo "Android SDK license acceptance failed."
             exit "$SDK_EXIT"
           fi
-
           echo "Android SDK licenses accepted."
 
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -e
-
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
@@ -60,40 +57,29 @@ jobs:
         shell: bash
         run: |
           set -e
-
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-
           sdkmanager --version
           adb version
-
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-
           test -d "$ANDROID_HOME/platforms/android-35"
           test -d "$BUILD_TOOLS"
           test -x "$BUILD_TOOLS/zipalign"
           test -x "$BUILD_TOOLS/apksigner"
-
-          echo "Android 35 platform is installed."
-          echo "Build Tools 35.0.0 are installed."
-          echo "zipalign is available."
-          echo "apksigner is available."
           echo "Android SDK verification completed successfully."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
 
       - name: Verify Android project
         working-directory: android
         run: |
-          test -f ./gradlew
           test -f ./app/google-services.json
+          test -f ./settings.gradle.kts || test -f ./settings.gradle
           echo "Android project found."
           echo "Firebase configuration found."
-
-      - name: Make Gradle executable
-        working-directory: android
-        run: chmod +x ./gradlew
 
       - name: Restore signing keystore
         env:
@@ -103,11 +89,7 @@ jobs:
             echo "ERROR: KEYSTORE_BASE64 secret is missing."
             exit 1
           fi
-
-          printf '%s' "$KEYSTORE_BASE64" \
-            | base64 --decode \
-            > "$RUNNER_TEMP/signing.keystore"
-
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.keystore"
           test -s "$RUNNER_TEMP/signing.keystore"
 
       - name: Verify signing key
@@ -119,21 +101,16 @@ jobs:
             echo "ERROR: Signing secrets are incomplete."
             exit 1
           fi
-
           keytool -list \
             -keystore "$RUNNER_TEMP/signing.keystore" \
             -alias "$KEY_ALIAS" \
-            -storepass:env STORE_PASSWORD \
-            >/dev/null
-
+            -storepass:env STORE_PASSWORD >/dev/null
           echo "Signing keystore verified."
 
       - name: Clean previous builds
         working-directory: android
-        run: ./gradlew clean
+        run: gradle clean --stacktrace
 
-      # Captures the FULL compiler output so every error is visible after one
-      # run, instead of stopping at the first failure.
       - name: Build release AAB
         id: build_aab
         continue-on-error: true
@@ -145,7 +122,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set +e
-          ./gradlew bundleRelease --stacktrace --continue \
+          gradle bundleRelease --stacktrace --continue \
             2>&1 | tee "$RUNNER_TEMP/build.log"
           STATUS=${PIPESTATUS[0]}
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
@@ -156,19 +133,13 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/build.log"
           test -f "$LOG" || exit 0
-
-          # Kotlin: "e: file:///path/File.kt:12:5 message"
-          # Java:   "/path/File.java:12: error: message"
           grep -E '^e: file://|: error: |^ERROR:|FAILURE: ' "$LOG" \
             | sed -E 's#^e: file://##' \
-            | sort -u \
-            > "$RUNNER_TEMP/errors.txt" || true
-
+            | sort -u > "$RUNNER_TEMP/errors.txt" || true
           if [ ! -s "$RUNNER_TEMP/errors.txt" ]; then
             echo "No compiler errors detected in the build log."
             exit 0
           fi
-
           {
             echo "## Android build errors"
             echo ""
@@ -184,7 +155,6 @@ jobs:
               echo "- ${LINE#"$FILE":}"
             done < "$RUNNER_TEMP/errors.txt"
           } >> "$GITHUB_STEP_SUMMARY"
-
           echo "----- grouped compiler errors -----"
           cat "$RUNNER_TEMP/errors.txt"
 
@@ -197,7 +167,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      # Warnings never fail the build; only a non-zero Gradle status does.
       - name: Fail on build errors
         if: steps.build_aab.outputs.status != '0'
         run: |
@@ -208,19 +177,12 @@ jobs:
       - name: Locate release AAB
         id: locate_aab
         run: |
-          AAB=$(find android/app/build/outputs/bundle/release \
-            -maxdepth 1 \
-            -type f \
-            -name '*.aab' \
-            | head -n 1)
-
+          AAB=$(find android/app/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' | head -n 1)
           if [ -z "$AAB" ]; then
             echo "ERROR: Release AAB was not found."
-            echo "Available bundle files:"
             find android -type f -name '*.aab' -print
             exit 1
           fi
-
           echo "AAB found: $AAB"
           echo "path=$AAB" >> "$GITHUB_OUTPUT"
 
@@ -231,7 +193,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           AAB="${{ steps.locate_aab.outputs.path }}"
-
           jarsigner \
             -keystore "$RUNNER_TEMP/signing.keystore" \
             -storepass "$STORE_PASSWORD" \
@@ -240,18 +201,13 @@ jobs:
             -digestalg SHA-256 \
             "$AAB" \
             "$KEY_ALIAS"
-
           jarsigner -verify -verbose "$AAB"
-
           echo "AAB signing verification passed."
 
       - name: Prepare release artifact
         run: |
           mkdir -p signed-output
-
-          cp "${{ steps.locate_aab.outputs.path }}" \
-            signed-output/bq-sqwad-ai-release.aab
-
+          cp "${{ steps.locate_aab.outputs.path }}" signed-output/bq-sqwad-ai-release.aab
           ls -lh signed-output/bq-sqwad-ai-release.aab
 
       - name: Upload signed AAB
