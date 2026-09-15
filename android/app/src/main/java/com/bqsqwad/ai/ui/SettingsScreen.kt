@@ -38,6 +38,7 @@ fun SettingsScreen(
     onSignedOut: () -> Unit,
     onOpenBilling: () -> Unit,
     onOpenAdmin: () -> Unit,
+    onOpenLegal: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<com.bqsqwad.ai.Account?>(null) }
@@ -89,7 +90,12 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = onOpenBilling, modifier = Modifier.fillMaxWidth()) {
-                    Text("Plans & billing")
+                    Text("Plans, credits & billing")
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(onClick = onOpenLegal, modifier = Modifier.fillMaxWidth()) {
+                    Text("Pricing, privacy & legal")
                 }
 
                 if (isConfiguredAdmin) {
