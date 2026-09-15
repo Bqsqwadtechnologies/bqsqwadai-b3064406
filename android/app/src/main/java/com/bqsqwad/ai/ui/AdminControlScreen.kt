@@ -1,5 +1,6 @@
 package com.bqsqwad.ai.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -87,82 +88,213 @@ fun AdminControlScreen(onBack: () -> Unit, businessRepository: BusinessRepositor
     }
 
     LaunchedEffect(Unit) { load() }
-    fun openAdmin() = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ADMIN_URL)))
+
+    fun openAdmin() {
+        try {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse(ADMIN_URL)
+                )
+            )
+        } catch (_: ActivityNotFoundException) {
+            message = "No browser is available to open the secure administrator console."
+        } catch (t: Throwable) {
+            message = t.message ?: "Unable to open the secure administrator console."
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Admin Control Center", fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back") } },
-                actions = { IconButton(onClick = ::load, enabled = !loading) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh") } }
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = ::load, enabled = !loading) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    }
+                }
             )
         }
     ) { padding ->
         if (loading && account == null) {
-            Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("Verifying administrator access…")
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(12.dp))
+                Text("Verifying administrator access…")
             }
             return@Scaffold
         }
+
         if (account?.isAdmin != true) {
-            Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Icon(Icons.Outlined.AdminPanelSettings, contentDescription = null)
-                Text("Administrator access required", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "Administrator access required",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
                 Text(message ?: "The server did not authorize this account for administration.")
             }
             return@Scaffold
         }
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Column(
+                        Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
                         Text("Administrator verified", fontWeight = FontWeight.Bold)
                         Text(account?.email.orEmpty(), style = MaterialTheme.typography.bodySmall)
-                        Text("This native dashboard reads live server-authoritative account and Business data. Sensitive configuration changes remain protected by server-side administrator authorization.")
-                        Button(onClick = ::openAdmin, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.OpenInBrowser, contentDescription = null); Text(" Advanced server controls") }
+                        Text(
+                            "This native dashboard reads live server-authoritative account and Business data. Sensitive configuration changes remain protected by server-side administrator authorization."
+                        )
+                        Button(
+                            onClick = ::openAdmin,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.OpenInBrowser, contentDescription = null)
+                            Spacer(Modifier.padding(horizontal = 2.dp))
+                            Text("Open secure server controls")
+                        }
+                        if (!message.isNullOrBlank()) {
+                            Text(
+                                message.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
             }
-            item { Text("Live system snapshot", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+
+            item {
+                Text(
+                    "Live system snapshot",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text("Account", fontWeight = FontWeight.Bold)
-                        Text("Plan: ${account?.plan ?: "free"}"); Text("Credits: ${account?.credits ?: 0}"); Text("Admin authorization: server verified")
+                        Text("Plan: ${account?.plan ?: "free"}")
+                        Text("Credits: ${account?.credits ?: 0}")
+                        Text("Admin authorization: server verified")
                     }
                 }
             }
+
             workspace?.let { current ->
                 item {
                     Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Text("Business", fontWeight = FontWeight.Bold)
-                            Text("Plan: ${current.planName ?: "No active Business plan"}"); Text("Currency: ${current.currency}")
-                            Text("Assistants: ${current.assistants.size}"); Text("Knowledge sources: ${current.knowledgeSources.size}")
-                            Text("Conversations: ${current.totalConversations}"); Text("Active customers/leads: ${current.activeCustomers}")
-                            Text("Bookings: ${current.bookings}"); Text("Messages this period: ${current.messagesThisPeriod}"); Text("Resolution rate: ${current.resolutionRate}%")
+                            Text("Plan: ${current.planName ?: "No active Business plan"}")
+                            Text("Currency: ${current.currency}")
+                            Text("Assistants: ${current.assistants.size}")
+                            Text("Knowledge sources: ${current.knowledgeSources.size}")
+                            Text("Conversations: ${current.totalConversations}")
+                            Text("Active customers/leads: ${current.activeCustomers}")
+                            Text("Bookings: ${current.bookings}")
+                            Text("Messages this period: ${current.messagesThisPeriod}")
+                            Text("Resolution rate: ${current.resolutionRate}%")
                         }
                     }
                 }
-                item { Text("Business capabilities currently visible to the live backend", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                item {
+                    Text(
+                        "Business capabilities currently visible to the live backend",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(18.dp)) {
-                            if (current.features.isEmpty()) Text("No Business capabilities are currently enabled for the account.")
-                            else current.features.forEach { feature -> Text("• $feature", modifier = Modifier.padding(vertical = 3.dp)) }
+                            if (current.features.isEmpty()) {
+                                Text("No Business capabilities are currently enabled for the account.")
+                            } else {
+                                current.features.forEach { feature ->
+                                    Text("• $feature", modifier = Modifier.padding(vertical = 3.dp))
+                                }
+                            }
                         }
                     }
                 }
             }
-            item { Text("Control areas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+
+            item {
+                Text(
+                    "Control areas",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             items(CONTROL_AREAS) { section ->
                 Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(section, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); OutlinedButton(onClick = ::openAdmin) { Text("Manage") }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            section,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(onClick = ::openAdmin) {
+                            Text("Manage")
+                        }
                     }
                 }
             }
-            item { Text("Native pricing, billing, privacy and legal information is available in Settings. The native client never becomes the authority for pricing, credits, entitlements, secrets or subscription activation.", style = MaterialTheme.typography.bodySmall) }
+
+            item {
+                Text(
+                    "Native pricing, billing, privacy and legal information is available in Settings. The native client never becomes the authority for pricing, credits, entitlements, secrets or subscription activation.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
 }
