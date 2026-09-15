@@ -50,11 +50,6 @@ import com.bqsqwad.ai.business.BusinessConversation
 import com.bqsqwad.ai.business.BusinessUiState
 import com.bqsqwad.ai.business.BusinessViewModel
 
-/**
- * AI Business — every control on this screen calls the same BQ Sqwad
- * Business backend the website uses. Nothing here is simulated: when a
- * channel is not wired on the server it is shown as unavailable.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BusinessScreen(
@@ -63,12 +58,14 @@ fun BusinessScreen(
 ) {
     val state by model.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { model.load() }
+    var telegramDialog by remember { mutableStateOf(false) }
+    var knowledgeDialog by remember { mutableStateOf(false) }
+    var assistantDialog by remember { mutableStateOf(false) }
+    var testDialog by remember { mutableStateOf(false) }
 
-    var telegramSheet by remember { mutableStateOf(false) }
-    var knowledgeSheet by remember { mutableStateOf(false) }
-    var assistantSheet by remember { mutableStateOf(false) }
-    var testSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        model.load()
+    }
 
     Scaffold(
         topBar = {
@@ -79,11 +76,11 @@ fun BusinessScreen(
                             text = "AI Business",
                             fontWeight = FontWeight.SemiBold
                         )
+
                         Text(
                             text = "Train once. Respond everywhere.",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
@@ -96,7 +93,10 @@ fun BusinessScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { model.refresh() }) {
+                    IconButton(
+                        onClick = { model.refresh() },
+                        enabled = state.busyAction == null
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = "Refresh"
@@ -116,282 +116,104 @@ fun BusinessScreen(
             ) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-
-            state.error?.let { message ->
-                item {
-                    BusinessNotice(
-                        title = "Something went wrong",
-                        body = message,
-                        actionLabel = "Try again",
-                        onAction = { model.refresh() }
-                    )
+        } else {
+            BusinessContent(
+                padding = padding,
+                state = state,
+                model = model,
+                onTelegram = {
+                    telegramDialog = true
+                },
+                onKnowledge = {
+                    knowledgeDialog = true
+                },
+                onAssistant = {
+                    assistantDialog = true
+                },
+                onTest = {
+                    testDialog = true
                 }
-            }
-
-            state.actionMessage?.let { message ->
-                item {
-                    BusinessNotice(
-                        title = "Done",
-                        body = message,
-                        actionLabel = "Dismiss",
-                        onAction = { model.clearMessage() }
-                    )
-                }
-            }
-
-            item { BusinessPlanCard(state) }
-
-            item { BusinessAutomationCard(state, model) }
-
-            item {
-                BusinessSection(
-                    title = "Assistants",
-                    subtitle = if (state.assistants.isEmpty()) {
-                        "Create your business assistant to begin."
-                    } else {
-                        "Trained assistants answering your customers."
-                    }
-                ) {
-                    state.assistants.forEach { assistant ->
-                        BusinessRow(
-                            title = assistant.name,
-                            body = if (assistant.enabled) {
-                                "Active · ${assistant.messagesUsed} messages used"
-                            } else {
-                                "Paused"
-                            }
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { assistantSheet = true }
-                        ) { Text("New assistant") }
-
-                        OutlinedButton(
-                            enabled = state.primaryAssistant != null,
-                            onClick = { testSheet = true }
-                        ) { Text("Test reply") }
-                    }
-                }
-            }
-
-            item {
-                BusinessSection(
-                    title = "Channels",
-                    subtitle = "Connect the places your customers message you."
-                ) {}
-            }
-
-            items(BusinessChannelType.entries.toList()) { type ->
-                val connection = state.channels
-                    .firstOrNull { it.type == type }
-
-                BusinessChannelCard(
-                    type = type,
-                    connection = connection,
-                    busy = state.busyAction == "connect" ||
-                        state.busyAction == "disconnect",
-                    onConnect = {
-                        if (type == BusinessChannelType.TELEGRAM) {
-                            telegramSheet = true
-                        }
-                    },
-                    onDisconnect = { channelId ->
-                        model.disconnectChannel(channelId)
-                    }
-                )
-            }
-
-            item {
-                BusinessSection(
-                    title = "Knowledge Vault",
-                    subtitle = "Only approved information is used in replies."
-                ) {
-                    if (state.knowledgeSources.isEmpty()) {
-                        Text(
-                            text = "No business knowledge added yet.",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant
-                        )
-                    }
-
-                    state.knowledgeSources.forEach { source ->
-                        BusinessRow(
-                            title = source.title,
-                            body = "${source.type} · ${source.chars} characters",
-                            actionLabel = "Remove",
-                            onAction = {
-                                model.removeKnowledge(source.id)
-                            }
-                        )
-                    }
-
-                    Button(onClick = { knowledgeSheet = true }) {
-                        Text("Add knowledge")
-                    }
-                }
-            }
-
-            item {
-                BusinessSection(
-                    title = "Customer inbox",
-                    subtitle = "${state.conversations.size} conversations"
-                ) {
-                    if (state.conversations.isEmpty()) {
-                        Text(
-                            text = "No customer conversations yet.",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            items(state.conversations) { conversation ->
-                BusinessConversationCard(
-                    conversation = conversation,
-                    onOpen = { model.openConversation(conversation.id) },
-                    onResolve = {
-                        model.setConversationResolved(
-                            conversation.id,
-                            !conversation.resolved
-                        )
-                    }
-                )
-            }
-
-            item {
-                BusinessSection(
-                    title = "Customers & leads",
-                    subtitle = "${state.customers.size} captured records"
-                ) {
-                    if (state.customers.isEmpty()) {
-                        Text(
-                            text = "No leads captured yet.",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant
-                        )
-                    }
-
-                    state.customers.forEach { customer ->
-                        BusinessRow(
-                            title = customer.name ?: "Customer",
-                            body = listOfNotNull(
-                                customer.email,
-                                customer.phone,
-                                customer.note
-                            ).joinToString(" · ")
-                                .ifBlank { "No contact details" }
-                        )
-                    }
-                }
-            }
-
-            item {
-                BusinessSection(
-                    title = "Intelligence",
-                    subtitle = "Live figures from your workspace."
-                ) {
-                    val workspace = state.workspace
-
-                    BusinessRow(
-                        title = "Conversations",
-                        body = "${workspace?.totalConversations ?: 0} total"
-                    )
-                    BusinessRow(
-                        title = "Resolution rate",
-                        body = "${workspace?.resolutionRate ?: 0}%"
-                    )
-                    BusinessRow(
-                        title = "Messages this period",
-                        body = "${workspace?.messagesThisPeriod ?: 0}"
-                    )
-                    BusinessRow(
-                        title = "Bookings",
-                        body = "${workspace?.bookings ?: 0}"
-                    )
-                }
-            }
+            )
         }
     }
 
-    if (telegramSheet) {
+    if (telegramDialog) {
         BusinessInputDialog(
             title = "Connect Telegram",
-            body = "Paste the bot token from BotFather. It is stored " +
-                "securely on the BQ Sqwad server, never on this phone.",
+            body = "Paste your Telegram bot token. The token is sent to " +
+                "the BQ Sqwad server for validation and secure storage.",
             label = "Bot token",
             confirmLabel = "Connect",
-            onDismiss = { telegramSheet = false },
+            onDismiss = {
+                telegramDialog = false
+            },
             onConfirm = { token ->
-                telegramSheet = false
+                telegramDialog = false
                 model.connectTelegram(token)
             }
         )
     }
 
-    if (assistantSheet) {
+    if (assistantDialog) {
         BusinessInputDialog(
-            title = "New assistant",
-            body = "Give your assistant a name. You can refine its " +
-                "greeting and knowledge afterwards.",
+            title = "Create assistant",
+            body = "Give your business assistant a name.",
             label = "Assistant name",
             confirmLabel = "Create",
-            onDismiss = { assistantSheet = false },
+            onDismiss = {
+                assistantDialog = false
+            },
             onConfirm = { name ->
-                assistantSheet = false
+                assistantDialog = false
+
                 model.createAssistant(
-                    name,
-                    "Hello! How can I help you today?",
-                    "Helpful, accurate and professional."
+                    name = name,
+                    greeting = "Hello! How can I help you today?",
+                    persona = "Helpful, accurate and professional."
                 )
             }
         )
     }
 
-    if (knowledgeSheet) {
+    if (knowledgeDialog) {
         BusinessInputDialog(
             title = "Add business knowledge",
-            body = "Paste the text your assistant should rely on.",
+            body = "Add approved information your assistant can use when " +
+                "answering customers.",
             label = "Knowledge text",
             confirmLabel = "Save",
-            onDismiss = { knowledgeSheet = false },
+            onDismiss = {
+                knowledgeDialog = false
+            },
             onConfirm = { content ->
-                knowledgeSheet = false
+                knowledgeDialog = false
+
+                val title = content
+                    .trim()
+                    .take(60)
+                    .ifBlank { "Business knowledge" }
+
                 model.addKnowledge(
-                    content.take(60).ifBlank { "Business note" },
-                    "text",
-                    content
+                    title = title,
+                    type = "text",
+                    content = content
                 )
             }
         )
     }
 
-    if (testSheet) {
+    if (testDialog) {
         BusinessInputDialog(
-            title = "Test your assistant",
-            body = "Send a sample customer question.",
-            label = "Message",
+            title = "Test assistant",
+            body = "Send a sample customer question to your active " +
+                "business assistant.",
+            label = "Customer message",
             confirmLabel = "Send",
-            onDismiss = { testSheet = false },
+            onDismiss = {
+                testDialog = false
+            },
             onConfirm = { message ->
-                testSheet = false
+                testDialog = false
                 model.testAssistant(message)
             }
         )
@@ -399,24 +221,304 @@ fun BusinessScreen(
 
     state.testReply?.let { reply ->
         AlertDialog(
-            onDismissRequest = { model.clearTestReply() },
-            title = { Text("Assistant reply") },
-            text = { Text(reply) },
+            onDismissRequest = {
+                model.clearTestReply()
+            },
+            title = {
+                Text("Assistant reply")
+            },
+            text = {
+                Text(reply)
+            },
             confirmButton = {
-                TextButton(onClick = { model.clearTestReply() }) {
+                TextButton(
+                    onClick = {
+                        model.clearTestReply()
+                    }
+                ) {
                     Text("Close")
                 }
             }
         )
     }
 
-    state.openConversationId?.let {
-        BusinessConversationDialog(state, model)
+    if (state.openConversationId != null) {
+        BusinessConversationDialog(
+            state = state,
+            model = model
+        )
     }
 }
 
 @Composable
-private fun BusinessPlanCard(state: BusinessUiState) {
+private fun BusinessContent(
+    padding: PaddingValues,
+    state: BusinessUiState,
+    model: BusinessViewModel,
+    onTelegram: () -> Unit,
+    onKnowledge: () -> Unit,
+    onAssistant: () -> Unit,
+    onTest: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        state.error?.let { message ->
+            item {
+                BusinessNotice(
+                    title = "Something went wrong",
+                    body = message,
+                    actionLabel = "Try again",
+                    onAction = {
+                        model.clearError()
+                        model.refresh()
+                    }
+                )
+            }
+        }
+
+        state.actionMessage?.let { message ->
+            item {
+                BusinessNotice(
+                    title = "Done",
+                    body = message,
+                    actionLabel = "Dismiss",
+                    onAction = {
+                        model.clearMessage()
+                    }
+                )
+            }
+        }
+
+        item {
+            BusinessPlanCard(state)
+        }
+
+        item {
+            BusinessAutomationCard(
+                state = state,
+                model = model
+            )
+        }
+
+        item {
+            BusinessSection(
+                title = "Assistants",
+                subtitle = if (state.assistants.isEmpty()) {
+                    "Create your business assistant to begin."
+                } else {
+                    "Your trained business assistants."
+                }
+            ) {
+                if (state.assistants.isEmpty()) {
+                    Text(
+                        text = "No assistant created yet.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                state.assistants.forEach { assistant ->
+                    BusinessRow(
+                        title = assistant.name,
+                        body = if (assistant.enabled) {
+                            "Active · ${assistant.messagesUsed} messages used"
+                        } else {
+                            "Paused"
+                        }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        enabled = state.busyAction == null,
+                        onClick = onAssistant
+                    ) {
+                        Text("New assistant")
+                    }
+
+                    OutlinedButton(
+                        enabled = state.primaryAssistant != null &&
+                            state.busyAction == null,
+                        onClick = onTest
+                    ) {
+                        Text("Test reply")
+                    }
+                }
+            }
+        }
+
+        item {
+            BusinessSection(
+                title = "Channels",
+                subtitle = "Connect the places where customers contact you."
+            ) {}
+        }
+
+        items(
+            items = BusinessChannelType.entries.toList(),
+            key = { it.name }
+        ) { type ->
+
+            val connection = state.channels.firstOrNull {
+                it.type == type
+            }
+
+            BusinessChannelCard(
+                type = type,
+                connection = connection,
+                busy = state.busyAction == "connect" ||
+                    state.busyAction == "disconnect",
+                onConnect = {
+                    if (type == BusinessChannelType.TELEGRAM) {
+                        onTelegram()
+                    }
+                },
+                onDisconnect = { channelId ->
+                    model.disconnectChannel(channelId)
+                }
+            )
+        }
+
+        item {
+            BusinessSection(
+                title = "Knowledge Vault",
+                subtitle = "Approved business information used by your assistant."
+            ) {
+                if (state.knowledgeSources.isEmpty()) {
+                    Text(
+                        text = "No business knowledge added yet.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                state.knowledgeSources.forEach { source ->
+                    BusinessRow(
+                        title = source.title,
+                        body = "${source.type} · ${source.chars} characters",
+                        actionLabel = "Remove",
+                        onAction = {
+                            model.removeKnowledge(source.id)
+                        }
+                    )
+                }
+
+                Button(
+                    enabled = state.busyAction == null,
+                    onClick = onKnowledge
+                ) {
+                    Text("Add knowledge")
+                }
+            }
+        }
+
+        item {
+            BusinessSection(
+                title = "Customer inbox",
+                subtitle = "${state.conversations.size} conversations"
+            ) {
+                if (state.conversations.isEmpty()) {
+                    Text(
+                        text = "No customer conversations yet.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        items(
+            items = state.conversations,
+            key = { it.id }
+        ) { conversation ->
+
+            BusinessConversationCard(
+                conversation = conversation,
+                enabled = state.busyAction == null,
+                onOpen = {
+                    model.openConversation(conversation.id)
+                },
+                onResolve = {
+                    model.setConversationResolved(
+                        conversation.id,
+                        !conversation.resolved
+                    )
+                }
+            )
+        }
+
+        item {
+            BusinessSection(
+                title = "Customers & leads",
+                subtitle = "${state.customers.size} captured records"
+            ) {
+                if (state.customers.isEmpty()) {
+                    Text(
+                        text = "No leads captured yet.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                state.customers.forEach { customer ->
+                    BusinessRow(
+                        title = customer.name ?: "Customer",
+                        body = listOfNotNull(
+                            customer.email,
+                            customer.phone,
+                            customer.note
+                        )
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                            .ifBlank { "No contact details" }
+                    )
+                }
+            }
+        }
+
+        item {
+            BusinessSection(
+                title = "Intelligence",
+                subtitle = "Live figures from your Business workspace."
+            ) {
+                val workspace = state.workspace
+
+                BusinessRow(
+                    title = "Conversations",
+                    body = "${workspace?.totalConversations ?: 0} total"
+                )
+
+                BusinessRow(
+                    title = "Resolution rate",
+                    body = "${workspace?.resolutionRate ?: 0}%"
+                )
+
+                BusinessRow(
+                    title = "Messages this period",
+                    body = "${workspace?.messagesThisPeriod ?: 0}"
+                )
+
+                BusinessRow(
+                    title = "Bookings",
+                    body = "${workspace?.bookings ?: 0}"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BusinessPlanCard(
+    state: BusinessUiState
+) {
     val workspace = state.workspace
 
     Card(
@@ -426,7 +528,9 @@ private fun BusinessPlanCard(state: BusinessUiState) {
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
@@ -437,10 +541,14 @@ private fun BusinessPlanCard(state: BusinessUiState) {
 
             Text(
                 text = when {
-                    workspace == null -> "Business workspace unavailable."
+                    workspace == null ->
+                        "Business workspace unavailable."
+
                     workspace.planActive ->
                         "${workspace.planName ?: "Business"} plan active"
-                    else -> "No active Business plan"
+
+                    else ->
+                        "No active Business plan"
                 },
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -448,8 +556,7 @@ private fun BusinessPlanCard(state: BusinessUiState) {
 
             workspace?.planPrice?.let { price ->
                 Text(
-                    text = "${workspace.currency} " +
-                        "${price.toLong()} per month",
+                    text = "${workspace.currency} $price per month",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -458,7 +565,7 @@ private fun BusinessPlanCard(state: BusinessUiState) {
             if (workspace != null && !workspace.planActive) {
                 Text(
                     text = "Subscribe on bqsqwadai.com to unlock " +
-                        "automatic customer replies.",
+                        "Business features.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -472,23 +579,28 @@ private fun BusinessAutomationCard(
     state: BusinessUiState,
     model: BusinessViewModel
 ) {
-    Card(shape = RoundedCornerShape(18.dp)) {
+    Card(
+        shape = RoundedCornerShape(18.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
                 Text(
                     text = "Automatic AI replies",
                     fontWeight = FontWeight.Medium
                 )
+
                 Text(
                     text = if (state.automationEnabled) {
                         "Your assistant answers customers automatically."
                     } else {
-                        "Replies are paused. Your team answers manually."
+                        "Automatic replies are paused."
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -498,8 +610,10 @@ private fun BusinessAutomationCard(
             Switch(
                 checked = state.automationEnabled,
                 enabled = state.primaryAssistant != null &&
-                    state.busyAction != "automation",
-                onCheckedChange = { model.setAutomationEnabled(it) }
+                    state.busyAction == null,
+                onCheckedChange = {
+                    model.setAutomationEnabled(it)
+                }
             )
         }
     }
@@ -513,33 +627,44 @@ private fun BusinessChannelCard(
     onConnect: () -> Unit,
     onDisconnect: (String) -> Unit
 ) {
-    val selfServe = type == BusinessChannelType.TELEGRAM
+    val selfServe =
+        type == BusinessChannelType.TELEGRAM
 
-    Card(shape = RoundedCornerShape(16.dp)) {
+    Card(
+        shape = RoundedCornerShape(16.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
                 Text(
                     text = type.displayName,
                     fontWeight = FontWeight.Medium
                 )
+
                 Text(
                     text = when {
                         connection?.status ==
                             BusinessConnectionStatus.CONNECTED ->
                             "Connected"
+
                         connection?.status ==
                             BusinessConnectionStatus.CONNECTING ->
                             "Finishing setup"
+
                         connection?.status ==
                             BusinessConnectionStatus.ERROR ->
                             connection.errorMessage
                                 ?: "Connection error"
-                        selfServe -> "Not connected"
+
+                        selfServe ->
+                            "Not connected"
+
                         else ->
                             "Set this channel up on bqsqwadai.com"
                     },
@@ -551,13 +676,19 @@ private fun BusinessChannelCard(
             if (connection != null) {
                 OutlinedButton(
                     enabled = !busy,
-                    onClick = { onDisconnect(connection.id) }
-                ) { Text("Disconnect") }
+                    onClick = {
+                        onDisconnect(connection.id)
+                    }
+                ) {
+                    Text("Disconnect")
+                }
             } else if (selfServe) {
                 Button(
                     enabled = !busy,
                     onClick = onConnect
-                ) { Text("Connect") }
+                ) {
+                    Text("Connect")
+                }
             }
         }
     }
@@ -566,10 +697,13 @@ private fun BusinessChannelCard(
 @Composable
 private fun BusinessConversationCard(
     conversation: BusinessConversation,
+    enabled: Boolean,
     onOpen: () -> Unit,
     onResolve: () -> Unit
 ) {
-    Card(shape = RoundedCornerShape(16.dp)) {
+    Card(
+        shape = RoundedCornerShape(16.dp)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -580,17 +714,25 @@ private fun BusinessConversationCard(
                 text = conversation.customerName ?: "Customer",
                 fontWeight = FontWeight.Medium
             )
+
             Text(
-                text = conversation.preview
-                    .ifBlank { "No messages yet." },
+                text = conversation.preview.ifBlank {
+                    "No messages yet."
+                },
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
             Text(
-                text = (conversation.channel?.displayName
-                    ?: conversation.channelId) +
-                    " · ${conversation.messageCount} messages" +
-                    if (conversation.resolved) " · resolved" else "",
+                text =
+                    (conversation.channel?.displayName
+                        ?: conversation.channelId) +
+                        " · ${conversation.messageCount} messages" +
+                        if (conversation.resolved) {
+                            " · resolved"
+                        } else {
+                            ""
+                        },
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -598,8 +740,17 @@ private fun BusinessConversationCard(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = onOpen) { Text("Open") }
-                OutlinedButton(onClick = onResolve) {
+                Button(
+                    enabled = enabled,
+                    onClick = onOpen
+                ) {
+                    Text("Open")
+                }
+
+                OutlinedButton(
+                    enabled = enabled,
+                    onClick = onResolve
+                ) {
                     Text(
                         if (conversation.resolved) {
                             "Reopen"
@@ -618,46 +769,93 @@ private fun BusinessConversationDialog(
     state: BusinessUiState,
     model: BusinessViewModel
 ) {
-    var reply by remember { mutableStateOf("") }
+    var reply by remember(
+        state.openConversationId
+    ) {
+        mutableStateOf("")
+    }
 
     AlertDialog(
-        onDismissRequest = { model.closeConversation() },
-        title = { Text("Conversation") },
+        onDismissRequest = {
+            if (state.busyAction != "reply" &&
+                state.busyAction != "inbox"
+            ) {
+                model.closeConversation()
+            }
+        },
+        title = {
+            Text("Customer conversation")
+        },
         text = {
             Column(
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (state.busyAction == "inbox") {
                     CircularProgressIndicator()
                 }
 
-                state.openMessages.takeLast(12).forEach { message ->
+                if (state.openMessages.isEmpty()) {
                     Text(
-                        text = "${message.role}: ${message.text}",
-                        fontSize = 13.sp
+                        text = "No messages found.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                } else {
+                    state.openMessages
+                        .takeLast(12)
+                        .forEach { message ->
+                            Text(
+                                text = "${message.role}: ${message.text}",
+                                fontSize = 13.sp
+                            )
+                        }
                 }
 
                 OutlinedTextField(
                     value = reply,
-                    onValueChange = { reply = it },
-                    label = { Text("Reply as a human") },
-                    modifier = Modifier.fillMaxWidth()
+                    onValueChange = {
+                        reply = it
+                    },
+                    label = {
+                        Text("Reply as a human")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = state.busyAction != "reply"
                 )
             }
         },
         confirmButton = {
             TextButton(
                 enabled = reply.isNotBlank() &&
-                    state.busyAction != "reply",
+                    state.busyAction != "reply" &&
+                    state.openConversationId != null,
                 onClick = {
-                    model.replyToConversation(reply)
-                    reply = ""
+                    val message = reply.trim()
+
+                    if (message.isNotEmpty()) {
+                        model.replyToConversation(message)
+                        reply = ""
+                    }
                 }
-            ) { Text("Send") }
+            ) {
+                Text(
+                    if (state.busyAction == "reply") {
+                        "Sending..."
+                    } else {
+                        "Send"
+                    }
+                )
+            }
         },
         dismissButton = {
-            TextButton(onClick = { model.closeConversation() }) {
+            TextButton(
+                enabled = state.busyAction != "reply" &&
+                    state.busyAction != "inbox",
+                onClick = {
+                    model.closeConversation()
+                }
+            ) {
                 Text("Close")
             }
         }
@@ -673,33 +871,53 @@ private fun BusinessInputDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var value by remember { mutableStateOf("") }
+    var value by remember {
+        mutableStateOf("")
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = {
+            Text(title)
+        },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(text = body, fontSize = 13.sp)
+                Text(
+                    text = body,
+                    fontSize = 13.sp
+                )
 
                 OutlinedTextField(
                     value = value,
-                    onValueChange = { value = it },
-                    label = { Text(label) },
-                    modifier = Modifier.fillMaxWidth()
+                    onValueChange = {
+                        value = it
+                    },
+                    label = {
+                        Text(label)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = false
                 )
             }
         },
         confirmButton = {
             TextButton(
-                enabled = value.isNotBlank(),
-                onClick = { onConfirm(value.trim()) }
-            ) { Text(confirmLabel) }
+                enabled = value.trim().isNotEmpty(),
+                onClick = {
+                    onConfirm(value.trim())
+                }
+            ) {
+                Text(confirmLabel)
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(
+                onClick = onDismiss
+            ) {
+                Text("Cancel")
+            }
         }
     )
 }
@@ -710,19 +928,26 @@ private fun BusinessSection(
     subtitle: String,
     content: @Composable () -> Unit
 ) {
-    Card(shape = RoundedCornerShape(18.dp)) {
+    Card(
+        shape = RoundedCornerShape(18.dp)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(text = title, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = title,
+                fontWeight = FontWeight.SemiBold
+            )
+
             Text(
                 text = subtitle,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
             content()
         }
     }
@@ -739,8 +964,14 @@ private fun BusinessRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontSize = 14.sp)
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = title,
+                fontSize = 14.sp
+            )
+
             Text(
                 text = body,
                 fontSize = 12.sp,
@@ -749,7 +980,11 @@ private fun BusinessRow(
         }
 
         if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction) { Text(actionLabel) }
+            TextButton(
+                onClick = onAction
+            ) {
+                Text(actionLabel)
+            }
         }
     }
 }
@@ -773,13 +1008,22 @@ private fun BusinessNotice(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(text = title, fontWeight = FontWeight.Medium)
+            Text(
+                text = title,
+                fontWeight = FontWeight.Medium
+            )
+
             Text(
                 text = body,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            TextButton(onClick = onAction) { Text(actionLabel) }
+
+            TextButton(
+                onClick = onAction
+            ) {
+                Text(actionLabel)
+            }
         }
     }
 }
