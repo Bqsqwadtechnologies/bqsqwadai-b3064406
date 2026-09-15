@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,132 +37,59 @@ fun HomeScreen(
     onOpenVoice: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCharacters: () -> Unit,
     onSelectFeature: (AiFeature) -> Unit
 ) {
-    var showFeatures by remember {
-        mutableStateOf(false)
-    }
+    var showFeatures by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp)
+        modifier = Modifier.fillMaxSize().padding(20.dp)
     ) {
-        Spacer(
-            modifier = Modifier.height(28.dp)
-        )
+        Spacer(modifier = Modifier.height(28.dp))
 
-        Text(
-            text = "BQ Sqwad AI",
-            style = MaterialTheme.typography.headlineLarge
-        )
+        Text(text = "BQ Sqwad AI", style = MaterialTheme.typography.headlineLarge)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(text = "The AI That Grows With You", style = MaterialTheme.typography.bodyLarge)
 
-        Spacer(
-            modifier = Modifier.height(6.dp)
-        )
+        Spacer(modifier = Modifier.height(30.dp))
 
-        Text(
-            text = "The AI That Grows With You",
-            style = MaterialTheme.typography.bodyLarge
-        )
-
-        Spacer(
-            modifier = Modifier.height(30.dp)
-        )
-
-        Button(
-            onClick = onOpenChat,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Button(onClick = onOpenChat, modifier = Modifier.fillMaxWidth()) {
             Text("Start Chat")
         }
 
-        Spacer(
-            modifier = Modifier.height(12.dp)
-        )
+        Spacer(modifier = Modifier.height(12.dp))
 
-        OutlinedButton(
-            onClick = {
-                showFeatures = true
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        OutlinedButton(onClick = { showFeatures = true }, modifier = Modifier.fillMaxWidth()) {
             Text("✦ Explore AI Features")
         }
 
-        Spacer(
-            modifier = Modifier.height(22.dp)
-        )
+        Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HomeAction(
-                modifier = Modifier.weight(1f),
-                icon = {
-                    Icon(
-                        Icons.Default.History,
-                        contentDescription = null
-                    )
-                },
-                text = "History",
-                onClick = onOpenHistory
-            )
-
-            HomeAction(
-                modifier = Modifier.weight(1f),
-                icon = {
-                    Icon(
-                        Icons.Default.Mic,
-                        contentDescription = null
-                    )
-                },
-                text = "Voice",
-                onClick = onOpenVoice
-            )
+        OutlinedButton(onClick = onOpenCharacters, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Star, contentDescription = null)
+            Spacer(modifier = Modifier.size(6.dp))
+            Text("Landly City Characters")
         }
 
-        Spacer(
-            modifier = Modifier.height(10.dp)
-        )
+        Spacer(modifier = Modifier.height(22.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HomeAction(
-                modifier = Modifier.weight(1f),
-                icon = {
-                    Icon(
-                        Icons.Default.CameraAlt,
-                        contentDescription = null
-                    )
-                },
-                text = "Camera",
-                onClick = onOpenCamera
-            )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HomeAction(Modifier.weight(1f), { Icon(Icons.Default.History, null) }, "History", onOpenHistory)
+            HomeAction(Modifier.weight(1f), { Icon(Icons.Default.Mic, null) }, "Voice", onOpenVoice)
+        }
 
-            HomeAction(
-                modifier = Modifier.weight(1f),
-                icon = {
-                    Icon(
-                        Icons.Default.Settings,
-                        contentDescription = null
-                    )
-                },
-                text = "Settings",
-                onClick = onOpenSettings
-            )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HomeAction(Modifier.weight(1f), { Icon(Icons.Default.CameraAlt, null) }, "Camera", onOpenCamera)
+            HomeAction(Modifier.weight(1f), { Icon(Icons.Default.Settings, null) }, "Settings", onOpenSettings)
         }
     }
 
     if (showFeatures) {
         FeatureHubSheet(
             activeMode = AiMode.GENERAL,
-            onDismiss = {
-                showFeatures = false
-            },
+            onDismiss = { showFeatures = false },
             onSelectFeature = { feature ->
                 showFeatures = false
                 onSelectFeature(feature)
@@ -177,16 +105,9 @@ private fun HomeAction(
     text: String,
     onClick: () -> Unit
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier
-    ) {
+    OutlinedButton(onClick = onClick, modifier = modifier) {
         icon()
-
-        Spacer(
-            modifier = Modifier.size(4.dp)
-        )
-
+        Spacer(modifier = Modifier.size(4.dp))
         Text(text)
     }
 }
