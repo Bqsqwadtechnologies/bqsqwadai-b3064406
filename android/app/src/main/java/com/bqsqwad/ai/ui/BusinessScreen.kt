@@ -708,7 +708,7 @@ private fun BusinessInputDialog(
 private fun BusinessSection(
     title: String,
     subtitle: String,
-    content: @Composable ColumnContent
+    content: @Composable () -> Unit
 ) {
     Card(shape = RoundedCornerShape(18.dp)) {
         Column(
@@ -727,8 +727,6 @@ private fun BusinessSection(
         }
     }
 }
-
-private typealias ColumnContent = () -> Unit
 
 @Composable
 private fun BusinessRow(

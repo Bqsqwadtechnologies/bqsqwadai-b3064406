@@ -293,35 +293,8 @@ private fun BqSqwadApp() {
             composable(Routes.BUSINESS) {
 
                 BusinessScreen(
-
                     onBack = {
                         navController.popBackStack()
-                    },
-
-                    onConnectChannel = {
-                        // Business channel connection
-                        // will use the authenticated
-                        // native backend.
-                    },
-
-                    onOpenKnowledge = {
-                        // Business Knowledge Vault
-                    },
-
-                    onOpenInbox = {
-                        // Business Unified Inbox
-                    },
-
-                    onOpenCustomers = {
-                        // Business customers / leads
-                    },
-
-                    onOpenAnalytics = {
-                        // Business analytics
-                    },
-
-                    onOpenSettings = {
-                        // Business settings
                     }
                 )
             }
