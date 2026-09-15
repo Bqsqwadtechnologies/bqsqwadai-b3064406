@@ -40,14 +40,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -55,9 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.bqsqwad.ai.LiveCameraContext
 import com.bqsqwad.ai.LiveCameraController
 import com.bqsqwad.ai.LiveCameraService
-import com.bqsqwad.ai.LiveCameraContext
 import com.bqsqwad.ai.ScreenCaptureService
 import com.bqsqwad.ai.voice.VoiceService
 
@@ -86,42 +85,17 @@ fun CameraScreen(
         )
     }
 
-    var aiEyes by remember {
-        mutableStateOf(true)
-    }
+    var aiEyes by remember { mutableStateOf(true) }
+    var torch by remember { mutableStateOf(false) }
+    var voice by remember { mutableStateOf(false) }
+    var screenVision by remember { mutableStateOf(false) }
 
-    var torch by remember {
-        mutableStateOf(false)
-    }
+    var cameraReady by remember { mutableStateOf(false) }
+    var analyzing by remember { mutableStateOf(false) }
+    var observation by remember { mutableStateOf<String?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
 
-    var voice by remember {
-        mutableStateOf(false)
-    }
-
-    var screenVision by remember {
-        mutableStateOf(false)
-    }
-
-    var cameraReady by remember {
-        mutableStateOf(false)
-    }
-
-    var analyzing by remember {
-        mutableStateOf(false)
-    }
-
-    var observation by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var cameraError by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    val controller = remember(
-        lifecycleOwner,
-        context
-    ) {
+    val controller = remember {
         mutableStateOf<LiveCameraController?>(null)
     }
 
@@ -156,7 +130,6 @@ fun CameraScreen(
         ) { result ->
 
             if (result.resultCode == Activity.RESULT_OK) {
-
                 val data = result.data
 
                 if (data != null) {
@@ -194,21 +167,19 @@ fun CameraScreen(
 
         controller.value = null
 
-        if (voice) {
-            try {
-                VoiceService.stop(context)
-            } catch (_: Exception) {
-            }
-            voice = false
+        try {
+            VoiceService.stop(context)
+        } catch (_: Exception) {
         }
 
-        if (screenVision) {
-            try {
-                ScreenCaptureService.stop(context)
-            } catch (_: Exception) {
-            }
-            screenVision = false
+        voice = false
+
+        try {
+            ScreenCaptureService.stop(context)
+        } catch (_: Exception) {
         }
+
+        screenVision = false
 
         try {
             LiveCameraService.stop(context)
@@ -232,9 +203,10 @@ fun CameraScreen(
         }
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(Unit) {
         onDispose {
             try {
+                controller.value?.stop()
                 controller.value?.release()
             } catch (_: Exception) {
             }
@@ -253,6 +225,8 @@ fun CameraScreen(
                 LiveCameraService.stop(context)
             } catch (_: Exception) {
             }
+
+            LiveCameraContext.setCameraActive(false)
         }
     }
 
@@ -274,18 +248,15 @@ fun CameraScreen(
                     color = Color.White
                 )
 
-                Spacer(
-                    modifier = Modifier.height(14.dp)
-                )
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "BQ Sqwad AI needs camera access for Live Camera.",
+                    text =
+                        "BQ Sqwad AI needs camera access for Live Camera.",
                     color = Color.White.copy(alpha = 0.68f)
                 )
 
-                Spacer(
-                    modifier = Modifier.height(22.dp)
-                )
+                Spacer(modifier = Modifier.height(22.dp))
 
                 Button(
                     onClick = {
@@ -297,14 +268,10 @@ fun CameraScreen(
                     Text("Allow Camera")
                 }
 
-                Spacer(
-                    modifier = Modifier.height(10.dp)
-                )
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Button(
-                    onClick = {
-                        onBack()
-                    }
+                    onClick = onBack
                 ) {
                     Text("Go Back")
                 }
@@ -321,7 +288,7 @@ fun CameraScreen(
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(controller.value) {
+                .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         controller.value?.tapToFocus(
                             offset.x,
@@ -344,6 +311,19 @@ fun CameraScreen(
                                 observation = text
                                 analyzing = false
                                 cameraError = null
+
+                                LiveCameraContext
+                                    .updateCameraObservation(text)
+
+                                if (
+                                    voice &&
+                                    hasMicPermission
+                                ) {
+                                    VoiceService.speak(
+                                        context,
+                                        text
+                                    )
+                                }
                             },
 
                             onError = { message ->
@@ -357,8 +337,7 @@ fun CameraScreen(
                             }
                         )
 
-                    controller.value =
-                        newController
+                    controller.value = newController
 
                     newController.start()
                 }
@@ -368,9 +347,6 @@ fun CameraScreen(
             }
         )
 
-        /*
-         * Top header
-         */
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -385,12 +361,10 @@ fun CameraScreen(
                     bottom = 12.dp
                 )
         ) {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 IconButton(
                     onClick = {
                         stopEverything()
@@ -407,7 +381,6 @@ fun CameraScreen(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
-
                     Text(
                         text = "AI Live Camera",
                         color = Color.White,
@@ -460,25 +433,18 @@ fun CameraScreen(
                         imageVector = Icons.Default.Search,
                         contentDescription = "AI Eyes",
                         tint =
-                            if (aiEyes) {
-                                Color.White
-                            } else {
-                                Color.Gray
-                            }
+                            if (aiEyes) Color.White
+                            else Color.Gray
                     )
                 }
             }
         }
 
-        /*
-         * Camera loading indicator
-         */
         if (!cameraReady && cameraError.isNullOrBlank()) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(76.dp)
-                    .clip(CircleShape),
+                    .size(76.dp),
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.55f)
             ) {
@@ -494,9 +460,6 @@ fun CameraScreen(
             }
         }
 
-        /*
-         * Analysis indicator
-         */
         if (analyzing) {
             Surface(
                 modifier = Modifier
@@ -512,16 +475,13 @@ fun CameraScreen(
                     ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         color = Color.White,
                         strokeWidth = 2.dp
                     )
 
-                    Spacer(
-                        modifier = Modifier.size(9.dp)
-                    )
+                    Spacer(modifier = Modifier.size(9.dp))
 
                     Text(
                         text = "Analyzing...",
@@ -532,11 +492,7 @@ fun CameraScreen(
             }
         }
 
-        /*
-         * Error card
-         */
         cameraError?.let { message ->
-
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -552,16 +508,13 @@ fun CameraScreen(
                 Column(
                     modifier = Modifier.padding(16.dp)
                 ) {
-
                     Text(
                         text = "AI Live Camera",
                         color = Color.White,
                         style = MaterialTheme.typography.titleSmall
                     )
 
-                    Spacer(
-                        modifier = Modifier.size(5.dp)
-                    )
+                    Spacer(modifier = Modifier.size(5.dp))
 
                     Text(
                         text = message,
@@ -572,9 +525,6 @@ fun CameraScreen(
             }
         }
 
-        /*
-         * Latest AI observation
-         */
         if (
             observation != null &&
             cameraError.isNullOrBlank()
@@ -591,20 +541,16 @@ fun CameraScreen(
                 color = Color.Black.copy(alpha = 0.80f),
                 shape = MaterialTheme.shapes.large
             ) {
-
                 Column(
                     modifier = Modifier.padding(16.dp)
                 ) {
-
                     Text(
                         text = "BQ Sqwad AI",
                         color = Color(0xFF8BC7FF),
                         style = MaterialTheme.typography.labelLarge
                     )
 
-                    Spacer(
-                        modifier = Modifier.size(6.dp)
-                    )
+                    Spacer(modifier = Modifier.size(6.dp))
 
                     Text(
                         text = observation.orEmpty(),
@@ -615,9 +561,6 @@ fun CameraScreen(
             }
         }
 
-        /*
-         * Bottom controls
-         */
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -628,10 +571,8 @@ fun CameraScreen(
                     start = 12.dp,
                     end = 12.dp
                 ),
-            horizontalArrangement =
-                Arrangement.SpaceEvenly,
-            verticalAlignment =
-                Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
 
             CameraControlButton(
@@ -739,9 +680,7 @@ fun CameraScreen(
                     )
                 },
                 onClick = {
-
                     if (!screenVision) {
-
                         val manager =
                             context.getSystemService(
                                 Context.MEDIA_PROJECTION_SERVICE
@@ -750,13 +689,8 @@ fun CameraScreen(
                         projectionLauncher.launch(
                             manager.createScreenCaptureIntent()
                         )
-
                     } else {
-
-                        ScreenCaptureService.stop(
-                            context
-                        )
-
+                        ScreenCaptureService.stop(context)
                         screenVision = false
                     }
                 }
@@ -773,22 +707,17 @@ private fun CameraControlButton(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .size(
-                if (large) {
-                    62.dp
-                } else {
-                    52.dp
-                }
-            )
-            .clip(CircleShape),
+        modifier = Modifier.size(
+            if (large) 62.dp else 52.dp
+        ),
         shape = CircleShape,
-        color = if (active) {
-            Color(0xFF287CF7)
-                .copy(alpha = 0.82f)
-        } else {
-            Color.Black.copy(alpha = 0.58f)
-        },
+        color =
+            if (active) {
+                Color(0xFF287CF7)
+                    .copy(alpha = 0.82f)
+            } else {
+                Color.Black.copy(alpha = 0.58f)
+            },
         onClick = onClick
     ) {
         Box(
