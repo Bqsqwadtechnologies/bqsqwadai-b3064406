@@ -11,7 +11,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.bqsqwad.ai.ui.AuthScreen
-import com.bqsqwad.ai.ui.BillingScreen
 import com.bqsqwad.ai.ui.BusinessScreen
 import com.bqsqwad.ai.ui.CameraScreen
 import com.bqsqwad.ai.ui.ChatScreen
@@ -55,16 +54,12 @@ private fun BqSqwadApp() {
 
             composable(Routes.HOME) {
                 HomeScreen(
-                    onOpenChat = {
-                        navController.navigate(Routes.CHAT) { launchSingleTop = true }
-                    },
+                    onOpenChat = { navController.navigate(Routes.CHAT) { launchSingleTop = true } },
                     onOpenHistory = { navController.navigate(Routes.HISTORY) },
                     onOpenVoice = { navController.navigate(Routes.VOICE) },
                     onOpenCamera = { navController.navigate(Routes.CAMERA) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onSelectFeature = { feature ->
-                        openFeature(feature, navController, chatModel)
-                    }
+                    onSelectFeature = { feature -> openFeature(feature, navController, chatModel) }
                 )
             }
 
@@ -75,9 +70,7 @@ private fun BqSqwadApp() {
                     onOpenVoice = { navController.navigate(Routes.VOICE) },
                     onOpenCamera = { navController.navigate(Routes.CAMERA) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onSelectFeature = { feature ->
-                        openFeature(feature, navController, chatModel)
-                    }
+                    onSelectFeature = { feature -> openFeature(feature, navController, chatModel) }
                 )
             }
 
@@ -118,7 +111,7 @@ private fun BqSqwadApp() {
             }
 
             composable(Routes.BILLING) {
-                BillingScreen(onBack = { navController.popBackStack() })
+                PaymentScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.COMPANION) {
