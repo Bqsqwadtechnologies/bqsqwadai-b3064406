@@ -58,7 +58,7 @@ private val CONTROL_AREAS = listOf(
     "Security & privacy configuration", "Audit logs & incidents", "Consent & data controls"
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@ExperimentalMaterial3Api
 @Composable
 fun AdminControlScreen(onBack: () -> Unit, businessRepository: BusinessRepository = HttpBusinessRepository()) {
     val context = LocalContext.current
