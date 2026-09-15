@@ -26,11 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.bqsqwad.ai.Account
 import com.bqsqwad.ai.Backend
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
-
-private const val ADMIN_EMAIL = "isaacoshiomole0@gmail.com"
 
 @Composable
 fun SettingsScreen(
@@ -41,22 +40,18 @@ fun SettingsScreen(
     onOpenLegal: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var account by remember { mutableStateOf<com.bqsqwad.ai.Account?>(null) }
+    var account by remember { mutableStateOf<Account?>(null) }
     var notifications by remember { mutableStateOf(true) }
     var showDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    val signedInEmail = FirebaseAuth.getInstance().currentUser?.email?.trim()?.lowercase()
-    val isConfiguredAdmin = signedInEmail == ADMIN_EMAIL
 
     LaunchedEffect(Unit) {
         account = runCatching { Backend.account() }.getOrNull()
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(20.dp)
-        ) {
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(20.dp)) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -98,7 +93,7 @@ fun SettingsScreen(
                     Text("Pricing, privacy & legal")
                 }
 
-                if (isConfiguredAdmin) {
+                if (account?.isAdmin == true) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(onClick = onOpenAdmin, modifier = Modifier.fillMaxWidth()) {
                         Text("Admin Control Center")
