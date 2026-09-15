@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
  * It consumes the same /api/native/business snapshot used by the Business
  * workspace so pricing/features remain controlled by the website backend.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BusinessCatalogScreen(
     onBack: () -> Unit,
@@ -114,43 +116,29 @@ fun BusinessCatalogScreen(
             error?.let { message ->
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Text(
-                            message,
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
+                        Text(message, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
                     }
                 }
             }
-
             workspace?.let { current ->
                 item {
                     Card {
                         Column(Modifier.padding(16.dp)) {
                             Text("Business plans", fontWeight = FontWeight.Bold, fontSize = 20.sp)
                             Spacer(Modifier.height(6.dp))
-                            Text(
-                                "Prices and features are supplied by the live BQ Sqwad Business backend.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text("Prices and features are supplied by the live BQ Sqwad Business backend.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
                             Text("Currency: ${current.currency}", fontWeight = FontWeight.Medium)
                             current.planName?.let { Text("Current plan: $it") }
-                            if (current.planActive) {
-                                Text("Active", color = MaterialTheme.colorScheme.primary)
-                            }
+                            if (current.planActive) Text("Active", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
-
                 items(current.plans, key = { it.id }) { plan ->
                     Card {
                         Column(Modifier.padding(16.dp)) {
                             Text(plan.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            plan.tagline?.takeIf { it.isNotBlank() }?.let {
-                                Spacer(Modifier.height(4.dp))
-                                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            plan.tagline?.takeIf { it.isNotBlank() }?.let { Spacer(Modifier.height(4.dp)); Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             Spacer(Modifier.height(10.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                 Column(Modifier.weight(1f)) {
@@ -165,31 +153,20 @@ fun BusinessCatalogScreen(
                         }
                     }
                 }
-
                 item {
                     Card {
                         Column(Modifier.padding(16.dp)) {
                             Text("Included & unlocked capabilities", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Spacer(Modifier.height(8.dp))
-                            if (current.features.isEmpty()) {
-                                Text("No Business capabilities are currently unlocked for this account.")
-                            } else {
-                                current.features.forEach { feature ->
-                                    Text("• $feature", modifier = Modifier.padding(vertical = 3.dp))
-                                }
-                            }
+                            if (current.features.isEmpty()) Text("No Business capabilities are currently unlocked for this account.")
+                            else current.features.forEach { feature -> Text("• $feature", modifier = Modifier.padding(vertical = 3.dp)) }
                         }
                     }
                 }
-
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onOpenWorkspace, modifier = Modifier.weight(1f)) {
-                            Text("Open Business workspace")
-                        }
-                        OutlinedButton(onClick = { load() }, enabled = !loading) {
-                            Text("Refresh")
-                        }
+                        Button(onClick = onOpenWorkspace, modifier = Modifier.weight(1f)) { Text("Open Business workspace") }
+                        OutlinedButton(onClick = { load() }, enabled = !loading) { Text("Refresh") }
                     }
                 }
             }
@@ -197,10 +174,4 @@ fun BusinessCatalogScreen(
     }
 }
 
-private fun formatMoney(currency: String, value: Double): String {
-    return if (value <= 0.0) {
-        "Contact sales"
-    } else {
-        "${currency.uppercase()} ${"%,.2f".format(java.util.Locale.US, value)}"
-    }
-}
+private fun formatMoney(currency: String, value: Double): String = if (value <= 0.0) "Contact sales" else "${currency.uppercase()} ${"%,.2f".format(java.util.Locale.US, value)}"
