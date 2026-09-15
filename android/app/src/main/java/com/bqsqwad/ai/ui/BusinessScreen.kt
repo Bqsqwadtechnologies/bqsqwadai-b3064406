@@ -195,7 +195,7 @@ fun BusinessScreen(
 
                 model.addKnowledge(
                     title = title,
-                    type = "text",
+                    kind = "text",
                     content = content
                 )
             }
