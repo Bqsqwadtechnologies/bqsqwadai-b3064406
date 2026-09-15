@@ -1,5 +1,6 @@
 package com.bqsqwad.ai
 
+import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,7 +24,7 @@ import com.google.firebase.auth.FirebaseAuth
 class MainActivity : androidx.activity.ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-        androidx.activity.compose.setContent { BqSqwadApp() }
+        setContent { BqSqwadApp() }
     }
 }
 
