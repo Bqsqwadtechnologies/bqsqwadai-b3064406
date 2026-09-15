@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 
 private data class LegalSection(val title: String, val body: String)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@ExperimentalMaterial3Api
 @Composable
 fun LegalScreen(onBack: () -> Unit) {
     val sections = listOf(
