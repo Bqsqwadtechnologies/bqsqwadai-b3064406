@@ -1,7 +1,7 @@
 import { json } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { withNativeUser } from "@/lib/native-api.server";
+import { bearerToken, withNativeUser } from "@/lib/native-api.server";
 
 import {
   getPaymentStatus,
@@ -76,8 +76,9 @@ async function readBody(request: Request) {
   }
 }
 
-export async function GET({ request }: { request: Request }) {
-  return withNativeUser(request, async ({ user, idToken }) => {
+async function handleGet(request: Request) {
+  const idToken = bearerToken(request);
+  return withNativeUser(request, async () => {
     const url = new URL(request.url);
     const action = url.searchParams.get("action")?.trim().toLowerCase();
 
@@ -150,8 +151,9 @@ export async function GET({ request }: { request: Request }) {
   });
 }
 
-export async function POST({ request }: { request: Request }) {
-  return withNativeUser(request, async ({ user, idToken }) => {
+async function handlePost(request: Request) {
+  const idToken = bearerToken(request);
+  return withNativeUser(request, async () => {
     const body = await readBody(request);
     const action = stringValue(body, "action")?.toLowerCase();
     const origin = requestOrigin(request);
@@ -411,3 +413,12 @@ export async function POST({ request }: { request: Request }) {
     );
   });
 }
+
+export const Route = createFileRoute("/api/native/payments")({
+  server: {
+    handlers: {
+      GET: ({ request }) => handleGet(request),
+      POST: ({ request }) => handlePost(request),
+    },
+  },
+});
