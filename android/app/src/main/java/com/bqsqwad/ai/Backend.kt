@@ -1630,6 +1630,102 @@ object Backend {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // AI Business
+    //
+    // Every call goes to /api/native/business, which reuses the website's
+    // Business workspace engine: same subscription gate, same plan features,
+    // same records. No channel tokens or prices are decided on the phone.
+    // -------------------------------------------------------------------------
+
+    suspend fun businessSnapshot(): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            businessRequest(
+                Request.Builder()
+                    .url("$ORIGIN/api/native/business")
+                    .get(),
+                "AI Business could not be loaded."
+            )
+        }
+
+    suspend fun businessConversation(
+        conversationId: String,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            businessRequest(
+                Request.Builder()
+                    .url(
+                        "$ORIGIN/api/native/business" +
+                            "?conversationId=" +
+                            Uri.encode(conversationId)
+                    )
+                    .get(),
+                "That conversation could not be opened."
+            )
+        }
+
+    suspend fun businessAction(
+        payload: JSONObject,
+    ): JSONObject =
+        withContext(Dispatchers.IO) {
+
+            businessRequest(
+                Request.Builder()
+                    .url("$ORIGIN/api/native/business")
+                    .post(
+                        payload
+                            .toString()
+                            .toRequestBody(json)
+                    ),
+                "That business action could not be completed."
+            )
+        }
+
+    private fun businessRequest(
+        builder: Request.Builder,
+        fallback: String,
+    ): JSONObject {
+
+        val response =
+            executeAuthenticated { token ->
+                builder
+                    .auth(token)
+                    .header(
+                        "Accept",
+                        "application/json"
+                    )
+                    .build()
+            }
+
+        response.use {
+
+            val text =
+                it.body?.string().orEmpty()
+
+            if (!it.isSuccessful) {
+                throw BackendException(
+                    backendErrorMessage(
+                        it.code,
+                        text,
+                        fallback
+                    )
+                )
+            }
+
+            return runCatching {
+                if (text.isBlank()) {
+                    JSONObject()
+                } else {
+                    JSONObject(text)
+                }
+            }.getOrElse {
+                throw BackendException(fallback)
+            }
+        }
+    }
+
     private fun errorOf(
         payload: String,
         fallback: String,
