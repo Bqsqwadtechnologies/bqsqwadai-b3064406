@@ -57,6 +57,7 @@ private fun BqSqwadApp() {
                     onOpenVoice = { navController.navigate(Routes.VOICE) },
                     onOpenCamera = { navController.navigate(Routes.CAMERA) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    
                     onSelectFeature = { feature -> openFeature(feature, navController, chatModel) }
                 )
             }

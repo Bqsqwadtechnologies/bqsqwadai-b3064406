@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Face
+
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
@@ -51,7 +51,7 @@ fun HomeScreen(
     onOpenVoice: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenCharacters: () -> Unit,
+    
     onSelectFeature: (AiFeature) -> Unit
 ) {
     var showFeatures by remember { mutableStateOf(false) }
@@ -134,18 +134,6 @@ fun HomeScreen(
             HomeAction(Modifier.weight(1f), { Icon(Icons.Default.History, null) }, "History", onOpenHistory)
             HomeAction(Modifier.weight(1f), { Icon(Icons.Default.Mic, null) }, "Voice", onOpenVoice)
             HomeAction(Modifier.weight(1f), { Icon(Icons.Default.CameraAlt, null) }, "Camera", onOpenCamera)
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        OutlinedButton(
-            onClick = onOpenCharacters,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Icon(Icons.Default.Face, contentDescription = null)
-            Spacer(Modifier.size(8.dp))
-            Text("Landly City characters", fontWeight = FontWeight.SemiBold)
         }
 
         Spacer(Modifier.height(24.dp))
