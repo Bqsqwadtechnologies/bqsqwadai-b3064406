@@ -29,6 +29,8 @@ data class ChatMessage(
     val text: String,
     val imageDataUrl: String? = null,
     val videoUrl: String? = null,
+    /** True when this turn could not be delivered; it stays visible so it can be resent. */
+    val failed: Boolean = false,
 )
 
 /** A saved conversation listed in history. */
