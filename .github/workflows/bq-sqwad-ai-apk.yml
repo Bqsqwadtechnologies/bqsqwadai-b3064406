@@ -24,7 +24,6 @@ jobs:
   build:
     name: Build latest main native APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout exact workflow source
         uses: actions/checkout@v4
@@ -116,15 +115,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Verify Gradle wrapper
+      - name: Bootstrap Gradle wrapper runtime
         working-directory: ${{ env.APP_DIR }}
         shell: bash
         run: |
           set -euo pipefail
           test -f gradle/wrapper/gradle-wrapper.properties
           grep -F "gradle-$EXPECTED_GRADLE_VERSION" gradle/wrapper/gradle-wrapper.properties
-          test -s gradle/wrapper/gradle-wrapper.jar
           chmod +x gradlew
+          if [ ! -s gradle/wrapper/gradle-wrapper.jar ]; then
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/gradle/gradle/v$EXPECTED_GRADLE_VERSION/gradle/wrapper/gradle-wrapper.jar" --output gradle/wrapper/gradle-wrapper.jar
+          fi
+          test -s gradle/wrapper/gradle-wrapper.jar
           ./gradlew --version
 
       - name: Remove stale build outputs
