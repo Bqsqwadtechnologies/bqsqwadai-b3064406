@@ -76,6 +76,7 @@ import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/refe
 import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
 import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payments'
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
+import { Route as ApiNativeDeviceCommandRouteImport } from './routes/api/native/device-command'
 import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
@@ -421,6 +422,11 @@ const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
   path: '/api/native/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeDeviceCommandRoute = ApiNativeDeviceCommandRouteImport.update({
+  id: '/api/native/device-command',
+  path: '/api/native/device-command',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeConsentRoute = ApiNativeConsentRouteImport.update({
   id: '/api/native/consent',
   path: '/api/native/consent',
@@ -503,6 +509,7 @@ export interface FileRoutesByFullPath {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
+  '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
   '/api/native/me': typeof ApiNativeMeRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
@@ -576,6 +583,7 @@ export interface FileRoutesByTo {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
+  '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
   '/api/native/me': typeof ApiNativeMeRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
@@ -651,6 +659,7 @@ export interface FileRoutesById {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
+  '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
   '/api/native/me': typeof ApiNativeMeRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
@@ -727,6 +736,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
+    | '/api/native/device-command'
     | '/api/native/me'
     | '/api/native/payments'
     | '/api/native/pricing'
@@ -800,6 +810,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
+    | '/api/native/device-command'
     | '/api/native/me'
     | '/api/native/payments'
     | '/api/native/pricing'
@@ -874,6 +885,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
+    | '/api/native/device-command'
     | '/api/native/me'
     | '/api/native/payments'
     | '/api/native/pricing'
@@ -946,6 +958,7 @@ export interface RootRouteChildren {
   ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
   ApiNativeConsentRoute: typeof ApiNativeConsentRoute
+  ApiNativeDeviceCommandRoute: typeof ApiNativeDeviceCommandRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
   ApiNativePaymentsRoute: typeof ApiNativePaymentsRoute
   ApiNativePricingRoute: typeof ApiNativePricingRoute
@@ -1436,6 +1449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeMeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/device-command': {
+      id: '/api/native/device-command'
+      path: '/api/native/device-command'
+      fullPath: '/api/native/device-command'
+      preLoaderRoute: typeof ApiNativeDeviceCommandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/consent': {
       id: '/api/native/consent'
       path: '/api/native/consent'
@@ -1551,6 +1571,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativeBusinessRoute: ApiNativeBusinessRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
   ApiNativeConsentRoute: ApiNativeConsentRoute,
+  ApiNativeDeviceCommandRoute: ApiNativeDeviceCommandRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,
   ApiNativePaymentsRoute: ApiNativePaymentsRoute,
   ApiNativePricingRoute: ApiNativePricingRoute,
