@@ -19,7 +19,6 @@ def cfg = { String key, String fallback -> (appProps[key] ?: System.getenv(key) 
 android {
     namespace = "com.bqsqwad.ai"
     compileSdk = rootProject.ext.compileSdkVersion
-
     defaultConfig {
         applicationId "com.bqsqwad.ai"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -28,14 +27,13 @@ android {
         versionName rootProject.ext.appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "BACKEND_ORIGIN", "\"${cfg('BQ_BACKEND_ORIGIN', 'https://bqsqwadai.com')}\""
-        buildConfigField "String", "FIREBASE_API_KEY", "\"${cfg('BQ_FIREBASE_API_KEY', 'AIzaSyDaVf8JR6fbgdtfg9c6svPm1nfOzACEu8')}\""
+        buildConfigField "String", "FIREBASE_API_KEY", "\"${cfg('BQ_FIREBASE_API_KEY', 'AIzaSyDaVf8JR6fbgdtfg9cw6svPm1nfOzACEu8')}\""
         buildConfigField "String", "FIREBASE_APP_ID", "\"${cfg('BQ_FIREBASE_APP_ID', '1:848359744340:web:a12167039c5c4cd9839ec1')}\""
         buildConfigField "String", "FIREBASE_PROJECT_ID", "\"${cfg('BQ_FIREBASE_PROJECT_ID', 'bqsqwadai')}\""
         buildConfigField "String", "FIREBASE_SENDER_ID", "\"${cfg('BQ_FIREBASE_SENDER_ID', '848359744340')}\""
         buildConfigField "String", "FIREBASE_STORAGE_BUCKET", "\"${cfg('BQ_FIREBASE_STORAGE_BUCKET', 'bqsqwadai.firebasestorage.app')}\""
         buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg('BQ_GOOGLE_WEB_CLIENT_ID', '848359744340-kk08ve8dlk9o80584ijl214d6h25m2gt.apps.googleusercontent.com')}\""
     }
-
     if (hasReleaseSigning) {
         signingConfigs {
             release {
@@ -46,7 +44,6 @@ android {
             }
         }
     }
-
     buildTypes {
         release {
             minifyEnabled false
@@ -54,16 +51,8 @@ android {
             if (hasReleaseSigning) signingConfig signingConfigs.release
         }
     }
-
-    buildFeatures {
-        compose true
-        buildConfig true
-    }
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
+    buildFeatures { compose true; buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
     packagingOptions { resources.excludes += '/META-INF/{AL2.0,LGPL2.1}' }
 }
