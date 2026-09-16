@@ -1,0 +1,20 @@
+// BQ Sqwad AI — native Android project.
+// This is a standalone Kotlin/Compose app connected to the existing BQ Sqwad AI backend.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "BQ Sqwad AI"
+include(":app")
