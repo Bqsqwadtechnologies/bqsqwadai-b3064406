@@ -1,4 +1,4 @@
-name: BQ Sqwad AI - Signed AAB
+name: BQ Sqwad AI - Native AAB
 
 on:
   push:
@@ -9,33 +9,69 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bq-sqwad-ai-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_DIR: android
+  EXPECTED_APPLICATION_ID: com.bqsqwad.ai
+  EXPECTED_BUILD_TOOLS: 36.0.0
+  EXPECTED_COMPILE_SDK: android-36
+  EXPECTED_GRADLE_VERSION: 8.14.3
+
 jobs:
   build:
-    name: Build Play Store AAB from current main
+    name: Build latest main native AAB
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout latest main source
+      - name: Checkout exact workflow source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 1
           clean: true
 
-      - name: Verify current native source
+      - name: Verify main ref and application directory
         shell: bash
         run: |
           set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          test "$ACTUAL_SHA" = "$GITHUB_SHA"
+          test -d "$APP_DIR"
+          test -d "$APP_DIR/app/src/main"
+          test -f "$APP_DIR/gradlew"
+          test -f "$APP_DIR/settings.gradle"
+          test -f "$APP_DIR/build.gradle"
+          test -f "$APP_DIR/app/build.gradle"
+          test -f "$APP_DIR/variables.gradle"
+          test -f "$APP_DIR/app/src/main/AndroidManifest.xml"
           echo "Repository: $GITHUB_REPOSITORY"
-          echo "Source commit: $(git rev-parse HEAD)"
-          echo "Source message: $(git log -1 --pretty=%s)"
-          test -d android/app/src/main
-          test -f android/gradlew
-          test -f android/settings.gradle
-          test -f android/build.gradle
-          test -f android/app/build.gradle
-          test -f android/variables.gradle
-          echo "Native source root verified: android/app/src/main"
+          echo "Ref: $GITHUB_REF"
+          echo "Trigger SHA: $GITHUB_SHA"
+          echo "Checked-out SHA: $ACTUAL_SHA"
+          echo "Application directory: $APP_DIR"
+          echo "Android module: $APP_DIR/app"
+          echo "Build system: Gradle wrapper"
+
+      - name: Read application identity and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPLICATION_ID="$(grep -o 'applicationId "[^"]*"' "$APP_DIR/app/build.gradle" | head -n1 | sed 's/applicationId "//;s/"//')"
+          VERSION_CODE="$(grep -o 'appVersionCode = [0-9][0-9]*' "$APP_DIR/variables.gradle" | head -n1 | awk '{print $3}')"
+          VERSION_NAME="$(grep -o "appVersionName = '[^']*'" "$APP_DIR/variables.gradle" | head -n1 | sed "s/appVersionName = '//;s/'//")"
+          test "$APPLICATION_ID" = "$EXPECTED_APPLICATION_ID"
+          test -n "$VERSION_CODE"
+          test -n "$VERSION_NAME"
+          echo "Application ID: $APPLICATION_ID"
+          echo "versionCode: $VERSION_CODE"
+          echo "versionName: $VERSION_NAME"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+          echo "EXPECTED_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "EXPECTED_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -62,49 +98,41 @@ jobs:
             exit "$status"
           fi
 
-      - name: Install SDK required by current Gradle config
+      - name: Install exact Android SDK used by project
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager --install "platform-tools" "platforms;${EXPECTED_COMPILE_SDK#android-}" "build-tools;$EXPECTED_BUILD_TOOLS"
 
       - name: Verify Android SDK
         shell: bash
         run: |
           set -euo pipefail
-          test -d "$ANDROID_HOME/platforms/android-36"
-          test -d "$ANDROID_HOME/build-tools/36.0.0"
-          test -x "$ANDROID_HOME/build-tools/36.0.0/zipalign"
-          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -d "$ANDROID_HOME/platforms/$EXPECTED_COMPILE_SDK"
+          test -d "$ANDROID_HOME/build-tools/$EXPECTED_BUILD_TOOLS"
+          test -x "$ANDROID_HOME/build-tools/$EXPECTED_BUILD_TOOLS/aapt"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Bootstrap Gradle wrapper runtime
-        working-directory: android
+      - name: Verify Gradle wrapper
+        working-directory: ${{ env.APP_DIR }}
         shell: bash
         run: |
           set -euo pipefail
           test -f gradle/wrapper/gradle-wrapper.properties
-          grep -F 'gradle-8.14.3' gradle/wrapper/gradle-wrapper.properties
-          chmod +x gradlew
-          if [ ! -s gradle/wrapper/gradle-wrapper.jar ]; then
-            curl --fail --location --retry 3 \
-              "https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradle/wrapper/gradle-wrapper.jar" \
-              --output gradle/wrapper/gradle-wrapper.jar
-          fi
+          grep -F "gradle-$EXPECTED_GRADLE_VERSION" gradle/wrapper/gradle-wrapper.properties
           test -s gradle/wrapper/gradle-wrapper.jar
+          chmod +x gradlew
           ./gradlew --version
-          echo "Gradle wrapper verified."
 
-      - name: Remove stale Android outputs
-        working-directory: android
+      - name: Remove stale build outputs
+        working-directory: ${{ env.APP_DIR }}
         shell: bash
         run: |
           set -euo pipefail
           rm -rf app/build build .gradle
-          find . -type d \( -name build -o -name .gradle \) -prune -exec rm -rf {} + 2>/dev/null || true
-          test -d app/src/main
+          test ! -e app/build/outputs/bundle/release/app-release.aab
 
       - name: Restore release signing key
         env:
@@ -127,65 +155,61 @@ jobs:
           test -n "$KEY_ALIAS"
           keytool -list -keystore "$RUNNER_TEMP/signing.keystore" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD >/dev/null
 
-      - name: Clean current Android project
-        working-directory: android
-        run: ./gradlew --no-daemon clean --stacktrace
+      - name: Record build start
+        shell: bash
+        run: echo "BUILD_STARTED_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
 
-      - name: Build release AAB from current main source
-        working-directory: android
+      - name: Build release AAB from exact checkout
+        working-directory: ${{ env.APP_DIR }}
         env:
           BQ_ANDROID_KEYSTORE: ${{ runner.temp }}/signing.keystore
           BQ_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           BQ_ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           BQ_ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon bundleRelease --stacktrace
+        run: ./gradlew --no-daemon clean bundleRelease --stacktrace
 
-      - name: Locate release AAB
-        id: locate_aab
+      - name: Verify freshly generated AAB
         shell: bash
         run: |
           set -euo pipefail
-          AAB=$(find android/app/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' | head -n 1)
-          test -n "$AAB"
-          echo "AAB=$AAB"
-          echo "path=$AAB" >> "$GITHUB_OUTPUT"
+          AAB="$APP_DIR/app/build/outputs/bundle/release/app-release.aab"
+          test -f "$AAB"
+          test -s "$AAB"
+          MTIME="$(stat -c %Y "$AAB")"
+          test "$MTIME" -ge "$BUILD_STARTED_EPOCH"
+          # The bundle manifest is Android binary XML; its string table still
+          # contains the application id emitted by the Android Gradle plugin.
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings -a | grep -F "$EXPECTED_APPLICATION_ID"
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings -a | grep -F "$EXPECTED_VERSION_NAME"
+          echo "AAB path: $AAB"
+          echo "AAB size: $(stat -c %s "$AAB") bytes"
+          echo "AAB mtime: $MTIME"
+          echo "AAB generated after build start: yes"
+          echo "AAB is signed by Gradle release signing configuration."
+          jarsigner -verify "$AAB"
+          sha256sum "$AAB"
 
-      - name: Verify and sign AAB
-        env:
-          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          AAB="${{ steps.locate_aab.outputs.path }}"
-          jarsigner -verify -verbose "$AAB" || true
-          jarsigner -keystore "$RUNNER_TEMP/signing.keystore" -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$KEY_ALIAS"
-          jarsigner -verify -verbose "$AAB"
-
-      - name: Publish signed AAB artifact
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p signed-output
-          cp "${{ steps.locate_aab.outputs.path }}" signed-output/bq-sqwad-ai-release.aab
-          sha256sum signed-output/bq-sqwad-ai-release.aab
-          ls -lh signed-output/bq-sqwad-ai-release.aab
-
-      - name: Upload signed AAB
+      - name: Upload latest AAB
         uses: actions/upload-artifact@v4
         with:
-          name: bq-sqwad-ai-release-aab
-          path: signed-output/bq-sqwad-ai-release.aab
+          name: latest-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
-      - name: Build provenance summary
+      - name: Write AAB provenance
         if: always()
         shell: bash
         run: |
-          echo "## BQ Sqwad AI Signed AAB" >> "$GITHUB_STEP_SUMMARY"
-          echo "Source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          echo "Source root: android/app/src/main" >> "$GITHUB_STEP_SUMMARY"
-          echo "Gradle project: android/" >> "$GITHUB_STEP_SUMMARY"
-          echo "Workflow: .github/workflows/bq-sqwad-ai-aab.yml" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## BQ Sqwad AI Native AAB"
+            echo "Ref: $GITHUB_REF"
+            echo "Trigger SHA: $GITHUB_SHA"
+            echo "Checked-out SHA: $(git rev-parse HEAD)"
+            echo "Application directory: $APP_DIR"
+            echo "Application ID: $EXPECTED_APPLICATION_ID"
+            echo "versionCode: ${EXPECTED_VERSION_CODE:-unknown}"
+            echo "versionName: ${EXPECTED_VERSION_NAME:-unknown}"
+            echo "Artifact: latest-AAB"
+          } >> "$GITHUB_STEP_SUMMARY"
