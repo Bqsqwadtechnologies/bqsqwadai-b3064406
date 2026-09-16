@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,7 +52,6 @@ fun HomeScreen(
     onOpenVoice: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenCharacters: () -> Unit,
     onSelectFeature: (AiFeature) -> Unit
 ) {
     var showFeatures by remember { mutableStateOf(false) }
@@ -135,29 +134,6 @@ fun HomeScreen(
             HomeAction(Modifier.weight(1f), { Icon(Icons.Default.History, null) }, "History", onOpenHistory)
             HomeAction(Modifier.weight(1f), { Icon(Icons.Default.Mic, null) }, "Voice", onOpenVoice)
             HomeAction(Modifier.weight(1f), { Icon(Icons.Default.CameraAlt, null) }, "Camera", onOpenCamera)
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF081321))
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF3B1D57)),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Star, null, tint = Color(0xFFE8A7FF)) }
-                    Spacer(Modifier.size(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Landly City", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Meet the BQ Sqwad hero roster", color = Color(0xFF91A4B8), style = MaterialTheme.typography.bodySmall)
-                    }
-                    OutlinedButton(onClick = onOpenCharacters) { Text("Explore") }
-                }
-            }
         }
 
         Spacer(Modifier.height(24.dp))
