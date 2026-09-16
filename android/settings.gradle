@@ -1,5 +1,7 @@
+import org.gradle.api.initialization.resolve.RepositoriesMode
+
 // BQ Sqwad AI — native Android project.
-// This is a standalone Kotlin/Compose app connected to the existing BQ Sqwad AI backend.
+// Standalone Kotlin/Compose app connected to the existing BQ Sqwad AI backend.
 pluginManagement {
     repositories {
         google()
