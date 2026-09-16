@@ -102,7 +102,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "platform-tools" "platforms;${EXPECTED_COMPILE_SDK#android-}" "build-tools;$EXPECTED_BUILD_TOOLS"
+          sdkmanager --install "platform-tools" "platforms;$EXPECTED_COMPILE_SDK" "build-tools;$EXPECTED_BUILD_TOOLS"
 
       - name: Verify Android SDK
         shell: bash
@@ -177,8 +177,6 @@ jobs:
           test -s "$AAB"
           MTIME="$(stat -c %Y "$AAB")"
           test "$MTIME" -ge "$BUILD_STARTED_EPOCH"
-          # The bundle manifest is Android binary XML; its string table still
-          # contains the application id emitted by the Android Gradle plugin.
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings -a | grep -F "$EXPECTED_APPLICATION_ID"
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings -a | grep -F "$EXPECTED_VERSION_NAME"
           echo "AAB path: $AAB"
