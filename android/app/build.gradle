@@ -4,9 +4,7 @@ apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 def keystorePropsFile = rootProject.file("keystore.properties")
 def keystoreProps = new Properties()
-if (keystorePropsFile.exists()) {
-    keystorePropsFile.withInputStream { keystoreProps.load(it) }
-}
+if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
 def signingStoreFile = keystoreProps['storeFile'] ?: System.getenv('BQ_ANDROID_KEYSTORE')
 def signingStorePassword = keystoreProps['storePassword'] ?: System.getenv('BQ_ANDROID_KEYSTORE_PASSWORD')
 def signingKeyAlias = keystoreProps['keyAlias'] ?: System.getenv('BQ_ANDROID_KEY_ALIAS')
@@ -15,12 +13,8 @@ def hasReleaseSigning = signingStoreFile && signingStorePassword && signingKeyAl
 
 def appPropsFile = rootProject.file("app.properties")
 def appProps = new Properties()
-if (appPropsFile.exists()) {
-    appPropsFile.withInputStream { appProps.load(it) }
-}
-def cfg = { String key, String fallback ->
-    return (appProps[key] ?: System.getenv(key) ?: fallback).toString()
-}
+if (appPropsFile.exists()) appPropsFile.withInputStream { appProps.load(it) }
+def cfg = { String key, String fallback -> (appProps[key] ?: System.getenv(key) ?: fallback).toString() }
 
 android {
     namespace = "com.bqsqwad.ai"
@@ -32,7 +26,6 @@ android {
         versionCode rootProject.ext.appVersionCode
         versionName rootProject.ext.appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-
         buildConfigField "String", "BACKEND_ORIGIN", "\"${cfg('BQ_BACKEND_ORIGIN', 'https://bqsqwadai.com')}\""
         buildConfigField "String", "FIREBASE_API_KEY", "\"${cfg('BQ_FIREBASE_API_KEY', 'AIzaSyDaVf8JR6fbgdtfg9cw6svPm1nfOzACEu8')}\""
         buildConfigField "String", "FIREBASE_APP_ID", "\"${cfg('BQ_FIREBASE_APP_ID', '1:848359744340:web:a12167039c5c4cd9839ec1')}\""
@@ -42,14 +35,7 @@ android {
         buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg('BQ_GOOGLE_WEB_CLIENT_ID', '848359744340-kk08ve8dlk9o80584ijl214d6h25m2gt.apps.googleusercontent.com')}\""
     }
     if (hasReleaseSigning) {
-        signingConfigs {
-            release {
-                storeFile file(signingStoreFile)
-                storePassword signingStorePassword
-                keyAlias signingKeyAlias
-                keyPassword signingKeyPassword
-            }
-        }
+        signingConfigs { release { storeFile file(signingStoreFile); storePassword signingStorePassword; keyAlias signingKeyAlias; keyPassword signingKeyPassword } }
     }
     buildTypes {
         release {
@@ -58,14 +44,8 @@ android {
             if (hasReleaseSigning) signingConfig signingConfigs.release
         }
     }
-    buildFeatures {
-        compose true
-        buildConfig true
-    }
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
+    buildFeatures { compose true; buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
     packagingOptions { resources.excludes += '/META-INF/{AL2.0,LGPL2.1}' }
 }
@@ -99,7 +79,7 @@ dependencies {
     debugImplementation "androidx.compose.ui:ui-tooling"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreCoreVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
 
 try {
