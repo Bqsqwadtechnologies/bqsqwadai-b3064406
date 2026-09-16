@@ -19,7 +19,6 @@ import com.bqsqwad.ai.ui.ChatScreen
 import com.bqsqwad.ai.ui.CompanionScreen
 import com.bqsqwad.ai.ui.HistoryScreen
 import com.bqsqwad.ai.ui.HomeScreen
-import com.bqsqwad.ai.ui.LandlyCharactersScreen
 import com.bqsqwad.ai.ui.LegalScreen
 import com.bqsqwad.ai.ui.SettingsScreen
 import com.bqsqwad.ai.ui.SpecializedFeatureScreen
@@ -61,7 +60,6 @@ private fun BqSqwadApp() {
                     onOpenVoice = { navController.navigate(Routes.VOICE) },
                     onOpenCamera = { navController.navigate(Routes.CAMERA) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onOpenCharacters = { navController.navigate(Routes.CHARACTERS) },
                     onSelectFeature = { feature -> openFeature(feature, navController, chatModel) }
                 )
             }
@@ -90,7 +88,6 @@ private fun BqSqwadApp() {
             }
             composable(Routes.VOICE) { VoiceScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.CAMERA) { CameraScreen(onBack = { navController.popBackStack() }) }
-            composable(Routes.CHARACTERS) { LandlyCharactersScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
@@ -181,7 +178,6 @@ private object Routes {
     const val HISTORY = "history"
     const val VOICE = "voice"
     const val CAMERA = "camera"
-    const val CHARACTERS = "characters"
     const val SETTINGS = "settings"
     const val BILLING = "billing"
     const val LEGAL = "legal"
