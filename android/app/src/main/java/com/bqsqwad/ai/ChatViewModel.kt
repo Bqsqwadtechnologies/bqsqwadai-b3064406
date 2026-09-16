@@ -125,9 +125,14 @@ class ChatViewModel : ViewModel() {
                 } else {
                     backendMessage.ifBlank { "Something went wrong. Please try again." }
                 }
-                messages.removeAt(replyIndex)
-                messages.removeAt(replyIndex - 1)
-                canRetry.value = false
+                // Keep what the user typed on screen, marked as undelivered, so it
+                // can be resent instead of being lost.
+                if (replyIndex in messages.indices) messages.removeAt(replyIndex)
+                val typedIndex = replyIndex - 1
+                if (typedIndex in messages.indices) {
+                    messages[typedIndex] = messages[typedIndex].copy(failed = true)
+                }
+                canRetry.value = true
             } finally {
                 streaming.value = false
             }

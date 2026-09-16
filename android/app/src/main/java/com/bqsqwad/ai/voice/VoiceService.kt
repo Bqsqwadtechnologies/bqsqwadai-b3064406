@@ -331,7 +331,10 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             try {
                 stopAiSpeechImmediately()
                 if (!ttsReady) {
+                    // The device voice is still starting up: hold the answer and let
+                    // onInit speak it the moment the engine is ready.
                     pendingSpeech = text
+                    if (textToSpeech == null) initializeTextToSpeech()
                     return@launch
                 }
                 speakWithDeviceTts(text)

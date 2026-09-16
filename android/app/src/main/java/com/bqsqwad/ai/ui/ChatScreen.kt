@@ -321,6 +321,14 @@ private fun MessageBubble(message: ChatMessage) {
                     if (message.text.isNotBlank()) Spacer(Modifier.height(8.dp))
                 }
                 if (message.text.isNotBlank()) Text(message.text, color = if (user) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (message.failed) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Not sent — tap Try again",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (user) Color.White else MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
     }
