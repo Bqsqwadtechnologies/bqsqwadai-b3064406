@@ -9,7 +9,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.bqsqwad.ai.ui.HomeScreen
 
-/** Native entry point for BQ Sqwad AI. Keep feature wiring in the navigation graph. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -20,12 +19,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BqSqwadAiApp() {
     val navController = rememberNavController()
-    NavHost(
-        navController = navController,
-        startDestination = Routes.HOME
-    ) {
-        composable(Routes.HOME) {
-            HomeScreen(navController = navController)
-        }
+    NavHost(navController = navController, startDestination = Routes.HOME) {
+        composable(Routes.HOME) { HomeScreen(navController = navController) }
     }
 }
