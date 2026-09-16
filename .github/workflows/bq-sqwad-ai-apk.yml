@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Verify Gradle project
+      - name: Bootstrap Gradle wrapper runtime
         working-directory: android
         shell: bash
         run: |
@@ -66,6 +66,12 @@ jobs:
           test -f gradle/wrapper/gradle-wrapper.properties
           grep -F 'gradle-8.14.3' gradle/wrapper/gradle-wrapper.properties
           chmod +x gradlew
+          if [ ! -s gradle/wrapper/gradle-wrapper.jar ]; then
+            curl --fail --location --retry 3 \
+              "https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradle/wrapper/gradle-wrapper.jar" \
+              --output gradle/wrapper/gradle-wrapper.jar
+          fi
+          test -s gradle/wrapper/gradle-wrapper.jar
           ./gradlew --version
 
       - name: Remove all stale Android outputs
@@ -105,15 +111,7 @@ jobs:
 
       - name: Build release APK from android/
         working-directory: android
-        env:
-          KEYSTORE_FILE: ${{ runner.temp }}/signing.keystore
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon assembleRelease --stacktrace
+        run: ./gradlew --no-daemon assembleRelease --stacktrace
 
       - name: Verify APK belongs to this source commit
         shell: bash
