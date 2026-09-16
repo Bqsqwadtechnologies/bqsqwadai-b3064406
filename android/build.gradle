@@ -14,13 +14,6 @@ buildscript {
 
 apply from: "variables.gradle"
 
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-
 tasks.register('clean', Delete) {
     delete rootProject.buildDir
 }
