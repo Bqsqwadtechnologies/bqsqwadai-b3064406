@@ -67,7 +67,11 @@ class ChatViewModel : ViewModel() {
 
     fun retry() {
         val attempt = lastAttempt ?: return
+        if (streaming.value) return
         canRetry.value = false
+        error.value = null
+        // Drop the undelivered copy that is still on screen, then send it again.
+        while (messages.isNotEmpty() && messages.last().failed) messages.removeAt(messages.size - 1)
         send(attempt.first, attempt.second)
     }
 
