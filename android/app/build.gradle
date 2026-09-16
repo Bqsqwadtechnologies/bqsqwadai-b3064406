@@ -1,0 +1,106 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
+def signingStoreFile = keystoreProps['storeFile'] ?: System.getenv('BQ_ANDROID_KEYSTORE')
+def signingStorePassword = keystoreProps['storePassword'] ?: System.getenv('BQ_ANDROID_KEYSTORE_PASSWORD')
+def signingKeyAlias = keystoreProps['keyAlias'] ?: System.getenv('BQ_ANDROID_KEY_ALIAS')
+def signingKeyPassword = keystoreProps['keyPassword'] ?: System.getenv('BQ_ANDROID_KEY_PASSWORD')
+def hasReleaseSigning = signingStoreFile && signingStorePassword && signingKeyAlias && signingKeyPassword
+
+def appPropsFile = rootProject.file("app.properties")
+def appProps = new Properties()
+if (appPropsFile.exists()) appPropsFile.withInputStream { appProps.load(it) }
+def cfg = { String key, String fallback -> (appProps[key] ?: System.getenv(key) ?: fallback).toString() }
+
+android {
+    namespace = "com.bqsqwad.ai"
+    compileSdk = rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "com.bqsqwad.ai"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode rootProject.ext.appVersionCode
+        versionName rootProject.ext.appVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "String", "BACKEND_ORIGIN", "\"${cfg('BQ_BACKEND_ORIGIN', 'https://bqsqwadai.com')}\""
+        buildConfigField "String", "FIREBASE_API_KEY", "\"${cfg('BQ_FIREBASE_API_KEY', 'AIzaSyDaVf8JR6fbgdtfg9c6svPm1nfOzACEu8')}\""
+        buildConfigField "String", "FIREBASE_APP_ID", "\"${cfg('BQ_FIREBASE_APP_ID', '1:848359744340:web:a12167039c5c4cd9839ec1')}\""
+        buildConfigField "String", "FIREBASE_PROJECT_ID", "\"${cfg('BQ_FIREBASE_PROJECT_ID', 'bqsqwadai')}\""
+        buildConfigField "String", "FIREBASE_SENDER_ID", "\"${cfg('BQ_FIREBASE_SENDER_ID', '848359744340')}\""
+        buildConfigField "String", "FIREBASE_STORAGE_BUCKET", "\"${cfg('BQ_FIREBASE_STORAGE_BUCKET', 'bqsqwadai.firebasestorage.app')}\""
+        buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${cfg('BQ_GOOGLE_WEB_CLIENT_ID', '848359744340-kk08ve8dlk9o80584ijl214d6h25m2gt.apps.googleusercontent.com')}\""
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile file(signingStoreFile)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    packagingOptions { resources.excludes += '/META-INF/{AL2.0,LGPL2.1}' }
+}
+
+dependencies {
+    implementation platform("androidx.compose:compose-bom:$composeBomVersion")
+    implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    implementation "androidx.activity:activity-compose:$androidxActivityVersion"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:$androidxLifecycleVersion"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-compose:$androidxLifecycleVersion"
+    implementation "androidx.navigation:navigation-compose:$navigationComposeVersion"
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.ui:ui-graphics"
+    implementation "androidx.compose.ui:ui-tooling-preview"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.compose.material:material-icons-extended"
+    implementation "com.google.firebase:firebase-auth"
+    implementation "com.google.firebase:firebase-messaging"
+    implementation "com.google.android.gms:play-services-auth:$playServicesAuthVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
+    implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
+    implementation "io.coil-kt:coil-compose:$coilVersion"
+    implementation "androidx.camera:camera-core:$cameraxVersion"
+    implementation "androidx.camera:camera-camera2:$cameraxVersion"
+    implementation "androidx.camera:camera-lifecycle:$cameraxVersion"
+    implementation "androidx.camera:camera-view:$cameraxVersion"
+    debugImplementation "androidx.compose.ui:ui-tooling"
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) apply plugin: 'com.google.gms.google-services'
+} catch(Exception e) {
+    logger.info("google-services.json not found; Firebase is configured from BuildConfig values instead.")
+}
