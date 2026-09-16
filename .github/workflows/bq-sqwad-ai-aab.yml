@@ -24,9 +24,8 @@ jobs:
       - name: Verify checked-out source
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           echo "Repository: $GITHUB_REPOSITORY"
-          echo "Branch: $(git branch --show-current || true)"
           echo "Commit: $(git rev-parse HEAD)"
           git log -1 --oneline
           test -d android/app/src/main
@@ -57,67 +56,60 @@ jobs:
             echo "Android SDK license acceptance failed."
             exit "$SDK_EXIT"
           fi
-          echo "Android SDK licenses accepted."
 
       - name: Install Android SDK packages
         shell: bash
         run: |
-          set -e
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Verify Android SDK
         shell: bash
         run: |
-          set -e
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          sdkmanager --version
-          adb version
+          set -euo pipefail
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           test -d "$ANDROID_HOME/platforms/android-35"
           test -d "$BUILD_TOOLS"
           test -x "$BUILD_TOOLS/zipalign"
           test -x "$BUILD_TOOLS/apksigner"
-          echo "Android SDK verification completed successfully."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Verify Android project and wrapper
+      - name: Bootstrap Gradle wrapper runtime
         working-directory: android
         shell: bash
         run: |
-          set -e
-          test -f ./app/google-services.json
-          test -f ./settings.gradle.kts || test -f ./settings.gradle
+          set -euo pipefail
           test -f ./gradle/wrapper/gradle-wrapper.properties
           grep -F 'gradle-8.14.3' ./gradle/wrapper/gradle-wrapper.properties
           chmod +x ./gradlew
+          if [ ! -s ./gradle/wrapper/gradle-wrapper.jar ]; then
+            curl --fail --location --retry 3 \
+              "https://raw.githubusercontent.com/gradle/gradle/v8.14.3/gradle/wrapper/gradle-wrapper.jar" \
+              --output ./gradle/wrapper/gradle-wrapper.jar
+          fi
+          test -s ./gradle/wrapper/gradle-wrapper.jar
           ./gradlew --version
-          echo "Android project, Gradle wrapper and Firebase configuration verified."
+          test -f ./app/google-services.json
+          echo "Android project and Gradle wrapper verified."
 
       - name: Scatter stale Android build outputs
         working-directory: android
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           rm -rf app/build build .gradle
           find . -type d \( -name build -o -name .gradle \) -prune -exec rm -rf {} + 2>/dev/null || true
-          echo "Stale Android build outputs removed."
-          echo "Source remains under android/app/src/main."
           test -d app/src/main
 
       - name: Restore signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        shell: bash
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "ERROR: KEYSTORE_BASE64 secret is missing."
-            exit 1
-          fi
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.keystore"
           test -s "$RUNNER_TEMP/signing.keystore"
 
@@ -125,16 +117,12 @@ jobs:
         env:
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        shell: bash
         run: |
-          if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "ERROR: Signing secrets are incomplete."
-            exit 1
-          fi
-          keytool -list \
-            -keystore "$RUNNER_TEMP/signing.keystore" \
-            -alias "$KEY_ALIAS" \
-            -storepass:env STORE_PASSWORD >/dev/null
-          echo "Signing keystore verified."
+          set -euo pipefail
+          test -n "$STORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          keytool -list -keystore "$RUNNER_TEMP/signing.keystore" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD >/dev/null
 
       - name: Clean Android project with project wrapper
         working-directory: android
@@ -151,8 +139,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set +e
-          ./gradlew --no-daemon bundleRelease --stacktrace --continue \
-            2>&1 | tee "$RUNNER_TEMP/build.log"
+          ./gradlew --no-daemon bundleRelease --stacktrace --continue 2>&1 | tee "$RUNNER_TEMP/build.log"
           STATUS=${PIPESTATUS[0]}
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           exit 0
@@ -162,28 +149,11 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/build.log"
           test -f "$LOG" || exit 0
-          grep -E '^e: file://|: error: |^ERROR:|FAILURE: ' "$LOG" \
-            | sed -E 's#^e: file://##' \
-            | sort -u > "$RUNNER_TEMP/errors.txt" || true
+          grep -E '^e: file://|: error: |^ERROR:|FAILURE: ' "$LOG" | sed -E 's#^e: file://##' | sort -u > "$RUNNER_TEMP/errors.txt" || true
           if [ ! -s "$RUNNER_TEMP/errors.txt" ]; then
             echo "No compiler errors detected in the build log."
             exit 0
           fi
-          {
-            echo "## Android build errors"
-            echo ""
-            CURRENT=""
-            while IFS= read -r LINE; do
-              FILE=$(echo "$LINE" | cut -d: -f1)
-              if [ "$FILE" != "$CURRENT" ]; then
-                CURRENT="$FILE"
-                echo ""
-                echo "### $CURRENT"
-                echo ""
-              fi
-              echo "- ${LINE#"$FILE":}"
-            done < "$RUNNER_TEMP/errors.txt"
-          } >> "$GITHUB_STEP_SUMMARY"
           echo "----- grouped compiler errors -----"
           cat "$RUNNER_TEMP/errors.txt"
 
@@ -200,19 +170,14 @@ jobs:
         if: steps.build_aab.outputs.status != '0'
         run: |
           echo "Gradle exited with ${{ steps.build_aab.outputs.status }}."
-          echo "See the grouped compiler errors above."
           exit 1
 
       - name: Locate release AAB
         id: locate_aab
         run: |
+          set -euo pipefail
           AAB=$(find android/app/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' | head -n 1)
-          if [ -z "$AAB" ]; then
-            echo "ERROR: Release AAB was not found."
-            find android -type f -name '*.aab' -print
-            exit 1
-          fi
-          echo "AAB found: $AAB"
+          test -n "$AAB"
           echo "path=$AAB" >> "$GITHUB_OUTPUT"
 
       - name: Sign AAB
@@ -221,20 +186,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
+          set -euo pipefail
           AAB="${{ steps.locate_aab.outputs.path }}"
-          jarsigner \
-            -keystore "$RUNNER_TEMP/signing.keystore" \
-            -storepass "$STORE_PASSWORD" \
-            -keypass "$KEY_PASSWORD" \
-            -sigalg SHA256withRSA \
-            -digestalg SHA-256 \
-            "$AAB" \
-            "$KEY_ALIAS"
+          jarsigner -keystore "$RUNNER_TEMP/signing.keystore" -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$KEY_ALIAS"
           jarsigner -verify -verbose "$AAB"
-          echo "AAB signing verification passed."
 
       - name: Prepare release artifact
         run: |
+          set -euo pipefail
           mkdir -p signed-output
           cp "${{ steps.locate_aab.outputs.path }}" signed-output/bq-sqwad-ai-release.aab
           ls -lh signed-output/bq-sqwad-ai-release.aab
@@ -248,12 +207,9 @@ jobs:
           retention-days: 14
 
       - name: Build summary
+        if: always()
         run: |
           echo "## BQ Sqwad AI AAB Build" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           echo "Native source: android/app/src/main" >> "$GITHUB_STEP_SUMMARY"
-          echo "Release AAB built" >> "$GITHUB_STEP_SUMMARY"
-          echo "Signing keystore verified" >> "$GITHUB_STEP_SUMMARY"
-          echo "AAB signature verified" >> "$GITHUB_STEP_SUMMARY"
-          echo "Artifact uploaded" >> "$GITHUB_STEP_SUMMARY"
+          echo "Gradle project: android/" >> "$GITHUB_STEP_SUMMARY"
