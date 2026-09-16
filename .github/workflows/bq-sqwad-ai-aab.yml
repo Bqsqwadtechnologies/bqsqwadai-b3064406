@@ -107,15 +107,14 @@ jobs:
         shell: bash
         run: ./gradlew --no-daemon clean bundleRelease --stacktrace
 
-      - name: Verify AAB provenance
+      - name: Verify AAB provenance and signature
         shell: bash
         run: |
           set -euo pipefail
           AAB="$APP_DIR/app/build/outputs/bundle/release/app-release.aab"
           test -s "$AAB"
-          unzip -l "$AAB" | grep -F "AndroidManifest.xml" >/dev/null
-          unzip -p "$AAB" base/manifest/AndroidManifest.xml > "$RUNNER_TEMP/manifest.xml"
-          "$ANDROID_HOME/build-tools/$EXPECTED_BUILD_TOOLS/aapt2" dump packagename "$AAB" 2>/dev/null | grep -F "$EXPECTED_APPLICATION_ID" || true
+          unzip -l "$AAB" | grep -F "base/manifest/AndroidManifest.xml" >/dev/null
+          jarsigner -verify -strict "$AAB" >/dev/null
           echo "AAB size: $(stat -c %s "$AAB") bytes"
           echo "AAB SHA-256: $(sha256sum "$AAB" | awk '{print $1}')"
 
