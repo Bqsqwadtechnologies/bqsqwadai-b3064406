@@ -162,7 +162,7 @@ private fun openFeature(
         AiMode.LIFEMATTERS,
         AiMode.FRONTIER -> {
             chatModel.setMode(feature.mode)
-            navController.navigate("${Routes.SPECIALIZED}/${feature.mode.id}") { launchSingleTop = true }
+            navController.navigate("specialized/${feature.mode.id}") { launchSingleTop = true }
         }
         else -> {
             chatModel.setMode(feature.mode)
