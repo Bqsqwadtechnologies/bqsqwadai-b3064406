@@ -102,7 +102,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "platform-tools" "platforms;${EXPECTED_COMPILE_SDK#android-}" "build-tools;$EXPECTED_BUILD_TOOLS"
+          sdkmanager --install "platform-tools" "platforms;$EXPECTED_COMPILE_SDK" "build-tools;$EXPECTED_BUILD_TOOLS"
 
       - name: Verify Android SDK
         shell: bash
