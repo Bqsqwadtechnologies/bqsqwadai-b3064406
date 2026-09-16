@@ -67,7 +67,11 @@ class ChatViewModel : ViewModel() {
 
     fun retry() {
         val attempt = lastAttempt ?: return
+        if (streaming.value) return
         canRetry.value = false
+        error.value = null
+        // Drop the undelivered copy that is still on screen, then send it again.
+        while (messages.isNotEmpty() && messages.last().failed) messages.removeAt(messages.size - 1)
         send(attempt.first, attempt.second)
     }
 
@@ -121,9 +125,14 @@ class ChatViewModel : ViewModel() {
                 } else {
                     backendMessage.ifBlank { "Something went wrong. Please try again." }
                 }
-                messages.removeAt(replyIndex)
-                messages.removeAt(replyIndex - 1)
-                canRetry.value = false
+                // Keep what the user typed on screen, marked as undelivered, so it
+                // can be resent instead of being lost.
+                if (replyIndex in messages.indices) messages.removeAt(replyIndex)
+                val typedIndex = replyIndex - 1
+                if (typedIndex in messages.indices) {
+                    messages[typedIndex] = messages[typedIndex].copy(failed = true)
+                }
+                canRetry.value = true
             } finally {
                 streaming.value = false
             }

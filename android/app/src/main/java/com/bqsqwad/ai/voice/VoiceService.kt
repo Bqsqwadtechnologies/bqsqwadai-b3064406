@@ -165,16 +165,20 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         serviceScope.launch {
             if (status != TextToSpeech.SUCCESS) {
                 ttsReady = false
+                pendingSpeech = null
                 _error.value = "Voice output is unavailable."
                 currentlyProcessing = false
+                scheduleListeningRestart()
                 return@launch
             }
             val languageResult = textToSpeech?.setLanguage(Locale.getDefault())
             ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
                 languageResult != TextToSpeech.LANG_NOT_SUPPORTED
             if (!ttsReady) {
+                pendingSpeech = null
                 _error.value = "Voice output language is unavailable."
                 currentlyProcessing = false
+                scheduleListeningRestart()
                 return@launch
             }
             textToSpeech?.setSpeechRate(1.0f)
@@ -331,7 +335,10 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             try {
                 stopAiSpeechImmediately()
                 if (!ttsReady) {
+                    // The device voice is still starting up: hold the answer and let
+                    // onInit speak it the moment the engine is ready.
                     pendingSpeech = text
+                    if (textToSpeech == null) initializeTextToSpeech()
                     return@launch
                 }
                 speakWithDeviceTts(text)
