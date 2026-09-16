@@ -113,7 +113,7 @@ jobs:
           set -euo pipefail
           APK="$APP_DIR/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          INFO="$ANDROID_HOME/build-tools/$EXPECTED_BUILD_TOOLS/aapt dump badging "$APK""
+          INFO=$("$ANDROID_HOME/build-tools/$EXPECTED_BUILD_TOOLS/aapt" dump badging "$APK")
           grep -F "package: name='$EXPECTED_APPLICATION_ID'" <<< "$INFO"
           grep -F "versionCode='$EXPECTED_VERSION_CODE'" <<< "$INFO"
           grep -F "versionName='$EXPECTED_VERSION_NAME'" <<< "$INFO"
