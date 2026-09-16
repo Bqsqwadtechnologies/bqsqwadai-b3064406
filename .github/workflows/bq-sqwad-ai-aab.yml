@@ -1,0 +1,129 @@
+name: BQ Sqwad AI - Native AAB
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bq-sqwad-ai-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_DIR: android
+  EXPECTED_APPLICATION_ID: com.bqsqwad.ai
+  EXPECTED_BUILD_TOOLS: 36.0.0
+  EXPECTED_COMPILE_SDK: android-36
+  EXPECTED_GRADLE_VERSION: 8.14.3
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact main commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          clean: true
+
+      - name: Verify checkout and Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -f "$APP_DIR/gradlew"
+          test -f "$APP_DIR/settings.gradle"
+          test -f "$APP_DIR/build.gradle"
+          test -f "$APP_DIR/variables.gradle"
+          test -f "$APP_DIR/app/build.gradle"
+          test -f "$APP_DIR/app/src/main/AndroidManifest.xml"
+
+      - name: Read and verify app identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          ID="$(grep -o 'applicationId "[^"]*"' "$APP_DIR/app/build.gradle" | head -n1 | sed 's/applicationId "//;s/"//')"
+          CODE="$(grep -o 'appVersionCode = [0-9][0-9]*' "$APP_DIR/variables.gradle" | head -n1 | awk '{print $3}')"
+          NAME="$(grep -o "appVersionName = '[^']*'" "$APP_DIR/variables.gradle" | head -n1 | sed "s/appVersionName = '//;s/'//")"
+          test "$ID" = "$EXPECTED_APPLICATION_ID"
+          echo "EXPECTED_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "EXPECTED_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+          echo "Application ID: $ID"
+          echo "Version: $NAME ($CODE)"
+          echo "Commit: $GITHUB_SHA"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install exact Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platform-tools" "platforms;$EXPECTED_COMPILE_SDK" "build-tools;$EXPECTED_BUILD_TOOLS"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Bootstrap Gradle wrapper
+        working-directory: ${{ env.APP_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          mkdir -p gradle/wrapper
+          if [ ! -s gradle/wrapper/gradle-wrapper.jar ]; then
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/gradle/gradle/v${EXPECTED_GRADLE_VERSION}/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
+          fi
+          test -s gradle/wrapper/gradle-wrapper.jar
+          ./gradlew --version
+
+      - name: Restore release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.keystore"
+          test -s "$RUNNER_TEMP/signing.keystore"
+
+      - name: Build signed Play AAB
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          BQ_ANDROID_KEYSTORE: ${{ runner.temp }}/signing.keystore
+          BQ_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          BQ_ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BQ_ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: ./gradlew --no-daemon clean bundleRelease --stacktrace
+
+      - name: Verify AAB provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB="$APP_DIR/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          unzip -l "$AAB" | grep -F "AndroidManifest.xml" >/dev/null
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > "$RUNNER_TEMP/manifest.xml"
+          "$ANDROID_HOME/build-tools/$EXPECTED_BUILD_TOOLS/aapt2" dump packagename "$AAB" 2>/dev/null | grep -F "$EXPECTED_APPLICATION_ID" || true
+          echo "AAB size: $(stat -c %s "$AAB") bytes"
+          echo "AAB SHA-256: $(sha256sum "$AAB" | awk '{print $1}')"
+
+      - name: Upload Play AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: bq-sqwad-ai-aab-${{ github.sha }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
