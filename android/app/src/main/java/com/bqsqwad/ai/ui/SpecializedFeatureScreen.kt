@@ -23,9 +23,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.Flask
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.GraduationCap
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Send
@@ -71,7 +68,7 @@ private fun specialistSpec(mode: AiMode): SpecialistSpec = when (mode) {
         title = "AI Learning",
         eyebrow = "PERSONAL AI TEACHER",
         description = "Learn concepts step by step, practise with questions, and turn difficult topics into clear explanations.",
-        icon = Icons.Default.GraduationCap,
+        icon = Icons.Default.Lightbulb,
         accent = Color(0xFF7C5CFC),
         capabilities = listOf("Step-by-step teaching", "Revision support", "Practice questions", "Clear explanations"),
         prompts = listOf("Teach me this topic from the beginning", "Quiz me and explain my mistakes", "Make a revision plan for me")
@@ -107,7 +104,7 @@ private fun specialistSpec(mode: AiMode): SpecialistSpec = when (mode) {
         title = "Frontier Lab",
         eyebrow = "ADVANCED AI EXPLORATION",
         description = "Explore advanced reasoning and experimental workflows while keeping the primary BQ Sqwad AI backend in control of the actual response.",
-        icon = Icons.Default.Flask,
+        icon = Icons.Default.AutoAwesome,
         accent = Color(0xFF38BDF8),
         capabilities = listOf("Advanced reasoning", "Experiment design", "Complex analysis", "Exploration workflows"),
         prompts = listOf("Explore this problem deeply", "Design an experiment", "Compare several approaches")
