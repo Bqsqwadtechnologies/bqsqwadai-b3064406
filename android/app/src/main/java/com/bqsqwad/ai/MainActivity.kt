@@ -39,13 +39,16 @@ private fun BqSqwadApp() {
     val navController = rememberNavController()
     val auth = remember { FirebaseAuth.getInstance() }
     val chatModel = remember { ChatViewModel() }
-    val startDestination = if (auth.currentUser != null) Routes.CHAT else Routes.AUTH
+
+    // Home is the real authenticated native landing surface. Chat remains the
+    // shared primary AI workspace and is opened from Home/features as needed.
+    val startDestination = if (auth.currentUser != null) Routes.HOME else Routes.AUTH
 
     BqTheme {
         NavHost(navController = navController, startDestination = startDestination) {
             composable(Routes.AUTH) {
                 AuthScreen(onSignedIn = {
-                    navController.navigate(Routes.CHAT) {
+                    navController.navigate(Routes.HOME) {
                         popUpTo(Routes.AUTH) { inclusive = true }
                         launchSingleTop = true
                     }
