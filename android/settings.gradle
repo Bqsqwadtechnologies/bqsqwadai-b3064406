@@ -1,4 +1,0 @@
-// BQ Sqwad AI — standalone native Android app.
-// The app module is pure Android/Kotlin: no Capacitor, no WebView shell and no
-// browser. It talks to the existing BQ Sqwad AI backend over HTTPS.
-include ':app'
