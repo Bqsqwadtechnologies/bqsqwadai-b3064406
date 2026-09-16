@@ -168,7 +168,39 @@ jobs:
           BQ_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           BQ_ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           BQ_ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon clean bundleRelease --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon clean bundleRelease --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle-aab.log"
+          status=${PIPESTATUS[0]}
+          exit "$status"
+
+      - name: Summarize all compiler errors
+        if: always()
+        shell: bash
+        run: |
+          LOG="$RUNNER_TEMP/gradle-aab.log"
+          test -f "$LOG" || exit 0
+          {
+            echo "### Kotlin/Java compiler errors (grouped by file)"
+            if grep -qE '^(e: |.*error:)' "$LOG"; then
+              grep -E '^(e: |.*error:)' "$LOG" \
+                | sed -E 's|^e: file://||; s|^e: ||' \
+                | sort -u \
+                | awk -F: '{ file=$1; if (file != last) { print ""; print "**" file "**"; last=file } print "- " $0 }'
+            else
+              echo "No compiler errors found in the build log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload full Gradle log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-aab-log-${{ github.sha }}
+          path: ${{ runner.temp }}/gradle-aab.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify freshly generated AAB
         shell: bash
@@ -192,7 +224,7 @@ jobs:
       - name: Upload latest AAB
         uses: actions/upload-artifact@v4
         with:
-          name: latest-AAB
+          name: latest-AAB-${{ github.sha }}
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14

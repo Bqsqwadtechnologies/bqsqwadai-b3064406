@@ -163,13 +163,47 @@ jobs:
         run: echo "BUILD_STARTED_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Build release APK from exact checkout
+        id: gradle_build
         working-directory: ${{ env.APP_DIR }}
         env:
           BQ_ANDROID_KEYSTORE: ${{ runner.temp }}/signing.keystore
           BQ_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           BQ_ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           BQ_ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon clean assembleRelease --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon clean assembleRelease --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle-apk.log"
+          status=${PIPESTATUS[0]}
+          echo "gradle_status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Summarize all compiler errors
+        if: always()
+        shell: bash
+        run: |
+          LOG="$RUNNER_TEMP/gradle-apk.log"
+          test -f "$LOG" || exit 0
+          {
+            echo "### Kotlin/Java compiler errors (grouped by file)"
+            if grep -qE '^(e: |.*error:)' "$LOG"; then
+              grep -E '^(e: |.*error:)' "$LOG" \
+                | sed -E 's|^e: file://||; s|^e: ||' \
+                | sort -u \
+                | awk -F: '{ file=$1; if (file != last) { print ""; print "**" file "**"; last=file } print "- " $0 }'
+            else
+              echo "No compiler errors found in the build log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload full Gradle log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-apk-log-${{ github.sha }}
+          path: ${{ runner.temp }}/gradle-apk.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify freshly generated APK
         shell: bash
@@ -194,7 +228,7 @@ jobs:
       - name: Upload latest APK
         uses: actions/upload-artifact@v4
         with:
-          name: latest-APK
+          name: latest-APK-${{ github.sha }}
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
