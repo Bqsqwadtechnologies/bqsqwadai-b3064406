@@ -1,15 +1,13 @@
 name: BQ Sqwad AI - Native APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: bq-sqwad-ai-apk-${{ github.ref }}
+  group: bq-sqwad-ai-apk-manual
   cancel-in-progress: false
 
 env:
