@@ -1,15 +1,13 @@
 name: BQ Sqwad AI - Native AAB
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: bq-sqwad-ai-aab-${{ github.ref }}
+  group: bq-sqwad-ai-aab-manual
   cancel-in-progress: false
 
 env:
