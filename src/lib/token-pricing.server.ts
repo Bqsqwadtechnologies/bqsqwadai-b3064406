@@ -1,0 +1,166 @@
+/**
+ * Token & generation cost engine — server only.
+ *
+ * The backend is the only place a charge is ever calculated. Administrators
+ * configure rules at runtime; nothing here has a hardcoded price, and no
+ * fallback rate exists. When no active rule matches, `chargeForTokens` throws
+ * so the caller reports honestly that usage could not be priced instead of
+ * charging a made-up amount.
+ */
+import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
+import { newId } from "@/lib/business.server";
+import type { ChargeBreakdown, GenerationRule, TokenRule } from "@/lib/token-pricing";
+
+type Row = Record<string, unknown>;
+const str = (v: unknown, f = "") => (v === undefined || v === null ? f : String(v));
+const num = (v: unknown, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
+const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
+const now = () => new Date().toISOString();
+
+export class PricingUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PricingUnavailableError";
+  }
+}
+
+function toTokenRule(row: Row): TokenRule {
+  return {
+    id: str(row.id),
+    model: str(row.model, "*"),
+    provider: str(row.provider),
+    inputCreditsPer1k: num(row.inputCreditsPer1k),
+    outputCreditsPer1k: num(row.outputCreditsPer1k),
+    minimumCredits: num(row.minimumCredits),
+    status: (str(row.status, "inactive") as TokenRule["status"]) ?? "inactive",
+    effectiveFrom: str(row.effectiveFrom),
+    plans: list(row.plans),
+    features: list(row.features),
+    version: num(row.version, 1),
+    updatedAt: str(row.updatedAt),
+  };
+}
+
+function toGenerationRule(row: Row): GenerationRule {
+  return {
+    id: str(row.id),
+    operation: str(row.operation),
+    label: str(row.label),
+    credits: num(row.credits),
+    creditsPerUnit: num(row.creditsPerUnit),
+    unit: (str(row.unit, "none") as GenerationRule["unit"]) ?? "none",
+    status: (str(row.status, "inactive") as GenerationRule["status"]) ?? "inactive",
+    version: num(row.version, 1),
+    updatedAt: str(row.updatedAt),
+  };
+}
+
+export async function listTokenRules(): Promise<TokenRule[]> {
+  return (await adminListDocs("tokenPricingRules")).map(toTokenRule).sort((a, b) =>
+    `${a.provider}${a.model}`.localeCompare(`${b.provider}${b.model}`),
+  );
+}
+
+export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
+  const id = rule.id || newId();
+  const record: TokenRule = {
+    ...rule,
+    id,
+    version: Math.max(1, rule.version) + (rule.id ? 1 : 0),
+    effectiveFrom: rule.effectiveFrom || now(),
+    updatedAt: now(),
+  };
+  await adminSetDoc(`tokenPricingRules/${id}`, record as never);
+  return record;
+}
+
+export const deleteTokenRule = (id: string) => adminDeleteDoc(`tokenPricingRules/${id}`);
+
+export async function listGenerationRules(): Promise<GenerationRule[]> {
+  return (await adminListDocs("generationCostRules"))
+    .map(toGenerationRule)
+    .sort((a, b) => a.operation.localeCompare(b.operation));
+}
+
+export async function saveGenerationRule(rule: GenerationRule): Promise<GenerationRule> {
+  const id = rule.id || newId();
+  const record: GenerationRule = {
+    ...rule,
+    id,
+    version: Math.max(1, rule.version) + (rule.id ? 1 : 0),
+    updatedAt: now(),
+  };
+  await adminSetDoc(`generationCostRules/${id}`, record as never);
+  return record;
+}
+
+export const deleteGenerationRule = (id: string) => adminDeleteDoc(`generationCostRules/${id}`);
+
+/** Most specific active rule wins: exact model over provider wildcard. */
+export async function resolveTokenRule(input: {
+  model: string;
+  provider: string;
+  feature?: string;
+  planId?: string | null;
+}): Promise<TokenRule | null> {
+  const rules = (await listTokenRules()).filter((rule) => {
+    if (rule.status !== "active") return false;
+    if (rule.provider && rule.provider !== input.provider) return false;
+    if (rule.model !== "*" && rule.model !== input.model) return false;
+    if (rule.features.length > 0 && input.feature && !rule.features.includes(input.feature)) return false;
+    if (rule.plans.length > 0 && input.planId && !rule.plans.includes(input.planId)) return false;
+    if (rule.effectiveFrom && new Date(rule.effectiveFrom).getTime() > Date.now()) return false;
+    return true;
+  });
+  return rules.sort((a, b) => (a.model === "*" ? 1 : 0) - (b.model === "*" ? 1 : 0))[0] ?? null;
+}
+
+/**
+ * Prices measured usage. `inputTokens`/`outputTokens` must come from the
+ * provider's own usage report — never from a client estimate.
+ */
+export async function chargeForTokens(input: {
+  model: string;
+  provider: string;
+  feature: string;
+  planId?: string | null;
+  inputTokens: number;
+  outputTokens: number;
+}): Promise<ChargeBreakdown> {
+  const rule = await resolveTokenRule(input);
+  if (!rule) {
+    throw new PricingUnavailableError(
+      "No active token rate is configured for this model, so this usage cannot be priced.",
+    );
+  }
+  const raw =
+    (input.inputTokens / 1000) * rule.inputCreditsPer1k +
+    (input.outputTokens / 1000) * rule.outputCreditsPer1k;
+  const credits = Number(Math.max(raw, rule.minimumCredits).toFixed(4));
+  return {
+    credits,
+    ruleId: rule.id,
+    ruleVersion: `${rule.id}:v${rule.version}`,
+    inputTokens: input.inputTokens,
+    outputTokens: input.outputTokens,
+    model: input.model,
+    provider: input.provider,
+  };
+}
+
+/** Price for a non-token generation. Throws when no active rule exists. */
+export async function chargeForGeneration(operation: string, units = 0): Promise<{
+  credits: number;
+  ruleVersion: string;
+}> {
+  const rule = (await listGenerationRules()).find(
+    (r) => r.operation === operation && r.status === "active",
+  );
+  if (!rule) {
+    throw new PricingUnavailableError(
+      `No active cost is configured for "${operation}", so it cannot be charged.`,
+    );
+  }
+  const credits = Number((rule.credits + rule.creditsPerUnit * Math.max(0, units)).toFixed(4));
+  return { credits, ruleVersion: `${rule.id}:v${rule.version}` };
+}
