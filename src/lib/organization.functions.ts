@@ -595,14 +595,13 @@ export const adminSaveOrganizationPlan = createServerFn({ method: "POST" })
     const org = await import("@/lib/organization.server");
     const audit = await import("@/lib/audit.server");
     const saved = await org.savePlan({ ...data.plan, updatedAt: new Date().toISOString() });
-    await audit
-      .logAdminAction?.({
-        actorUid: identity.uid,
-        actorEmail: identity.email ?? null,
-        action: "organization.plan.saved",
-        detail: `${saved.name} (${saved.status})`,
-      })
-      .catch(() => undefined);
+    await audit.logAudit({
+      actorUid: identity.uid,
+      actorEmail: identity.email ?? null,
+      action: "organization.plan.saved",
+      target: saved.id,
+      metadata: { name: saved.name, status: saved.status, priceUsd: saved.priceUsd },
+    });
     return saved;
   });
 
