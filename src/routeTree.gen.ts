@@ -26,6 +26,7 @@ import { Route as ProductsRouteImport } from './routes/products'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as OrganizationRouteImport } from './routes/organization'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LifemattersRouteImport } from './routes/lifematters'
 import { Route as LearningRouteImport } from './routes/learning'
@@ -166,6 +167,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrganizationRoute = OrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -477,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
+  '/organization': typeof OrganizationRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
@@ -551,6 +558,7 @@ export interface FileRoutesByTo {
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
+  '/organization': typeof OrganizationRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
@@ -627,6 +635,7 @@ export interface FileRoutesById {
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
+  '/organization': typeof OrganizationRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
@@ -704,6 +713,7 @@ export interface FileRouteTypes {
     | '/learning'
     | '/lifematters'
     | '/login'
+    | '/organization'
     | '/pricing'
     | '/privacy'
     | '/privacy-policy'
@@ -778,6 +788,7 @@ export interface FileRouteTypes {
     | '/learning'
     | '/lifematters'
     | '/login'
+    | '/organization'
     | '/pricing'
     | '/privacy'
     | '/privacy-policy'
@@ -853,6 +864,7 @@ export interface FileRouteTypes {
     | '/learning'
     | '/lifematters'
     | '/login'
+    | '/organization'
     | '/pricing'
     | '/privacy'
     | '/privacy-policy'
@@ -929,6 +941,7 @@ export interface RootRouteChildren {
   LearningRoute: typeof LearningRoute
   LifemattersRoute: typeof LifemattersRoute
   LoginRoute: typeof LoginRoute
+  OrganizationRoute: typeof OrganizationRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
@@ -1097,6 +1110,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organization': {
+      id: '/organization'
+      path: '/organization'
+      fullPath: '/organization'
+      preLoaderRoute: typeof OrganizationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1542,6 +1562,7 @@ const rootRouteChildren: RootRouteChildren = {
   LearningRoute: LearningRoute,
   LifemattersRoute: LifemattersRoute,
   LoginRoute: LoginRoute,
+  OrganizationRoute: OrganizationRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
