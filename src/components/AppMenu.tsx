@@ -133,6 +133,9 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
           <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
             <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+            <Link to="/organization" className="flex items-center gap-2">Organization AI</Link>
+          </DropdownMenuItem>
           
           {user && (
             <>
