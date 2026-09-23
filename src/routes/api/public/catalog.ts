@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api/public/catalog")({
               organizationPlans,
               paymentPlans: BQ_PLANS.map((plan) => ({
                 ...plan,
-                intervalLabel: INTERVAL_LABEL[plan.interval],
+                intervalLabel: INTERVAL_LABEL[plan.billingInterval],
               })),
               integrations: integrations(),
             },
