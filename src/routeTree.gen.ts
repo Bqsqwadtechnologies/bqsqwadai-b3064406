@@ -72,6 +72,7 @@ import { Route as ApiPublicLegalRouteImport } from './routes/api/public/legal'
 import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
+import { Route as ApiPublicCatalogRouteImport } from './routes/api/public/catalog'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
@@ -404,6 +405,11 @@ const ApiPublicCreditReconcileRoute =
     path: '/api/public/credit-reconcile',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCatalogRoute = ApiPublicCatalogRouteImport.update({
+  id: '/api/public/catalog',
+  path: '/api/public/catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
   id: '/api/public/business-chat',
   path: '/api/public/business-chat',
@@ -529,6 +535,7 @@ export interface FileRoutesByFullPath {
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/catalog': typeof ApiPublicCatalogRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
@@ -605,6 +612,7 @@ export interface FileRoutesByTo {
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/catalog': typeof ApiPublicCatalogRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
@@ -683,6 +691,7 @@ export interface FileRoutesById {
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
+  '/api/public/catalog': typeof ApiPublicCatalogRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
@@ -762,6 +771,7 @@ export interface FileRouteTypes {
     | '/api/native/referrals'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/catalog'
     | '/api/public/credit-reconcile'
     | '/api/public/health'
     | '/api/public/heygen-webhook'
@@ -838,6 +848,7 @@ export interface FileRouteTypes {
     | '/api/native/referrals'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/catalog'
     | '/api/public/credit-reconcile'
     | '/api/public/health'
     | '/api/public/heygen-webhook'
@@ -915,6 +926,7 @@ export interface FileRouteTypes {
     | '/api/native/referrals'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
+    | '/api/public/catalog'
     | '/api/public/credit-reconcile'
     | '/api/public/health'
     | '/api/public/heygen-webhook'
@@ -990,6 +1002,7 @@ export interface RootRouteChildren {
   ApiNativeReferralsRoute: typeof ApiNativeReferralsRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
+  ApiPublicCatalogRoute: typeof ApiPublicCatalogRoute
   ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicHeygenWebhookRoute: typeof ApiPublicHeygenWebhookRoute
@@ -1447,6 +1460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCreditReconcileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/catalog': {
+      id: '/api/public/catalog'
+      path: '/api/public/catalog'
+      fullPath: '/api/public/catalog'
+      preLoaderRoute: typeof ApiPublicCatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/business-chat': {
       id: '/api/public/business-chat'
       path: '/api/public/business-chat'
@@ -1619,6 +1639,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativeReferralsRoute: ApiNativeReferralsRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
+  ApiPublicCatalogRoute: ApiPublicCatalogRoute,
   ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicHeygenWebhookRoute: ApiPublicHeygenWebhookRoute,
