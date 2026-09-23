@@ -68,6 +68,7 @@ import { Route as ApiPublicReportRouteImport } from './routes/api/public/report'
 import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
+import { Route as ApiPublicLegalRouteImport } from './routes/api/public/legal'
 import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
@@ -382,6 +383,11 @@ const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
   path: '/api/public/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLegalRoute = ApiPublicLegalRouteImport.update({
+  id: '/api/public/legal',
+  path: '/api/public/legal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHeygenWebhookRoute = ApiPublicHeygenWebhookRouteImport.update({
   id: '/api/public/heygen-webhook',
   path: '/api/public/heygen-webhook',
@@ -526,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
+  '/api/public/legal': typeof ApiPublicLegalRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
@@ -601,6 +608,7 @@ export interface FileRoutesByTo {
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
+  '/api/public/legal': typeof ApiPublicLegalRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
@@ -678,6 +686,7 @@ export interface FileRoutesById {
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
+  '/api/public/legal': typeof ApiPublicLegalRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
@@ -756,6 +765,7 @@ export interface FileRouteTypes {
     | '/api/public/credit-reconcile'
     | '/api/public/health'
     | '/api/public/heygen-webhook'
+    | '/api/public/legal'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
@@ -831,6 +841,7 @@ export interface FileRouteTypes {
     | '/api/public/credit-reconcile'
     | '/api/public/health'
     | '/api/public/heygen-webhook'
+    | '/api/public/legal'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
@@ -907,6 +918,7 @@ export interface FileRouteTypes {
     | '/api/public/credit-reconcile'
     | '/api/public/health'
     | '/api/public/heygen-webhook'
+    | '/api/public/legal'
     | '/api/public/meta'
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
@@ -981,6 +993,7 @@ export interface RootRouteChildren {
   ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicHeygenWebhookRoute: typeof ApiPublicHeygenWebhookRoute
+  ApiPublicLegalRoute: typeof ApiPublicLegalRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   ApiPublicReferralPeriodsRoute: typeof ApiPublicReferralPeriodsRoute
@@ -1406,6 +1419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/legal': {
+      id: '/api/public/legal'
+      path: '/api/public/legal'
+      fullPath: '/api/public/legal'
+      preLoaderRoute: typeof ApiPublicLegalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/heygen-webhook': {
       id: '/api/public/heygen-webhook'
       path: '/api/public/heygen-webhook'
@@ -1602,6 +1622,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicHeygenWebhookRoute: ApiPublicHeygenWebhookRoute,
+  ApiPublicLegalRoute: ApiPublicLegalRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   ApiPublicReferralPeriodsRoute: ApiPublicReferralPeriodsRoute,
