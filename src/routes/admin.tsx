@@ -10,6 +10,7 @@ import { lazy, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Bot,
+  Building2,
   Coins,
   Handshake,
   Film,
@@ -122,6 +123,20 @@ const AdminVideoTraining = lazy(() =>
 
 const AdminConsentCenter = lazy(() =>
   import("@/components/admin/AdminConsentCenter").then((m) => ({ default: m.AdminConsentCenter })),
+);
+
+const AdminLegalCenter = lazy(() =>
+  import("@/components/admin/AdminLegalCenter").then((m) => ({ default: m.AdminLegalCenter })),
+);
+
+const AdminOrganizationPlans = lazy(() =>
+  import("@/components/admin/AdminOrganizationPlans").then((m) => ({
+    default: m.AdminOrganizationPlans,
+  })),
+);
+
+const AdminTokenPricing = lazy(() =>
+  import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
 );
 
 export const Route = createFileRoute("/admin")({
@@ -299,6 +314,62 @@ const CATEGORIES: Category[] = [
     icon: ScrollText,
     keywords: ["privacy", "consent", "policy", "cookies", "gdpr", "opt-in", "opt-out", "terms"],
     render: () => <AdminConsentCenter />,
+  },
+  {
+    id: "legal",
+    label: "Legal & privacy pages",
+    icon: ScrollText,
+    keywords: [
+      "legal",
+      "privacy policy",
+      "terms",
+      "terms and conditions",
+      "refund",
+      "copyright",
+      "community guidelines",
+      "ai usage",
+      "account deletion",
+      "sections",
+      "version history",
+      "publish",
+      "last updated",
+    ],
+    render: () => <AdminLegalCenter />,
+  },
+  {
+    id: "organizations",
+    label: "Organization plans",
+    icon: Building2,
+    keywords: [
+      "organization",
+      "organisation",
+      "org plans",
+      "departments",
+      "teams",
+      "workspaces",
+      "member limit",
+      "token allowance",
+      "enterprise",
+    ],
+    render: () => <AdminOrganizationPlans />,
+  },
+  {
+    id: "tokens",
+    label: "Token & generation costs",
+    icon: Coins,
+    keywords: [
+      "tokens",
+      "token pricing",
+      "input tokens",
+      "output tokens",
+      "model rates",
+      "generation cost",
+      "image cost",
+      "video cost",
+      "transcription",
+      "embeddings",
+    ],
+    render: () => <AdminTokenPricing />,
   },
 
   {

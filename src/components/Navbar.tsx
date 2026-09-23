@@ -18,6 +18,7 @@ const links = [
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
   { to: "/business", label: "Business Plan" },
+  { to: "/organization", label: "Organization" },
 ] as const;
 
 export function Navbar() {
