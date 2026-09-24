@@ -276,7 +276,26 @@ export function AdminTokenPricing() {
         </div>
 
         <div className="panel space-y-4 p-5">
-          <h3 className="font-semibold">Generation costs</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Generation costs</h3>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setGenDraft((p) => ({
+                  ...p,
+                  operation: "web.search",
+                  label: "Web search (Tavily)",
+                  unit: "none",
+                }))
+              }
+            >
+              Price web search (Tavily)
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Any cost from 0.00000 upward is allowed. 0 makes the operation free.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               value={genDraft.operation}
