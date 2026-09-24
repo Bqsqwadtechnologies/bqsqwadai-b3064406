@@ -122,7 +122,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(tokenDraft.inputCreditsPer1k)}
                 onChange={(e) =>
                   setTokenDraft((p) => ({ ...p, inputCreditsPer1k: Number(e.target.value) }))
@@ -135,7 +135,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(tokenDraft.outputCreditsPer1k)}
                 onChange={(e) =>
                   setTokenDraft((p) => ({ ...p, outputCreditsPer1k: Number(e.target.value) }))
@@ -148,7 +148,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(tokenDraft.minimumCredits)}
                 onChange={(e) =>
                   setTokenDraft((p) => ({ ...p, minimumCredits: Number(e.target.value) }))
@@ -276,7 +276,26 @@ export function AdminTokenPricing() {
         </div>
 
         <div className="panel space-y-4 p-5">
-          <h3 className="font-semibold">Generation costs</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Generation costs</h3>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setGenDraft((p) => ({
+                  ...p,
+                  operation: "web.search",
+                  label: "Web search (Tavily)",
+                  unit: "none",
+                }))
+              }
+            >
+              Price web search (Tavily)
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Any cost from 0.00000 upward is allowed. 0 makes the operation free.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               value={genDraft.operation}
@@ -295,7 +314,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(genDraft.credits)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, credits: Number(e.target.value) }))}
                 className="mt-1"
@@ -306,7 +325,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(genDraft.creditsPerUnit)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, creditsPerUnit: Number(e.target.value) }))}
                 className="mt-1"

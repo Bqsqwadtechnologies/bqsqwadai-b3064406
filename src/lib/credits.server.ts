@@ -168,7 +168,7 @@ export const ADMIN_CREDITS = 999_999_999;
  */
 export function roundCredits(value: number): number {
   if (!Number.isFinite(value)) return 0;
-  return Math.round(value * 10_000) / 10_000;
+  return Math.round(value * 100_000) / 100_000;
 }
 
 /**
