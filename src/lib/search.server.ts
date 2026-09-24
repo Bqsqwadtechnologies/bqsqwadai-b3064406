@@ -220,3 +220,62 @@ export async function searchWeb(query: string, limit = 5): Promise<SearchRespons
     limited: true,
   };
 }
+
+/** Operation id the admin prices under Admin → Token & generation pricing. */
+export const WEB_SEARCH_OPERATION = "web.search";
+
+/**
+ * Charged web search. The per-search cost is ONLY what the administrator set
+ * (any value from 0.00000 up). When no active rule exists the search runs and
+ * is recorded as unpriced — nothing is invented. Credits are taken only when
+ * the search actually returned results.
+ */
+export async function searchWebCharged(input: {
+  uid: string | null;
+  query: string;
+  limit?: number;
+  feature: string;
+  requestId?: string;
+}): Promise<SearchResponse & { creditsCharged: number; priced: boolean }> {
+  let credits = 0;
+  let priced = false;
+  let ruleVersion = "unpriced";
+  try {
+    const { chargeForGeneration } = await import("./token-pricing.server");
+    const rule = await chargeForGeneration(WEB_SEARCH_OPERATION, 1);
+    credits = rule.credits;
+    ruleVersion = rule.ruleVersion;
+    priced = true;
+  } catch {
+    /* no active admin rule → unpriced */
+  }
+  const isGuest = !input.uid || input.uid === "GUEST";
+  if (priced && credits > 0 && isGuest) {
+    throw new Error("Sign in to use web search.");
+  }
+  if (priced && credits > 0 && !isGuest) {
+    const { getBalance } = await import("./credits.server").catch(() => ({ getBalance: undefined as any }));
+    if (typeof getBalance === "function") {
+      const bal = await getBalance(input.uid!).catch(() => null);
+      if (bal && typeof bal.total === "number" && bal.total < credits) {
+        throw new Error(`Not enough credits for web search (costs ${credits}).`);
+      }
+    }
+  }
+  const res = await searchWeb(input.query, input.limit ?? 5);
+  let charged = 0;
+  if (priced && credits > 0 && !isGuest && res.results.length) {
+    const { spendCredits } = await import("./credits.server");
+    await spendCredits({
+      uid: input.uid!,
+      feature: input.feature,
+      credits,
+      type: "usage",
+      note: `Web search (${res.provider})`,
+      metadata: { operation: WEB_SEARCH_OPERATION, ruleVersion },
+      requestId: input.requestId ? `${input.requestId}-search-${Date.now()}` : undefined,
+    });
+    charged = credits;
+  }
+  return { ...res, creditsCharged: charged, priced };
+}

@@ -122,7 +122,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(tokenDraft.inputCreditsPer1k)}
                 onChange={(e) =>
                   setTokenDraft((p) => ({ ...p, inputCreditsPer1k: Number(e.target.value) }))
@@ -135,7 +135,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(tokenDraft.outputCreditsPer1k)}
                 onChange={(e) =>
                   setTokenDraft((p) => ({ ...p, outputCreditsPer1k: Number(e.target.value) }))
@@ -148,7 +148,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(tokenDraft.minimumCredits)}
                 onChange={(e) =>
                   setTokenDraft((p) => ({ ...p, minimumCredits: Number(e.target.value) }))
@@ -295,7 +295,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(genDraft.credits)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, credits: Number(e.target.value) }))}
                 className="mt-1"
@@ -306,7 +306,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0001"
+                step="0.00001"
                 value={String(genDraft.creditsPerUnit)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, creditsPerUnit: Number(e.target.value) }))}
                 className="mt-1"

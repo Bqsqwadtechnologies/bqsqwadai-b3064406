@@ -262,8 +262,14 @@ export const Route = createFileRoute("/api/chat")({
             }),
             execute: async ({ query }) => {
               try {
-                const { searchWeb } = await import("@/lib/search.server");
-                const res = await searchWeb(query, 5);
+                const { searchWebCharged } = await import("@/lib/search.server");
+                const res = await searchWebCharged({
+                  uid,
+                  query,
+                  limit: 5,
+                  feature: "chat.web_search",
+                  requestId: ctx.requestId,
+                });
                 logTrace(ctx, "web_search executed", {
                   provider: res.provider,
                   count: res.results.length,
@@ -276,7 +282,8 @@ export const Route = createFileRoute("/api/chat")({
                 };
               } catch (e) {
                 logError(ctx, "web_search failed", e);
-                return { error: "Web search is temporarily unavailable.", results: [] };
+                const msg = e instanceof Error && /credits|Sign in/.test(e.message) ? e.message : "Web search is temporarily unavailable.";
+                return { error: msg, results: [] };
               }
             },
           });

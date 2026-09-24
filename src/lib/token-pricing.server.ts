@@ -136,7 +136,7 @@ export async function chargeForTokens(input: {
   const raw =
     (input.inputTokens / 1000) * rule.inputCreditsPer1k +
     (input.outputTokens / 1000) * rule.outputCreditsPer1k;
-  const credits = Number(Math.max(raw, rule.minimumCredits).toFixed(4));
+  const credits = Number(Math.max(raw, rule.minimumCredits).toFixed(5));
   return {
     credits,
     ruleId: rule.id,
@@ -161,6 +161,6 @@ export async function chargeForGeneration(operation: string, units = 0): Promise
       `No active cost is configured for "${operation}", so it cannot be charged.`,
     );
   }
-  const credits = Number((rule.credits + rule.creditsPerUnit * Math.max(0, units)).toFixed(4));
+  const credits = Number((rule.credits + rule.creditsPerUnit * Math.max(0, units)).toFixed(5));
   return { credits, ruleVersion: `${rule.id}:v${rule.version}` };
 }
