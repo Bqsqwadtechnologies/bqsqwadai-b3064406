@@ -258,6 +258,13 @@ export function AdminLegalCenter() {
                 />
               </div>
 
+              <PasteImport
+                onImport={(rows, mode) => {
+                  setSections((cur) => (mode === "replace" ? rows : [...cur, ...rows]));
+                  toast.success(`Arranged into ${rows.length} sections — review, then Save draft or Publish.`);
+                }}
+              />
+
               <div className="space-y-3">
                 {sections.map((s, i) => (
                   <div
