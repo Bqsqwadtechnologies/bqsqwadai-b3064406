@@ -2,8 +2,8 @@
  * Legal & Privacy document store (server side).
  *
  * Firestore layout
- *  - config/legalDocs/{slug}            the published document users see
- *  - config/legalDrafts/{slug}          administrator working copy (never public)
+ *  - legalDocs/{slug}                   the published document users see
+ *  - legalDrafts/{slug}                 administrator working copy (never public)
  *  - legalVersions/{slug}__{version}    immutable snapshot of every publish
  *
  * A document is seeded from `LEGAL_DEFAULTS` the first time it is read, so the
@@ -18,8 +18,8 @@ import {
   type LegalSlug,
 } from "./legal-content";
 
-const docPath = (slug: LegalSlug) => `config/legalDocs/${slug}`;
-const draftPath = (slug: LegalSlug) => `config/legalDrafts/${slug}`;
+const docPath = (slug: LegalSlug) => `legalDocs/${slug}`;
+const draftPath = (slug: LegalSlug) => `legalDrafts/${slug}`;
 const versionPath = (slug: LegalSlug, version: number) => `legalVersions/${slug}__${version}`;
 
 function coerceSections(value: unknown, fallback: LegalSection[]): LegalSection[] {
