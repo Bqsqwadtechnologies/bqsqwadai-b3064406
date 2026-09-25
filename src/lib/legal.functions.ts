@@ -22,7 +22,7 @@ const adminInput = z.object({ idToken: z.string().min(20) });
 const sectionSchema = z.object({
   id: z.string().max(64).optional(),
   heading: z.string().min(1).max(200),
-  body: z.string().max(40_000),
+  body: z.string().max(200_000),
 });
 
 /** Public: the document the website and any other client must render. */
@@ -82,7 +82,7 @@ export const saveLegalDraftFn = createServerFn({ method: "POST" })
         title: z.string().min(1).max(200).optional(),
         description: z.string().max(600).optional(),
         updated: z.string().min(1).max(80).optional(),
-        sections: z.array(sectionSchema).max(80).optional(),
+        sections: z.array(sectionSchema).max(200).optional(),
       })
       .parse(data),
   )

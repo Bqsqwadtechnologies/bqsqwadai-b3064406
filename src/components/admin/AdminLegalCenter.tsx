@@ -38,6 +38,7 @@ import {
   setLegalPublishedFn,
 } from "@/lib/legal.functions";
 import { cn } from "@/lib/utils";
+import { LegalPasteImport } from "@/components/admin/LegalPasteImport";
 
 type State = Awaited<ReturnType<typeof getLegalAdminState>>;
 type Section = { id?: string; heading: string; body: string };
@@ -257,6 +258,13 @@ export function AdminLegalCenter() {
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
+
+              <LegalPasteImport
+                onImport={(rows, mode) => {
+                  setSections((cur) => (mode === "replace" ? rows : [...cur, ...rows]));
+                  toast.success(`Arranged into ${rows.length} sections — review, then Save draft or Publish.`);
+                }}
+              />
 
               <div className="space-y-3">
                 {sections.map((s, i) => (
