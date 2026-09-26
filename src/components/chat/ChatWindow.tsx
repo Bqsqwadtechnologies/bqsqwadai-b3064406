@@ -299,11 +299,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       // for me?" → normal AI). Only a clear instruction loads the engine, and
       // even then only the instant local parser runs — no remote interpreter,
       // no timeout, no freeze.
-      const deviceOutcome = couldBeDeviceCommand(text)
-        ? await import("@/lib/device/spoken").then((m) =>
-            m.handleSpokenDeviceCommand(text, { allowRemoteInterpreter: false }),
-          )
-        : null;
+      // Typed chat only runs a phone action when the user DELIBERATELY asks
+      // for one with the "/phone" (or "/device") prefix. Everyday words like
+      // "open", "call" or "text" always go straight to the AI.
+      const commandMatch = /^\/(phone|device)\s+(.+)$/i.exec(text.trim());
+      const commandText = commandMatch?.[2]?.trim() ?? "";
+      const deviceOutcome =
+        commandText && couldBeDeviceCommand(commandText)
+          ? await import("@/lib/device/spoken").then((m) =>
+              m.handleSpokenDeviceCommand(commandText, { allowRemoteInterpreter: false }),
+            )
+          : null;
       if (deviceOutcome) {
         setInput("");
         setIsTyping(false);
