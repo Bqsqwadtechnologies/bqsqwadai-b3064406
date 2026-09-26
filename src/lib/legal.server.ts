@@ -75,8 +75,30 @@ export async function getPublishedLegalDocument(slug: string): Promise<LegalDocu
   return coerceDocument(slug, (row as Record<string, unknown> | null) ?? null);
 }
 
+/**
+ * What the PUBLIC may see. A document the admin has hidden keeps its title but
+ * none of its content, so the page and API never leak unpublished wording.
+ */
+export async function getPublicLegalDocument(slug: string): Promise<LegalDocument> {
+  const doc = await getPublishedLegalDocument(slug);
+  if (doc.published) return doc;
+  return {
+    ...doc,
+    description: "This document is currently unavailable.",
+    sections: [
+      {
+        id: "unavailable",
+        heading: "Currently unavailable",
+        body: "This document is not published right now. Please check back later or contact support.",
+      },
+    ],
+  } as LegalDocument;
+}
+
+/** Public list — hidden documents are left out entirely. */
 export async function listPublishedLegalDocuments(): Promise<LegalDocument[]> {
-  return Promise.all(LEGAL_SLUGS.map((slug) => getPublishedLegalDocument(slug)));
+  const docs = await Promise.all(LEGAL_SLUGS.map((slug) => getPublishedLegalDocument(slug)));
+  return docs.filter((d) => d.published);
 }
 
 /** The administrator working copy — falls back to the published document. */

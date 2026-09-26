@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=300",
+      "cache-control": "public, max-age=60",
     },
   });
 
@@ -28,7 +28,9 @@ export const Route = createFileRoute("/api/public/legal")({
         const legal = await import("@/lib/legal.server");
         if (slug) {
           if (!isLegalSlug(slug)) return json({ error: "Unknown document." }, 404);
-          return json({ document: await legal.getPublishedLegalDocument(slug) });
+          const doc = await legal.getPublishedLegalDocument(slug);
+          if (!doc.published) return json({ error: "This document is currently unavailable." }, 404);
+          return json({ document: doc });
         }
         return json({ documents: await legal.listPublishedLegalDocuments() });
       },
