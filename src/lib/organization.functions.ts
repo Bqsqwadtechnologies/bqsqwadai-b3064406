@@ -585,6 +585,7 @@ export const adminSaveOrganizationPlan = createServerFn({ method: "POST" })
           trialDays: z.number().int().min(0).max(365),
           autoRenew: z.boolean(),
           recommended: z.boolean(),
+          isDefault: z.boolean().default(false),
           sortOrder: z.number().int().min(0).max(999),
         }),
       })

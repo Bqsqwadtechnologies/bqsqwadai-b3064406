@@ -42,6 +42,7 @@ const BLANK: OrgPlan = {
   trialDays: 0,
   autoRenew: true,
   recommended: false,
+  isDefault: false,
   sortOrder: 0,
   updatedAt: "",
 };
@@ -103,6 +104,7 @@ export function AdminOrganizationPlans() {
             trialDays: Math.trunc(Number(draft.trialDays)),
             autoRenew: draft.autoRenew,
             recommended: draft.recommended,
+            isDefault: draft.isDefault,
             sortOrder: Math.trunc(Number(draft.sortOrder)),
           },
         },
@@ -276,6 +278,13 @@ export function AdminOrganizationPlans() {
                 onCheckedChange={(value) => setDraft((prev) => ({ ...prev, recommended: value }))}
               />
               Show as recommended
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Switch
+                checked={draft.isDefault}
+                onCheckedChange={(value) => setDraft((prev) => ({ ...prev, isDefault: value }))}
+              />
+              Default plan for new organizations
             </label>
           </div>
 

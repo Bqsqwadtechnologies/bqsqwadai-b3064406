@@ -607,6 +607,7 @@ function toPlan(row: Row): OrgPlan {
     trialDays: num(row.trialDays),
     autoRenew: bool(row.autoRenew, true),
     recommended: bool(row.recommended),
+    isDefault: bool(row.isDefault),
     sortOrder: num(row.sortOrder),
     updatedAt: str(row.updatedAt),
   };
@@ -631,6 +632,31 @@ export async function deletePlan(id: string): Promise<void> {
   await adminDeleteDoc(`organizationPlans/${id}`);
 }
 
+/** The admin-selected default plan (first active plan flagged as default). */
+export async function defaultPlan(): Promise<OrgPlan | null> {
+  const plans = await listPlans(false).catch(() => [] as OrgPlan[]);
+  return plans.find((p) => p.isDefault) ?? null;
+}
+
+/** Gives an organization with no plan the admin's default plan. */
+async function assignDefaultPlan(
+  orgId: string,
+): Promise<Pick<Organization, "planId" | "planStatus" | "planExpiresAt"> | null> {
+  const plan = await defaultPlan();
+  if (!plan) return null;
+  const trial = plan.trialDays > 0;
+  const planExpiresAt = trial
+    ? new Date(Date.now() + plan.trialDays * 86_400_000).toISOString()
+    : "";
+  const patch = {
+    planId: plan.id,
+    planStatus: (trial ? "trialing" : "active") as Organization["planStatus"],
+    planExpiresAt,
+  };
+  await adminSetDoc(`organizations/${orgId}`, patch as never);
+  return patch;
+}
+
 /** Resolves a plan and whether it is currently effective for an organization. */
 export async function planStateFor(org: Organization): Promise<{
   plan: OrgPlan | null;
@@ -639,7 +665,16 @@ export async function planStateFor(org: Organization): Promise<{
   reason: string | null;
 }> {
   if (!org.planId) {
-    return { plan: null, active: false, features: [], reason: "This organization has no plan yet." };
+    const assigned = await assignDefaultPlan(org.id);
+    if (!assigned) {
+      return {
+        plan: null,
+        active: false,
+        features: [],
+        reason: "No organization plan is available yet. An administrator needs to publish a default plan.",
+      };
+    }
+    org = { ...org, ...assigned };
   }
   const row = await adminGetDoc(`organizationPlans/${org.planId}`);
   if (!row) {
