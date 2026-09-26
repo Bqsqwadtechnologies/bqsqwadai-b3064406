@@ -144,8 +144,9 @@ export const Route = createFileRoute("/api/voice-turn")({
         const started = Date.now();
         const primary = providers[0]!;
         try {
+          const { withFallback } = await import("@/lib/ai-fallback.server");
           const result = (streamText as any)({
-            model: primary.model,
+            model: withFallback(primary.model, providers.slice(1).map((p: any) => p.model)),
             system,
             messages: [
               ...history,

@@ -285,6 +285,8 @@ export type OrgPlan = {
   trialDays: number;
   autoRenew: boolean;
   recommended: boolean;
+  /** New organizations start on this plan automatically. */
+  isDefault: boolean;
   sortOrder: number;
   updatedAt: string;
 };

@@ -1,6 +1,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { withFallback } from "@/lib/ai-fallback.server";
 
 import {
   aiModelConfigSync,
@@ -227,9 +228,9 @@ const BUILDERS: Array<{ id: ProviderId; build: (o: BuildOptions) => ResolvedChat
   // OpenAI is the PRIMARY provider.
   { id: "openai", build: (o) => openAiModel(tierOf(o)) },
   // Fallbacks: Only if OpenAI fails or is skipped.
+  // Gemini is the automatic backup whenever OpenAI fails.
+  { id: "google-gemini", build: directGeminiModel },
   { id: "lovable-gateway", build: gatewayModel },
-  // Gemini is intentionally NOT in the chat chain: it is reserved for
-  // long-video analysis and phone/device command interpretation only.
 
 ];
 
@@ -250,7 +251,14 @@ export function resolveChatProviders(options: BuildOptions = {}): ResolvedChatMo
 }
 
 export function resolveChatModel(options: BuildOptions = {}): ResolvedChatModel | null {
-  return resolveChatProviders(options)[0] ?? null;
+  const chain = resolveChatProviders(options);
+  const first = chain[0];
+  if (!first) return null;
+  // Every caller gets automatic failover: if OpenAI errors, Gemini answers.
+  return {
+    ...first,
+    model: withFallback(first.model, chain.slice(1).map((c) => c.model)),
+  } as ResolvedChatModel;
 }
 
 export function resolveFallbackChatModel(

@@ -29,8 +29,8 @@ const sectionSchema = z.object({
 export const getLegalDocument = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) => z.object({ slug: slugSchema }).parse(data))
   .handler(async ({ data }) => {
-    const { getPublishedLegalDocument } = await import("./legal.server");
-    return getPublishedLegalDocument(data.slug);
+    const { getPublicLegalDocument } = await import("./legal.server");
+    return getPublicLegalDocument(data.slug);
   });
 
 /** Public: all published legal documents, for menus and mobile clients. */
