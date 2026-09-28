@@ -13,6 +13,7 @@ import {
   Video,
   GraduationCap,
   Compass,
+  Building2,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -39,6 +40,7 @@ export const AI_FEATURES: (FeatureItem & { category: string })[] = [
 
   // SPECIALIZED
   { key: "business", label: "AI Business", description: "Strategic enterprise intelligence", icon: Briefcase, to: "/business", category: "SPECIALIZED" },
+  { key: "organization", label: "Organization AI", description: "Live church and organization studio: streaming, verses on screen, multi-camera.", icon: Building2, to: "/organization", category: "SPECIALIZED" },
   { key: "math", label: "AI Life Mathis", description: "Strategic life intelligence engine", icon: Compass, to: "/lifematters", category: "SPECIALIZED" },
   { key: "learning", label: "AI Learning", description: "Subject intelligence engine", icon: GraduationCap, to: "/learning", category: "SPECIALIZED" },
   { key: "companions", label: "AI Companions", description: "Relatable persona assistants", icon: MessageSquarePlus, to: "/companion", category: "SPECIALIZED" },
