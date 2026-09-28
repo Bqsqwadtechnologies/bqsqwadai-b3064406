@@ -259,3 +259,50 @@ export const adminDeleteStudioAddon = createServerFn({ method: "POST" })
     await audit({ uid: who.uid, email: who.email ?? null }, "studio.addon.deleted", data.addonId);
     return { ok: true as const };
   });
+
+/* ------------------------ On-air overlay (OBS / TV) ------------------------ */
+
+async function onAirKey(orgId: string): Promise<string> {
+  const { adminGetDoc, adminSetDoc } = await import("@/lib/firebase-admin.server");
+  const d = await adminGetDoc(`studioOnAir/${orgId}`);
+  if (d?.key) return String(d.key);
+  const key = crypto.randomUUID().replace(/-/g, "");
+  await adminSetDoc(`studioOnAir/${orgId}`, { orgId, key, payload: "", updatedAt: new Date().toISOString() } as never, false);
+  return key;
+}
+
+export const getDisplayKey = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    return { key: await onAirKey(data.orgId) };
+  })()));
+
+export const pushOnAir = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: token, orgId: id,
+    item: z.object({ title: z.string().max(120), text: z.string().max(1200), kind: z.string().max(30) }).nullable(),
+  }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const access = await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    await onAirKey(data.orgId);
+    const { adminSetDoc } = await import("@/lib/firebase-admin.server");
+    await adminSetDoc(`studioOnAir/${data.orgId}`, {
+      payload: data.item ? JSON.stringify({ ...data.item, style: access.ws.lowerThird, at: Date.now() }) : "",
+      updatedAt: new Date().toISOString(),
+    } as never);
+    return { ok: true as const };
+  })()));
+
+/** Public, key-protected read for the transparent overlay page. */
+export const getOnAir = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ orgId: id, key: z.string().min(16).max(64) }).parse(d))
+  .handler(async ({ data }) => {
+    const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+    const d = await adminGetDoc(`studioOnAir/${data.orgId}`);
+    if (!d || String(d.key) !== data.key) return { ok: false as const, item: null };
+    const p = String(d.payload ?? "");
+    return { ok: true as const, item: p ? (JSON.parse(p) as { title: string; text: string; kind: string; style: import("@/lib/studio-schema").LowerThirdStyle; at: number }) : null };
+  });
