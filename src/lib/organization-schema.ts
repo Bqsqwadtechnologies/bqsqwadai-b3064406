@@ -303,6 +303,13 @@ export const ORG_FEATURES = [
   "integrations",
   "memory",
   "prompts",
+  "studio_live",
+  "studio_youtube",
+  "studio_lower_thirds",
+  "studio_media",
+  "studio_schedule",
+  "studio_analytics",
+  "studio_watch_page",
 ] as const;
 
 export type OrgFeature = (typeof ORG_FEATURES)[number];
@@ -318,4 +325,11 @@ export const ORG_FEATURE_LABEL: Record<OrgFeature, string> = {
   integrations: "Integrations",
   memory: "Organization memory",
   prompts: "Prompt library",
+  studio_live: "Studio: live production workspace",
+  studio_youtube: "Studio: YouTube live streaming",
+  studio_lower_thirds: "Studio: lower thirds, verses & saved content",
+  studio_media: "Studio: media library",
+  studio_schedule: "Studio: order of service & schedule",
+  studio_analytics: "Studio: live analytics",
+  studio_watch_page: "Studio: public watch page",
 };

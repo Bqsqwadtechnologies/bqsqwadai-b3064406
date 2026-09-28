@@ -1,0 +1,177 @@
+/**
+ * Organization AI Studio (live church production) — shared, client-safe types.
+ * Prices, limits and activation all come from the admin at runtime; nothing
+ * here carries a price or a default limit.
+ */
+import type { OrgRole } from "@/lib/organization-schema";
+
+export const STUDIO_ROLES = ["owner", "operator", "viewer"] as const;
+export type StudioRole = (typeof STUDIO_ROLES)[number];
+export const STUDIO_ROLE_LABEL: Record<StudioRole, string> = {
+  owner: "Organization Owner",
+  operator: "Studio Operator",
+  viewer: "Viewer",
+};
+
+/** Org owners/admins are studio owners; everybody else is a viewer unless promoted. */
+export function baseStudioRole(orgRole: OrgRole): StudioRole {
+  return orgRole === "owner" || orgRole === "org_admin" ? "owner" : "viewer";
+}
+
+export const STUDIO_SECTIONS = [
+  "live",
+  "program",
+  "media",
+  "cameras",
+  "channels",
+  "lower_thirds",
+  "schedule",
+  "analytics",
+  "settings",
+  "guide",
+] as const;
+export type StudioSection = (typeof STUDIO_SECTIONS)[number];
+
+export type SavedItem = { id: string; trigger: string; text: string; kind: "saved" | "announcement" | "lyrics" | "giving" };
+export type ProgramItem = { id: string; title: string; kind: string; minutes: number; notes: string; done: boolean };
+export type MediaItem = { id: string; title: string; kind: "video" | "image" | "song" | "background" | "logo" | "other"; url: string; sizeMb: number };
+export type CameraSource = { id: string; name: string; kind: "phone" | "webcam" | "encoder" | "rtmp" | "srt"; notes: string; backup: boolean };
+
+export type LowerThirdStyle = {
+  position: "bottom" | "top" | "side" | "full";
+  fontSize: number;
+  textColor: string;
+  background: string;
+  animation: "fade" | "slide" | "none";
+  durationSec: number;
+  mode: "approve" | "auto";
+  translation: string;
+};
+
+export type StudioWorkspace = {
+  orgId: string;
+  name: string;
+  logoUrl: string;
+  isReligious: boolean;
+  theme: "dark" | "light";
+  operators: string[]; // member uids / emails promoted to operator
+  viewers: string[];
+  saved: SavedItem[];
+  program: ProgramItem[];
+  media: MediaItem[];
+  cameras: CameraSource[];
+  lowerThird: LowerThirdStyle;
+  watchPageEnabled: boolean;
+  givingUrl: string;
+  prayerUrl: string;
+  updatedAt: string;
+};
+
+/** Admin-set per-plan studio limits. 0 = not included. */
+export type StudioPlanLimits = {
+  planId: string;
+  channels: number;
+  cameras: number;
+  streamingHours: number;
+  storageMb: number;
+  aiMinutes: number;
+  updatedAt: string;
+};
+
+export type StudioAddon = {
+  id: string;
+  name: string;
+  kind: "storage" | "channels" | "cameras" | "streaming_hours";
+  amount: number;
+  price: number;
+  currency: string;
+  billingPeriod: "one_time" | "monthly" | "yearly";
+  active: boolean;
+  sortOrder: number;
+  updatedAt: string;
+};
+
+export type ChannelProvider = "youtube" | "facebook" | "instagram" | "tiktok" | "x" | "rtmp";
+export const CHANNEL_PROVIDERS: { id: ChannelProvider; label: string; note: string }[] = [
+  { id: "youtube", label: "YouTube Live", note: "Connect with Google. Requires live streaming enabled on the channel (can take 24h the first time)." },
+  { id: "facebook", label: "Facebook Live", note: "Add key to enable. Requires a Meta app with Live Video permissions approved." },
+  { id: "instagram", label: "Instagram Live", note: "Add key to enable. Instagram limits third-party live streaming to approved partners." },
+  { id: "tiktok", label: "TikTok LIVE", note: "Add key to enable. TikTok only issues stream keys to eligible accounts." },
+  { id: "x", label: "X (Twitter)", note: "Add key to enable. Requires X Media Studio Producer access." },
+  { id: "rtmp", label: "Custom RTMP / SRT", note: "Available in the multi-platform phase (needs a relay server)." },
+];
+
+export type YouTubeChannelPublic = {
+  connected: boolean;
+  channelId: string;
+  title: string;
+  thumbnail: string;
+  connectedAt: string;
+  error: string;
+};
+
+export type BroadcastView = {
+  id: string;
+  title: string;
+  description: string;
+  privacy: "public" | "unlisted" | "private";
+  scheduledStart: string;
+  lifeCycle: string;
+  thumbnail: string;
+  boundStreamId: string;
+  watchUrl: string;
+};
+
+export type StreamHealth = {
+  streamId: string;
+  status: string;
+  health: string;
+  issues: { severity: string; reason: string; description: string }[];
+  ingestAddress: string;
+  streamName: string;
+  resolution: string;
+  frameRate: string;
+  concurrentViewers: number | null;
+};
+
+export function blankLowerThird(): LowerThirdStyle {
+  return {
+    position: "bottom",
+    fontSize: 32,
+    textColor: "#ffffff",
+    background: "rgba(0,0,0,0.75)",
+    animation: "fade",
+    durationSec: 8,
+    mode: "approve",
+    translation: "KJV",
+  };
+}
+
+/** Public-domain translations only (no licence needed). */
+export const BIBLE_TRANSLATIONS = [
+  { id: "KJV", label: "King James Version" },
+  { id: "WEB", label: "World English Bible" },
+  { id: "ASV", label: "American Standard Version" },
+  { id: "BBE", label: "Bible in Basic English" },
+  { id: "YLT", label: "Young's Literal Translation" },
+] as const;
+
+const BOOKS =
+  "Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation";
+
+/** Finds spoken/typed Bible references like "John 3:16" or "1 Corinthians 13 verse 4". */
+export function detectVerseRefs(text: string): string[] {
+  const re = new RegExp(`\\b(${BOOKS})\\s+(\\d{1,3})(?:\\s*(?::|verse|v\\.?)\\s*(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3}))?)?`, "gi");
+  const out = new Set<string>();
+  for (const m of text.matchAll(re)) {
+    if (!m[3]) continue;
+    out.add(`${m[1]} ${m[2]}:${m[3]}${m[4] ? `-${m[4]}` : ""}`);
+  }
+  return [...out];
+}
+
+/** Saved-content mode: only items whose trigger word is spoken are returned. */
+export function matchSaved(text: string, saved: SavedItem[]): SavedItem[] {
+  const lower = ` ${text.toLowerCase()} `;
+  return saved.filter((s) => s.trigger.trim() && lower.includes(` ${s.trigger.trim().toLowerCase()}`));
+}
