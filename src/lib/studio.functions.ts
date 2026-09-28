@@ -183,9 +183,10 @@ export const extractKeyPoints = createServerFn({ method: "POST" })
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
     const { generateText } = await import("ai");
     const { resolveChatModel } = await import("@/lib/ai-gateway.server");
-    const model = await resolveChatModel();
+    const resolved = resolveChatModel();
+    if (!resolved) throw new Error("AI is not available right now.");
     const r = await generateText({
-      model: model as never,
+      model: resolved.model as never,
       system: "You extract up to 3 short key points (max 12 words each) from a sermon transcript for an on-screen lower third. Use only what was said. Output one point per line, no numbering.",
       prompt: data.transcript.slice(-6000),
     });
@@ -199,8 +200,10 @@ export const generateServiceSummary = createServerFn({ method: "POST" })
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
     const { generateText } = await import("ai");
     const { resolveChatModel } = await import("@/lib/ai-gateway.server");
+    const resolved = resolveChatModel();
+    if (!resolved) throw new Error("AI is not available right now.");
     const r = await generateText({
-      model: (await resolveChatModel()) as never,
+      model: resolved.model as never,
       system: "From a church service transcript, write: TITLE (max 90 chars), DESCRIPTION (3 short paragraphs), TAGS (comma list, max 12), CHAPTERS (mm:ss Title lines, only if timestamps exist in the text). Use only what was said.",
       prompt: `Working title: ${data.title}\n\n${data.transcript.slice(-30000)}`,
     });
