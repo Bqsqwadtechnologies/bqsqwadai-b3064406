@@ -85,6 +85,7 @@ import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
+import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
 
 const VoiceRoute = VoiceRouteImport.update({
   id: '/voice',
@@ -470,6 +471,12 @@ const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
   path: '/api/file/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicYoutubeCallbackRoute =
+  ApiPublicYoutubeCallbackRouteImport.update({
+    id: '/api/public/youtube/callback',
+    path: '/api/public/youtube/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -548,6 +555,7 @@ export interface FileRoutesByFullPath {
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
+  '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -625,6 +633,7 @@ export interface FileRoutesByTo {
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
+  '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -704,6 +713,7 @@ export interface FileRoutesById {
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
+  '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -784,6 +794,7 @@ export interface FileRouteTypes {
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
+    | '/api/public/youtube/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -861,6 +872,7 @@ export interface FileRouteTypes {
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
+    | '/api/public/youtube/callback'
   id:
     | '__root__'
     | '/'
@@ -939,6 +951,7 @@ export interface FileRouteTypes {
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
+    | '/api/public/youtube/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1015,6 +1028,7 @@ export interface RootRouteChildren {
   ApiPublicVideoTrainingWorkerRoute: typeof ApiPublicVideoTrainingWorkerRoute
   ApiPublicWebhookRoute: typeof ApiPublicWebhookRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
+  ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1551,6 +1565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFileSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/youtube/callback': {
+      id: '/api/public/youtube/callback'
+      path: '/api/public/youtube/callback'
+      fullPath: '/api/public/youtube/callback'
+      preLoaderRoute: typeof ApiPublicYoutubeCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1652,6 +1673,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicVideoTrainingWorkerRoute: ApiPublicVideoTrainingWorkerRoute,
   ApiPublicWebhookRoute: ApiPublicWebhookRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
+  ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
