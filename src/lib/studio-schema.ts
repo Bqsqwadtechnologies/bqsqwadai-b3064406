@@ -151,9 +151,9 @@ export function blankLowerThird(): LowerThirdStyle {
 export const BIBLE_TRANSLATIONS = [
   { id: "KJV", label: "King James Version" },
   { id: "WEB", label: "World English Bible" },
-  { id: "ASV", label: "American Standard Version" },
+  { id: "WEBBE", label: "World English Bible (British Edition)" },
   { id: "BBE", label: "Bible in Basic English" },
-  { id: "YLT", label: "Young's Literal Translation" },
+  { id: "OEB-US", label: "Open English Bible (US)" },
 ] as const;
 
 const BOOKS =
