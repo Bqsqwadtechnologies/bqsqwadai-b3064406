@@ -48,6 +48,7 @@ export const AI_FEATURES: (FeatureItem & { category: string })[] = [
 
 
   // STUDIO
+  { key: "org-studio", label: "Organization AI Studio", description: "Live church studio: YouTube streaming, verses on screen", icon: Video, to: "/organization/studio", category: "STUDIO" },
   { key: "studio", label: "Studio", description: "Professional video and FX", icon: Clapperboard, to: "/studio", category: "STUDIO" },
 ];
 

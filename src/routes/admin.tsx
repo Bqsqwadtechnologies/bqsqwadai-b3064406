@@ -129,6 +129,9 @@ const AdminLegalCenter = lazy(() =>
   import("@/components/admin/AdminLegalCenter").then((m) => ({ default: m.AdminLegalCenter })),
 );
 
+const AdminStudio = lazy(() =>
+  import("@/components/admin/AdminStudio").then((m) => ({ default: m.AdminStudio })),
+);
 const AdminOrganizationPlans = lazy(() =>
   import("@/components/admin/AdminOrganizationPlans").then((m) => ({
     default: m.AdminOrganizationPlans,
@@ -352,6 +355,13 @@ const CATEGORIES: Category[] = [
       "enterprise",
     ],
     render: () => <AdminOrganizationPlans />,
+  },
+  {
+    id: "studio",
+    label: "Organization AI Studio",
+    icon: Building2,
+    keywords: ["studio", "church", "live", "youtube", "streaming", "add-ons", "cameras", "channels", "storage"],
+    render: () => <AdminStudio />,
   },
   {
     id: "tokens",
