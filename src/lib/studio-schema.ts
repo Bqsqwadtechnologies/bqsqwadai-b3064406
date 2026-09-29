@@ -175,3 +175,27 @@ export function matchSaved(text: string, saved: SavedItem[]): SavedItem[] {
   const lower = ` ${text.toLowerCase()} `;
   return saved.filter((s) => s.trigger.trim() && lower.includes(` ${s.trigger.trim().toLowerCase()}`));
 }
+
+/* --------------------------- Pay-as-you-go billing --------------------------- */
+
+/** Billable meters. Prices are set by the admin; an unpriced meter is free. */
+export const PAYG_METERS = [
+  { id: "streaming_hour", label: "Live streaming (per hour)", unit: "hour" },
+  { id: "storage_gb", label: "Media storage added (per GB)", unit: "GB" },
+  { id: "ai_request", label: "AI service summary / key points (per request)", unit: "request" },
+  { id: "verse_lookup", label: "Verse lookup (per lookup)", unit: "lookup" },
+  { id: "broadcast", label: "Scheduled broadcast (per broadcast)", unit: "broadcast" },
+] as const;
+export type PaygMeter = (typeof PAYG_METERS)[number]["id"];
+
+export type PaygRate = { meter: PaygMeter; unitPrice: number; active: boolean; updatedAt: string };
+export type PaygSettings = { enabled: boolean; currency: string; minDeposit: number; updatedAt: string };
+export type PaygAccount = { orgId: string; mode: "plan" | "payg"; balance: number; testMode: boolean; updatedAt: string };
+
+/** Parses a "deposit required" error thrown by the server. */
+export function parseDepositRequired(message: string): { needed: number; balance: number; currency: string; text: string } | null {
+  const i = message.indexOf("DEPOSIT_REQUIRED|");
+  if (i < 0) return null;
+  const [, needed, balance, currency, ...rest] = message.slice(i).split("|");
+  return { needed: Number(needed), balance: Number(balance), currency: currency ?? "", text: rest.join("|") };
+}
