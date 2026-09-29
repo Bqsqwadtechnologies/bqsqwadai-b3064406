@@ -69,6 +69,13 @@ export async function requireStudio(user: VerifiedUser, orgId: string, need: Stu
   const plan = await planStateFor(m.org);
   const features = plan.active ? plan.features : [];
   const limits = plan.plan ? await getLimits(plan.plan.id) : null;
+  const { getAccount, getSettings } = await import("@/lib/studio-payg.server");
+  const [acct, pset] = await Promise.all([getAccount(orgId), getSettings()]);
+  const payg = acct.mode === "payg" && pset.enabled;
+  if (payg) {
+    // Pay-as-you-go: every studio feature is available and charged per use.
+    return { ...m, ws, studioRole: role, features: [feature], limits: null, planName: "Pay-As-You-Go" };
+  }
   if (!features.includes(feature)) {
     throw new OrgAccessError(plan.active ? "Your organization's plan doesn't include this studio feature yet." : plan.reason ?? "An active plan is required.");
   }
@@ -91,6 +98,20 @@ export async function studioState(user: VerifiedUser, orgId: string) {
     plan: { active: plan.active, name: plan.plan?.name ?? "", reason: plan.reason, features: plan.active ? plan.features : [] },
     limits,
     addons: (await listAddons()).filter((a) => a.active),
+    payg: await (async () => {
+      const p = await import("@/lib/studio-payg.server");
+      const [acct, set, rates] = await Promise.all([p.getAccount(orgId), p.getSettings(), p.listRates()]);
+      return {
+        available: set.enabled && !!set.currency,
+        mode: acct.mode,
+        balance: acct.balance,
+        currency: set.currency,
+        minDeposit: set.minDeposit,
+        rates: rates.filter((r) => r.active),
+        // Test Mode is admin-only: never reveal it to organization users.
+        testMode: user.isAdmin || user.isSuperAdmin ? acct.testMode : false,
+      };
+    })(),
   };
 }
 

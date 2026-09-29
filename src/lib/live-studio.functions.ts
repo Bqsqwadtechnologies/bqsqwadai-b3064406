@@ -11,6 +11,7 @@ async function user(idToken: string) {
 }
 const studio = () => import("@/lib/live-studio.server");
 const yt = () => import("@/lib/youtube.server");
+const payg = () => import("@/lib/studio-payg.server");
 
 async function audit(actor: { uid: string; email: string | null }, action: string, target: string, metadata?: Record<string, unknown>) {
   const a = await import("@/lib/audit.server");
@@ -65,7 +66,12 @@ export const saveStudioWorkspace = createServerFn({ method: "POST" })
     if (lim && lim.cameras > 0 && ws.cameras.length > lim.cameras) throw new Error(`Your plan allows ${lim.cameras} camera sources.`);
     const used = ws.media.reduce((t, m) => t + m.sizeMb, 0);
     if (lim && lim.storageMb > 0 && used > lim.storageMb) throw new Error("Storage capacity is full. Remove media or add a storage add-on.");
+    const prevIds = new Set(access.ws.media.map((m) => m.id));
+    const addedMb = ws.media.filter((m) => !prevIds.has(m.id)).reduce((t, m) => t + m.sizeMb, 0);
+    const pg = await payg();
+    if (addedMb > 0) await pg.ensureBalance(u, data.orgId, "storage_gb", addedMb / 1024);
     await s.saveWorkspace(ws);
+    if (addedMb > 0) await pg.charge(u, data.orgId, "storage_gb", Math.round((addedMb / 1024) * 1000) / 1000, "Media added");
     await audit(u, "studio.workspace.saved", data.orgId);
     return { ok: true as const };
   })()));
@@ -113,7 +119,10 @@ export const createYouTubeBroadcast = createServerFn({ method: "POST" })
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
     const { idToken: _t, orgId, ...input } = data;
+    const pg = await payg();
+    await pg.ensureBalance(u, orgId, "broadcast", 1);
     const b = await (await yt()).createBroadcast(orgId, input);
+    await pg.charge(u, orgId, "broadcast", 1, `Broadcast ${b.id}`);
     await audit(u, "studio.youtube.broadcast.created", b.id, { title: b.title });
     return b;
   })()));
@@ -141,7 +150,25 @@ export const transitionYouTubeBroadcast = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    const pg = await payg();
+    const fb = await import("@/lib/firebase-admin.server");
+    const sessionPath = `studioLiveSessions/${data.orgId}__${data.broadcastId}`;
+    // Going live needs at least one priced hour in the balance.
+    if (data.status === "live") await pg.ensureBalance(u, data.orgId, "streaming_hour", 1);
     const b = await (await yt()).transition(data.orgId, data.broadcastId, data.status);
+    if (data.status === "live") {
+      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, startedAt: new Date().toISOString(), charged: false } as never, false);
+    } else if (data.status === "complete") {
+      const sess = await fb.adminGetDoc(sessionPath);
+      if (sess && sess.charged !== true && sess.startedAt) {
+        const hours = Math.max(0, (Date.now() - new Date(String(sess.startedAt)).getTime()) / 3_600_000);
+        await fb.adminSetDoc(sessionPath, { charged: true, endedAt: new Date().toISOString(), hours } as never);
+        // Streaming already happened, so charge what's available rather than fail the stop.
+        await pg.charge(u, data.orgId, "streaming_hour", Math.round(hours * 1000) / 1000, `Stream ${data.broadcastId}`).catch(async (e) => {
+          await fb.adminSetDoc(sessionPath, { unpaid: true, error: e instanceof Error ? e.message.slice(0, 300) : "charge failed" } as never);
+        });
+      }
+    }
     await audit(u, `studio.youtube.${data.status}`, data.broadcastId);
     return b;
   })()));
@@ -170,9 +197,12 @@ export const lookupVerse = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_lower_thirds");
+    const pg = await payg();
+    await pg.ensureBalance(u, data.orgId, "verse_lookup", 1);
     const res = await fetch(`https://bible-api.com/${encodeURIComponent(data.reference)}?translation=${encodeURIComponent(data.translation.toLowerCase())}`);
     if (!res.ok) throw new Error("That verse could not be found.");
     const j = (await res.json()) as { reference: string; text: string; translation_name?: string };
+    await pg.charge(u, data.orgId, "verse_lookup", 1, j.reference);
     return { reference: j.reference, text: j.text.replace(/\s+/g, " ").trim(), translation: j.translation_name ?? data.translation };
   })()));
 
@@ -181,6 +211,7 @@ export const extractKeyPoints = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    await (await payg()).ensureBalance(u, data.orgId, "ai_request", 1);
     const { generateText } = await import("ai");
     const { resolveChatModel } = await import("@/lib/ai-gateway.server");
     const resolved = resolveChatModel();
@@ -190,6 +221,7 @@ export const extractKeyPoints = createServerFn({ method: "POST" })
       system: "You extract up to 3 short key points (max 12 words each) from a sermon transcript for an on-screen lower third. Use only what was said. Output one point per line, no numbering.",
       prompt: data.transcript.slice(-6000),
     });
+    await (await payg()).charge(u, data.orgId, "ai_request", 1, "Key points");
     return { points: r.text.split("\n").map((l) => l.replace(/^[-*•\d.\s]+/, "").trim()).filter(Boolean).slice(0, 3) };
   })()));
 
@@ -198,6 +230,7 @@ export const generateServiceSummary = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    await (await payg()).ensureBalance(u, data.orgId, "ai_request", 1);
     const { generateText } = await import("ai");
     const { resolveChatModel } = await import("@/lib/ai-gateway.server");
     const resolved = resolveChatModel();
@@ -207,6 +240,7 @@ export const generateServiceSummary = createServerFn({ method: "POST" })
       system: "From a church service transcript, write: TITLE (max 90 chars), DESCRIPTION (3 short paragraphs), TAGS (comma list, max 12), CHAPTERS (mm:ss Title lines, only if timestamps exist in the text). Use only what was said.",
       prompt: `Working title: ${data.title}\n\n${data.transcript.slice(-30000)}`,
     });
+    await (await payg()).charge(u, data.orgId, "ai_request", 1, "Service summary");
     return { text: r.text };
   })()));
 
@@ -305,4 +339,114 @@ export const getOnAir = createServerFn({ method: "POST" })
     if (!d || String(d.key) !== data.key) return { ok: false as const, item: null };
     const p = String(d.payload ?? "");
     return { ok: true as const, item: p ? (JSON.parse(p) as { title: string; text: string; kind: string; style: import("@/lib/studio-schema").LowerThirdStyle; at: number }) : null };
+  });
+
+/* ---------------------------- Pay-as-you-go ---------------------------- */
+
+export const setStudioBillingMode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, mode: z.enum(["plan", "payg"]) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const s = await studio();
+    const st = await s.studioState(u, data.orgId);
+    if (st.role !== "owner") throw new Error("Only the Organization Owner can change billing.");
+    await (await payg()).setMode(data.orgId, data.mode);
+    await audit(u, "studio.payg.mode", data.orgId, { mode: data.mode });
+    return { ok: true as const };
+  })()));
+
+export const createStudioDeposit = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, amount: z.number().positive().max(100_000_000), origin: z.string().url(), currency: z.string().max(3).optional() }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const st = await (await studio()).studioState(u, data.orgId);
+    if (st.role !== "owner") throw new Error("Only the Organization Owner can deposit funds.");
+    const origin = new URL(data.origin).origin;
+    if (!/^https:\/\/([a-z0-9-]+\.)*(bqsqwadai\.com|lovable\.app)$|^http:\/\/localhost(:\d+)?$/.test(origin)) throw new Error("Unsupported site address.");
+    const r = await (await payg()).createDeposit(u, data.orgId, data.amount, origin, data.currency);
+    await audit(u, "studio.payg.deposit.started", data.orgId, { amount: data.amount, reference: r.reference });
+    return r;
+  })()));
+
+export const confirmStudioDeposit = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, reference: z.string().regex(/^BQPAYG-[\w-]+$/) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    await user(data.idToken);
+    return (await payg()).fulfilDeposit(data.reference);
+  })()));
+
+export const getStudioLedger = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const st = await (await studio()).studioState(u, data.orgId);
+    if (st.role !== "owner") throw new Error("Only the Organization Owner can view billing history.");
+    const rows = await (await payg()).listLedger(data.orgId);
+    // Test Mode entries are admin-only.
+    return { rows: u.isAdmin || u.isSuperAdmin ? rows : rows.filter((r) => r.kind !== "bypass") };
+  })()));
+
+export const adminPaygConfig = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token }).parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.idToken);
+    const p = await payg();
+    const fb = await import("@/lib/firebase-admin.server");
+    const orgs = await fb.adminListDocs("organizations");
+    const accounts = await p.listAccounts();
+    return {
+      settings: await p.getSettings(),
+      rates: await p.listRates(),
+      orgs: orgs.map((o) => {
+        const a = accounts.find((x) => x.orgId === String(o.id));
+        return { id: String(o.id), name: String(o.name ?? o.id), planId: String(o.planId ?? ""), mode: a?.mode ?? "plan", balance: a?.balance ?? 0, testMode: a?.testMode ?? false };
+      }),
+    };
+  });
+
+export const adminSavePaygSettings = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, enabled: z.boolean(), currency: z.string().trim().length(3), minDeposit: z.number().min(0).max(100_000_000) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    const { idToken: _t, ...s } = data;
+    await (await payg()).saveSettings({ ...s, currency: s.currency.toUpperCase() });
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.payg.settings.saved", "studioPayg", s);
+    return { ok: true as const };
+  });
+
+export const adminSavePaygRate = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, meter: z.enum(["streaming_hour", "storage_gb", "ai_request", "verse_lookup", "broadcast"]), unitPrice: z.number().min(0).max(1_000_000), active: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    await (await payg()).saveRate({ meter: data.meter, unitPrice: data.unitPrice, active: data.active });
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.payg.rate.saved", data.meter, { unitPrice: data.unitPrice, active: data.active });
+    return { ok: true as const };
+  });
+
+export const adminSetPaygTestMode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, on: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    await (await payg()).setTestMode(data.orgId, data.on);
+    await audit({ uid: who.uid, email: who.email ?? null }, data.on ? "studio.payg.testmode.enabled" : "studio.payg.testmode.disabled", data.orgId);
+    return { ok: true as const };
+  });
+
+export const adminOverridePaygBalance = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, op: z.enum(["set", "adjust"]), value: z.number().min(-100_000_000).max(100_000_000), reason: z.string().trim().min(3).max(300) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    const r = await (await payg()).overrideBalance(data.orgId, data.op, data.value, who.uid, data.reason);
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.payg.balance.override", data.orgId, { op: data.op, value: data.value, before: r.before, after: r.after, reason: data.reason });
+    return r;
+  });
+
+export const adminSetPlanDeactivated = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, planId: id, deactivated: z.boolean(), notice: z.string().max(500) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    const org = await import("@/lib/organization.server");
+    await org.setPlanDeactivated(data.planId, data.deactivated, data.notice.trim());
+    await audit({ uid: who.uid, email: who.email ?? null }, data.deactivated ? "organization.plan.deactivated" : "organization.plan.reactivated", data.planId, { notice: data.notice });
+    return { ok: true as const };
   });

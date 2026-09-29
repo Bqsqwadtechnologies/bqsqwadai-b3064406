@@ -1,0 +1,200 @@
+/**
+ * Organization AI Studio — Pay-As-You-Go prepaid balance (server only).
+ *
+ * - Rates, currency and minimum deposit are admin-configured (Firestore), never in code.
+ * - Balance lives in studioPaygAccounts/{orgId}; every movement is written to
+ *   studioPaygLedger with an operation id so it can be audited.
+ * - Test Mode bypass only applies when the acting user is a platform admin.
+ */
+import { adminGetDoc, adminListDocs, adminSetDoc, adminUpdateAtomic, type VerifiedUser } from "@/lib/firebase-admin.server";
+import type { PaygAccount, PaygMeter, PaygRate, PaygSettings } from "@/lib/studio-schema";
+import { PAYG_METERS } from "@/lib/studio-schema";
+
+export class DepositRequiredError extends Error {
+  constructor(public needed: number, public balance: number, public currency: string) {
+    super(`DEPOSIT_REQUIRED|${needed}|${balance}|${currency}|Your organization's pay-as-you-go balance is too low for this action. Please deposit funds.`);
+    this.name = "DepositRequiredError";
+  }
+}
+
+const now = () => new Date().toISOString();
+const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+const round5 = (n: number) => Math.round(n * 100000) / 100000;
+
+export async function getSettings(): Promise<PaygSettings> {
+  const d = await adminGetDoc("config/studioPayg");
+  return {
+    enabled: d?.enabled === true,
+    currency: String(d?.currency ?? ""),
+    minDeposit: Number(d?.minDeposit ?? 0) || 0,
+    updatedAt: String(d?.updatedAt ?? ""),
+  };
+}
+export async function saveSettings(s: Omit<PaygSettings, "updatedAt">) {
+  await adminSetDoc("config/studioPayg", { ...s, updatedAt: now() } as never, false);
+}
+
+export async function listRates(): Promise<PaygRate[]> {
+  const rows = await adminListDocs("studioPaygRates");
+  return rows.map((r) => ({
+    meter: String(r.id) as PaygMeter,
+    unitPrice: Number(r.unitPrice ?? 0) || 0,
+    active: r.active === true,
+    updatedAt: String(r.updatedAt ?? ""),
+  }));
+}
+export async function saveRate(r: Omit<PaygRate, "updatedAt">) {
+  if (!PAYG_METERS.some((m) => m.id === r.meter)) throw new Error("Unknown meter.");
+  await adminSetDoc(`studioPaygRates/${r.meter}`, { unitPrice: r.unitPrice, active: r.active, updatedAt: now() } as never, false);
+}
+
+function toAccount(orgId: string, d: Record<string, unknown> | null): PaygAccount {
+  return {
+    orgId,
+    mode: d?.mode === "payg" ? "payg" : "plan",
+    balance: Number(d?.balance ?? 0) || 0,
+    testMode: d?.testMode === true,
+    updatedAt: String(d?.updatedAt ?? ""),
+  };
+}
+export async function getAccount(orgId: string): Promise<PaygAccount> {
+  return toAccount(orgId, await adminGetDoc(`studioPaygAccounts/${orgId}`));
+}
+export async function listAccounts(): Promise<PaygAccount[]> {
+  const rows = await adminListDocs("studioPaygAccounts");
+  return rows.map((r) => toAccount(String(r.id), r));
+}
+
+async function ledger(entry: { orgId: string; kind: "charge" | "deposit" | "override" | "bypass"; meter?: string; quantity?: number; amount: number; balanceAfter: number; actorUid: string; note: string; opId: string }) {
+  await adminSetDoc(`studioPaygLedger/${Date.now()}_${rid()}`, { ...entry, meter: entry.meter ?? "", quantity: entry.quantity ?? 0, createdAt: now() } as never, false).catch(() => undefined);
+}
+export async function listLedger(orgId: string, limit = 50) {
+  const { adminQuery } = await import("@/lib/firebase-admin.server");
+  const rows = await adminQuery({
+    from: [{ collectionId: "studioPaygLedger" }],
+    where: { fieldFilter: { field: { fieldPath: "orgId" }, op: "EQUAL", value: { stringValue: orgId } } },
+    limit: 500,
+  }).catch(() => []);
+  return rows
+    .map((r) => ({ id: String(r.id), kind: String(r.kind), meter: String(r.meter ?? ""), quantity: Number(r.quantity ?? 0), amount: Number(r.amount ?? 0), balanceAfter: Number(r.balanceAfter ?? 0), note: String(r.note ?? ""), createdAt: String(r.createdAt ?? "") }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+}
+
+/** Owner switches the organization between plan and pay-as-you-go. */
+export async function setMode(orgId: string, mode: "plan" | "payg") {
+  const s = await getSettings();
+  if (mode === "payg" && (!s.enabled || !s.currency)) throw new Error("Pay-as-you-go isn't available yet.");
+  await adminSetDoc(`studioPaygAccounts/${orgId}`, { mode, updatedAt: now() } as never);
+}
+
+/** Price for an action, or null when the meter isn't priced (free / covered). */
+export async function quote(meter: PaygMeter, quantity: number): Promise<number | null> {
+  const d = await adminGetDoc(`studioPaygRates/${meter}`);
+  if (!d || d.active !== true) return null;
+  return round5((Number(d.unitPrice ?? 0) || 0) * quantity);
+}
+
+/**
+ * Balance check without charging (e.g. before going live). Returns silently
+ * when the org isn't on pay-as-you-go, the meter isn't priced, or an admin is
+ * acting under Test Mode.
+ */
+export async function ensureBalance(user: VerifiedUser, orgId: string, meter: PaygMeter, quantity: number) {
+  const acct = await getAccount(orgId);
+  if (acct.mode !== "payg") return;
+  if (acct.testMode && (user.isAdmin || user.isSuperAdmin)) return;
+  const cost = await quote(meter, quantity);
+  if (cost === null || cost <= 0) return;
+  if (acct.balance < cost) throw new DepositRequiredError(cost, acct.balance, (await getSettings()).currency);
+}
+
+/** Charges the prepaid balance in real time. No-op outside pay-as-you-go. */
+export async function charge(user: VerifiedUser, orgId: string, meter: PaygMeter, quantity: number, note = "") {
+  const acct = await getAccount(orgId);
+  if (acct.mode !== "payg") return { charged: 0 };
+  const cost = await quote(meter, quantity);
+  if (cost === null || cost <= 0) return { charged: 0 };
+  const opId = rid();
+  if (acct.testMode && (user.isAdmin || user.isSuperAdmin)) {
+    await ledger({ orgId, kind: "bypass", meter, quantity, amount: 0, balanceAfter: acct.balance, actorUid: user.uid, note: `Test Mode bypass (would cost ${cost}) ${note}`.trim(), opId });
+    return { charged: 0 };
+  }
+  const currency = (await getSettings()).currency;
+  const after = await adminUpdateAtomic(`studioPaygAccounts/${orgId}`, (cur) => {
+    const bal = Number(cur?.balance ?? 0) || 0;
+    if (bal < cost) throw new DepositRequiredError(cost, bal, currency);
+    const next = round5(bal - cost);
+    return { patch: { balance: next, updatedAt: now() }, result: next };
+  });
+  await ledger({ orgId, kind: "charge", meter, quantity, amount: -cost, balanceAfter: after, actorUid: user.uid, note, opId });
+  return { charged: cost };
+}
+
+/** Admin override: set or adjust the balance. */
+export async function overrideBalance(orgId: string, op: "set" | "adjust", value: number, actorUid: string, reason: string) {
+  const after = await adminUpdateAtomic(`studioPaygAccounts/${orgId}`, (cur) => {
+    const bal = Number(cur?.balance ?? 0) || 0;
+    const next = round5(op === "set" ? value : bal + value);
+    if (next < 0) throw new Error("Balance can't go below zero.");
+    return { patch: { balance: next, updatedAt: now() }, result: { before: bal, after: next } };
+  });
+  await ledger({ orgId, kind: "override", amount: round5(after.after - after.before), balanceAfter: after.after, actorUid, note: reason, opId: rid() });
+  return after;
+}
+
+export async function setTestMode(orgId: string, on: boolean) {
+  await adminSetDoc(`studioPaygAccounts/${orgId}`, { testMode: on, updatedAt: now() } as never);
+}
+
+/* -------------------------------- deposits -------------------------------- */
+
+export async function createDeposit(user: VerifiedUser, orgId: string, amount: number, origin: string, preferredCurrency?: string) {
+  const s = await getSettings();
+  if (!s.enabled || !s.currency) throw new Error("Pay-as-you-go isn't available yet.");
+  if (!(amount > 0) || amount < s.minDeposit) throw new Error(`The minimum deposit is ${s.minDeposit} ${s.currency}.`);
+  if (!user.email) throw new Error("Your account needs an email address to pay.");
+  const paystack = await import("@/lib/paystack.server");
+  const settle = paystack.settlementAmount(amount, s.currency, preferredCurrency);
+  const reference = `BQPAYG-${Date.now()}-${rid().slice(0, 8)}`;
+  await adminSetDoc(`studioPaygDeposits/${reference}`, {
+    orgId, uid: user.uid, amount, currency: s.currency, chargeAmount: settle.amount, chargeCurrency: settle.currency, status: "pending", createdAt: now(),
+  } as never, false);
+  const init = await paystack.initializeTransaction({
+    email: user.email,
+    amount: settle.amount,
+    currency: settle.currency,
+    reference,
+    callbackUrl: `${origin}/organization/studio?deposit=${reference}`,
+    metadata: { kind: "studio_payg", orgId, credit: amount, creditCurrency: s.currency },
+  });
+  return { url: init.authorization_url, reference };
+}
+
+/** Verifies with Paystack and credits exactly once. Safe to call from webhook and browser return. */
+export async function fulfilDeposit(reference: string): Promise<{ status: string; orgId?: string }> {
+  const dep = await adminGetDoc(`studioPaygDeposits/${reference}`);
+  if (!dep) return { status: "unknown" };
+  const orgId = String(dep.orgId);
+  if (dep.status === "fulfilled") return { status: "fulfilled", orgId };
+  const paystack = await import("@/lib/paystack.server");
+  const v = await paystack.verifyTransaction(reference);
+  if (v.status !== "success") return { status: v.status || "pending", orgId };
+  if (v.currency.toUpperCase() !== String(dep.chargeCurrency).toUpperCase() || paystack.fromSubunits(v.amount) + 0.01 < Number(dep.chargeAmount)) {
+    await adminSetDoc(`studioPaygDeposits/${reference}`, { status: "mismatch", updatedAt: now() } as never);
+    return { status: "mismatch", orgId };
+  }
+  // Claim the deposit atomically so two callers can't both credit it.
+  const claimed = await adminUpdateAtomic(`studioPaygDeposits/${reference}`, (cur) => {
+    if (cur?.status === "fulfilled") return { patch: { updatedAt: String(cur.updatedAt ?? now()) }, result: false };
+    return { patch: { status: "fulfilled", fulfilledAt: now(), updatedAt: now() }, result: true };
+  });
+  if (!claimed) return { status: "fulfilled", orgId };
+  const credit = Number(dep.amount);
+  const after = await adminUpdateAtomic(`studioPaygAccounts/${orgId}`, (cur) => {
+    const next = round5((Number(cur?.balance ?? 0) || 0) + credit);
+    return { patch: { balance: next, updatedAt: now() }, result: next };
+  });
+  await ledger({ orgId, kind: "deposit", amount: credit, balanceAfter: after, actorUid: String(dep.uid), note: `Paystack ${reference}`, opId: reference });
+  return { status: "fulfilled", orgId };
+}

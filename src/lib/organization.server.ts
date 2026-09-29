@@ -608,6 +608,8 @@ function toPlan(row: Row): OrgPlan {
     autoRenew: bool(row.autoRenew, true),
     recommended: bool(row.recommended),
     isDefault: bool(row.isDefault),
+    deactivated: bool(row.deactivated),
+    deactivationNotice: str(row.deactivationNotice),
     sortOrder: num(row.sortOrder),
     updatedAt: str(row.updatedAt),
   };
@@ -617,7 +619,7 @@ export async function listPlans(includeDrafts = false): Promise<OrgPlan[]> {
   const rows = await adminListDocs("organizationPlans");
   return rows
     .map(toPlan)
-    .filter((plan) => includeDrafts || plan.status === "active")
+    .filter((plan) => includeDrafts || (plan.status === "active" && !plan.deactivated))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.priceUsd - b.priceUsd);
 }
 
@@ -681,6 +683,16 @@ export async function planStateFor(org: Organization): Promise<{
     return { plan: null, active: false, features: [], reason: "The configured plan no longer exists." };
   }
   const plan = toPlan({ ...row, id: org.planId });
+  if (plan.deactivated) {
+    return {
+      plan,
+      active: false,
+      features: [],
+      reason:
+        plan.deactivationNotice ||
+        `The "${plan.name}" plan has been deactivated by BQ Sqwad AI. Your data is safe and nothing has been deleted. Please contact support or choose another plan.`,
+    };
+  }
   const expired =
     org.planStatus === "expired" ||
     (!!org.planExpiresAt && new Date(org.planExpiresAt).getTime() < Date.now());
@@ -705,12 +717,22 @@ export async function requireOrgFeature(org: Organization, feature: string): Pro
   return state.plan;
 }
 
+export async function setPlanDeactivated(planId: string, deactivated: boolean, notice: string): Promise<void> {
+  const row = await adminGetDoc(`organizationPlans/${planId}`);
+  if (!row) throw new Error("Plan not found.");
+  await adminSetDoc(`organizationPlans/${planId}`, { deactivated, deactivationNotice: notice, updatedAt: now() } as never);
+}
+
 export async function setOrganizationPlan(
   orgId: string,
   planId: string,
   status: Organization["planStatus"],
   expiresAt: string | null,
 ): Promise<void> {
+  const row = await adminGetDoc(`organizationPlans/${planId}`);
+  if (row && row.deactivated === true && status !== "expired") {
+    throw new Error("That plan is deactivated and can't take new organizations.");
+  }
   await adminSetDoc(`organizations/${orgId}`, {
     planId,
     planStatus: status,
