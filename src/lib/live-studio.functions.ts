@@ -192,9 +192,12 @@ export const lookupVerse = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_lower_thirds");
+    const pg = await payg();
+    await pg.ensureBalance(u, data.orgId, "verse_lookup", 1);
     const res = await fetch(`https://bible-api.com/${encodeURIComponent(data.reference)}?translation=${encodeURIComponent(data.translation.toLowerCase())}`);
     if (!res.ok) throw new Error("That verse could not be found.");
     const j = (await res.json()) as { reference: string; text: string; translation_name?: string };
+    await pg.charge(u, data.orgId, "verse_lookup", 1, j.reference);
     return { reference: j.reference, text: j.text.replace(/\s+/g, " ").trim(), translation: j.translation_name ?? data.translation };
   })()));
 
@@ -203,6 +206,7 @@ export const extractKeyPoints = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    await (await payg()).ensureBalance(u, data.orgId, "ai_request", 1);
     const { generateText } = await import("ai");
     const { resolveChatModel } = await import("@/lib/ai-gateway.server");
     const resolved = resolveChatModel();
@@ -212,6 +216,7 @@ export const extractKeyPoints = createServerFn({ method: "POST" })
       system: "You extract up to 3 short key points (max 12 words each) from a sermon transcript for an on-screen lower third. Use only what was said. Output one point per line, no numbering.",
       prompt: data.transcript.slice(-6000),
     });
+    await (await payg()).charge(u, data.orgId, "ai_request", 1, "Key points");
     return { points: r.text.split("\n").map((l) => l.replace(/^[-*•\d.\s]+/, "").trim()).filter(Boolean).slice(0, 3) };
   })()));
 
@@ -220,6 +225,7 @@ export const generateServiceSummary = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    await (await payg()).ensureBalance(u, data.orgId, "ai_request", 1);
     const { generateText } = await import("ai");
     const { resolveChatModel } = await import("@/lib/ai-gateway.server");
     const resolved = resolveChatModel();
@@ -229,6 +235,7 @@ export const generateServiceSummary = createServerFn({ method: "POST" })
       system: "From a church service transcript, write: TITLE (max 90 chars), DESCRIPTION (3 short paragraphs), TAGS (comma list, max 12), CHAPTERS (mm:ss Title lines, only if timestamps exist in the text). Use only what was said.",
       prompt: `Working title: ${data.title}\n\n${data.transcript.slice(-30000)}`,
     });
+    await (await payg()).charge(u, data.orgId, "ai_request", 1, "Service summary");
     return { text: r.text };
   })()));
 
