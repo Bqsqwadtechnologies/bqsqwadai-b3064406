@@ -447,7 +447,6 @@ function LowerThirdsSection({ orgId, ws, save, canOperate, enabled }: { orgId: s
   const stop = () => { wantRef.current = false; recRef.current?.stop(); setListening(false); };
   useEffect(() => () => { wantRef.current = false; recRef.current?.stop(); }, []);
 
-  useEffect(() => { if (canOperate && enabled) getDisplayKey({ data: { idToken: "" } as never }).catch(() => null); }, [canOperate, enabled]);
   const loadKey = async () => { try { setDisplayKey((await getDisplayKey({ data: { idToken: await tok(), orgId } })).key); } catch (e) { err(e); } };
 
   if (!enabled) return <Card title="Lower thirds"><p className="text-muted-foreground">Coming soon — not included in your organization's plan yet.</p></Card>;
