@@ -11,6 +11,7 @@ async function user(idToken: string) {
 }
 const studio = () => import("@/lib/live-studio.server");
 const yt = () => import("@/lib/youtube.server");
+const payg = () => import("@/lib/studio-payg.server");
 
 async function audit(actor: { uid: string; email: string | null }, action: string, target: string, metadata?: Record<string, unknown>) {
   const a = await import("@/lib/audit.server");
@@ -113,7 +114,10 @@ export const createYouTubeBroadcast = createServerFn({ method: "POST" })
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
     const { idToken: _t, orgId, ...input } = data;
+    const pg = await payg();
+    await pg.ensureBalance(u, orgId, "broadcast", 1);
     const b = await (await yt()).createBroadcast(orgId, input);
+    await pg.charge(u, orgId, "broadcast", 1, `Broadcast ${b.id}`);
     await audit(u, "studio.youtube.broadcast.created", b.id, { title: b.title });
     return b;
   })()));
@@ -141,7 +145,25 @@ export const transitionYouTubeBroadcast = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    const pg = await payg();
+    const fb = await import("@/lib/firebase-admin.server");
+    const sessionPath = `studioLiveSessions/${data.orgId}__${data.broadcastId}`;
+    // Going live needs at least one priced hour in the balance.
+    if (data.status === "live") await pg.ensureBalance(u, data.orgId, "streaming_hour", 1);
     const b = await (await yt()).transition(data.orgId, data.broadcastId, data.status);
+    if (data.status === "live") {
+      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, startedAt: new Date().toISOString(), charged: false } as never, false);
+    } else if (data.status === "complete") {
+      const sess = await fb.adminGetDoc(sessionPath);
+      if (sess && sess.charged !== true && sess.startedAt) {
+        const hours = Math.max(0, (Date.now() - new Date(String(sess.startedAt)).getTime()) / 3_600_000);
+        await fb.adminSetDoc(sessionPath, { charged: true, endedAt: new Date().toISOString(), hours } as never);
+        // Streaming already happened, so charge what's available rather than fail the stop.
+        await pg.charge(u, data.orgId, "streaming_hour", Math.round(hours * 1000) / 1000, `Stream ${data.broadcastId}`).catch(async (e) => {
+          await fb.adminSetDoc(sessionPath, { unpaid: true, error: e instanceof Error ? e.message.slice(0, 300) : "charge failed" } as never);
+        });
+      }
+    }
     await audit(u, `studio.youtube.${data.status}`, data.broadcastId);
     return b;
   })()));
