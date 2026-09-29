@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { adminDeleteStudioAddon, adminSaveStudioAddon, adminSaveStudioLimits, adminStudioConfig } from "@/lib/studio.functions";
+import { adminDeleteStudioAddon, adminSaveStudioAddon, adminSaveStudioLimits, adminStudioConfig } from "@/lib/live-studio.functions";
 import type { StudioAddon, StudioPlanLimits } from "@/lib/studio-schema";
 
 async function tok() {
