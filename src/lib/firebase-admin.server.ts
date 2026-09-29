@@ -251,3 +251,43 @@ export async function adminListDocs(collection: string): Promise<Array<Record<st
   }));
 }
 
+
+/**
+ * Read-modify-write with optimistic concurrency. The write only lands if the
+ * document hasn't changed since it was read (Firestore `updateTime`
+ * precondition); on conflict it re-reads and retries. `fn` returns the fields
+ * to merge, or throws to abort.
+ */
+export async function adminUpdateAtomic<T>(
+  docPath: string,
+  fn: (current: Record<string, Json> | null) => { patch: Record<string, Json>; result: T },
+  attempts = 6,
+): Promise<T> {
+  for (let i = 0; i < attempts; i++) {
+    const res = await fsFetch(`/${docPath}`);
+    let current: Record<string, Json> | null = null;
+    let updateTime: string | null = null;
+    if (res.ok) {
+      const json = (await res.json()) as { fields?: Record<string, Json>; updateTime?: string };
+      current = fromFirestoreFields(json.fields ?? {});
+      updateTime = json.updateTime ?? null;
+    } else if (res.status !== 404) {
+      throw new Error(`Firestore read failed (${res.status}): ${await res.text()}`);
+    }
+    const { patch, result } = fn(current);
+    const mask = Object.keys(patch).map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`);
+    mask.push(updateTime ? `currentDocument.updateTime=${encodeURIComponent(updateTime)}` : "currentDocument.exists=false");
+    const w = await fsFetch(`/${docPath}?${mask.join("&")}`, {
+      method: "PATCH",
+      body: JSON.stringify({ fields: toFirestoreFields(patch) }),
+    });
+    if (w.ok) return result;
+    if (w.status === 400 || w.status === 409 || w.status === 412 || w.status === 404) {
+      const body = await w.text();
+      if (/FAILED_PRECONDITION|ALREADY_EXISTS|NOT_FOUND|ABORTED/i.test(body)) continue;
+      throw new Error(`Firestore write failed (${w.status}): ${body}`);
+    }
+    throw new Error(`Firestore write failed (${w.status}): ${await w.text()}`);
+  }
+  throw new Error("The balance is busy right now. Please try again.");
+}
