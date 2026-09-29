@@ -2,7 +2,8 @@
  * Organization AI — a first-class workspace for organizations, departments and
  * teams. Signed-out visitors see a public overview; members get the console.
  */
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { Building2 } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
@@ -71,6 +72,9 @@ function OrganizationPage() {
         <Badge className="gap-1">
           <Building2 className="size-3" /> Organization workspace
         </Badge>
+        <Button asChild variant="hero" size="sm" className="ml-3">
+          <Link to="/organization/studio">Open Live Studio</Link>
+        </Button>
       </Section>
 
       <Section className="pt-0">

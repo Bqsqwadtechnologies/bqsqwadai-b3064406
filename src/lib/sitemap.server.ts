@@ -21,6 +21,7 @@ export async function generateSitemap() {
     { path: "/companion", changefreq: "monthly", priority: "0.8" },
     { path: "/business", changefreq: "monthly", priority: "0.8" },
     { path: "/organization", changefreq: "monthly", priority: "0.8" },
+    { path: "/organization/studio", changefreq: "monthly", priority: "0.7" },
     { path: "/studio", changefreq: "monthly", priority: "0.8" },
     { path: "/animation", changefreq: "monthly", priority: "0.9" },
     { path: "/pricing", changefreq: "monthly", priority: "0.8" },
