@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { getOnAir } from "@/lib/studio.functions";
+import { getOnAir } from "@/lib/live-studio.functions";
 import { Overlay } from "@/components/studio-live/StudioLive";
 import type { LowerThirdStyle } from "@/lib/studio-schema";
 

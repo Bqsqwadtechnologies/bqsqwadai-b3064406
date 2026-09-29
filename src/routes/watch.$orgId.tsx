@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
-import { getWatchPage } from "@/lib/studio.functions";
+import { getWatchPage } from "@/lib/live-studio.functions";
 
 export const Route = createFileRoute("/watch/$orgId")({
   head: () => ({

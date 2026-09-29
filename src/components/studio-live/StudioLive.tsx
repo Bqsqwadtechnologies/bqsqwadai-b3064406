@@ -21,7 +21,7 @@ import {
   createYouTubeBroadcast, deleteYouTubeBroadcast, disconnectYouTube, extractKeyPoints, generateServiceSummary,
   getDisplayKey, getStudioState, getYouTubeHealth, listYouTubeBroadcasts, lookupVerse, pushOnAir,
   saveStudioWorkspace, setYouTubeThumbnail, startYouTubeConnect, transitionYouTubeBroadcast,
-} from "@/lib/studio.functions";
+} from "@/lib/live-studio.functions";
 import {
   BIBLE_TRANSLATIONS, CHANNEL_PROVIDERS, STUDIO_ROLE_LABEL, detectVerseRefs, matchSaved,
   type BroadcastView, type StreamHealth, type StudioSection, type StudioWorkspace,

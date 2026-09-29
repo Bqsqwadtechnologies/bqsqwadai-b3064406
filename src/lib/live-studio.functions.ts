@@ -1,0 +1,308 @@
+/** Organization AI Studio API. Every handler verifies the Firebase ID token and the caller's studio role. */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const token = z.string().min(20);
+const id = z.string().min(1).max(128);
+
+async function user(idToken: string) {
+  const { verifyIdToken } = await import("@/lib/firebase-admin.server");
+  return verifyIdToken(idToken);
+}
+const studio = () => import("@/lib/live-studio.server");
+const yt = () => import("@/lib/youtube.server");
+
+async function audit(actor: { uid: string; email: string | null }, action: string, target: string, metadata?: Record<string, unknown>) {
+  const a = await import("@/lib/audit.server");
+  await a.logAudit({ actorUid: actor.uid, actorEmail: actor.email, action, target, metadata });
+}
+
+function friendly<T>(p: Promise<T>): Promise<T> {
+  return p.catch((e: unknown) => {
+    throw new Error(e instanceof Error ? e.message : "Something went wrong.");
+  });
+}
+
+export const getStudioState = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const s = await (await studio()).studioState(u, data.orgId);
+    const channel = await (await yt()).channelInfo(data.orgId);
+    return { ...s, channel };
+  })()));
+
+const wsSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  logoUrl: z.string().max(2000),
+  isReligious: z.boolean(),
+  theme: z.enum(["dark", "light"]),
+  operators: z.array(z.string().max(200)).max(200),
+  viewers: z.array(z.string().max(200)).max(500),
+  saved: z.array(z.object({ id: z.string().max(40), trigger: z.string().max(80), text: z.string().max(600), kind: z.enum(["saved", "announcement", "lyrics", "giving"]) })).max(500),
+  program: z.array(z.object({ id: z.string().max(40), title: z.string().max(160), kind: z.string().max(40), minutes: z.number().min(0).max(600), notes: z.string().max(1000), done: z.boolean() })).max(200),
+  media: z.array(z.object({ id: z.string().max(40), title: z.string().max(160), kind: z.enum(["video", "image", "song", "background", "logo", "other"]), url: z.string().max(2000), sizeMb: z.number().min(0).max(100000) })).max(1000),
+  cameras: z.array(z.object({ id: z.string().max(40), name: z.string().max(80), kind: z.enum(["phone", "webcam", "encoder", "rtmp", "srt"]), notes: z.string().max(500), backup: z.boolean() })).max(64),
+  lowerThird: z.object({ position: z.enum(["bottom", "top", "side", "full"]), fontSize: z.number().min(10).max(120), textColor: z.string().max(40), background: z.string().max(60), animation: z.enum(["fade", "slide", "none"]), durationSec: z.number().min(1).max(120), mode: z.enum(["approve", "auto"]), translation: z.string().max(20) }),
+  watchPageEnabled: z.boolean(),
+  givingUrl: z.string().max(500),
+  prayerUrl: z.string().max(500),
+});
+
+export const saveStudioWorkspace = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, ws: wsSchema }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const s = await studio();
+    const access = await s.requireStudio(u, data.orgId, "operator");
+    const ws = { ...access.ws, ...data.ws, orgId: data.orgId, updatedAt: "" };
+    // Only owners change roles, identity or public settings.
+    if (access.studioRole !== "owner") {
+      ws.operators = access.ws.operators; ws.viewers = access.ws.viewers; ws.name = access.ws.name;
+      ws.logoUrl = access.ws.logoUrl; ws.isReligious = access.ws.isReligious; ws.watchPageEnabled = access.ws.watchPageEnabled;
+    }
+    const lim = access.limits;
+    if (lim && lim.cameras > 0 && ws.cameras.length > lim.cameras) throw new Error(`Your plan allows ${lim.cameras} camera sources.`);
+    const used = ws.media.reduce((t, m) => t + m.sizeMb, 0);
+    if (lim && lim.storageMb > 0 && used > lim.storageMb) throw new Error("Storage capacity is full. Remove media or add a storage add-on.");
+    await s.saveWorkspace(ws);
+    await audit(u, "studio.workspace.saved", data.orgId);
+    return { ok: true as const };
+  })()));
+
+/* -------------------------------- YouTube -------------------------------- */
+
+export const startYouTubeConnect = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, origin: z.string().url().max(200) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "owner", "studio_youtube");
+    const origin = new URL(data.origin).origin;
+    if (!/^https:\/\/([a-z0-9-]+\.)*(bqsqwadai\.com|lovable\.app)$|^http:\/\/localhost(:\d+)?$/.test(origin)) throw new Error("Unsupported site address.");
+    return { url: await (await yt()).buildAuthUrl(data.orgId, u.uid, origin) };
+  })()));
+
+export const disconnectYouTube = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "owner", "studio_youtube");
+    await (await yt()).disconnect(data.orgId);
+    await audit(u, "studio.youtube.disconnected", data.orgId);
+    return { ok: true as const };
+  })()));
+
+export const listYouTubeBroadcasts = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_youtube");
+    return { broadcasts: await (await yt()).listBroadcasts(data.orgId) };
+  })()));
+
+const privacy = z.enum(["public", "unlisted", "private"]);
+
+export const createYouTubeBroadcast = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: token, orgId: id,
+    title: z.string().trim().min(1).max(100), description: z.string().max(5000), privacy,
+    scheduledStart: z.string().datetime(), latency: z.enum(["normal", "low", "ultraLow"]),
+    autoStart: z.boolean(), autoStop: z.boolean(), dvr: z.boolean(),
+  }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    const { idToken: _t, orgId, ...input } = data;
+    const b = await (await yt()).createBroadcast(orgId, input);
+    await audit(u, "studio.youtube.broadcast.created", b.id, { title: b.title });
+    return b;
+  })()));
+
+export const updateYouTubeBroadcast = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id, title: z.string().trim().min(1).max(100), description: z.string().max(5000), privacy, scheduledStart: z.string().datetime() }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    return (await yt()).updateBroadcast(data.orgId, data.broadcastId, data);
+  })()));
+
+export const deleteYouTubeBroadcast = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    await (await yt()).deleteBroadcast(data.orgId, data.broadcastId);
+    await audit(u, "studio.youtube.broadcast.deleted", data.broadcastId);
+    return { ok: true as const };
+  })()));
+
+export const transitionYouTubeBroadcast = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id, status: z.enum(["testing", "live", "complete"]) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    const b = await (await yt()).transition(data.orgId, data.broadcastId, data.status);
+    await audit(u, `studio.youtube.${data.status}`, data.broadcastId);
+    return b;
+  })()));
+
+export const setYouTubeThumbnail = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id, dataUrl: z.string().max(3_000_000) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    await (await yt()).setThumbnail(data.orgId, data.broadcastId, data.dataUrl);
+    return { ok: true as const };
+  })()));
+
+export const getYouTubeHealth = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id, streamId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_youtube");
+    return (await yt()).health(data.orgId, data.broadcastId, data.streamId);
+  })()));
+
+/* ------------------------------ Live AI tools ----------------------------- */
+
+export const lookupVerse = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, reference: z.string().min(3).max(60), translation: z.string().max(20) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_lower_thirds");
+    const res = await fetch(`https://bible-api.com/${encodeURIComponent(data.reference)}?translation=${encodeURIComponent(data.translation.toLowerCase())}`);
+    if (!res.ok) throw new Error("That verse could not be found.");
+    const j = (await res.json()) as { reference: string; text: string; translation_name?: string };
+    return { reference: j.reference, text: j.text.replace(/\s+/g, " ").trim(), translation: j.translation_name ?? data.translation };
+  })()));
+
+export const extractKeyPoints = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, transcript: z.string().min(20).max(20000) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    const { generateText } = await import("ai");
+    const { resolveChatModel } = await import("@/lib/ai-gateway.server");
+    const resolved = resolveChatModel();
+    if (!resolved) throw new Error("AI is not available right now.");
+    const r = await generateText({
+      model: resolved.model as never,
+      system: "You extract up to 3 short key points (max 12 words each) from a sermon transcript for an on-screen lower third. Use only what was said. Output one point per line, no numbering.",
+      prompt: data.transcript.slice(-6000),
+    });
+    return { points: r.text.split("\n").map((l) => l.replace(/^[-*•\d.\s]+/, "").trim()).filter(Boolean).slice(0, 3) };
+  })()));
+
+export const generateServiceSummary = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, transcript: z.string().min(50).max(60000), title: z.string().max(100) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_youtube");
+    const { generateText } = await import("ai");
+    const { resolveChatModel } = await import("@/lib/ai-gateway.server");
+    const resolved = resolveChatModel();
+    if (!resolved) throw new Error("AI is not available right now.");
+    const r = await generateText({
+      model: resolved.model as never,
+      system: "From a church service transcript, write: TITLE (max 90 chars), DESCRIPTION (3 short paragraphs), TAGS (comma list, max 12), CHAPTERS (mm:ss Title lines, only if timestamps exist in the text). Use only what was said.",
+      prompt: `Working title: ${data.title}\n\n${data.transcript.slice(-30000)}`,
+    });
+    return { text: r.text };
+  })()));
+
+/* ------------------------------- Watch page -------------------------------- */
+
+export const getWatchPage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ orgId: id }).parse(d))
+  .handler(async ({ data }) => (await studio()).publicWatch(data.orgId).catch(() => null));
+
+/* --------------------------------- Admin ---------------------------------- */
+
+async function admin(idToken: string) {
+  const access = await import("@/lib/admin-access.server");
+  const guard = await import("@/lib/learning-guard.server");
+  return access.requirePermission(idToken, "pricing.manage", await guard.callerIp());
+}
+
+export const adminStudioConfig = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token }).parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.idToken);
+    const s = await studio();
+    const org = await import("@/lib/organization.server");
+    return { plans: await org.listPlans(true), limits: await s.listLimits(), addons: await s.listAddons() };
+  });
+
+export const adminSaveStudioLimits = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, limits: z.object({ planId: id, channels: z.number().int().min(0).max(1000), cameras: z.number().int().min(0).max(1000), streamingHours: z.number().min(0).max(100000), storageMb: z.number().min(0).max(100_000_000), aiMinutes: z.number().min(0).max(1_000_000) }) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    await (await studio()).saveLimits({ ...data.limits, updatedAt: "" });
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.limits.saved", data.limits.planId, data.limits);
+    return { ok: true as const };
+  });
+
+export const adminSaveStudioAddon = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, addon: z.object({ id: z.string().max(64), name: z.string().trim().min(2).max(120), kind: z.enum(["storage", "channels", "cameras", "streaming_hours"]), amount: z.number().min(0).max(100_000_000), price: z.number().min(0).max(1_000_000), currency: z.string().trim().min(3).max(3), billingPeriod: z.enum(["one_time", "monthly", "yearly"]), active: z.boolean(), sortOrder: z.number().int().min(0).max(999) }) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    const saved = await (await studio()).saveAddon({ ...data.addon, currency: data.addon.currency.toUpperCase(), updatedAt: "" });
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.addon.saved", saved.id, { name: saved.name, price: saved.price, active: saved.active });
+    return saved;
+  });
+
+export const adminDeleteStudioAddon = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, addonId: id }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    await (await studio()).deleteAddon(data.addonId);
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.addon.deleted", data.addonId);
+    return { ok: true as const };
+  });
+
+/* ------------------------ On-air overlay (OBS / TV) ------------------------ */
+
+async function onAirKey(orgId: string): Promise<string> {
+  const { adminGetDoc, adminSetDoc } = await import("@/lib/firebase-admin.server");
+  const d = await adminGetDoc(`studioOnAir/${orgId}`);
+  if (d?.key) return String(d.key);
+  const key = crypto.randomUUID().replace(/-/g, "");
+  await adminSetDoc(`studioOnAir/${orgId}`, { orgId, key, payload: "", updatedAt: new Date().toISOString() } as never, false);
+  return key;
+}
+
+export const getDisplayKey = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    return { key: await onAirKey(data.orgId) };
+  })()));
+
+export const pushOnAir = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: token, orgId: id,
+    item: z.object({ title: z.string().max(120), text: z.string().max(1200), kind: z.string().max(30) }).nullable(),
+  }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const access = await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    await onAirKey(data.orgId);
+    const { adminSetDoc } = await import("@/lib/firebase-admin.server");
+    await adminSetDoc(`studioOnAir/${data.orgId}`, {
+      payload: data.item ? JSON.stringify({ ...data.item, style: access.ws.lowerThird, at: Date.now() }) : "",
+      updatedAt: new Date().toISOString(),
+    } as never);
+    return { ok: true as const };
+  })()));
+
+/** Public, key-protected read for the transparent overlay page. */
+export const getOnAir = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ orgId: id, key: z.string().min(16).max(64) }).parse(d))
+  .handler(async ({ data }) => {
+    const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+    const d = await adminGetDoc(`studioOnAir/${data.orgId}`);
+    if (!d || String(d.key) !== data.key) return { ok: false as const, item: null };
+    const p = String(d.payload ?? "");
+    return { ok: true as const, item: p ? (JSON.parse(p) as { title: string; text: string; kind: string; style: import("@/lib/studio-schema").LowerThirdStyle; at: number }) : null };
+  });
