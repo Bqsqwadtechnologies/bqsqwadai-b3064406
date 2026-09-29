@@ -52,7 +52,10 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as AnimationIndexRouteImport } from './routes/animation.index'
+import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
+import { Route as StudioDisplayOrgIdRouteImport } from './routes/studio-display.$orgId'
 import { Route as RefCodeRouteImport } from './routes/ref.$code'
+import { Route as OrganizationStudioRouteImport } from './routes/organization_.studio'
 import { Route as LearnSubjectRouteImport } from './routes/learn.$subject'
 import { Route as ApiVoiceTurnRouteImport } from './routes/api/voice-turn'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
@@ -302,9 +305,24 @@ const AnimationIndexRoute = AnimationIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AnimationRoute,
 } as any)
+const WatchOrgIdRoute = WatchOrgIdRouteImport.update({
+  id: '/watch/$orgId',
+  path: '/watch/$orgId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioDisplayOrgIdRoute = StudioDisplayOrgIdRouteImport.update({
+  id: '/studio-display/$orgId',
+  path: '/studio-display/$orgId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RefCodeRoute = RefCodeRouteImport.update({
   id: '/ref/$code',
   path: '/ref/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrganizationStudioRoute = OrganizationStudioRouteImport.update({
+  id: '/organization_/studio',
+  path: '/organization/studio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LearnSubjectRoute = LearnSubjectRouteImport.update({
@@ -527,7 +545,10 @@ export interface FileRoutesByFullPath {
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
   '/learn/$subject': typeof LearnSubjectRoute
+  '/organization/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
+  '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
+  '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
@@ -605,7 +626,10 @@ export interface FileRoutesByTo {
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
   '/learn/$subject': typeof LearnSubjectRoute
+  '/organization/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
+  '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
+  '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation': typeof AnimationIndexRoute
   '/learn': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
@@ -685,7 +709,10 @@ export interface FileRoutesById {
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
   '/learn/$subject': typeof LearnSubjectRoute
+  '/organization_/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
+  '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
+  '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
@@ -766,7 +793,10 @@ export interface FileRouteTypes {
     | '/api/tts'
     | '/api/voice-turn'
     | '/learn/$subject'
+    | '/organization/studio'
     | '/ref/$code'
+    | '/studio-display/$orgId'
+    | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
     | '/api/file/$'
@@ -844,7 +874,10 @@ export interface FileRouteTypes {
     | '/api/tts'
     | '/api/voice-turn'
     | '/learn/$subject'
+    | '/organization/studio'
     | '/ref/$code'
+    | '/studio-display/$orgId'
+    | '/watch/$orgId'
     | '/animation'
     | '/learn'
     | '/api/file/$'
@@ -923,7 +956,10 @@ export interface FileRouteTypes {
     | '/api/tts'
     | '/api/voice-turn'
     | '/learn/$subject'
+    | '/organization_/studio'
     | '/ref/$code'
+    | '/studio-display/$orgId'
+    | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
     | '/api/file/$'
@@ -1001,7 +1037,10 @@ export interface RootRouteChildren {
   ApiTtsRoute: typeof ApiTtsRoute
   ApiVoiceTurnRoute: typeof ApiVoiceTurnRoute
   LearnSubjectRoute: typeof LearnSubjectRoute
+  OrganizationStudioRoute: typeof OrganizationStudioRoute
   RefCodeRoute: typeof RefCodeRoute
+  StudioDisplayOrgIdRoute: typeof StudioDisplayOrgIdRoute
+  WatchOrgIdRoute: typeof WatchOrgIdRoute
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiNativeBillingRoute: typeof ApiNativeBillingRoute
@@ -1334,11 +1373,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnimationIndexRouteImport
       parentRoute: typeof AnimationRoute
     }
+    '/watch/$orgId': {
+      id: '/watch/$orgId'
+      path: '/watch/$orgId'
+      fullPath: '/watch/$orgId'
+      preLoaderRoute: typeof WatchOrgIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio-display/$orgId': {
+      id: '/studio-display/$orgId'
+      path: '/studio-display/$orgId'
+      fullPath: '/studio-display/$orgId'
+      preLoaderRoute: typeof StudioDisplayOrgIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ref/$code': {
       id: '/ref/$code'
       path: '/ref/$code'
       fullPath: '/ref/$code'
       preLoaderRoute: typeof RefCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organization_/studio': {
+      id: '/organization_/studio'
+      path: '/organization/studio'
+      fullPath: '/organization/studio'
+      preLoaderRoute: typeof OrganizationStudioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/learn/$subject': {
@@ -1646,7 +1706,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTtsRoute: ApiTtsRoute,
   ApiVoiceTurnRoute: ApiVoiceTurnRoute,
   LearnSubjectRoute: LearnSubjectRoute,
+  OrganizationStudioRoute: OrganizationStudioRoute,
   RefCodeRoute: RefCodeRoute,
+  StudioDisplayOrgIdRoute: StudioDisplayOrgIdRoute,
+  WatchOrgIdRoute: WatchOrgIdRoute,
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiNativeBillingRoute: ApiNativeBillingRoute,
