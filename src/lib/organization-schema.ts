@@ -287,6 +287,9 @@ export type OrgPlan = {
   recommended: boolean;
   /** New organizations start on this plan automatically. */
   isDefault: boolean;
+  /** Admin kill switch: blocks new sign-ups and pauses the plan for existing orgs (data kept). */
+  deactivated?: boolean;
+  deactivationNotice?: string;
   sortOrder: number;
   updatedAt: string;
 };

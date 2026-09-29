@@ -66,7 +66,12 @@ export const saveStudioWorkspace = createServerFn({ method: "POST" })
     if (lim && lim.cameras > 0 && ws.cameras.length > lim.cameras) throw new Error(`Your plan allows ${lim.cameras} camera sources.`);
     const used = ws.media.reduce((t, m) => t + m.sizeMb, 0);
     if (lim && lim.storageMb > 0 && used > lim.storageMb) throw new Error("Storage capacity is full. Remove media or add a storage add-on.");
+    const prevIds = new Set(access.ws.media.map((m) => m.id));
+    const addedMb = ws.media.filter((m) => !prevIds.has(m.id)).reduce((t, m) => t + m.sizeMb, 0);
+    const pg = await payg();
+    if (addedMb > 0) await pg.ensureBalance(u, data.orgId, "storage_gb", addedMb / 1024);
     await s.saveWorkspace(ws);
+    if (addedMb > 0) await pg.charge(u, data.orgId, "storage_gb", Math.round((addedMb / 1024) * 1000) / 1000, "Media added");
     await audit(u, "studio.workspace.saved", data.orgId);
     return { ok: true as const };
   })()));
