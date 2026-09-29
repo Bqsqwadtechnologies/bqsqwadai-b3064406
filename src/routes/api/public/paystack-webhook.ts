@@ -158,6 +158,18 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           return new Response("not paid", { status: 200 });
         }
 
+        /* ---------------- Studio pay-as-you-go deposits ---------------- */
+        if (reference.startsWith("BQPAYG-")) {
+          try {
+            const payg = await import("@/lib/studio-payg.server");
+            const r = await payg.fulfilDeposit(reference);
+            return new Response(r.status, { status: 200 });
+          } catch (error) {
+            console.error("studio deposit webhook failed", error);
+            return new Response("retry", { status: 500 });
+          }
+        }
+
         /* ---------------- Recurring plan payment (first + renewals) ---------------- */
         try {
           const metadata = metadataOf(event);

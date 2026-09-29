@@ -340,3 +340,113 @@ export const getOnAir = createServerFn({ method: "POST" })
     const p = String(d.payload ?? "");
     return { ok: true as const, item: p ? (JSON.parse(p) as { title: string; text: string; kind: string; style: import("@/lib/studio-schema").LowerThirdStyle; at: number }) : null };
   });
+
+/* ---------------------------- Pay-as-you-go ---------------------------- */
+
+export const setStudioBillingMode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, mode: z.enum(["plan", "payg"]) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const s = await studio();
+    const st = await s.studioState(u, data.orgId);
+    if (st.role !== "owner") throw new Error("Only the Organization Owner can change billing.");
+    await (await payg()).setMode(data.orgId, data.mode);
+    await audit(u, "studio.payg.mode", data.orgId, { mode: data.mode });
+    return { ok: true as const };
+  })()));
+
+export const createStudioDeposit = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, amount: z.number().positive().max(100_000_000), origin: z.string().url(), currency: z.string().max(3).optional() }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const st = await (await studio()).studioState(u, data.orgId);
+    if (st.role !== "owner") throw new Error("Only the Organization Owner can deposit funds.");
+    const origin = new URL(data.origin).origin;
+    if (!/^https:\/\/([a-z0-9-]+\.)*(bqsqwadai\.com|lovable\.app)$|^http:\/\/localhost(:\d+)?$/.test(origin)) throw new Error("Unsupported site address.");
+    const r = await (await payg()).createDeposit(u, data.orgId, data.amount, origin, data.currency);
+    await audit(u, "studio.payg.deposit.started", data.orgId, { amount: data.amount, reference: r.reference });
+    return r;
+  })()));
+
+export const confirmStudioDeposit = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, reference: z.string().regex(/^BQPAYG-[\w-]+$/) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    await user(data.idToken);
+    return (await payg()).fulfilDeposit(data.reference);
+  })()));
+
+export const getStudioLedger = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    const st = await (await studio()).studioState(u, data.orgId);
+    if (st.role !== "owner") throw new Error("Only the Organization Owner can view billing history.");
+    const rows = await (await payg()).listLedger(data.orgId);
+    // Test Mode entries are admin-only.
+    return { rows: u.isAdmin || u.isSuperAdmin ? rows : rows.filter((r) => r.kind !== "bypass") };
+  })()));
+
+export const adminPaygConfig = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token }).parse(d))
+  .handler(async ({ data }) => {
+    await admin(data.idToken);
+    const p = await payg();
+    const fb = await import("@/lib/firebase-admin.server");
+    const orgs = await fb.adminListDocs("organizations");
+    const accounts = await p.listAccounts();
+    return {
+      settings: await p.getSettings(),
+      rates: await p.listRates(),
+      orgs: orgs.map((o) => {
+        const a = accounts.find((x) => x.orgId === String(o.id));
+        return { id: String(o.id), name: String(o.name ?? o.id), planId: String(o.planId ?? ""), mode: a?.mode ?? "plan", balance: a?.balance ?? 0, testMode: a?.testMode ?? false };
+      }),
+    };
+  });
+
+export const adminSavePaygSettings = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, enabled: z.boolean(), currency: z.string().trim().length(3), minDeposit: z.number().min(0).max(100_000_000) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    const { idToken: _t, ...s } = data;
+    await (await payg()).saveSettings({ ...s, currency: s.currency.toUpperCase() });
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.payg.settings.saved", "studioPayg", s);
+    return { ok: true as const };
+  });
+
+export const adminSavePaygRate = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, meter: z.enum(["streaming_hour", "storage_gb", "ai_request", "verse_lookup", "broadcast"]), unitPrice: z.number().min(0).max(1_000_000), active: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    await (await payg()).saveRate({ meter: data.meter, unitPrice: data.unitPrice, active: data.active });
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.payg.rate.saved", data.meter, { unitPrice: data.unitPrice, active: data.active });
+    return { ok: true as const };
+  });
+
+export const adminSetPaygTestMode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, on: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    await (await payg()).setTestMode(data.orgId, data.on);
+    await audit({ uid: who.uid, email: who.email ?? null }, data.on ? "studio.payg.testmode.enabled" : "studio.payg.testmode.disabled", data.orgId);
+    return { ok: true as const };
+  });
+
+export const adminOverridePaygBalance = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, op: z.enum(["set", "adjust"]), value: z.number().min(-100_000_000).max(100_000_000), reason: z.string().trim().min(3).max(300) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    const r = await (await payg()).overrideBalance(data.orgId, data.op, data.value, who.uid, data.reason);
+    await audit({ uid: who.uid, email: who.email ?? null }, "studio.payg.balance.override", data.orgId, { op: data.op, value: data.value, before: r.before, after: r.after, reason: data.reason });
+    return r;
+  });
+
+export const adminSetPlanDeactivated = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, planId: id, deactivated: z.boolean(), notice: z.string().max(500) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await admin(data.idToken);
+    const org = await import("@/lib/organization.server");
+    await org.setPlanDeactivated(data.planId, data.deactivated, data.notice.trim());
+    await audit({ uid: who.uid, email: who.email ?? null }, data.deactivated ? "organization.plan.deactivated" : "organization.plan.reactivated", data.planId, { notice: data.notice });
+    return { ok: true as const };
+  });
