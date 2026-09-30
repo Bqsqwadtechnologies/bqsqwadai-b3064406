@@ -28,6 +28,7 @@ export const STUDIO_SECTIONS = [
   "schedule",
   "analytics",
   "settings",
+  "billing",
   "guide",
 ] as const;
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];

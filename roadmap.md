@@ -61,3 +61,10 @@ Live plan data already reaches the app through `/api/native/pricing`, `/api/nati
 6 chat response actions · 7 settings · 8-11 business (channels, inbox, leads,
 knowledge, automations, analytics) · 12 plans + Play Billing · 13 modes ·
 14 voice/camera/history/memory · 15 admin.
+
+## Current round (website)
+- [x] Studio pay-as-you-go: Billing tab, balance/history, Deposit dialog (Paystack), admin prices/Test Mode/overrides/plan on-off
+- [ ] End-to-end tests with test account — waiting on user's test login
+- [ ] TikTok in Studio Channels (connect, schedule, live, end, status; "pending approval" state per declined scope)
+- [ ] Business AI advanced assistant tiers (profiles, avatars, shared knowledge, guided steps, test-before-deploy)
+- [ ] Server-side verification codes (SMS/email, warning text, rate-limit/expiry, admin log + session revoke), admin-activated per plan
