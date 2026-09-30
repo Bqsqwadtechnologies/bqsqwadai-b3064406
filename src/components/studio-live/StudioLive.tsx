@@ -142,13 +142,16 @@ export function StudioLive({ initialOrgId }: { initialOrgId?: string }) {
   if (loadError || !state || !ws) {
     return <Card title="Studio unavailable"><p className="text-muted-foreground">{loadError}</p><Button className="mt-4" onClick={() => void refresh()}>Try again</Button></Card>;
   }
-  if (!has("studio_live")) {
+  if (!has("studio_live") && !(state.payg.available && state.payg.mode === "payg")) {
     return (
-      <Card title="Coming soon for your organization">
-        <p className="text-muted-foreground">{state.plan.reason ?? "The Organization AI Studio isn't included in your organization's current plan yet. It becomes available as soon as the administrator activates it on your plan."}</p>
-        {state.plan.name && <p className="mt-2 text-sm">Current plan: <b>{state.plan.name}</b></p>}
-        <Button asChild variant="silver" className="mt-4"><Link to="/contact">Contact us</Link></Button>
-      </Card>
+      <div className="space-y-4">
+        <Card title="Coming soon for your organization">
+          <p className="text-muted-foreground">{state.plan.reason ?? "The Organization AI Studio isn't included in your organization's current plan yet. It becomes available as soon as the administrator activates it on your plan."}</p>
+          {state.plan.name && <p className="mt-2 text-sm">Current plan: <b>{state.plan.name}</b></p>}
+          <Button asChild variant="silver" className="mt-4"><Link to="/contact">Contact us</Link></Button>
+        </Card>
+        {state.payg.available && state.role === "owner" && <BillingSection orgId={orgId!} payg={state.payg} isOwner planName={state.plan.name} planActive={state.plan.active} refresh={refresh} />}
+      </div>
     );
   }
 
