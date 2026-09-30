@@ -132,6 +132,9 @@ const AdminLegalCenter = lazy(() =>
 const AdminStudio = lazy(() =>
   import("@/components/admin/AdminStudio").then((m) => ({ default: m.AdminStudio })),
 );
+const AdminStudioPayg = lazy(() =>
+  import("@/components/admin/AdminStudioPayg").then((m) => ({ default: m.AdminStudioPayg })),
+);
 const AdminOrganizationPlans = lazy(() =>
   import("@/components/admin/AdminOrganizationPlans").then((m) => ({
     default: m.AdminOrganizationPlans,
@@ -362,6 +365,13 @@ const CATEGORIES: Category[] = [
     icon: Building2,
     keywords: ["studio", "church", "live", "youtube", "streaming", "add-ons", "cameras", "channels", "storage"],
     render: () => <AdminStudio />,
+  },
+  {
+    id: "studio-payg",
+    label: "Studio pay-as-you-go",
+    icon: Coins,
+    keywords: ["payg", "pay as you go", "test mode", "balance", "deposit", "deactivate", "plan"],
+    render: () => <AdminStudioPayg />,
   },
   {
     id: "tokens",

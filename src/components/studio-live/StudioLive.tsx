@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen, Calendar, Camera, ChartNoAxesColumn, Film, HelpCircle, ListOrdered, Loader2, Mic, MicOff,
-  Radio, Settings2, Tv, Type, Youtube, Plus, Trash2, Eye, EyeOff, Copy, ExternalLink, CheckCircle2, XCircle, Square,
+  Radio, Settings2, Tv, Type, Youtube, Plus, Trash2, Eye, EyeOff, Copy, ExternalLink, CheckCircle2, XCircle, Square, Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
   type BroadcastView, type StreamHealth, type StudioSection, type StudioWorkspace,
 } from "@/lib/studio-schema";
 import { cn } from "@/lib/utils";
+import { BillingSection, DepositDialog, useDepositPrompt } from "@/components/studio-live/StudioBilling";
 
 type State = Awaited<ReturnType<typeof getStudioState>>;
 type Cue = { id: string; title: string; text: string; kind: string };
@@ -37,7 +38,8 @@ async function tok() {
   return u.getIdToken();
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
-const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong.");
+let depositHook: ((e: unknown) => boolean) | null = null;
+const err = (e: unknown) => { if (depositHook?.(e)) return; toast.error(e instanceof Error ? e.message : "Something went wrong."); };
 
 const NAV: { id: StudioSection; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
@@ -49,6 +51,7 @@ const NAV: { id: StudioSection; label: string; icon: typeof Radio }[] = [
   { id: "schedule", label: "Schedule", icon: Calendar },
   { id: "analytics", label: "Analytics", icon: ChartNoAxesColumn },
   { id: "settings", label: "Settings", icon: Settings2 },
+  { id: "billing", label: "Billing", icon: Wallet },
   { id: "guide", label: "Features guide", icon: HelpCircle },
 ];
 
@@ -76,6 +79,8 @@ export function StudioLive({ initialOrgId }: { initialOrgId?: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [broadcasts, setBroadcasts] = useState<BroadcastView[]>([]);
   const [saving, setSaving] = useState(false);
+  const deposit = useDepositPrompt();
+  useEffect(() => { depositHook = deposit.handle; return () => { depositHook = null; }; });
 
   useEffect(() => {
     (async () => {
@@ -191,7 +196,9 @@ export function StudioLive({ initialOrgId }: { initialOrgId?: string }) {
         {section === "schedule" && <ScheduleSection broadcasts={broadcasts} connected={state.channel.connected} />}
         {section === "analytics" && <AnalyticsSection orgId={orgId!} broadcasts={broadcasts} enabled={has("studio_analytics")} />}
         {section === "settings" && <SettingsSection orgId={orgId!} ws={ws} save={save} isOwner={state.role === "owner"} state={state} />}
+        {section === "billing" && <BillingSection orgId={orgId!} payg={state.payg} isOwner={state.role === "owner"} planName={state.plan.name} planActive={state.plan.active} refresh={refresh} />}
         {section === "guide" && <GuideSection />}
+        {deposit.need && <DepositDialog orgId={orgId!} open onOpenChange={(v) => { if (!v) deposit.setNeed(null); }} payg={state.payg} reason={deposit.need.text} />}
       </main>
     </div>
   );
