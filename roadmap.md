@@ -68,3 +68,4 @@ knowledge, automations, analytics) · 12 plans + Play Billing · 13 modes ·
 - [ ] TikTok in Studio Channels (connect, schedule, live, end, status; "pending approval" state per declined scope)
 - [ ] Business AI advanced assistant tiers (profiles, avatars, shared knowledge, guided steps, test-before-deploy)
 - [ ] Server-side verification codes (SMS/email, warning text, rate-limit/expiry, admin log + session revoke), admin-activated per plan
+- [ ] Email sending from support.bqsqwadai.com (sender domain setup)
