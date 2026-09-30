@@ -279,6 +279,13 @@ function LiveSection({ orgId, state, ws, broadcasts, setBroadcasts, canOperate, 
 
   return (
     <>
+      {bal && sel?.lifeCycle === "live" && (
+        <div className={cn("mb-4 rounded-xl border p-3 text-sm", bal.low ? "border-destructive bg-destructive/10" : "border-border bg-card")}>
+          Balance: <b>{bal.balance.toFixed(2)} {bal.currency}</b>
+          {bal.minutesLeft !== null && <> · about <b>{bal.minutesLeft} min</b> of streaming left</>}
+          {bal.low && <span className="ml-1">— your balance is getting low. Open <b>Billing</b> to deposit funds.</span>}
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
         <Card title="Program" action={sel && <Badge variant={sel.lifeCycle === "live" ? "destructive" : "secondary"}>{sel.lifeCycle === "live" ? "● LIVE" : sel.lifeCycle}</Badge>}>
           {sel ? (
