@@ -19,7 +19,7 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { listOrganizations } from "@/lib/organization.functions";
 import {
   createYouTubeBroadcast, deleteYouTubeBroadcast, disconnectYouTube, extractKeyPoints, generateServiceSummary,
-  getDisplayKey, getStudioState, getYouTubeHealth, listYouTubeBroadcasts, lookupVerse, pushOnAir,
+  chargeLiveStream, getDisplayKey, getStudioState, getYouTubeHealth, listYouTubeBroadcasts, lookupVerse, pushOnAir,
   saveStudioWorkspace, setYouTubeThumbnail, startYouTubeConnect, transitionYouTubeBroadcast,
 } from "@/lib/live-studio.functions";
 import {
@@ -234,6 +234,27 @@ function LiveSection({ orgId, state, ws, broadcasts, setBroadcasts, canOperate, 
     return () => { stop = true; clearInterval(t); };
   }, [orgId, sel?.id, sel?.boundStreamId, sel?.lifeCycle]);
 
+  // Pay-as-you-go: bill streaming time every minute while live, and warn when the balance is low.
+  const [bal, setBal] = useState<{ balance: number; currency: string; minutesLeft: number | null; low: boolean } | null>(null);
+  const warned = useRef(false);
+  useEffect(() => {
+    if (sel?.lifeCycle !== "live") return;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const r = await chargeLiveStream({ data: { idToken: await tok(), orgId, broadcastId: sel.id } });
+        if (stop || !r.payg) return;
+        setBal(r);
+        if (r.ended) { toast.error("Your balance ran out, so the live stream was ended. Deposit funds to go live again."); void reload(); return; }
+        if (r.low && !warned.current) { warned.current = true; toast.warning(`Your balance is getting low${r.minutesLeft !== null ? ` — about ${r.minutesLeft} minutes of streaming left` : ""}. Deposit funds to keep streaming.`, { duration: 15000 }); }
+      } catch { /* retried next minute */ }
+    };
+    void tick();
+    const t = setInterval(tick, 60_000);
+    return () => { stop = true; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, sel?.id, sel?.lifeCycle]);
+
   const reload = async () => setBroadcasts((await listYouTubeBroadcasts({ data: { idToken: await tok(), orgId } })).broadcasts);
   const go = async (status: "testing" | "live" | "complete") => {
     if (!sel) return;
@@ -258,6 +279,13 @@ function LiveSection({ orgId, state, ws, broadcasts, setBroadcasts, canOperate, 
 
   return (
     <>
+      {bal && sel?.lifeCycle === "live" && (
+        <div className={cn("mb-4 rounded-xl border p-3 text-sm", bal.low ? "border-destructive bg-destructive/10" : "border-border bg-card")}>
+          Balance: <b>{bal.balance.toFixed(2)} {bal.currency}</b>
+          {bal.minutesLeft !== null && <> · about <b>{bal.minutesLeft} min</b> of streaming left</>}
+          {bal.low && <span className="ml-1">— your balance is getting low. Open <b>Billing</b> to deposit funds.</span>}
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
         <Card title="Program" action={sel && <Badge variant={sel.lifeCycle === "live" ? "destructive" : "secondary"}>{sel.lifeCycle === "live" ? "● LIVE" : sel.lifeCycle}</Badge>}>
           {sel ? (

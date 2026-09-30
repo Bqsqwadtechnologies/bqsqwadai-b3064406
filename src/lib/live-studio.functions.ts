@@ -153,24 +153,79 @@ export const transitionYouTubeBroadcast = createServerFn({ method: "POST" })
     const pg = await payg();
     const fb = await import("@/lib/firebase-admin.server");
     const sessionPath = `studioLiveSessions/${data.orgId}__${data.broadcastId}`;
-    // Going live needs at least one priced hour in the balance.
-    if (data.status === "live") await pg.ensureBalance(u, data.orgId, "streaming_hour", 1);
+    // Going live needs at least a few minutes of streaming in the balance.
+    if (data.status === "live") await pg.ensureBalance(u, data.orgId, "streaming_hour", 5 / 60);
     const b = await (await yt()).transition(data.orgId, data.broadcastId, data.status);
     if (data.status === "live") {
-      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, startedAt: new Date().toISOString(), charged: false } as never, false);
+      const t = new Date().toISOString();
+      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, startedAt: t, lastChargedAt: t, charged: false } as never, false);
     } else if (data.status === "complete") {
-      const sess = await fb.adminGetDoc(sessionPath);
-      if (sess && sess.charged !== true && sess.startedAt) {
-        const hours = Math.max(0, (Date.now() - new Date(String(sess.startedAt)).getTime()) / 3_600_000);
-        await fb.adminSetDoc(sessionPath, { charged: true, endedAt: new Date().toISOString(), hours } as never);
-        // Streaming already happened, so charge what's available rather than fail the stop.
-        await pg.charge(u, data.orgId, "streaming_hour", Math.round(hours * 1000) / 1000, `Stream ${data.broadcastId}`).catch(async (e) => {
-          await fb.adminSetDoc(sessionPath, { unpaid: true, error: e instanceof Error ? e.message.slice(0, 300) : "charge failed" } as never);
-        });
-      }
+      // Charge the last few seconds since the previous live charge.
+      await chargeLiveElapsed(u, data.orgId, data.broadcastId, true).catch(() => undefined);
     }
     await audit(u, `studio.youtube.${data.status}`, data.broadcastId);
     return b;
+  })()));
+
+/**
+ * Charges streaming time while the stream is running (called every minute by the
+ * Live screen). Each call bills only the time since the last charge. If the
+ * balance runs out, the stream is ended so nobody streams unpaid.
+ */
+async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, orgId: string, broadcastId: string, final: boolean) {
+  const pg = await payg();
+  const fb = await import("@/lib/firebase-admin.server");
+  const sessionPath = `studioLiveSessions/${orgId}__${broadcastId}`;
+  const sess = await fb.adminGetDoc(sessionPath);
+  let ended = false;
+  if (sess && sess.charged !== true && sess.startedAt) {
+    const from = new Date(String(sess.lastChargedAt ?? sess.startedAt)).getTime();
+    const nowMs = Date.now();
+    const hours = Math.max(0, (nowMs - from) / 3_600_000);
+    const qty = Math.round(hours * 100000) / 100000;
+    try {
+      if (qty > 0) await pg.charge(u, orgId, "streaming_hour", qty, `Live ${broadcastId}`);
+      await fb.adminSetDoc(sessionPath, { lastChargedAt: new Date(nowMs).toISOString(), ...(final ? { charged: true, endedAt: new Date(nowMs).toISOString() } : {}) } as never);
+    } catch (e) {
+      if (!(e instanceof pg.DepositRequiredError)) throw e;
+      // Out of balance: stop the stream now.
+      await fb.adminSetDoc(sessionPath, { charged: true, endedAt: new Date(nowMs).toISOString(), stoppedForBalance: true } as never);
+      if (!final) {
+        await (await yt()).transition(orgId, broadcastId, "complete").catch(() => undefined);
+        await audit(u, "studio.payg.stream.stopped_low_balance", broadcastId);
+      }
+      ended = true;
+    }
+  }
+  const acct = await pg.getAccount(orgId);
+  const s = await pg.getSettings();
+  const hourly = acct.mode === "payg" ? await pg.quote("streaming_hour", 1) : null;
+  const minutesLeft = hourly && hourly > 0 ? Math.floor((acct.balance / hourly) * 60) : null;
+  const low = acct.mode === "payg" && ((minutesLeft !== null && minutesLeft <= 15) || (s.minDeposit > 0 && acct.balance < s.minDeposit));
+  return { ended, payg: acct.mode === "payg", balance: acct.balance, currency: s.currency, minutesLeft, low };
+}
+
+export const chargeLiveStream = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_youtube");
+    return chargeLiveElapsed(u, data.orgId, data.broadcastId, false);
+  })()));
+
+/** Balance summary for low-balance warnings anywhere in the Studio. */
+export const getStudioBalance = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer");
+    const pg = await payg();
+    const acct = await pg.getAccount(data.orgId);
+    const s = await pg.getSettings();
+    const hourly = acct.mode === "payg" ? await pg.quote("streaming_hour", 1) : null;
+    const minutesLeft = hourly && hourly > 0 ? Math.floor((acct.balance / hourly) * 60) : null;
+    const low = acct.mode === "payg" && ((minutesLeft !== null && minutesLeft <= 15) || (s.minDeposit > 0 && acct.balance < s.minDeposit));
+    return { payg: acct.mode === "payg", balance: acct.balance, currency: s.currency, minutesLeft, low };
   })()));
 
 export const setYouTubeThumbnail = createServerFn({ method: "POST" })
