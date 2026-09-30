@@ -118,7 +118,8 @@ export function StudioLive({ initialOrgId }: { initialOrgId?: string }) {
   }, []);
 
   const canOperate = state?.role === "owner" || state?.role === "operator";
-  const has = (f: string) => !!state?.plan.features.includes(f);
+  const paygOn = !!state?.payg.available && state?.payg.mode === "payg";
+  const has = (f: string) => (paygOn && f.startsWith("studio_")) || !!state?.plan.features.includes(f);
 
   const save = async (next: StudioWorkspace) => {
     if (!orgId) return;
