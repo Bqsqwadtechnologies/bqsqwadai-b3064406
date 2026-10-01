@@ -16,7 +16,7 @@ async function tok() {
   return u.getIdToken();
 }
 
-export type PaygView = { available: boolean; mode: "plan" | "payg"; balance: number; currency: string; minDeposit: number; rates: { meter: string; unitPrice: number }[]; testMode: boolean };
+export type PaygView = { available: boolean; mode: "plan" | "payg"; balance: number; currency: string; minDeposit: number; depositPresets?: number[]; rates: { meter: string; unitPrice: number }[]; testMode: boolean };
 type Row = { id?: string; kind: string; amount: number; balanceAfter: number; note?: string; meter?: string; createdAt?: string };
 
 /** Shows the deposit dialog whenever a studio action fails for lack of balance. */
@@ -43,8 +43,15 @@ export function DepositDialog({ orgId, open, onOpenChange, payg, reason }: { org
           <DialogDescription>{reason || "Top up your studio balance. You'll be taken to Paystack to pay securely."}</DialogDescription>
         </DialogHeader>
         <p className="text-sm">Current balance: <b>{payg.balance.toFixed(2)} {payg.currency}</b></p>
+        {(payg.depositPresets ?? []).length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {(payg.depositPresets ?? []).filter((v) => v >= payg.minDeposit).map((v) => (
+              <Button key={v} type="button" size="sm" variant={amount === v ? "hero" : "outline"} onClick={() => setAmount(v)}>{payg.currency === "USD" ? "$" : ""}{v}{payg.currency === "USD" ? "" : ` ${payg.currency}`}</Button>
+            ))}
+          </div>
+        )}
         <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">Amount ({payg.currency}) · minimum {payg.minDeposit}</span>
+          <span className="text-muted-foreground">Or enter an amount ({payg.currency}) · minimum {payg.minDeposit}</span>
           <Input type="number" min={payg.minDeposit} step="0.01" value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
         </label>
         <Button variant="hero" disabled={busy || !(amount > 0) || amount < payg.minDeposit} onClick={async () => {

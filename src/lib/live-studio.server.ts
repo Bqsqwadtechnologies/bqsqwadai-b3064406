@@ -107,6 +107,7 @@ export async function studioState(user: VerifiedUser, orgId: string) {
         balance: acct.balance,
         currency: set.currency,
         minDeposit: set.minDeposit,
+        depositPresets: set.depositPresets,
         rates: rates.filter((r) => r.active),
         // Test Mode is admin-only: never reveal it to organization users.
         testMode: user.isAdmin || user.isSuperAdmin ? acct.testMode : false,
