@@ -158,7 +158,7 @@ export const transitionYouTubeBroadcast = createServerFn({ method: "POST" })
     const b = await (await yt()).transition(data.orgId, data.broadcastId, data.status);
     if (data.status === "live") {
       const t = new Date().toISOString();
-      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, startedAt: t, lastChargedAt: t, charged: false } as never, false);
+      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, startedAt: t, lastChargedAt: t, charged: false, live: true, startedBy: u.uid, startedByAdmin: !!(u.isAdmin || u.isSuperAdmin) } as never, false);
     } else if (data.status === "complete") {
       // Charge the last few seconds since the previous live charge.
       await chargeLiveElapsed(u, data.orgId, data.broadcastId, true).catch(() => undefined);
@@ -172,7 +172,7 @@ export const transitionYouTubeBroadcast = createServerFn({ method: "POST" })
  * Live screen). Each call bills only the time since the last charge. If the
  * balance runs out, the stream is ended so nobody streams unpaid.
  */
-async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, orgId: string, broadcastId: string, final: boolean) {
+export async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, orgId: string, broadcastId: string, final: boolean) {
   const pg = await payg();
   const fb = await import("@/lib/firebase-admin.server");
   const sessionPath = `studioLiveSessions/${orgId}__${broadcastId}`;
@@ -185,11 +185,11 @@ async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, orgId: str
     const qty = Math.round(hours * 100000) / 100000;
     try {
       if (qty > 0) await pg.charge(u, orgId, "streaming_hour", qty, `Live ${broadcastId}`);
-      await fb.adminSetDoc(sessionPath, { lastChargedAt: new Date(nowMs).toISOString(), ...(final ? { charged: true, endedAt: new Date(nowMs).toISOString() } : {}) } as never);
+      await fb.adminSetDoc(sessionPath, { lastChargedAt: new Date(nowMs).toISOString(), ...(final ? { charged: true, live: false, endedAt: new Date(nowMs).toISOString() } : {}) } as never);
     } catch (e) {
       if (!(e instanceof pg.DepositRequiredError)) throw e;
       // Out of balance: stop the stream now.
-      await fb.adminSetDoc(sessionPath, { charged: true, endedAt: new Date(nowMs).toISOString(), stoppedForBalance: true } as never);
+      await fb.adminSetDoc(sessionPath, { charged: true, live: false, endedAt: new Date(nowMs).toISOString(), stoppedForBalance: true } as never);
       if (!final) {
         await (await yt()).transition(orgId, broadcastId, "complete").catch(() => undefined);
         await audit(u, "studio.payg.stream.stopped_low_balance", broadcastId);
@@ -460,7 +460,7 @@ export const adminPaygConfig = createServerFn({ method: "POST" })
   });
 
 export const adminSavePaygSettings = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ idToken: token, enabled: z.boolean(), currency: z.string().trim().length(3), minDeposit: z.number().min(0).max(100_000_000) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ idToken: token, enabled: z.boolean(), currency: z.string().trim().length(3), minDeposit: z.number().min(0).max(100_000_000), depositPresets: z.array(z.number().positive().max(100_000_000)).max(12).optional() }).parse(d))
   .handler(async ({ data }) => {
     const who = await admin(data.idToken);
     const { idToken: _t, ...s } = data;
