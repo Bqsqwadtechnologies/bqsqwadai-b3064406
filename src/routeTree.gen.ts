@@ -67,6 +67,7 @@ import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
 import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/public/video-training-worker'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
+import { Route as ApiPublicStudioLiveMeterRouteImport } from './routes/api/public/studio-live-meter'
 import { Route as ApiPublicReportRouteImport } from './routes/api/public/report'
 import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
@@ -381,6 +382,12 @@ const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
   path: '/api/public/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStudioLiveMeterRoute =
+  ApiPublicStudioLiveMeterRouteImport.update({
+    id: '/api/public/studio-live-meter',
+    path: '/api/public/studio-live-meter',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicReportRoute = ApiPublicReportRouteImport.update({
   id: '/api/public/report',
   path: '/api/public/report',
@@ -572,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
+  '/api/public/studio-live-meter': typeof ApiPublicStudioLiveMeterRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
@@ -653,6 +661,7 @@ export interface FileRoutesByTo {
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
+  '/api/public/studio-live-meter': typeof ApiPublicStudioLiveMeterRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
@@ -736,6 +745,7 @@ export interface FileRoutesById {
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
+  '/api/public/studio-live-meter': typeof ApiPublicStudioLiveMeterRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
@@ -820,6 +830,7 @@ export interface FileRouteTypes {
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
     | '/api/public/report'
+    | '/api/public/studio-live-meter'
     | '/api/public/telegram'
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
@@ -901,6 +912,7 @@ export interface FileRouteTypes {
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
     | '/api/public/report'
+    | '/api/public/studio-live-meter'
     | '/api/public/telegram'
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
@@ -983,6 +995,7 @@ export interface FileRouteTypes {
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
     | '/api/public/report'
+    | '/api/public/studio-live-meter'
     | '/api/public/telegram'
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
@@ -1063,6 +1076,7 @@ export interface RootRouteChildren {
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   ApiPublicReferralPeriodsRoute: typeof ApiPublicReferralPeriodsRoute
   ApiPublicReportRoute: typeof ApiPublicReportRoute
+  ApiPublicStudioLiveMeterRoute: typeof ApiPublicStudioLiveMeterRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
   ApiPublicVideoTrainingWorkerRoute: typeof ApiPublicVideoTrainingWorkerRoute
   ApiPublicWebhookRoute: typeof ApiPublicWebhookRoute
@@ -1478,6 +1492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/studio-live-meter': {
+      id: '/api/public/studio-live-meter'
+      path: '/api/public/studio-live-meter'
+      fullPath: '/api/public/studio-live-meter'
+      preLoaderRoute: typeof ApiPublicStudioLiveMeterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/report': {
       id: '/api/public/report'
       path: '/api/public/report'
@@ -1732,6 +1753,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   ApiPublicReferralPeriodsRoute: ApiPublicReferralPeriodsRoute,
   ApiPublicReportRoute: ApiPublicReportRoute,
+  ApiPublicStudioLiveMeterRoute: ApiPublicStudioLiveMeterRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,
   ApiPublicVideoTrainingWorkerRoute: ApiPublicVideoTrainingWorkerRoute,
   ApiPublicWebhookRoute: ApiPublicWebhookRoute,
