@@ -190,7 +190,7 @@ export const PAYG_METERS = [
 export type PaygMeter = (typeof PAYG_METERS)[number]["id"];
 
 export type PaygRate = { meter: PaygMeter; unitPrice: number; active: boolean; updatedAt: string };
-export type PaygSettings = { enabled: boolean; currency: string; minDeposit: number; updatedAt: string };
+export type PaygSettings = { enabled: boolean; currency: string; minDeposit: number; depositPresets: number[]; updatedAt: string };
 export type PaygAccount = { orgId: string; mode: "plan" | "payg"; balance: number; testMode: boolean; updatedAt: string };
 
 /** Parses a "deposit required" error thrown by the server. */

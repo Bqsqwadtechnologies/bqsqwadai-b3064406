@@ -25,13 +25,13 @@ type Plans = Awaited<ReturnType<typeof adminStudioConfig>>["plans"];
 export function AdminStudioPayg() {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [plans, setPlans] = useState<Plans>([]);
-  const [s, setS] = useState({ enabled: false, currency: "USD", minDeposit: 0 });
+  const [s, setS] = useState({ enabled: false, currency: "USD", minDeposit: 0, depositPresets: [5, 10, 20, 100, 500] as number[] });
   const load = useCallback(async () => {
     try {
       const t = await tok();
       const [c, sc] = await Promise.all([adminPaygConfig({ data: { idToken: t } }), adminStudioConfig({ data: { idToken: t } })]);
       setCfg(c); setPlans(sc.plans);
-      setS({ enabled: c.settings.enabled, currency: c.settings.currency || "USD", minDeposit: c.settings.minDeposit });
+      setS({ enabled: c.settings.enabled, currency: c.settings.currency || "USD", minDeposit: c.settings.minDeposit, depositPresets: c.settings.depositPresets ?? [] });
     } catch (e) { fail(e); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -46,6 +46,8 @@ export function AdminStudioPayg() {
             <label className="flex items-center gap-2 text-sm"><Switch checked={s.enabled} onCheckedChange={(v) => setS({ ...s, enabled: v })} />Pay-as-you-go on</label>
             <Input maxLength={3} value={s.currency} onChange={(e) => setS({ ...s, currency: e.target.value.toUpperCase() })} placeholder="Currency" />
             <Input type="number" min={0} step="0.00001" value={s.minDeposit} onChange={(e) => setS({ ...s, minDeposit: Number(e.target.value) })} placeholder="Minimum deposit" />
+            <label className="text-sm sm:col-span-4"><span className="text-muted-foreground">Quick deposit amounts (comma separated)</span>
+              <Input value={s.depositPresets.join(", ")} onChange={(e) => setS({ ...s, depositPresets: e.target.value.split(",").map((x) => Number(x.trim())).filter((n) => n > 0) })} placeholder="5, 10, 20, 100, 500" /></label>
             <Button variant="hero" disabled={s.currency.length !== 3} onClick={async () => { try { await adminSavePaygSettings({ data: { idToken: await tok(), ...s } }); toast.success("Saved"); await load(); } catch (e) { fail(e); } }}><Save className="mr-2 size-4" />Save</Button>
           </div>
         </div>
