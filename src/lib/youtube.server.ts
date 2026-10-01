@@ -217,6 +217,14 @@ export async function deleteBroadcast(orgId: string, id: string) {
   await call(orgId, "DELETE", `/liveBroadcasts?id=${id}`);
 }
 
+/** Actual YouTube state of a broadcast — used so billing never outlives the real stream. */
+export async function broadcastLifecycle(orgId: string, id: string): Promise<{ found: boolean; lifeCycle: string; actualEndTime: string | null }> {
+  const r = await call(orgId, "GET", `/liveBroadcasts?part=snippet,status&id=${id}`);
+  const b = (r.items as Array<{ snippet?: { actualEndTime?: string }; status?: { lifeCycleStatus?: string } }> | undefined)?.[0];
+  if (!b) return { found: false, lifeCycle: "deleted", actualEndTime: null };
+  return { found: true, lifeCycle: String(b.status?.lifeCycleStatus ?? ""), actualEndTime: b.snippet?.actualEndTime ?? null };
+}
+
 export async function transition(orgId: string, id: string, status: "testing" | "live" | "complete") {
   const b = (await call(orgId, "POST", `/liveBroadcasts/transition?part=snippet,status,contentDetails&id=${id}&broadcastStatus=${status}`)) as unknown as Bc;
   return view(b);
