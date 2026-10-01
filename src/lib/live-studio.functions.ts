@@ -460,7 +460,7 @@ export const adminPaygConfig = createServerFn({ method: "POST" })
   });
 
 export const adminSavePaygSettings = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ idToken: token, enabled: z.boolean(), currency: z.string().trim().length(3), minDeposit: z.number().min(0).max(100_000_000), depositPresets: z.array(z.number().positive().max(100_000_000)).max(12).optional() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ idToken: token, enabled: z.boolean(), currency: z.string().trim().length(3), minDeposit: z.number().min(0).max(100_000_000), depositPresets: z.array(z.number().positive().max(100_000_000)).max(12).default([]) }).parse(d))
   .handler(async ({ data }) => {
     const who = await admin(data.idToken);
     const { idToken: _t, ...s } = data;
