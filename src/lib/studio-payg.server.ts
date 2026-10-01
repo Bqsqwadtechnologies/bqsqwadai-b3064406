@@ -27,6 +27,7 @@ export async function getSettings(): Promise<PaygSettings> {
     enabled: d?.enabled === true,
     currency: String(d?.currency ?? ""),
     minDeposit: Number(d?.minDeposit ?? 0) || 0,
+    depositPresets: Array.isArray(d?.depositPresets) ? (d!.depositPresets as unknown[]).map(Number).filter((n) => n > 0) : [5, 10, 20, 100, 500],
     updatedAt: String(d?.updatedAt ?? ""),
   };
 }
