@@ -180,12 +180,30 @@ export async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, org
   let ended = false;
   if (sess && sess.charged !== true && sess.startedAt) {
     const from = new Date(String(sess.lastChargedAt ?? sess.startedAt)).getTime();
-    const nowMs = Date.now();
+    let nowMs = Date.now();
+    let streamOver = false;
+    if (!final) {
+      // Never bill on a timer alone: ask YouTube whether the broadcast is still live.
+      let lc: { found: boolean; lifeCycle: string; actualEndTime: string | null } | null = null;
+      try { lc = await (await yt()).broadcastLifecycle(orgId, broadcastId); } catch { lc = null; }
+      if (!lc) {
+        // YouTube unreachable: skip this tick. The next successful check bills the real elapsed time.
+        const acct0 = await pg.getAccount(orgId);
+        return { ended: false, payg: acct0.mode === "payg", balance: acct0.balance, currency: (await pg.getSettings()).currency, minutesLeft: null, low: false };
+      }
+      if (!["live", "liveStarting", "testing", "testStarting"].includes(lc.lifeCycle)) {
+        // Stream ended on YouTube (encoder stopped, ended elsewhere, deleted): bill only up to its real end.
+        streamOver = true;
+        final = true;
+        const endMs = lc.actualEndTime ? new Date(lc.actualEndTime).getTime() : from;
+        nowMs = Math.max(from, Math.min(nowMs, endMs));
+      }
+    }
     const hours = Math.max(0, (nowMs - from) / 3_600_000);
     const qty = Math.round(hours * 100000) / 100000;
     try {
       if (qty > 0) await pg.charge(u, orgId, "streaming_hour", qty, `Live ${broadcastId}`);
-      await fb.adminSetDoc(sessionPath, { lastChargedAt: new Date(nowMs).toISOString(), ...(final ? { charged: true, live: false, endedAt: new Date(nowMs).toISOString() } : {}) } as never);
+      await fb.adminSetDoc(sessionPath, { lastChargedAt: new Date(nowMs).toISOString(), ...(final ? { charged: true, live: false, endedAt: new Date(nowMs).toISOString(), ...(streamOver ? { endedOnYouTube: true } : {}) } : {}) } as never);
     } catch (e) {
       if (!(e instanceof pg.DepositRequiredError)) throw e;
       // Out of balance: stop the stream now.
@@ -196,6 +214,7 @@ export async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, org
       }
       ended = true;
     }
+    if (streamOver) ended = true;
   }
   const acct = await pg.getAccount(orgId);
   const s = await pg.getSettings();
