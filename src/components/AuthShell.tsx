@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Volume2, VolumeX } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { LogoMark } from "@/components/Logo";
 import { getAuthMedia, type AuthMedia } from "@/lib/alerts.functions";
@@ -27,10 +29,69 @@ export function AuthShell({
     };
   }, []);
 
+  const [introDone, setIntroDone] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const show =
     !!media?.enabled &&
     !!(media.videoUrl || media.posterUrl) &&
     (variant === "signup" ? media.showOnSignUp : media.showOnSignIn);
+
+  const intro = show && !!media?.videoUrl && !introDone;
+
+  // Try to play with sound; browsers that block audible autoplay get a muted
+  // start plus a clear "Tap for sound" button.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!intro || !v) return;
+    v.muted = false;
+    v.play()
+      .then(() => setMuted(false))
+      .catch(() => {
+        v.muted = true;
+        setMuted(true);
+        void v.play().catch(() => {});
+      });
+  }, [intro]);
+
+  const toggleSound = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = !v.muted;
+    setMuted(v.muted);
+    if (!v.muted) void v.play().catch(() => {});
+  };
+
+  if (intro && media) {
+    return (
+      <div className="fixed inset-0 z-50 bg-background">
+        <video
+          ref={videoRef}
+          className="h-full w-full object-cover"
+          src={media.videoUrl}
+          poster={media.posterUrl || undefined}
+          playsInline
+          autoPlay
+          onEnded={() => setIntroDone(true)}
+        />
+        {media.headline ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 p-6 pt-10 text-center">
+            <p className="text-2xl font-bold text-foreground drop-shadow">{media.headline}</p>
+            {media.subline ? <p className="mt-2 text-sm text-foreground/80 drop-shadow">{media.subline}</p> : null}
+          </div>
+        ) : null}
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-6 pb-10">
+          <Button variant="outline" size="lg" onClick={toggleSound} className="gap-2">
+            {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
+            {muted ? "Tap for sound" : "Mute"}
+          </Button>
+          <Button variant="hero" size="lg" className="w-full max-w-sm" onClick={() => setIntroDone(true)}>
+            {variant === "signup" ? "Continue to sign up" : "Continue to sign in"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-14">
@@ -41,9 +102,9 @@ export function AuthShell({
               className="h-full w-full object-cover"
               src={media.videoUrl}
               poster={media.posterUrl || undefined}
-              autoPlay
               muted
               loop
+              autoPlay
               playsInline
             />
           ) : (

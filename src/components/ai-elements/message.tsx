@@ -28,6 +28,8 @@ import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Streamdown } from "streamdown";
 import { toast } from "sonner";
+import { cancelSpeech, speakText } from "@/lib/speech";
+import { readLocalVoiceSettings, speedRate } from "@/lib/voice-settings";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
   from: UIMessage["role"];
@@ -380,6 +382,23 @@ export const MessageToolbar = ({
   ...props 
 }: MessageToolbarProps) => {
   const [copied, setCopied] = useState(false);
+  const [selfSpeaking, setSelfSpeaking] = useState(false);
+  const speaking = isSpeaking ?? selfSpeaking;
+  const handleVoice = useCallback(() => {
+    if (onVoice) return onVoice();
+    if (selfSpeaking) {
+      cancelSpeech();
+      setSelfSpeaking(false);
+      return;
+    }
+    const text = (content ?? "").trim();
+    if (!text) return;
+    const saved = readLocalVoiceSettings();
+    setSelfSpeaking(true);
+    speakText(text, { voiceId: saved.voiceId, lang: saved.language, rate: speedRate(saved.speed) })
+      .catch(() => toast.error("Could not play the voice. Please try again."))
+      .finally(() => setSelfSpeaking(false));
+  }, [onVoice, selfSpeaking, content]);
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   const [loadingFeedback, setLoadingFeedback] = useState(false);
 
@@ -500,12 +519,12 @@ export const MessageToolbar = ({
 
         {(onVoice || content) && (
           <MessageAction 
-            tooltip={isSpeaking ? "Stop" : "Voice"} 
+            tooltip={speaking ? "Stop" : "Voice"} 
             size="icon-sm" 
-            onClick={onVoice} 
-            className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", isSpeaking && "text-neon animate-pulse")}
+            onClick={handleVoice} 
+            className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", speaking && "text-neon animate-pulse")}
           >
-            {isSpeaking ? <Pause size={16} /> : <Volume2 size={16} />}
+            {speaking ? <Pause size={16} /> : <Volume2 size={16} />}
             <span className="hidden sm:inline">Voice</span>
           </MessageAction>
         )}
