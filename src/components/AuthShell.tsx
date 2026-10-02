@@ -29,7 +29,6 @@ export function AuthShell({
     };
   }, []);
 
-  const [introDone, setIntroDone] = useState(false);
   const [muted, setMuted] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const show =
@@ -37,7 +36,7 @@ export function AuthShell({
     !!(media.videoUrl || media.posterUrl) &&
     (variant === "signup" ? media.showOnSignUp : media.showOnSignIn);
 
-  const intro = show && !!media?.videoUrl && !introDone;
+  const intro = show && !!media?.videoUrl;
 
   // Try to play with sound; browsers that block audible autoplay get a muted
   // start plus a clear "Tap for sound" button.
@@ -62,47 +61,16 @@ export function AuthShell({
     if (!v.muted) void v.play().catch(() => {});
   };
 
-  if (intro && media) {
-    return (
-      <div className="fixed inset-0 z-50 bg-background">
-        <video
-          ref={videoRef}
-          className="h-full w-full object-cover"
-          src={media.videoUrl}
-          poster={media.posterUrl || undefined}
-          playsInline
-          autoPlay
-          onEnded={() => setIntroDone(true)}
-        />
-        {media.headline ? (
-          <div className="pointer-events-none absolute inset-x-0 top-0 p-6 pt-10 text-center">
-            <p className="text-2xl font-bold text-foreground drop-shadow">{media.headline}</p>
-            {media.subline ? <p className="mt-2 text-sm text-foreground/80 drop-shadow">{media.subline}</p> : null}
-          </div>
-        ) : null}
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-6 pb-10">
-          <Button variant="outline" size="lg" onClick={toggleSound} className="gap-2">
-            {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
-            {muted ? "Tap for sound" : "Mute"}
-          </Button>
-          <Button variant="hero" size="lg" className="w-full max-w-sm" onClick={() => setIntroDone(true)}>
-            {variant === "signup" ? "Continue to sign up" : "Continue to sign in"}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-14">
       {show && media ? (
-        <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="pointer-events-none fixed inset-0" aria-hidden>
           {media.videoUrl ? (
             <video
+              ref={videoRef}
               className="h-full w-full object-cover"
               src={media.videoUrl}
               poster={media.posterUrl || undefined}
-              muted
               loop
               autoPlay
               playsInline
@@ -110,11 +78,17 @@ export function AuthShell({
           ) : (
             <img src={media.posterUrl} alt="" className="h-full w-full object-cover" />
           )}
-          <div className="absolute inset-0 bg-background" style={{ opacity: media.overlay / 100 }} />
+          
         </div>
       ) : (
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_30%,transparent),transparent)]" />
       )}
+      {intro ? (
+        <Button variant="outline" size="sm" onClick={toggleSound} className="fixed right-4 top-4 z-20 gap-2">
+          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+          {muted ? "Tap for sound" : "Mute"}
+        </Button>
+      ) : null}
       <div className="relative flex w-full max-w-md flex-col items-center">
         {show && media?.headline ? (
           <div className="mb-6 text-center">
@@ -122,7 +96,7 @@ export function AuthShell({
             {media.subline ? <p className="mt-2 text-sm text-muted-foreground">{media.subline}</p> : null}
           </div>
         ) : null}
-        <div className="animate-rise panel relative w-full p-8 sm:p-10">
+        <div className={intro ? "animate-rise relative w-full p-8 sm:p-10 [text-shadow:0_1px_6px_rgb(0_0_0/0.8)]" : "animate-rise panel relative w-full p-8 sm:p-10"}>
           <Link to="/" className="mx-auto block w-fit">
             <LogoMark size="md" className="mx-auto" />
           </Link>
