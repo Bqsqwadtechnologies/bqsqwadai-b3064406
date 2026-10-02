@@ -147,7 +147,7 @@ async function totpCaller(idToken: string) {
 }
 async function totpAudit(identity: { uid: string; email: string; role: never }, ip: string | null, action: string, summary: string) {
   const a = await import("./admin-access.server");
-  await a.auditLog({ actorUid: identity.uid, actorEmail: identity.email, role: identity.role, action, target: identity.uid, summary, ip, severity: "warning" });
+  await a.auditLog({ actorUid: identity.uid, actorEmail: identity.email, role: identity.role, action, target: identity.uid, summary, ip, severity: "sensitive" });
 }
 
 export const adminTotpStatus = createServerFn({ method: "POST" })
