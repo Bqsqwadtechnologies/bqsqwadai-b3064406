@@ -35,6 +35,8 @@ const SEVERITY_CLASS: Record<string, string> = {
 export function AdminMonitoring() {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [loading, setLoading] = useState(true);
+  const [, setPushKeyTick] = useState(0);
+  useEffect(() => { void loadPushKey().then(() => setPushKeyTick((n) => n + 1)); }, []);
   const [denied, setDenied] = useState<string | null>(null);
   const [pushNote, setPushNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

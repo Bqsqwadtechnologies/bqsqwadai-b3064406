@@ -57,6 +57,8 @@ function when(iso: string): string {
 export function NotificationCenter() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [, setPushKeyTick] = useState(0);
+  useEffect(() => { void loadPushKey().then(() => setPushKeyTick((n) => n + 1)); }, []);
   const [rows, setRows] = useState<Row[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
