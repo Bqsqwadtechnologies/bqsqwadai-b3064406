@@ -16,7 +16,7 @@ import {
   resolveIncidentEntry,
   sendTestAdminAlert,
 } from "@/lib/monitoring.functions";
-import { enableBackgroundPush, pushConfigured, pushSupported } from "@/lib/push-client";
+import { enableBackgroundPush, pushConfigured, pushSupported, loadPushKey } from "@/lib/push-client";
 
 type Feed = Awaited<ReturnType<typeof getMonitoringFeed>>;
 

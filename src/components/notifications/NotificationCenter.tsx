@@ -15,7 +15,7 @@ import {
   markAllNotificationsSeen,
   markNotificationSeen,
 } from "@/lib/notifications.functions";
-import { enableBackgroundPush, pushConfigured, pushSupported } from "@/lib/push-client";
+import { enableBackgroundPush, pushConfigured, pushSupported, loadPushKey } from "@/lib/push-client";
 import { Button } from "@/components/ui/button";
 import {
   Popover,

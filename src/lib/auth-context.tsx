@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { reportSignIn } from "@/lib/alerts.functions";
 import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functions";
@@ -94,7 +95,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const k = `bq_signin_reported_${next.uid}`;
             if (!sessionStorage.getItem(k)) {
               sessionStorage.setItem(k, "1");
-              const { reportSignIn } = await import("@/lib/alerts.functions");
               void reportSignIn({ data: { idToken, ua: navigator.userAgent.slice(0, 400) } }).catch(() => undefined);
             }
           } catch { /* storage unavailable */ }
