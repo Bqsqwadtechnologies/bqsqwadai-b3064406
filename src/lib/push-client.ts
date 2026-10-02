@@ -7,13 +7,23 @@
  */
 import { getFirebaseApp } from "@/lib/firebase";
 import { registerDeviceForPush } from "@/lib/monitoring.functions";
+import { getPushPublicKey } from "@/lib/alerts.functions";
+
+let serverKey: string | null = null;
+/** Loads the project web-push key saved on the server (public by design). */
+export async function loadPushKey(): Promise<string | null> {
+  if (serverKey) return serverKey;
+  try { serverKey = (await getPushPublicKey()).key; } catch { serverKey = null; }
+  return serverKey;
+}
 
 export type PushStatus = "enabled" | "blocked" | "unsupported" | "unconfigured" | "failed";
 export type PushResult = { status: PushStatus; message: string };
 
 const vapidKey = (): string | null => {
   const key = import.meta.env["VITE_FIREBASE_VAPID_KEY"];
-  return typeof key === "string" && key.length > 20 ? key : null;
+  if (typeof key === "string" && key.length > 20) return key;
+  return serverKey;
 };
 
 export function pushSupported(): boolean {
@@ -37,7 +47,7 @@ export async function enableBackgroundPush(idToken: string): Promise<PushResult>
         "This browser cannot receive background push. Alerts still appear in the admin console and by email.",
     };
   }
-  const key = vapidKey();
+  const key = vapidKey() ?? (await loadPushKey());
   if (!key) {
     return {
       status: "unconfigured",

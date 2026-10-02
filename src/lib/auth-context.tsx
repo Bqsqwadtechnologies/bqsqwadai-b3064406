@@ -89,6 +89,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void (async () => {
         try {
           const idToken = await next.getIdToken();
+          // New-device sign-in alert (once per browser session).
+          try {
+            const k = `bq_signin_reported_${next.uid}`;
+            if (!sessionStorage.getItem(k)) {
+              sessionStorage.setItem(k, "1");
+              const { reportSignIn } = await import("@/lib/alerts.functions");
+              void reportSignIn({ data: { idToken, ua: navigator.userAgent.slice(0, 400) } }).catch(() => undefined);
+            }
+          } catch { /* storage unavailable */ }
           const synced = (await withTimeout(
             syncUserProfile({
               data: {
