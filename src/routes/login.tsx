@@ -87,7 +87,7 @@ function Login() {
   };
 
   return (
-    <AuthShell
+    <AuthShell variant="signin"
       title="Welcome back"
       subtitle="Log in to continue with your AI."
       footer={

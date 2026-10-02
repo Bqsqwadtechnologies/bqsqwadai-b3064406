@@ -12,6 +12,8 @@ import {
   Bot,
   Building2,
   Coins,
+  BellRing,
+  Clapperboard,
   Handshake,
   Film,
   Gauge,
@@ -134,6 +136,12 @@ const AdminStudio = lazy(() =>
 );
 const AdminStudioPayg = lazy(() =>
   import("@/components/admin/AdminStudioPayg").then((m) => ({ default: m.AdminStudioPayg })),
+);
+const AdminAlerts = lazy(() =>
+  import("@/components/admin/AdminAlerts").then((m) => ({ default: m.AdminAlerts })),
+);
+const AdminAuthMedia = lazy(() =>
+  import("@/components/admin/AdminAuthMedia").then((m) => ({ default: m.AdminAuthMedia })),
 );
 const AdminOrganizationPlans = lazy(() =>
   import("@/components/admin/AdminOrganizationPlans").then((m) => ({
@@ -372,6 +380,20 @@ const CATEGORIES: Category[] = [
     icon: Coins,
     keywords: ["payg", "pay as you go", "test mode", "balance", "deposit", "deactivate", "plan"],
     render: () => <AdminStudioPayg />,
+  },
+  {
+    id: "alerts",
+    label: "Push notifications & alerts",
+    icon: BellRing,
+    keywords: ["push", "notifications", "alerts", "low balance", "expiry", "daily usage", "sign-in"],
+    render: () => <AdminAlerts />,
+  },
+  {
+    id: "auth-media",
+    label: "Sign-in screen video",
+    icon: Clapperboard,
+    keywords: ["video", "sign in", "sign up", "login", "background", "auth"],
+    render: () => <AdminAuthMedia />,
   },
   {
     id: "tokens",
