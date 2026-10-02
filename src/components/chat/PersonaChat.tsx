@@ -405,7 +405,7 @@ export function PersonaChat({
                     chatId={persona}
                     messageId={message.id}
                     content={message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()}
-                    onVoice={voice ? () => createSpeechStream({ voiceId: profile?.voiceId }).push(message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()) : undefined}
+                    onVoice={voice ? () => { const s = createSpeechStream({ voiceId: profile?.voiceId }); s.push(message.parts.map((p) => (p.type === "text" ? (p as { text: string }).text : "")).join("").trim()); s.end(); } : undefined}
                     onCopy={() => copyMessage(message)}
                     className={message.role === "user" ? "justify-end" : ""}
                   />
