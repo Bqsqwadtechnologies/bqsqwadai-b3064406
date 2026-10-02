@@ -132,7 +132,7 @@ function SignUp() {
 
   if (step === "otp") {
     return (
-      <AuthShell
+      <AuthShell variant="signup"
         title="Verify your email"
         subtitle={`We sent a code to ${email}`}
         footer={
@@ -186,7 +186,7 @@ function SignUp() {
   }
 
   return (
-    <AuthShell
+    <AuthShell variant="signup"
       title="Create your account"
       subtitle="Today becomes your AI's birthday."
       footer={
