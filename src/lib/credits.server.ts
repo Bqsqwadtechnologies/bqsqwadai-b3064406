@@ -623,6 +623,7 @@ export async function spendCredits(input: {
     requestId: input.requestId,
     ...(input.metadata ? { metadata: JSON.stringify(input.metadata).slice(0, 2000) } : {}),
   });
+  void import("@/lib/alerts.server").then((m) => m.checkLowCredits(input.uid, after.total)).catch(() => undefined);
   return after;
 }
 

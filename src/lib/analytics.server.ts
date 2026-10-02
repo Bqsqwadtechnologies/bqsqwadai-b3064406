@@ -157,11 +157,14 @@ export async function createAnnouncement(input: {
   body: string;
   level: Announcement["level"];
 }): Promise<void> {
-  await adminSetDoc(`announcements/${newId()}`, {
+  const id = newId();
+  await adminSetDoc(`announcements/${id}`, {
     ...input,
     active: true,
     createdAt: new Date().toISOString(),
   });
+  // Push the announcement to every registered device (admin can disable in Alerts).
+  void import("@/lib/alerts.server").then((m) => m.broadcastAnnouncement(id, input.title, input.body)).catch(() => undefined);
 }
 
 export async function setAnnouncementActive(id: string, active: boolean): Promise<void> {
