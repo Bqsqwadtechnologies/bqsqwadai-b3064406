@@ -221,6 +221,7 @@ export async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, org
   const hourly = acct.mode === "payg" ? await pg.quote("streaming_hour", 1) : null;
   const minutesLeft = hourly && hourly > 0 ? Math.floor((acct.balance / hourly) * 60) : null;
   const low = acct.mode === "payg" && ((minutesLeft !== null && minutesLeft <= 15) || (s.minDeposit > 0 && acct.balance < s.minDeposit));
+  if (acct.mode === "payg") await (await import("@/lib/alerts.server")).checkLowPayg(orgId, { balance: acct.balance, currency: s.currency, minutesLeft, live: !ended }).catch(() => undefined);
   return { ended, payg: acct.mode === "payg", balance: acct.balance, currency: s.currency, minutesLeft, low };
 }
 
