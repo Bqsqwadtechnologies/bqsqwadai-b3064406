@@ -21,6 +21,7 @@ import {
   adminListOrganizationPlans,
   adminSaveOrganizationPlan,
 } from "@/lib/organization.functions";
+import { adminSetPlanDeactivated } from "@/lib/live-studio.functions";
 import { ORG_FEATURES, ORG_FEATURE_LABEL, type OrgFeature, type OrgPlan } from "@/lib/organization-schema";
 
 const BLANK: OrgPlan = {
@@ -114,6 +115,20 @@ export function AdminOrganizationPlans() {
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That plan could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleActive(plan: OrgPlan, on: boolean) {
+    const notice = on ? "" : (window.prompt("Message shown to organizations on this plan (optional):", plan.deactivationNotice ?? "This plan has been paused by the administrator. Your data is safe.") ?? "");
+    setBusy(true);
+    try {
+      await adminSetPlanDeactivated({ data: { idToken: await idToken(), planId: plan.id, deactivated: !on, notice } });
+      toast.success(on ? "Plan reactivated" : "Plan deactivated — new sign-ups blocked, data kept");
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not change the plan.");
     } finally {
       setBusy(false);
     }
@@ -324,6 +339,15 @@ export function AdminOrganizationPlans() {
                     </span>
                   </span>
                   <Badge variant={plan.status === "active" ? "default" : "secondary"}>{plan.status}</Badge>
+                  <label className="flex items-center gap-2 text-xs">
+                    <Switch
+                      checked={!plan.deactivated}
+                      disabled={busy}
+                      onCheckedChange={(on) => void toggleActive(plan, on)}
+                      aria-label={`${plan.name} ${plan.deactivated ? "deactivated" : "active"}`}
+                    />
+                    {plan.deactivated ? "Deactivated" : "Active"}
+                  </label>
                   <Button size="sm" variant="silver" onClick={() => setDraft(plan)}>
                     Edit
                   </Button>
