@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { Volume2, VolumeX, Play, Pause } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { LogoMark } from "@/components/Logo";
@@ -58,7 +58,15 @@ export function AuthShell({
     if (!v) return;
     v.muted = !v.muted;
     setMuted(v.muted);
-    if (!v.muted) void v.play().catch(() => {});
+    if (!v.muted) { void v.play().catch(() => {}); setPaused(false); }
+  };
+
+  const [paused, setPaused] = useState(false);
+  const togglePlay = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) { void v.play().catch(() => {}); setPaused(false); }
+    else { v.pause(); setPaused(true); }
   };
 
   return (
@@ -84,10 +92,16 @@ export function AuthShell({
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_30%,transparent),transparent)]" />
       )}
       {intro ? (
-        <Button variant="outline" size="sm" onClick={toggleSound} className="fixed right-4 top-4 z-20 gap-2">
-          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-          {muted ? "Tap for sound" : "Mute"}
-        </Button>
+        <div className="fixed right-4 top-4 z-20 flex gap-2">
+          <Button variant="outline" size="sm" onClick={togglePlay} className="gap-2" aria-label={paused ? "Play video" : "Pause video"}>
+            {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+            {paused ? "Play" : "Pause"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={toggleSound} className="gap-2">
+            {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+            {muted ? "Tap for sound" : "Mute"}
+          </Button>
+        </div>
       ) : null}
       <div className="relative flex w-full max-w-md flex-col items-center">
         {show && media?.headline ? (
