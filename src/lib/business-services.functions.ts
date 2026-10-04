@@ -1,0 +1,58 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+async function owner(idToken: string, route: string) {
+  const admin = await import("./firebase-admin.server");
+  const business = await import("./business.server");
+  const user = await admin.verifyIdToken(idToken);
+  await business.requireBusinessAccess(user, route, null);
+  return user;
+}
+
+const flowSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(300).default(""),
+  fields: z.array(z.object({
+    key: z.string().trim().min(1).max(40).regex(/^[a-z0-9_]+$/i),
+    label: z.string().trim().min(1).max(80),
+    required: z.boolean(),
+  })).max(20),
+  officialLink: z.string().trim().max(400).default(""),
+  enabled: z.boolean(),
+});
+
+export const getBusinessServices = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: z.string().min(10) }).parse(d))
+  .handler(async ({ data }) => {
+    const user = await owner(data.idToken, "/business/services");
+    const s = await import("./business-services.server");
+    const [config, requests] = await Promise.all([s.getServiceConfig(user.uid), s.listServiceRequests(user.uid)]);
+    return { config, requests };
+  });
+
+export const saveBusinessServices = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: z.string().min(10),
+    enabled: z.boolean(),
+    menuIntro: z.string().trim().max(300).default(""),
+    flows: z.array(flowSchema).max(30),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const user = await owner(data.idToken, "/business/services/save");
+    const s = await import("./business-services.server");
+    return s.saveServiceConfig(user.uid, { enabled: data.enabled, menuIntro: data.menuIntro, flows: data.flows });
+  });
+
+export const updateBusinessRequest = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: z.string().min(10),
+    id: z.string().min(1).max(80),
+    status: z.enum(["submitted", "in_review", "awaiting_customer", "completed", "rejected"]),
+    note: z.string().trim().max(500).default(""),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const user = await owner(data.idToken, "/business/services/request");
+    const s = await import("./business-services.server");
+    return s.updateServiceRequest(user.uid, data.id, data.status, data.note, user.email ?? user.uid);
+  });
