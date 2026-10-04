@@ -93,7 +93,10 @@ export async function requireFeature(
   route: string,
   ip?: string | null,
 ): Promise<void> {
-  if (user.isAdmin) return;
+  if (user.isAdmin) {
+    const { adminBypass } = await import("@/lib/admin-plan-switch.server");
+    if (await adminBypass(user).catch(() => true)) return;
+  }
   if (featureUnlocked(access.tierId, feature, access.addons)) return;
   await logAudit({
     uid: user.uid,

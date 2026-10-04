@@ -149,6 +149,10 @@ const AdminOrganizationPlans = lazy(() =>
   })),
 );
 
+const AdminPlanTest = lazy(() =>
+  import("@/components/admin/AdminPlanTest").then((m) => ({ default: m.AdminPlanTest })),
+);
+
 const AdminTokenPricing = lazy(() =>
   import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
 );
@@ -210,6 +214,13 @@ const CATEGORIES: Category[] = [
     icon: Settings,
     keywords: ["name", "description", "features", "settings", "global"],
     render: () => <AdminAppConfig />,
+  },
+  {
+    id: "plan-test",
+    label: "Plan Test Mode",
+    icon: FlaskConical,
+    keywords: ["test mode", "switch plan", "free plan", "deactivate plan", "activate plan", "testing", "bypass", "user plan"],
+    render: () => <AdminPlanTest />,
   },
   {
     id: "monetization",

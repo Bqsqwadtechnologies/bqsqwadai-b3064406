@@ -47,7 +47,9 @@ export async function resolveEntitlements(user: {
   email: string | null;
   isAdmin?: boolean;
 }): Promise<ResolvedEntitlements> {
-  const isAdmin = user.isAdmin === true;
+  const { adminBypass } = await import("@/lib/admin-plan-switch.server");
+  // Plan Test Mode: the admin sees exactly the plans on their own account.
+  const isAdmin = user.isAdmin === true && (await adminBypass(user).catch(() => true));
   if (isAdmin) {
     const tiers: EntitlementTiers = {
       business: "business_enterprise",
