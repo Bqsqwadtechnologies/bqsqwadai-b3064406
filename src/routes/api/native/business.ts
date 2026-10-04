@@ -45,7 +45,8 @@ async function snapshot(user: NativeUser) {
 
   const catalog = await import("@/lib/business-catalog");
   const gated = [...catalog.DIFFERENTIATORS, "custom_voice" as const];
-  const features = user.isAdmin
+  const bypass = await (await import("@/lib/admin-plan-switch.server")).adminBypass(user).catch(() => true);
+  const features = bypass
     ? [...new Set([...(catalog.TIER_FEATURES["business_premium"] ?? []), ...gated])]
     : [
         ...(catalog.TIER_FEATURES[access.tierId ?? ""] ?? []),
