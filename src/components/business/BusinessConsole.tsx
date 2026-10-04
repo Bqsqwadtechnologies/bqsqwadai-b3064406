@@ -33,6 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BusinessCenter } from "@/components/business/BusinessCenter";
+import { BusinessServices } from "@/components/business/BusinessServices";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { speakText } from "@/lib/speech";
 import {
@@ -192,6 +193,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
           <TabsTrigger value="assistants">Assistants</TabsTrigger>
           <TabsTrigger value="channels">Channels</TabsTrigger>
           <TabsTrigger value="inbox">Inbox</TabsTrigger>
+          <TabsTrigger value="services">Services &amp; requests</TabsTrigger>
           <TabsTrigger value="growth">Leads &amp; bookings</TabsTrigger>
           <TabsTrigger value="automation">Automation</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -523,6 +525,10 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             idToken={idToken}
             onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
           />
+        </TabsContent>
+
+        <TabsContent value="services">
+          <BusinessServices idToken={idToken} />
         </TabsContent>
 
         <TabsContent value="addons">
