@@ -315,6 +315,22 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
       try {
         const current = getFirebaseAuth().currentUser;
         if (!current) throw new Error("Signed out.");
+        voice.stop();
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        const dims = QUALITY_VIDEO[qualityRef.current];
+        // Open the camera/mic and the billing session at the same time so the
+        // user never waits for one before the other starts.
+        const mediaPromise = navigator.mediaDevices.getUserMedia({
+          video: liveMode === "camera"
+            ? { facingMode: mode, width: { ideal: dims.width }, height: { ideal: dims.height } }
+            : false,
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+          },
+        });
         if (liveMode === "camera" && !sessionRef.current) {
           const idToken = await current.getIdToken();
           try {
@@ -330,26 +346,13 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
             setSpent(0);
             unbilledRef.current = 0;
           } catch (error) {
+            void mediaPromise.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
             openUpgrade(error instanceof Error ? error.message : "Credits needed.");
             setStarting(false);
             return;
           }
         }
-        // Optimized: Reset voice engine before starting a new stream
-        voice.stop();
-        streamRef.current?.getTracks().forEach((track) => track.stop());
-        const dims = QUALITY_VIDEO[qualityRef.current];
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: liveMode === "camera"
-            ? { facingMode: mode, width: { ideal: dims.width }, height: { ideal: dims.height } }
-            : false,
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-            channelCount: 1,
-          },
-        });
+        const stream = await mediaPromise;
         streamRef.current = stream;
         if (liveMode === "camera" && videoRef.current) {
           videoRef.current.srcObject = stream;
