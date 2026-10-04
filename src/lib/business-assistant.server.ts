@@ -161,6 +161,13 @@ export async function replyAsAssistant(input: {
     ? await listMessagesForProfile(assistant.ownerUid, profile.id, 200)
     : await listMessages(assistant.ownerUid, conversation.id);
   const knowledge = await knowledgeContext(assistant.ownerUid, assistant.id);
+  const services = await import("@/lib/business-services.server");
+  // Sensitive data (passwords, PINs, card numbers) never reaches the AI or storage.
+  const guarded = services.redactSensitive(input.message);
+  input = { ...input, message: guarded.text };
+  const servicesRules = await services
+    .servicePrompt(assistant.ownerUid, input.contactId, input.message)
+    .catch(() => "");
 
   // §6 Consent: an opt-out request is honoured immediately, before anything else.
   if (isOptOutRequest(input.message)) {
@@ -204,6 +211,10 @@ export async function replyAsAssistant(input: {
       ? "The customer attached an image. Describe what you can see only if it is relevant, then answer their question about it."
       : "",
     "Finish EVERY reply with a final line in exactly this form and nothing after it: [[confidence: 0.00]] — your honest 0.00-1.00 certainty that your answer is correct and complete for this business. Use a low value when the company knowledge does not cover the question.",
+    servicesRules,
+    guarded.redacted
+      ? "The customer just typed sensitive information (removed). Warn them kindly never to share passwords, PINs, OTPs or card numbers in chat."
+      : "",
     knowledge ? `\n--- COMPANY KNOWLEDGE ---\n${knowledge}` : "",
   ]
     .filter(Boolean)
@@ -235,6 +246,19 @@ export async function replyAsAssistant(input: {
   let confidence = marker ? Math.min(1, Math.max(0, Number(marker[1]))) : 0.75;
   if (!Number.isFinite(confidence)) confidence = 0.75;
   let reply = raw.replace(/\[\[\s*confidence:[^\]]*\]\]/gi, "").trim();
+
+  // Guided self-service: file the request the AI collected, with a real reference.
+  const filed = await services
+    .handleFileRequest({
+      ownerUid: assistant.ownerUid,
+      assistantId: assistant.id,
+      contactId: input.contactId,
+      channel: input.channel,
+      conversationId: conversation.id,
+      reply,
+    })
+    .catch(() => ({ reply: reply.replace(/\[\[\s*file_request:[\s\S]*?\]\]/gi, "").trim(), request: null }));
+  reply = filed.reply;
 
   // §8 Compliance filtering — the last gate before the customer sees anything.
   const filtered = applyCompliance(assistant.complianceMode, reply);
