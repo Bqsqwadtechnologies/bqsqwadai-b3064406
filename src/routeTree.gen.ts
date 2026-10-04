@@ -9,282 +9,92 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AboutRouteImport } from './routes/about'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AiAssistantRouteImport } from './routes/ai-assistant'
-import { Route as AiUsageRouteImport } from './routes/ai-usage'
-import { Route as AiVideoGeneratorRouteImport } from './routes/ai-video-generator'
-import { Route as AnimationRouteImport } from './routes/animation'
-import { Route as BusinessRouteImport } from './routes/business'
-import { Route as CameraRouteImport } from './routes/camera'
-import { Route as ChatRouteImport } from './routes/chat'
-import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
-import { Route as CompanionRouteImport } from './routes/companion'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as CopyrightRouteImport } from './routes/copyright'
-import { Route as CreditsRouteImport } from './routes/credits'
-import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as DeleteAccountRouteImport } from './routes/delete-account'
-import { Route as DeviceRouteImport } from './routes/device'
-import { Route as FeaturesRouteImport } from './routes/features'
-import { Route as FrontierRouteImport } from './routes/frontier'
-import { Route as LearningRouteImport } from './routes/learning'
-import { Route as LifemattersRouteImport } from './routes/lifematters'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as OrganizationRouteImport } from './routes/organization'
-import { Route as PricingRouteImport } from './routes/pricing'
-import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
-import { Route as ProductsRouteImport } from './routes/products'
-import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as ReceiptsRouteImport } from './routes/receipts'
-import { Route as ReferralsRouteImport } from './routes/referrals'
-import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as SignupRouteImport } from './routes/signup'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as StudioRouteImport } from './routes/studio'
-import { Route as SubscribeRouteImport } from './routes/subscribe'
-import { Route as TermsRouteImport } from './routes/terms'
-import { Route as TranslatorRouteImport } from './routes/translator'
-import { Route as TruthguardRouteImport } from './routes/truthguard'
 import { Route as VoiceRouteImport } from './routes/voice'
-import { Route as AdminLoginRouteImport } from './routes/admin.login'
-import { Route as AnimationIndexRouteImport } from './routes/animation.index'
-import { Route as AnimationOfficialRouteImport } from './routes/animation.official'
-import { Route as ApiChatRouteImport } from './routes/api/chat'
-import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
-import { Route as ApiTtsRouteImport } from './routes/api/tts'
-import { Route as ApiVoiceTurnRouteImport } from './routes/api/voice-turn'
+import { Route as TruthguardRouteImport } from './routes/truthguard'
+import { Route as TranslatorRouteImport } from './routes/translator'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SubscribeRouteImport } from './routes/subscribe'
+import { Route as StudioRouteImport } from './routes/studio'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
+import { Route as ReferralsRouteImport } from './routes/referrals'
+import { Route as ReceiptsRouteImport } from './routes/receipts'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ProductsRouteImport } from './routes/products'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as OrganizationRouteImport } from './routes/organization'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as LifemattersRouteImport } from './routes/lifematters'
+import { Route as LearningRouteImport } from './routes/learning'
+import { Route as FrontierRouteImport } from './routes/frontier'
+import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as DeviceRouteImport } from './routes/device'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as CopyrightRouteImport } from './routes/copyright'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CompanionRouteImport } from './routes/companion'
+import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
+import { Route as ChatRouteImport } from './routes/chat'
+import { Route as CameraRouteImport } from './routes/camera'
+import { Route as BusinessRouteImport } from './routes/business'
+import { Route as AnimationRouteImport } from './routes/animation'
+import { Route as AiVideoGeneratorRouteImport } from './routes/ai-video-generator'
+import { Route as AiUsageRouteImport } from './routes/ai-usage'
+import { Route as AiAssistantRouteImport } from './routes/ai-assistant'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
-import { Route as LearnSubjectRouteImport } from './routes/learn.$subject'
-import { Route as OrganizationStudioRouteImport } from './routes/organization_.studio'
-import { Route as RefCodeRouteImport } from './routes/ref.$code'
-import { Route as StudioDisplayOrgIdRouteImport } from './routes/studio-display.$orgId'
+import { Route as AnimationIndexRouteImport } from './routes/animation.index'
 import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
-import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
-import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
-import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
-import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
-import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
-import { Route as ApiNativeDeviceCommandRouteImport } from './routes/api/native/device-command'
-import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
-import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payments'
-import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
-import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
-import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
-import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
-import { Route as ApiPublicCatalogRouteImport } from './routes/api/public/catalog'
-import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
-import { Route as ApiPublicDailyAlertsRouteImport } from './routes/api/public/daily-alerts'
-import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
-import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
-import { Route as ApiPublicLegalRouteImport } from './routes/api/public/legal'
-import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
-import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
-import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
-import { Route as ApiPublicReportRouteImport } from './routes/api/public/report'
-import { Route as ApiPublicStudioLiveMeterRouteImport } from './routes/api/public/studio-live-meter'
-import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
-import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/public/video-training-worker'
-import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
+import { Route as StudioDisplayOrgIdRouteImport } from './routes/studio-display.$orgId'
+import { Route as RefCodeRouteImport } from './routes/ref.$code'
+import { Route as OrganizationStudioRouteImport } from './routes/organization_.studio'
+import { Route as LearnSubjectRouteImport } from './routes/learn.$subject'
+import { Route as ApiVoiceTurnRouteImport } from './routes/api/voice-turn'
+import { Route as ApiTtsRouteImport } from './routes/api/tts'
+import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as AnimationOfficialRouteImport } from './routes/animation.official'
+import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
+import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
+import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/public/video-training-worker'
+import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
+import { Route as ApiPublicStudioLiveMeterRouteImport } from './routes/api/public/studio-live-meter'
+import { Route as ApiPublicReportRouteImport } from './routes/api/public/report'
+import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
+import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
+import { Route as ApiPublicLegalRouteImport } from './routes/api/public/legal'
+import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
+import { Route as ApiPublicDailyAlertsRouteImport } from './routes/api/public/daily-alerts'
+import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
+import { Route as ApiPublicCatalogRouteImport } from './routes/api/public/catalog'
+import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
+import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
+import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
+import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
+import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payments'
+import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
+import { Route as ApiNativeDeviceCommandRouteImport } from './routes/api/native/device-command'
+import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
+import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
+import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
+import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
+import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AboutRoute = AboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AiAssistantRoute = AiAssistantRouteImport.update({
-  id: '/ai-assistant',
-  path: '/ai-assistant',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AiUsageRoute = AiUsageRouteImport.update({
-  id: '/ai-usage',
-  path: '/ai-usage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AiVideoGeneratorRoute = AiVideoGeneratorRouteImport.update({
-  id: '/ai-video-generator',
-  path: '/ai-video-generator',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AnimationRoute = AnimationRouteImport.update({
-  id: '/animation',
-  path: '/animation',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BusinessRoute = BusinessRouteImport.update({
-  id: '/business',
-  path: '/business',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CameraRoute = CameraRouteImport.update({
-  id: '/camera',
-  path: '/camera',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ChatRoute = ChatRouteImport.update({
-  id: '/chat',
-  path: '/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
-  id: '/community-guidelines',
-  path: '/community-guidelines',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CompanionRoute = CompanionRouteImport.update({
-  id: '/companion',
-  path: '/companion',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CopyrightRoute = CopyrightRouteImport.update({
-  id: '/copyright',
-  path: '/copyright',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CreditsRoute = CreditsRouteImport.update({
-  id: '/credits',
-  path: '/credits',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DeleteAccountRoute = DeleteAccountRouteImport.update({
-  id: '/delete-account',
-  path: '/delete-account',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DeviceRoute = DeviceRouteImport.update({
-  id: '/device',
-  path: '/device',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FeaturesRoute = FeaturesRouteImport.update({
-  id: '/features',
-  path: '/features',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FrontierRoute = FrontierRouteImport.update({
-  id: '/frontier',
-  path: '/frontier',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LearningRoute = LearningRouteImport.update({
-  id: '/learning',
-  path: '/learning',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LifemattersRoute = LifemattersRouteImport.update({
-  id: '/lifematters',
-  path: '/lifematters',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OrganizationRoute = OrganizationRouteImport.update({
-  id: '/organization',
-  path: '/organization',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PricingRoute = PricingRouteImport.update({
-  id: '/pricing',
-  path: '/pricing',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
-  id: '/privacy-policy',
-  path: '/privacy-policy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProductsRoute = ProductsRouteImport.update({
-  id: '/products',
-  path: '/products',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProfileRoute = ProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReceiptsRoute = ReceiptsRouteImport.update({
-  id: '/receipts',
-  path: '/receipts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReferralsRoute = ReferralsRouteImport.update({
-  id: '/referrals',
-  path: '/referrals',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RefundPolicyRoute = RefundPolicyRouteImport.update({
-  id: '/refund-policy',
-  path: '/refund-policy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignupRoute = SignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StudioRoute = StudioRouteImport.update({
-  id: '/studio',
-  path: '/studio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SubscribeRoute = SubscribeRouteImport.update({
-  id: '/subscribe',
-  path: '/subscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TermsRoute = TermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TranslatorRoute = TranslatorRouteImport.update({
-  id: '/translator',
-  path: '/translator',
+const VoiceRoute = VoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TruthguardRoute = TruthguardRouteImport.update({
@@ -292,44 +102,199 @@ const TruthguardRoute = TruthguardRouteImport.update({
   path: '/truthguard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VoiceRoute = VoiceRouteImport.update({
-  id: '/voice',
-  path: '/voice',
+const TranslatorRoute = TranslatorRouteImport.update({
+  id: '/translator',
+  path: '/translator',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SubscribeRoute = SubscribeRouteImport.update({
+  id: '/subscribe',
+  path: '/subscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioRoute = StudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundPolicyRoute = RefundPolicyRouteImport.update({
+  id: '/refund-policy',
+  path: '/refund-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReferralsRoute = ReferralsRouteImport.update({
+  id: '/referrals',
+  path: '/referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReceiptsRoute = ReceiptsRouteImport.update({
+  id: '/receipts',
+  path: '/receipts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductsRoute = ProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrganizationRoute = OrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AnimationIndexRoute = AnimationIndexRouteImport.update({
+const LifemattersRoute = LifemattersRouteImport.update({
+  id: '/lifematters',
+  path: '/lifematters',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearningRoute = LearningRouteImport.update({
+  id: '/learning',
+  path: '/learning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FrontierRoute = FrontierRouteImport.update({
+  id: '/frontier',
+  path: '/frontier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeaturesRoute = FeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeviceRoute = DeviceRouteImport.update({
+  id: '/device',
+  path: '/device',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreditsRoute = CreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CopyrightRoute = CopyrightRouteImport.update({
+  id: '/copyright',
+  path: '/copyright',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompanionRoute = CompanionRouteImport.update({
+  id: '/companion',
+  path: '/companion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
+  id: '/community-guidelines',
+  path: '/community-guidelines',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CameraRoute = CameraRouteImport.update({
+  id: '/camera',
+  path: '/camera',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BusinessRoute = BusinessRouteImport.update({
+  id: '/business',
+  path: '/business',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnimationRoute = AnimationRouteImport.update({
+  id: '/animation',
+  path: '/animation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiVideoGeneratorRoute = AiVideoGeneratorRouteImport.update({
+  id: '/ai-video-generator',
+  path: '/ai-video-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiUsageRoute = AiUsageRouteImport.update({
+  id: '/ai-usage',
+  path: '/ai-usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiAssistantRoute = AiAssistantRouteImport.update({
+  id: '/ai-assistant',
+  path: '/ai-assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AnimationRoute,
-} as any)
-const AnimationOfficialRoute = AnimationOfficialRouteImport.update({
-  id: '/official',
-  path: '/official',
-  getParentRoute: () => AnimationRoute,
-} as any)
-const ApiChatRoute = ApiChatRouteImport.update({
-  id: '/api/chat',
-  path: '/api/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
-  id: '/api/transcribe',
-  path: '/api/transcribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTtsRoute = ApiTtsRouteImport.update({
-  id: '/api/tts',
-  path: '/api/tts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiVoiceTurnRoute = ApiVoiceTurnRouteImport.update({
-  id: '/api/voice-turn',
-  path: '/api/voice-turn',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LearnIndexRoute = LearnIndexRouteImport.update({
@@ -337,19 +302,14 @@ const LearnIndexRoute = LearnIndexRouteImport.update({
   path: '/learn/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LearnSubjectRoute = LearnSubjectRouteImport.update({
-  id: '/learn/$subject',
-  path: '/learn/$subject',
-  getParentRoute: () => rootRouteImport,
+const AnimationIndexRoute = AnimationIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AnimationRoute,
 } as any)
-const OrganizationStudioRoute = OrganizationStudioRouteImport.update({
-  id: '/organization_/studio',
-  path: '/organization/studio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RefCodeRoute = RefCodeRouteImport.update({
-  id: '/ref/$code',
-  path: '/ref/$code',
+const WatchOrgIdRoute = WatchOrgIdRouteImport.update({
+  id: '/watch/$orgId',
+  path: '/watch/$orgId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudioDisplayOrgIdRoute = StudioDisplayOrgIdRouteImport.update({
@@ -357,133 +317,59 @@ const StudioDisplayOrgIdRoute = StudioDisplayOrgIdRouteImport.update({
   path: '/studio-display/$orgId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WatchOrgIdRoute = WatchOrgIdRouteImport.update({
-  id: '/watch/$orgId',
-  path: '/watch/$orgId',
+const RefCodeRoute = RefCodeRouteImport.update({
+  id: '/ref/$code',
+  path: '/ref/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
-  id: '/api/file/$',
-  path: '/api/file/$',
+const OrganizationStudioRoute = OrganizationStudioRouteImport.update({
+  id: '/organization_/studio',
+  path: '/organization/studio',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiNativeBillingRoute = ApiNativeBillingRouteImport.update({
-  id: '/api/native/billing',
-  path: '/api/native/billing',
+const LearnSubjectRoute = LearnSubjectRouteImport.update({
+  id: '/learn/$subject',
+  path: '/learn/$subject',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiNativeBusinessRoute = ApiNativeBusinessRouteImport.update({
-  id: '/api/native/business',
-  path: '/api/native/business',
+const ApiVoiceTurnRoute = ApiVoiceTurnRouteImport.update({
+  id: '/api/voice-turn',
+  path: '/api/voice-turn',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiNativeChatsRoute = ApiNativeChatsRouteImport.update({
-  id: '/api/native/chats',
-  path: '/api/native/chats',
+const ApiTtsRoute = ApiTtsRouteImport.update({
+  id: '/api/tts',
+  path: '/api/tts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiNativeConsentRoute = ApiNativeConsentRouteImport.update({
-  id: '/api/native/consent',
-  path: '/api/native/consent',
+const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
+  id: '/api/transcribe',
+  path: '/api/transcribe',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiNativeDeviceCommandRoute = ApiNativeDeviceCommandRouteImport.update({
-  id: '/api/native/device-command',
-  path: '/api/native/device-command',
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
-  id: '/api/native/me',
-  path: '/api/native/me',
+const AnimationOfficialRoute = AnimationOfficialRouteImport.update({
+  id: '/official',
+  path: '/official',
+  getParentRoute: () => AnimationRoute,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
+  id: '/api/public/widget',
+  path: '/api/public/widget',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiNativePaymentsRoute = ApiNativePaymentsRouteImport.update({
-  id: '/api/native/payments',
-  path: '/api/native/payments',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiNativePricingRoute = ApiNativePricingRouteImport.update({
-  id: '/api/native/pricing',
-  path: '/api/native/pricing',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiNativeReferralsRoute = ApiNativeReferralsRouteImport.update({
-  id: '/api/native/referrals',
-  path: '/api/native/referrals',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
-  id: '/api/public/billing-renew',
-  path: '/api/public/billing-renew',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
-  id: '/api/public/business-chat',
-  path: '/api/public/business-chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicCatalogRoute = ApiPublicCatalogRouteImport.update({
-  id: '/api/public/catalog',
-  path: '/api/public/catalog',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicCreditReconcileRoute =
-  ApiPublicCreditReconcileRouteImport.update({
-    id: '/api/public/credit-reconcile',
-    path: '/api/public/credit-reconcile',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicDailyAlertsRoute = ApiPublicDailyAlertsRouteImport.update({
-  id: '/api/public/daily-alerts',
-  path: '/api/public/daily-alerts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
-  id: '/api/public/health',
-  path: '/api/public/health',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicHeygenWebhookRoute = ApiPublicHeygenWebhookRouteImport.update({
-  id: '/api/public/heygen-webhook',
-  path: '/api/public/heygen-webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicLegalRoute = ApiPublicLegalRouteImport.update({
-  id: '/api/public/legal',
-  path: '/api/public/legal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
-  id: '/api/public/meta',
-  path: '/api/public/meta',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicPaystackWebhookRoute =
-  ApiPublicPaystackWebhookRouteImport.update({
-    id: '/api/public/paystack-webhook',
-    path: '/api/public/paystack-webhook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicReferralPeriodsRoute =
-  ApiPublicReferralPeriodsRouteImport.update({
-    id: '/api/public/referral-periods',
-    path: '/api/public/referral-periods',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicReportRoute = ApiPublicReportRouteImport.update({
-  id: '/api/public/report',
-  path: '/api/public/report',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicStudioLiveMeterRoute =
-  ApiPublicStudioLiveMeterRouteImport.update({
-    id: '/api/public/studio-live-meter',
-    path: '/api/public/studio-live-meter',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
-  id: '/api/public/telegram',
-  path: '/api/public/telegram',
+const ApiPublicWebhookRoute = ApiPublicWebhookRouteImport.update({
+  id: '/api/public/webhook',
+  path: '/api/public/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicVideoTrainingWorkerRoute =
@@ -492,14 +378,128 @@ const ApiPublicVideoTrainingWorkerRoute =
     path: '/api/public/video-training-worker',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicWebhookRoute = ApiPublicWebhookRouteImport.update({
-  id: '/api/public/webhook',
-  path: '/api/public/webhook',
+const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
+  id: '/api/public/telegram',
+  path: '/api/public/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
-  id: '/api/public/widget',
-  path: '/api/public/widget',
+const ApiPublicStudioLiveMeterRoute =
+  ApiPublicStudioLiveMeterRouteImport.update({
+    id: '/api/public/studio-live-meter',
+    path: '/api/public/studio-live-meter',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicReportRoute = ApiPublicReportRouteImport.update({
+  id: '/api/public/report',
+  path: '/api/public/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicReferralPeriodsRoute =
+  ApiPublicReferralPeriodsRouteImport.update({
+    id: '/api/public/referral-periods',
+    path: '/api/public/referral-periods',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicPaystackWebhookRoute =
+  ApiPublicPaystackWebhookRouteImport.update({
+    id: '/api/public/paystack-webhook',
+    path: '/api/public/paystack-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
+  id: '/api/public/meta',
+  path: '/api/public/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicLegalRoute = ApiPublicLegalRouteImport.update({
+  id: '/api/public/legal',
+  path: '/api/public/legal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHeygenWebhookRoute = ApiPublicHeygenWebhookRouteImport.update({
+  id: '/api/public/heygen-webhook',
+  path: '/api/public/heygen-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDailyAlertsRoute = ApiPublicDailyAlertsRouteImport.update({
+  id: '/api/public/daily-alerts',
+  path: '/api/public/daily-alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCreditReconcileRoute =
+  ApiPublicCreditReconcileRouteImport.update({
+    id: '/api/public/credit-reconcile',
+    path: '/api/public/credit-reconcile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicCatalogRoute = ApiPublicCatalogRouteImport.update({
+  id: '/api/public/catalog',
+  path: '/api/public/catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicBusinessChatRoute = ApiPublicBusinessChatRouteImport.update({
+  id: '/api/public/business-chat',
+  path: '/api/public/business-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
+  id: '/api/public/billing-renew',
+  path: '/api/public/billing-renew',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeReferralsRoute = ApiNativeReferralsRouteImport.update({
+  id: '/api/native/referrals',
+  path: '/api/native/referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativePricingRoute = ApiNativePricingRouteImport.update({
+  id: '/api/native/pricing',
+  path: '/api/native/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativePaymentsRoute = ApiNativePaymentsRouteImport.update({
+  id: '/api/native/payments',
+  path: '/api/native/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
+  id: '/api/native/me',
+  path: '/api/native/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeDeviceCommandRoute = ApiNativeDeviceCommandRouteImport.update({
+  id: '/api/native/device-command',
+  path: '/api/native/device-command',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeConsentRoute = ApiNativeConsentRouteImport.update({
+  id: '/api/native/consent',
+  path: '/api/native/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeChatsRoute = ApiNativeChatsRouteImport.update({
+  id: '/api/native/chats',
+  path: '/api/native/chats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeBusinessRoute = ApiNativeBusinessRouteImport.update({
+  id: '/api/native/business',
+  path: '/api/native/business',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeBillingRoute = ApiNativeBillingRouteImport.update({
+  id: '/api/native/billing',
+  path: '/api/native/billing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
+  id: '/api/file/$',
+  path: '/api/file/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicYoutubeCallbackRoute =
@@ -1099,277 +1099,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/about': {
-      id: '/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof AboutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ai-assistant': {
-      id: '/ai-assistant'
-      path: '/ai-assistant'
-      fullPath: '/ai-assistant'
-      preLoaderRoute: typeof AiAssistantRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ai-usage': {
-      id: '/ai-usage'
-      path: '/ai-usage'
-      fullPath: '/ai-usage'
-      preLoaderRoute: typeof AiUsageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ai-video-generator': {
-      id: '/ai-video-generator'
-      path: '/ai-video-generator'
-      fullPath: '/ai-video-generator'
-      preLoaderRoute: typeof AiVideoGeneratorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/animation': {
-      id: '/animation'
-      path: '/animation'
-      fullPath: '/animation'
-      preLoaderRoute: typeof AnimationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/business': {
-      id: '/business'
-      path: '/business'
-      fullPath: '/business'
-      preLoaderRoute: typeof BusinessRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/camera': {
-      id: '/camera'
-      path: '/camera'
-      fullPath: '/camera'
-      preLoaderRoute: typeof CameraRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/chat': {
-      id: '/chat'
-      path: '/chat'
-      fullPath: '/chat'
-      preLoaderRoute: typeof ChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/community-guidelines': {
-      id: '/community-guidelines'
-      path: '/community-guidelines'
-      fullPath: '/community-guidelines'
-      preLoaderRoute: typeof CommunityGuidelinesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/companion': {
-      id: '/companion'
-      path: '/companion'
-      fullPath: '/companion'
-      preLoaderRoute: typeof CompanionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/copyright': {
-      id: '/copyright'
-      path: '/copyright'
-      fullPath: '/copyright'
-      preLoaderRoute: typeof CopyrightRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/credits': {
-      id: '/credits'
-      path: '/credits'
-      fullPath: '/credits'
-      preLoaderRoute: typeof CreditsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/delete-account': {
-      id: '/delete-account'
-      path: '/delete-account'
-      fullPath: '/delete-account'
-      preLoaderRoute: typeof DeleteAccountRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/device': {
-      id: '/device'
-      path: '/device'
-      fullPath: '/device'
-      preLoaderRoute: typeof DeviceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/features': {
-      id: '/features'
-      path: '/features'
-      fullPath: '/features'
-      preLoaderRoute: typeof FeaturesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/frontier': {
-      id: '/frontier'
-      path: '/frontier'
-      fullPath: '/frontier'
-      preLoaderRoute: typeof FrontierRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/learning': {
-      id: '/learning'
-      path: '/learning'
-      fullPath: '/learning'
-      preLoaderRoute: typeof LearningRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lifematters': {
-      id: '/lifematters'
-      path: '/lifematters'
-      fullPath: '/lifematters'
-      preLoaderRoute: typeof LifemattersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/organization': {
-      id: '/organization'
-      path: '/organization'
-      fullPath: '/organization'
-      preLoaderRoute: typeof OrganizationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pricing': {
-      id: '/pricing'
-      path: '/pricing'
-      fullPath: '/pricing'
-      preLoaderRoute: typeof PricingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacy-policy': {
-      id: '/privacy-policy'
-      path: '/privacy-policy'
-      fullPath: '/privacy-policy'
-      preLoaderRoute: typeof PrivacyPolicyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/products': {
-      id: '/products'
-      path: '/products'
-      fullPath: '/products'
-      preLoaderRoute: typeof ProductsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/profile': {
-      id: '/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/receipts': {
-      id: '/receipts'
-      path: '/receipts'
-      fullPath: '/receipts'
-      preLoaderRoute: typeof ReceiptsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/referrals': {
-      id: '/referrals'
-      path: '/referrals'
-      fullPath: '/referrals'
-      preLoaderRoute: typeof ReferralsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/refund-policy': {
-      id: '/refund-policy'
-      path: '/refund-policy'
-      fullPath: '/refund-policy'
-      preLoaderRoute: typeof RefundPolicyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/studio': {
-      id: '/studio'
-      path: '/studio'
-      fullPath: '/studio'
-      preLoaderRoute: typeof StudioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/subscribe': {
-      id: '/subscribe'
-      path: '/subscribe'
-      fullPath: '/subscribe'
-      preLoaderRoute: typeof SubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terms': {
-      id: '/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof TermsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/translator': {
-      id: '/translator'
-      path: '/translator'
-      fullPath: '/translator'
-      preLoaderRoute: typeof TranslatorRouteImport
+    '/voice': {
+      id: '/voice'
+      path: '/voice'
+      fullPath: '/voice'
+      preLoaderRoute: typeof VoiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/truthguard': {
@@ -1379,60 +1113,277 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TruthguardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/voice': {
-      id: '/voice'
-      path: '/voice'
-      fullPath: '/voice'
-      preLoaderRoute: typeof VoiceRouteImport
+    '/translator': {
+      id: '/translator'
+      path: '/translator'
+      fullPath: '/translator'
+      preLoaderRoute: typeof TranslatorRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/login': {
-      id: '/admin/login'
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/subscribe': {
+      id: '/subscribe'
+      path: '/subscribe'
+      fullPath: '/subscribe'
+      preLoaderRoute: typeof SubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio': {
+      id: '/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof StudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refund-policy': {
+      id: '/refund-policy'
+      path: '/refund-policy'
+      fullPath: '/refund-policy'
+      preLoaderRoute: typeof RefundPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/referrals': {
+      id: '/referrals'
+      path: '/referrals'
+      fullPath: '/referrals'
+      preLoaderRoute: typeof ReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/receipts': {
+      id: '/receipts'
+      path: '/receipts'
+      fullPath: '/receipts'
+      preLoaderRoute: typeof ReceiptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/products': {
+      id: '/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof ProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organization': {
+      id: '/organization'
+      path: '/organization'
+      fullPath: '/organization'
+      preLoaderRoute: typeof OrganizationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
       path: '/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/animation/': {
-      id: '/animation/'
+    '/lifematters': {
+      id: '/lifematters'
+      path: '/lifematters'
+      fullPath: '/lifematters'
+      preLoaderRoute: typeof LifemattersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learning': {
+      id: '/learning'
+      path: '/learning'
+      fullPath: '/learning'
+      preLoaderRoute: typeof LearningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/frontier': {
+      id: '/frontier'
+      path: '/frontier'
+      fullPath: '/frontier'
+      preLoaderRoute: typeof FrontierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/features': {
+      id: '/features'
+      path: '/features'
+      fullPath: '/features'
+      preLoaderRoute: typeof FeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/device': {
+      id: '/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof DeviceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/credits': {
+      id: '/credits'
+      path: '/credits'
+      fullPath: '/credits'
+      preLoaderRoute: typeof CreditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/copyright': {
+      id: '/copyright'
+      path: '/copyright'
+      fullPath: '/copyright'
+      preLoaderRoute: typeof CopyrightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/companion': {
+      id: '/companion'
+      path: '/companion'
+      fullPath: '/companion'
+      preLoaderRoute: typeof CompanionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community-guidelines': {
+      id: '/community-guidelines'
+      path: '/community-guidelines'
+      fullPath: '/community-guidelines'
+      preLoaderRoute: typeof CommunityGuidelinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/camera': {
+      id: '/camera'
+      path: '/camera'
+      fullPath: '/camera'
+      preLoaderRoute: typeof CameraRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/business': {
+      id: '/business'
+      path: '/business'
+      fullPath: '/business'
+      preLoaderRoute: typeof BusinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/animation': {
+      id: '/animation'
+      path: '/animation'
+      fullPath: '/animation'
+      preLoaderRoute: typeof AnimationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-video-generator': {
+      id: '/ai-video-generator'
+      path: '/ai-video-generator'
+      fullPath: '/ai-video-generator'
+      preLoaderRoute: typeof AiVideoGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-usage': {
+      id: '/ai-usage'
+      path: '/ai-usage'
+      fullPath: '/ai-usage'
+      preLoaderRoute: typeof AiUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-assistant': {
+      id: '/ai-assistant'
+      path: '/ai-assistant'
+      fullPath: '/ai-assistant'
+      preLoaderRoute: typeof AiAssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
       path: '/'
-      fullPath: '/animation/'
-      preLoaderRoute: typeof AnimationIndexRouteImport
-      parentRoute: typeof AnimationRoute
-    }
-    '/animation/official': {
-      id: '/animation/official'
-      path: '/official'
-      fullPath: '/animation/official'
-      preLoaderRoute: typeof AnimationOfficialRouteImport
-      parentRoute: typeof AnimationRoute
-    }
-    '/api/chat': {
-      id: '/api/chat'
-      path: '/api/chat'
-      fullPath: '/api/chat'
-      preLoaderRoute: typeof ApiChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/transcribe': {
-      id: '/api/transcribe'
-      path: '/api/transcribe'
-      fullPath: '/api/transcribe'
-      preLoaderRoute: typeof ApiTranscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/tts': {
-      id: '/api/tts'
-      path: '/api/tts'
-      fullPath: '/api/tts'
-      preLoaderRoute: typeof ApiTtsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/voice-turn': {
-      id: '/api/voice-turn'
-      path: '/api/voice-turn'
-      fullPath: '/api/voice-turn'
-      preLoaderRoute: typeof ApiVoiceTurnRouteImport
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/learn/': {
@@ -1442,25 +1393,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/learn/$subject': {
-      id: '/learn/$subject'
-      path: '/learn/$subject'
-      fullPath: '/learn/$subject'
-      preLoaderRoute: typeof LearnSubjectRouteImport
-      parentRoute: typeof rootRouteImport
+    '/animation/': {
+      id: '/animation/'
+      path: '/'
+      fullPath: '/animation/'
+      preLoaderRoute: typeof AnimationIndexRouteImport
+      parentRoute: typeof AnimationRoute
     }
-    '/organization_/studio': {
-      id: '/organization_/studio'
-      path: '/organization/studio'
-      fullPath: '/organization/studio'
-      preLoaderRoute: typeof OrganizationStudioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ref/$code': {
-      id: '/ref/$code'
-      path: '/ref/$code'
-      fullPath: '/ref/$code'
-      preLoaderRoute: typeof RefCodeRouteImport
+    '/watch/$orgId': {
+      id: '/watch/$orgId'
+      path: '/watch/$orgId'
+      fullPath: '/watch/$orgId'
+      preLoaderRoute: typeof WatchOrgIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/studio-display/$orgId': {
@@ -1470,186 +1414,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioDisplayOrgIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/watch/$orgId': {
-      id: '/watch/$orgId'
-      path: '/watch/$orgId'
-      fullPath: '/watch/$orgId'
-      preLoaderRoute: typeof WatchOrgIdRouteImport
+    '/ref/$code': {
+      id: '/ref/$code'
+      path: '/ref/$code'
+      fullPath: '/ref/$code'
+      preLoaderRoute: typeof RefCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/file/$': {
-      id: '/api/file/$'
-      path: '/api/file/$'
-      fullPath: '/api/file/$'
-      preLoaderRoute: typeof ApiFileSplatRouteImport
+    '/organization_/studio': {
+      id: '/organization_/studio'
+      path: '/organization/studio'
+      fullPath: '/organization/studio'
+      preLoaderRoute: typeof OrganizationStudioRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/native/billing': {
-      id: '/api/native/billing'
-      path: '/api/native/billing'
-      fullPath: '/api/native/billing'
-      preLoaderRoute: typeof ApiNativeBillingRouteImport
+    '/learn/$subject': {
+      id: '/learn/$subject'
+      path: '/learn/$subject'
+      fullPath: '/learn/$subject'
+      preLoaderRoute: typeof LearnSubjectRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/native/business': {
-      id: '/api/native/business'
-      path: '/api/native/business'
-      fullPath: '/api/native/business'
-      preLoaderRoute: typeof ApiNativeBusinessRouteImport
+    '/api/voice-turn': {
+      id: '/api/voice-turn'
+      path: '/api/voice-turn'
+      fullPath: '/api/voice-turn'
+      preLoaderRoute: typeof ApiVoiceTurnRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/native/chats': {
-      id: '/api/native/chats'
-      path: '/api/native/chats'
-      fullPath: '/api/native/chats'
-      preLoaderRoute: typeof ApiNativeChatsRouteImport
+    '/api/tts': {
+      id: '/api/tts'
+      path: '/api/tts'
+      fullPath: '/api/tts'
+      preLoaderRoute: typeof ApiTtsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/native/consent': {
-      id: '/api/native/consent'
-      path: '/api/native/consent'
-      fullPath: '/api/native/consent'
-      preLoaderRoute: typeof ApiNativeConsentRouteImport
+    '/api/transcribe': {
+      id: '/api/transcribe'
+      path: '/api/transcribe'
+      fullPath: '/api/transcribe'
+      preLoaderRoute: typeof ApiTranscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/native/device-command': {
-      id: '/api/native/device-command'
-      path: '/api/native/device-command'
-      fullPath: '/api/native/device-command'
-      preLoaderRoute: typeof ApiNativeDeviceCommandRouteImport
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/native/me': {
-      id: '/api/native/me'
-      path: '/api/native/me'
-      fullPath: '/api/native/me'
-      preLoaderRoute: typeof ApiNativeMeRouteImport
-      parentRoute: typeof rootRouteImport
+    '/animation/official': {
+      id: '/animation/official'
+      path: '/official'
+      fullPath: '/animation/official'
+      preLoaderRoute: typeof AnimationOfficialRouteImport
+      parentRoute: typeof AnimationRoute
     }
-    '/api/native/payments': {
-      id: '/api/native/payments'
-      path: '/api/native/payments'
-      fullPath: '/api/native/payments'
-      preLoaderRoute: typeof ApiNativePaymentsRouteImport
-      parentRoute: typeof rootRouteImport
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/api/native/pricing': {
-      id: '/api/native/pricing'
-      path: '/api/native/pricing'
-      fullPath: '/api/native/pricing'
-      preLoaderRoute: typeof ApiNativePricingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/native/referrals': {
-      id: '/api/native/referrals'
-      path: '/api/native/referrals'
-      fullPath: '/api/native/referrals'
-      preLoaderRoute: typeof ApiNativeReferralsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/billing-renew': {
-      id: '/api/public/billing-renew'
-      path: '/api/public/billing-renew'
-      fullPath: '/api/public/billing-renew'
-      preLoaderRoute: typeof ApiPublicBillingRenewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/business-chat': {
-      id: '/api/public/business-chat'
-      path: '/api/public/business-chat'
-      fullPath: '/api/public/business-chat'
-      preLoaderRoute: typeof ApiPublicBusinessChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/catalog': {
-      id: '/api/public/catalog'
-      path: '/api/public/catalog'
-      fullPath: '/api/public/catalog'
-      preLoaderRoute: typeof ApiPublicCatalogRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/credit-reconcile': {
-      id: '/api/public/credit-reconcile'
-      path: '/api/public/credit-reconcile'
-      fullPath: '/api/public/credit-reconcile'
-      preLoaderRoute: typeof ApiPublicCreditReconcileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/daily-alerts': {
-      id: '/api/public/daily-alerts'
-      path: '/api/public/daily-alerts'
-      fullPath: '/api/public/daily-alerts'
-      preLoaderRoute: typeof ApiPublicDailyAlertsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/health': {
-      id: '/api/public/health'
-      path: '/api/public/health'
-      fullPath: '/api/public/health'
-      preLoaderRoute: typeof ApiPublicHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/heygen-webhook': {
-      id: '/api/public/heygen-webhook'
-      path: '/api/public/heygen-webhook'
-      fullPath: '/api/public/heygen-webhook'
-      preLoaderRoute: typeof ApiPublicHeygenWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/legal': {
-      id: '/api/public/legal'
-      path: '/api/public/legal'
-      fullPath: '/api/public/legal'
-      preLoaderRoute: typeof ApiPublicLegalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/meta': {
-      id: '/api/public/meta'
-      path: '/api/public/meta'
-      fullPath: '/api/public/meta'
-      preLoaderRoute: typeof ApiPublicMetaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/paystack-webhook': {
-      id: '/api/public/paystack-webhook'
-      path: '/api/public/paystack-webhook'
-      fullPath: '/api/public/paystack-webhook'
-      preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/referral-periods': {
-      id: '/api/public/referral-periods'
-      path: '/api/public/referral-periods'
-      fullPath: '/api/public/referral-periods'
-      preLoaderRoute: typeof ApiPublicReferralPeriodsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/report': {
-      id: '/api/public/report'
-      path: '/api/public/report'
-      fullPath: '/api/public/report'
-      preLoaderRoute: typeof ApiPublicReportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/studio-live-meter': {
-      id: '/api/public/studio-live-meter'
-      path: '/api/public/studio-live-meter'
-      fullPath: '/api/public/studio-live-meter'
-      preLoaderRoute: typeof ApiPublicStudioLiveMeterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/telegram': {
-      id: '/api/public/telegram'
-      path: '/api/public/telegram'
-      fullPath: '/api/public/telegram'
-      preLoaderRoute: typeof ApiPublicTelegramRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/video-training-worker': {
-      id: '/api/public/video-training-worker'
-      path: '/api/public/video-training-worker'
-      fullPath: '/api/public/video-training-worker'
-      preLoaderRoute: typeof ApiPublicVideoTrainingWorkerRouteImport
+    '/api/public/widget': {
+      id: '/api/public/widget'
+      path: '/api/public/widget'
+      fullPath: '/api/public/widget'
+      preLoaderRoute: typeof ApiPublicWidgetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/webhook': {
@@ -1659,11 +1491,179 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/widget': {
-      id: '/api/public/widget'
-      path: '/api/public/widget'
-      fullPath: '/api/public/widget'
-      preLoaderRoute: typeof ApiPublicWidgetRouteImport
+    '/api/public/video-training-worker': {
+      id: '/api/public/video-training-worker'
+      path: '/api/public/video-training-worker'
+      fullPath: '/api/public/video-training-worker'
+      preLoaderRoute: typeof ApiPublicVideoTrainingWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram': {
+      id: '/api/public/telegram'
+      path: '/api/public/telegram'
+      fullPath: '/api/public/telegram'
+      preLoaderRoute: typeof ApiPublicTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/studio-live-meter': {
+      id: '/api/public/studio-live-meter'
+      path: '/api/public/studio-live-meter'
+      fullPath: '/api/public/studio-live-meter'
+      preLoaderRoute: typeof ApiPublicStudioLiveMeterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/report': {
+      id: '/api/public/report'
+      path: '/api/public/report'
+      fullPath: '/api/public/report'
+      preLoaderRoute: typeof ApiPublicReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/referral-periods': {
+      id: '/api/public/referral-periods'
+      path: '/api/public/referral-periods'
+      fullPath: '/api/public/referral-periods'
+      preLoaderRoute: typeof ApiPublicReferralPeriodsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/paystack-webhook': {
+      id: '/api/public/paystack-webhook'
+      path: '/api/public/paystack-webhook'
+      fullPath: '/api/public/paystack-webhook'
+      preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/meta': {
+      id: '/api/public/meta'
+      path: '/api/public/meta'
+      fullPath: '/api/public/meta'
+      preLoaderRoute: typeof ApiPublicMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/legal': {
+      id: '/api/public/legal'
+      path: '/api/public/legal'
+      fullPath: '/api/public/legal'
+      preLoaderRoute: typeof ApiPublicLegalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/heygen-webhook': {
+      id: '/api/public/heygen-webhook'
+      path: '/api/public/heygen-webhook'
+      fullPath: '/api/public/heygen-webhook'
+      preLoaderRoute: typeof ApiPublicHeygenWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/daily-alerts': {
+      id: '/api/public/daily-alerts'
+      path: '/api/public/daily-alerts'
+      fullPath: '/api/public/daily-alerts'
+      preLoaderRoute: typeof ApiPublicDailyAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/credit-reconcile': {
+      id: '/api/public/credit-reconcile'
+      path: '/api/public/credit-reconcile'
+      fullPath: '/api/public/credit-reconcile'
+      preLoaderRoute: typeof ApiPublicCreditReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/catalog': {
+      id: '/api/public/catalog'
+      path: '/api/public/catalog'
+      fullPath: '/api/public/catalog'
+      preLoaderRoute: typeof ApiPublicCatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/business-chat': {
+      id: '/api/public/business-chat'
+      path: '/api/public/business-chat'
+      fullPath: '/api/public/business-chat'
+      preLoaderRoute: typeof ApiPublicBusinessChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/billing-renew': {
+      id: '/api/public/billing-renew'
+      path: '/api/public/billing-renew'
+      fullPath: '/api/public/billing-renew'
+      preLoaderRoute: typeof ApiPublicBillingRenewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/referrals': {
+      id: '/api/native/referrals'
+      path: '/api/native/referrals'
+      fullPath: '/api/native/referrals'
+      preLoaderRoute: typeof ApiNativeReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/pricing': {
+      id: '/api/native/pricing'
+      path: '/api/native/pricing'
+      fullPath: '/api/native/pricing'
+      preLoaderRoute: typeof ApiNativePricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/payments': {
+      id: '/api/native/payments'
+      path: '/api/native/payments'
+      fullPath: '/api/native/payments'
+      preLoaderRoute: typeof ApiNativePaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/me': {
+      id: '/api/native/me'
+      path: '/api/native/me'
+      fullPath: '/api/native/me'
+      preLoaderRoute: typeof ApiNativeMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/device-command': {
+      id: '/api/native/device-command'
+      path: '/api/native/device-command'
+      fullPath: '/api/native/device-command'
+      preLoaderRoute: typeof ApiNativeDeviceCommandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/consent': {
+      id: '/api/native/consent'
+      path: '/api/native/consent'
+      fullPath: '/api/native/consent'
+      preLoaderRoute: typeof ApiNativeConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/chats': {
+      id: '/api/native/chats'
+      path: '/api/native/chats'
+      fullPath: '/api/native/chats'
+      preLoaderRoute: typeof ApiNativeChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/business': {
+      id: '/api/native/business'
+      path: '/api/native/business'
+      fullPath: '/api/native/business'
+      preLoaderRoute: typeof ApiNativeBusinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/billing': {
+      id: '/api/native/billing'
+      path: '/api/native/billing'
+      fullPath: '/api/native/billing'
+      preLoaderRoute: typeof ApiNativeBillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/file/$': {
+      id: '/api/file/$'
+      path: '/api/file/$'
+      fullPath: '/api/file/$'
+      preLoaderRoute: typeof ApiFileSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/youtube/callback': {
