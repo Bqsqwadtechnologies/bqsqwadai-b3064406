@@ -88,10 +88,37 @@ export async function saveServiceConfig(ownerUid: string, cfg: ServiceConfig): P
 const SENSITIVE_LABEL = /\b(pass ?word|passcode|pin|otp|one[- ]time|cvv|cvc|card number|security code|bvn pin|token code)\b/i;
 
 /** Redacts card numbers, CVVs and anything typed after "password"/"PIN"/"OTP". */
+function luhnOk(digits: string): boolean {
+  let sum = 0;
+  let dbl = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = digits.charCodeAt(i) - 48;
+    if (dbl) { d *= 2; if (d > 9) d -= 9; }
+    sum += d;
+    dbl = !dbl;
+  }
+  return sum % 10 === 0;
+}
+
+/**
+ * Removes only things that really look like secrets: card numbers that pass
+ * the Luhn check (not phone/order numbers) and a value given right after a
+ * secret keyword ("PIN: 4821", "password is hunter2"). Ordinary questions such
+ * as "my password is not working" or "my PIN is locked" pass through untouched.
+ */
 export function redactSensitive(text: string): { text: string; redacted: boolean } {
-  let out = text;
-  out = out.replace(/\b(?:\d[ -]?){13,19}\b/g, "[card number removed]");
-  out = out.replace(/\b(password|passcode|pin|otp|cvv|cvc)\b\s*(is|:|=)?\s*\S+/gi, "$1 [removed]");
+  let out = text.replace(/(?<![+\d])(?:\d[ -]?){12,18}\d(?!\d)/g, (m) => {
+    const digits = m.replace(/\D/g, "");
+    return digits.length >= 13 && digits.length <= 19 && luhnOk(digits) ? "[card number removed]" : m;
+  });
+  out = out.replace(
+    /\b(password|passcode|pin|otp|cvv|cvc)\b(\s*(?:is|:|=)\s*|\s+)(\S+)/gi,
+    (m, key: string, sep: string, val: string) => {
+      const explicit = /[:=]/.test(sep);
+      const looksSecret = /\d/.test(val) || (explicit && val.length >= 4);
+      return looksSecret ? `${key} [removed]` : m;
+    },
+  );
   return { text: out, redacted: out !== text };
 }
 
