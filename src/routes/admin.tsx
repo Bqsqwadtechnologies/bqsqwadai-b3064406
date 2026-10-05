@@ -12,6 +12,7 @@ import {
   Bot,
   Building2,
   Coins,
+  FlaskConical,
   BellRing,
   Clapperboard,
   Handshake,
