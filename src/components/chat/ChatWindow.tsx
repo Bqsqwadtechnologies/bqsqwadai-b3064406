@@ -263,6 +263,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     const text = val.trim();
     const currentAttachments = readyParts();
     if (!text && currentAttachments.length === 0) return;
+    // Everything is visible to visitors, but the AI only works after sign-in.
+    // The typed message stays in the box so nothing is lost.
+    if (!user) { promptSignIn(); return; }
 
     // --- Capability layer (Stage 1: call_contact) -------------------------
     // Runs before the model so BQ Sqwad AI never claims an action the app did

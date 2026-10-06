@@ -85,7 +85,7 @@ export function PersonaChat({
   /** Enables voice note input and spoken replies for this workspace. */
   voice?: boolean;
 }) {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [featuresOpen, setFeaturesOpen] = useState(false);
