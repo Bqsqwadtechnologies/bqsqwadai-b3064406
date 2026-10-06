@@ -158,7 +158,7 @@ export const transitionYouTubeBroadcast = createServerFn({ method: "POST" })
     const b = await (await yt()).transition(data.orgId, data.broadcastId, data.status);
     if (data.status === "live") {
       const t = new Date().toISOString();
-      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, startedAt: t, lastChargedAt: t, charged: false, live: true, startedBy: u.uid, startedByAdmin: !!(u.isAdmin || u.isSuperAdmin) } as never, false);
+      await fb.adminSetDoc(sessionPath, { orgId: data.orgId, broadcastId: data.broadcastId, title: b.title, startedAt: t, lastChargedAt: t, charged: false, live: true, startedBy: u.uid, startedByAdmin: !!(u.isAdmin || u.isSuperAdmin) } as never, false);
     } else if (data.status === "complete") {
       // Charge the last few seconds since the previous live charge.
       await chargeLiveElapsed(u, data.orgId, data.broadcastId, true).catch(() => undefined);
@@ -262,8 +262,108 @@ export const getYouTubeHealth = createServerFn({ method: "POST" })
   .handler(async ({ data }) => friendly((async () => {
     const u = await user(data.idToken);
     await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_youtube");
-    return (await yt()).health(data.orgId, data.broadcastId, data.streamId);
+    const h = await (await yt()).health(data.orgId, data.broadcastId, data.streamId);
+    // Remember the real peak audience for the service analytics.
+    if (h.concurrentViewers != null) {
+      const fb = await import("@/lib/firebase-admin.server");
+      const p = `studioLiveSessions/${data.orgId}__${data.broadcastId}`;
+      const s = await fb.adminGetDoc(p).catch(() => null);
+      if (s && h.concurrentViewers > Number(s.peakViewers ?? -1)) await fb.adminSetDoc(p, { peakViewers: h.concurrentViewers } as never).catch(() => undefined);
+    }
+    return h;
   })()));
+
+/** Current YouTube state of one broadcast (used while starting a stream). */
+export const getBroadcastState = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_youtube");
+    return (await yt()).broadcastLifecycle(data.orgId, data.broadcastId);
+  })()));
+
+/**
+ * Pre-stream check in one round trip: channel, broadcast, encoder signal,
+ * stream health, balance for the first part of the service.
+ */
+export const studioPreflight = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id, broadcastId: id, streamId: z.string().max(128) }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_youtube");
+    const items: import("@/lib/studio-schema").PreflightItem[] = [];
+    const y = await yt();
+    const [lc, h] = await Promise.all([
+      y.broadcastLifecycle(data.orgId, data.broadcastId).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "YouTube unreachable" })),
+      data.streamId ? y.health(data.orgId, data.broadcastId, data.streamId).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "No stream" })) : Promise.resolve({ error: "No stream is bound to this broadcast." }),
+    ]);
+    const lcOk = !("error" in lc) && lc.found;
+    items.push({ id: "channel", label: "YouTube connected", ok: !("error" in lc), detail: "error" in lc ? lc.error : "Channel access is working.", blocking: true });
+    items.push({ id: "broadcast", label: "Broadcast ready", ok: lcOk && ["ready", "testing", "live", "created"].includes((lc as { lifeCycle: string }).lifeCycle), detail: lcOk ? `YouTube status: ${(lc as { lifeCycle: string }).lifeCycle}` : "Broadcast not found.", blocking: true });
+    const hOk = !("error" in h);
+    items.push({ id: "encoder", label: "Encoder sending video", ok: hOk && (h as { status: string }).status === "active", detail: hOk ? ((h as { status: string }).status === "active" ? "Video is arriving at YouTube." : "Start streaming in OBS / vMix with the key below.") : (h as { error: string }).error, blocking: true });
+    items.push({ id: "health", label: "Stream health", ok: hOk && ["good", "ok"].includes((h as { health: string }).health), detail: hOk ? `Health: ${(h as { health: string }).health}${(h as { issues: unknown[] }).issues.length ? ` · ${(h as { issues: unknown[] }).issues.length} issue(s)` : ""}` : "Waiting for signal.", blocking: false });
+    const pg = await payg();
+    const acct = await pg.getAccount(data.orgId);
+    if (acct.mode === "payg") {
+      const s = await pg.getSettings();
+      const hourly = await pg.quote("streaming_hour", 1);
+      const mins = hourly && hourly > 0 ? Math.floor((acct.balance / hourly) * 60) : null;
+      const bypass = acct.testMode && (u.isAdmin || u.isSuperAdmin);
+      items.push({ id: "balance", label: "Balance", ok: bypass || mins === null || mins >= 5, detail: bypass ? "Admin Test Mode — not charged." : mins === null ? "Streaming is not priced." : `${acct.balance.toFixed(2)} ${s.currency} · about ${mins} min of streaming`, blocking: !bypass });
+    } else {
+      items.push({ id: "balance", label: "Plan", ok: true, detail: "Covered by your organization plan.", blocking: false });
+    }
+    return { items, ready: items.every((i) => i.ok || !i.blocking), lifeCycle: lcOk ? (lc as { lifeCycle: string }).lifeCycle : "" };
+  })()));
+
+/** Per-service analytics from real sessions and the billing ledger. */
+export const getStudioAnalytics = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "viewer", "studio_analytics");
+    const fb = await import("@/lib/firebase-admin.server");
+    const rows = await fb.adminQuery({
+      from: [{ collectionId: "studioLiveSessions" }],
+      where: { fieldFilter: { field: { fieldPath: "orgId" }, op: "EQUAL", value: { stringValue: data.orgId } } },
+      limit: 200,
+    } as never).catch(() => [] as Record<string, unknown>[]);
+    const ledger = await (await payg()).listLedger(data.orgId, 500);
+    const services: import("@/lib/studio-schema").ServiceAnalytics[] = rows.map((r) => {
+      const bid = String(r.broadcastId ?? "");
+      const start = String(r.startedAt ?? "");
+      const end = r.endedAt ? String(r.endedAt) : null;
+      const ms = (end ? new Date(end).getTime() : Date.now()) - new Date(start).getTime();
+      const cost = ledger.filter((l) => l.meter === "streaming_hour" && l.note === `Live ${bid}`).reduce((t, l) => t - l.amount, 0);
+      return { broadcastId: bid, title: String(r.title ?? bid), startedAt: start, endedAt: end, minutes: Math.max(0, Math.round(ms / 60000)), peakViewers: r.peakViewers == null ? null : Number(r.peakViewers), cost: Math.round(cost * 100) / 100, endedOnYouTube: r.endedOnYouTube === true, stoppedForBalance: r.stoppedForBalance === true };
+    }).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    const done = services.filter((s) => s.endedAt);
+    const peaks = services.map((s) => s.peakViewers ?? 0);
+    return {
+      services,
+      totals: {
+        services: services.length,
+        minutes: services.reduce((t, s) => t + s.minutes, 0),
+        avgMinutes: done.length ? Math.round(done.reduce((t, s) => t + s.minutes, 0) / done.length) : 0,
+        bestPeak: peaks.length ? Math.max(...peaks) : 0,
+        cost: Math.round(services.reduce((t, s) => t + s.cost, 0) * 100) / 100,
+        currency: (await (await payg()).getSettings()).currency,
+      },
+    };
+  })()));
+
+/** Bills live captions/verse detection for one minute of listening. */
+export const chargeCaptionsMinute = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token, orgId: id }).parse(d))
+  .handler(async ({ data }) => friendly((async () => {
+    const u = await user(data.idToken);
+    await (await studio()).requireStudio(u, data.orgId, "operator", "studio_lower_thirds");
+    const pg = await payg();
+    await pg.ensureBalance(u, data.orgId, "live_captions_minute", 1);
+    return pg.charge(u, data.orgId, "live_captions_minute", 1, "Live captions");
+  })()));
+
 
 /* ------------------------------ Live AI tools ----------------------------- */
 
