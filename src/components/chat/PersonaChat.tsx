@@ -37,6 +37,7 @@ import { cancelSpeech, createSpeechStream } from "@/lib/speech";
 import { SpeechControls } from "@/components/voice/SpeechControls";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
+import { promptSignIn } from "@/lib/sign-in-prompt";
 import { DeviceActionCard } from "@/components/device/DeviceActionCard";
 import { DeviceActionSequence } from "@/components/device/DeviceActionSequence";
 import { type DeviceIntent } from "@/lib/device/intents";
@@ -85,7 +86,7 @@ export function PersonaChat({
   /** Enables voice note input and spoken replies for this workspace. */
   voice?: boolean;
 }) {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [featuresOpen, setFeaturesOpen] = useState(false);
@@ -215,6 +216,7 @@ export function PersonaChat({
     (text: string) => {
       const value = text.trim();
       if (!value || isBusy) return;
+      if (!user) { promptSignIn(); return; }
       setInput("");
 
       const orch = orchestrate(value, "companion");
@@ -223,7 +225,7 @@ export function PersonaChat({
 
       void sendMessage({ text: value }, { body: { idempotencyKey: turnKey, requestId: orch.id } });
     },
-    [isBusy, persona, sendMessage],
+    [isBusy, persona, sendMessage, user],
   );
 
   const dictation = useDictation({
