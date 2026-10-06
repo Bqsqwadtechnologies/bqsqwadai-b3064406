@@ -21,10 +21,11 @@ import {
   createYouTubeBroadcast, deleteYouTubeBroadcast, disconnectYouTube, extractKeyPoints, generateServiceSummary,
   chargeLiveStream, getDisplayKey, getStudioState, getYouTubeHealth, listYouTubeBroadcasts, lookupVerse, pushOnAir,
   saveStudioWorkspace, setYouTubeThumbnail, startYouTubeConnect, transitionYouTubeBroadcast,
+  studioPreflight, getBroadcastState,
 } from "@/lib/live-studio.functions";
 import {
   BIBLE_TRANSLATIONS, CHANNEL_PROVIDERS, STUDIO_ROLE_LABEL, detectVerseRefs, matchSaved,
-  type BroadcastView, type StreamHealth, type StudioSection, type StudioWorkspace,
+  type BroadcastView, type StreamHealth, type StudioSection, type StudioWorkspace, type PreflightItem,
 } from "@/lib/studio-schema";
 import { cn } from "@/lib/utils";
 import { BillingSection, DepositDialog, useDepositPrompt } from "@/components/studio-live/StudioBilling";
