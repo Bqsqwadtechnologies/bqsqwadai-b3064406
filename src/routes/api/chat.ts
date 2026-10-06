@@ -144,6 +144,14 @@ export const Route = createFileRoute("/api/chat")({
             }
           }
 
+          // Signed-out visitors can see every feature, but the AI only replies after sign-in.
+          if (uid === "GUEST") {
+            return new Response(
+              JSON.stringify({ error: "SIGN_IN_REQUIRED", message: "Please sign in or create a free account to chat with BQ Sqwad AI." }),
+              { status: 401, headers: { "Content-Type": "application/json" } },
+            );
+          }
+
           const { estimateChatCost, reserveChatCredits, settleChatReservation } = await import("@/lib/credits.server");
           
           let reservationId: string | null = null;
