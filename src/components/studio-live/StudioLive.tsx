@@ -264,14 +264,65 @@ function LiveSection({ orgId, state, ws, broadcasts, setBroadcasts, canOperate, 
     catch (e) { err(e); } finally { setBusy(false); }
   };
 
-  const checks = [
-    { label: "YouTube channel connected", ok: state.channel.connected },
-    { label: "Broadcast created", ok: !!sel },
-    { label: "Encoder sending video", ok: health?.status === "active" },
-    { label: "Stream health good", ok: health?.health === "good" || health?.health === "ok" },
-    { label: "Camera sources listed", ok: ws.cameras.length > 0 },
-    { label: "Storage available", ok: !state.limits?.storageMb || ws.media.reduce((t, m) => t + m.sizeMb, 0) < state.limits.storageMb },
+  // Server pre-stream check (channel, broadcast, encoder, health, balance) — refreshed while not live.
+  const [pre, setPre] = useState<{ items: PreflightItem[]; ready: boolean } | null>(null);
+  const runPreflight = useCallback(async () => {
+    if (!sel) return null;
+    try { const r = await studioPreflight({ data: { idToken: await tok(), orgId, broadcastId: sel.id, streamId: sel.boundStreamId } }); setPre(r); return r; }
+    catch (e) { setPre({ items: [{ id: "err", label: "Pre-stream check", ok: false, detail: e instanceof Error ? e.message : "Unavailable", blocking: true }], ready: false }); return null; }
+  }, [orgId, sel?.id, sel?.boundStreamId]);
+  useEffect(() => {
+    if (!sel || sel.lifeCycle === "live" || sel.lifeCycle === "complete") return;
+    void runPreflight();
+    const t = setInterval(() => void runPreflight(), 8_000);
+    return () => clearInterval(t);
+  }, [sel?.id, sel?.lifeCycle, runPreflight]);
+
+  // One-click start: waits for the encoder, moves through YouTube's testing step automatically, then goes live.
+  const STEPS = ["Checking", "Encoder receiving", "Starting preview", "Going live", "Live"] as const;
+  const [step, setStep] = useState<number>(-1);
+  const [stepNote, setStepNote] = useState("");
+  const startService = async () => {
+    if (!sel) return;
+    setBusy(true); setStep(0); setStepNote("");
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const state = async () => (await getBroadcastState({ data: { idToken: await tok(), orgId, broadcastId: sel.id } })).lifeCycle;
+    try {
+      const p = await runPreflight();
+      const blocking = p?.items.find((i) => !i.ok && i.blocking && i.id !== "encoder");
+      if (blocking) throw new Error(`${blocking.label}: ${blocking.detail}`);
+      setStep(1);
+      for (let i = 0; i < 40; i++) {
+        const h = await getYouTubeHealth({ data: { idToken: await tok(), orgId, broadcastId: sel.id, streamId: sel.boundStreamId } });
+        setHealth(h);
+        if (h.status === "active") break;
+        setStepNote("Waiting for your encoder (OBS / vMix) to send video…");
+        if (i === 39) throw new Error("No video reached YouTube. Start streaming in your encoder, then try again.");
+        await wait(3000);
+      }
+      setStepNote("");
+      let lc = await state();
+      if (lc === "ready") {
+        setStep(2);
+        await transitionYouTubeBroadcast({ data: { idToken: await tok(), orgId, broadcastId: sel.id, status: "testing" } });
+        for (let i = 0; i < 30 && lc !== "testing"; i++) { await wait(2000); lc = await state(); }
+      }
+      if (lc !== "live") {
+        setStep(3);
+        await transitionYouTubeBroadcast({ data: { idToken: await tok(), orgId, broadcastId: sel.id, status: "live" } });
+        for (let i = 0; i < 30 && lc !== "live"; i++) { await wait(2000); lc = await state(); }
+      }
+      setStep(4);
+      await reload();
+      toast.success("You're live");
+    } catch (e) { err(e); setStep(-1); } finally { setBusy(false); setStepNote(""); }
+  };
+
+  const checks = pre?.items.map((i) => ({ label: i.label, ok: i.ok, detail: i.detail })) ?? [
+    { label: "YouTube channel connected", ok: state.channel.connected, detail: "" },
+    { label: "Broadcast created", ok: !!sel, detail: "" },
   ];
+  checks.push({ label: "Camera sources listed", ok: ws.cameras.length > 0, detail: ws.cameras.length ? `${ws.cameras.length} source(s)` : "Add a camera in Cameras" });
 
   if (!state.channel.connected) {
     return <Card title="Connect a channel to go live"><p className="text-muted-foreground">Connect your YouTube channel to create and control live services.</p><Button variant="hero" className="mt-4" onClick={goChannels}>Open Channels</Button></Card>;
@@ -295,17 +346,35 @@ function LiveSection({ orgId, state, ws, broadcasts, setBroadcasts, canOperate, 
           ) : <p className="text-muted-foreground">No broadcast yet. Create one below.</p>}
           {sel && canOperate && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="silver" disabled={busy || sel.lifeCycle !== "ready"} onClick={() => go("testing")}>Start preview</Button>
-              <Button variant="hero" disabled={busy || !["ready", "testing"].includes(sel.lifeCycle)} onClick={() => go("live")}><Radio className="mr-2 size-4" />Go live</Button>
+              <Button variant="hero" disabled={busy || !["ready", "testing", "created"].includes(sel.lifeCycle)} onClick={() => void startService()}>
+                {busy && step >= 0 ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Radio className="mr-2 size-4" />}Start service
+              </Button>
+              <Button variant="silver" disabled={busy || sel.lifeCycle !== "ready"} onClick={() => go("testing")}>Preview only</Button>
               <Button variant="destructive" disabled={busy || sel.lifeCycle !== "live"} onClick={() => go("complete")}><Square className="mr-2 size-4" />End stream</Button>
               <Button variant="ghost" asChild><a href={sel.watchUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 size-4" />Open on YouTube</a></Button>
             </div>
           )}
+          {step >= 0 && (
+            <ol className="mt-4 grid grid-cols-5 gap-2 text-xs" aria-label="Start progress">
+              {STEPS.map((s, i) => (
+                <li key={s} className={cn("rounded-lg border p-2 text-center", i < step ? "border-primary/50 text-primary" : i === step ? "border-primary bg-primary/10 font-semibold" : "border-border text-muted-foreground")}>
+                  {i < step ? <CheckCircle2 className="mx-auto mb-1 size-4" /> : i === step && step < 4 ? <Loader2 className="mx-auto mb-1 size-4 animate-spin" /> : null}{s}
+                </li>
+              ))}
+            </ol>
+          )}
+          {stepNote && <p className="mt-2 text-sm text-muted-foreground">{stepNote}</p>}
         </Card>
-        <Card title="Pre-service checklist">
+        <Card title="Pre-stream check" action={sel && sel.lifeCycle !== "live" && <Button size="sm" variant="ghost" onClick={() => void runPreflight()}>Re-check</Button>}>
           <ul className="space-y-2 text-sm">
-            {checks.map((c) => <li key={c.label} className="flex items-center gap-2">{c.ok ? <CheckCircle2 className="size-4 text-primary" /> : <XCircle className="size-4 text-destructive" />}{c.label}</li>)}
+            {checks.map((c) => (
+              <li key={c.label} className="flex items-start gap-2">
+                {c.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />}
+                <span><span className="font-medium">{c.label}</span>{c.detail && <span className="block text-xs text-muted-foreground">{c.detail}</span>}</span>
+              </li>
+            ))}
           </ul>
+          {pre && <p className={cn("mt-3 text-xs font-medium", pre.ready ? "text-primary" : "text-muted-foreground")}>{pre.ready ? "Ready to start." : "Fix the red items to start."}</p>}
         </Card>
       </div>
 
