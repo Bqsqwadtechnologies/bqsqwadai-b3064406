@@ -186,7 +186,16 @@ export const PAYG_METERS = [
   { id: "ai_request", label: "AI service summary / key points (per request)", unit: "request" },
   { id: "verse_lookup", label: "Verse lookup (per lookup)", unit: "lookup" },
   { id: "broadcast", label: "Scheduled broadcast (per broadcast)", unit: "broadcast" },
+  { id: "live_captions_minute", label: "Live captions & verse detection (per minute listening)", unit: "minute" },
+  { id: "analytics_report", label: "Service analytics report (per report)", unit: "report" },
 ] as const;
+
+/** Pre-stream check result shown before going live. */
+export type PreflightItem = { id: string; label: string; ok: boolean; detail: string; blocking: boolean };
+export type ServiceAnalytics = {
+  broadcastId: string; title: string; startedAt: string; endedAt: string | null; minutes: number;
+  peakViewers: number | null; cost: number; endedOnYouTube: boolean; stoppedForBalance: boolean;
+};
 export type PaygMeter = (typeof PAYG_METERS)[number]["id"];
 
 export type PaygRate = { meter: PaygMeter; unitPrice: number; active: boolean; updatedAt: string };
