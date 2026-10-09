@@ -114,6 +114,7 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   music_generation: "AI music generation",
   white_label: "White-label branding",
   custom_ai_training: "Custom AI training",
+  assistant_studio: "AI Studio — design, train, version and reset your assistant",
 };
 
 /**
