@@ -35,6 +35,7 @@ import { Input } from "@/components/ui/input";
 import { RequireAuth } from "@/components/RequireAuth";
 import { LazyPanel } from "@/components/LazyPanel";
 import { AdminOverview } from "@/components/admin/AdminOverview";
+import { AdminPasscodeGate, AdminPasscodeSettings } from "@/components/admin/AdminPasscodeGate";
 import { cn } from "@/lib/utils";
 
 // Admin panels (charts, large tables) are code-split so the rest of the app
@@ -328,6 +329,7 @@ const CATEGORIES: Category[] = [
       <>
         <AdminSecurity />
         <AdminVerification />
+        <AdminPasscodeSettings />
         <AdminRoles />
         <AdminAudit />
       </>
@@ -440,7 +442,9 @@ function AdminPage() {
     <Layout bare>
       <RequireAuth requireAdmin>
         <div className="flex min-h-dvh flex-col overflow-y-auto">
-          <AdminControlCenter />
+          <AdminPasscodeGate>
+            <AdminControlCenter />
+          </AdminPasscodeGate>
         </div>
       </RequireAuth>
     </Layout>
