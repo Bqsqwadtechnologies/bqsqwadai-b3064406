@@ -64,7 +64,9 @@ export type BusinessFeature =
   | "live_camera"
   | "music_generation"
   | "white_label"
-  | "custom_ai_training";
+  | "custom_ai_training"
+  /** Owner AI Studio: design, train, version and reset an assistant. */
+  | "assistant_studio";
 
 export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   assistants: "AI assistants",
@@ -112,6 +114,7 @@ export const FEATURE_LABEL: Record<BusinessFeature, string> = {
   music_generation: "AI music generation",
   white_label: "White-label branding",
   custom_ai_training: "Custom AI training",
+  assistant_studio: "AI Studio — design, train, version and reset your assistant",
 };
 
 /**
@@ -140,6 +143,7 @@ const STARTER_FEATURES: BusinessFeature[] = [
 
 const PROFESSIONAL_FEATURES: BusinessFeature[] = [
   ...STARTER_FEATURES,
+  "assistant_studio",
   "channel_telegram",
   "channel_whatsapp",
   "channel_messenger",

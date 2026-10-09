@@ -161,6 +161,8 @@ export async function replyAsAssistant(input: {
     ? await listMessagesForProfile(assistant.ownerUid, profile.id, 200)
     : await listMessages(assistant.ownerUid, conversation.id);
   const knowledge = await knowledgeContext(assistant.ownerUid, assistant.id);
+  const aiStudio = await import("@/lib/business-ai-studio.server");
+  const studioCfg = await aiStudio.getStudio(assistant.id, assistant.ownerUid).catch(() => null);
   const services = await import("@/lib/business-services.server");
   // Sensitive data (passwords, PINs, card numbers) never reaches the AI or storage.
   const guarded = services.redactSensitive(input.message);
@@ -212,6 +214,7 @@ export async function replyAsAssistant(input: {
       : "",
     "Finish EVERY reply with a final line in exactly this form and nothing after it: [[confidence: 0.00]] — your honest 0.00-1.00 certainty that your answer is correct and complete for this business. Use a low value when the company knowledge does not cover the question.",
     servicesRules,
+    studioCfg ? aiStudio.studioPrompt(studioCfg) : "",
     guarded.redacted
       ? "The customer just typed sensitive information (removed). Warn them kindly never to share passwords, PINs, OTPs or card numbers in chat."
       : "",
@@ -259,6 +262,12 @@ export async function replyAsAssistant(input: {
     })
     .catch(() => ({ reply: reply.replace(/\[\[\s*file_request:[\s\S]*?\]\]/gi, "").trim(), request: null }));
   reply = filed.reply;
+
+  // Never let the reply reveal the owner's configuration or training.
+  const leak = aiStudio.guardReply(reply, [
+    persona, industry.knowledge ?? "", ...(studioCfg ? [studioCfg.personality, ...studioCfg.rules, ...studioCfg.neverSay] : []),
+  ]);
+  if (leak.blocked) { reply = leak.text; confidence = Math.min(confidence, 0.4); }
 
   // §8 Compliance filtering — the last gate before the customer sees anything.
   const filtered = applyCompliance(assistant.complianceMode, reply);

@@ -32,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BusinessAiStudio } from "@/components/business/BusinessAiStudio";
 import { BusinessCenter } from "@/components/business/BusinessCenter";
 import { BusinessServices } from "@/components/business/BusinessServices";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -191,6 +192,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="center">Business Center</TabsTrigger>
           <TabsTrigger value="assistants">Assistants</TabsTrigger>
+          <TabsTrigger value="ai-studio">AI Studio</TabsTrigger>
           <TabsTrigger value="channels">Channels</TabsTrigger>
           <TabsTrigger value="inbox">Inbox</TabsTrigger>
           <TabsTrigger value="services">Services &amp; requests</TabsTrigger>
@@ -525,6 +527,10 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             idToken={idToken}
             onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
           />
+        </TabsContent>
+
+        <TabsContent value="ai-studio">
+          <BusinessAiStudio assistants={ws.assistants} idToken={idToken} />
         </TabsContent>
 
         <TabsContent value="services">
