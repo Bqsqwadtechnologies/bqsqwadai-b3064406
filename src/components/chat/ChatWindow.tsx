@@ -13,6 +13,7 @@ import { sanitizeChatMessages } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useAuth } from "@/lib/auth-context";
+import { promptSignIn } from "@/lib/sign-in-prompt";
 import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useDictation } from "@/hooks/use-dictation";
