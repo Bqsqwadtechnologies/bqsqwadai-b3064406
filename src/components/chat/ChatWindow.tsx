@@ -365,7 +365,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         ]);
       }
     }
-  }, [sendMessage, readyParts, clearAttachments, setMessages, error]);
+  }, [sendMessage, readyParts, clearAttachments, setMessages, error, user]);
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">
