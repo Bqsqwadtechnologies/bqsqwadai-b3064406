@@ -21,7 +21,7 @@ import {
   createYouTubeBroadcast, deleteYouTubeBroadcast, disconnectYouTube, extractKeyPoints, generateServiceSummary,
   chargeLiveStream, getDisplayKey, getStudioState, getYouTubeHealth, listYouTubeBroadcasts, lookupVerse, pushOnAir,
   saveStudioWorkspace, setYouTubeThumbnail, startYouTubeConnect, transitionYouTubeBroadcast,
-  studioPreflight, getBroadcastState,
+  studioPreflight, getBroadcastState, getStudioAnalytics, chargeCaptionsMinute,
 } from "@/lib/live-studio.functions";
 import {
   BIBLE_TRANSLATIONS, CHANNEL_PROVIDERS, STUDIO_ROLE_LABEL, detectVerseRefs, matchSaved,
@@ -554,6 +554,16 @@ function LowerThirdsSection({ orgId, ws, save, canOperate, enabled }: { orgId: s
     recRef.current = r; wantRef.current = true; r.start(); setListening(true);
   };
   const stop = () => { wantRef.current = false; recRef.current?.stop(); setListening(false); };
+  // Bill live captions per minute of listening (price set by the admin; free when unpriced).
+  useEffect(() => {
+    if (!listening) return;
+    const t = setInterval(async () => {
+      try { await chargeCaptionsMinute({ data: { idToken: await tok(), orgId } }); }
+      catch (e) { stop(); err(e); }
+    }, 60_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listening, orgId]);
   useEffect(() => () => { wantRef.current = false; recRef.current?.stop(); }, []);
 
   const loadKey = async () => { try { setDisplayKey((await getDisplayKey({ data: { idToken: await tok(), orgId } })).key); } catch (e) { err(e); } };
@@ -866,7 +876,13 @@ function Row({ b }: { b: BroadcastView }) {
 
 function AnalyticsSection({ orgId, broadcasts, enabled }: { orgId: string; broadcasts: BroadcastView[]; enabled: boolean }) {
   const [viewers, setViewers] = useState<number | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof getStudioAnalytics>> | null>(null);
+  const [loadErr, setLoadErr] = useState("");
   const live = broadcasts.find((b) => b.lifeCycle === "live");
+  useEffect(() => {
+    if (!enabled) return;
+    void (async () => { try { setData(await getStudioAnalytics({ data: { idToken: await tok(), orgId } })); } catch (e) { setLoadErr(e instanceof Error ? e.message : "Unavailable"); } })();
+  }, [enabled, orgId]);
   useEffect(() => {
     if (!enabled || !live?.boundStreamId) return;
     let stop = false;
@@ -875,12 +891,39 @@ function AnalyticsSection({ orgId, broadcasts, enabled }: { orgId: string; broad
     return () => { stop = true; clearInterval(t); };
   }, [enabled, orgId, live?.id, live?.boundStreamId]);
   if (!enabled) return <Card title="Analytics"><p className="text-muted-foreground">Coming soon. It isn't included in your plan yet.</p></Card>;
+  const t = data?.totals;
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      <Card><Stat label="Watching now (YouTube)" value={live ? (viewers == null ? "—" : String(viewers)) : "Not live"} /></Card>
-      <Card><Stat label="Services streamed" value={String(broadcasts.filter((b) => b.lifeCycle === "complete").length)} /></Card>
-      <Card><Stat label="Scheduled" value={String(broadcasts.filter((b) => ["created", "ready"].includes(b.lifeCycle)).length)} /></Card>
-      <Card className="sm:col-span-3"><p className="text-sm text-muted-foreground">These figures come straight from YouTube. Numbers for other platforms will appear once those channels are connected. Nothing here is estimated.</p></Card>
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card><Stat label="Watching now" value={live ? (viewers == null ? "—" : String(viewers)) : "Not live"} /></Card>
+        <Card><Stat label="Services streamed" value={t ? String(t.services) : "…"} /></Card>
+        <Card><Stat label="Average length" value={t ? `${t.avgMinutes} min` : "…"} /></Card>
+        <Card><Stat label="Best peak audience" value={t ? String(t.bestPeak) : "…"} /></Card>
+        <Card><Stat label="Streaming cost" value={t ? `${t.cost.toFixed(2)} ${t.currency}` : "…"} /></Card>
+      </div>
+      <Card title="Service history">
+        {loadErr && <p className="text-sm text-destructive">{loadErr}</p>}
+        {!data ? (!loadErr && <Loader2 className="size-4 animate-spin" />) : data.services.length === 0 ? <p className="text-muted-foreground">No services streamed yet. Figures appear after your first live service.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2 pr-3">Service</th><th className="pr-3">Date</th><th className="pr-3">Length</th><th className="pr-3">Peak viewers</th><th className="pr-3">Cost</th><th>Ended</th></tr></thead>
+              <tbody className="divide-y divide-border">
+                {data.services.map((s) => (
+                  <tr key={s.broadcastId}>
+                    <td className="py-2 pr-3 font-medium">{s.title}</td>
+                    <td className="pr-3">{s.startedAt ? new Date(s.startedAt).toLocaleString() : "—"}</td>
+                    <td className="pr-3">{s.minutes} min</td>
+                    <td className="pr-3">{s.peakViewers ?? "—"}</td>
+                    <td className="pr-3">{s.cost.toFixed(2)}</td>
+                    <td className="text-xs text-muted-foreground">{!s.endedAt ? "Live now" : s.stoppedForBalance ? "Balance ran out" : s.endedOnYouTube ? "Ended on YouTube" : "Ended in Studio"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">Viewer numbers come from YouTube; length and cost come from your real billing records. Nothing is estimated.</p>
+      </Card>
     </div>
   );
 }

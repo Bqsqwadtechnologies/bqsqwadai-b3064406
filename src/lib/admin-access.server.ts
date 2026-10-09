@@ -353,6 +353,13 @@ export async function requirePermission(
   const security = await getAdminSecurity();
   const identity = await resolveAdmin(idToken, ip);
 
+  // Admin dashboard password: when set, every admin action needs a recent unlock.
+  const pc = await import("./admin-passcode.server");
+  if (!(await pc.isUnlocked(identity.uid))) {
+    throw new AdminAccessError("Enter the admin dashboard password to continue.", "passcode_required");
+  }
+
+
   // Authoritative server-side check: Ensure the role actually grants this permission
   // regardless of what the token claims.
   const { ROLE_PERMISSIONS } = await import("./admin-roles");
