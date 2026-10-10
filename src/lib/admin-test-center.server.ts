@@ -50,7 +50,7 @@ const CHECKS: Check[] = [
       const model = gw.resolveChatModel();
       if (!model) return fail("No chat model is configured.");
       const { generateText } = await import("ai");
-      const r = await generateText({ model: model.model, prompt: "Reply with the single word: ok", maxTokens: 8 });
+      const r = await generateText({ model: model.model, prompt: "Reply with the single word: ok", maxOutputTokens: 8 });
       return r.text.trim() ? ok(`Model replied (${model.modelId ?? "default"}).`) : fail("The model returned an empty reply.");
     },
   },
