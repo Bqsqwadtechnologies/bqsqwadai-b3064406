@@ -16,3 +16,4 @@
 - Admin Plan Test Mode lives in src/lib/admin-plan-switch.* (flag adminPlanTest/{uid}); every admin all-access bypass must go through adminBypass() so test mode shows real plan behaviour.
 - AI features require sign-in: `/api/chat` rejects guests with 401 SIGN_IN_REQUIRED and chat UIs call `promptSignIn()` (src/lib/sign-in-prompt.ts) — keeps pages visible but AI usage tied to an account.
 - Admin dashboard password lives in src/lib/admin-passcode.* (hash in config/adminPasscode, unlocks in adminUnlocks/{uid}); `requirePermission()` enforces it so every admin action is locked server-side, not just the UI.
+- Business owner AI Studio lives in src/lib/business-ai-studio.* (settings in businessAssistantStudio/{assistantId}, snapshots in businessAssistantVersions); `replyAsAssistant` adds `studioPrompt()` and runs `guardReply()` on every outgoing reply so configuration never leaks. Gated by the `assistant_studio` Business feature.
