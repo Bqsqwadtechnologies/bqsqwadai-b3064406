@@ -13,6 +13,7 @@ import {
   Building2,
   Coins,
   FlaskConical,
+  CheckCircle2,
   BellRing,
   Clapperboard,
   Handshake,
