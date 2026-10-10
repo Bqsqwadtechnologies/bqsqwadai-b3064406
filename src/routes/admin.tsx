@@ -13,6 +13,7 @@ import {
   Building2,
   Coins,
   FlaskConical,
+  CheckCircle2,
   BellRing,
   Clapperboard,
   Handshake,
@@ -154,6 +155,9 @@ const AdminOrganizationPlans = lazy(() =>
 const AdminPlanTest = lazy(() =>
   import("@/components/admin/AdminPlanTest").then((m) => ({ default: m.AdminPlanTest })),
 );
+const AdminTestCenter = lazy(() =>
+  import("@/components/admin/AdminTestCenter").then((m) => ({ default: m.AdminTestCenter })),
+);
 
 const AdminTokenPricing = lazy(() =>
   import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
@@ -223,6 +227,13 @@ const CATEGORIES: Category[] = [
     icon: FlaskConical,
     keywords: ["test mode", "switch plan", "free plan", "deactivate plan", "activate plan", "testing", "bypass", "user plan"],
     render: () => <AdminPlanTest />,
+  },
+  {
+    id: "test-center",
+    label: "Test Center",
+    icon: CheckCircle2,
+    keywords: ["test", "pass", "fail", "checks", "verify", "features", "health"],
+    render: () => <AdminTestCenter />,
   },
   {
     id: "monetization",
