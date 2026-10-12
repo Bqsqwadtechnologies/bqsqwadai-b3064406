@@ -20,6 +20,7 @@ export function baseStudioRole(orgRole: OrgRole): StudioRole {
 
 export const STUDIO_SECTIONS = [
   "live",
+  "outputs",
   "program",
   "media",
   "cameras",
@@ -37,6 +38,26 @@ export type SavedItem = { id: string; trigger: string; text: string; kind: "save
 export type ProgramItem = { id: string; title: string; kind: string; minutes: number; notes: string; done: boolean };
 export type MediaItem = { id: string; title: string; kind: "video" | "image" | "song" | "background" | "logo" | "other"; url: string; sizeMb: number };
 export type CameraSource = { id: string; name: string; kind: "phone" | "webcam" | "encoder" | "rtmp" | "srt"; notes: string; backup: boolean };
+
+/** A destination the church connects itself (through its own encoder / multistream service). Nothing is sent from our servers. */
+export type StudioOutput = { id: string; name: string; platform: OutputPlatform; watchUrl: string; notes: string };
+export const OUTPUT_PLATFORMS = [
+  { id: "facebook", label: "Facebook" }, { id: "youtube", label: "YouTube" }, { id: "tiktok", label: "TikTok" },
+  { id: "instagram", label: "Instagram" }, { id: "x", label: "X (Twitter)" }, { id: "restream", label: "Restream" },
+  { id: "castr", label: "Castr" }, { id: "streamyard", label: "StreamYard" }, { id: "hardware", label: "Hardware encoder / multistream device" },
+  { id: "other", label: "Other" },
+] as const;
+export type OutputPlatform = (typeof OUTPUT_PLATFORMS)[number]["id"];
+
+/** Live state of the AI Show Runner, saved on the server so it survives reloads. */
+export type ShowState = {
+  sessionId: string; running: boolean; auto: boolean; paused: boolean; title: string;
+  index: number; segmentStartedAt: number; pausedAt: number; startedAt: number;
+  log: { at: number; text: string }[];
+};
+export function blankShow(): ShowState {
+  return { sessionId: "", running: false, auto: true, paused: false, title: "", index: 0, segmentStartedAt: 0, pausedAt: 0, startedAt: 0, log: [] };
+}
 
 export type LowerThirdStyle = {
   position: "bottom" | "top" | "side" | "full";
@@ -61,6 +82,7 @@ export type StudioWorkspace = {
   program: ProgramItem[];
   media: MediaItem[];
   cameras: CameraSource[];
+  outputs: StudioOutput[];
   lowerThird: LowerThirdStyle;
   watchPageEnabled: boolean;
   givingUrl: string;
@@ -99,7 +121,7 @@ export const CHANNEL_PROVIDERS: { id: ChannelProvider; label: string; note: stri
   { id: "instagram", label: "Instagram Live", note: "Add key to enable. Instagram limits third-party live streaming to approved partners." },
   { id: "tiktok", label: "TikTok LIVE", note: "Add key to enable. TikTok only issues stream keys to eligible accounts." },
   { id: "x", label: "X (Twitter)", note: "Add key to enable. Requires X Media Studio Producer access." },
-  { id: "rtmp", label: "Custom RTMP / SRT", note: "Available in the multi-platform phase (needs a relay server)." },
+  { id: "rtmp", label: "Your own encoder / multistream", note: "Use the Outputs tab: connect your encoder, Restream or multistream device yourself." },
 ];
 
 export type YouTubeChannelPublic = {
