@@ -44,6 +44,7 @@ const wsSchema = z.object({
   program: z.array(z.object({ id: z.string().max(40), title: z.string().max(160), kind: z.string().max(40), minutes: z.number().min(0).max(600), notes: z.string().max(1000), done: z.boolean() })).max(200),
   media: z.array(z.object({ id: z.string().max(40), title: z.string().max(160), kind: z.enum(["video", "image", "song", "background", "logo", "other"]), url: z.string().max(2000), sizeMb: z.number().min(0).max(100000) })).max(1000),
   cameras: z.array(z.object({ id: z.string().max(40), name: z.string().max(80), kind: z.enum(["phone", "webcam", "encoder", "rtmp", "srt"]), notes: z.string().max(500), backup: z.boolean() })).max(64),
+  outputs: z.array(z.object({ id: z.string().max(40), name: z.string().max(80), platform: z.enum(["facebook", "youtube", "tiktok", "instagram", "x", "restream", "castr", "streamyard", "hardware", "other"]), watchUrl: z.string().max(500), notes: z.string().max(500) })).max(40).default([]),
   lowerThird: z.object({ position: z.enum(["bottom", "top", "side", "full"]), fontSize: z.number().min(10).max(120), textColor: z.string().max(40), background: z.string().max(60), animation: z.enum(["fade", "slide", "none"]), durationSec: z.number().min(1).max(120), mode: z.enum(["approve", "auto"]), translation: z.string().max(20) }),
   watchPageEnabled: z.boolean(),
   givingUrl: z.string().max(500),
@@ -182,7 +183,16 @@ export async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, org
     const from = new Date(String(sess.lastChargedAt ?? sess.startedAt)).getTime();
     let nowMs = Date.now();
     let streamOver = false;
-    if (!final) {
+    const self = sess.source === "self";
+    if (!final && self) {
+      // Self-connected service: bill only while the Studio Output page is open in the church's encoder.
+      const oa = await fb.adminGetDoc(`studioOnAir/${orgId}`);
+      const seen = Number(oa?.lastSeenAt ?? 0);
+      if (!seen || nowMs - seen > 180_000) {
+        streamOver = true; final = true;
+        nowMs = Math.max(from, Math.min(nowMs, seen || from));
+      }
+    } else if (!final) {
       // Never bill on a timer alone: ask YouTube whether the broadcast is still live.
       let lc: { found: boolean; lifeCycle: string; actualEndTime: string | null } | null = null;
       try { lc = await (await yt()).broadcastLifecycle(orgId, broadcastId); } catch { lc = null; }
@@ -203,18 +213,22 @@ export async function chargeLiveElapsed(u: Awaited<ReturnType<typeof user>>, org
     const qty = Math.round(hours * 100000) / 100000;
     try {
       if (qty > 0) await pg.charge(u, orgId, "streaming_hour", qty, `Live ${broadcastId}`);
-      await fb.adminSetDoc(sessionPath, { lastChargedAt: new Date(nowMs).toISOString(), ...(final ? { charged: true, live: false, endedAt: new Date(nowMs).toISOString(), ...(streamOver ? { endedOnYouTube: true } : {}) } : {}) } as never);
+      await fb.adminSetDoc(sessionPath, { lastChargedAt: new Date(nowMs).toISOString(), ...(final ? { charged: true, live: false, endedAt: new Date(nowMs).toISOString(), ...(streamOver ? (self ? { outputLost: true } : { endedOnYouTube: true }) : {}) } : {}) } as never);
     } catch (e) {
       if (!(e instanceof pg.DepositRequiredError)) throw e;
       // Out of balance: stop the stream now.
       await fb.adminSetDoc(sessionPath, { charged: true, live: false, endedAt: new Date(nowMs).toISOString(), stoppedForBalance: true } as never);
-      if (!final) {
+      if (!final && !self) {
         await (await yt()).transition(orgId, broadcastId, "complete").catch(() => undefined);
         await audit(u, "studio.payg.stream.stopped_low_balance", broadcastId);
       }
       ended = true;
     }
     if (streamOver) ended = true;
+    if (self && (final || ended)) {
+      const sh = await fb.adminGetDoc(`studioShow/${orgId}`);
+      if (sh && String(sh.sessionId ?? "") === broadcastId) await fb.adminSetDoc(`studioShow/${orgId}`, { running: false, updatedAt: new Date().toISOString() } as never);
+    }
   }
   const acct = await pg.getAccount(orgId);
   const s = await pg.getSettings();
@@ -512,6 +526,11 @@ export const getOnAir = createServerFn({ method: "POST" })
     const { adminGetDoc } = await import("@/lib/firebase-admin.server");
     const d = await adminGetDoc(`studioOnAir/${data.orgId}`);
     if (!d || String(d.key) !== data.key) return { ok: false as const, item: null };
+    // Heartbeat: tells the Studio (and billing) that the encoder has this page open.
+    if (Date.now() - Number(d.lastSeenAt ?? 0) > 15_000) {
+      const { adminSetDoc } = await import("@/lib/firebase-admin.server");
+      await adminSetDoc(`studioOnAir/${data.orgId}`, { lastSeenAt: Date.now() } as never).catch(() => undefined);
+    }
     const p = String(d.payload ?? "");
     return { ok: true as const, item: p ? (JSON.parse(p) as { title: string; text: string; kind: string; style: import("@/lib/studio-schema").LowerThirdStyle; at: number }) : null };
   });
