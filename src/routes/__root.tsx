@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
@@ -47,6 +48,8 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  // Studio Output is a transparent overlay inside encoders: no banners or prompts on top of it.
+  const bareOutput = useRouterState({ select: (s) => s.location.pathname.startsWith("/studio-display/") });
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -278,10 +281,12 @@ function RootComponent() {
                 <ThemeManager />
                 <Toaster />
 
-                <InstallAppPrompt />
-                <AndroidShell />
-                <CookieConsentBanner />
-                <ConsentGate />
+                {!bareOutput && <>
+                  <InstallAppPrompt />
+                  <AndroidShell />
+                  <CookieConsentBanner />
+                  <ConsentGate />
+                </>}
               </>
             )}
           </LiveProvider>
