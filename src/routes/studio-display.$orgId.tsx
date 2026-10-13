@@ -42,5 +42,5 @@ function Display() {
     return () => { stop = true; clearInterval(t); };
   }, [orgId]);
   if (bad) return <p className="p-4 text-sm">Invalid display address.</p>;
-  return <div className="fixed inset-0">{item && <Overlay key={item.at} cue={item} style={item.style} />}</div>;
+  return <div className="fixed inset-0">{item && <Overlay key={item.at} cue={item} style={(item as { kind?: string }).kind === "verse" && item.text.length > 160 ? { ...item.style, position: "full" } : item.style} />}</div>;
 }

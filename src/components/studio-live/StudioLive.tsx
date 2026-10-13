@@ -28,6 +28,7 @@ import {
   type BroadcastView, type StreamHealth, type StudioSection, type StudioWorkspace, type PreflightItem,
 } from "@/lib/studio-schema";
 import { cn } from "@/lib/utils";
+import { OutputsSection, ShowRunner } from "@/components/studio-live/ShowRunner";
 import { BillingSection, DepositDialog, useDepositPrompt } from "@/components/studio-live/StudioBilling";
 
 type State = Awaited<ReturnType<typeof getStudioState>>;
@@ -44,10 +45,11 @@ const err = (e: unknown) => { if (depositHook?.(e)) return; toast.error(e instan
 
 const NAV: { id: StudioSection; label: string; icon: typeof Radio }[] = [
   { id: "live", label: "Live", icon: Radio },
+  { id: "outputs", label: "Outputs", icon: Tv },
   { id: "program", label: "Program", icon: ListOrdered },
   { id: "media", label: "Media Library", icon: Film },
   { id: "cameras", label: "Cameras", icon: Camera },
-  { id: "channels", label: "Channels", icon: Youtube },
+  { id: "channels", label: "YouTube (optional)", icon: Youtube },
   { id: "lower_thirds", label: "Lower Thirds", icon: Type },
   { id: "schedule", label: "Schedule", icon: Calendar },
   { id: "analytics", label: "Analytics", icon: ChartNoAxesColumn },
@@ -193,6 +195,8 @@ export function StudioLive({ initialOrgId }: { initialOrgId?: string }) {
       <main className="min-w-0 space-y-4">
         {saving && <p className="text-xs text-muted-foreground">Saving…</p>}
         {section === "live" && <LiveSection orgId={orgId!} state={state} ws={ws} broadcasts={broadcasts} setBroadcasts={setBroadcasts} canOperate={canOperate} goChannels={() => setSection("channels")} />}
+        {section === "live" && <ShowRunner orgId={orgId!} ws={ws} canOperate={canOperate} />}
+        {section === "outputs" && <OutputsSection orgId={orgId!} ws={ws} save={save} canOperate={canOperate} />}
         {section === "program" && <ProgramSection ws={ws} save={save} canOperate={canOperate} />}
         {section === "media" && <MediaSection ws={ws} save={save} canOperate={canOperate} cap={storageCap} used={storageUsed} />}
         {section === "cameras" && <CamerasSection ws={ws} save={save} canOperate={canOperate} limit={state.limits?.cameras ?? 0} />}
@@ -326,7 +330,7 @@ function LiveSection({ orgId, state, ws, broadcasts, setBroadcasts, canOperate, 
   checks.push({ label: "Camera sources listed", ok: ws.cameras.length > 0, detail: ws.cameras.length ? `${ws.cameras.length} source(s)` : "Add a camera in Cameras" });
 
   if (!state.channel.connected) {
-    return <Card title="Connect a channel to go live"><p className="text-muted-foreground">Connect your YouTube channel to create and control live services.</p><Button variant="hero" className="mt-4" onClick={goChannels}>Open Channels</Button></Card>;
+    return <Card title="YouTube direct control (optional)"><p className="text-sm text-muted-foreground">You can run services above with your own encoder or multistream service. Connecting YouTube is optional and adds broadcast control and viewer counts.</p><Button variant="silver" className="mt-3" onClick={goChannels}>Open YouTube</Button></Card>;
   }
 
   return (
