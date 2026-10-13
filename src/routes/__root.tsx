@@ -48,8 +48,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
-  // Studio Output is a transparent overlay inside encoders: no banners or prompts on top of it.
-  const bareOutput = useRouterState({ select: (s) => s.location.pathname.startsWith("/studio-display/") });
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -193,6 +191,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Studio Output is a transparent overlay inside encoders: no banners or prompts on top of it.
+  const bareOutput = useRouterState({ select: (s) => s.location.pathname.startsWith("/studio-display/") });
   const router = useRouter();
 
   // Google Analytics 4: injected once, then one page_view per SPA navigation.
