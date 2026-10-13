@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
@@ -190,6 +191,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Studio Output is a transparent overlay inside encoders: no banners or prompts on top of it.
+  const bareOutput = useRouterState({ select: (s) => s.location.pathname.startsWith("/studio-display/") });
   const router = useRouter();
 
   // Google Analytics 4: injected once, then one page_view per SPA navigation.
@@ -278,10 +281,12 @@ function RootComponent() {
                 <ThemeManager />
                 <Toaster />
 
-                <InstallAppPrompt />
-                <AndroidShell />
-                <CookieConsentBanner />
-                <ConsentGate />
+                {!bareOutput && <>
+                  <InstallAppPrompt />
+                  <AndroidShell />
+                  <CookieConsentBanner />
+                  <ConsentGate />
+                </>}
               </>
             )}
           </LiveProvider>
