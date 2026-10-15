@@ -29,6 +29,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: publicPageMeta({
       title: TITLE,
+      description: DESCRIPTION,
       path: "/",
     }),
     links: [
