@@ -123,7 +123,9 @@ const LENGTH: Record<AssistantStudio["replyLength"], string> = {
 /** System prompt fragment for replies. Empty when the studio has no settings. */
 export function studioPrompt(s: AssistantStudio): string {
   const parts: string[] = [];
-  parts.push(`Tone: ${s.tone}. ${LENGTH[s.replyLength]}`);
+  // Only owners who actually saved Designer settings get tone/length rules;
+  // untouched assistants keep their original reply style.
+  if (s.updatedAt) parts.push(`Tone: ${s.tone}. ${LENGTH[s.replyLength]}`);
   if (s.personality.trim()) parts.push(`Personality:\n${s.personality.trim()}`);
   if (s.languages.length) parts.push(`Reply in the customer's language when it is one of: ${s.languages.join(", ")}. Otherwise use the first one.`);
   if (s.rules.length) parts.push(`Reply rules set by the business (always follow):\n${s.rules.map((r) => `- ${r}`).join("\n")}`);
