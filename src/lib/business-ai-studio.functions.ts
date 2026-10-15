@@ -5,7 +5,7 @@ import { z } from "zod";
 const token = z.string().min(20);
 const aid = z.string().trim().min(1).max(120);
 const studioInput = z.object({
-  avatarUrl: z.string().trim().max(500).refine((v) => !v || /^https:\/\//.test(v) || v.startsWith("data:image/"), "Avatar must be an https link or an uploaded image").default(""),
+  avatarUrl: z.string().trim().max(400_000).refine((v) => !v || /^https:\/\//.test(v) || v.startsWith("data:image/"), "Avatar must be an https link or an uploaded image").default(""),
   tone: z.string().trim().max(60).default("friendly"),
   personality: z.string().trim().max(4000).default(""),
   replyLength: z.enum(["short", "medium", "detailed"]).default("short"),
