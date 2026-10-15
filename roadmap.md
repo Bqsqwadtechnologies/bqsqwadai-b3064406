@@ -9,3 +9,7 @@
 - [ ] One admin table for all feature and add-on prices
 - [ ] Marketing design polish
 - [ ] Final report
+
+- [ ] Marketing: free visitor growth plan (research + ranked actions)
+- [ ] Business workspace: phone-friendly layout + owner (super admin) assigns team roles e.g. customer care
+- [ ] Uploaded studio spec (AI Director, Layout Studio, lyrics) — awaiting user priority
