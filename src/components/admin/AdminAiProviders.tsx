@@ -421,3 +421,13 @@ function AiModelSettings() {
     </div>
   );
 }
+
+/** Provider list prices (USD per 1M tokens), cheapest first. */
+const MODEL_PRICES = [
+  { id: "gpt-5-nano", input: 0.05, output: 0.4, quality: "Basic · fastest" },
+  { id: "gpt-5.6-luna", input: 0.2, output: 1.2, quality: "Good · fast" },
+  { id: "gpt-5-mini", input: 0.25, output: 2, quality: "Good" },
+  { id: "gpt-5.4-mini", input: 0.75, output: 4.5, quality: "Very good" },
+  { id: "gpt-5.6-terra", input: 2, output: 12, quality: "Strong" },
+  { id: "gpt-5.6-sol", input: 4, output: 20, quality: "Top · expensive" },
+];
