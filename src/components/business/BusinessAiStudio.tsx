@@ -63,7 +63,7 @@ export function BusinessAiStudio({ assistants, idToken }: { assistants: Assistan
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (assistant) setCore({ name: assistant.name, greeting: assistant.greeting, persona: assistant.persona, language: assistant.language }); setChat([]); }, [assistant?.id]);
 
-  if (assistants.length === 0) return <section className="rounded-2xl border border-border bg-card p-6"><h2 className="text-lg font-semibold">AI Studio</h2><p className="mt-2 text-sm text-muted-foreground">Create an assistant in the Assistants tab first, then design and train it here.</p></section>;
+  if (assistants.length === 0) return <section className="rounded-2xl border border-border bg-card p-6"><h2 className="text-lg font-semibold">Assistant Designer</h2><p className="mt-2 text-sm text-muted-foreground">Create an assistant in the Assistants tab first, then design and train it here.</p></section>;
 
   const save = async (note = "Saved") => {
     if (!assistant || !s) return;
@@ -91,7 +91,7 @@ export function BusinessAiStudio({ assistants, idToken }: { assistants: Assistan
             {s?.avatarUrl ? <img src={s.avatarUrl} alt="" className="size-full object-cover" /> : <Sparkles className="size-6 text-primary" />}
           </div>
           <div>
-            <h2 className="text-xl font-semibold">AI Studio</h2>
+            <h2 className="text-xl font-semibold">Assistant Designer</h2>
             <p className="text-sm text-muted-foreground">Design how your assistant looks and talks, train what it knows, and test it before customers see it.</p>
           </div>
         </div>
@@ -101,7 +101,7 @@ export function BusinessAiStudio({ assistants, idToken }: { assistants: Assistan
       </header>
 
       {locked ? (
-        <div className="rounded-2xl border border-border bg-card p-6 text-sm"><p className="font-medium">AI Studio isn't available on this plan</p><p className="mt-1 text-muted-foreground">{locked}</p></div>
+        <div className="rounded-2xl border border-border bg-card p-6 text-sm"><p className="font-medium">Assistant Designer isn't available on this plan</p><p className="mt-1 text-muted-foreground">{locked}</p></div>
       ) : !s ? <Loader2 className="size-5 animate-spin" /> : (
         <Tabs defaultValue="design">
           <TabsList className="flex flex-wrap">

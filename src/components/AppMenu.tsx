@@ -158,6 +158,9 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
 
           <DropdownMenuLabel className="px-3 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">Help & Support</DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
+            <Link to="/guide">How it works</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/about">About</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
