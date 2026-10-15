@@ -29,6 +29,7 @@ import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as DeviceRouteImport } from './routes/device'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as FrontierRouteImport } from './routes/frontier'
+import { Route as GuideRouteImport } from './routes/guide'
 import { Route as LearningRouteImport } from './routes/learning'
 import { Route as LifemattersRouteImport } from './routes/lifematters'
 import { Route as LoginRouteImport } from './routes/login'
@@ -190,6 +191,11 @@ const FeaturesRoute = FeaturesRouteImport.update({
 const FrontierRoute = FrontierRouteImport.update({
   id: '/frontier',
   path: '/frontier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuideRoute = GuideRouteImport.update({
+  id: '/guide',
+  path: '/guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LearningRoute = LearningRouteImport.update({
@@ -530,6 +536,7 @@ export interface FileRoutesByFullPath {
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
+  '/guide': typeof GuideRoute
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
@@ -613,6 +620,7 @@ export interface FileRoutesByTo {
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
+  '/guide': typeof GuideRoute
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
@@ -698,6 +706,7 @@ export interface FileRoutesById {
   '/device': typeof DeviceRoute
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
+  '/guide': typeof GuideRoute
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
@@ -784,6 +793,7 @@ export interface FileRouteTypes {
     | '/device'
     | '/features'
     | '/frontier'
+    | '/guide'
     | '/learning'
     | '/lifematters'
     | '/login'
@@ -867,6 +877,7 @@ export interface FileRouteTypes {
     | '/device'
     | '/features'
     | '/frontier'
+    | '/guide'
     | '/learning'
     | '/lifematters'
     | '/login'
@@ -951,6 +962,7 @@ export interface FileRouteTypes {
     | '/device'
     | '/features'
     | '/frontier'
+    | '/guide'
     | '/learning'
     | '/lifematters'
     | '/login'
@@ -1036,6 +1048,7 @@ export interface RootRouteChildren {
   DeviceRoute: typeof DeviceRoute
   FeaturesRoute: typeof FeaturesRoute
   FrontierRoute: typeof FrontierRoute
+  GuideRoute: typeof GuideRoute
   LearningRoute: typeof LearningRoute
   LifemattersRoute: typeof LifemattersRoute
   LoginRoute: typeof LoginRoute
@@ -1237,6 +1250,13 @@ declare module '@tanstack/react-router' {
       path: '/frontier'
       fullPath: '/frontier'
       preLoaderRoute: typeof FrontierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guide': {
+      id: '/guide'
+      path: '/guide'
+      fullPath: '/guide'
+      preLoaderRoute: typeof GuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/learning': {
@@ -1721,6 +1741,7 @@ const rootRouteChildren: RootRouteChildren = {
   DeviceRoute: DeviceRoute,
   FeaturesRoute: FeaturesRoute,
   FrontierRoute: FrontierRoute,
+  GuideRoute: GuideRoute,
   LearningRoute: LearningRoute,
   LifemattersRoute: LifemattersRoute,
   LoginRoute: LoginRoute,
