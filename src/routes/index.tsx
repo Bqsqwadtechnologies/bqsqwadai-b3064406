@@ -19,14 +19,17 @@ import { faqs, features, premiumFeatures, whyChoose } from "@/lib/site-data";
 import { canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
 import heroBg from "@/assets/hero-bg.jpg";
 
-const TITLE = "BQ Sqwad AI — The Ultimate Next-Gen AI Platform";
+import { PublicOverview } from "@/components/PublicOverview";
+
+const TITLE = "BQ Sqwad AI — Nigerian AI Assistant for Life, Business and Church";
 const DESCRIPTION =
-  "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, research, and creative animation.";
+  "BQ Sqwad AI is a Nigerian AI assistant: chat, voice and web search, Business AI for WhatsApp customer replies, and an AI church live-stream studio.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: publicPageMeta({
       title: TITLE,
+      description: DESCRIPTION,
       path: "/",
     }),
     links: [
@@ -113,11 +116,30 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const navigate = useNavigate();
+  const { user, loading } = useAuth();
 
-  // Instant redirect to chat. No delays, no logos, no intro screens.
+  // Signed-in members go straight to chat; visitors and search engines see the overview.
   useEffect(() => {
-    void navigate({ to: "/chat", replace: true });
-  }, [navigate]);
+    if (!loading && user) void navigate({ to: "/chat", replace: true });
+  }, [navigate, user, loading]);
 
-  return null;
+  if (user) return null;
+
+  return (
+    <Layout>
+      <PublicOverview
+        eyebrow="Made in Nigeria · BQ Sqwad Technologies"
+        title="BQ Sqwad AI — your AI assistant for life, business and church"
+        description="BQ Sqwad AI is a Nigerian AI assistant. Chat, talk by voice, search the web and create images and videos — plus Business AI that answers your customers on WhatsApp, and a church studio that runs your live service."
+        items={[
+          { h: "AI chat and voice", p: "Ask anything, talk naturally by voice, upload photos and get answers with live web search. Free daily use when you sign up." },
+          { h: "Business AI", p: "An AI assistant trained on your business that replies to customers on WhatsApp, Telegram, Instagram and your website, day and night." },
+          { h: "Church live-stream studio", p: "AI runs your service production: live captions, Bible verses on screen, lower-thirds and the running order — pay only for what you use." },
+          { h: "Create and learn", p: "Generate images, videos and animations, translate languages, and learn new subjects with an AI tutor." },
+        ]}
+        note="Sign up free to start. Pay with Paystack only when you need more."
+        primary={{ to: "/chat", label: "Start chatting" }}
+      />
+    </Layout>
+  );
 }
