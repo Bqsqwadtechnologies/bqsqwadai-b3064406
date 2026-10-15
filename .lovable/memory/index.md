@@ -11,3 +11,4 @@ Official automated/promotional accounts must never carry a public "official" lab
 - [Referral program rules](mem://features/referral-program) — points, levels, leaderboards, tasks, reward types, unlabeled official automated accounts
 - [Video Training](mem://features/video-training) — Admin long-video upload, chunked pipeline, Gemini analysis, Agent knowledge approval
 - [Main chat + Gemini fallback](mem://preferences/main-chat-isolation) — OpenAI primary; Gemini answers automatically whenever OpenAI fails.
+- [Marketing research](mem://reference/marketing) — free-growth research + plan saved 2026-10-15; no ad budget
