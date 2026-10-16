@@ -21,9 +21,9 @@ import heroBg from "@/assets/hero-bg.jpg";
 
 import { PublicOverview } from "@/components/PublicOverview";
 
-const TITLE = "BQ Sqwad AI — Nigerian AI Assistant for Life, Business and Church";
+const TITLE = "BQ Sqwad AI — Multimodal Assistant for Life, Business and Church";
 const DESCRIPTION =
-  "BQ Sqwad AI is a Nigerian AI assistant: chat, voice and web search, Business AI for WhatsApp customer replies, and an AI church live-stream studio.";
+  "BQ Sqwad AI is a multimodal assistant: chat, voice and web search, Business AI for WhatsApp customer replies, and an AI church live-stream studio.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -128,9 +128,9 @@ function Home() {
   return (
     <Layout>
       <PublicOverview
-        eyebrow="Made in Nigeria · BQ Sqwad Technologies"
-        title="BQ Sqwad AI — your AI assistant for life, business and church"
-        description="BQ Sqwad AI is a Nigerian AI assistant. Chat, talk by voice, search the web and create images and videos — plus Business AI that answers your customers on WhatsApp, and a church studio that runs your live service."
+        eyebrow="BQ Sqwad Technologies"
+        title="BQ Sqwad AI — your multimodal assistant for life, business and church"
+        description="BQ Sqwad AI is a multimodal assistant. Chat, talk by voice, search the web and create images and videos — plus Business AI that answers your customers on WhatsApp, and a church studio that runs your live service."
         items={[
           { h: "AI chat and voice", p: "Ask anything, talk naturally by voice, upload photos and get answers with live web search. Free daily use when you sign up." },
           { h: "Business AI", p: "An AI assistant trained on your business that replies to customers on WhatsApp, Telegram, Instagram and your website, day and night." },
