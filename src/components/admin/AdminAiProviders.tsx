@@ -323,7 +323,7 @@ function AiModelSettings() {
           </button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Click a button to put that model in a slot, then press Save. Fast models answer quickest.
+          Click a button to put that model in a slot, then press Deploy live — it is used by every chat within 5 seconds. Fast models answer quickest.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -403,7 +403,7 @@ function AiModelSettings() {
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" onClick={() => void save()} disabled={busy}>
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-          Save configuration
+          Deploy live
         </Button>
         <Button size="sm" variant="outline" onClick={() => void load()} disabled={busy}>
           Reload
