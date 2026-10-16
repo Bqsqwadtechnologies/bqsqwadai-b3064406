@@ -90,6 +90,7 @@ export const Route = createFileRoute("/api/chat")({
 
           const { clampAssistantInput } = await import("@/lib/assistant.server");
           const { getMainChatModel } = await import("@/lib/main-chat.server");
+          await (await import("@/lib/ai-models.server")).getAiModelConfig();
           const { classifyRoutingTier } = await import("@/lib/ai-models.server");
           const { sanitizeChatMessages, sanitizeAttachmentList } = await import(
             "@/lib/chat-attachments"
