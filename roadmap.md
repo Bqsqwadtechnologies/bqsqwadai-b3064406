@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Current request: sequential 80% markup + 30% fee, separate provider rates, prevent duplicate plan charges, and deliver Android prompt
+
 - [ ] Remove unwanted Business reply defaults, preserving explicit owner choices
 - [ ] Add private configurable provider-cost markup and image usage settlement
 - [ ] Apply plan-included feature exemptions and retain separate search pricing
