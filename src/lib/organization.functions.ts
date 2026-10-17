@@ -647,6 +647,7 @@ export const adminListPricingRules = createServerFn({ method: "POST" })
     return {
       tokenRules: await pricing.listTokenRules(),
       generationRules: await pricing.listGenerationRules(),
+      usagePolicy: await (await import("@/lib/usage-billing.server")).getUsageBillingPolicy(),
     };
   });
 
@@ -661,6 +662,9 @@ export const adminSaveTokenRule = createServerFn({ method: "POST" })
           provider: z.string().trim().min(1).max(80),
           inputCreditsPer1k: z.number().min(0).max(100_000),
           outputCreditsPer1k: z.number().min(0).max(100_000),
+          inputUsdPerMillion: z.number().finite().min(0).optional(),
+          outputUsdPerMillion: z.number().finite().min(0).optional(),
+          cachedInputUsdPerMillion: z.number().finite().min(0).optional(),
           minimumCredits: z.number().min(0).max(100_000),
           status: z.enum(["active", "inactive"]),
           effectiveFrom: z.string().max(40),
@@ -684,6 +688,21 @@ export const adminDeleteTokenRule = createServerFn({ method: "POST" })
     const pricing = await import("@/lib/token-pricing.server");
     await pricing.deleteTokenRule(data.ruleId);
     return { ok: true as const };
+  });
+
+export const adminSaveUsageBillingPolicy = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    idToken: token,
+    policy: z.object({ markupPercent: z.number().finite().min(0).max(10000), feePercent: z.number().finite().min(0).max(10000), usdPerCredit: z.number().finite().positive() }),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const actor = await requireAdmin(data.idToken, "pricing.manage");
+    const billing = await import("@/lib/usage-billing.server");
+    const before = await billing.getUsageBillingPolicy();
+    const saved = await billing.saveUsageBillingPolicy(data.policy);
+    const { logAudit } = await import("@/lib/audit.server");
+    await logAudit({ actorUid: actor.uid, actorEmail: actor.email ?? null, action: "billing.policy_update", target: "config/usageBilling", metadata: { before, after: saved } });
+    return saved;
   });
 
 export const adminSaveGenerationRule = createServerFn({ method: "POST" })

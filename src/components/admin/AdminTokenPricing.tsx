@@ -21,8 +21,10 @@ import {
   adminListPricingRules,
   adminSaveGenerationRule,
   adminSaveTokenRule,
+  adminSaveUsageBillingPolicy,
 } from "@/lib/organization.functions";
 import type { GenerationRule, TokenRule } from "@/lib/token-pricing";
+import type { UsageBillingPolicy } from "@/lib/usage-billing";
 
 const BLANK_TOKEN: TokenRule = {
   id: "",
@@ -64,6 +66,7 @@ export function AdminTokenPricing() {
   const [genDraft, setGenDraft] = useState<GenerationRule>(BLANK_GENERATION);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [policy, setPolicy] = useState<UsageBillingPolicy | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,6 +74,7 @@ export function AdminTokenPricing() {
       const result = await adminListPricingRules({ data: { idToken: await idToken() } });
       setTokenRules(result.tokenRules);
       setGenerationRules(result.generationRules);
+      setPolicy(result.usagePolicy);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load cost rules.");
     } finally {
@@ -102,6 +106,16 @@ export function AdminTokenPricing() {
       description="Set exactly what each model and each generation type costs. The backend measures real usage and charges from these rules only."
     >
       <div className="space-y-6">
+        {policy ? <div className="panel space-y-4 p-5">
+          <h3 className="font-semibold">Private usage billing</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-xs">Profit markup (%)<Input aria-label="Profit markup percentage" type="number" min={0} value={policy.markupPercent} onChange={(e) => setPolicy({ ...policy, markupPercent: Number(e.target.value) })} /></label>
+            <label className="text-xs">Additional fee (%)<Input aria-label="Additional fee percentage" type="number" min={0} value={policy.feePercent} onChange={(e) => setPolicy({ ...policy, feePercent: Number(e.target.value) })} /></label>
+            <label className="text-xs">Current USD value per credit<Input aria-label="USD value per credit" type="number" min={0} step="0.00001" value={policy.usdPerCredit ?? ""} onChange={(e) => setPolicy({ ...policy, usdPerCredit: e.target.value ? Number(e.target.value) : null })} /></label>
+          </div>
+          <p className="text-sm text-muted-foreground">Provider cost × {(1 + policy.markupPercent / 100).toFixed(2)} × {(1 + policy.feePercent / 100).toFixed(2)}. Provider rates are separate. Only explicitly plan-included features are exempt.</p>
+          <Button disabled={busy || !policy.usdPerCredit} onClick={() => { const usdPerCredit = policy.usdPerCredit; if (!usdPerCredit) return; void act(async () => adminSaveUsageBillingPolicy({ data: { idToken: await idToken(), policy: { markupPercent: policy.markupPercent, feePercent: policy.feePercent, usdPerCredit } } }), "Usage billing saved."); }}><Save className="mr-2 size-4" />Save usage billing</Button>
+        </div> : null}
         <div className="panel space-y-4 p-5">
           <h3 className="font-semibold">{tokenDraft.id ? "Edit token rate" : "New token rate"}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -117,6 +131,7 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
+            {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "input" : field === "outputUsdPerMillion" ? "output" : "cached input"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => setTokenDraft({ ...tokenDraft, [field]: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>)}
             <label className="block text-xs">
               <span className="text-muted-foreground">Credits per 1,000 input tokens</span>
               <Input
@@ -208,6 +223,9 @@ export function AdminTokenPricing() {
                           provider: tokenDraft.provider,
                           inputCreditsPer1k: Number(tokenDraft.inputCreditsPer1k),
                           outputCreditsPer1k: Number(tokenDraft.outputCreditsPer1k),
+                          inputUsdPerMillion: tokenDraft.inputUsdPerMillion,
+                          outputUsdPerMillion: tokenDraft.outputUsdPerMillion,
+                          cachedInputUsdPerMillion: tokenDraft.cachedInputUsdPerMillion,
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,

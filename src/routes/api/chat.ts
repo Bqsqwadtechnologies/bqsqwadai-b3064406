@@ -161,7 +161,8 @@ export const Route = createFileRoute("/api/chat")({
             const reservation = await reserveChatCredits({ 
               uid, 
               estimatedCost: costResult.credits, 
-              requestId: ctx.requestId
+              requestId: ctx.requestId,
+              modelId: MODEL_ID,
             });
             
             if (!reservation.reservationId) {

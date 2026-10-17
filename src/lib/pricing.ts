@@ -232,6 +232,8 @@ export type SubscriptionPlan = {
   featured?: boolean;
   /** Short admin-editable description shown on the plan card. */
   description?: string;
+  /** Only these explicit features bypass usage deductions while active. */
+  includedFeatures?: string[];
 };
 
 /**
