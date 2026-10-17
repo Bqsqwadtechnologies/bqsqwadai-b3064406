@@ -488,6 +488,7 @@ export function AdminCredits() {
                     update({ subscriptions });
                   }}
                 />
+                <Input aria-label={`${s.id} included usage features`} placeholder="Included usage feature IDs (chat, image-basic…)" value={(s.includedFeatures ?? []).join(", ")} onChange={(e) => { const subscriptions = [...pricing.subscriptions]; subscriptions[index] = { ...s, includedFeatures: e.target.value.split(",").map((v) => v.trim()).filter(Boolean) }; update({ subscriptions }); }} />
                 </div>
               ))}
             </div>

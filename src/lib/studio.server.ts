@@ -334,7 +334,7 @@ export async function generateImageBytes(
   prompt: string,
   quality: ImageQuality,
   attachments: StudioAttachment[] = [],
-): Promise<Uint8Array> {
+): Promise<{ bytes: Uint8Array; usage: { inputTokens: number; outputTokens: number; inputImageTokens: number; outputImageTokens: number } }> {
   const { getOpenAiApiKey } = await import("@/lib/ai-gateway.server");
   const refs = imageAttachments(attachments);
   const instruction = `${prompt}\n\nRender this as a ${IMAGE_QUALITY[quality].hint}.${
@@ -365,6 +365,7 @@ export async function generateImageBytes(
   }
   const json = (await res.json()) as {
     data?: Array<{ b64_json?: string }>;
+    usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { text_tokens?: number; image_tokens?: number } };
     error?: { message?: string };
   };
   const b64 = json.data?.[0]?.b64_json;
@@ -374,7 +375,9 @@ export async function generateImageBytes(
         "The image could not be generated. Try rephrasing the prompt (no real people or trademarked characters).",
     );
   }
-  return base64ToBytes(b64);
+  const usage = json.usage;
+  if (!usage || typeof usage.output_tokens !== "number" || typeof usage.input_tokens_details?.text_tokens !== "number" || typeof usage.input_tokens_details.image_tokens !== "number") throw new Error("The image provider did not report billable usage; reserved credits will be returned.");
+  return { bytes: base64ToBytes(b64), usage: { inputTokens: usage.input_tokens_details.text_tokens, inputImageTokens: usage.input_tokens_details.image_tokens, outputTokens: 0, outputImageTokens: usage.output_tokens } };
 }
 
 /* -------------------------------------------------------------------------- */

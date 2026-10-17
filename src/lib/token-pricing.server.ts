@@ -31,6 +31,11 @@ function toTokenRule(row: Row): TokenRule {
     provider: str(row.provider),
     inputCreditsPer1k: num(row.inputCreditsPer1k),
     outputCreditsPer1k: num(row.outputCreditsPer1k),
+    inputUsdPerMillion: typeof row.inputUsdPerMillion === "number" ? row.inputUsdPerMillion : undefined,
+    outputUsdPerMillion: typeof row.outputUsdPerMillion === "number" ? row.outputUsdPerMillion : undefined,
+    cachedInputUsdPerMillion: typeof row.cachedInputUsdPerMillion === "number" ? row.cachedInputUsdPerMillion : undefined,
+    inputImageUsdPerMillion: typeof row.inputImageUsdPerMillion === "number" ? row.inputImageUsdPerMillion : undefined,
+    outputImageUsdPerMillion: typeof row.outputImageUsdPerMillion === "number" ? row.outputImageUsdPerMillion : undefined,
     minimumCredits: num(row.minimumCredits),
     status: (str(row.status, "inactive") as TokenRule["status"]) ?? "inactive",
     effectiveFrom: str(row.effectiveFrom),
@@ -107,8 +112,8 @@ export async function resolveTokenRule(input: {
     if (rule.status !== "active") return false;
     if (rule.provider && rule.provider !== input.provider) return false;
     if (rule.model !== "*" && rule.model !== input.model) return false;
-    if (rule.features.length > 0 && input.feature && !rule.features.includes(input.feature)) return false;
-    if (rule.plans.length > 0 && input.planId && !rule.plans.includes(input.planId)) return false;
+    if (rule.features.length > 0 && (!input.feature || !rule.features.includes(input.feature))) return false;
+    if (rule.plans.length > 0 && (!input.planId || !rule.plans.includes(input.planId))) return false;
     if (rule.effectiveFrom && new Date(rule.effectiveFrom).getTime() > Date.now()) return false;
     return true;
   });

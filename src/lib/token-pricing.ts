@@ -16,6 +16,12 @@ export type TokenRule = {
   inputCreditsPer1k: number;
   /** Credits charged per 1,000 output tokens. */
   outputCreditsPer1k: number;
+  /** Private provider USD rates; never altered by percentage policy saves. */
+  inputUsdPerMillion?: number;
+  outputUsdPerMillion?: number;
+  cachedInputUsdPerMillion?: number;
+  inputImageUsdPerMillion?: number;
+  outputImageUsdPerMillion?: number;
   /** Minimum credits charged for a single operation. */
   minimumCredits: number;
   status: "active" | "inactive";

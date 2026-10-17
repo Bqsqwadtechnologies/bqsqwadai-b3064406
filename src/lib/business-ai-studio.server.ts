@@ -16,7 +16,7 @@ export type AssistantStudio = {
   avatarUrl: string;
   tone: string;
   personality: string;
-  replyLength: "short" | "medium" | "detailed";
+  replyLength: "auto" | "short" | "medium" | "detailed";
   languages: string[];
   rules: string[];
   neverSay: string[];
@@ -26,20 +26,20 @@ export type AssistantStudio = {
 export type StudioVersion = { id: string; assistantId: string; createdAt: string; note: string; actor: string; snapshot: string };
 
 export const STUDIO_DEFAULTS: Omit<AssistantStudio, "assistantId" | "ownerUid" | "updatedAt"> = {
-  avatarUrl: "", tone: "friendly", personality: "", replyLength: "short", languages: [], rules: [], neverSay: [], faqs: [],
+  avatarUrl: "", tone: "", personality: "", replyLength: "auto", languages: [], rules: [], neverSay: [], faqs: [],
 };
 
 const arr = (v: unknown) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
 function map(assistantId: string, ownerUid: string, d: Record<string, unknown> | null): AssistantStudio {
   let faqs: StudioFaq[] = [];
   try { faqs = d?.faqs ? (JSON.parse(String(d.faqs)) as StudioFaq[]) : []; } catch { faqs = []; }
-  const rl = String(d?.replyLength ?? "short");
+  const rl = String(d?.replyLength ?? "auto");
   return {
     assistantId, ownerUid,
     avatarUrl: String(d?.avatarUrl ?? ""),
     tone: String(d?.tone ?? STUDIO_DEFAULTS.tone),
     personality: String(d?.personality ?? ""),
-    replyLength: (["short", "medium", "detailed"].includes(rl) ? rl : "short") as AssistantStudio["replyLength"],
+    replyLength: (["auto", "short", "medium", "detailed"].includes(rl) ? rl : "auto") as AssistantStudio["replyLength"],
     languages: arr(d?.languages),
     rules: arr(d?.rules),
     neverSay: arr(d?.neverSay),
@@ -115,6 +115,7 @@ export async function resetStudio(user: { uid: string; email: string | null; isA
 }
 
 const LENGTH: Record<AssistantStudio["replyLength"], string> = {
+  auto: "",
   short: "Keep replies to 1-3 short sentences unless the customer asks for more.",
   medium: "Keep replies to a short paragraph.",
   detailed: "Give complete, well-structured answers.",
@@ -125,7 +126,8 @@ export function studioPrompt(s: AssistantStudio): string {
   const parts: string[] = [];
   // Only owners who actually saved Designer settings get tone/length rules;
   // untouched assistants keep their original reply style.
-  if (s.updatedAt) parts.push(`Tone: ${s.tone}. ${LENGTH[s.replyLength]}`);
+  if (s.updatedAt && s.tone.trim()) parts.push(`Tone: ${s.tone}.`);
+  if (s.updatedAt && LENGTH[s.replyLength]) parts.push(LENGTH[s.replyLength]);
   if (s.personality.trim()) parts.push(`Personality:\n${s.personality.trim()}`);
   if (s.languages.length) parts.push(`Reply in the customer's language when it is one of: ${s.languages.join(", ")}. Otherwise use the first one.`);
   if (s.rules.length) parts.push(`Reply rules set by the business (always follow):\n${s.rules.map((r) => `- ${r}`).join("\n")}`);
