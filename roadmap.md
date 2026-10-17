@@ -1,5 +1,10 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Remove unwanted Business reply defaults, preserving explicit owner choices
+- [ ] Add private configurable provider-cost markup and image usage settlement
+- [ ] Apply plan-included feature exemptions and retain separate search pricing
+- [ ] Extend measured provider-cost billing to remaining AI/media paths (requires provider-specific usage rates)
+
 - [x] Sign-in required before AI replies (chat + companion chats)
 - [x] Admin dashboard password (server-enforced) + settings card
 - [x] Studio: one-click Start service, pre-stream check, analytics screen, caption billing
