@@ -665,6 +665,8 @@ export const adminSaveTokenRule = createServerFn({ method: "POST" })
           inputUsdPerMillion: z.number().finite().min(0).optional(),
           outputUsdPerMillion: z.number().finite().min(0).optional(),
           cachedInputUsdPerMillion: z.number().finite().min(0).optional(),
+          inputImageUsdPerMillion: z.number().finite().min(0).optional(),
+          outputImageUsdPerMillion: z.number().finite().min(0).optional(),
           minimumCredits: z.number().min(0).max(100_000),
           status: z.enum(["active", "inactive"]),
           effectiveFrom: z.string().max(40),

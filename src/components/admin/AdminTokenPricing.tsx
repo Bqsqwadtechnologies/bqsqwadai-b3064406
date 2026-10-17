@@ -131,7 +131,7 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "input" : field === "outputUsdPerMillion" ? "output" : "cached input"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => setTokenDraft({ ...tokenDraft, [field]: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>)}
+            {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion", "inputImageUsdPerMillion", "outputImageUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "text input" : field === "outputUsdPerMillion" ? "text output" : field === "cachedInputUsdPerMillion" ? "cached input" : field === "inputImageUsdPerMillion" ? "image input" : "image output"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => setTokenDraft({ ...tokenDraft, [field]: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>)}
             <label className="block text-xs">
               <span className="text-muted-foreground">Credits per 1,000 input tokens</span>
               <Input
@@ -226,6 +226,8 @@ export function AdminTokenPricing() {
                           inputUsdPerMillion: tokenDraft.inputUsdPerMillion,
                           outputUsdPerMillion: tokenDraft.outputUsdPerMillion,
                           cachedInputUsdPerMillion: tokenDraft.cachedInputUsdPerMillion,
+                          inputImageUsdPerMillion: tokenDraft.inputImageUsdPerMillion,
+                          outputImageUsdPerMillion: tokenDraft.outputImageUsdPerMillion,
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,

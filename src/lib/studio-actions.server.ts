@@ -3,7 +3,7 @@
  * authenticate, charge credits, generate, store the file, record history.
  */
 import { requireUid } from "@/lib/chat.server";
-import { getBalance, newId } from "@/lib/credits.server";
+import { getBalance, getPricing, newId, spendCredits, refundCredits, recordProviderUsage } from "@/lib/credits.server";
 import { enforceRateLimit } from "@/lib/guard.server";
 import {
   buildResume,
@@ -77,13 +77,33 @@ export async function runImageGeneration(input: {
     throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
   }
 
-  const credits = await chargeFeature({
-    uid,
-    featureId: tier.featureId,
-    fallback: tier.fallback,
-    note: `Image generation (${tier.label})`,
-  });
-  const bytes = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
+  const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
+  const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
+  if (feature?.enabled === false) throw new Error("This feature is disabled.");
+  await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
+  const included = await planIncludesUsage(uid, tier.featureId);
+  const quote = await priceProviderTokens({ model: "gpt-image-1", provider: "openai", feature: tier.featureId, planId: balance.plan, inputTokens: Math.ceil(input.prompt.length / 4) + 200, outputTokens: 0, inputImageTokens: (input.attachments?.length ?? 0) * 20000, outputImageTokens: 20000 });
+  const requestId = newId();
+  let reserved = 0;
+  let credits = 0;
+  let bytes: Uint8Array;
+  if (!included) {
+    await spendCredits({ uid, feature: `${tier.featureId}.reserve`, credits: quote.credits, requestId, type: "usage", note: "Image usage reservation" });
+    reserved = balance.plan === "admin" ? 0 : quote.credits;
+  }
+  try {
+    const generated = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
+    bytes = generated.bytes;
+    const measured = await priceProviderTokens({ model: "gpt-image-1", provider: "openai", feature: tier.featureId, planId: balance.plan, ...generated.usage });
+    credits = included || balance.plan === "admin" ? 0 : measured.credits;
+    if (credits > reserved) await spendCredits({ uid, feature: tier.featureId, credits: credits - reserved, requestId, type: "usage", note: "Image measured usage adjustment" });
+    if (credits < reserved) await refundCredits({ uid, credits: reserved - credits, feature: tier.featureId, reference: requestId, note: "Unused image reservation returned" });
+    reserved = 0;
+    await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens, outputTokens: generated.usage.outputImageTokens, cachedInputTokens: 0, model: "gpt-image-1", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
+  } catch (error) {
+    if (reserved > 0) await refundCredits({ uid, credits: reserved, feature: tier.featureId, reference: requestId, note: "Image failed; reservation returned" });
+    throw error;
+  }
   const fileName = `${slugify(input.prompt)}-${input.quality}.png`;
   const { url } = await uploadGeneratedFile({
     uid,

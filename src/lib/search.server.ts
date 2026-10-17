@@ -250,6 +250,10 @@ export async function searchWebCharged(input: {
     /* no active admin rule → unpriced */
   }
   const isGuest = !input.uid || input.uid === "GUEST";
+  if (input.uid && !isGuest) {
+    const { planIncludesUsage } = await import("./usage-billing.server");
+    if (await planIncludesUsage(input.uid, WEB_SEARCH_OPERATION)) credits = 0;
+  }
   if (priced && credits > 0 && isGuest) {
     throw new Error("Sign in to use web search.");
   }

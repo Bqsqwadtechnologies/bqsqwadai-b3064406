@@ -20,6 +20,8 @@ export type TokenRule = {
   inputUsdPerMillion?: number;
   outputUsdPerMillion?: number;
   cachedInputUsdPerMillion?: number;
+  inputImageUsdPerMillion?: number;
+  outputImageUsdPerMillion?: number;
   /** Minimum credits charged for a single operation. */
   minimumCredits: number;
   status: "active" | "inactive";

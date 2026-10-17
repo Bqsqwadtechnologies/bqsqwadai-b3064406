@@ -39,12 +39,15 @@ export function canonicalProvider(provider: string, model: string): string {
   return provider;
 }
 
-export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; inputTokens: number; outputTokens: number; cachedInputTokens?: number }) {
+export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number }) {
   const provider = canonicalProvider(input.provider ?? "", input.model);
   const [rule, policy] = await Promise.all([resolveTokenRule({ ...input, provider }), getUsageBillingPolicy()]);
   if (!rule || rule.inputUsdPerMillion === undefined || rule.outputUsdPerMillion === undefined) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
   const cached = Math.min(input.inputTokens, Math.max(0, input.cachedInputTokens ?? 0));
+  for (const value of [input.inputTokens, input.outputTokens, input.cachedInputTokens ?? 0, input.inputImageTokens ?? 0, input.outputImageTokens ?? 0]) if (!Number.isFinite(value) || value < 0) throw new PricingUnavailableError("Invalid provider usage report.");
   if (cached > 0 && rule.cachedInputUsdPerMillion === undefined) throw new PricingUnavailableError("Cached provider usage rate is not configured for this model.");
-  const providerCostUsd = ((input.inputTokens - cached) * rule.inputUsdPerMillion + cached * (rule.cachedInputUsdPerMillion ?? 0) + input.outputTokens * rule.outputUsdPerMillion) / 1_000_000;
+  if ((input.inputImageTokens ?? 0) > 0 && rule.inputImageUsdPerMillion === undefined) throw new PricingUnavailableError("Image input provider rate is not configured.");
+  if ((input.outputImageTokens ?? 0) > 0 && rule.outputImageUsdPerMillion === undefined) throw new PricingUnavailableError("Image output provider rate is not configured.");
+  const providerCostUsd = ((input.inputTokens - cached) * rule.inputUsdPerMillion + cached * (rule.cachedInputUsdPerMillion ?? 0) + input.outputTokens * rule.outputUsdPerMillion + (input.inputImageTokens ?? 0) * (rule.inputImageUsdPerMillion ?? 0) + (input.outputImageTokens ?? 0) * (rule.outputImageUsdPerMillion ?? 0)) / 1_000_000;
   return { credits: usageCredits(providerCostUsd, policy), providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
 }

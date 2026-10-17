@@ -10,7 +10,7 @@ export const GUIDE: GuideSection[] = [
     id: "start", title: "Getting started", intro: "Every page is open to look at. The AI starts working once you sign in.",
     entries: [
       { id: "account", title: "Create your account", where: "Sign up (top right)", steps: ["Tap Sign up and use email or Google.", "Confirm your email if asked.", "You land in Chat, ready to go."] },
-      { id: "credits", title: "Credits and plans", where: "Menu → Credits / Pricing", steps: ["Each AI action uses a small number of credits.", "Your balance shows in the menu.", "Buy credits or pick a plan on the Pricing page; prices are always the live ones set by BQ Sqwad."] },
+      { id: "credits", title: "Credits and plans", where: "Menu → Credits / Pricing", steps: ["Check your current balance and plan before starting.", "Chat and image requests reserve credits, then adjust the charge to reported usage; unused reserved credits are returned.", "Features explicitly included in your active plan do not deduct extra usage credits. Other features can still cost credits.", "Web search has its own current search rate; it is not charged again when explicitly covered by your plan.", "If usage pricing is unavailable, the action cannot start. Failed image requests return reserved credits."] },
     ],
   },
   {

@@ -34,6 +34,8 @@ function toTokenRule(row: Row): TokenRule {
     inputUsdPerMillion: typeof row.inputUsdPerMillion === "number" ? row.inputUsdPerMillion : undefined,
     outputUsdPerMillion: typeof row.outputUsdPerMillion === "number" ? row.outputUsdPerMillion : undefined,
     cachedInputUsdPerMillion: typeof row.cachedInputUsdPerMillion === "number" ? row.cachedInputUsdPerMillion : undefined,
+    inputImageUsdPerMillion: typeof row.inputImageUsdPerMillion === "number" ? row.inputImageUsdPerMillion : undefined,
+    outputImageUsdPerMillion: typeof row.outputImageUsdPerMillion === "number" ? row.outputImageUsdPerMillion : undefined,
     minimumCredits: num(row.minimumCredits),
     status: (str(row.status, "inactive") as TokenRule["status"]) ?? "inactive",
     effectiveFrom: str(row.effectiveFrom),

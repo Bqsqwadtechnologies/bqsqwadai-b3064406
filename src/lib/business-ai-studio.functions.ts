@@ -6,9 +6,9 @@ const token = z.string().min(20);
 const aid = z.string().trim().min(1).max(120);
 const studioInput = z.object({
   avatarUrl: z.string().trim().max(400_000).refine((v) => !v || /^https:\/\//.test(v) || v.startsWith("data:image/"), "Avatar must be an https link or an uploaded image").default(""),
-  tone: z.string().trim().max(60).default("friendly"),
+  tone: z.string().trim().max(60).default(""),
   personality: z.string().trim().max(4000).default(""),
-  replyLength: z.enum(["short", "medium", "detailed"]).default("short"),
+  replyLength: z.enum(["auto", "short", "medium", "detailed"]).default("auto"),
   languages: z.array(z.string().trim().min(2).max(40)).max(10).default([]),
   rules: z.array(z.string().trim().min(2).max(400)).max(50).default([]),
   neverSay: z.array(z.string().trim().min(2).max(300)).max(50).default([]),
