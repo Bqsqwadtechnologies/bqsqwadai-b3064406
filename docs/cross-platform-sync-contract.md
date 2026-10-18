@@ -15,10 +15,14 @@ Status: implementation baseline; runtime verification remains required.
 - Old Android-only records in Worker `chatHistory/{id}` are imported on authenticated list requests. Import is non-destructive; deletion of the shared record also attempts to remove its legacy copy.
 - The migration is best-effort and should be monitored before any legacy collection is retired.
 
-## Shared account finance
+## Shared account finance and provider-specific billing
 - The Worker credit engine and website credit engine both read/write the user profile keyed by `users/{uid}`; credit reservations, ledger entries and purchases remain server-authoritative.
-- Subscription/feature entitlements remain provider-specific verified records resolved by server-side entitlement services. Clients may display entitlements but cannot grant them.
-- Do not merge billing catalogs or rewrite existing Google Play product/base-plan identifiers as part of data synchronization.
+- Paystack remains the website's payment provider and Google Play Billing remains the Android app's payment provider. Neither provider is replaced or used to bypass the other provider's verification.
+- Paystack's existing internal `planId` values and Paystack plan codes, and Google Play's existing `productId`, `basePlanId`, `offerId`, and mapped plan IDs are immutable integration identifiers. Do not rename, regenerate, or remap them as part of UI, admin, or synchronization work.
+- Each provider must verify its own payment/renewal/refund/revocation using its server-side checker. Shared entitlements are projections of verified records, never client claims. A Paystack subscription does not become a Google Play purchase and a Google Play purchase does not become a Paystack transaction.
+- The native billing status endpoint returns safe, read-only Paystack subscription summaries and a sanitized Google Play entitlement summary. It never returns purchase tokens, private provider secrets, or service-account data.
+- Expired general subscription tiers must not remain entitled merely because a stale `subscriptionPlan` string remains on the profile. The server-authoritative subscription period controls active access; permanent credits are not deleted when a subscription expires.
+- Admin catalog/configuration must preserve all existing IDs and provider mappings. Administrative edits must not silently rewrite live identifiers or retroactively alter verified receipts.
 
 ## Saved memories and settings
 - Canonical saved facts use owner-scoped `aiMemories/{id}` records. Website memory listing imports legacy Worker `userMemory/{uid}.items` with stable IDs, then removes only successfully migrated items from the legacy array. Worker memory reads include canonical records; Worker-created facts are written to `aiMemories`. Memory enablement is shared through `users/{uid}.memoryEnabled`, with the legacy flag used only when the profile has no explicit preference. Runtime migration and deletion behavior still requires testing.
