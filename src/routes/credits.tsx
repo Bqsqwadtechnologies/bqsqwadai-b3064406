@@ -98,7 +98,7 @@ function CreditsPage() {
         <PageHeader
           eyebrow="AI Credits"
           title="Credits & subscriptions"
-          description="See your balance, how credits are used and every transaction. Credits come from your welcome grant, referral rewards and your subscription — free chat, voice and translation always stay available."
+          description="See your shared account balance and usage. Website purchases are verified through Paystack; Android purchases remain in Google Play Billing inside the native app."
         />
         <Section className="py-8">
           <CreditStore />
@@ -271,29 +271,16 @@ function CreditStore() {
   return (
     <div className="space-y-8">
       {/* Balance */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard
-          icon={Coins}
-          label="BQ Credits"
-          value={formatCredits(balance.total)}
-          accent
-          
-          className="text-white"
-        />
-        <StatCard
-          icon={BadgeCheck}
-          label="Never expire"
-          value={formatCredits(balance.permanent)}
-        />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard icon={Coins} label="Available total" value={formatCredits(balance.total)} accent className="text-white" />
+        <StatCard icon={BadgeCheck} label="Permanent" value={formatCredits(balance.permanent)} />
         <StatCard
           icon={Clock}
-          label={
-            balance.subscriptionExpiresAt
-              ? `Expiring ${new Date(balance.subscriptionExpiresAt).toLocaleDateString()}`
-              : "Subscription credits"
-          }
+          label={balance.subscriptionExpiresAt ? `Subscription · ${new Date(balance.subscriptionExpiresAt).toLocaleDateString()}` : "Subscription"}
           value={formatCredits(balance.subscription)}
         />
+        <StatCard icon={Gift} label="Trial allowance" value={formatCredits(balance.trial)} />
+        <StatCard icon={Zap} label="Daily allowance" value={formatCredits(balance.daily)} />
       </div>
 
       {balance.total === 0 && purchases.length === 0 && (
