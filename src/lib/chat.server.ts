@@ -16,6 +16,7 @@ export type ChatSummary = {
   updatedAt: string;
   pinned: boolean;
   archived: boolean;
+  messageCount: number;
 };
 
 export type ChatRecord = ChatSummary & {
@@ -91,6 +92,7 @@ function toSummary(id: string, row: Record<string, unknown>): ChatSummary {
     updatedAt: (row.updatedAt as string) || (row.createdAt as string) || new Date().toISOString(),
     pinned: row.pinned === true,
     archived: row.archived === true,
+    messageCount: Math.max(0, Number(row.messageCount ?? 0)),
   };
 }
 
@@ -108,6 +110,7 @@ export async function listChatsForUser(uid: string): Promise<ChatSummary[]> {
         { fieldPath: "updatedAt" },
         { fieldPath: "pinned" },
         { fieldPath: "archived" },
+        { fieldPath: "messageCount" },
       ],
     },
     limit: 300,
@@ -248,6 +251,7 @@ async function writeChatInner(
     title: title || (existing?.title as string) || deriveTitle(messages),
     preview,
     messages: compactMessages(messages),
+    messageCount: messages.length,
     createdAt: (existing?.createdAt as string) || now,
     updatedAt: now,
     pinned: existing?.pinned === true,
