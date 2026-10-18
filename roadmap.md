@@ -1,11 +1,12 @@
 # Roadmap — Organization AI + Business AI upgrade
 
-- [ ] Current request: uploaded 600% pricing; preserve custom rates, separate Tavily 1.7/5 pricing, tests and billing-path audit
+- [x] Uploaded pricing: centrally saved 600% markup, 0% extra fee, $0.07999/credit; Tavily 1.7/5, 12 calculation tests and billing-path audit
+- [ ] Provider-cost rollout: no tokenPricingRules exist in live Firebase; model-specific costs need configuration before real charge verification. Voice/transcription and legacy media paths still require usage settlement integration; do not claim full coverage.
 - [x] Connect Cloudflare API in the new workspace; disregard previous workspace connections
 
 - [ ] Remove unwanted Business reply defaults, preserving explicit owner choices
-- [ ] Add private configurable provider-cost markup and image usage settlement
-- [ ] Apply plan-included feature exemptions and retain separate search pricing
+- [x] Add private configurable provider-cost markup and image usage settlement
+- [x] Apply plan-included feature exemptions to chat/images/search and retain separate search pricing
 - [ ] Extend measured provider-cost billing to remaining AI/media paths (requires provider-specific usage rates)
 
 - [x] Sign-in required before AI replies (chat + companion chats)
