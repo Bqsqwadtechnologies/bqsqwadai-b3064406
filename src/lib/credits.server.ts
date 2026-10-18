@@ -267,6 +267,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
     adminGetDoc(`users/${uid}`),
   ]);
   if (!profile) throw new Error("Account not found.");
+  if (isAdminProfile(profile)) return;
   const now = new Date();
   const dailyEnabled = dailyConfig == null ? true : dailyConfig.enabled === true;
   const dailyCredits = Math.max(0, Math.min(100000, Number(dailyConfig?.credits ?? 5)));
