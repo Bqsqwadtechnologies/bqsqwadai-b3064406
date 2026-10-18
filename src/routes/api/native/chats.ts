@@ -86,17 +86,19 @@ export const Route = createFileRoute("/api/native/chats")({
         const { requireUid, listChatsForUser, readChat } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
-          // Import old Android-only Worker history into the shared chats collection
-          // before listing. Each record is ownership-checked and imported only once
-          // per logical ID; failures leave the original legacy record untouched.
-          await importLegacyWorkerHistory(idToken, uid, listChatsForUser, readChat).catch(() => {});
-          const chatId = new URL(request.url).searchParams.get("chatId");
+          const url = new URL(request.url);
+          const chatId = url.searchParams.get("chatId");
           if (chatId) {
             const record = await readChat(uid, chatId);
             if (!record) return Response.json({ error: "Conversation not found." }, { status: 404 });
             return Response.json({ chat: record });
           }
-          return Response.json({ chats: await listChatsForUser(uid) });
+          // Import old Android-only Worker history only for list requests. Each
+          // record is ownership-checked and import failures leave the legacy source intact.
+          await importLegacyWorkerHistory(idToken, uid, listChatsForUser, readChat).catch(() => {});
+          const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 50)));
+          const chats = await listChatsForUser(uid);
+          return Response.json({ chats: chats.slice(0, limit), hasMore: chats.length > limit });
         } catch {
           return unauthorized();
         }
