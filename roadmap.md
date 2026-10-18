@@ -1,6 +1,6 @@
 # Roadmap — Organization AI + Business AI upgrade
 
-- [ ] Current request: sequential 80% markup + 30% fee, separate provider rates, prevent duplicate plan charges, and deliver Android prompt
+- [ ] Current request: uploaded 600% pricing; preserve custom rates, separate Tavily 1.7/5 pricing, tests and billing-path audit
 - [x] Connect Cloudflare API in the new workspace; disregard previous workspace connections
 
 - [ ] Remove unwanted Business reply defaults, preserving explicit owner choices
