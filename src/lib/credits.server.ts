@@ -283,7 +283,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
 
   await adminUpdateAtomic(`users/${uid}`, (current) => {
     if (!current) throw new Error("Account not found.");
-    const patch: Record<string, any> = {};
+    const patch: Record<string, string | number | boolean | null> = {};
     if (dailyEnabled && dailyCredits > 0) {
       const currentZone = String(current.dailyFreeCreditsTimeZone || "");
       const currentDate = String(current.dailyFreeCreditsDate || "");
@@ -303,7 +303,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
     if (Object.keys(patch).length === 0) {
       // A concurrent request already refreshed the allowance. A harmless
       // timestamp patch keeps the optimistic-concurrency helper well-defined.
-      patch.updatedAt = current.updatedAt ?? now.toISOString();
+      patch.updatedAt = String(current.updatedAt ?? now.toISOString());
     } else {
       patch.updatedAt = now.toISOString();
     }
