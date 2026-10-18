@@ -111,7 +111,18 @@ async function resolveGeneralTier(uid: string): Promise<string> {
   try {
     const { getBalance } = await import("@/lib/credits.server");
     const balance = await getBalance(uid);
-    return balance.plan ?? "free";
+    const plan = String(balance.plan ?? "free");
+    if (plan === "admin") return plan;
+
+    // A stale subscriptionPlan string must not keep premium features unlocked
+    // after the server-authoritative subscription period expires. Permanent
+    // credit balance remains intact; only the subscription-derived tier falls
+    // back to free. Product/plan identifiers are not modified.
+    const expiresAt = balance.subscriptionExpiresAt;
+    if (!expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
+      return "free";
+    }
+    return plan;
   } catch {
     return "free";
   }
