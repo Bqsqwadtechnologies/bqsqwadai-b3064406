@@ -2,7 +2,7 @@
 
 - [x] Uploaded pricing: centrally saved 600% markup, 0% extra fee, $0.07999/credit; Tavily 1.7/5, 12 calculation tests and billing-path audit
 - [ ] Provider-cost rollout: no tokenPricingRules exist in live Firebase; model-specific costs need configuration before real charge verification. Voice/transcription and legacy media paths still require usage settlement integration; do not claim full coverage.
-- [x] Connect Cloudflare API in the new workspace; disregard previous workspace connections
+- [ ] Connect Cloudflare API after the latest workspace move; disregard all previous workspace connections
 
 - [ ] Remove unwanted Business reply defaults, preserving explicit owner choices
 - [x] Add private configurable provider-cost markup and image usage settlement
