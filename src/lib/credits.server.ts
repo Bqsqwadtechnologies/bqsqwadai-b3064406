@@ -2,7 +2,7 @@
  * Server-side credit engine.
  *
  * Firestore collections
- *  - users/{uid}               credits, subCredits, subExpiresAt, subscriptionPlan
+ *  - users/{uid}               credits, subCredits, trialCredits, dailyFreeCredits, expiries and plan
  *  - config/pricing            live pricing catalogue (admin editable)
  *  - creditTransactions/{id}   every spend / grant / purchase / refund
  *  - purchases/{id}            purchase records (packages + subscriptions)
