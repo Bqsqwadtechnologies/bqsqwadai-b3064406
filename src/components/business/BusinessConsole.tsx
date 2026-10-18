@@ -74,8 +74,7 @@ const EMPTY_ASSISTANT = {
   id: "",
   name: "",
   department: "",
-  persona:
-    "You are the friendly front-desk assistant for our company. Answer customer questions accurately, recommend the right product and collect contact details when someone is interested.",
+  persona: "",
   greeting: "Hi! I'm here to help — what can I do for you?",
   language: "en",
   domains: "",

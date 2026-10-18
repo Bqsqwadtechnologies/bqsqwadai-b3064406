@@ -5,6 +5,7 @@
 - [ ] Connect Cloudflare API after the latest workspace move — connection card declined; awaits user approval, do not reopen unless requested
 
 - [ ] Remove unwanted Business reply defaults, preserving explicit owner choices
+- [ ] Complete this continuation: remove remaining Business reply restriction, correct multi-step/cached chat billing, clarify active admin price controls, and run regression checks
 - [x] Add private configurable provider-cost markup and image usage settlement
 - [x] Apply plan-included feature exemptions to chat/images/search and retain separate search pricing
 - [ ] Extend measured provider-cost billing to remaining AI/media paths (requires provider-specific usage rates)
