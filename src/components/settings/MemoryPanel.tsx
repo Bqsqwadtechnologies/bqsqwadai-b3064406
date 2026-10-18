@@ -144,11 +144,11 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
   }
 
   return (
-    <div className="panel space-y-6 p-8">
+    <div className="panel space-y-5 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-3xl font-bold tracking-tight">Assistant Memory</h2>
-          <p className="mt-3 text-xl text-muted-foreground leading-relaxed">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Assistant Memory</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
             {enabled
               ? "Organized by category. Review or delete approved facts that BQ Sqwad AI uses to personalize your experience."
               : "Memory is currently disabled. No new facts will be stored until enabled in AI Preferences."}
