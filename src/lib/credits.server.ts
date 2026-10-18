@@ -312,6 +312,9 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
 }
 
 export async function getBalance(uid: string): Promise<CreditBalance> {
+  // Match the Worker /credits endpoint: refresh date-scoped daily and
+  // configured trial allowances before returning the shared balance.
+  await ensureSharedAllowances(uid);
   const profile = await adminGetDoc(`users/${uid}`);
   return readBalance(profile);
 }
