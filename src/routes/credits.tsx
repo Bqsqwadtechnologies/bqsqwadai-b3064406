@@ -319,9 +319,10 @@ function CreditStore() {
             limit={pricing.dailyLimits.homeworkHelp}
           />
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          AI text chat, conversations, voice chat and translation stay free for every registered
-          account.
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">
+          These request limits reset on the configured daily schedule. Other AI features use the
+          shared credit balance above; credit-metered requests pause when the available balance
+          reaches zero until an allowance renews or a verified purchase adds credits.
         </p>
       </div>
 
