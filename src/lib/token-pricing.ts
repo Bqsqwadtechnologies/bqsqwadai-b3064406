@@ -7,7 +7,7 @@
  * to guess a charge rather than invent one.
  */
 
-export type TokenRule = {
+export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   id: string;
   /** Model id the rule applies to, or "*" for every model of the provider. */
   model: string;

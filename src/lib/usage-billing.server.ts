@@ -4,6 +4,7 @@ import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
 import { isPlanFeatureIncluded, usageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
 import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
+import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, type ConnectionRates } from "@/lib/provider-rate-defaults";
 
 export async function getUsageBillingPolicy(): Promise<UsageBillingPolicy> {
   const row = await adminGetDoc("config/usageBilling");
@@ -34,15 +35,27 @@ export function canonicalProvider(provider: string, model: string): string {
   return provider;
 }
 
-export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number }) {
+export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number; audioInputTokens?: number; audioOutputTokens?: number; imageTextInput?: boolean }) {
   const provider = canonicalProvider(input.provider ?? "", input.model);
   const [rule, policy] = await Promise.all([resolveTokenRule({ ...input, provider }), getUsageBillingPolicy()]);
-  if (!rule || rule.inputUsdPerMillion === undefined || rule.outputUsdPerMillion === undefined) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
-  const cached = Math.min(input.inputTokens, Math.max(0, input.cachedInputTokens ?? 0));
-  for (const value of [input.inputTokens, input.outputTokens, input.cachedInputTokens ?? 0, input.inputImageTokens ?? 0, input.outputImageTokens ?? 0]) if (!Number.isFinite(value) || value < 0) throw new PricingUnavailableError("Invalid provider usage report.");
-  if (cached > 0 && rule.cachedInputUsdPerMillion === undefined) throw new PricingUnavailableError("Cached provider usage rate is not configured for this model.");
-  if ((input.inputImageTokens ?? 0) > 0 && rule.inputImageUsdPerMillion === undefined) throw new PricingUnavailableError("Image input provider rate is not configured.");
-  if ((input.outputImageTokens ?? 0) > 0 && rule.outputImageUsdPerMillion === undefined) throw new PricingUnavailableError("Image output provider rate is not configured.");
-  const providerCostUsd = ((input.inputTokens - cached) * rule.inputUsdPerMillion + cached * (rule.cachedInputUsdPerMillion ?? 0) + input.outputTokens * rule.outputUsdPerMillion + (input.inputImageTokens ?? 0) * (rule.inputImageUsdPerMillion ?? 0) + (input.outputImageTokens ?? 0) * (rule.outputImageUsdPerMillion ?? 0)) / 1_000_000;
+  if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
+  const providerCostUsd = providerTokenCost(tokenRates(rule), input);
   return { credits: usageCredits(providerCostUsd, policy), providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
+}
+
+export async function getConnectionRates(): Promise<ConnectionRates> {
+  const row = await adminGetDoc("config/providerConnections");
+  return Object.fromEntries(Object.entries(CONNECTION_DEFAULTS).map(([key, fallback]) => [key, typeof row?.[key] === "number" && Number.isFinite(row[key]) && row[key] >= 0 ? row[key] : fallback])) as ConnectionRates;
+}
+
+export async function saveConnectionRates(rates: ConnectionRates) {
+  for (const key of Object.keys(CONNECTION_DEFAULTS) as (keyof ConnectionRates)[]) if (!Number.isFinite(rates[key]) || rates[key] < 0) throw new Error("Enter non-negative provider minute costs.");
+  await adminSetDoc("config/providerConnections", { ...rates, updatedAt: new Date().toISOString() });
+  return rates;
+}
+
+export async function priceProviderDuration(kind: keyof ConnectionRates, seconds: number) {
+  const [rates, policy] = await Promise.all([getConnectionRates(), getUsageBillingPolicy()]);
+  const providerCostUsd = durationCost(seconds, rates[kind]);
+  return { credits: usageCredits(providerCostUsd, policy), providerCostUsd, policy };
 }

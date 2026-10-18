@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Latest provider pricing: $0.1199 canonical conversion, exact per-token defaults, admin controls, proportional voice/camera/transcription, separate tokens, atomic usage settlement, regression checks; Paystack unchanged.
+
 - [x] Uploaded pricing: centrally saved 600% markup, 0% extra fee, $0.07999/credit; Tavily 1.7/5, 12 calculation tests and billing-path audit
 - [ ] Provider-cost rollout: no tokenPricingRules exist in live Firebase; model-specific costs need configuration before real charge verification. Voice/transcription and legacy media paths still require usage settlement integration; do not claim full coverage.
 - [ ] Connect Cloudflare API after the latest workspace move — connection card declined; awaits user approval, do not reopen unless requested
