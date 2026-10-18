@@ -18,6 +18,65 @@ function bearer(request: Request): string {
 
 const unauthorized = () => Response.json({ error: "Sign in required." }, { status: 401 });
 
+
+/**
+ * Backward-compatible, non-destructive import from the Android-only Worker
+ * history collection. The website's chats collection becomes the shared source
+ * of truth. The old record is retained until the user deletes the shared chat.
+ */
+async function importLegacyWorkerHistory(
+  idToken: string,
+  uid: string,
+  listChatsForUser: (uid: string) => Promise<unknown[]>,
+  readChat: (uid: string, chatId: string) => Promise<unknown>,
+): Promise<void> {
+  const workerBase = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
+  const response = await fetch(`${workerBase}/history?limit=100`, {
+    headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) return;
+  const payload = (await response.json().catch(() => null)) as { items?: Array<{ id?: string; title?: string }> } | null;
+  const ids = (payload?.items ?? []).map((item) => ({
+    id: typeof item.id === "string" ? item.id : "",
+    title: typeof item.title === "string" ? item.title : "New chat",
+  })).filter((item) => /^[A-Za-z0-9_-]{1,160}$/.test(item.id));
+  const existing = await listChatsForUser(uid) as Array<{ id?: string }>;
+  const existingIds = new Set(existing.map((item) => String(item.id ?? "")));
+  for (const legacy of ids) {
+    if (existingIds.has(legacy.id)) continue;
+    try {
+      const detailResponse = await fetch(`${workerBase}/history/${encodeURIComponent(legacy.id)}`, {
+        headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!detailResponse.ok) continue;
+      const detail = (await detailResponse.json()) as { messages?: Array<Record<string, unknown>>; title?: string };
+      const rawMessages = Array.isArray(detail.messages) ? detail.messages : [];
+      const messages = rawMessages.map((message, index) => {
+        const text = typeof message.text === "string" ? message.text : "";
+        return {
+          id: typeof message.id === "string" ? message.id : `legacy-${legacy.id}-${index}`,
+          role: message.mine === true ? "user" : "assistant",
+          parts: text ? [{ type: "text", text }] : [],
+          ...(Array.isArray(message.attachments) ? { attachments: message.attachments } : {}),
+          ...(typeof message.prompt === "string" ? { prompt: message.prompt } : {}),
+          ...(typeof message.imageUrl === "string" ? { imageUrl: message.imageUrl } : {}),
+        };
+      }).filter((message) => message.parts.length > 0 || "attachments" in message || "imageUrl" in message);
+      if (!messages.length) continue;
+      // readChat checks ownership. A collision with another user's ID is skipped.
+      const already = await readChat(uid, legacy.id);
+      if (already) continue;
+      const { writeChat } = await import("@/lib/chat.server");
+      await writeChat(uid, legacy.id, messages, legacy.title || detail.title || "New chat");
+      existingIds.add(legacy.id);
+    } catch {
+      // Migration is best-effort and safe to retry; the legacy source is not deleted.
+    }
+  }
+}
+
 export const Route = createFileRoute("/api/native/chats")({
   server: {
     handlers: {
@@ -27,6 +86,10 @@ export const Route = createFileRoute("/api/native/chats")({
         const { requireUid, listChatsForUser, readChat } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
+          // Import old Android-only Worker history into the shared chats collection
+          // before listing. Each record is ownership-checked and imported only once
+          // per logical ID; failures leave the original legacy record untouched.
+          await importLegacyWorkerHistory(idToken, uid, listChatsForUser, readChat).catch(() => {});
           const chatId = new URL(request.url).searchParams.get("chatId");
           if (chatId) {
             const record = await readChat(uid, chatId);
@@ -72,6 +135,12 @@ export const Route = createFileRoute("/api/native/chats")({
         try {
           const uid = await requireUid(idToken);
           await removeChat(uid, chatId);
+          // Best-effort removal of the old Worker copy prevents deleted legacy
+          // chats from being re-imported on a later list request.
+          await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/history/${encodeURIComponent(chatId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${idToken}` },
+          }).catch(() => undefined);
           return Response.json({ ok: true });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Could not delete the conversation.";
