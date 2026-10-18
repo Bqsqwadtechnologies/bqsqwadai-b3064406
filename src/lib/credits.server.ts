@@ -242,7 +242,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
 
   await adminUpdateAtomic(`users/${uid}`, (current) => {
     if (!current) throw new Error("Account not found.");
-    const patch: Record<string, unknown> = {};
+    const patch: Record<string, any> = {};
     if (dailyEnabled && dailyCredits > 0) {
       const currentZone = String(current.dailyFreeCreditsTimeZone || "");
       const currentDate = String(current.dailyFreeCreditsDate || "");
@@ -709,7 +709,7 @@ export async function grantCredits(input: {
   const balance = readBalance(profile);
   const permanent = balance.permanent + amount;
   await adminSetDoc(`users/${input.uid}`, { credits: permanent, updatedAt: new Date() });
-  const after = { ...balance, permanent, total: permanent + balance.subscription };
+  const after = { ...balance, permanent, total: permanent + balance.subscription + balance.trial + balance.daily };
   await writeLedger({
     uid: input.uid,
     type: input.type ?? "grant",
@@ -851,9 +851,10 @@ export async function grantSubscriptionCredits(input: {
   });
 
   const after: CreditBalance = {
+    ...balance,
     permanent: balance.permanent,
     subscription: subCredits,
-    total: balance.permanent + subCredits,
+    total: balance.permanent + subCredits + balance.trial + balance.daily,
     subscriptionExpiresAt: expiresAt,
     plan: input.planId,
   };
