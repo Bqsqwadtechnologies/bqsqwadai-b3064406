@@ -128,6 +128,43 @@ export const Route = createFileRoute("/api/native/chats")({
         }
       },
 
+      PATCH: async ({ request }) => {
+        const idToken = bearer(request);
+        if (idToken.length < 20) return unauthorized();
+        const body = (await request.json().catch(() => null)) as
+          | { chatId?: unknown; title?: unknown; pinned?: unknown; archived?: unknown }
+          | null;
+        const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";
+        if (!chatId || chatId.length > 120) {
+          return Response.json({ error: "A conversation id is required." }, { status: 400 });
+        }
+        const patch: { title?: string; pinned?: boolean; archived?: boolean } = {};
+        if (typeof body?.title === "string") {
+          const title = body.title.trim();
+          if (!title || title.length > 120) {
+            return Response.json({ error: "Conversation title must be between 1 and 120 characters." }, { status: 400 });
+          }
+          patch.title = title;
+        }
+        if (typeof body?.pinned === "boolean") patch.pinned = body.pinned;
+        if (typeof body?.archived === "boolean") patch.archived = body.archived;
+        if (Object.keys(patch).length === 0) {
+          return Response.json({ error: "No supported conversation changes were supplied." }, { status: 400 });
+        }
+        const { requireUid, patchChat, readChat } = await import("@/lib/chat.server");
+        try {
+          const uid = await requireUid(idToken);
+          await patchChat(uid, chatId, patch);
+          const chat = await readChat(uid, chatId);
+          return chat
+            ? Response.json({ chat })
+            : Response.json({ error: "Conversation not found." }, { status: 404 });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Could not update the conversation.";
+          return Response.json({ error: message }, { status: 400 });
+        }
+      },
+
       DELETE: async ({ request }) => {
         const idToken = bearer(request);
         if (idToken.length < 20) return unauthorized();
