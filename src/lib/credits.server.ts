@@ -15,6 +15,7 @@ import {
   adminGetDoc,
   adminQuery,
   adminSetDoc,
+  adminUpdateAtomic,
   ADMIN_EMAIL,
 } from "@/lib/firebase-admin.server";
 import {
@@ -151,8 +152,14 @@ export async function savePricing(next: PricingConfig): Promise<PricingConfig> {
 export type CreditBalance = {
   permanent: number;
   subscription: number;
+  trial: number;
+  daily: number;
   total: number;
   subscriptionExpiresAt: string | null;
+  trialExpiresAt: string | null;
+  dailyDate: string;
+  dailyFreeCreditsTimeZone: string;
+  dailyFreeCreditsRenewalTime: string;
   plan: string;
 };
 
@@ -190,29 +197,63 @@ function isAdminProfile(profile: UserDoc | null): boolean {
 
 }
 
+const DEFAULT_FREE_CREDIT_TIME_ZONE = "Africa/Lagos";
+
+function dailyCreditDateKey(now: Date, timeZone: string, renewalTime: string): string {
+  const format = (zone: string) => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+    let year = Number(part("year")), month = Number(part("month")), day = Number(part("day"));
+    const localMinutes = Number(part("hour")) * 60 + Number(part("minute"));
+    const match = /^(\d{1,2}):(\d{2})$/.exec(renewalTime || "00:00");
+    const renewalMinutes = match ? Math.min(1439, Number(match[1]) * 60 + Number(match[2])) : 0;
+    if (localMinutes < renewalMinutes) {
+      const previous = new Date(Date.UTC(year, month - 1, day) - 86_400_000);
+      year = previous.getUTCFullYear();
+      month = previous.getUTCMonth() + 1;
+      day = previous.getUTCDate();
+    }
+    return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  };
+  try { return format(timeZone || DEFAULT_FREE_CREDIT_TIME_ZONE); }
+  catch { return format(DEFAULT_FREE_CREDIT_TIME_ZONE); }
+}
+
 function readBalance(profile: UserDoc | null): CreditBalance {
   if (isAdminProfile(profile)) {
     return {
-      permanent: ADMIN_CREDITS,
-      subscription: 0,
-      total: ADMIN_CREDITS,
-      subscriptionExpiresAt: null,
-      plan: "admin",
+      permanent: ADMIN_CREDITS, subscription: 0, trial: 0, daily: 0,
+      total: ADMIN_CREDITS, subscriptionExpiresAt: null, trialExpiresAt: null,
+      dailyDate: "", dailyFreeCreditsTimeZone: DEFAULT_FREE_CREDIT_TIME_ZONE,
+      dailyFreeCreditsRenewalTime: "00:00", plan: "admin",
     };
   }
+  const now = Date.now();
   const permanent = Math.max(0, Number(profile?.credits) || 0);
   const expiresAt = typeof profile?.subExpiresAt === "string" ? profile.subExpiresAt : null;
-  const live = expiresAt ? new Date(expiresAt).getTime() > Date.now() : false;
+  const live = expiresAt ? Date.parse(expiresAt) > now : false;
   const subscription = live ? Math.max(0, Number(profile?.subCredits) || 0) : 0;
+  const trialExpiry = typeof profile?.trialExpiresAt === "string" ? profile.trialExpiresAt : null;
+  const trialLive = trialExpiry ? Date.parse(trialExpiry) > now : false;
+  const trial = trialLive ? Math.max(0, Number(profile?.trialCredits) || 0) : 0;
+  const zone = String(profile?.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
+  const renewalTime = String(profile?.dailyFreeCreditsRenewalTime || "00:00");
+  const dailyDate = String(profile?.dailyFreeCreditsDate || "");
+  const today = dailyCreditDateKey(new Date(now), zone, renewalTime);
+  const daily = dailyDate === today ? Math.max(0, Number(profile?.dailyFreeCredits) || 0) : 0;
   return {
-    permanent,
-    subscription,
-    total: permanent + subscription,
+    permanent, subscription, trial, daily,
+    total: permanent + subscription + trial + daily,
     subscriptionExpiresAt: live ? expiresAt : null,
+    trialExpiresAt: trialLive ? trialExpiry : null,
+    dailyDate, dailyFreeCreditsTimeZone: zone,
+    dailyFreeCreditsRenewalTime: renewalTime,
     plan: String(profile?.subscriptionPlan ?? "free"),
   };
 }
-
 /**
  * Apply the same Worker-managed daily allowance and one-time trial grant before
  * a website spend. The account document is shared with Android; the write uses
