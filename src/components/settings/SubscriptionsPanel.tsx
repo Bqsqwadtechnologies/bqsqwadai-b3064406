@@ -68,9 +68,9 @@ export function SubscriptionsPanel() {
   const reminders = billing?.reminders ?? [];
 
   return (
-    <div className="panel space-y-6 p-8">
+    <div className="panel space-y-5 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-7">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-4 text-3xl font-bold tracking-tight">
+        <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-foreground">
           <CreditCard className="size-8 text-neon" /> Payment & Subscriptions
         </h2>
         {loading ? <Loader2 className="size-6 animate-spin text-muted-foreground" /> : null}
