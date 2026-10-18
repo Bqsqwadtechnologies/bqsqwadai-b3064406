@@ -11,6 +11,7 @@ import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin
 import { newId } from "@/lib/business.server";
 import type { ChargeBreakdown, GenerationRule, TokenRule } from "@/lib/token-pricing";
 import { DEFAULT_SEARCH_CREDITS } from "@/lib/usage-billing-policy";
+import { OPENAI_TOKEN_DEFAULTS, tokenRates } from "@/lib/provider-rate-defaults";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown, f = "") => (v === undefined || v === null ? f : String(v));
@@ -27,6 +28,7 @@ export class PricingUnavailableError extends Error {
 
 function toTokenRule(row: Row): TokenRule {
   return {
+    ...tokenRates(row),
     id: str(row.id),
     model: str(row.model, "*"),
     provider: str(row.provider),
@@ -68,15 +70,17 @@ export async function listTokenRules(): Promise<TokenRule[]> {
 }
 
 export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
-  if (rule.status === "active" && (rule.inputUsdPerMillion === undefined || rule.outputUsdPerMillion === undefined)) {
+  const rates = tokenRates(rule);
+  if (rule.status === "active" && (rates.inputUsdPerToken === undefined || rates.outputUsdPerToken === undefined)) {
     throw new PricingUnavailableError("Active provider rates require both text input and output USD costs.");
   }
-  for (const value of [rule.inputUsdPerMillion, rule.outputUsdPerMillion, rule.cachedInputUsdPerMillion, rule.inputImageUsdPerMillion, rule.outputImageUsdPerMillion]) {
+  for (const value of [...Object.values(rates), rule.inputUsdPerMillion, rule.outputUsdPerMillion, rule.cachedInputUsdPerMillion, rule.inputImageUsdPerMillion, rule.outputImageUsdPerMillion]) {
     if (value !== undefined && (!Number.isFinite(value) || value < 0)) throw new PricingUnavailableError("Provider costs must be finite and non-negative.");
   }
   const id = rule.id || newId();
   const record: TokenRule = {
     ...rule,
+    ...rates,
     id,
     version: Math.max(1, rule.version) + (rule.id ? 1 : 0),
     effectiveFrom: rule.effectiveFrom || now(),
@@ -124,7 +128,15 @@ export async function resolveTokenRule(input: {
     if (rule.effectiveFrom && new Date(rule.effectiveFrom).getTime() > Date.now()) return false;
     return true;
   });
-  return rules.sort((a, b) => (a.model === "*" ? 1 : 0) - (b.model === "*" ? 1 : 0))[0] ?? null;
+  const matched = rules.sort((a, b) => (a.model === "*" ? 1 : 0) - (b.model === "*" ? 1 : 0))[0];
+  if (matched) return matched;
+  // Only the named OpenAI provider receives these reference defaults. A saved
+  // disabled/scoped rule must never be silently replaced by a default.
+  const all = await listTokenRules();
+  if (input.provider === "openai" && !all.some((r) => r.provider === "openai" && (r.model === "*" || r.model === input.model))) {
+    return { ...OPENAI_TOKEN_DEFAULTS, id: "openai-reference", provider: "openai", model: "*", status: "active", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
+  }
+  return null;
 }
 
 /**
