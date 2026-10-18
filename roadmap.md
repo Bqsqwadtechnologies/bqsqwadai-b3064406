@@ -4,8 +4,9 @@
 - [ ] Provider-cost rollout: no tokenPricingRules exist in live Firebase; model-specific costs need configuration before real charge verification. Voice/transcription and legacy media paths still require usage settlement integration; do not claim full coverage.
 - [ ] Connect Cloudflare API after the latest workspace move — connection card declined; awaits user approval, do not reopen unless requested
 
-- [ ] Remove unwanted Business reply defaults, preserving explicit owner choices
-- [ ] Complete this continuation: remove remaining Business reply restriction, correct multi-step/cached chat billing, clarify active admin price controls, and run regression checks
+- [x] Remove unwanted Business reply defaults, preserving explicit owner choices — neutral shared reply instruction and blank new-assistant persona; existing saved settings untouched
+- [x] Complete this continuation: correct multi-step/cached chat billing, clarify active admin price controls, preserve drafts after failed saves, validate active provider rates, and run 24 regression checks
+- [ ] Authenticated live charge and Business reply verification — needs a Firebase-signed-in test account and configured model-specific provider rates; public Business/Guide/Admin access checks passed, not a paid-flow verification
 - [x] Add private configurable provider-cost markup and image usage settlement
 - [x] Apply plan-included feature exemptions to chat/images/search and retain separate search pricing
 - [ ] Extend measured provider-cost billing to remaining AI/media paths (requires provider-specific usage rates)
