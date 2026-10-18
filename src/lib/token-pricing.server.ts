@@ -68,6 +68,12 @@ export async function listTokenRules(): Promise<TokenRule[]> {
 }
 
 export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
+  if (rule.status === "active" && (rule.inputUsdPerMillion === undefined || rule.outputUsdPerMillion === undefined)) {
+    throw new PricingUnavailableError("Active provider rates require both text input and output USD costs.");
+  }
+  for (const value of [rule.inputUsdPerMillion, rule.outputUsdPerMillion, rule.cachedInputUsdPerMillion, rule.inputImageUsdPerMillion, rule.outputImageUsdPerMillion]) {
+    if (value !== undefined && (!Number.isFinite(value) || value < 0)) throw new PricingUnavailableError("Provider costs must be finite and non-negative.");
+  }
   const id = rule.id || newId();
   const record: TokenRule = {
     ...rule,

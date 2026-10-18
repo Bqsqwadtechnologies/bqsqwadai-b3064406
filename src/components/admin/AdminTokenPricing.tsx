@@ -1,11 +1,9 @@
 /**
  * Administrator: token & generation cost rules.
  *
- * The backend prices every AI operation from these records: credits per 1,000
- * input/output tokens per model, and a fixed (optionally per-unit) cost for each
- * non-token generation. When no active rule matches an operation the backend
- * refuses to invent a charge and records the usage as unpriced instead — so an
- * empty list here means nothing is being charged, not that a default applies.
+ * Provider USD rates feed measured chat/image billing, independently of the
+ * markup policy. Fixed operations have their own prices; not all legacy media
+ * paths have been migrated to measured provider-cost settlement yet.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Save, Trash2 } from "lucide-react";
@@ -93,8 +91,10 @@ export function AdminTokenPricing() {
       await action();
       toast.success(success);
       await load();
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That change did not save.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -104,7 +104,7 @@ export function AdminTokenPricing() {
     <Section
       eyebrow="Monetization"
       title="Token & generation costs"
-      description="Set exactly what each model and each generation type costs. The backend measures real usage and charges from these rules only."
+      description="Private provider rates and usage markup for chat and images, plus separate fixed-operation prices. Voice and legacy media still use their existing billing paths."
     >
       <div className="space-y-6">
         {policy ? <div className="panel space-y-4 p-5">
@@ -134,45 +134,6 @@ export function AdminTokenPricing() {
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion", "inputImageUsdPerMillion", "outputImageUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "text input" : field === "outputUsdPerMillion" ? "text output" : field === "cachedInputUsdPerMillion" ? "cached input" : field === "inputImageUsdPerMillion" ? "image input" : "image output"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => setTokenDraft({ ...tokenDraft, [field]: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>)}
-            <label className="block text-xs">
-              <span className="text-muted-foreground">Credits per 1,000 input tokens</span>
-              <Input
-                type="number"
-                min={0}
-                step="0.00001"
-                value={String(tokenDraft.inputCreditsPer1k)}
-                onChange={(e) =>
-                  setTokenDraft((p) => ({ ...p, inputCreditsPer1k: Number(e.target.value) }))
-                }
-                className="mt-1"
-              />
-            </label>
-            <label className="block text-xs">
-              <span className="text-muted-foreground">Credits per 1,000 output tokens</span>
-              <Input
-                type="number"
-                min={0}
-                step="0.00001"
-                value={String(tokenDraft.outputCreditsPer1k)}
-                onChange={(e) =>
-                  setTokenDraft((p) => ({ ...p, outputCreditsPer1k: Number(e.target.value) }))
-                }
-                className="mt-1"
-              />
-            </label>
-            <label className="block text-xs">
-              <span className="text-muted-foreground">Minimum charge per operation</span>
-              <Input
-                type="number"
-                min={0}
-                step="0.00001"
-                value={String(tokenDraft.minimumCredits)}
-                onChange={(e) =>
-                  setTokenDraft((p) => ({ ...p, minimumCredits: Number(e.target.value) }))
-                }
-                className="mt-1"
-              />
-            </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -212,7 +173,7 @@ export function AdminTokenPricing() {
           <div className="flex gap-2">
             <Button
               className="gap-2"
-              disabled={busy || tokenDraft.model.trim().length === 0}
+              disabled={busy || tokenDraft.model.trim().length === 0 || (tokenDraft.status === "active" && (tokenDraft.inputUsdPerMillion === undefined || tokenDraft.outputUsdPerMillion === undefined))}
               onClick={() =>
                 void act(
                   async () =>
@@ -240,7 +201,7 @@ export function AdminTokenPricing() {
                       },
                     }),
                   "Token rate saved.",
-                ).then(() => setTokenDraft(BLANK_TOKEN))
+                ).then((saved) => { if (saved) setTokenDraft(BLANK_TOKEN); })
               }
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
@@ -260,7 +221,7 @@ export function AdminTokenPricing() {
             <div className="mt-4 h-20 animate-pulse rounded-xl bg-card/40" />
           ) : tokenRules.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              No token rate is configured, so token usage is recorded but not charged.
+              No provider rate is configured. Usage-priced chat and image requests cannot start until their model's rates are saved.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-border/50 text-sm">
@@ -269,8 +230,7 @@ export function AdminTokenPricing() {
                   <span className="flex-1">
                     {rule.provider} · {rule.model}
                     <span className="block text-xs text-muted-foreground">
-                      in {rule.inputCreditsPer1k}/1k · out {rule.outputCreditsPer1k}/1k · min{" "}
-                      {rule.minimumCredits} · v{rule.version}
+                      USD / million tokens: input {rule.inputUsdPerMillion ?? "not set"} · output {rule.outputUsdPerMillion ?? "not set"} · cached {rule.cachedInputUsdPerMillion ?? "not set"} · v{rule.version}
                     </span>
                   </span>
                   <Badge variant={rule.status === "active" ? "default" : "secondary"}>{rule.status}</Badge>
@@ -304,13 +264,13 @@ export function AdminTokenPricing() {
               size="sm"
               variant="outline"
               onClick={() =>
-                setGenDraft((p) => ({
-                  ...p,
+                setGenDraft({
+                  ...BLANK_GENERATION,
                   operation: "web.search",
                   label: "Web search (Tavily)",
                   credits: 1.7,
                   unit: "none",
-                }))
+                })
               }
             >
               Price web search (Tavily)
@@ -406,7 +366,7 @@ export function AdminTokenPricing() {
                     },
                   }),
                 "Generation cost saved.",
-              ).then(() => setGenDraft(BLANK_GENERATION))
+              ).then((saved) => { if (saved) setGenDraft(BLANK_GENERATION); })
             }
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
