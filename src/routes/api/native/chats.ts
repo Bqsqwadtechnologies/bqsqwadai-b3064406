@@ -97,8 +97,22 @@ export const Route = createFileRoute("/api/native/chats")({
           // record is ownership-checked and import failures leave the legacy source intact.
           await importLegacyWorkerHistory(idToken, uid, listChatsForUser, readChat).catch(() => {});
           const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 50)));
-          const chats = await listChatsForUser(uid);
-          return Response.json({ chats: chats.slice(0, limit), hasMore: chats.length > limit });
+          const summaries = await listChatsForUser(uid);
+          const selected = summaries.slice(0, limit);
+          // Older website chats predate the lightweight messageCount field.
+          // Count only the selected page and avoid loading message bodies for
+          // records whose count is already known.
+          const chats = await Promise.all(selected.map(async (chat) => {
+            if (chat.messageCount > 0 || !chat.preview) return chat;
+            try {
+              const record = await readChat(uid, chat.id);
+              const messages = JSON.parse(record?.messagesJson || "[]");
+              return { ...chat, messageCount: Array.isArray(messages) ? messages.length : 0 };
+            } catch {
+              return chat;
+            }
+          }));
+          return Response.json({ chats, hasMore: summaries.length > limit });
         } catch {
           return unauthorized();
         }
