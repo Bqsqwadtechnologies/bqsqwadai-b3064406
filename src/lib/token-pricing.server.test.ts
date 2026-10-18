@@ -1,0 +1,35 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn() }));
+vi.mock("@/lib/firebase-admin.server", () => ({ adminListDocs: mocks.list, adminSetDoc: mocks.set, adminDeleteDoc: vi.fn() }));
+vi.mock("@/lib/business.server", () => ({ newId: () => "new-rate" }));
+import { chargeForGeneration, saveTokenRule } from "./token-pricing.server";
+import type { TokenRule } from "./token-pricing";
+
+const rate: TokenRule = { id: "", model: "specific-model", provider: "openai", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, status: "active", effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
+beforeEach(() => { vi.clearAllMocks(); mocks.list.mockResolvedValue([]); mocks.set.mockResolvedValue(undefined); });
+describe("admin provider rates and separate search prices", () => {
+  it("refuses active rates without provider input and output costs", async () => {
+    await expect(saveTokenRule(rate)).rejects.toThrow("both text input and output");
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+  it("preserves explicitly entered provider costs", async () => {
+    const saved = await saveTokenRule({ ...rate, inputUsdPerMillion: 0.05, outputUsdPerMillion: 0.25, cachedInputUsdPerMillion: 0.005 });
+    expect(saved.inputUsdPerMillion).toBe(0.05);
+    expect(saved.outputUsdPerMillion).toBe(0.25);
+    expect(saved.cachedInputUsdPerMillion).toBe(0.005);
+  });
+  it("does not multiply fixed standard search pricing by the usage markup", async () => {
+    expect((await chargeForGeneration("web.search")).credits).toBe(1.7);
+  });
+  it("does not multiply fixed deep research pricing by the usage markup", async () => {
+    expect((await chargeForGeneration("web.research")).credits).toBe(5);
+  });
+  it("respects an administrator's zero-credit search price", async () => {
+    mocks.list.mockResolvedValue([{ id: "search", operation: "web.search", status: "active", credits: 0, creditsPerUnit: 0, version: 3 }]);
+    expect(await chargeForGeneration("web.search")).toEqual({ credits: 0, ruleVersion: "search:v3" });
+  });
+  it("never restores defaults over a disabled search rule", async () => {
+    mocks.list.mockResolvedValue([{ id: "search", operation: "web.search", status: "inactive" }]);
+    await expect(chargeForGeneration("web.search")).rejects.toThrow("No active cost");
+  });
+});
