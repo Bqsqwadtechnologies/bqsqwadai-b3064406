@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Layout, PageHeader } from "@/components/Layout";
+import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
