@@ -18,6 +18,65 @@ function bearer(request: Request): string {
 
 const unauthorized = () => Response.json({ error: "Sign in required." }, { status: 401 });
 
+
+/**
+ * Backward-compatible, non-destructive import from the Android-only Worker
+ * history collection. The website's chats collection becomes the shared source
+ * of truth. The old record is retained until the user deletes the shared chat.
+ */
+async function importLegacyWorkerHistory(
+  idToken: string,
+  uid: string,
+  listChatsForUser: (uid: string) => Promise<unknown[]>,
+  readChat: (uid: string, chatId: string) => Promise<unknown>,
+): Promise<void> {
+  const workerBase = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
+  const response = await fetch(`${workerBase}/history?limit=100`, {
+    headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) return;
+  const payload = (await response.json().catch(() => null)) as { items?: Array<{ id?: string; title?: string }> } | null;
+  const ids = (payload?.items ?? []).map((item) => ({
+    id: typeof item.id === "string" ? item.id : "",
+    title: typeof item.title === "string" ? item.title : "New chat",
+  })).filter((item) => /^[A-Za-z0-9_-]{1,160}$/.test(item.id));
+  const existing = await listChatsForUser(uid) as Array<{ id?: string }>;
+  const existingIds = new Set(existing.map((item) => String(item.id ?? "")));
+  for (const legacy of ids) {
+    if (existingIds.has(legacy.id)) continue;
+    try {
+      const detailResponse = await fetch(`${workerBase}/history/${encodeURIComponent(legacy.id)}`, {
+        headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!detailResponse.ok) continue;
+      const detail = (await detailResponse.json()) as { messages?: Array<Record<string, unknown>>; title?: string };
+      const rawMessages = Array.isArray(detail.messages) ? detail.messages : [];
+      const messages = rawMessages.map((message, index) => {
+        const text = typeof message.text === "string" ? message.text : "";
+        return {
+          id: typeof message.id === "string" ? message.id : `legacy-${legacy.id}-${index}`,
+          role: message.mine === true ? "user" : "assistant",
+          parts: text ? [{ type: "text", text }] : [],
+          ...(Array.isArray(message.attachments) ? { attachments: message.attachments } : {}),
+          ...(typeof message.prompt === "string" ? { prompt: message.prompt } : {}),
+          ...(typeof message.imageUrl === "string" ? { imageUrl: message.imageUrl } : {}),
+        };
+      }).filter((message) => message.parts.length > 0 || "attachments" in message || "imageUrl" in message);
+      if (!messages.length) continue;
+      // readChat checks ownership. A collision with another user's ID is skipped.
+      const already = await readChat(uid, legacy.id);
+      if (already) continue;
+      const { writeChat } = await import("@/lib/chat.server");
+      await writeChat(uid, legacy.id, messages, legacy.title || detail.title || "New chat");
+      existingIds.add(legacy.id);
+    } catch {
+      // Migration is best-effort and safe to retry; the legacy source is not deleted.
+    }
+  }
+}
+
 export const Route = createFileRoute("/api/native/chats")({
   server: {
     handlers: {
@@ -27,13 +86,33 @@ export const Route = createFileRoute("/api/native/chats")({
         const { requireUid, listChatsForUser, readChat } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
-          const chatId = new URL(request.url).searchParams.get("chatId");
+          const url = new URL(request.url);
+          const chatId = url.searchParams.get("chatId");
           if (chatId) {
             const record = await readChat(uid, chatId);
             if (!record) return Response.json({ error: "Conversation not found." }, { status: 404 });
             return Response.json({ chat: record });
           }
-          return Response.json({ chats: await listChatsForUser(uid) });
+          // Import old Android-only Worker history only for list requests. Each
+          // record is ownership-checked and import failures leave the legacy source intact.
+          await importLegacyWorkerHistory(idToken, uid, listChatsForUser, readChat).catch(() => {});
+          const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 50)));
+          const summaries = await listChatsForUser(uid);
+          const selected = summaries.slice(0, limit);
+          // Older website chats predate the lightweight messageCount field.
+          // Count only the selected page and avoid loading message bodies for
+          // records whose count is already known.
+          const chats = await Promise.all(selected.map(async (chat) => {
+            if (chat.messageCount > 0 || !chat.preview) return chat;
+            try {
+              const record = await readChat(uid, chat.id);
+              const messages = JSON.parse(record?.messagesJson || "[]");
+              return { ...chat, messageCount: Array.isArray(messages) ? messages.length : 0 };
+            } catch {
+              return chat;
+            }
+          }));
+          return Response.json({ chats, hasMore: summaries.length > limit });
         } catch {
           return unauthorized();
         }
@@ -63,6 +142,43 @@ export const Route = createFileRoute("/api/native/chats")({
         }
       },
 
+      PATCH: async ({ request }) => {
+        const idToken = bearer(request);
+        if (idToken.length < 20) return unauthorized();
+        const body = (await request.json().catch(() => null)) as
+          | { chatId?: unknown; title?: unknown; pinned?: unknown; archived?: unknown }
+          | null;
+        const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";
+        if (!chatId || chatId.length > 120) {
+          return Response.json({ error: "A conversation id is required." }, { status: 400 });
+        }
+        const patch: { title?: string; pinned?: boolean; archived?: boolean } = {};
+        if (typeof body?.title === "string") {
+          const title = body.title.trim();
+          if (!title || title.length > 120) {
+            return Response.json({ error: "Conversation title must be between 1 and 120 characters." }, { status: 400 });
+          }
+          patch.title = title;
+        }
+        if (typeof body?.pinned === "boolean") patch.pinned = body.pinned;
+        if (typeof body?.archived === "boolean") patch.archived = body.archived;
+        if (Object.keys(patch).length === 0) {
+          return Response.json({ error: "No supported conversation changes were supplied." }, { status: 400 });
+        }
+        const { requireUid, patchChat, readChat } = await import("@/lib/chat.server");
+        try {
+          const uid = await requireUid(idToken);
+          await patchChat(uid, chatId, patch);
+          const chat = await readChat(uid, chatId);
+          return chat
+            ? Response.json({ chat })
+            : Response.json({ error: "Conversation not found." }, { status: 404 });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Could not update the conversation.";
+          return Response.json({ error: message }, { status: 400 });
+        }
+      },
+
       DELETE: async ({ request }) => {
         const idToken = bearer(request);
         if (idToken.length < 20) return unauthorized();
@@ -72,6 +188,12 @@ export const Route = createFileRoute("/api/native/chats")({
         try {
           const uid = await requireUid(idToken);
           await removeChat(uid, chatId);
+          // Best-effort removal of the old Worker copy prevents deleted legacy
+          // chats from being re-imported on a later list request.
+          await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/history/${encodeURIComponent(chatId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${idToken}` },
+          }).catch(() => undefined);
           return Response.json({ ok: true });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Could not delete the conversation.";
