@@ -67,7 +67,7 @@ async function braveSearch(key: string, query: string, limit: number): Promise<S
   }));
 }
 
-async function tavilySearch(key: string, query: string, limit: number): Promise<SearchResult[]> {
+async function tavilySearch(key: string, query: string, limit: number, deep = false): Promise<SearchResult[]> {
   // Tavily's current API authenticates with a bearer token; the legacy
   // `api_key` body field is still accepted, so both are sent for safety.
   const res = await fetch("https://api.tavily.com/search", {
@@ -80,7 +80,7 @@ async function tavilySearch(key: string, query: string, limit: number): Promise<
       api_key: key.trim(),
       query,
       max_results: limit,
-      search_depth: "basic",
+      search_depth: deep ? "advanced" : "basic",
       include_answer: false,
       topic: "general",
     }),
@@ -175,7 +175,7 @@ async function fallbackSearch(query: string, limit: number): Promise<SearchResul
   return results.slice(0, limit);
 }
 
-export async function searchWeb(query: string, limit = 5): Promise<SearchResponse> {
+export async function searchWeb(query: string, limit = 5, deep = false): Promise<SearchResponse> {
   const tavily = process.env.TAVILY_API_KEY;
   const brave = process.env.BRAVE_SEARCH_API_KEY;
   const serper = process.env.SERPER_API_KEY;
@@ -184,7 +184,7 @@ export async function searchWeb(query: string, limit = 5): Promise<SearchRespons
 
   // Tavily is the primary provider; a failing key falls through to the next.
   const providers: Array<{ name: string; run: () => Promise<SearchResult[]> }> = [];
-  if (tavily) providers.push({ name: "Tavily", run: () => tavilySearch(tavily, query, limit) });
+  if (tavily) providers.push({ name: "Tavily", run: () => tavilySearch(tavily, query, limit, deep) });
   if (brave) providers.push({ name: "Brave Search", run: () => braveSearch(brave, query, limit) });
   if (serper)
     providers.push({ name: "Google (Serper)", run: () => serperSearch(serper, query, limit) });
@@ -236,23 +236,27 @@ export async function searchWebCharged(input: {
   limit?: number;
   feature: string;
   requestId?: string;
+  deep?: boolean;
 }): Promise<SearchResponse & { creditsCharged: number; priced: boolean }> {
+  const uid = input.uid;
+  if (!uid || uid === "GUEST") throw new Error("Sign in to use web search.");
+  const operation = input.deep ? "web.research" : WEB_SEARCH_OPERATION;
   let credits = 0;
   let priced = false;
   let ruleVersion = "unpriced";
   try {
     const { chargeForGeneration } = await import("./token-pricing.server");
-    const rule = await chargeForGeneration(WEB_SEARCH_OPERATION, 1);
+    const rule = await chargeForGeneration(operation, 1);
     credits = rule.credits;
     ruleVersion = rule.ruleVersion;
     priced = true;
   } catch {
-    /* no active admin rule → unpriced */
+    throw new Error("Web search pricing is unavailable or disabled.");
   }
   const isGuest = !input.uid || input.uid === "GUEST";
   if (input.uid && !isGuest) {
     const { planIncludesUsage } = await import("./usage-billing.server");
-    if (await planIncludesUsage(input.uid, WEB_SEARCH_OPERATION)) credits = 0;
+    if (await planIncludesUsage(uid, operation)) credits = 0;
   }
   if (priced && credits > 0 && isGuest) {
     throw new Error("Sign in to use web search.");
@@ -260,23 +264,23 @@ export async function searchWebCharged(input: {
   if (priced && credits > 0 && !isGuest) {
     const { getBalance } = await import("./credits.server").catch(() => ({ getBalance: undefined as any }));
     if (typeof getBalance === "function") {
-      const bal = await getBalance(input.uid!).catch(() => null);
+      const bal = await getBalance(uid);
       if (bal && typeof bal.total === "number" && bal.total < credits) {
         throw new Error(`Not enough credits for web search (costs ${credits}).`);
       }
     }
   }
-  const res = await searchWeb(input.query, input.limit ?? 5);
+  const res = await searchWeb(input.query, input.limit ?? 5, input.deep === true);
   let charged = 0;
   if (priced && credits > 0 && !isGuest && res.results.length) {
     const { spendCredits } = await import("./credits.server");
     await spendCredits({
-      uid: input.uid!,
+      uid,
       feature: input.feature,
       credits,
       type: "usage",
       note: `Web search (${res.provider})`,
-      metadata: { operation: WEB_SEARCH_OPERATION, ruleVersion },
+      metadata: { operation, ruleVersion },
       requestId: input.requestId ? `${input.requestId}-search-${Date.now()}` : undefined,
     });
     charged = credits;

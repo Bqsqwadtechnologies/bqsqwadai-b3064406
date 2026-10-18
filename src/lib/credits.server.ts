@@ -1842,6 +1842,7 @@ export async function listChatReservations(limit = 400): Promise<ChatReservation
       freeEligible: r.freeEligible === true,
       freeConsumed: Number(r.freeConsumed) || 0,
       admin: r.admin === true,
+      planIncluded: r.planIncluded === true,
       balanceBefore: Number(r.balanceBefore) || 0,
       modelId: String(r.modelId ?? ""),
     }))
