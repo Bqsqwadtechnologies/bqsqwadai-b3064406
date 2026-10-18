@@ -11,7 +11,7 @@ Status: implementation baseline; runtime verification remains required.
 - Authoritative collection: Firestore `chats/{chatId}`, managed by the website server functions in `src/lib/chat.server.ts`.
 - Ownership: `uid` must equal the verified Firebase UID.
 - Shared fields: `id`, `uid`, `title`, `preview`, `messages` (JSON string using AI SDK message shape: `{id, role, parts}`), `messageCount`, `createdAt`, `updatedAt`, `pinned`, `archived`.
-- Android transport: `GET /api/native/chats`, `GET /api/native/chats?chatId={id}`, `POST /api/native/chats`, `DELETE /api/native/chats?chatId={id}`. All require `Authorization: Bearer <Firebase ID token>`.
+- Android transport: `GET /api/native/chats`, `GET /api/native/chats?chatId={id}`, `POST /api/native/chats`, `PATCH /api/native/chats` (title/pinned/archived), `DELETE /api/native/chats?chatId={id}`. All require `Authorization: Bearer <Firebase ID token>`.
 - Old Android-only records in Worker `chatHistory/{id}` are imported on authenticated list requests. Import is non-destructive; deletion of the shared record also attempts to remove its legacy copy.
 - The migration is best-effort and should be monitored before any legacy collection is retired.
 
@@ -21,7 +21,7 @@ Status: implementation baseline; runtime verification remains required.
 - Do not merge billing catalogs or rewrite existing Google Play product/base-plan identifiers as part of data synchronization.
 
 ## Saved memories and settings
-- Website saved facts currently use owner-scoped `aiMemories/{id}` records and account-level memory preferences; the Worker currently has a legacy `userMemory/{uid}` shape. These schemas are not yet unified by this baseline. Do not silently import or delete these records until a consent-preserving migration adapter is implemented and tested.
+- Canonical saved facts use owner-scoped `aiMemories/{id}` records. Website memory listing imports legacy Worker `userMemory/{uid}.items` with stable IDs, then removes only successfully migrated items from the legacy array. Worker memory reads include canonical records; Worker-created facts are written to `aiMemories`. Memory enablement is shared through `users/{uid}.memoryEnabled`, with the legacy flag used only when the profile has no explicit preference. Runtime migration and deletion behavior still requires testing.
 - Device permissions and active camera/microphone sessions are device-local and must never be synchronized as granted permissions.
 
 ## Reliability and security
