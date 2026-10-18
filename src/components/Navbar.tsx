@@ -33,8 +33,8 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border/60 bg-background/70 backdrop-blur-xl">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 shadow-[0_8px_30px_-24px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+      <nav className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between px-4 sm:px-6">
         <LogoLink />
 
         <div className="hidden items-center gap-1 md:flex">
@@ -92,7 +92,7 @@ export function Navbar() {
         </div>
 
         <button
-          className="rounded-lg p-2 text-muted-foreground md:hidden"
+          className="rounded-xl border border-border/70 bg-card/70 p-2.5 text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/5 md:hidden"
           aria-label="Toggle menu"
           onClick={() => setOpen((v) => !v)}
         >
@@ -101,14 +101,14 @@ export function Navbar() {
       </nav>
 
       {open && (
-        <div className="animate-rise border-t border-border/60 bg-background/95 px-4 pb-4 md:hidden">
+        <div className="animate-rise border-t border-border/70 bg-background/98 px-4 pb-5 shadow-xl backdrop-blur-2xl md:hidden">
           <div className="flex flex-col py-2">
             {links.map((l) => (
               <Link
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-2 py-3 text-sm text-muted-foreground"
+                className="rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary/8 hover:text-foreground"
               >
                 {l.label}
               </Link>
