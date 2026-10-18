@@ -32,7 +32,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BusinessAiStudio } from "@/components/business/BusinessAiStudio";
 import { BusinessCenter } from "@/components/business/BusinessCenter";
+import { BusinessServices } from "@/components/business/BusinessServices";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { speakText } from "@/lib/speech";
 import {
@@ -72,8 +74,7 @@ const EMPTY_ASSISTANT = {
   id: "",
   name: "",
   department: "",
-  persona:
-    "You are the friendly front-desk assistant for our company. Answer customer questions accurately, recommend the right product and collect contact details when someone is interested.",
+  persona: "",
   greeting: "Hi! I'm here to help — what can I do for you?",
   language: "en",
   domains: "",
@@ -190,8 +191,10 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="center">Business Center</TabsTrigger>
           <TabsTrigger value="assistants">Assistants</TabsTrigger>
+          <TabsTrigger value="ai-studio">Assistant Designer</TabsTrigger>
           <TabsTrigger value="channels">Channels</TabsTrigger>
           <TabsTrigger value="inbox">Inbox</TabsTrigger>
+          <TabsTrigger value="services">Services &amp; requests</TabsTrigger>
           <TabsTrigger value="growth">Leads &amp; bookings</TabsTrigger>
           <TabsTrigger value="automation">Automation</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -523,6 +526,14 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             idToken={idToken}
             onAssistantsChanged={(assistants) => setWs({ ...ws, assistants })}
           />
+        </TabsContent>
+
+        <TabsContent value="ai-studio">
+          <BusinessAiStudio assistants={ws.assistants} idToken={idToken} />
+        </TabsContent>
+
+        <TabsContent value="services">
+          <BusinessServices idToken={idToken} />
         </TabsContent>
 
         <TabsContent value="addons">

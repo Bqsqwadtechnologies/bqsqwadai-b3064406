@@ -10,7 +10,12 @@ import { lazy, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Bot,
+  Building2,
   Coins,
+  FlaskConical,
+  CheckCircle2,
+  BellRing,
+  Clapperboard,
   Handshake,
   Film,
   Gauge,
@@ -31,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { RequireAuth } from "@/components/RequireAuth";
 import { LazyPanel } from "@/components/LazyPanel";
 import { AdminOverview } from "@/components/admin/AdminOverview";
+import { AdminPasscodeGate, AdminPasscodeSettings } from "@/components/admin/AdminPasscodeGate";
 import { cn } from "@/lib/utils";
 
 // Admin panels (charts, large tables) are code-split so the rest of the app
@@ -124,6 +130,39 @@ const AdminConsentCenter = lazy(() =>
   import("@/components/admin/AdminConsentCenter").then((m) => ({ default: m.AdminConsentCenter })),
 );
 
+const AdminLegalCenter = lazy(() =>
+  import("@/components/admin/AdminLegalCenter").then((m) => ({ default: m.AdminLegalCenter })),
+);
+
+const AdminStudio = lazy(() =>
+  import("@/components/admin/AdminStudio").then((m) => ({ default: m.AdminStudio })),
+);
+const AdminStudioPayg = lazy(() =>
+  import("@/components/admin/AdminStudioPayg").then((m) => ({ default: m.AdminStudioPayg })),
+);
+const AdminAlerts = lazy(() =>
+  import("@/components/admin/AdminAlerts").then((m) => ({ default: m.AdminAlerts })),
+);
+const AdminAuthMedia = lazy(() =>
+  import("@/components/admin/AdminAuthMedia").then((m) => ({ default: m.AdminAuthMedia })),
+);
+const AdminOrganizationPlans = lazy(() =>
+  import("@/components/admin/AdminOrganizationPlans").then((m) => ({
+    default: m.AdminOrganizationPlans,
+  })),
+);
+
+const AdminPlanTest = lazy(() =>
+  import("@/components/admin/AdminPlanTest").then((m) => ({ default: m.AdminPlanTest })),
+);
+const AdminTestCenter = lazy(() =>
+  import("@/components/admin/AdminTestCenter").then((m) => ({ default: m.AdminTestCenter })),
+);
+
+const AdminTokenPricing = lazy(() =>
+  import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
+);
+
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
     // Note: Use RequireAuth for route protection in the component.
@@ -181,6 +220,20 @@ const CATEGORIES: Category[] = [
     icon: Settings,
     keywords: ["name", "description", "features", "settings", "global"],
     render: () => <AdminAppConfig />,
+  },
+  {
+    id: "plan-test",
+    label: "Plan Test Mode",
+    icon: FlaskConical,
+    keywords: ["test mode", "switch plan", "free plan", "deactivate plan", "activate plan", "testing", "bypass", "user plan"],
+    render: () => <AdminPlanTest />,
+  },
+  {
+    id: "test-center",
+    label: "Test Center",
+    icon: CheckCircle2,
+    keywords: ["test", "pass", "fail", "checks", "verify", "features", "health"],
+    render: () => <AdminTestCenter />,
   },
   {
     id: "monetization",
@@ -287,6 +340,7 @@ const CATEGORIES: Category[] = [
       <>
         <AdminSecurity />
         <AdminVerification />
+        <AdminPasscodeSettings />
         <AdminRoles />
         <AdminAudit />
       </>
@@ -299,6 +353,90 @@ const CATEGORIES: Category[] = [
     icon: ScrollText,
     keywords: ["privacy", "consent", "policy", "cookies", "gdpr", "opt-in", "opt-out", "terms"],
     render: () => <AdminConsentCenter />,
+  },
+  {
+    id: "legal",
+    label: "Legal & privacy pages",
+    icon: ScrollText,
+    keywords: [
+      "legal",
+      "privacy policy",
+      "terms",
+      "terms and conditions",
+      "refund",
+      "copyright",
+      "community guidelines",
+      "ai usage",
+      "account deletion",
+      "sections",
+      "version history",
+      "publish",
+      "last updated",
+    ],
+    render: () => <AdminLegalCenter />,
+  },
+  {
+    id: "organizations",
+    label: "Organization plans",
+    icon: Building2,
+    keywords: [
+      "organization",
+      "organisation",
+      "org plans",
+      "departments",
+      "teams",
+      "workspaces",
+      "member limit",
+      "token allowance",
+      "enterprise",
+    ],
+    render: () => <AdminOrganizationPlans />,
+  },
+  {
+    id: "studio",
+    label: "Organization AI Studio",
+    icon: Building2,
+    keywords: ["studio", "church", "live", "youtube", "streaming", "add-ons", "cameras", "channels", "storage"],
+    render: () => <AdminStudio />,
+  },
+  {
+    id: "studio-payg",
+    label: "Studio pay-as-you-go",
+    icon: Coins,
+    keywords: ["payg", "pay as you go", "test mode", "balance", "deposit", "deactivate", "plan"],
+    render: () => <AdminStudioPayg />,
+  },
+  {
+    id: "alerts",
+    label: "Push notifications & alerts",
+    icon: BellRing,
+    keywords: ["push", "notifications", "alerts", "low balance", "expiry", "daily usage", "sign-in"],
+    render: () => <AdminAlerts />,
+  },
+  {
+    id: "auth-media",
+    label: "Sign-in screen video",
+    icon: Clapperboard,
+    keywords: ["video", "sign in", "sign up", "login", "background", "auth"],
+    render: () => <AdminAuthMedia />,
+  },
+  {
+    id: "tokens",
+    label: "Token & generation costs",
+    icon: Coins,
+    keywords: [
+      "tokens",
+      "token pricing",
+      "input tokens",
+      "output tokens",
+      "model rates",
+      "generation cost",
+      "image cost",
+      "video cost",
+      "transcription",
+      "embeddings",
+    ],
+    render: () => <AdminTokenPricing />,
   },
 
   {
@@ -315,7 +453,9 @@ function AdminPage() {
     <Layout bare>
       <RequireAuth requireAdmin>
         <div className="flex min-h-dvh flex-col overflow-y-auto">
-          <AdminControlCenter />
+          <AdminPasscodeGate>
+            <AdminControlCenter />
+          </AdminPasscodeGate>
         </div>
       </RequireAuth>
     </Layout>

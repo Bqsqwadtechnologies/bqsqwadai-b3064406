@@ -64,7 +64,7 @@ export const Route = createFileRoute("/learn/$subject")({
   },
   errorComponent: ({ error }) => (
     <Layout>
-      <PageHeader title="Subject unavailable" description={error.message} />
+      <PageHeader title="Subject unavailable" description={error instanceof Error ? error.message : "Something went wrong."} />
     </Layout>
   ),
   notFoundComponent: () => (

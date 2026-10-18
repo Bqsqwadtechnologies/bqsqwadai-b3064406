@@ -87,7 +87,7 @@ export async function getPricing(force = false): Promise<PricingConfig> {
         subscriptions: DEFAULT_PRICING.subscriptions.map((plan) => {
           const override = stored.find((s) => s.tier === plan.tier && s.period === plan.period);
           return override
-            ? { ...plan, name: override.name, price: override.price, enabled: override.enabled }
+            ? { ...plan, name: override.name, price: override.price, enabled: override.enabled, includedFeatures: override.includedFeatures ?? [] }
             : plan;
         }),
         promotions: (value.promotions ?? []).map((promo) => ({
@@ -168,7 +168,7 @@ export const ADMIN_CREDITS = 999_999_999;
  */
 export function roundCredits(value: number): number {
   if (!Number.isFinite(value)) return 0;
-  return Math.round(value * 10_000) / 10_000;
+  return Math.round(value * 100_000) / 100_000;
 }
 
 /**
@@ -623,6 +623,7 @@ export async function spendCredits(input: {
     requestId: input.requestId,
     ...(input.metadata ? { metadata: JSON.stringify(input.metadata).slice(0, 2000) } : {}),
   });
+  void import("@/lib/alerts.server").then((m) => m.checkLowCredits(input.uid, after.total)).catch(() => undefined);
   return after;
 }
 
@@ -1254,19 +1255,17 @@ export async function estimateChatCost(input: {
   modelId?: string;
   expectedOutputTokens?: number;
 }): Promise<{ credits: number; maxRequestTokens: number; minimumBalance: number }> {
-  const { getAiModelConfig, estimateCreditsForRequest } = await import("@/lib/ai-models.server");
+  const { getAiModelConfig } = await import("@/lib/ai-models.server");
+  const { priceProviderTokens } = await import("@/lib/usage-billing.server");
   const config = await getAiModelConfig();
+  const quote = await priceProviderTokens({
+    model: input.modelId ?? config.openaiDefaultModel,
+    feature: "chat",
+    inputTokens: Math.ceil(input.inputTokens),
+    outputTokens: input.expectedOutputTokens ?? 2000,
+  });
   return {
-    credits: roundCredits(
-      estimateCreditsForRequest({
-        inputTokens: input.inputTokens,
-        metering: config.metering,
-        ...(input.modelId ? { modelId: input.modelId } : {}),
-        ...(input.expectedOutputTokens === undefined
-          ? {}
-          : { expectedOutputTokens: input.expectedOutputTokens }),
-      }),
-    ),
+    credits: quote.credits,
     maxRequestTokens: config.metering.maxRequestTokens,
     minimumBalance: config.metering.minimumBalance,
   };
@@ -1328,6 +1327,7 @@ export type ChatReservation = {
   /** Balance before the reservation was taken (for the usage dashboard). */
   balanceBefore: number;
   modelId: string;
+  planIncluded: boolean;
 };
 
 export async function getChatReservation(id: string): Promise<ChatReservation | null> {
@@ -1347,6 +1347,7 @@ export async function getChatReservation(id: string): Promise<ChatReservation | 
     admin: doc.admin === true,
     balanceBefore: Number(doc.balanceBefore) || 0,
     modelId: String(doc.modelId ?? ""),
+    planIncluded: doc.planIncluded === true,
   };
 }
 
@@ -1377,6 +1378,7 @@ export async function reserveChatCredits(input: {
   // Idempotent: if the same requestId already reserved/released, return that state.
   const existing = await findChatReservationByRequestId(input.requestId);
   if (existing) {
+    if (existing.uid !== input.uid) throw new Error("This request belongs to another account.");
     return {
       reservationId: existing.id,
       freeEligible: existing.freeEligible,
@@ -1391,9 +1393,11 @@ export async function reserveChatCredits(input: {
   // never claim this — it is read from the Firestore profile, not the request.
   const profile = await adminGetDoc(`users/${input.uid}`);
   const admin = isAdminProfile(profile);
-  const freeEligible = !admin && freeUsage.used < freeLimit;
+  const { planIncludesUsage } = await import("@/lib/usage-billing.server");
+  const planIncluded = await planIncludesUsage(input.uid, "chat");
+  const freeEligible = !admin && !planIncluded && freeUsage.used < freeLimit;
   const estimated = Math.max(0, roundCredits(input.estimatedCost));
-  const cost = admin || freeEligible ? 0 : estimated;
+  const cost = admin || freeEligible || planIncluded ? 0 : estimated;
   
   // 15 free daily requests logic verified: refreshes at midnight UTC.
   let freeConsumed = 0;
@@ -1419,6 +1423,7 @@ export async function reserveChatCredits(input: {
     freeConsumed: 0,
     admin,
     modelId: input.modelId ?? "",
+    planIncluded,
     balanceBefore: readBalance(profile).total,
     createdAt: new Date().toISOString(),
   });
@@ -1548,27 +1553,27 @@ export async function settleChatReservation(
 
   // Real usage wins: when the provider reported tokens, the charge is computed
   // from them using the admin-configured metering rates.
-  const { creditsForUsage, getAiModelConfig, providerCostUsd } = await import(
+  const { getAiModelConfig, providerCostUsd } = await import(
     "@/lib/ai-models.server"
   );
   const config = await getAiModelConfig();
   const hasUsage = (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0;
   const modelId = usage.model ?? reservation.modelId;
+  const { priceProviderTokens } = await import("@/lib/usage-billing.server");
+  const measured = hasUsage ? await priceProviderTokens({
+    model: modelId,
+    provider: usage.provider,
+    feature: "chat",
+    planId: (await getBalance(reservation.uid)).plan,
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+    cachedInputTokens: usage.cachedInputTokens ?? 0,
+  }) : null;
   
   let finalCost = 0;
-  if (!reservation.admin && !reservation.freeEligible) {
+  if (!reservation.admin && !reservation.freeEligible && !reservation.planIncluded) {
     if (hasUsage) {
-      finalCost = roundCredits(
-        creditsForUsage(
-          {
-            inputTokens: usage.inputTokens ?? 0,
-            outputTokens: usage.outputTokens ?? 0,
-            cachedInputTokens: usage.cachedInputTokens ?? 0,
-          },
-          config.metering,
-          modelId,
-        ),
-      );
+      finalCost = measured?.credits ?? 0;
     } else {
       finalCost = Math.max(0, roundCredits(actualCost));
     }
@@ -1578,7 +1583,7 @@ export async function settleChatReservation(
 
   // 15 free daily requests logic: if the reservation was free, we don't adjust the balance here.
   // The dailyUsage counter was already incremented at reservation time.
-  if (!reservation.admin && !reservation.freeEligible) {
+  if (!reservation.admin && !reservation.freeEligible && !reservation.planIncluded) {
     // Reconcile against what was reserved: charge the shortfall, refund the
     // surplus. The extra charge is clamped to the available balance so a
     // balance can never go negative.
@@ -1614,6 +1619,7 @@ export async function settleChatReservation(
     finalCost,
     status: "settled",
     settledAt: new Date().toISOString(),
+    ...(measured ? { providerCostUsd: measured.providerCostUsd, billingPolicyVersion: measured.policy.version, providerRateVersion: measured.ruleVersion } : {}),
   });
 
   await recordProviderUsage({
@@ -1627,7 +1633,7 @@ export async function settleChatReservation(
     model: modelId || "unknown",
     provider: usage.provider ?? "unknown",
     estimatedApiCostUsd:
-      usage.estimatedApiCostUsd ??
+      measured?.providerCostUsd ?? usage.estimatedApiCostUsd ??
       providerCostUsd(
         { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
         config.metering,
@@ -1836,6 +1842,7 @@ export async function listChatReservations(limit = 400): Promise<ChatReservation
       freeEligible: r.freeEligible === true,
       freeConsumed: Number(r.freeConsumed) || 0,
       admin: r.admin === true,
+      planIncluded: r.planIncluded === true,
       balanceBefore: Number(r.balanceBefore) || 0,
       modelId: String(r.modelId ?? ""),
     }))

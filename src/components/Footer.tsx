@@ -27,6 +27,7 @@ const legal = [
 const products = [
   { to: "/chat", label: "General AI" },
   { to: "/business", label: "Business" },
+  { to: "/organization", label: "Organization AI" },
   { to: "/learning", label: "Learning AI" },
   { to: "/learn", label: "Explore subjects" },
   { to: "/companion", label: "Loneliness AI" },

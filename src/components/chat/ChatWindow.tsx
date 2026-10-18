@@ -13,6 +13,7 @@ import { sanitizeChatMessages } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { useAuth } from "@/lib/auth-context";
+import { promptSignIn } from "@/lib/sign-in-prompt";
 import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { useDictation } from "@/hooks/use-dictation";
@@ -263,6 +264,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     const text = val.trim();
     const currentAttachments = readyParts();
     if (!text && currentAttachments.length === 0) return;
+    // Everything is visible to visitors, but the AI only works after sign-in.
+    // The typed message stays in the box so nothing is lost.
+    if (!user) { promptSignIn(); return; }
 
     // --- Capability layer (Stage 1: call_contact) -------------------------
     // Runs before the model so BQ Sqwad AI never claims an action the app did
@@ -299,11 +303,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       // for me?" → normal AI). Only a clear instruction loads the engine, and
       // even then only the instant local parser runs — no remote interpreter,
       // no timeout, no freeze.
-      const deviceOutcome = couldBeDeviceCommand(text)
-        ? await import("@/lib/device/spoken").then((m) =>
-            m.handleSpokenDeviceCommand(text, { allowRemoteInterpreter: false }),
-          )
-        : null;
+      // Typed chat only runs a phone action when the user DELIBERATELY asks
+      // for one with the "/phone" (or "/device") prefix. Everyday words like
+      // "open", "call" or "text" always go straight to the AI.
+      const commandMatch = /^\/(phone|device)\s+(.+)$/i.exec(text.trim());
+      const commandText = commandMatch?.[2]?.trim() ?? "";
+      const deviceOutcome =
+        commandText && couldBeDeviceCommand(commandText)
+          ? await import("@/lib/device/spoken").then((m) =>
+              m.handleSpokenDeviceCommand(commandText, { allowRemoteInterpreter: false }),
+            )
+          : null;
       if (deviceOutcome) {
         setInput("");
         setIsTyping(false);
@@ -355,7 +365,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         ]);
       }
     }
-  }, [sendMessage, readyParts, clearAttachments, setMessages, error]);
+  }, [sendMessage, readyParts, clearAttachments, setMessages, error, user]);
 
   return (
     <div className="flex h-dvh flex-col bg-black text-white">

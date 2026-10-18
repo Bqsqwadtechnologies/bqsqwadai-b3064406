@@ -261,8 +261,29 @@ export function segmentSpeech(text: string, maxChars = SEGMENT_CHARS): string[] 
   return out;
 }
 
+/**
+ * Resolves once the browser's voice engine has loaded its voices (or after a
+ * short grace period — some browsers never fire voiceschanged). Speaking
+ * before this point is silently dropped on several mobile browsers.
+ */
+let deviceVoiceReady: Promise<void> | null = null;
+function waitForDeviceVoice(): Promise<void> {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve();
+  if (window.speechSynthesis.getVoices().length > 0) return Promise.resolve();
+  deviceVoiceReady ??= new Promise<void>((resolve) => {
+    const done = () => {
+      window.speechSynthesis.removeEventListener?.("voiceschanged", done);
+      resolve();
+    };
+    window.speechSynthesis.addEventListener?.("voiceschanged", done);
+    setTimeout(done, 1500);
+  });
+  return deviceVoiceReady;
+}
+
 /** Legacy on-device voice — the fallback when AI voices are unavailable. */
-function speakOnDeviceSegment(text: string, opts: { rate?: number; lang?: string }): Promise<void> {
+async function speakOnDeviceSegment(text: string, opts: { rate?: number; lang?: string }): Promise<void> {
+  await waitForDeviceVoice();
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       resolve();

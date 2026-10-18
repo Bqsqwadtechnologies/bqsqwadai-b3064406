@@ -155,6 +155,37 @@ body {
 
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Readable base text everywhere; long words and links never overflow. */
+  body {
+    font-size: 1rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  p,
+  li {
+    line-height: 1.65;
+  }
+  img,
+  video,
+  svg,
+  canvas {
+    max-width: 100%;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font-size: max(1rem, 16px);
+  }
+  label {
+    line-height: 1.4;
+  }
+  table {
+    width: 100%;
   }
 
   h1 {
@@ -355,4 +386,37 @@ html:not(.dark) h4 {
 html:not(.dark) input::placeholder,
 html:not(.dark) textarea::placeholder {
   color: oklch(0.55 0.02 262);
+}
+
+/* ---------------------------------------------------------------------------
+ * Shared layout rhythm — one container width and one spacing scale site-wide.
+ * ------------------------------------------------------------------------- */
+@utility page-shell {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2rem);
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+
+@utility section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.25rem, 3vw, 2rem);
+}
+
+@utility form-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+/* Tiny helper text is raised to a legible minimum. */
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.75rem !important;
+}
+.text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.35rem;
 }

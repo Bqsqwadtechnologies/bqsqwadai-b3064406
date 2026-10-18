@@ -1,0 +1,61 @@
+/** Private cost-plus billing; changing percentages never writes provider rates. */
+import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { getBalance, getPricing } from "@/lib/credits.server";
+import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
+import { isPlanFeatureIncluded, usageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
+import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
+import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, type ConnectionRates } from "@/lib/provider-rate-defaults";
+
+export async function getUsageBillingPolicy(): Promise<UsageBillingPolicy> {
+  const row = await adminGetDoc("config/usageBilling");
+  return normaliseUsagePolicy(row);
+}
+
+export async function saveUsageBillingPolicy(input: Omit<UsageBillingPolicy, "version">): Promise<UsageBillingPolicy> {
+  if (!Number.isFinite(input.markupPercent) || input.markupPercent < 0 || !Number.isFinite(input.feePercent) || input.feePercent < 0 || input.usdPerCredit === null || !Number.isFinite(input.usdPerCredit) || input.usdPerCredit <= 0) throw new Error("Enter valid percentages and a positive USD value per credit.");
+  const current = await getUsageBillingPolicy();
+  const next = { ...input, version: current.version + 1 };
+  await adminSetDoc("config/usageBilling", { ...next, schemaVersion: USAGE_POLICY_SCHEMA, customized: true, updatedAt: new Date().toISOString() });
+  return next;
+}
+
+export async function planIncludesUsage(uid: string, feature: string): Promise<boolean> {
+  const [balance, pricing] = await Promise.all([getBalance(uid), getPricing()]);
+  const plan = pricing.subscriptions.find((p) => p.id === balance.plan);
+  return isPlanFeatureIncluded(plan, balance.subscriptionExpiresAt, feature);
+}
+
+export function canonicalProvider(provider: string, model: string): string {
+  const key = provider.toLowerCase();
+  if (key.includes("openai")) return "openai";
+  if (key.includes("gateway")) return "lovable-gateway";
+  if (key.includes("gemini") || key === "google") return "google-gemini";
+  if (/^gpt-|^o[134]/.test(model)) return "openai";
+  if (model.startsWith("gemini")) return "google-gemini";
+  return provider;
+}
+
+export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number; audioInputTokens?: number; audioOutputTokens?: number; imageTextInput?: boolean }) {
+  const provider = canonicalProvider(input.provider ?? "", input.model);
+  const [rule, policy] = await Promise.all([resolveTokenRule({ ...input, provider }), getUsageBillingPolicy()]);
+  if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
+  const providerCostUsd = providerTokenCost(tokenRates(rule), input);
+  return { credits: usageCredits(providerCostUsd, policy), providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
+}
+
+export async function getConnectionRates(): Promise<ConnectionRates> {
+  const row = await adminGetDoc("config/providerConnections");
+  return Object.fromEntries(Object.entries(CONNECTION_DEFAULTS).map(([key, fallback]) => [key, typeof row?.[key] === "number" && Number.isFinite(row[key]) && row[key] >= 0 ? row[key] : fallback])) as ConnectionRates;
+}
+
+export async function saveConnectionRates(rates: ConnectionRates) {
+  for (const key of Object.keys(CONNECTION_DEFAULTS) as (keyof ConnectionRates)[]) if (!Number.isFinite(rates[key]) || rates[key] < 0) throw new Error("Enter non-negative provider minute costs.");
+  await adminSetDoc("config/providerConnections", { ...rates, updatedAt: new Date().toISOString() });
+  return rates;
+}
+
+export async function priceProviderDuration(kind: keyof ConnectionRates, seconds: number) {
+  const [rates, policy] = await Promise.all([getConnectionRates(), getUsageBillingPolicy()]);
+  const providerCostUsd = durationCost(seconds, rates[kind]);
+  return { credits: usageCredits(providerCostUsd, policy), providerCostUsd, policy };
+}

@@ -90,6 +90,7 @@ export const Route = createFileRoute("/api/chat")({
 
           const { clampAssistantInput } = await import("@/lib/assistant.server");
           const { getMainChatModel } = await import("@/lib/main-chat.server");
+          await (await import("@/lib/ai-models.server")).getAiModelConfig();
           const { classifyRoutingTier } = await import("@/lib/ai-models.server");
           const { sanitizeChatMessages, sanitizeAttachmentList } = await import(
             "@/lib/chat-attachments"
@@ -144,6 +145,14 @@ export const Route = createFileRoute("/api/chat")({
             }
           }
 
+          // Signed-out visitors can see every feature, but the AI only replies after sign-in.
+          if (uid === "GUEST") {
+            return new Response(
+              JSON.stringify({ error: "SIGN_IN_REQUIRED", message: "Please sign in or create a free account to chat with BQ Sqwad AI." }),
+              { status: 401, headers: { "Content-Type": "application/json" } },
+            );
+          }
+
           const { estimateChatCost, reserveChatCredits, settleChatReservation } = await import("@/lib/credits.server");
           
           let reservationId: string | null = null;
@@ -152,7 +161,8 @@ export const Route = createFileRoute("/api/chat")({
             const reservation = await reserveChatCredits({ 
               uid, 
               estimatedCost: costResult.credits, 
-              requestId: ctx.requestId
+              requestId: ctx.requestId,
+              modelId: MODEL_ID,
             });
             
             if (!reservation.reservationId) {
@@ -262,8 +272,15 @@ export const Route = createFileRoute("/api/chat")({
             }),
             execute: async ({ query }) => {
               try {
-                const { searchWeb } = await import("@/lib/search.server");
-                const res = await searchWeb(query, 5);
+                const { searchWebCharged } = await import("@/lib/search.server");
+                const res = await searchWebCharged({
+                  uid,
+                  query,
+                  limit: 5,
+                  feature: "chat.web_search",
+                  deep: deep === true,
+                  requestId: ctx.requestId,
+                });
                 logTrace(ctx, "web_search executed", {
                   provider: res.provider,
                   count: res.results.length,
@@ -276,7 +293,8 @@ export const Route = createFileRoute("/api/chat")({
                 };
               } catch (e) {
                 logError(ctx, "web_search failed", e);
-                return { error: "Web search is temporarily unavailable.", results: [] };
+                const msg = e instanceof Error && /credits|Sign in/.test(e.message) ? e.message : "Web search is temporarily unavailable.";
+                return { error: msg, results: [] };
               }
             },
           });
@@ -400,10 +418,10 @@ VIDEO: You have a real tool called generate_video. Whenever the user asks you to
                   const finishTasks = async () => {
                     try {
                       if (reservationId) {
+                        const { reportedTurnUsage } = await import("@/lib/provider-usage");
                         await settleChatReservation(reservationId, 0, {
-                          inputTokens: res.usage?.inputTokens ?? 0,
-                          outputTokens: res.usage?.outputTokens ?? 0,
-                          model: MODEL_ID,
+                          ...reportedTurnUsage(res),
+                          model: res.response?.modelId ?? MODEL_ID,
                           requestId: ctx.requestId,
                           status: "completed"
                         });

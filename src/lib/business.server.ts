@@ -321,7 +321,10 @@ export async function requireBusinessAccess(
 ): Promise<BusinessAccess> {
   const access = await getAccess(user.uid);
   if (access.active) return access;
-  if (user.isAdmin) return { ...access, active: true, status: access.status };
+  if (user.isAdmin) {
+    const { adminBypass } = await import("@/lib/admin-plan-switch.server");
+    if (await adminBypass(user).catch(() => true)) return { ...access, active: true, status: access.status };
+  }
   await logAudit({
     uid: user.uid,
     email: user.email,

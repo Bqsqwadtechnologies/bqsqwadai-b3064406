@@ -87,7 +87,7 @@ export const DEFAULT_AI_MODELS: AiModelConfig = {
 
 let cache: AiModelConfig = DEFAULT_AI_MODELS;
 let loadedAt = 0;
-const TTL = 60_000;
+const TTL = 5_000;
 
 function normalise(raw: Record<string, unknown> | null): AiModelConfig {
   if (!raw) return DEFAULT_AI_MODELS;

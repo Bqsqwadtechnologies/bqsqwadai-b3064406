@@ -304,6 +304,69 @@ function AiModelSettings() {
           "Reserved for exceptionally difficult tasks only.",
         )}
       </div>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-medium">Compare OpenAI models (USD per 1M tokens)</h3>
+          <button
+            type="button"
+            className="rounded-md border border-primary/40 px-3 py-1 text-xs text-primary hover:bg-primary/10"
+            onClick={() =>
+              setConfig({
+                ...config,
+                openaiDefaultModel: "gpt-5-nano",
+                openaiStrongModel: "gpt-5.6-luna",
+                openaiExtremeModel: "gpt-5.6-terra",
+              })
+            }
+          >
+            Save-money preset
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Click a button to put that model in a slot, then press Deploy live — it is used by every chat within 5 seconds. Fast models answer quickest.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="text-muted-foreground">
+              <tr className="text-left">
+                <th className="py-1 pr-2">Model</th>
+                <th className="pr-2">Input</th>
+                <th className="pr-2">Output</th>
+                <th className="pr-2">Quality</th>
+                <th>Use as</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MODEL_PRICES.map((m) => (
+                <tr key={m.id} className="border-t border-white/10">
+                  <td className="py-1 pr-2 font-mono">{m.id}</td>
+                  <td className="pr-2">${m.input}</td>
+                  <td className="pr-2">${m.output}</td>
+                  <td className="pr-2">{m.quality}</td>
+                  <td className="space-x-1 whitespace-nowrap">
+                    {(
+                      [
+                        ["openaiDefaultModel", "Default"],
+                        ["openaiStrongModel", "Strong"],
+                        ["openaiExtremeModel", "Max"],
+                      ] as const
+                    ).map(([k, l]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`rounded border px-1.5 py-0.5 ${config[k] === m.id ? "border-primary text-primary" : "border-white/15"}`}
+                        onClick={() => setConfig({ ...config, [k]: m.id })}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
       <div>
         <h3 className="font-medium">Credit metering</h3>
         <p className="text-xs text-muted-foreground">
@@ -340,7 +403,7 @@ function AiModelSettings() {
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" onClick={() => void save()} disabled={busy}>
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-          Save configuration
+          Deploy live
         </Button>
         <Button size="sm" variant="outline" onClick={() => void load()} disabled={busy}>
           Reload
@@ -358,3 +421,13 @@ function AiModelSettings() {
     </div>
   );
 }
+
+/** Provider list prices (USD per 1M tokens), cheapest first. */
+const MODEL_PRICES = [
+  { id: "gpt-5-nano", input: 0.05, output: 0.4, quality: "Basic · fastest" },
+  { id: "gpt-5.6-luna", input: 0.2, output: 1.2, quality: "Good · fast" },
+  { id: "gpt-5-mini", input: 0.25, output: 2, quality: "Good" },
+  { id: "gpt-5.4-mini", input: 0.75, output: 4.5, quality: "Very good" },
+  { id: "gpt-5.6-terra", input: 2, output: 12, quality: "Strong" },
+  { id: "gpt-5.6-sol", input: 4, output: 20, quality: "Top · expensive" },
+];
