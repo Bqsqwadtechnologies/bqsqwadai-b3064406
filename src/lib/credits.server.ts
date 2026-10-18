@@ -213,6 +213,63 @@ function readBalance(profile: UserDoc | null): CreditBalance {
   };
 }
 
+/**
+ * Apply the same Worker-managed daily allowance and one-time trial grant before
+ * a website spend. The account document is shared with Android; the write uses
+ * an update-time precondition so simultaneous app/site requests cannot both
+ * initialise or spend the same bucket.
+ */
+async function ensureSharedAllowances(uid: string): Promise<void> {
+  const [dailyConfig, trialConfig, profile] = await Promise.all([
+    adminGetDoc("adminAdvancedOptions/daily_free_credits_config").catch(() => null),
+    adminGetDoc("adminAdvancedOptions/credit_trial_config").catch(() => null),
+    adminGetDoc(`users/${uid}`),
+  ]);
+  if (!profile) throw new Error("Account not found.");
+  const now = new Date();
+  const dailyEnabled = dailyConfig == null ? true : dailyConfig.enabled === true;
+  const dailyCredits = Math.max(0, Math.min(100000, Number(dailyConfig?.credits ?? 5)));
+  const zone = String(dailyConfig?.timeZone || profile.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
+  const renewal = String(dailyConfig?.renewalTime || profile.dailyFreeCreditsRenewalTime || "00:00");
+  const today = dailyCreditDateKey(now, zone, renewal);
+  const dailyNeedsRefresh = dailyEnabled && dailyCredits > 0 &&
+    (String(profile.dailyFreeCreditsDate || "") !== today || String(profile.dailyFreeCreditsTimeZone || "") !== zone);
+  const trialEnabled = trialConfig?.enabled === true;
+  const trialCredits = Math.max(0, Number(trialConfig?.credits || 0));
+  const trialDays = Math.max(1, Math.min(30, Number(trialConfig?.days || 5)));
+  const trialNeedsGrant = trialEnabled && trialCredits > 0 && !profile.creditTrialGrantedAt;
+  if (!dailyNeedsRefresh && !trialNeedsGrant) return;
+
+  await adminUpdateAtomic(`users/${uid}`, (current) => {
+    if (!current) throw new Error("Account not found.");
+    const patch: Record<string, unknown> = {};
+    if (dailyEnabled && dailyCredits > 0) {
+      const currentZone = String(current.dailyFreeCreditsTimeZone || "");
+      const currentDate = String(current.dailyFreeCreditsDate || "");
+      if (currentDate !== today || currentZone !== zone) {
+        patch.dailyFreeCredits = dailyCredits;
+        patch.dailyFreeCreditsDate = today;
+        patch.dailyFreeCreditsTimeZone = zone;
+        patch.dailyFreeCreditsRenewalTime = renewal;
+        patch.dailyFreeCreditsGrantedAt = now.toISOString();
+      }
+    }
+    if (trialEnabled && trialCredits > 0 && !current.creditTrialGrantedAt) {
+      patch.trialCredits = trialCredits;
+      patch.trialExpiresAt = new Date(now.getTime() + trialDays * 86_400_000).toISOString();
+      patch.creditTrialGrantedAt = now.toISOString();
+    }
+    if (Object.keys(patch).length === 0) {
+      // A concurrent request already refreshed the allowance. A harmless
+      // timestamp patch keeps the optimistic-concurrency helper well-defined.
+      patch.updatedAt = current.updatedAt ?? now.toISOString();
+    } else {
+      patch.updatedAt = now.toISOString();
+    }
+    return { patch, result: true };
+  });
+}
+
 export async function getBalance(uid: string): Promise<CreditBalance> {
   const profile = await adminGetDoc(`users/${uid}`);
   return readBalance(profile);
@@ -542,86 +599,88 @@ export async function spendCredits(input: {
   credits: number;
   note?: string;
   reason?: string;
-  /** Marks the movement as ordinary feature usage in the ledger. */
   type?: Extract<LedgerType, "spend" | "usage">;
   metadata?: Record<string, unknown>;
   requestId?: string;
 }): Promise<CreditBalance> {
-  // Fractional charges are supported: usage-metered AI requests can cost
-  // 0.004 credits just as easily as 2.35.
   const cost = Math.max(0, roundCredits(input.credits));
-  const profile = await adminGetDoc(`users/${input.uid}`);
+  let profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   if (profile.suspended === true) throw new Error("Your account is suspended.");
-
-  const balance = readBalance(profile);
+  let balance = readBalance(profile);
   if (cost === 0) return balance;
-  // Admin accounts are never charged — every feature stays testable. When
-  // Admin Test Mode is on the skipped cost is still recorded as a provider cost
-  // so real API spend during testing remains visible in the admin dashboard.
+
   if (isAdminProfile(profile)) {
     const testMode = await getAdminTestMode();
     await writeLedger({
-      uid: input.uid,
-      type: input.type ?? "spend",
-      feature: input.feature,
-      credits: 0,
-      balanceAfter: balance.total,
-      note: input.note
-        ? `${input.note} (admin${testMode.enabled ? " test mode" : ""}, not charged)`
-        : `admin${testMode.enabled ? " test mode" : ""}, not charged`,
+      uid: input.uid, type: input.type ?? "spend", feature: input.feature,
+      credits: 0, balanceAfter: balance.total,
+      note: input.note ? `${input.note} (admin${testMode.enabled ? " test mode" : ""}, not charged)` : `admin${testMode.enabled ? " test mode" : ""}, not charged`,
       reason: input.reason ?? "Administrator bypass — feature testing",
     });
-    await recordProviderCost({
-      uid: input.uid,
-      feature: input.feature,
-      creditsWaived: cost,
-      testMode: testMode.enabled,
-      note: input.note,
-    });
+    await recordProviderCost({ uid: input.uid, feature: input.feature, creditsWaived: cost, testMode: testMode.enabled, note: input.note });
     const { logAudit } = await import("@/lib/audit.server");
     await logAudit({
-      actorUid: input.uid,
-      actorEmail: typeof profile.email === "string" ? profile.email : null,
-      action: "credits.admin_bypass",
-      target: input.feature,
-      amount: cost,
+      actorUid: input.uid, actorEmail: typeof profile.email === "string" ? profile.email : null,
+      action: "credits.admin_bypass", target: input.feature, amount: cost,
       metadata: { note: input.note, testMode: testMode.enabled },
     });
     return balance;
   }
+
+  // Initialise the same date-scoped daily and one-time trial buckets used by
+  // the native Worker before checking or deducting the shared account balance.
+  await ensureSharedAllowances(input.uid);
+  profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile) throw new Error("Account not found.");
+  balance = readBalance(profile);
   if (balance.total < cost) {
-    throw new Error(
-      `Not enough credits. This costs ${cost} credits and you have ${balance.total}. Visit the Credit Store to top up.`,
-    );
+    throw new Error(`Not enough credits. This costs ${cost} credits and you have ${balance.total}. Visit the Credit Store to top up.`);
   }
 
-  const fromSub = Math.min(balance.subscription, cost);
-  const fromPerm = cost - fromSub;
-  const patch: Record<string, unknown> = {
-    credits: balance.permanent - fromPerm,
-    subCredits: balance.subscription - fromSub,
-    updatedAt: new Date(),
-  };
-  await adminSetDoc(`users/${input.uid}`, patch);
+  const after = await adminUpdateAtomic(`users/${input.uid}`, (current) => {
+    if (!current) throw new Error("Account not found.");
+    if (current.suspended === true) throw new Error("Your account is suspended.");
+    const liveBalance = readBalance(current);
+    if (liveBalance.total < cost) throw new Error(`Not enough credits. This costs ${cost} credits and you have ${liveBalance.total}. Visit the Credit Store to top up.`);
+    const fromDaily = Math.min(liveBalance.daily, cost);
+    const afterDaily = cost - fromDaily;
+    const fromTrial = Math.min(liveBalance.trial, afterDaily);
+    const afterTrial = afterDaily - fromTrial;
+    const fromSub = Math.min(liveBalance.subscription, afterTrial);
+    const fromPerm = afterTrial - fromSub;
+    const next: CreditBalance = {
+      ...liveBalance,
+      daily: liveBalance.daily - fromDaily,
+      trial: liveBalance.trial - fromTrial,
+      subscription: liveBalance.subscription - fromSub,
+      permanent: liveBalance.permanent - fromPerm,
+      total: liveBalance.total - cost,
+    };
+    return {
+      patch: {
+        credits: next.permanent,
+        subCredits: next.subscription,
+        trialCredits: next.trial,
+        dailyFreeCredits: next.daily,
+        dailyFreeCreditsDate: liveBalance.dailyDate,
+        dailyFreeCreditsTimeZone: liveBalance.dailyFreeCreditsTimeZone,
+        dailyFreeCreditsRenewalTime: liveBalance.dailyFreeCreditsRenewalTime,
+        updatedAt: new Date().toISOString(),
+      },
+      result: next,
+    };
+  });
 
-  const after: CreditBalance = {
-    permanent: balance.permanent - fromPerm,
-    subscription: balance.subscription - fromSub,
-    total: balance.total - cost,
-    subscriptionExpiresAt: balance.subscriptionExpiresAt,
-    plan: balance.plan,
-  };
   await writeLedger({
-    uid: input.uid,
-    type: input.type ?? "spend",
-    feature: input.feature,
-    credits: -cost,
-    balanceAfter: after.total,
-    note: input.note,
-    reason: input.reason,
-    requestId: input.requestId,
-    ...(input.metadata ? { metadata: JSON.stringify(input.metadata).slice(0, 2000) } : {}),
+    uid: input.uid, type: input.type ?? "spend", feature: input.feature,
+    credits: -cost, balanceAfter: after.total, note: input.note,
+    reason: input.reason, requestId: input.requestId,
+    metadata: JSON.stringify({
+      ...(input.metadata ?? {}),
+      buckets: { daily: balance.daily > 0, trial: balance.trial > 0 },
+      sharedBalance: true,
+    }).slice(0, 2000),
   });
   void import("@/lib/alerts.server").then((m) => m.checkLowCredits(input.uid, after.total)).catch(() => undefined);
   return after;
