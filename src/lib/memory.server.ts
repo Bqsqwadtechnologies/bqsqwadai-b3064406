@@ -74,8 +74,56 @@ async function ownedRows(ownerUid: string): Promise<Record<string, unknown>[]> {
   }) as Promise<Record<string, unknown>[]>;
 }
 
+/**
+ * One-time, retry-safe compatibility import for older Android facts stored in
+ * userMemory/{uid}. The stable legacy ID is retained in aiMemories so edits and
+ * deletions address the same logical fact on both platforms.
+ */
+async function importLegacyMemories(ownerUid: string): Promise<void> {
+  const legacy = await adminGetDoc(`userMemory/${ownerUid}`);
+  if (!legacy || !Array.isArray(legacy.items) || legacy.items.length === 0) return;
+  const existing = await ownedRows(ownerUid);
+  const existingIds = new Set(existing.map((row) => String(row.id ?? row.__id ?? "")));
+  const migratedIds = new Set<string>();
+  for (const raw of legacy.items.slice(-500)) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const legacyId = String(item.id ?? "");
+    const value = String(item.text ?? "").trim().slice(0, 1000);
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(legacyId) || !value) continue;
+    if (!existingIds.has(legacyId)) {
+      const now = new Date().toISOString();
+      await adminSetDoc(`aiMemories/${legacyId}`, {
+        id: legacyId,
+        ownerUid,
+        category: "other",
+        key: value.slice(0, 120),
+        value,
+        source: item.source === "assistant" ? "assistant" : "user",
+        pinned: false,
+        createdAt: String(item.createdAt ?? now),
+        updatedAt: now,
+      } as never);
+      existingIds.add(legacyId);
+    }
+    migratedIds.add(legacyId);
+  }
+  if (migratedIds.size > 0) {
+    // Remove only entries successfully represented in the canonical collection;
+    // preserve the preference and any entries that failed validation/import.
+    await adminSetDoc(`userMemory/${ownerUid}`, {
+      items: legacy.items.filter((item: unknown) => {
+        const id = item && typeof item === "object" ? String((item as Record<string, unknown>).id ?? "") : "";
+        return !migratedIds.has(id);
+      }),
+      updatedAt: new Date().toISOString(),
+    } as never);
+  }
+}
+
 /** Every remembered fact, newest first, pinned entries on top. */
 export async function listMemories(ownerUid: string): Promise<MemoryEntry[]> {
+  await importLegacyMemories(ownerUid);
   const rows = await ownedRows(ownerUid);
   return rows
     .map((row) => mapRow(String(row.id ?? row.__id ?? newId()), row))
@@ -143,6 +191,17 @@ export async function deleteMemory(ownerUid: string, id: string): Promise<void> 
   const row = await adminGetDoc(`aiMemories/${id}`);
   if (!row || row.ownerUid !== ownerUid) throw new Error("You do not have permission to delete this memory.");
   await adminDeleteDoc(`aiMemories/${id}`);
+  // Compatibility cleanup: if this item came from the older Android memory
+  // array, remove that legacy copy too so it cannot reappear in model context.
+  const legacy = await adminGetDoc(`userMemory/${ownerUid}`);
+  if (legacy && Array.isArray(legacy.items)) {
+    await adminSetDoc(`userMemory/${ownerUid}`, {
+      items: legacy.items.filter((item: unknown) =>
+        !(item && typeof item === "object" && String((item as Record<string, unknown>).id ?? "") === id),
+      ),
+      updatedAt: new Date().toISOString(),
+    } as never);
+  }
   void import("@/lib/chat-context.server").then(({ invalidateChatContext }) =>
     invalidateChatContext(ownerUid),
   );
@@ -151,6 +210,13 @@ export async function deleteMemory(ownerUid: string, id: string): Promise<void> 
 export async function clearMemories(ownerUid: string): Promise<number> {
   const all = await listMemories(ownerUid);
   await Promise.all(all.map((entry) => adminDeleteDoc(`aiMemories/${entry.id}`)));
+  const legacy = await adminGetDoc(`userMemory/${ownerUid}`);
+  if (legacy && Array.isArray(legacy.items) && legacy.items.length) {
+    await adminSetDoc(`userMemory/${ownerUid}`, {
+      items: [],
+      updatedAt: new Date().toISOString(),
+    } as never);
+  }
   void import("@/lib/chat-context.server").then(({ invalidateChatContext }) =>
     invalidateChatContext(ownerUid),
   );
