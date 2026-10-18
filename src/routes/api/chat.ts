@@ -418,10 +418,10 @@ VIDEO: You have a real tool called generate_video. Whenever the user asks you to
                   const finishTasks = async () => {
                     try {
                       if (reservationId) {
+                        const { reportedTurnUsage } = await import("@/lib/provider-usage");
                         await settleChatReservation(reservationId, 0, {
-                          inputTokens: res.usage?.inputTokens ?? 0,
-                          outputTokens: res.usage?.outputTokens ?? 0,
-                          model: MODEL_ID,
+                          ...reportedTurnUsage(res),
+                          model: res.response?.modelId ?? MODEL_ID,
                           requestId: ctx.requestId,
                           status: "completed"
                         });
