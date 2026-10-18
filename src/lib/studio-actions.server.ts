@@ -441,7 +441,6 @@ export async function runPrices(): Promise<Record<string, number>> {
 /* Professional image editing                                                */
 /* -------------------------------------------------------------------------- */
 
-import { getPricing, refundCredits, spendCredits } from "@/lib/credits.server";
 import {
   imageEditCost,
   musicRate,

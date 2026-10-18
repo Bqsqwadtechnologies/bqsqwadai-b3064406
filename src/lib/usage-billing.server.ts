@@ -3,23 +3,18 @@ import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
 import { isPlanFeatureIncluded, usageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
+import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
 
 export async function getUsageBillingPolicy(): Promise<UsageBillingPolicy> {
   const row = await adminGetDoc("config/usageBilling");
-  const percent = (value: unknown, fallback: number) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
-  return {
-    markupPercent: percent(row?.markupPercent, 80),
-    feePercent: percent(row?.feePercent, 30),
-    usdPerCredit: typeof row?.usdPerCredit === "number" && row.usdPerCredit > 0 ? row.usdPerCredit : null,
-    version: typeof row?.version === "number" ? row.version : 0,
-  };
+  return normaliseUsagePolicy(row);
 }
 
 export async function saveUsageBillingPolicy(input: Omit<UsageBillingPolicy, "version">): Promise<UsageBillingPolicy> {
   if (!Number.isFinite(input.markupPercent) || input.markupPercent < 0 || !Number.isFinite(input.feePercent) || input.feePercent < 0 || input.usdPerCredit === null || !Number.isFinite(input.usdPerCredit) || input.usdPerCredit <= 0) throw new Error("Enter valid percentages and a positive USD value per credit.");
   const current = await getUsageBillingPolicy();
   const next = { ...input, version: current.version + 1 };
-  await adminSetDoc("config/usageBilling", { ...next, updatedAt: new Date().toISOString() });
+  await adminSetDoc("config/usageBilling", { ...next, schemaVersion: USAGE_POLICY_SCHEMA, customized: true, updatedAt: new Date().toISOString() });
   return next;
 }
 
