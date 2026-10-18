@@ -91,11 +91,11 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="More options" className="h-12 w-12 text-silver hover:text-foreground">
+          <Button variant="ghost" size="icon" aria-label="More options" className="h-10 w-10 rounded-xl border border-border/60 bg-card/70 text-muted-foreground shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground">
             {triggerIcon || <MoreVertical className="size-5" />}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-border/70 bg-card/95 p-2 shadow-2xl backdrop-blur-2xl">
           {conversation && user && (
             <>
               <DropdownMenuLabel>Conversation</DropdownMenuLabel>
@@ -119,36 +119,36 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
             </>
           )}
 
-          <DropdownMenuLabel className="px-3 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">App Options</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-3 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-muted-foreground">App Options</DropdownMenuLabel>
           
           {(isAdmin || user?.email === "isaacoshiomole0@gmail.com") && (
-            <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon">
+            <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-semibold text-primary focus:bg-primary/10 focus:text-primary">
               <Link to="/admin" className="flex items-center gap-2">Admin Dashboard</Link>
             </DropdownMenuItem>
           )}
 
-          <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+          <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
             <Link to="/settings" className="flex items-center gap-2">Settings</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+          <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
             <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+          <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
             <Link to="/organization" className="flex items-center gap-2">Organization AI</Link>
           </DropdownMenuItem>
           
           {user && (
             <>
-              <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
                 <Link to="/profile" className="flex items-center gap-2">Account</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
                 <Link to="/settings" className="flex items-center gap-2">Memory</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
                 <Link to="/credits" className="flex items-center gap-2">Balance & Credits</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold">
+              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
                 <Link to="/referrals" className="flex items-center gap-2">Referral dashboard</Link>
               </DropdownMenuItem>
             </>
