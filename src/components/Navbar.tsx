@@ -101,14 +101,14 @@ export function Navbar() {
       </nav>
 
       {open && (
-        <div className="animate-rise border-t border-border/70 bg-background/98 px-4 pb-5 shadow-xl backdrop-blur-2xl md:hidden">
+        <div className="animate-rise border-t border-border/70 bg-background/95 px-4 pb-5 shadow-xl backdrop-blur-2xl md:hidden">
           <div className="flex flex-col py-2">
             {links.map((l) => (
               <Link
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary/8 hover:text-foreground"
+                className="rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground"
               >
                 {l.label}
               </Link>
