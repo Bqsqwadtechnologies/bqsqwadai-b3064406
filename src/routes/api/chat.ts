@@ -278,6 +278,7 @@ export const Route = createFileRoute("/api/chat")({
                   query,
                   limit: 5,
                   feature: "chat.web_search",
+                  deep: deep === true,
                   requestId: ctx.requestId,
                 });
                 logTrace(ctx, "web_search executed", {

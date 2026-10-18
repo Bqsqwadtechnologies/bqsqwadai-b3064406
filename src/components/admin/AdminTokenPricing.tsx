@@ -25,6 +25,7 @@ import {
 } from "@/lib/organization.functions";
 import type { GenerationRule, TokenRule } from "@/lib/token-pricing";
 import type { UsageBillingPolicy } from "@/lib/usage-billing";
+import { DEFAULT_USAGE_POLICY } from "@/lib/usage-billing-policy";
 
 const BLANK_TOKEN: TokenRule = {
   id: "",
@@ -108,6 +109,7 @@ export function AdminTokenPricing() {
       <div className="space-y-6">
         {policy ? <div className="panel space-y-4 p-5">
           <h3 className="font-semibold">Private usage billing</h3>
+          <Button variant="outline" disabled={busy} onClick={() => setPolicy({ ...policy, ...DEFAULT_USAGE_POLICY, version: policy.version, usdPerCredit: policy.usdPerCredit ?? DEFAULT_USAGE_POLICY.usdPerCredit })}>Use 600% markup · no extra fee</Button>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-xs">Profit markup (%)<Input aria-label="Profit markup percentage" type="number" min={0} value={policy.markupPercent} onChange={(e) => setPolicy({ ...policy, markupPercent: Number(e.target.value) })} /></label>
             <label className="text-xs">Additional fee (%)<Input aria-label="Additional fee percentage" type="number" min={0} value={policy.feePercent} onChange={(e) => setPolicy({ ...policy, feePercent: Number(e.target.value) })} /></label>
@@ -306,12 +308,14 @@ export function AdminTokenPricing() {
                   ...p,
                   operation: "web.search",
                   label: "Web search (Tavily)",
+                  credits: 1.7,
                   unit: "none",
                 }))
               }
             >
               Price web search (Tavily)
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "web.research", label: "Deep research (Tavily)", credits: 5 })}>Price deep research</Button>
           </div>
           <p className="text-xs text-muted-foreground">
             Any cost from 0.00000 upward is allowed. 0 makes the operation free.

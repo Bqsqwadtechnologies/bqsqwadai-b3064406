@@ -10,6 +10,7 @@
 import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
 import type { ChargeBreakdown, GenerationRule, TokenRule } from "@/lib/token-pricing";
+import { DEFAULT_SEARCH_CREDITS } from "@/lib/usage-billing-policy";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown, f = "") => (v === undefined || v === null ? f : String(v));
@@ -132,20 +133,12 @@ export async function chargeForTokens(input: {
   inputTokens: number;
   outputTokens: number;
 }): Promise<ChargeBreakdown> {
-  const rule = await resolveTokenRule(input);
-  if (!rule) {
-    throw new PricingUnavailableError(
-      "No active token rate is configured for this model, so this usage cannot be priced.",
-    );
-  }
-  const raw =
-    (input.inputTokens / 1000) * rule.inputCreditsPer1k +
-    (input.outputTokens / 1000) * rule.outputCreditsPer1k;
-  const credits = Number(Math.max(raw, rule.minimumCredits).toFixed(5));
+  const { priceProviderTokens } = await import("@/lib/usage-billing.server");
+  const measured = await priceProviderTokens({ ...input, planId: input.planId ?? undefined });
   return {
-    credits,
-    ruleId: rule.id,
-    ruleVersion: `${rule.id}:v${rule.version}`,
+    credits: measured.credits,
+    ruleId: measured.ruleVersion.split(":v")[0],
+    ruleVersion: measured.ruleVersion,
     inputTokens: input.inputTokens,
     outputTokens: input.outputTokens,
     model: input.model,
@@ -158,10 +151,13 @@ export async function chargeForGeneration(operation: string, units = 0): Promise
   credits: number;
   ruleVersion: string;
 }> {
-  const rule = (await listGenerationRules()).find(
-    (r) => r.operation === operation && r.status === "active",
-  );
+  const rules = await listGenerationRules();
+  const rule = rules.find((r) => r.operation === operation && r.status === "active");
   if (!rule) {
+    // A saved inactive rule disables the operation; defaults never override it.
+    if (!rules.some((r) => r.operation === operation) && (operation === "web.search" || operation === "web.research")) {
+      return { credits: DEFAULT_SEARCH_CREDITS[operation], ruleVersion: "search-default:v2" };
+    }
     throw new PricingUnavailableError(
       `No active cost is configured for "${operation}", so it cannot be charged.`,
     );
