@@ -159,15 +159,31 @@ function SettingsContent() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Settings"
-        title="Your preferences"
-        description="Profile, voice, memory, privacy and data — all in one place."
-      />
-      <Section className="pt-10 pb-16">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="panel space-y-6 p-8">
-            <h2 className="text-4xl font-black tracking-tight text-white mb-2">Profile</h2>
+      <section className="relative overflow-hidden border-b border-border/60 bg-gradient-to-br from-primary/10 via-background to-background">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-primary">BQ Sqwad Technologies · Account centre</p>
+              <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">Settings & preferences</h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">Your account, AI behaviour, voice, privacy and appearance — thoughtfully organised in one place.</p>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card/80 px-4 py-3 shadow-sm backdrop-blur">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">{(profile?.fullName || user?.email || "BQ").trim().charAt(0).toUpperCase()}</span>
+              <span className="min-w-0"><span className="block text-sm font-semibold text-foreground">{profile?.fullName || "Your account"}</span><span className="block max-w-56 truncate text-xs text-muted-foreground">{profile?.email ?? user?.email ?? "Account preferences"}</span></span>
+            </div>
+          </div>
+          <div className="mt-7 flex flex-wrap gap-2 text-xs font-medium text-muted-foreground">
+            <span className="rounded-full border border-border/70 bg-card/70 px-3 py-1.5">Account & security</span>
+            <span className="rounded-full border border-border/70 bg-card/70 px-3 py-1.5">Voice & AI</span>
+            <span className="rounded-full border border-border/70 bg-card/70 px-3 py-1.5">Memory & privacy</span>
+            <span className="rounded-full border border-border/70 bg-card/70 px-3 py-1.5">Appearance</span>
+          </div>
+        </div>
+      </section>
+      <Section className="pt-7 pb-16 sm:pt-10">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground mb-2">Profile</h2>
             <div className="space-y-6">
               <div className="space-y-3">
                 <Label htmlFor="sname" className="text-xl font-bold text-white tracking-tight">Display Name</Label>
@@ -212,8 +228,8 @@ function SettingsContent() {
           </div>
 
 
-          <div className="panel space-y-6 p-8">
-            <h2 className="text-4xl font-black tracking-tight text-white mb-2">Voice, camera & microphone</h2>
+          <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground mb-2">Voice, camera & microphone</h2>
             <div className="space-y-4">
               <Row
                 label={<span className="text-xl font-bold text-white">Spoken replies (text-to-speech)</span>}
@@ -255,9 +271,9 @@ function SettingsContent() {
           </div>
 
 
-          <div className="panel space-y-8 p-8 lg:col-span-2">
+          <div className="panel space-y-7 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 lg:col-span-2 sm:p-7">
             <div className="space-y-2">
-              <h2 className="text-4xl font-black tracking-tight">AI Voice Settings</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">AI Voice Settings</h2>
               <p className="text-lg text-muted-foreground leading-relaxed">
                 Pick the voice BQ Sqwad AI speaks with in Live Voice, Live Camera and the Audio
                 Translator. Every voice is included on every plan — free accounts too. Tap play to
@@ -367,8 +383,8 @@ function SettingsContent() {
             <LatencyPanel />
           </div>
 
-          <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight text-white">Memory & Chat History</h2>
+          <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">Memory & Chat History</h2>
             <div className="space-y-6">
               <Row
                 label="Personalized Memory"
@@ -400,8 +416,8 @@ function SettingsContent() {
             </div>
           </div>
           
-          <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight text-white">Privacy & Data</h2>
+          <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">Privacy & Data</h2>
             <div className="space-y-6">
               <Row
                 label="Improve BQ Sqwad AI"
@@ -442,8 +458,8 @@ function SettingsContent() {
             <SubscriptionsPanel />
           </div>
 
-          <div className="panel space-y-6 p-8">
-            <h2 className="text-3xl font-bold tracking-tight text-white">Support & Information</h2>
+          <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">Support & Information</h2>
             <p className="text-lg text-muted-foreground leading-relaxed">
               Access product information, features, and professional support options.
             </p>
@@ -480,7 +496,7 @@ function SettingsContent() {
             </p>
           </div>
 
-          <div className="panel space-y-6 p-8">
+          <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
             <h2 className="text-2xl font-bold tracking-tight">Privacy, data &amp; account</h2>
             <div className="flex flex-wrap gap-3">
               <Button asChild variant="silver" size="xl" className="flex-1 min-w-[180px]">
