@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Urgent website billing/consent: atomic shared chat settlement, remove active trial and duplicate free-request allowances, persist/reconcile consent, focused tests and verify available Worker integration; preserve Paystack/workflows.
+
 - [ ] Latest provider pricing: $0.1199 canonical conversion, exact per-token defaults, admin controls, proportional voice/camera/transcription, separate tokens, atomic usage settlement, regression checks; Paystack unchanged.
 
 - [x] Uploaded pricing: centrally saved 600% markup, 0% extra fee, $0.07999/credit; Tavily 1.7/5, 12 calculation tests and billing-path audit

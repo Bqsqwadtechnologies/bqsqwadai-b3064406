@@ -291,3 +291,42 @@ export async function adminUpdateAtomic<T>(
   }
   throw new Error("The balance is busy right now. Please try again.");
 }
+
+/** Atomic multi-document commit with read-version preconditions, including creates.
+ * A concurrent Worker write to the same user invalidates the entire commit.
+ * Callbacks must be pure: they may be retried after a conflict.
+ */
+export async function adminAtomicDocuments<T>(
+  paths: string[],
+  fn: (docs: Record<string, Record<string, Json> | null>) => {
+    patches: Record<string, Record<string, Json>>; result: T;
+  },
+  attempts = 8,
+): Promise<T> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const snapshots = await Promise.all(paths.map(async (path) => {
+      const response = await fsFetch(`/${path}`);
+      if (response.status === 404) return { path, doc: null, updateTime: null };
+      if (!response.ok) throw new Error(`Firestore read failed (${response.status})`);
+      const row = await response.json() as { fields?: Record<string, Json>; updateTime: string };
+      return { path, doc: fromFirestoreFields(row.fields ?? {}), updateTime: row.updateTime };
+    }));
+    const { patches, result } = fn(Object.fromEntries(snapshots.map(s => [s.path, s.doc])));
+    if (!Object.keys(patches).length) return result;
+    const writes = snapshots.map(snapshot => {
+      const patch = patches[snapshot.path] ?? snapshot.doc ?? {};
+      return {
+        update: { name: `${FS_BASE}/${snapshot.path}`, fields: toFirestoreFields(patch) },
+        updateMask: { fieldPaths: Object.keys(patch) },
+        currentDocument: snapshot.updateTime ? { updateTime: snapshot.updateTime } : { exists: false },
+      };
+    });
+    if (Object.keys(patches).some(path => !paths.includes(path))) throw new Error("Atomic write path was not read.");
+    const response = await fsFetch(":commit", { method: "POST", body: JSON.stringify({ writes }) });
+    if (response.ok) return result;
+    const body = await response.text();
+    if ([400, 409, 412, 404].includes(response.status) && /FAILED_PRECONDITION|ALREADY_EXISTS|NOT_FOUND|ABORTED/.test(body)) continue;
+    throw new Error(`Firestore atomic commit failed (${response.status}): ${body}`);
+  }
+  throw new Error("The balance is busy right now. Please try again.");
+}
