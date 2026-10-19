@@ -16,6 +16,7 @@ import {
   adminQuery,
   adminSetDoc,
   adminUpdateAtomic,
+  adminAtomicDocuments,
   ADMIN_EMAIL,
 } from "@/lib/firebase-admin.server";
 import {
@@ -236,9 +237,8 @@ function readBalance(profile: UserDoc | null): CreditBalance {
   const expiresAt = typeof profile?.subExpiresAt === "string" ? profile.subExpiresAt : null;
   const live = expiresAt ? Date.parse(expiresAt) > now : false;
   const subscription = live ? Math.max(0, Number(profile?.subCredits) || 0) : 0;
-  const trialExpiry = typeof profile?.trialExpiresAt === "string" ? profile.trialExpiresAt : null;
-  const trialLive = trialExpiry ? Date.parse(trialExpiry) > now : false;
-  const trial = trialLive ? Math.max(0, Number(profile?.trialCredits) || 0) : 0;
+  // Historical trial fields remain stored, but are not spendable.
+  const trial = 0;
   const zone = String(profile?.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
   const renewalTime = String(profile?.dailyFreeCreditsRenewalTime || "00:00");
   const dailyDate = String(profile?.dailyFreeCreditsDate || "");
@@ -248,67 +248,31 @@ function readBalance(profile: UserDoc | null): CreditBalance {
     permanent, subscription, trial, daily,
     total: permanent + subscription + trial + daily,
     subscriptionExpiresAt: live ? expiresAt : null,
-    trialExpiresAt: trialLive ? trialExpiry : null,
+    trialExpiresAt: null,
     dailyDate, dailyFreeCreditsTimeZone: zone,
     dailyFreeCreditsRenewalTime: renewalTime,
     plan: String(profile?.subscriptionPlan ?? "free"),
   };
 }
-/**
- * Apply the same Worker-managed daily allowance and one-time trial grant before
- * a website spend. The account document is shared with Android; the write uses
- * an update-time precondition so simultaneous app/site requests cannot both
- * initialise or spend the same bucket.
- */
+/** One date-scoped allowance shared with the native account, never a trial grant. */
 async function ensureSharedAllowances(uid: string): Promise<void> {
-  const [dailyConfig, trialConfig, profile] = await Promise.all([
-    adminGetDoc("adminAdvancedOptions/daily_free_credits_config").catch(() => null),
-    adminGetDoc("adminAdvancedOptions/credit_trial_config").catch(() => null),
-    adminGetDoc(`users/${uid}`),
+  const [config, profile] = await Promise.all([
+    adminGetDoc("adminAdvancedOptions/daily_free_credits_config"), adminGetDoc(`users/${uid}`),
   ]);
   if (!profile) throw new Error("Account not found.");
-  if (isAdminProfile(profile)) return;
+  const enabled = config == null || config.enabled === true;
+  const zone = String(config?.timeZone || profile.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
+  const renewal = String(config?.renewalTime || profile.dailyFreeCreditsRenewalTime || "00:00");
   const now = new Date();
-  const dailyEnabled = dailyConfig == null ? true : dailyConfig.enabled === true;
-  const dailyCredits = Math.max(0, Math.min(100000, Number(dailyConfig?.credits ?? 5)));
-  const zone = String(dailyConfig?.timeZone || profile.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
-  const renewal = String(dailyConfig?.renewalTime || profile.dailyFreeCreditsRenewalTime || "00:00");
   const today = dailyCreditDateKey(now, zone, renewal);
-  const dailyNeedsRefresh = dailyEnabled && dailyCredits > 0 &&
-    (String(profile.dailyFreeCreditsDate || "") !== today || String(profile.dailyFreeCreditsTimeZone || "") !== zone);
-  const trialEnabled = trialConfig?.enabled === true;
-  const trialCredits = Math.max(0, Number(trialConfig?.credits || 0));
-  const trialDays = Math.max(1, Math.min(30, Number(trialConfig?.days || 5)));
-  const trialNeedsGrant = trialEnabled && trialCredits > 0 && !profile.creditTrialGrantedAt;
-  if (!dailyNeedsRefresh && !trialNeedsGrant) return;
-
-  await adminUpdateAtomic(`users/${uid}`, (current) => {
+  await adminUpdateAtomic(`users/${uid}`, current => {
     if (!current) throw new Error("Account not found.");
-    const patch: Record<string, string | number | boolean | null> = {};
-    if (dailyEnabled && dailyCredits > 0) {
-      const currentZone = String(current.dailyFreeCreditsTimeZone || "");
-      const currentDate = String(current.dailyFreeCreditsDate || "");
-      if (currentDate !== today || currentZone !== zone) {
-        patch.dailyFreeCredits = dailyCredits;
-        patch.dailyFreeCreditsDate = today;
-        patch.dailyFreeCreditsTimeZone = zone;
-        patch.dailyFreeCreditsRenewalTime = renewal;
-        patch.dailyFreeCreditsGrantedAt = now.toISOString();
-      }
-    }
-    if (trialEnabled && trialCredits > 0 && !current.creditTrialGrantedAt) {
-      patch.trialCredits = trialCredits;
-      patch.trialExpiresAt = new Date(now.getTime() + trialDays * 86_400_000).toISOString();
-      patch.creditTrialGrantedAt = now.toISOString();
-    }
-    if (Object.keys(patch).length === 0) {
-      // A concurrent request already refreshed the allowance. A harmless
-      // timestamp patch keeps the optimistic-concurrency helper well-defined.
-      patch.updatedAt = String(current.updatedAt ?? now.toISOString());
-    } else {
-      patch.updatedAt = now.toISOString();
-    }
-    return { patch, result: true };
+    const reset = String(current.dailyFreeCreditsDate || "") !== today;
+    // A timezone edit alone must never replenish a spent allowance.
+    const daily = enabled ? (reset ? 1 : Math.min(1, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
+    return { patch: { dailyFreeCredits: daily, dailyFreeCreditsDate: today,
+      dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
+      ...(reset && enabled ? { dailyFreeCreditsGrantedAt: now.toISOString() } : {}) }, result: true };
   });
 }
 
@@ -1217,22 +1181,9 @@ export type DailyChatUsage = {
 };
 
 export async function getDailyChatUsage(uid: string): Promise<DailyChatUsage> {
-  // Launch policy: exactly 5 free AI requests per user per calendar day. A
-  // stale stored value (the old 15) can never widen the allowance.
-  const { DEFAULT_DAILY_LIMITS } = await import("./pricing");
-  const pricing = await getPricing();
-  const stored = Number(pricing.dailyLimits?.dailyFreeChatRequests);
-  const limit = Number.isFinite(stored)
-    ? Math.max(0, Math.min(stored, DEFAULT_DAILY_LIMITS.dailyFreeChatRequests))
-    : DEFAULT_DAILY_LIMITS.dailyFreeChatRequests;
-
-  const date = todayKey();
-  const doc = await adminGetDoc(`dailyUsage/${uid}_${date}`);
-  return {
-    date,
-    used: Number(doc?.dailyFreeChatRequests) || 0,
-    limit,
-  };
+  const balance = await getBalance(uid);
+  // Compatibility DTO only: no second free-message pool beside the daily credit.
+  return { date: balance.dailyDate, used: 0, limit: 0 };
 }
 
 export type DailyUsage = Record<DailyKind, number> & { date: string };
@@ -1463,296 +1414,97 @@ export async function getChatReservation(id: string): Promise<ChatReservation | 
  * Returns { reservationId, freeEligible, cost, balance }.
  */
 export async function reserveChatCredits(input: {
-  uid: string;
-  estimatedCost: number;
-  requestId: string;
-  modelId?: string;
-}): Promise<{
-  reservationId: string;
-  freeEligible: boolean;
-  cost: number;
-  balance: CreditBalance;
-  admin: boolean;
-  freeRemaining: number;
-}> {
-  const freeUsage = await getDailyChatUsage(input.uid);
-  const freeLimit = freeUsage.limit;
-  const reservationId = newId();
-
-
-  // Idempotent: if the same requestId already reserved/released, return that state.
-  const existing = await findChatReservationByRequestId(input.requestId);
-  if (existing) {
-    if (existing.uid !== input.uid) throw new Error("This request belongs to another account.");
-    return {
-      reservationId: existing.id,
-      freeEligible: existing.freeEligible,
-      cost: existing.estimatedCost,
-      balance: await getBalance(input.uid),
-      admin: existing.admin,
-      freeRemaining: Math.max(0, freeLimit - freeUsage.used),
-    };
-  }
-
-  // Server-verified administrator: unlimited and never charged. A browser can
-  // never claim this — it is read from the Firestore profile, not the request.
-  const profile = await adminGetDoc(`users/${input.uid}`);
-  const admin = isAdminProfile(profile);
+  uid: string; estimatedCost: number; requestId: string; modelId?: string;
+}): Promise<{ reservationId: string; freeEligible: boolean; cost: number; balance: CreditBalance; admin: boolean; freeRemaining: number }> {
+  await ensureSharedAllowances(input.uid);
+  const { adminBypass } = await import("@/lib/admin-plan-switch.server");
   const { planIncludesUsage } = await import("@/lib/usage-billing.server");
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  const admin = await adminBypass({ uid: input.uid, isAdmin: isAdminProfile(profile) });
   const planIncluded = await planIncludesUsage(input.uid, "chat");
-  const freeEligible = !admin && !planIncluded && freeUsage.used < freeLimit;
-  const estimated = Math.max(0, roundCredits(input.estimatedCost));
-  const cost = admin || freeEligible || planIncluded ? 0 : estimated;
-  
-  // 15 free daily requests logic verified: refreshes at midnight UTC.
-  let freeConsumed = 0;
+  const id = safeKeyPath(`${input.uid}:${input.requestId}`);
+  const userPath = `users/${input.uid}`, path = `chatReservations/${id}`, ledger = `creditTransactions/${id}:reserve`;
+  const cost = admin || planIncluded ? 0 : Math.max(0, roundCredits(input.estimatedCost));
+  await adminAtomicDocuments([userPath, path, ledger], docs => {
+    const current = docs[userPath];
+    if (!current || current.suspended === true) throw new Error("Account unavailable.");
+    if (docs[path]) throw Object.assign(new Error("This chat request was already received. Wait for it to finish; do not resend it."), { status: 409 });
+    const balance = readBalance({ ...current, isAdmin: false, role: "user", email: "", uid: "" });
+    if (!admin && balance.total < cost) throw Object.assign(new Error(INSUFFICIENT_CREDITS_MESSAGE), { status: 402 });
+    const daily = Math.min(balance.daily, cost);
+    const subscription = Math.min(balance.subscription, cost - daily);
+    const permanent = roundCredits(cost - daily - subscription);
+    const now = new Date().toISOString();
+    return { patches: {
+      [userPath]: { dailyFreeCredits: roundCredits(balance.daily - daily), subCredits: roundCredits(balance.subscription - subscription), credits: roundCredits(balance.permanent - permanent) },
+      [path]: { uid: input.uid, requestId: input.requestId, estimatedCost: cost, finalCost: null, status: "reserved", freeEligible: false, freeConsumed: 0, admin, planIncluded, modelId: input.modelId ?? "", balanceBefore: balance.total, createdAt: now,
+        buckets: { daily, subscription, permanent }, dailyDate: balance.dailyDate, subExpiresAt: balance.subscriptionExpiresAt },
+      [ledger]: { uid: input.uid, type: "usage", feature: "chat-reserve", credits: -cost, balanceAfter: roundCredits(balance.total - cost), requestId: input.requestId, createdAt: now },
+    }, result: true };
+  });
+  return { reservationId: id, freeEligible: false, cost, balance: await getBalance(input.uid), admin, freeRemaining: 0 };
+}
 
-  // Profit protection: refuse before any provider work when the estimated usage
-  // cannot be covered. Balances can never go negative as a result.
-  if (cost > 0) {
-    const { getAiModelConfig } = await import("@/lib/ai-models.server");
-    const minimumBalance = (await getAiModelConfig()).metering.minimumBalance;
-    const balance = readBalance(profile);
-    if (balance.total < cost || balance.total - cost < minimumBalance) {
-      throw new Error(INSUFFICIENT_CREDITS_MESSAGE);
+/** Reservation, bucket adjustment, usage and ledger commit together or not at all. */
+async function finishChatReservation(id: string, charge: number, status: "settled" | "released", usage: Record<string, unknown>) {
+  const reservation = await getChatReservation(id);
+  if (!reservation) throw new Error("Chat reservation not found.");
+  const userPath = `users/${reservation.uid}`, path = `chatReservations/${id}`;
+  const ledger = `creditTransactions/${id}:final`, usagePath = `providerUsage/${id}`;
+  await adminAtomicDocuments([userPath, path, ledger, usagePath], docs => {
+    const current = docs[userPath], row = docs[path];
+    if (!current || !row) throw new Error("Account or reservation missing.");
+    if (row.status !== "reserved") return { patches: {}, result: true };
+    const balance = readBalance({ ...current, isAdmin: false, role: "user", email: "", uid: "" });
+    const exempt = row.admin === true || row.planIncluded === true || row.freeEligible === true;
+    let finalCost = status === "released" || exempt ? 0 : Math.max(0, roundCredits(charge));
+    let delta = roundCredits(Number(row.estimatedCost || 0) - finalCost);
+    let daily = balance.daily, subscription = balance.subscription, permanent = balance.permanent;
+    if (delta >= 0) {
+      // Restore the original bucket, not a new permanent credit grant.
+      const buckets = row.buckets ?? { permanent: Number(row.estimatedCost || 0) };
+      const restoredPermanent = Math.min(delta, Number(buckets.permanent) || 0); permanent += restoredPermanent; delta -= restoredPermanent;
+      const restoredSub = Math.min(delta, Number(buckets.subscription) || 0); if (row.subExpiresAt === balance.subscriptionExpiresAt && balance.subscriptionExpiresAt) subscription += restoredSub; delta -= restoredSub;
+      if (row.dailyDate === balance.dailyDate) daily = Math.min(1, daily + Math.min(delta, Number(buckets.daily) || 0));
+    } else {
+      const extra = Math.min(-delta, balance.total); finalCost = roundCredits(Number(row.estimatedCost || 0) + extra);
+      const fromDaily = Math.min(daily, extra); daily -= fromDaily;
+      const fromSub = Math.min(subscription, extra - fromDaily); subscription -= fromSub;
+      permanent -= extra - fromDaily - fromSub;
     }
-  }
-
-  await adminSetDoc(`chatReservations/${reservationId}`, {
-    uid: input.uid,
-    requestId: input.requestId,
-    estimatedCost: cost,
-    finalCost: null,
-    status: "reserved",
-    freeEligible,
-    freeConsumed: 0,
-    admin,
-    modelId: input.modelId ?? "",
-    planIncluded,
-    balanceBefore: readBalance(profile).total,
-    createdAt: new Date().toISOString(),
+    const after = roundCredits(daily + subscription + permanent), now = new Date().toISOString();
+    return { patches: {
+      [userPath]: { credits: roundCredits(permanent), subCredits: roundCredits(subscription), dailyFreeCredits: roundCredits(daily) },
+      [path]: { status, finalCost, settledAt: now, ...usage },
+      [ledger]: { uid: reservation.uid, type: finalCost < Number(row.estimatedCost || 0) ? "refund" : "usage", feature: "chat", credits: roundCredits(Number(row.estimatedCost || 0) - finalCost), balanceAfter: after, requestId: row.requestId, createdAt: now },
+      [usagePath]: { ...usage, uid: reservation.uid, reservationId: id, requestId: row.requestId, feature: "chat", creditsCharged: finalCost, creditsBefore: row.balanceBefore, creditsAfter: after, adminBypass: row.admin === true, freeRequest: false, status: status === "released" ? "failed" : "completed", createdAt: now },
+    }, result: true };
   });
-
-  if (freeEligible) {
-    const free = await consumeDaily(input.uid, "dailyFreeChatRequests");
-    freeConsumed = free.used;
-    await adminSetDoc(`chatReservations/${reservationId}`, { freeConsumed });
-  }
-
-  if (cost > 0) {
-    await spendCredits({
-      uid: input.uid,
-      feature: "chat-reserve",
-      credits: cost,
-      type: "usage",
-      requestId: input.requestId,
-      note: `Reserved ${cost} credits for chat request`,
-      reason: "Chat request credit reservation",
-      metadata: { requestId: input.requestId, reservationId },
-    });
-  }
-
-  return {
-    reservationId,
-    freeEligible,
-    cost,
-    balance: await getBalance(input.uid),
-    admin,
-    freeRemaining: Math.max(0, freeLimit - freeUsage.used - (freeEligible ? 1 : 0)),
-  };
-}
-
-async function findChatReservationByRequestId(requestId: string): Promise<ChatReservation | null> {
-  try {
-    const rows = await adminQuery({
-      from: [{ collectionId: "chatReservations" }],
-      where: {
-        fieldFilter: {
-          field: { fieldPath: "requestId" },
-          op: "EQUAL",
-          value: { stringValue: requestId },
-        },
-      },
-      limit: 1,
-    });
-    if (!rows[0]?.id) return null;
-    return getChatReservation(String(rows[0].id));
-  } catch {
-    return null;
-  }
-}
-
-/** Release a reserved chat credit when the request fails before responding. */
-export async function releaseChatReservation(reservationId: string): Promise<CreditBalance | null> {
-  const reservation = await getChatReservation(reservationId);
-  if (!reservation || reservation.status !== "reserved") return null;
-
-  await adminSetDoc(`chatReservations/${reservationId}`, {
-    status: "released",
-    releasedAt: new Date().toISOString(),
-  });
-
-  if (reservation.freeEligible && reservation.freeConsumed > 0) {
-    const freeUsage = await getDailyChatUsage(reservation.uid);
-    await adminSetDoc(`dailyUsage/${reservation.uid}_${freeUsage.date}`, {
-      dailyFreeChatRequests: Math.max(0, freeUsage.used - 1),
-      updatedAt: new Date().toISOString(),
-    });
-  }
-
-  if (reservation.estimatedCost > 0) {
-    const refunded = await refundCredits({
-      uid: reservation.uid,
-      credits: reservation.estimatedCost,
-      feature: "chat-reserve",
-      reference: reservation.requestId,
-      note: "Released reserved credits — chat request did not complete.",
-    });
-    await recordProviderUsage({
-      uid: reservation.uid,
-      reservationId,
-      requestId: reservation.requestId,
-      feature: "chat",
-      inputTokens: 0,
-      outputTokens: 0,
-      cachedInputTokens: 0,
-      model: reservation.modelId || "unknown",
-      provider: "unknown",
-      estimatedApiCostUsd: 0,
-      creditsCharged: 0,
-      creditsBefore: reservation.balanceBefore,
-      creditsAfter: refunded?.total ?? reservation.balanceBefore,
-      freeRequest: reservation.freeEligible,
-      adminBypass: reservation.admin,
-      status: "failed",
-    });
-    return refunded;
-  }
   return getBalance(reservation.uid);
 }
 
-/**
- * Settle a reserved chat credit after the model responds.
- */
-export async function settleChatReservation(
-  reservationId: string,
-  actualCost: number,
-  usage: {
-    inputTokens?: number;
-    outputTokens?: number;
-    cachedInputTokens?: number;
-    model?: string;
-    provider?: string;
-    estimatedApiCostUsd?: number;
-    requestId?: string;
-    status?: "completed" | "failed";
-  },
-): Promise<CreditBalance> {
-  const reservation = await getChatReservation(reservationId);
+export async function releaseChatReservation(id: string): Promise<CreditBalance | null> {
+  if (!await getChatReservation(id)) return null;
+  return finishChatReservation(id, 0, "released", { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 });
+}
+
+export async function settleChatReservation(id: string, _actualCost: number, usage: {
+  inputTokens?: number; outputTokens?: number; cachedInputTokens?: number; model?: string; provider?: string;
+  estimatedApiCostUsd?: number; requestId?: string; status?: "completed" | "failed";
+}): Promise<CreditBalance> {
+  const reservation = await getChatReservation(id);
   if (!reservation) throw new Error("Chat reservation not found.");
-
-  // Never charge twice: a reservation is settled or released exactly once.
-  if (reservation.status === "settled" || reservation.status === "released") {
-    return getBalance(reservation.uid);
-  }
-
-  // Real usage wins: when the provider reported tokens, the charge is computed
-  // from them using the admin-configured metering rates.
-  const { getAiModelConfig, providerCostUsd } = await import(
-    "@/lib/ai-models.server"
-  );
-  const config = await getAiModelConfig();
+  if (reservation.status !== "reserved") return getBalance(reservation.uid);
+  if (usage.status === "failed") return finishChatReservation(id, 0, "released", usage);
   const hasUsage = (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0;
-  const modelId = usage.model ?? reservation.modelId;
   const { priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const measured = hasUsage ? await priceProviderTokens({
-    model: modelId,
-    provider: usage.provider,
-    feature: "chat",
-    planId: (await getBalance(reservation.uid)).plan,
-    inputTokens: usage.inputTokens ?? 0,
-    outputTokens: usage.outputTokens ?? 0,
-    cachedInputTokens: usage.cachedInputTokens ?? 0,
-  }) : null;
-  
-  let finalCost = 0;
-  if (!reservation.admin && !reservation.freeEligible && !reservation.planIncluded) {
-    if (hasUsage) {
-      finalCost = measured?.credits ?? 0;
-    } else {
-      finalCost = Math.max(0, roundCredits(actualCost));
-    }
-  }
-  const balanceBefore = await getBalance(reservation.uid);
-  let balance: CreditBalance = balanceBefore;
-
-  // 15 free daily requests logic: if the reservation was free, we don't adjust the balance here.
-  // The dailyUsage counter was already incremented at reservation time.
-  if (!reservation.admin && !reservation.freeEligible && !reservation.planIncluded) {
-    // Reconcile against what was reserved: charge the shortfall, refund the
-    // surplus. The extra charge is clamped to the available balance so a
-    // balance can never go negative.
-    const diff = roundCredits(finalCost - reservation.estimatedCost);
-    if (diff > 0) {
-      const chargeable = roundCredits(Math.min(diff, balanceBefore.total));
-      if (chargeable > 0) {
-        balance = await spendCredits({
-          uid: reservation.uid,
-          feature: "chat",
-          requestId: reservation.requestId,
-          credits: chargeable,
-        type: "usage",
-          note: `Additional ${chargeable} credits for chat request (actual usage)`,
-        reason: "Chat request actual cost adjustment",
-        metadata: { reservationId, requestId: usage.requestId ?? reservation.requestId },
-      });
-      }
-      finalCost = roundCredits(reservation.estimatedCost + Math.min(diff, balanceBefore.total));
-    } else if (diff < 0 && reservation.estimatedCost > 0) {
-      const refund = await refundCredits({
-        uid: reservation.uid,
-          credits: roundCredits(Math.abs(diff)),
-        feature: "chat-reserve",
-        reference: reservation.requestId,
-        note: "Reconciled chat request — refunded the unused part of the reservation.",
-      });
-      balance = refund ?? (await getBalance(reservation.uid));
-    }
-  }
-
-  await adminSetDoc(`chatReservations/${reservationId}`, {
-    finalCost,
-    status: "settled",
-    settledAt: new Date().toISOString(),
-    ...(measured ? { providerCostUsd: measured.providerCostUsd, billingPolicyVersion: measured.policy.version, providerRateVersion: measured.ruleVersion } : {}),
-  });
-
-  await recordProviderUsage({
-    uid: reservation.uid,
-    reservationId,
-    requestId: usage.requestId ?? reservation.requestId,
-    feature: "chat",
-    inputTokens: usage.inputTokens ?? 0,
-    outputTokens: usage.outputTokens ?? 0,
-    cachedInputTokens: usage.cachedInputTokens ?? 0,
-    model: modelId || "unknown",
-    provider: usage.provider ?? "unknown",
-    estimatedApiCostUsd:
-      measured?.providerCostUsd ?? usage.estimatedApiCostUsd ??
-      providerCostUsd(
-        { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
-        config.metering,
-        modelId,
-      ),
-    creditsCharged: finalCost,
-    creditsBefore: reservation.balanceBefore,
-    creditsAfter: (await getBalance(reservation.uid)).total,
-    freeRequest: reservation.freeEligible,
-    adminBypass: reservation.admin,
-    status: usage.status ?? "completed",
-  });
-
-  return balance;
+  const measured = hasUsage ? await priceProviderTokens({ model: usage.model ?? reservation.modelId,
+    provider: usage.provider, feature: "chat", inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0,
+    cachedInputTokens: usage.cachedInputTokens ?? 0 }) : null;
+  // No invented flat fee if provider usage is absent.
+  return finishChatReservation(id, measured?.credits ?? 0, "settled", { ...usage,
+    estimatedApiCostUsd: measured?.providerCostUsd ?? 0, billingPolicyVersion: measured?.policy.version ?? 0,
+    providerRateVersion: measured?.ruleVersion ?? "unreported" });
 }
 
 export type ProviderUsageRecord = {
