@@ -68,7 +68,7 @@ function coerceCopy(row: Record<string, unknown> | null): ConsentCopy {
 
 export async function getConsentCopy(): Promise<ConsentCopy> {
   const admin = await import("./firebase-admin.server");
-  const row = await admin.adminGetDoc(CONFIG_PATH).catch(() => null);
+  const row = await admin.adminGetDoc(CONFIG_PATH);
   return coerceCopy((row as Record<string, unknown> | null) ?? null);
 }
 
@@ -79,6 +79,9 @@ export async function updateConsentCopy(
 ): Promise<ConsentCopy> {
   const admin = await import("./firebase-admin.server");
   const current = await getConsentCopy();
+  const changed = Object.entries(patch).some(([key, value]) =>
+    typeof value === "string" && value.trim().length > 0 && value !== current[key as keyof ConsentCopy]);
+  if (!changed) return current;
   const now = new Date().toISOString();
   const next: ConsentCopy = {
     ...current,
@@ -120,7 +123,8 @@ function coerceUserConsent(row: Record<string, unknown> | null | undefined): Use
 
 export async function getUserConsent(uid: string): Promise<UserConsent> {
   const admin = await import("./firebase-admin.server");
-  const profile = await admin.adminGetDoc(`users/${uid}`).catch(() => null);
+  const profile = await admin.adminGetDoc(`users/${uid}`);
+  if (!profile) throw new Error("Account not found.");
   const consent = coerceUserConsent(
     (profile as Record<string, unknown> | null)?.consent as Record<string, unknown> | undefined,
   );
@@ -141,10 +145,12 @@ export type ConsentUpdate = {
 export async function recordUserConsent(uid: string, update: ConsentUpdate): Promise<UserConsent> {
   const admin = await import("./firebase-admin.server");
   const copy = await getConsentCopy();
-  const current = await getUserConsent(uid);
   const now = new Date().toISOString();
 
-  const next: UserConsent = {
+  const next = await admin.adminUpdateAtomic(`users/${uid}`, (profile) => {
+    if (!profile) throw new Error("Account not found.");
+    const current = coerceUserConsent(profile.consent);
+    const next: UserConsent = {
     ...current,
     ...(update.privacyAccepted === true
       ? { privacyVersion: copy.version, privacyAcceptedAt: now }
@@ -168,7 +174,8 @@ export async function recordUserConsent(uid: string, update: ConsentUpdate): Pro
   // Keeps the existing improvement pipeline flag in sync with the explicit choice.
   if (update.aiImprovement) patch.improveAiEnabled = update.aiImprovement === "accepted";
 
-  await admin.adminSetDoc(`users/${uid}`, patch);
+    return { patch, result: next };
+  });
   await admin.adminSetDoc(
     `consentEvents/${uid}_${Date.now()}`,
     {

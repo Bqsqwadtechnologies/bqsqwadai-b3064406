@@ -3,6 +3,7 @@ import {
   adminGetDoc,
   adminQuery,
   adminSetDoc,
+  adminUpdateAtomic,
   verifyIdToken,
 } from "@/lib/firebase-admin.server";
 import { verifyCredits } from "@/lib/credits.server";
@@ -62,7 +63,7 @@ export async function ensureChatProfile(idToken: string): Promise<void> {
   }
 
   const now = new Date();
-  await adminSetDoc(path, {
+  await adminUpdateAtomic(path, (current) => ({ patch: current ? { updatedAt: current.updatedAt ?? now } : {
     uid: user.uid,
     userId: newUserId(),
     fullName: user.name || "",
@@ -78,7 +79,7 @@ export async function ensureChatProfile(idToken: string): Promise<void> {
     role: user.isAdmin ? "admin" : "user",
     credits: 0,
     memoryEnabled: false,
-  });
+  }, result: true }));
   // No-op: BQ Sqwad AI grants no welcome or bonus credits.
 }
 
