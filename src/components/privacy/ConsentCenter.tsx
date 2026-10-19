@@ -30,10 +30,56 @@ export function CookieConsentBanner() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.localStorage.getItem(COOKIE_KEY)) return;
-    setOpen(true);
-    void getPublicConsentCopy().then(setCopy).catch(() => undefined);
-  }, []);
+    let cancelled = false;
+    void (async () => {
+      // Prefer the server's saved choice for signed-in users. localStorage may
+      // be cleared or unavailable on another device, and must not cause a saved
+      // cookie decision to be requested again on every visit.
+      const localChoice = window.localStorage.getItem(COOKIE_KEY);
+      if (localChoice) {
+        if (!cancelled) {
+          void getPublicConsentCopy().then(setCopy).catch(() => undefined);
+        }
+        return;
+      }
+
+      if (user) {
+        try {
+          const idToken = await user.getIdToken();
+          const saved = await getMyConsent({ data: { idToken } });
+          if (cancelled) return;
+          setCopy(saved.copy);
+          if (saved.consent.cookiesChoiceAt) {
+            window.localStorage.setItem(
+              COOKIE_KEY,
+              JSON.stringify({
+                analytics: saved.consent.cookies.analytics,
+                preferences: saved.consent.cookies.preferences,
+                at: saved.consent.cookiesChoiceAt,
+              }),
+            );
+            return;
+          }
+          setOpen(true);
+          return;
+        } catch {
+          // Fall back to a local decision if the server is temporarily
+          // unavailable; do not prevent the visitor from using the site.
+        }
+      }
+
+      try {
+        const publicCopy = await getPublicConsentCopy();
+        if (!cancelled) setCopy(publicCopy);
+      } catch {
+        // The banner has safe default copy below.
+      }
+      if (!cancelled) setOpen(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const choose = async (analytics: boolean) => {
     setBusy(true);
