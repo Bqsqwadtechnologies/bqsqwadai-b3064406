@@ -37,6 +37,33 @@ export function CookieConsentBanner() {
       // cookie decision to be requested again on every visit.
       const localChoice = window.localStorage.getItem(COOKIE_KEY);
       if (localChoice) {
+        // Keep a local decision durable on the server if an earlier save failed
+        // or the visitor made the choice before signing in.
+        if (user) {
+          try {
+            const idToken = await user.getIdToken();
+            const saved = await getMyConsent({ data: { idToken } });
+            if (cancelled) return;
+            setCopy(saved.copy);
+            if (!saved.consent.cookiesChoiceAt) {
+              let parsed: { analytics?: boolean; preferences?: boolean } = {};
+              try { parsed = JSON.parse(localChoice); } catch { /* invalid local value: use essential-only */ }
+              await saveMyConsent({
+                data: {
+                  idToken,
+                  cookies: {
+                    analytics: parsed.analytics === true,
+                    preferences: parsed.preferences === true,
+                  },
+                },
+              });
+            }
+            return;
+          } catch {
+            // Keep the saved local choice; retry syncing it on the next visit.
+            return;
+          }
+        }
         if (!cancelled) {
           void getPublicConsentCopy().then(setCopy).catch(() => undefined);
         }
