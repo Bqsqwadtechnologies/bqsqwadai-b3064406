@@ -41,7 +41,7 @@ export function AdminSupportInbox() {
   const visible = useMemo(() => items.filter((item) => {
     if (filter === "new") return item.status === "new";
     if (filter === "contact") return item.source === "contact";
-    if (filter === "sales") return item.source === "sales";
+    if (filter === "sales") return item.source === "sales" || item.source === "app-sales";
     if (filter === "feedback") return item.source === "message-feedback" || item.source === "ai-feedback";
     return true;
   }), [items, filter]);
