@@ -25,17 +25,31 @@ const ALLOWED_KEYS = new Set([
   "theme_mode", "accent_palette", "chat_history",
   "auto_save", "web_search_enabled", "voice_replies",
   "camera_enhance", "companion_memory", "truthguard_sources",
-  "notifications_enabled", "text_scale",
+  "notifications_enabled", "text_scale", "personalInformation",
 ]);
 
-function sanitizeSettings(value: unknown): Record<string, string | number | boolean> {
+function sanitizeSettings(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Settings must be an object.");
   }
-  const out: Record<string, string | number | boolean> = {};
+  const out: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (!ALLOWED_KEYS.has(key)) continue;
-    if (typeof raw === "boolean") out[key] = raw;
+    if (key === "personalInformation") {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+      const source = raw as Record<string, unknown>;
+      const bounded = (name: string, max: number) =>
+        typeof source[name] === "string" ? String(source[name]).trim().slice(0, max) : "";
+      const responseStyle = String(source.responseStyle || "Balanced");
+      out.personalInformation = {
+        aboutMe: bounded("aboutMe", 2000),
+        interests: bounded("interests", 1200),
+        goals: bounded("goals", 1200),
+        preferences: bounded("preferences", 1200),
+        instructions: bounded("instructions", 1200),
+        responseStyle: ["Balanced", "Friendly", "Concise", "Professional", "Creative", "Tutor"].includes(responseStyle) ? responseStyle : "Balanced",
+      };
+    } else if (typeof raw === "boolean") out[key] = raw;
     else if (typeof raw === "number" && Number.isFinite(raw)) {
       if (key === "fontScale") out[key] = Math.min(1.5, Math.max(0.8, raw));
       else if (key === "text_scale") out[key] = Math.min(1.8, Math.max(0.85, raw));
@@ -56,6 +70,9 @@ export const Route = createFileRoute("/api/native/settings")({
         const profile = await adminGetDoc(`users/${user.uid}`);
         const settings = profile?.settings && typeof profile.settings === "object"
           ? { ...(profile.settings as Record<string, unknown>) } : {};
+        if (profile?.personalInformation && typeof profile.personalInformation === "object" && !Array.isArray(profile.personalInformation)) {
+          settings.personalInformation = profile.personalInformation;
+        }
         const featureSettings = profile?.featureSettings && typeof profile.featureSettings === "object"
           ? profile.featureSettings as Record<string, unknown> : {};
         // Project the canonical feature settings back to the stable native key
@@ -72,12 +89,14 @@ export const Route = createFileRoute("/api/native/settings")({
         try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body." }, { status: 400 }); }
         const raw = body && typeof body === "object" && "settings" in body
           ? (body as { settings: unknown }).settings : body;
-        let patch: Record<string, string | number | boolean>;
+        let patch: Record<string, unknown>;
         try { patch = sanitizeSettings(raw); } catch (error) {
           return Response.json({ error: error instanceof Error ? error.message : "Invalid settings." }, { status: 400 });
         }
         const { adminGetDoc, adminSetDoc } = await import("@/lib/firebase-admin.server");
         const profile = await adminGetDoc(`users/${user.uid}`);
+        const personalInformation = patch.personalInformation;
+        delete patch.personalInformation;
         const oldSettings = profile?.settings && typeof profile.settings === "object"
           ? profile.settings as Record<string, unknown> : {};
         const oldFeatureSettings = profile?.featureSettings && typeof profile.featureSettings === "object"
@@ -85,14 +104,16 @@ export const Route = createFileRoute("/api/native/settings")({
         const merged = { ...oldSettings, ...patch };
         const featurePatch: Record<string, string | number | boolean> = {};
         for (const [nativeKey, canonicalKey] of Object.entries(FEATURE_KEY_MAP)) {
-          if (Object.prototype.hasOwnProperty.call(patch, nativeKey)) {
-            featurePatch[canonicalKey] = patch[nativeKey];
+          const value = patch[nativeKey];
+          if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+            featurePatch[canonicalKey] = value;
           }
         }
         const mergedFeatureSettings = { ...oldFeatureSettings, ...featurePatch };
         await adminSetDoc(`users/${user.uid}`, {
           settings: merged as never,
           featureSettings: mergedFeatureSettings as never,
+          ...(personalInformation !== undefined ? { personalInformation } : {}),
           updatedAt: new Date().toISOString(),
         }, true);
         return Response.json({ ok: true, settings: merged, featureSettings: mergedFeatureSettings });
