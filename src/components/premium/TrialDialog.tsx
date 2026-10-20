@@ -1,7 +1,7 @@
 /**
  * Shared free-trial confirmation dialog for both premium modules.
  */
-import { Loader2 } from "lucide-react";
+
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import type { Plan } from "@/components/premium/usePremiumCatalog";
 
 export function TrialDialog({
@@ -51,7 +52,7 @@ export function TrialDialog({
             Cancel
           </Button>
           <Button variant="hero" size="sm" disabled={busy} onClick={onConfirm}>
-            {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+            {busy ? <Spinner className="mr-2 size-4 animate-pulse" /> : null}
             Agree &amp; start free trial
           </Button>
         </DialogFooter>
