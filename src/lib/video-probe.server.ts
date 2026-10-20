@@ -99,7 +99,7 @@ export function probeVideoSeconds(bytes: Uint8Array): ProbedVideo | null {
 
 async function readRange(path: string, range: string): Promise<Uint8Array | null> {
   const res = await fetch(storageObjectUrl(path), {
-    headers: { ...storageAuthHeaders(), range },
+    headers: { ...(await storageAuthHeaders()), range },
   });
   if (!res.ok && res.status !== 206) return null;
   return new Uint8Array(await res.arrayBuffer());
