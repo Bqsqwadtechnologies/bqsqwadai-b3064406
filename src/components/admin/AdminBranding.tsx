@@ -18,7 +18,7 @@ export function AdminBranding() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
       toast.error("Please upload an image file");
       return;
     }
@@ -81,7 +81,7 @@ export function AdminBranding() {
               <div className="relative">
                 <Input
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   onChange={handleLogoUpload}
                   className="absolute inset-0 opacity-0 cursor-pointer"
                   disabled={uploading || isLoading}
