@@ -10,28 +10,30 @@ export const Route = createFileRoute("/api/public/app-config")({
         try {
           const admin = await import("@/lib/firebase-admin.server");
           const branding = await admin.adminGetDoc("config/appConfig").catch(() => null);
-          // AdminBranding's current upload flow writes logoUrl. Prefer it over
-          // notificationLogoUrl so an older, stale notification-only value
-          // cannot override the logo the administrator just uploaded.
-          const candidates = [branding?.logoUrl, branding?.notificationLogoUrl];
-          for (const value of candidates) {
-            if (typeof value !== "string" || !/^https:\/\//i.test(value)) continue;
+          // AdminBranding writes logoUrl. If that field exists, it is canonical:
+          // a null value means the owner intentionally reset branding and must
+          // not fall through to an older notificationLogoUrl. Only legacy docs
+          // without logoUrl use the notificationLogoUrl compatibility field.
+          const hasCanonicalLogo = Boolean(
+            branding && Object.prototype.hasOwnProperty.call(branding, "logoUrl"),
+          );
+          const candidate = hasCanonicalLogo ? branding?.logoUrl : branding?.notificationLogoUrl;
+          if (typeof candidate === "string" && /^https:\/\//i.test(candidate)) {
             try {
-              const parsed = new URL(value);
+              const parsed = new URL(candidate);
               if (
                 ["firebasestorage.googleapis.com", "storage.googleapis.com"].includes(parsed.hostname) ||
                 parsed.hostname === "bqsqwadai.com" ||
                 parsed.hostname.endsWith(".bqsqwadai.com")
               ) {
                 logoUrl = parsed.href;
-                break;
               }
             } catch {
-              // Ignore malformed stored URLs and try the next configured value.
+              // Ignore malformed stored URLs.
             }
           }
         } catch {
-          // Keep public configuration available even if the optional brand logo cannot be read.
+          // Keep public configuration available if the optional logo cannot be read.
         }
         try {
           const upstream = await fetch(WORKER + "/public/app-config", {
