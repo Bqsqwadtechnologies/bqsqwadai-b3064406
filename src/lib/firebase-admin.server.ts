@@ -103,6 +103,15 @@ const SCOPES = [
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
+/** Server-only signing identity for Google Cloud Storage V4 upload URLs. */
+export function getStorageSigningCredentials(): { clientEmail: string; privateKey: string } {
+  const sa = serviceAccount();
+  return {
+    clientEmail: sa.client_email,
+    privateKey: sa.private_key.replace(/\\n/g, "\n"),
+  };
+}
+
 export async function getAccessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.token;
 
