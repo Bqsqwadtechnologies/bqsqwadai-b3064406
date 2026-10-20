@@ -14,7 +14,7 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
     let active = true;
     const refreshSharedBackground = async () => {
       try {
-        const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/public/app-config", { cache: "no-store" });
+        const response = await fetch("/api/public/app-config", { cache: "no-store" });
         if (!response.ok) return;
         const config = await response.json() as { chatBackgroundUrl?: string | null };
         if (active) setSharedChatBackground(typeof config.chatBackgroundUrl === "string" && config.chatBackgroundUrl.startsWith("https://") ? config.chatBackgroundUrl : null);
