@@ -15,7 +15,7 @@ const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(async (payload) => {
   const notification = payload.notification || {};
-  let icon = "/favicon.png";
+  let icon = "/bq-notification-logo.png";
   try {
     const response = await fetch("/api/public/app-config", { cache: "no-store" });
     if (response.ok) {
