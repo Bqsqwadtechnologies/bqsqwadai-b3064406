@@ -10,8 +10,18 @@ export const Route = createFileRoute("/api/public/app-config")({
         try {
           const admin = await import("@/lib/firebase-admin.server");
           const branding = await admin.adminGetDoc("config/appConfig").catch(() => null);
-          const candidate = typeof branding?.logoUrl === "string" ? branding.logoUrl : "";
-          logoUrl = /^https:\/\//i.test(candidate) ? candidate : null;
+          // Keep compatibility with the existing Admin Branding upload (logoUrl),
+          // while also accepting an explicitly named notificationLogoUrl if set.
+          const candidate = typeof branding?.notificationLogoUrl === "string"
+            ? branding.notificationLogoUrl
+            : typeof branding?.logoUrl === "string" ? branding.logoUrl : "";
+          if (/^https:\/\//i.test(candidate)) {
+            const parsed = new URL(candidate);
+            if (["firebasestorage.googleapis.com", "storage.googleapis.com"].includes(parsed.hostname) ||
+                parsed.hostname === "bqsqwadai.com" || parsed.hostname.endsWith(".bqsqwadai.com")) {
+              logoUrl = parsed.href;
+            }
+          }
         } catch {
           // Keep public configuration available even if the optional brand logo cannot be read.
         }
