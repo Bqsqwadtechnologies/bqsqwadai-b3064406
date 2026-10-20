@@ -35,7 +35,7 @@ async function handle(request: Request): Promise<Response> {
   }
 
   try {
-    const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets, auditLegacyCreditLedger } = await import('@/lib/reconciliation.server');
+    const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets, auditLegacyCreditLedger, migrateLegacyCreditLedgerBatch } = await import('@/lib/reconciliation.server');
 
     // Run standard AI usage reconciliation
     const aiUsage = await runCreditReconciliation(400);
@@ -45,6 +45,15 @@ async function handle(request: Request): Promise<Response> {
     // Read-only preflight only: never move legacy organization-wallet funds here.
     const organizationWalletAudit = await auditLegacyOrganizationWallets(200);
     const legacyCreditLedgerAudit = await auditLegacyCreditLedger(200);
+    // Migrate one bounded page of legacy ledger history per authorized cron run.
+    // This copies transaction history only and never mutates balances.
+    let legacyCreditLedgerMigration: Record<string, unknown>;
+    try {
+      legacyCreditLedgerMigration = await migrateLegacyCreditLedgerBatch(100);
+    } catch (error) {
+      console.error("legacy credit history migration failed", error);
+      legacyCreditLedgerMigration = { ok: false, error: "legacy_credit_migration_failed" };
+    }
 
     return Response.json({
       ok: true,
@@ -61,6 +70,7 @@ async function handle(request: Request): Promise<Response> {
       },
       organizationWalletAudit,
       legacyCreditLedgerAudit,
+      legacyCreditLedgerMigration,
       ranAt: new Date().toISOString(),
     });
   } catch (error) {
