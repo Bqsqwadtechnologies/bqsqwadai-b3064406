@@ -163,6 +163,57 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const chatBackgroundInput = z.object({
+  idToken: z.string().min(20),
+  uploadId: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
+  url: z.string().url().max(4000),
+  brightness: z.number().min(0.1).max(2).default(1),
+});
+
+/**
+ * Charge and persist a user-uploaded Main Chat wallpaper through the canonical
+ * Worker, which updates the same Firebase profile used by the Android app.
+ */
+export const saveChatBackgroundToAccount = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => chatBackgroundInput.parse(data))
+  .handler(async ({ data }) => {
+    const admin = await import("./firebase-admin.server");
+    const user = await admin.verifyIdToken(data.idToken);
+    const parsed = new URL(data.url);
+    if (parsed.protocol !== "https:" ||
+        !["firebasestorage.googleapis.com", "storage.googleapis.com"].includes(parsed.hostname)) {
+      throw new Error("Choose a valid BQ account wallpaper upload.");
+    }
+    let objectPath = "";
+    try { objectPath = decodeURIComponent(parsed.pathname); } catch { objectPath = parsed.pathname; }
+    if (!objectPath.includes(`/avatars/${user.uid}/wallpapers/`)) {
+      throw new Error("This wallpaper does not belong to your account.");
+    }
+    const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/chat-background/charge", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${data.idToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        uploadId: data.uploadId,
+        url: parsed.href,
+        brightness: data.brightness,
+      }),
+    });
+    const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok) {
+      const code = typeof result.error === "string" ? result.error : "chat_background_save_failed";
+      throw new Error(code === "insufficient_credits" ? "You need more credits to change your chat background." : "Could not save the chat background. Please try again.");
+    }
+    return {
+      ok: true,
+      creditsCharged: Math.max(0, Number(result.creditsCharged ?? 2)),
+      url: parsed.href,
+    };
+  });
+
 export const markOffline = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenOnly.parse(data))
   .handler(async ({ data }) => {
