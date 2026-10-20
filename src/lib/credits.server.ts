@@ -384,7 +384,7 @@ async function writeLedger(entry: LedgerInput): Promise<string> {
     platform: "web",
     createdAt: new Date().toISOString(),
   };
-  return adminAtomicDocuments([path], (docs) => {
+  return adminAtomicDocuments<{ requestId: string; replay: boolean; reservationId: string | null }>([path], (docs) => {
     const existing = docs[path];
     if (existing) {
       const sameMovement =
