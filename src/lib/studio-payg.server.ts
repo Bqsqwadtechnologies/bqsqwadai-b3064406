@@ -142,14 +142,22 @@ export async function charge(user: VerifiedUser, orgId: string, meter: PaygMeter
 
 /** Admin override: set or adjust the balance. */
 export async function overrideBalance(orgId: string, op: "set" | "adjust", value: number, actorUid: string, reason: string) {
-  const after = await adminUpdateAtomic(`studioPaygAccounts/${orgId}`, (cur) => {
-    const bal = Number(cur?.balance ?? 0) || 0;
-    const next = round5(op === "set" ? value : bal + value);
+  if (!Number.isFinite(value)) throw new Error("A finite balance amount is required.");
+  const accountPath = "studioPaygAccounts/" + orgId;
+  const opId = rid();
+  const ledgerPath = "studioPaygLedger/" + opId;
+  return adminAtomicDocuments([accountPath, ledgerPath], (docs) => {
+    const balance = Number(docs[accountPath]?.balance ?? 0) || 0;
+    const next = round5(op === "set" ? value : balance + value);
     if (next < 0) throw new Error("Balance can't go below zero.");
-    return { patch: { balance: next, updatedAt: now() }, result: { before: bal, after: next } };
+    return {
+      patches: {
+        [accountPath]: { balance: next, updatedAt: now() } as never,
+        [ledgerPath]: { orgId, kind: "override", meter: "", quantity: 0, amount: round5(next - balance), balanceAfter: next, actorUid, note: reason, opId, createdAt: now() } as never,
+      },
+      result: { before: balance, after: next },
+    };
   });
-  await ledger({ orgId, kind: "override", amount: round5(after.after - after.before), balanceAfter: after.after, actorUid, note: reason, opId: rid() });
-  return after;
 }
 
 export async function setTestMode(orgId: string, on: boolean) {
