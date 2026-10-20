@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BellRing, Loader2, ScrollText } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { BellRing, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -107,7 +108,7 @@ export function AdminAudit() {
           aria-label="Search the audit log"
         />
         <Button type="submit" variant="silver" size="sm" disabled={loading}>
-          {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+          {loading && <Spinner className="mr-2 size-4 animate-pulse" />}
           Search
         </Button>
       </form>
