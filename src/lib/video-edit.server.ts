@@ -76,7 +76,7 @@ export async function runCreateVideoUploadTarget(input: {
   const { createSignedUploadUrl } = await import("@/lib/storage-upload.server");
   const sourceId = `src_${newId().slice(0, 12)}`;
   const safeName = input.fileName.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 90) || "video.mp4";
-  const path = `video-sources/${uid}/${sourceId}-${safeName}`;
+  const path = `firebase/video-sources/${uid}/${sourceId}-${safeName}`;
   const uploadUrl = await createSignedUploadUrl(path);
 
   const row: VideoSourceRecord = {
