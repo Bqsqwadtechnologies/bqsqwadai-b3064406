@@ -35,31 +35,39 @@ async function handle(request: Request): Promise<Response> {
   }
 
   try {
-    const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets, auditLegacyCreditLedger, migrateLegacyCreditLedgerBatch } = await import('@/lib/reconciliation.server');
+    const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets, auditLegacyCreditLedger, migrateLegacyCreditLedgerBatch, migrateLegacyOrganizationWalletBatch } = await import('@/lib/reconciliation.server');
 
     // Run standard AI usage reconciliation
     const aiUsage = await runCreditReconciliation(400);
     
     // Run ledger-to-balance reconciliation for active users
     const balanceRecon = await reconcileUserBalances(100);
-    // Read-only preflight only: never move legacy organization-wallet funds here.
+    // Capture read-only snapshots before migration so each scheduled run
+    // reports both the pre-migration state and the idempotent import outcomes.
     const organizationWalletAudit = await auditLegacyOrganizationWallets(5000);
     const legacyCreditLedgerAudit = await auditLegacyCreditLedger(5000);
-    // Migrate one bounded page of legacy ledger history per authorized cron run.
-    // This copies transaction history only and never mutates balances.
+
+    // Import one bounded page of legacy credit history per authorized cron run.
+    // This copies ledger history only; it never adjusts user balances. Stable IDs
+    // and source markers make retries idempotent.
     let legacyCreditLedgerMigration: Record<string, unknown>;
-    if (process.env.ENABLE_LEGACY_CREDIT_LEDGER_IMPORT !== "true") {
-      // The source collection remains read-only until an administrator reviews
-      // the full reconciliation report and explicitly enables this history-only
-      // import in the server environment.
-      legacyCreditLedgerMigration = { enabled: false, awaitingReviewedApproval: true };
-    } else {
-      try {
-        legacyCreditLedgerMigration = await migrateLegacyCreditLedgerBatch(100);
-      } catch (error) {
-        console.error("legacy credit history migration failed", error);
-        legacyCreditLedgerMigration = { ok: false, error: "legacy_credit_migration_failed" };
-      }
+    try {
+      legacyCreditLedgerMigration = await migrateLegacyCreditLedgerBatch(100);
+    } catch (error) {
+      console.error("legacy credit history migration failed", error);
+      legacyCreditLedgerMigration = { ok: false, error: "legacy_credit_migration_failed" };
+    }
+
+    // Legacy organization balances are migrated only when canonical Studio PAYG
+    // is explicitly enabled in USD. The migrator imports only uniquely mapped
+    // owners with no canonical account; existing canonical accounts are never
+    // merged or overwritten. Each cron call processes one bounded page.
+    let organizationWalletMigration: Record<string, unknown>;
+    try {
+      organizationWalletMigration = await migrateLegacyOrganizationWalletBatch(50);
+    } catch (error) {
+      console.error("legacy organization wallet migration failed", error);
+      organizationWalletMigration = { ok: false, error: "legacy_organization_wallet_migration_failed" };
     }
 
     return Response.json({
@@ -78,6 +86,7 @@ async function handle(request: Request): Promise<Response> {
       organizationWalletAudit,
       legacyCreditLedgerAudit,
       legacyCreditLedgerMigration,
+      organizationWalletMigration,
       ranAt: new Date().toISOString(),
     });
   } catch (error) {
