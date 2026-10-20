@@ -20,7 +20,7 @@ messaging.onBackgroundMessage(async (payload) => {
   // The server sends data-only FCM messages so this worker controls the display.
   const data = payload.data || {};
   const notification = payload.notification || {};
-  const icon = "https://raw.githubusercontent.com/Bqsqwadtechnologies/Bq-sqwad-AI-app-/main/app/src/main/res/drawable-nodpi/bq_notification_logo.png?bq-notification-logo-v6";
+  const icon = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v5", self.location.origin).href;
   await self.registration.showNotification(notification.title || data.title || "BQ Sqwad AI", {
     body: notification.body || data.body || "",
     icon,
