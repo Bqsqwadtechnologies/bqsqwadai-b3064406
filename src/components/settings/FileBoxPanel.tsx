@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Download, FileText, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,9 +42,7 @@ function formatBytes(bytes: number | undefined) {
 export function FileBoxPanel() {
   const [items, setItems] = useState<FileBoxItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -70,44 +68,8 @@ export function FileBoxPanel() {
     };
   }, [refresh]);
 
-  const upload = async (file: File) => {
-    if (file.size <= 0) { toast.error("Choose a non-empty file."); return; }
-    if (file.size > 25 * 1024 * 1024) { toast.error("Files must be 25 MB or smaller."); return; }
-    setUploading(true);
-    try {
-      const slotResponse = await authorizedFetch("/api/native/files?action=upload-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: file.name.slice(0, 180),
-          fileName: file.name.slice(0, 160),
-          contentType: file.type || "application/octet-stream",
-          size: file.size,
-        }),
-      });
-      const slot = await slotResponse.json() as { id?: string };
-      if (!slot.id) throw new Error("The secure upload slot was not created.");
-      const bytes = await file.arrayBuffer();
-      const digest = await crypto.subtle.digest("SHA-1", bytes);
-      const sha1 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-      await authorizedFetch(`/api/native/files?action=upload&id=${encodeURIComponent(slot.id)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream", "X-BQ-Content-SHA1": sha1 },
-        body: bytes,
-      });
-      await authorizedFetch("/api/native/files?action=finalize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: slot.id }),
-      });
-      toast.success("Uploaded to your cloud File Box. It is available on your signed-in devices.");
-      await refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Upload failed. Please try again.");
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
+  const explainUploadUnavailable = () => {
+    toast.info("Direct File Box uploads are temporarily unavailable. Attach a file in chat to save it to your File Box.");
   };
 
   const download = async (item: FileBoxItem) => {
@@ -152,20 +114,16 @@ export function FileBoxPanel() {
         <div className="space-y-1">
           <h2 className="text-2xl font-semibold tracking-tight">Cloud File Box</h2>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Upload files once and access them from BQ Sqwad AI on the website or Android app. Your files are stored with your account, not only on this device.
+            Your chat attachments are saved to your account so you can reuse them on the website and Android app. Direct uploads from this screen are temporarily unavailable.
           </p>
         </div>
         <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading || uploading} aria-label="Refresh File Box">
+          <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading} aria-label="Refresh File Box">
             <RefreshCw className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
-          <Button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}>
-            <Upload className="mr-2 size-4" /> {uploading ? "Uploading…" : "Upload file"}
+          <Button type="button" variant="outline" onClick={explainUploadUnavailable} aria-label="Direct File Box uploads temporarily unavailable">
+            <Upload className="mr-2 size-4" /> Upload unavailable
           </Button>
-          <input ref={inputRef} type="file" className="hidden" onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            if (file) void upload(file);
-          }} />
         </div>
       </div>
       {loading ? (
@@ -174,7 +132,7 @@ export function FileBoxPanel() {
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">
           <FileText className="mx-auto mb-3 size-8 text-muted-foreground" />
           <p className="font-medium">Your File Box is empty</p>
-          <p className="mt-1 text-sm text-muted-foreground">Upload a file here or in the Android app to keep it attached to your account.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Attach a file in chat and it will be saved here for reuse across your signed-in devices.</p>
         </div>
       ) : (
         <div className="divide-y divide-border/70">
