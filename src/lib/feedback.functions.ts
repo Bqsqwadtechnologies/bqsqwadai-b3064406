@@ -28,6 +28,6 @@ export const saveMyMessageFeedback = createServerFn({ method: "POST" })
     const feedback = await import("./feedback.server");
     const user = await admin.verifyIdToken(data.idToken);
     const { idToken, ...rest } = data;
-    await feedback.saveMessageFeedback(user.uid, rest);
+    await feedback.saveMessageFeedback(user.uid, { ...rest, email: user.email ?? "" });
     return { ok: true };
   });
