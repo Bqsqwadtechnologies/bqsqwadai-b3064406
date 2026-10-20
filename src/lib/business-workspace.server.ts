@@ -95,7 +95,7 @@ export async function requireFeature(
 ): Promise<void> {
   if (user.isAdmin) {
     const { adminBypass } = await import("@/lib/admin-plan-switch.server");
-    if (await adminBypass(user).catch(() => true)) return;
+    if (await adminBypass(user).catch(() => false)) return;
   }
   if (featureUnlocked(access.tierId, feature, access.addons)) return;
   await logAudit({
