@@ -22,6 +22,7 @@ const profileInput = z.object({
     goals: z.string().trim().max(1200).optional(),
     preferences: z.string().trim().max(1200).optional(),
     instructions: z.string().trim().max(1200).optional(),
+    responseStyle: z.enum(["Balanced", "Friendly", "Concise", "Professional", "Creative", "Tutor"]).optional(),
   }).optional(),
   /** Voice engine preferences, shared by Live Voice, Live Camera and Settings. */
   voiceLanguage: z.string().trim().max(20).optional(),
@@ -162,6 +163,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         goals: data.personalInformation.goals ?? "",
         preferences: data.personalInformation.preferences ?? "",
         instructions: data.personalInformation.instructions ?? "",
+        responseStyle: data.personalInformation.responseStyle ?? "Balanced",
       };
     }
     // Only accept a voice that exists in the catalogue.
