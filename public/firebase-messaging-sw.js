@@ -17,7 +17,7 @@ messaging.onBackgroundMessage(async (payload) => {
   // The server sends data-only FCM messages so this worker controls the display.
   const data = payload.data || {};
   const notification = payload.notification || {};
-  const icon = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v2", self.location.origin).href;
+  const icon = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v3", self.location.origin).href;
   await self.registration.showNotification(notification.title || data.title || "BQ Sqwad AI", {
     body: notification.body || data.body || "",
     icon,
@@ -30,6 +30,20 @@ messaging.onBackgroundMessage(async (payload) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const link = (event.notification.data && event.notification.data.link) || "/";
-  event.waitUntil(clients.openWindow(link));
+  event.waitUntil((async () => {
+    const raw = (event.notification.data && event.notification.data.link) || "/";
+    let target = self.location.origin + "/";
+    try {
+      const parsed = new URL(String(raw), self.location.origin);
+      if (parsed.origin === self.location.origin) target = parsed.href;
+    } catch { /* Keep the safe same-origin home URL. */ }
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        if ("navigate" in client) await client.navigate(target);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target);
+  })());
 });
