@@ -1445,7 +1445,7 @@ export async function reserveChatCredits(input: {
       [userPath]: { dailyFreeCredits: roundCredits(balance.daily - daily), subCredits: roundCredits(balance.subscription - subscription), credits: roundCredits(balance.permanent - permanent) },
       [path]: { uid: input.uid, requestId: input.requestId, estimatedCost: cost, finalCost: null, status: "reserved", freeEligible: false, freeConsumed: 0, admin, planIncluded, modelId: input.modelId ?? "", balanceBefore: balance.total, createdAt: now,
         buckets: { daily, subscription, permanent }, dailyDate: balance.dailyDate, subExpiresAt: balance.subscriptionExpiresAt },
-      [ledger]: { uid: input.uid, type: "usage", feature: "chat-reserve", credits: -cost, balanceAfter: roundCredits(balance.total - cost), requestId: input.requestId, createdAt: now },
+      [ledger]: { uid: input.uid, type: "usage", feature: "chat-reserve", credits: -cost, balanceAfter: roundCredits(balance.total - cost), requestId: input.requestId, source: "web", platform: "web", createdAt: now },
     }, result: true };
   });
   return { reservationId: id, freeEligible: false, cost, balance: await getBalance(input.uid), admin, freeRemaining: 0 };
@@ -1482,8 +1482,8 @@ async function finishChatReservation(id: string, charge: number, status: "settle
     return { patches: {
       [userPath]: { credits: roundCredits(permanent), subCredits: roundCredits(subscription), dailyFreeCredits: roundCredits(daily) },
       [path]: { status, finalCost, settledAt: now, ...usage },
-      [ledger]: { uid: reservation.uid, type: finalCost < Number(row.estimatedCost || 0) ? "refund" : "usage", feature: "chat", credits: roundCredits(Number(row.estimatedCost || 0) - finalCost), balanceAfter: after, requestId: row.requestId, createdAt: now },
-      [usagePath]: { ...usage, uid: reservation.uid, reservationId: id, requestId: row.requestId, feature: "chat", creditsCharged: finalCost, creditsBefore: row.balanceBefore, creditsAfter: after, adminBypass: row.admin === true, freeRequest: false, status: status === "released" ? "failed" : "completed", createdAt: now },
+      [ledger]: { uid: reservation.uid, type: finalCost < Number(row.estimatedCost || 0) ? "refund" : "usage", feature: "chat", credits: roundCredits(Number(row.estimatedCost || 0) - finalCost), balanceAfter: after, requestId: row.requestId, source: "web", platform: "web", createdAt: now },
+      [usagePath]: { ...usage, uid: reservation.uid, reservationId: id, requestId: row.requestId, feature: "chat", creditsCharged: finalCost, creditsBefore: row.balanceBefore, creditsAfter: after, adminBypass: row.admin === true, freeRequest: false, status: status === "released" ? "failed" : "completed", source: "web", platform: "web", createdAt: now },
     }, result: true };
   });
   return getBalance(reservation.uid);
