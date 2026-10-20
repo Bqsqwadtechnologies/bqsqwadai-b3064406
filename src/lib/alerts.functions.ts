@@ -123,7 +123,7 @@ export const adminAuthMediaUpload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await adminGate(data.idToken);
     const ext = data.contentType.split("/")[1].replace("quicktime", "mov").replace("jpeg", "jpg");
-    const path = `branding/auth/${data.kind}-${Date.now()}.${ext}`;
+    const path = `firebase/branding/auth/${data.kind}-${Date.now()}.${ext}`;
     const up = await import("./storage-upload.server");
     const studio = await import("./studio.server");
     return { uploadUrl: await up.createSignedUploadUrl(path), fileUrl: await studio.fileLink(path, `auth-${data.kind}.${ext}`) };
