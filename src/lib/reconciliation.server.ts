@@ -71,9 +71,14 @@ async function migrateLegacyUsageBatch(batchLimit = 200): Promise<{ scanned: num
     const sourceId = String(row.id || String(row.__name || "").split("/").pop() || "");
     if (!sourceId) continue;
     const safeId = sourceId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120);
-    const targetPath = "providerUsage/legacy_" + safeId;
     const uid = String(row.uid || "");
     const requestId = String(row.requestId || sourceId);
+    let targetId = "legacy_" + safeId;
+    if (row.requestId) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid + ":" + requestId));
+      targetId = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+    }
+    const targetPath = "providerUsage/" + targetId;
     const inputTokens = Math.max(0, Number(row.inputTokens || 0));
     const outputTokens = Math.max(0, Number(row.outputTokens || 0));
     const creditsCharged = Math.max(0, Number(row.creditsCharged ?? row.chargedCredits ?? 0));
@@ -117,6 +122,9 @@ async function migrateLegacyUsageBatch(batchLimit = 200): Promise<{ scanned: num
     const inserted = await adminAtomicDocuments([targetPath], (docs) => {
       const existing = docs[targetPath];
       if (existing) {
+        if (String(existing.uid || "") === uid && String(existing.requestId || "") === requestId) {
+          return { patches: {}, result: false };
+        }
         if (String(existing.migrationSourceId || "") === sourceId && String(existing.migrationSource || "") === "aiUsageLedger") {
           return { patches: {}, result: false };
         }
