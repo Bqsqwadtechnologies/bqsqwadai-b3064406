@@ -43,8 +43,8 @@ async function handle(request: Request): Promise<Response> {
     // Run ledger-to-balance reconciliation for active users
     const balanceRecon = await reconcileUserBalances(100);
     // Read-only preflight only: never move legacy organization-wallet funds here.
-    const organizationWalletAudit = await auditLegacyOrganizationWallets(200);
-    const legacyCreditLedgerAudit = await auditLegacyCreditLedger(200);
+    const organizationWalletAudit = await auditLegacyOrganizationWallets(5000);
+    const legacyCreditLedgerAudit = await auditLegacyCreditLedger(5000);
     // Migrate one bounded page of legacy ledger history per authorized cron run.
     // This copies transaction history only and never mutates balances.
     let legacyCreditLedgerMigration: Record<string, unknown>;
