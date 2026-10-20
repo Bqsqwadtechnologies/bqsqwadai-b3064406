@@ -94,7 +94,7 @@ export function AdminSupportInbox() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-neon/10 px-2.5 py-1 text-xs font-semibold text-neon">{item.category}</span>
                     <span className={`rounded-full px-2.5 py-1 text-xs ${item.status === "resolved" ? "bg-emerald-500/10 text-emerald-600" : item.status === "new" ? "bg-amber-500/10 text-amber-600" : "bg-muted text-muted-foreground"}`}>{item.status}</span>
-                    {item.sentiment && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{["like","helpful","positive"].includes(item.sentiment.toLowerCase()) ? <ThumbsUp className="size-3.5" /> : <ThumbsDown className="size-3.5" />}{item.sentiment}</span>}
+                    {item.sentiment && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{["like","helpful","positive","up","thumbs_up"].includes(item.sentiment.toLowerCase()) ? <ThumbsUp className="size-3.5" /> : <ThumbsDown className="size-3.5" />}{item.sentiment}</span>}
                   </div>
                   <h3 className="mt-3 break-words font-semibold">{item.subject || "Message"}</h3>
                   {(item.name || item.email) && <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">{item.name}{item.name && item.email ? " · " : ""}{item.email && <><Mail className="size-3.5" />{item.email}</>}</p>}
