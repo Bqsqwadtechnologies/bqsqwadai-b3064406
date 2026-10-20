@@ -34,8 +34,12 @@ export function AdminSupportInbox() {
     const auth = getFirebaseAuth();
     const unsubscribe = auth.onAuthStateChanged((user) => { if (alive && user) void load(); });
     const onFocus = () => { if (document.visibilityState === "visible" && auth.currentUser) void load(); };
+    // Keep the admin inbox fresh while it is open, without polling in a hidden tab.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && auth.currentUser) void load();
+    }, 30_000);
     window.addEventListener("focus", onFocus);
-    return () => { alive = false; unsubscribe(); window.removeEventListener("focus", onFocus); };
+    return () => { alive = false; unsubscribe(); window.removeEventListener("focus", onFocus); window.clearInterval(timer); };
   }, [load]);
 
   const visible = useMemo(() => items.filter((item) => {
