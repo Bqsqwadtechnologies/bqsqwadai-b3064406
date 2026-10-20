@@ -1638,30 +1638,38 @@ export async function claimAiRequest(input: {
   requestId: string;
 }): Promise<{ requestId: string; replay: boolean; reservationId: string | null }> {
   const path = `aiIdempotency/${safeKeyPath(`${input.uid}:${input.feature}:${input.key}`)}`;
-  try {
-    const existing = await adminGetDoc(path);
+  return adminAtomicDocuments([path], (docs) => {
+    const existing = docs[path];
     if (existing?.requestId) {
+      if (String(existing.uid ?? "") !== input.uid || String(existing.feature ?? "") !== input.feature) {
+        throw new Error("idempotency_key_scope_mismatch");
+      }
       return {
-        requestId: String(existing.requestId),
-        replay: true,
-        reservationId: existing.reservationId ? String(existing.reservationId) : null,
+        patches: {},
+        result: {
+          requestId: String(existing.requestId),
+          replay: true,
+          reservationId: existing.reservationId ? String(existing.reservationId) : null,
+        },
       };
     }
-    await adminSetDoc(path, {
-      key: input.key.slice(0, 180),
-      requestId: input.requestId,
-      uid: input.uid,
-      feature: input.feature,
-      reservationId: null,
-      createdAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    console.error("claimAiRequest failed", error);
-  }
-  return { requestId: input.requestId, replay: false, reservationId: null };
+    return {
+      patches: {
+        [path]: {
+          key: input.key.slice(0, 180),
+          requestId: input.requestId,
+          uid: input.uid,
+          feature: input.feature,
+          reservationId: null,
+          createdAt: new Date().toISOString(),
+        } as never,
+      },
+      result: { requestId: input.requestId, replay: false, reservationId: null },
+    };
+  });
 }
 
-/** Attach the reservation that ended up serving an idempotency key. */
+/** Attach the reservation to the canonical idempotency record; failures abort the request. */
 export async function linkAiRequestReservation(input: {
   key: string;
   uid: string;
@@ -1669,11 +1677,15 @@ export async function linkAiRequestReservation(input: {
   reservationId: string;
 }): Promise<void> {
   const path = `aiIdempotency/${safeKeyPath(`${input.uid}:${input.feature}:${input.key}`)}`;
-  try {
-    await adminSetDoc(path, { reservationId: input.reservationId });
-  } catch {
-    /* non-fatal: the reservation itself is already keyed by request id */
-  }
+  await adminUpdateAtomic(path, (current) => {
+    if (!current || String(current.uid ?? "") !== input.uid || String(current.feature ?? "") !== input.feature) {
+      throw new Error("idempotency_record_not_found");
+    }
+    if (current.reservationId && String(current.reservationId) !== input.reservationId) {
+      throw new Error("idempotency_reservation_conflict");
+    }
+    return { patch: { reservationId: input.reservationId }, result: undefined };
+  });
 }
 
 /** Reservation feed used by the background reconciliation worker. */
