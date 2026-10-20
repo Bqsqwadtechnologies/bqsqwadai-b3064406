@@ -552,7 +552,7 @@ export async function auditLegacyCreditLedger(limit = 200) {
     readCollectionBounded("creditTransactions", safeLimit),
   ]);
   const legacyRows = legacyPage.rows, canonicalRows = canonicalPage.rows;
-  const canonicalIds = new Set(canonicalRows.map((row) => String(row.id || "")));
+  const canonicalIds = new Set(canonicalRows.map((row) => String(row.uid || "") + ":" + String(row.id || "")));
   // Only explicit legacy source IDs prove that a row was imported. A
   // shared requestId alone is not enough: one request can create multiple
   // legitimate ledger movements, so treating it as a duplicate hides gaps.
@@ -574,7 +574,7 @@ export async function auditLegacyCreditLedger(limit = 200) {
     const amount = Number(row.amount ?? row.credits ?? row.delta);
     if (!id || !uid || !Number.isFinite(amount)) malformed++;
     legacyAmountTotal += Number.isFinite(amount) ? amount : 0;
-    if (canonicalIds.has(id) || canonicalSources.has(uid + ":" + id)) {
+    if (canonicalIds.has(uid + ":" + id) || canonicalSources.has(uid + ":" + id)) {
       alreadyMirrored++;
     } else {
       unmatched++;
