@@ -86,6 +86,7 @@ function SettingsContent() {
   const [goals, setGoals] = useState("");
   const [personalPreferences, setPersonalPreferences] = useState("");
   const [aiInstructions, setAiInstructions] = useState("");
+  const [responseStyle, setResponseStyle] = useState("Balanced");
   const [memory, setMemory] = useState(false);
   const [voice, setVoice] = useState(true);
   const [autoListen, setAutoListen] = useState(true);
@@ -103,6 +104,7 @@ function SettingsContent() {
     setGoals(typeof personal.goals === "string" ? personal.goals : "");
     setPersonalPreferences(typeof personal.preferences === "string" ? personal.preferences : "");
     setAiInstructions(typeof personal.instructions === "string" ? personal.instructions : "");
+    setResponseStyle(typeof personal.responseStyle === "string" ? personal.responseStyle : "Balanced");
     setMemory(profile?.memoryEnabled === true);
     setImproveAi(profile?.improveAiEnabled === true);
     // The account voice wins; new accounts inherit whatever this device used.
@@ -159,6 +161,7 @@ function SettingsContent() {
       goals?: string;
       preferences?: string;
       instructions?: string;
+      responseStyle?: string;
     };
   }) => {
     const current = getFirebaseAuth().currentUser;
@@ -271,6 +274,12 @@ function SettingsContent() {
                 <Label htmlFor="personal-preferences">How you prefer AI to help</Label>
                 <textarea id="personal-preferences" value={personalPreferences} onChange={(e) => setPersonalPreferences(e.target.value)} maxLength={1200} rows={3} placeholder="Preferred tone, detail level, or learning style…" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="personal-response-style">Preferred AI response style</Label>
+                <select id="personal-response-style" value={responseStyle} onChange={(e) => setResponseStyle(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">
+                  {["Balanced", "Friendly", "Concise", "Professional", "Creative", "Tutor"].map((style) => <option key={style} value={style}>{style}</option>)}
+                </select>
+              </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="personal-instructions">Important context or instructions (optional)</Label>
                 <textarea id="personal-instructions" value={aiInstructions} onChange={(e) => setAiInstructions(e.target.value)} maxLength={1200} rows={3} placeholder="Things you want the assistant to keep in mind…" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
@@ -287,6 +296,7 @@ function SettingsContent() {
                   goals: goals.trim(),
                   preferences: personalPreferences.trim(),
                   instructions: aiInstructions.trim(),
+                  responseStyle,
                 } })}
               >
                 {saving && <Loader2 className="mr-2 size-5 animate-spin" />}
@@ -298,8 +308,8 @@ function SettingsContent() {
                 className="h-12 px-5"
                 disabled={saving}
                 onClick={() => {
-                  setAboutMe(""); setInterests(""); setGoals(""); setPersonalPreferences(""); setAiInstructions("");
-                  void save({ personalInformation: { aboutMe: "", interests: "", goals: "", preferences: "", instructions: "" } });
+                  setAboutMe(""); setInterests(""); setGoals(""); setPersonalPreferences(""); setAiInstructions(""); setResponseStyle("Balanced");
+                  void save({ personalInformation: { aboutMe: "", interests: "", goals: "", preferences: "", instructions: "", responseStyle: "Balanced" } });
                 }}
               >
                 Clear saved information
