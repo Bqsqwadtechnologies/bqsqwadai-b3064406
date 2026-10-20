@@ -4,7 +4,8 @@
  * only cloned brand voices (passed in via `extraOptions`) are plan-gated.
  */
 import { useState } from "react";
-import { Loader2, Play, Square } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { Play, Square } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -181,7 +182,7 @@ export function VoiceSelect({
         onClick={() => void preview(value, lang)}
       >
         {playing === value ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Spinner className="size-4 animate-pulse" />
         ) : (
           <Play className="size-4" />
         )}
