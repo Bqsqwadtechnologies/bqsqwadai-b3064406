@@ -81,6 +81,11 @@ function SettingsPage() {
 function SettingsContent() {
   const { user, profile, refreshProfile, signOut } = useAuth();
   const [fullName, setFullName] = useState("");
+  const [aboutMe, setAboutMe] = useState("");
+  const [interests, setInterests] = useState("");
+  const [goals, setGoals] = useState("");
+  const [personalPreferences, setPersonalPreferences] = useState("");
+  const [aiInstructions, setAiInstructions] = useState("");
   const [memory, setMemory] = useState(false);
   const [voice, setVoice] = useState(true);
   const [autoListen, setAutoListen] = useState(true);
@@ -92,6 +97,12 @@ function SettingsContent() {
 
   useEffect(() => {
     setFullName(profile?.fullName ?? "");
+    const personal = ((profile as unknown as Record<string, unknown> | null)?.personalInformation || {}) as Record<string, unknown>;
+    setAboutMe(typeof personal.aboutMe === "string" ? personal.aboutMe : "");
+    setInterests(typeof personal.interests === "string" ? personal.interests : "");
+    setGoals(typeof personal.goals === "string" ? personal.goals : "");
+    setPersonalPreferences(typeof personal.preferences === "string" ? personal.preferences : "");
+    setAiInstructions(typeof personal.instructions === "string" ? personal.instructions : "");
     setMemory(profile?.memoryEnabled === true);
     setImproveAi(profile?.improveAiEnabled === true);
     // The account voice wins; new accounts inherit whatever this device used.
@@ -142,6 +153,13 @@ function SettingsContent() {
     voiceCaptions?: boolean;
     voiceFastMode?: boolean;
     voiceFloating?: boolean;
+    personalInformation?: {
+      aboutMe?: string;
+      interests?: string;
+      goals?: string;
+      preferences?: string;
+      instructions?: string;
+    };
   }) => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
@@ -228,6 +246,66 @@ function SettingsContent() {
             </Button>
           </div>
 
+
+          <div className="panel space-y-5 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-sm sm:p-7">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">Personal information for your AI</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Add only what you want BQ Sqwad AI to know about you. This profile is saved to your account and can follow you between the website and Android app. You can edit or clear it at any time.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="personal-about">About me</Label>
+                <textarea id="personal-about" value={aboutMe} onChange={(e) => setAboutMe(e.target.value)} maxLength={2000} rows={4} placeholder="A short introduction, your background, or what you do…" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="personal-interests">Interests</Label>
+                <textarea id="personal-interests" value={interests} onChange={(e) => setInterests(e.target.value)} maxLength={1200} rows={4} placeholder="Topics, hobbies, and subjects you enjoy…" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="personal-goals">Goals</Label>
+                <textarea id="personal-goals" value={goals} onChange={(e) => setGoals(e.target.value)} maxLength={1200} rows={3} placeholder="What you are learning or working toward…" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="personal-preferences">How you prefer AI to help</Label>
+                <textarea id="personal-preferences" value={personalPreferences} onChange={(e) => setPersonalPreferences(e.target.value)} maxLength={1200} rows={3} placeholder="Preferred tone, detail level, or learning style…" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="personal-instructions">Important context or instructions (optional)</Label>
+                <textarea id="personal-instructions" value={aiInstructions} onChange={(e) => setAiInstructions(e.target.value)} maxLength={1200} rows={3} placeholder="Things you want the assistant to keep in mind…" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="hero"
+                className="h-12 px-7"
+                disabled={saving}
+                onClick={() => void save({ personalInformation: {
+                  aboutMe: aboutMe.trim(),
+                  interests: interests.trim(),
+                  goals: goals.trim(),
+                  preferences: personalPreferences.trim(),
+                  instructions: aiInstructions.trim(),
+                } })}
+              >
+                {saving && <Loader2 className="mr-2 size-5 animate-spin" />}
+                Save personal information
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 px-5"
+                disabled={saving}
+                onClick={() => {
+                  setAboutMe(""); setInterests(""); setGoals(""); setPersonalPreferences(""); setAiInstructions("");
+                  void save({ personalInformation: { aboutMe: "", interests: "", goals: "", preferences: "", instructions: "" } });
+                }}
+              >
+                Clear saved information
+              </Button>
+            </div>
+          </div>
 
           <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
             <h2 className="text-2xl font-semibold tracking-tight text-foreground mb-2">Voice, camera & microphone</h2>
