@@ -414,6 +414,60 @@ export async function auditLegacyOrganizationWallets(limit = 200) {
   };
 }
 
+/**
+ * Read-only preflight for legacy Worker creditLedger rows. The report detects
+ * rows already mirrored by stable ID or explicit source/request identifiers;
+ * it intentionally does not import rows or change balances.
+ */
+export async function auditLegacyCreditLedger(limit = 200) {
+  const safeLimit = Math.min(500, Math.max(1, Math.trunc(limit)));
+  const [legacyRows, canonicalRows] = await Promise.all([
+    adminQuery({ from: [{ collectionId: "creditLedger" }], limit: safeLimit }),
+    adminQuery({ from: [{ collectionId: "creditTransactions" }], limit: safeLimit }),
+  ]);
+  const canonicalIds = new Set(canonicalRows.map((row) => String(row.id || "")));
+  const canonicalSources = new Set(canonicalRows.flatMap((row) => [
+    String(row.migrationSourceId || ""),
+    String(row.requestId || ""),
+    String(row.legacySourceId || ""),
+  ]).filter(Boolean));
+  let alreadyMirrored = 0;
+  let unmatched = 0;
+  let malformed = 0;
+  let legacyAmountTotal = 0;
+  const unmatchedSamples: Array<{ id: string; uid: string; kind: string; amount: number }> = [];
+  for (const row of legacyRows) {
+    const id = String(row.id || "");
+    const uid = String(row.uid || "");
+    const amount = Number(row.amount ?? row.credits ?? row.delta);
+    if (!id || !uid || !Number.isFinite(amount)) malformed++;
+    legacyAmountTotal += Number.isFinite(amount) ? amount : 0;
+    if (canonicalIds.has(id) || canonicalSources.has(id) || (row.requestId && canonicalSources.has(String(row.requestId)))) {
+      alreadyMirrored++;
+    } else {
+      unmatched++;
+      if (unmatchedSamples.length < 20) unmatchedSamples.push({
+        id,
+        uid,
+        kind: String(row.kind || row.type || row.capability || "unknown"),
+        amount: Number.isFinite(amount) ? Math.round(amount * 100000) / 100000 : 0,
+      });
+    }
+  }
+  return {
+    readOnly: true,
+    scannedLegacyRows: legacyRows.length,
+    scannedCanonicalRows: canonicalRows.length,
+    alreadyMirrored,
+    unmatched,
+    malformed,
+    legacyAmountTotal: Math.round(legacyAmountTotal * 100000) / 100000,
+    unmatchedSamples,
+    truncated: legacyRows.length >= safeLimit || canonicalRows.length >= safeLimit,
+    nextStep: "Review source schemas and all canonical transaction pages before any idempotent import; this sample is not a complete ledger reconciliation.",
+  };
+}
+
 export async function reconcileUserBalances(limit = 100) {
   const users = await adminQuery({ from: [{ collectionId: "users" }], limit });
   let scanned = 0;
