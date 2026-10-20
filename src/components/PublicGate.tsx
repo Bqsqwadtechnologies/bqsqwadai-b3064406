@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+
 import { useAuth } from "@/lib/auth-context";
 
 /**
@@ -22,7 +23,7 @@ export function PublicGate({
   if (loading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-neon" />
+        <Spinner className="size-6 animate-pulse text-neon" />
       </div>
     );
   }
