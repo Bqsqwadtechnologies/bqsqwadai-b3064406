@@ -351,6 +351,69 @@ export async function listReconciliationFindings(limit = 100): Promise<Reconcili
  * 'creditTransactions' ledger. If a discrepancy exists, it logs a finding and
  * optionally alerts the admin.
  */
+/**
+ * Read-only migration preflight for Worker-only organization wallets.
+ * Legacy wallets are keyed by UID and store USD cents; canonical Studio PAYG
+ * accounts are keyed by organization ID and store configured currency units.
+ * UID is only a candidate mapping, never proof of equivalent account identity.
+ * This function reports differences without moving or modifying money.
+ */
+export async function auditLegacyOrganizationWallets(limit = 200) {
+  const safeLimit = Math.min(500, Math.max(1, Math.trunc(limit)));
+  const [legacyWallets, legacyLedger, canonicalAccounts, settings] = await Promise.all([
+    adminQuery({ from: [{ collectionId: "organizationWallets" }], limit: safeLimit }),
+    adminQuery({ from: [{ collectionId: "organizationWalletLedger" }], limit: safeLimit }),
+    adminQuery({ from: [{ collectionId: "studioPaygAccounts" }], limit: safeLimit }),
+    adminGetDoc("config/studioPayg"),
+  ]);
+  const canonicalById = new Map(canonicalAccounts.map((row) => [String(row.id || ""), row]));
+  let candidateMatches = 0;
+  let exactBalanceMatches = 0;
+  let balanceDifferences = 0;
+  let unmatchedLegacyWallets = 0;
+  let legacyBalanceUsd = 0;
+  let candidateBalance = 0;
+  const differences: Array<{ legacyUid: string; legacyBalanceUsd: number; candidateOrgBalance: number; candidateMode: string }> = [];
+  for (const wallet of legacyWallets) {
+    const uid = String(wallet.id || wallet.uid || "");
+    const cents = Math.max(0, Number(wallet.balanceCents || 0));
+    legacyBalanceUsd += cents / 100;
+    const candidate = canonicalById.get(uid);
+    if (!candidate) { unmatchedLegacyWallets++; continue; }
+    candidateMatches++;
+    const balance = Number(candidate.balance || 0);
+    candidateBalance += balance;
+    const currency = String(settings?.currency || "").toUpperCase();
+    if (currency === "USD" && Math.abs(balance - cents / 100) < 0.00001) {
+      exactBalanceMatches++;
+    } else {
+      balanceDifferences++;
+      if (differences.length < 20) differences.push({
+        legacyUid: uid,
+        legacyBalanceUsd: Math.round((cents / 100) * 100000) / 100000,
+        candidateOrgBalance: Math.round(balance * 100000) / 100000,
+        candidateMode: String(candidate.mode || "plan"),
+      });
+    }
+  }
+  return {
+    readOnly: true,
+    currencyComparable: String(settings?.currency || "").toUpperCase() === "USD",
+    scannedLegacyWallets: legacyWallets.length,
+    scannedLegacyLedgerRows: legacyLedger.length,
+    scannedCanonicalAccounts: canonicalAccounts.length,
+    candidateMatches,
+    exactBalanceMatches,
+    balanceDifferences,
+    unmatchedLegacyWallets,
+    legacyBalanceUsd: Math.round(legacyBalanceUsd * 100000) / 100000,
+    candidateBalanceForMatchedIds: Math.round(candidateBalance * 100000) / 100000,
+    differences,
+    truncated: legacyWallets.length >= safeLimit || legacyLedger.length >= safeLimit || canonicalAccounts.length >= safeLimit,
+    nextStep: "Verify organization-ID mapping and currency, then perform a stable-ID idempotent import only after this report is reviewed.",
+  };
+}
+
 export async function reconcileUserBalances(limit = 100) {
   const users = await adminQuery({ from: [{ collectionId: "users" }], limit });
   let scanned = 0;
