@@ -50,6 +50,7 @@ async function handle(request: Request): Promise<Response> {
         scanned: aiUsage.scanned,
         findings: aiUsage.findings.length,
         released: aiUsage.released,
+        usageMigration: aiUsage.usageMigration,
       },
       balances: {
         scanned: balanceRecon.scanned,
