@@ -1,6 +1,7 @@
 /** Admin: Plan Test Mode — switch any account to any plan for free, or deactivate it, in every section. */
 import { useCallback, useEffect, useState } from "react";
-import { FlaskConical, Loader2, Power, Search, UserRound } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { FlaskConical, Power, Search, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ export function AdminPlanTest() {
     try { setState(await adminPlanTestState({ data: { idToken: await tok(), ...(uid ? { targetUid: uid } : {}) } })); } catch (e) { fail(e); }
   }, []);
   useEffect(() => { void load(target); }, [load, target]);
-  if (!state) return <Loader2 className="size-5 animate-spin" />;
+  if (!state) return <Spinner className="size-5 animate-pulse" />;
   const isSelf = state.target.uid === state.self;
 
   return (
@@ -101,7 +102,7 @@ function SectionCard({ s, targetUid, enabled, reload }: { s: Sec; targetUid: str
             <label className="flex items-center gap-1 text-sm"><Input className="w-20" type="number" min={1} max={3650} value={days} onChange={(e) => setDays(Math.max(1, Number(e.target.value) || 1))} />days</label>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="hero" disabled={!enabled || busy || !planId} onClick={() => run(async () => adminSwitchPlan({ data: { idToken: await tok(), targetUid, section: s.section, planId, days, ...(orgId ? { orgId } : {}) } }), "Plan switched for free")}>{busy ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}Switch to this plan</Button>
+            <Button size="sm" variant="hero" disabled={!enabled || busy || !planId} onClick={() => run(async () => adminSwitchPlan({ data: { idToken: await tok(), targetUid, section: s.section, planId, days, ...(orgId ? { orgId } : {}) } }), "Plan switched for free")}>{busy ? <Spinner className="mr-1 size-4 animate-pulse" /> : null}Switch to this plan</Button>
             <Button size="sm" variant="outline" disabled={!enabled || busy || !active} onClick={() => run(async () => adminDeactivateUserPlan({ data: { idToken: await tok(), targetUid, section: s.section, ...(orgId ? { orgId } : {}) } }), "Plan deactivated")}><Power className="mr-1 size-4" />Deactivate</Button>
           </div>
           {!enabled && <p className="text-xs text-muted-foreground">Turn on Plan Test Mode above to switch or deactivate.</p>}
