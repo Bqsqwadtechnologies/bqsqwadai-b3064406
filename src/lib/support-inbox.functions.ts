@@ -71,7 +71,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
 export const updateAdminSupportInboxStatus = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => token.extend({
     id: z.string().min(1).max(180),
-    source: z.enum(["contact", "sales", "message-feedback", "ai-feedback"]),
+    source: z.enum(["contact", "sales", "app-sales", "message-feedback", "ai-feedback"]),
     status: z.enum(["new", "seen", "in-progress", "resolved"]),
   }).parse(input))
   .handler(async ({ data }) => {
