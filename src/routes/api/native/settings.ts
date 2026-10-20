@@ -6,6 +6,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { withNativeUser } from "@/lib/native-api.server";
 
+const FEATURE_KEY_MAP: Record<string, string> = {
+  web_search_enabled: "web_search",
+  chat_history: "history",
+  auto_save: "save_files",
+  voice_replies: "voice_responses",
+  camera_enhance: "camera_enhance",
+  companion_memory: "companion_memory",
+  truthguard_sources: "truthguard_sources",
+  notifications_enabled: "notifications",
+  text_scale: "text_scale",
+};
+
 const ALLOWED_KEYS = new Set([
   "theme", "language", "voice", "notificationsEnabled",
   "dailyReminderEnabled", "soundEnabled", "fontScale",
@@ -43,9 +55,16 @@ export const Route = createFileRoute("/api/native/settings")({
         const { adminGetDoc } = await import("@/lib/firebase-admin.server");
         const profile = await adminGetDoc(`users/${user.uid}`);
         const settings = profile?.settings && typeof profile.settings === "object"
-          ? profile.settings as Record<string, unknown> : {};
+          ? { ...(profile.settings as Record<string, unknown>) } : {};
         const featureSettings = profile?.featureSettings && typeof profile.featureSettings === "object"
           ? profile.featureSettings as Record<string, unknown> : {};
+        // Project the canonical feature settings back to the stable native key
+        // names so website edits win on the next Android settings refresh.
+        for (const [nativeKey, canonicalKey] of Object.entries(FEATURE_KEY_MAP)) {
+          if (Object.prototype.hasOwnProperty.call(featureSettings, canonicalKey)) {
+            settings[nativeKey] = featureSettings[canonicalKey];
+          }
+        }
         return Response.json({ settings, featureSettings });
       }),
       PATCH: async ({ request }) => withNativeUser(request, async (user) => {
@@ -61,9 +80,22 @@ export const Route = createFileRoute("/api/native/settings")({
         const profile = await adminGetDoc(`users/${user.uid}`);
         const oldSettings = profile?.settings && typeof profile.settings === "object"
           ? profile.settings as Record<string, unknown> : {};
+        const oldFeatureSettings = profile?.featureSettings && typeof profile.featureSettings === "object"
+          ? profile.featureSettings as Record<string, unknown> : {};
         const merged = { ...oldSettings, ...patch };
-        await adminSetDoc(`users/${user.uid}`, { settings: merged as never }, true);
-        return Response.json({ ok: true, settings: merged });
+        const featurePatch: Record<string, string | number | boolean> = {};
+        for (const [nativeKey, canonicalKey] of Object.entries(FEATURE_KEY_MAP)) {
+          if (Object.prototype.hasOwnProperty.call(patch, nativeKey)) {
+            featurePatch[canonicalKey] = patch[nativeKey];
+          }
+        }
+        const mergedFeatureSettings = { ...oldFeatureSettings, ...featurePatch };
+        await adminSetDoc(`users/${user.uid}`, {
+          settings: merged as never,
+          featureSettings: mergedFeatureSettings as never,
+          updatedAt: new Date().toISOString(),
+        }, true);
+        return Response.json({ ok: true, settings: merged, featureSettings: mergedFeatureSettings });
       }),
     },
   },
