@@ -35,14 +35,15 @@ async function handle(request: Request): Promise<Response> {
   }
 
   try {
-    const { runCreditReconciliation } = await import('@/lib/reconciliation.server');
-    const { reconcileUserBalances } = await import('@/lib/reconciliation.server');
+    const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets } = await import('@/lib/reconciliation.server');
 
     // Run standard AI usage reconciliation
     const aiUsage = await runCreditReconciliation(400);
     
     // Run ledger-to-balance reconciliation for active users
     const balanceRecon = await reconcileUserBalances(100);
+    // Read-only preflight only: never move legacy organization-wallet funds here.
+    const organizationWalletAudit = await auditLegacyOrganizationWallets(200);
 
     return Response.json({
       ok: true,
@@ -57,10 +58,11 @@ async function handle(request: Request): Promise<Response> {
         mismatches: balanceRecon.mismatches.length,
         corrected: balanceRecon.corrected,
       },
+      organizationWalletAudit,
       ranAt: new Date().toISOString(),
     });
   } catch (error) {
     console.error('credit reconciliation run failed', error);
-    return Response.json({ ok: false, error: String(error) }, { status: 500 });
+    return Response.json({ ok: false, error: 'credit_reconciliation_failed' }, { status: 500 });
   }
 }
