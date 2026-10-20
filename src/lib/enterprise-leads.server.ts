@@ -95,14 +95,26 @@ export async function recordEnterpriseLead(
   lead: EnterpriseLead,
 ): Promise<{ id: string; emailed: boolean }> {
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  const emailed = await notifyEnterpriseTeam(lead, id);
+  const createdAt = new Date().toISOString();
 
+  // Persist first: the admin inbox remains the source of truth even if email
+  // delivery is unavailable or a later network request fails.
   await adminSetDoc(`enterpriseLeads/${id}`, {
     ...lead,
     status: "new",
-    emailed,
-    createdAt: new Date().toISOString(),
+    emailed: false,
+    createdAt,
   });
+
+  const emailed = await notifyEnterpriseTeam(lead, id);
+  if (emailed) {
+    await adminSetDoc(`enterpriseLeads/${id}`, {
+      ...lead,
+      status: "new",
+      emailed: true,
+      createdAt,
+    });
+  }
 
   if (!emailed) {
     console.warn(
