@@ -35,7 +35,9 @@ export async function migrateLegacyCreditLedgerBatch(pageSize = 100) {
   for (const row of page.rows) {
     const legacyId = String(row.id || "");
     const uid = String(row.uid || "");
-    const rawAmount = Number(row.amount ?? row.credits ?? row.delta);
+    // Prefer an explicit signed delta when the legacy schema provides one.
+    const explicitDelta = row.delta == null ? Number.NaN : Number(row.delta);
+    const rawAmount = Number.isFinite(explicitDelta) ? explicitDelta : Number(row.amount ?? row.credits);
     if (!legacyId || !uid || !Number.isFinite(rawAmount) || rawAmount === 0) {
       skipped++;
       continue;
@@ -69,9 +71,12 @@ export async function migrateLegacyCreditLedgerBatch(pageSize = 100) {
     // positive, while usage/spends/removals/expiry are negative. Legacy rows may
     // store a positive magnitude for a debit, so normalize by the legacy kind.
     const debitKinds = new Set(["spend", "usage", "charge", "debit", "remove", "expire"]);
-    const signedCredits = rawAmount < 0
-      ? -Math.abs(rawAmount)
-      : debitKinds.has(legacyType) ? -Math.abs(rawAmount) : Math.abs(rawAmount);
+    const creditKinds = new Set(["grant", "purchase", "subscription", "referral_reward", "promotional_credit", "refund", "admin_grant"]);
+    const signedCredits = Number.isFinite(explicitDelta)
+      ? explicitDelta
+      : debitKinds.has(legacyType) ? -Math.abs(rawAmount)
+      : creditKinds.has(legacyType) ? Math.abs(rawAmount)
+      : rawAmount;
     const record: Record<string, unknown> = {
       id: canonicalId, uid, type, feature, credits: signedCredits,
       balanceAfter: Math.max(0, Number(row.balanceAfter ?? row.balance ?? 0) || 0),
