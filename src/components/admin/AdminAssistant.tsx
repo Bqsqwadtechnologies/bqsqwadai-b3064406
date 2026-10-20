@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Send, Bot, Loader2, Sparkles, AlertCircle } from "lucide-react";
+import { Send, Bot, Sparkles, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { updateAppConfig } from "@/lib/app-config.functions";
 import { getAuth } from "firebase/auth";
@@ -93,7 +94,7 @@ export function AdminAssistant() {
               className="bg-background"
             />
             <Button onClick={handleCommand} disabled={loading} size="icon">
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              {loading ? <Spinner className="size-4 animate-pulse" /> : <Send className="size-4" />}
             </Button>
           </div>
         ) : (
@@ -109,7 +110,7 @@ export function AdminAssistant() {
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setProposal(null)}>Cancel</Button>
               <Button size="sm" onClick={handleConfirm} disabled={loading} className="gap-2">
-                {loading && <Loader2 className="size-3 animate-spin" />}
+                {loading && <Spinner className="size-3 animate-pulse" />}
                 Confirm & Execute
               </Button>
             </div>
