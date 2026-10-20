@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Spinner } from "@/components/ui/spinner";
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Receipt, RefreshCw } from "lucide-react";
+import { Receipt, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Layout } from "@/components/Layout";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -97,7 +98,7 @@ function ReceiptsPage() {
             ) : null}
             <Button size="sm" variant="outline" onClick={() => void load()} disabled={busy}>
               {busy ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner className="mr-2 h-4 w-4 animate-pulse" />
               ) : (
                 <RefreshCw className="mr-2 h-4 w-4" />
               )}
@@ -107,7 +108,7 @@ function ReceiptsPage() {
 
           {busy && !data ? (
             <div className="flex justify-center py-10">
-              <Loader2 className="h-6 w-6 animate-spin text-neon" />
+              <Spinner className="h-6 w-6 animate-pulse text-neon" />
             </div>
           ) : data && data.receipts.length > 0 ? (
             <div className="space-y-3">
