@@ -33,7 +33,7 @@ const profileInput = z.object({
     userBubble: z.string().optional(),
     aiBubble: z.string().optional(),
     button: z.string().optional(),
-    wallpaper: z.string().optional(),
+    wallpaper: z.string().nullable().optional(),
     opacity: z.number().optional(),
     brightness: z.number().optional(),
     blur: z.number().optional(),
