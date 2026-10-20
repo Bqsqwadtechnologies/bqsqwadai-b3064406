@@ -10,6 +10,10 @@ const ALLOWED_KEYS = new Set([
   "theme", "language", "voice", "notificationsEnabled",
   "dailyReminderEnabled", "soundEnabled", "fontScale",
   "chatRetentionMinutes", "preferredModel", "defaultWorkspaceId",
+  "theme_mode", "accent_palette", "training_consent", "chat_history",
+  "auto_save", "memory_enabled", "web_search_enabled", "voice_replies",
+  "camera_enhance", "companion_memory", "truthguard_sources",
+  "notifications_enabled", "text_scale", "file_box_retention_days",
 ]);
 
 function sanitizeSettings(value: unknown): Record<string, string | number | boolean> {
@@ -22,7 +26,9 @@ function sanitizeSettings(value: unknown): Record<string, string | number | bool
     if (typeof raw === "boolean") out[key] = raw;
     else if (typeof raw === "number" && Number.isFinite(raw)) {
       if (key === "fontScale") out[key] = Math.min(1.5, Math.max(0.8, raw));
+      else if (key === "text_scale") out[key] = Math.min(1.8, Math.max(0.85, raw));
       else if (key === "chatRetentionMinutes") out[key] = Math.min(1440, Math.max(0, Math.trunc(raw)));
+      else if (key === "file_box_retention_days") out[key] = [7, 14, 30, 90].includes(Math.trunc(raw)) ? Math.trunc(raw) : 30;
     } else if (typeof raw === "string") {
       const max = key === "language" || key === "voice" ? 40 : key === "preferredModel" ? 100 : 200;
       out[key] = raw.trim().slice(0, max);
