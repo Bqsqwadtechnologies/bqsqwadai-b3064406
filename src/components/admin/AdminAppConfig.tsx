@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { useAppConfig } from "./useAppConfig";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Loader2, Save, Upload } from "lucide-react";
+import { Save, Upload } from "lucide-react";
 
 export function AdminAppConfig() {
   const { config, update, isLoading } = useAppConfig();
@@ -50,7 +51,7 @@ export function AdminAppConfig() {
   if (isLoading && !config) {
     return (
       <div className="flex justify-center p-8">
-        <Loader2 className="animate-spin text-primary" />
+        <Spinner className="animate-pulse text-primary" />
       </div>
     );
   }
@@ -138,7 +139,7 @@ export function AdminAppConfig() {
             Discard
           </Button>
           <Button onClick={handleSave} disabled={!dirty || isLoading} className="gap-2">
-            {isLoading ? <Loader2 className="animate-spin size-4" /> : <Save className="size-4" />}
+            {isLoading ? <Spinner className="animate-pulse size-4" /> : <Save className="size-4" />}
             Save Changes
           </Button>
         </div>
