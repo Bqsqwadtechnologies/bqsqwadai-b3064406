@@ -4,7 +4,8 @@
  * (Live Voice, Live Camera, translator) uses the same voice.
  */
 import { useEffect, useState } from "react";
-import { Loader2, Volume2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,7 +68,7 @@ export function VoiceDialog({
         <VoicePicker value={voiceId} onChange={(v) => void choose(v)} lang="en" />
         <DialogFooter>
           <Button variant="hero" onClick={() => onOpenChange(false)}>
-            {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
+            {saving && <Spinner className="mr-2 size-4 animate-pulse" />}
             Done
           </Button>
         </DialogFooter>
