@@ -593,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
+  '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
@@ -677,6 +678,7 @@ export interface FileRoutesByTo {
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
+  '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
@@ -763,6 +765,7 @@ export interface FileRoutesById {
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
+  '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
@@ -850,6 +853,7 @@ export interface FileRouteTypes {
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
+    | '/api/native/studio-payg'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
@@ -934,6 +938,7 @@ export interface FileRouteTypes {
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
+    | '/api/native/studio-payg'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
@@ -1019,6 +1024,7 @@ export interface FileRouteTypes {
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
+    | '/api/native/studio-payg'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
