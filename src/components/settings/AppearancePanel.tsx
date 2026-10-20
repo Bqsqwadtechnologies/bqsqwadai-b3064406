@@ -23,7 +23,7 @@ import {
 
 import { useAuth } from '@/lib/auth-context';
 import { getFirebaseAuth } from '@/lib/firebase';
-import { updateMyProfile } from '@/lib/account.functions';
+import { updateMyProfile, saveChatBackgroundToAccount } from '@/lib/account.functions';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getBucket } from '@/lib/firebase';
 
@@ -162,9 +162,18 @@ export function AppearancePanel() {
       const objectRef = ref(getBucket(), `avatars/${current.uid}/wallpapers/${Date.now()}-${safeName}`);
       await uploadBytes(objectRef, file, { contentType: file.type });
       const url = await getDownloadURL(objectRef);
+      const idToken = await current.getIdToken();
+      const result = await saveChatBackgroundToAccount({
+        data: {
+          idToken,
+          uploadId: crypto.randomUUID(),
+          url,
+          brightness: theme.brightness,
+        },
+      });
       setTheme({ wallpaper: url });
-      if (!(await saveToCloud({ wallpaper: url }))) throw new Error("Wallpaper uploaded, but account sync failed. Please retry saving your appearance.");
-      toast.success("Wallpaper saved to your account and synced across sign-ins.");
+      await refreshProfile();
+      toast.success(`Wallpaper saved and synced with Android. ${result.creditsCharged} credits used.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Wallpaper upload failed.");
     } finally {
