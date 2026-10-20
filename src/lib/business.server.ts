@@ -323,7 +323,7 @@ export async function requireBusinessAccess(
   if (access.active) return access;
   if (user.isAdmin) {
     const { adminBypass } = await import("@/lib/admin-plan-switch.server");
-    if (await adminBypass(user).catch(() => true)) return { ...access, active: true, status: access.status };
+    if (await adminBypass(user).catch(() => false)) return { ...access, active: true, status: access.status };
   }
   await logAudit({
     uid: user.uid,
