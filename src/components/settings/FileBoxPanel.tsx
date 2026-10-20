@@ -113,9 +113,10 @@ export function FileBoxPanel() {
   const download = async (item: FileBoxItem) => {
     setBusyId(item.id);
     try {
-      const blob = item.objectPath
-        ? await (await authorizedFetch(`/api/native/files?action=download&id=${encodeURIComponent(item.id)}`)).blob()
-        : new Blob([item.content || ""], { type: item.mimeType || "text/plain;charset=utf-8" });
+      // The authenticated Worker download route handles both object-store
+      // uploads and inline text entries without exposing file bytes in list APIs.
+      const response = await authorizedFetch(`/api/native/files?action=download&id=${encodeURIComponent(item.id)}`);
+      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
