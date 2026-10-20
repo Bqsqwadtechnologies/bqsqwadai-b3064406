@@ -15,7 +15,7 @@
  * request id and the recommended action. No provider names or stack traces are
  * ever included.
  */
-import { adminSetDoc, adminQuery } from "@/lib/firebase-admin.server";
+import { adminSetDoc, adminQuery, adminGetDoc, adminAtomicDocuments } from "@/lib/firebase-admin.server";
 import { alertAdmin } from "@/lib/monitoring.server";
 
 export type ReconciliationKind = "stale_reserve" | "reserve_mismatch" | "provider_gap";
@@ -41,6 +41,104 @@ const STALE_MS = 15 * 60_000;
 /** Absolute credit difference that is worth an administrator's attention. */
 const MISMATCH_CREDITS = 0.25;
 
+/**
+ * Copy legacy Worker usage rows into the canonical website collection in small,
+ * resumable batches. Originals are retained; deterministic target IDs make
+ * retries safe and the cursor advances only after the entire batch succeeds.
+ */
+async function migrateLegacyUsageBatch(batchLimit = 200): Promise<{ scanned: number; migrated: number; complete: boolean; cursor: string | null }> {
+  const statePath = "migrationState/aiUsageLedgerToProviderUsage";
+  const state = await adminGetDoc(statePath) || {};
+  if (state.complete === true) {
+    return { scanned: 0, migrated: 0, complete: true, cursor: state.cursor ? String(state.cursor) : null };
+  }
+  const limit = Math.min(200, Math.max(1, Math.trunc(batchLimit)));
+  const query: Record<string, unknown> = {
+    from: [{ collectionId: "aiUsageLedger" }],
+    orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+    limit,
+  };
+  const cursor = String(state.cursor || "");
+  if (cursor) {
+    query.startAt = {
+      values: [{ referenceValue: "projects/bqsqwadai/databases/(default)/documents/aiUsageLedger/" + cursor }],
+      before: false,
+    };
+  }
+  const rows = await adminQuery(query as never);
+  let migrated = 0;
+  for (const row of rows) {
+    const sourceId = String(row.id || String(row.__name || "").split("/").pop() || "");
+    if (!sourceId) continue;
+    const safeId = sourceId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120);
+    const targetPath = "providerUsage/legacy_" + safeId;
+    const uid = String(row.uid || "");
+    const requestId = String(row.requestId || sourceId);
+    const inputTokens = Math.max(0, Number(row.inputTokens || 0));
+    const outputTokens = Math.max(0, Number(row.outputTokens || 0));
+    const creditsCharged = Math.max(0, Number(row.creditsCharged ?? row.chargedCredits ?? 0));
+    const providerCostUsd = Math.max(0, Number(row.providerCostUsd ?? row.estimatedApiCostUsd ?? 0));
+    const createdAt = typeof row.createdAt === "string" ? row.createdAt
+      : row.createdAt && typeof row.createdAt === "object" && "toDate" in row.createdAt && typeof (row.createdAt as { toDate?: unknown }).toDate === "function"
+        ? (row.createdAt as { toDate: () => Date }).toDate().toISOString()
+        : new Date().toISOString();
+    const data = {
+      uid,
+      reservationId: String(row.reservationId || ""),
+      requestId,
+      feature: String(row.feature || ""),
+      inputTokens,
+      outputTokens,
+      cachedInputTokens: Math.max(0, Number(row.cachedInputTokens || 0)),
+      totalTokens: inputTokens + outputTokens,
+      model: String(row.model || row.modelId || ""),
+      provider: String(row.provider || row.providerId || ""),
+      estimatedApiCostUsd: providerCostUsd,
+      providerCostUsd,
+      providerCostCredits: Math.max(0, Number(row.providerCostCredits || 0)),
+      creditsCharged,
+      chargedCredits: creditsCharged,
+      creditsBefore: Math.max(0, Number(row.creditsBefore || 0)),
+      creditsAfter: Math.max(0, Number(row.creditsAfter || 0)),
+      freeRequest: row.freeRequest === true,
+      adminBypass: row.adminBypass === true,
+      status: row.status === "failed" ? "failed" : "completed",
+      source: "legacy_worker_migration",
+      platform: "android",
+      migrationSource: "aiUsageLedger",
+      migrationSourceId: sourceId,
+      grossUsageValueUsd: Math.max(0, Number(row.grossUsageValueUsd || 0)),
+      estimatedGrossProfitUsd: Number(row.estimatedGrossProfitUsd || 0),
+      estimatedFeeUsd: Math.max(0, Number(row.estimatedFeeUsd || 0)),
+      estimatedNetProfitUsd: Number(row.estimatedNetProfitUsd || 0),
+      costStatus: String(row.costStatus || "migrated_legacy_usage"),
+      createdAt,
+    };
+    const inserted = await adminAtomicDocuments([targetPath], (docs) => {
+      const existing = docs[targetPath];
+      if (existing) {
+        if (String(existing.migrationSourceId || "") === sourceId && String(existing.migrationSource || "") === "aiUsageLedger") {
+          return { patches: {}, result: false };
+        }
+        throw new Error("legacy_usage_migration_target_conflict");
+      }
+      return { patches: { [targetPath]: data as never }, result: true };
+    });
+    if (inserted) migrated += 1;
+  }
+  const nextCursor = rows.length === limit ? String(rows[rows.length - 1]?.id || "") : "";
+  const complete = !nextCursor;
+  await adminSetDoc(statePath, {
+    cursor: nextCursor,
+    complete,
+    scannedTotal: Math.max(0, Number(state.scannedTotal || 0)) + rows.length,
+    migratedTotal: Math.max(0, Number(state.migratedTotal || 0)) + migrated,
+    lastRunAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }, true);
+  return { scanned: rows.length, migrated, complete, cursor: nextCursor || null };
+}
+
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -55,6 +153,7 @@ export type ReconciliationRun = {
   findings: ReconciliationFinding[];
   released: number;
   alerted: boolean;
+  usageMigration: { scanned: number; migrated: number; complete: boolean; cursor: string | null };
   ranAt: string;
 };
 
@@ -64,6 +163,7 @@ export type ReconciliationRun = {
  */
 export async function runCreditReconciliation(limit = 400): Promise<ReconciliationRun> {
   const credits = await import("@/lib/credits.server");
+  const usageMigration = await migrateLegacyUsageBatch(200);
   const [reservations, usage] = await Promise.all([
     credits.listChatReservations(limit),
     credits.listAllProviderUsage(limit),
@@ -211,6 +311,7 @@ export async function runCreditReconciliation(limit = 400): Promise<Reconciliati
     findings,
     released,
     alerted,
+    usageMigration,
     ranAt: new Date().toISOString(),
   };
 }
