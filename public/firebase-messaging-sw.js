@@ -17,7 +17,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 async function getUploadedNotificationLogoUrl() {
-  const fallback = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v6", self.location.origin).href;
+  const fallback = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v7", self.location.origin).href;
   try {
     const response = await fetch("/api/public/app-config?notificationLogo=1", { cache: "no-store", credentials: "same-origin" });
     if (!response.ok) return fallback;
