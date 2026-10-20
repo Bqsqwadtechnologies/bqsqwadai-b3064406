@@ -1,3 +1,6 @@
+self.addEventListener("install", (event) => { event.waitUntil(self.skipWaiting()); });
+self.addEventListener("activate", (event) => { event.waitUntil(self.clients.claim()); });
+
 /* BQ Sqwad AI background push worker. Shows alerts while the app is closed. */
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
@@ -17,7 +20,7 @@ messaging.onBackgroundMessage(async (payload) => {
   // The server sends data-only FCM messages so this worker controls the display.
   const data = payload.data || {};
   const notification = payload.notification || {};
-  const icon = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v4", self.location.origin).href;
+  const icon = "https://raw.githubusercontent.com/Bqsqwadtechnologies/Bq-sqwad-AI-app-/main/app/src/main/res/drawable-nodpi/bq_notification_logo.png?bq-notification-logo-v6";
   await self.registration.showNotification(notification.title || data.title || "BQ Sqwad AI", {
     body: notification.body || data.body || "",
     icon,
