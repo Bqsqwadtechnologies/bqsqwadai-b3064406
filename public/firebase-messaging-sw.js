@@ -14,22 +14,16 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(async (payload) => {
-  // The server sends data-only FCM messages so this worker consistently owns
-  // the notification presentation and uses the uploaded notification asset.
-  const data = payload.data || {};
   const notification = payload.notification || {};
-  const icon = "/bq-notification-logo.png";
-  await self.registration.showNotification(
-    notification.title || data.title || "BQ Sqwad AI",
-    {
-      body: notification.body || data.body || "",
-      icon,
-      badge: icon,
-      data,
-      tag: data.notificationId || data.requestId || undefined,
-      renotify: false,
-    },
-  );
+  // Cache-bust the uploaded brand asset so already-installed web push clients
+  // stop reusing the old BX artwork after the service worker updates.
+  const icon = new URL("/bq-notification-logo.png?v=20261020-bq-brand", self.location.origin).href;
+  await self.registration.showNotification(notification.title || "BQ Sqwad AI", {
+    body: notification.body || "",
+    icon,
+    badge: icon,
+    data: payload.data || {},
+  });
 });
 
 self.addEventListener("notificationclick", (event) => {
