@@ -21,6 +21,7 @@ import {
   Gauge,
   GraduationCap,
   LayoutDashboard,
+  MessageSquareText,
   Palette,
   Search,
   ScrollText,
@@ -36,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { RequireAuth } from "@/components/RequireAuth";
 import { LazyPanel } from "@/components/LazyPanel";
 import { AdminOverview } from "@/components/admin/AdminOverview";
+import { AdminSupportInbox } from "@/components/admin/AdminSupportInbox";
 import { AdminPasscodeGate, AdminPasscodeSettings } from "@/components/admin/AdminPasscodeGate";
 import { cn } from "@/lib/utils";
 
@@ -195,6 +197,13 @@ type Category = {
 };
 
 const CATEGORIES: Category[] = [
+  {
+    id: "support-inbox",
+    label: "User messages & feedback",
+    icon: MessageSquareText,
+    keywords: ["feedback", "thumbs up", "thumbs down", "complaints", "contact sales", "contact us", "inbox", "user messages", "support"],
+    render: () => <AdminSupportInbox />,
+  },
   {
     id: "overview",
     label: "Overview",
