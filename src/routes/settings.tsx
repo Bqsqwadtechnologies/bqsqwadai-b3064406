@@ -18,6 +18,7 @@ import { SubscriptionsPanel } from "@/components/settings/SubscriptionsPanel";
 import { MemoryPanel } from "@/components/settings/MemoryPanel";
 import { DeviceActivityPanel } from "@/components/settings/DeviceActivityPanel";
 import { AppearancePanel } from "@/components/settings/AppearancePanel";
+import { FileBoxPanel } from "@/components/settings/FileBoxPanel";
 
 import { LatencyPanel } from "@/components/voice/LatencyPanel";
 
@@ -456,6 +457,10 @@ function SettingsContent() {
 
           <div className="lg:col-span-2">
             <SubscriptionsPanel />
+          </div>
+
+          <div className="lg:col-span-2">
+            <FileBoxPanel />
           </div>
 
           <div className="panel space-y-6 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-[0_18px_55px_-38px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors hover:border-primary/35 sm:p-7">
