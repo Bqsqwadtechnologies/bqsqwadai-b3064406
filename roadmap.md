@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Current continuation: fix preview type errors and add native File Box regression tests; no deployment, workflows, Paystack changes or live balance migration.
+
 - [ ] Urgent website billing/consent: atomic shared chat settlement, remove active trial and duplicate free-request allowances, persist/reconcile consent, focused tests and verify available Worker integration; preserve Paystack/workflows.
 
 - [ ] Latest provider pricing: $0.1199 canonical conversion, exact per-token defaults, admin controls, proportional voice/camera/transcription, separate tokens, atomic usage settlement, regression checks; Paystack unchanged.
