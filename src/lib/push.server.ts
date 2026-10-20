@@ -117,7 +117,7 @@ export async function sendPush(
               android: { priority: "HIGH" },
               // The website service worker owns display and always uses the uploaded
               // /bq-notification-logo.png asset, avoiding platform-default icon fallback.
-              webpush: message.link ? { fcmOptions: { link: message.link } } : undefined,
+              webpush: { notification: { icon: "https://bqsqwadai.com/bq-notification-logo.png", badge: "https://bqsqwadai.com/bq-notification-logo.png" }, ...(message.link ? { fcmOptions: { link: message.link } } : {}) },
             },
           }),
         },
