@@ -117,19 +117,27 @@ export async function charge(user: VerifiedUser, orgId: string, meter: PaygMeter
   const cost = await quote(meter, quantity);
   if (cost === null || cost <= 0) return { charged: 0 };
   const opId = rid();
+  const accountPath = "studioPaygAccounts/" + orgId;
+  const ledgerPath = "studioPaygLedger/" + opId;
   if (acct.testMode && (user.isAdmin || user.isSuperAdmin)) {
-    await ledger({ orgId, kind: "bypass", meter, quantity, amount: 0, balanceAfter: acct.balance, actorUid: user.uid, note: `Test Mode bypass (would cost ${cost}) ${note}`.trim(), opId });
+    const record = { orgId, kind: "bypass", meter, quantity, amount: 0, balanceAfter: acct.balance, actorUid: user.uid, note: ("Test Mode bypass (would cost " + cost + ") " + note).trim(), opId, createdAt: now() };
+    await adminAtomicDocuments([ledgerPath], () => ({ patches: { [ledgerPath]: record as never }, result: true }));
     return { charged: 0 };
   }
   const currency = (await getSettings()).currency;
-  const after = await adminUpdateAtomic(`studioPaygAccounts/${orgId}`, (cur) => {
-    const bal = Number(cur?.balance ?? 0) || 0;
-    if (bal < cost) throw new DepositRequiredError(cost, bal, currency);
-    const next = round5(bal - cost);
-    return { patch: { balance: next, updatedAt: now() }, result: next };
+  const charged = await adminAtomicDocuments([accountPath, ledgerPath], (docs) => {
+    const balance = Number(docs[accountPath]?.balance ?? 0) || 0;
+    if (balance < cost) throw new DepositRequiredError(cost, balance, currency);
+    const next = round5(balance - cost);
+    return {
+      patches: {
+        [accountPath]: { balance: next, updatedAt: now() } as never,
+        [ledgerPath]: { orgId, kind: "charge", meter, quantity, amount: -cost, balanceAfter: next, actorUid: user.uid, note, opId, createdAt: now() } as never,
+      },
+      result: next,
+    };
   });
-  await ledger({ orgId, kind: "charge", meter, quantity, amount: -cost, balanceAfter: after, actorUid: user.uid, note, opId });
-  return { charged: cost };
+  return { charged: cost, balance: charged };
 }
 
 /** Admin override: set or adjust the balance. */
