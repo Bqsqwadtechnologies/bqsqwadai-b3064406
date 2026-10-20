@@ -54,7 +54,7 @@ Status: implementation baseline; runtime verification remains required.
 customerUsd = providerCostUsd * (1 + markupPercent / 100) * (1 + feePercent / 100)
 credits = round5(customerUsd / usdPerCredit)
 ```
-Defaults apply only when the relevant config document is missing: markup 600%, fee 0%, USD per credit 0.1199. A missing-document fallback must emit an administrator-visible warning. Do not silently substitute a different credit value or multiplier.
+Defaults apply only when `config/usageBilling` is missing: markup 85%, fee allowance 15%, USD per credit 0.07999 (the $79.99 / 1,000-credit reference). The Worker records an administrator-visible warning when this fallback is active. An existing valid admin configuration remains authoritative; an invalid existing document fails safely.
 
 - Token charges use provider-reported uncached input, cached input and output token counts, and the active matching `tokenPricingRules` rule. Do not impose a minimum charge.
 - Voice, camera, screen-share and transcription costs use canonical `config/providerConnections` rates and elapsed seconds; do not round elapsed time up to whole minutes. An explicit `creditsPerMinute: 0` means free.
