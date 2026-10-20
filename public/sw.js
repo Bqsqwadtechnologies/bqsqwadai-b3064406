@@ -1,7 +1,7 @@
 // BQ Sqwad AI Service Worker
-// Version: 2.2.0 — refreshed BQ notification logo cache; install remains fail-safe.
+// Version: 2.3.0 — refreshed shared BQ notification logo cache; install remains fail-safe.
 
-const CACHE_VERSION = "2.2.0";
+const CACHE_VERSION = "2.3.0";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -14,7 +14,7 @@ const PRECACHE_ASSETS = [
   "/favicon.png",
   "/icon-192.png",
   "/icon-512.png",
-  "/bq-notification-logo.png?v=20261020-bq-notification-v4",
+  "/bq-notification-logo.png?v=20261020-bq-notification-v5",
 ];
 
 async function precache() {
@@ -61,7 +61,7 @@ self.addEventListener("push", (event) => {
     const data = payload && typeof payload.data === "object" ? payload.data : payload;
     const title = String(data.title || payload.notification?.title || "BQ Sqwad AI").slice(0, 120);
     const body = String(data.body || payload.notification?.body || "You have a new BQ Sqwad AI update.").slice(0, 2000);
-    const logo = self.location.origin + "/bq-notification-logo.png?v=20261020-bq-notification-v4";
+    const logo = self.location.origin + "/bq-notification-logo.png?v=20261020-bq-notification-v5";
     let target = String(data.link || data.url || payload.fcmOptions?.link || "/");
     try {
       const parsed = new URL(target, self.location.origin);
