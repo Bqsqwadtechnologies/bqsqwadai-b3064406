@@ -6,7 +6,7 @@
  *   studioPaygLedger with an operation id so it can be audited.
  * - Test Mode bypass only applies when the acting user is a platform admin.
  */
-import { adminGetDoc, adminListDocs, adminSetDoc, adminUpdateAtomic, type VerifiedUser } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminListDocs, adminSetDoc, adminUpdateAtomic, adminAtomicDocuments, type VerifiedUser } from "@/lib/firebase-admin.server";
 import type { PaygAccount, PaygMeter, PaygRate, PaygSettings } from "@/lib/studio-schema";
 import { PAYG_METERS } from "@/lib/studio-schema";
 
@@ -185,17 +185,25 @@ export async function fulfilDeposit(reference: string): Promise<{ status: string
     await adminSetDoc(`studioPaygDeposits/${reference}`, { status: "mismatch", updatedAt: now() } as never);
     return { status: "mismatch", orgId };
   }
-  // Claim the deposit atomically so two callers can't both credit it.
-  const claimed = await adminUpdateAtomic(`studioPaygDeposits/${reference}`, (cur) => {
-    if (cur?.status === "fulfilled") return { patch: { updatedAt: String(cur.updatedAt ?? now()) }, result: false };
-    return { patch: { status: "fulfilled", fulfilledAt: now(), updatedAt: now() }, result: true };
-  });
-  if (!claimed) return { status: "fulfilled", orgId };
   const credit = Number(dep.amount);
-  const after = await adminUpdateAtomic(`studioPaygAccounts/${orgId}`, (cur) => {
-    const next = round5((Number(cur?.balance ?? 0) || 0) + credit);
-    return { patch: { balance: next, updatedAt: now() }, result: next };
+  if (!Number.isFinite(credit) || credit <= 0) return { status: "invalid_amount", orgId };
+  const depositPath = "studioPaygDeposits/" + reference;
+  const accountPath = "studioPaygAccounts/" + orgId;
+  const ledgerPath = "studioPaygLedger/" + reference;
+  // Balance, fulfillment marker and audit record commit in one Firestore batch.
+  const credited = await adminAtomicDocuments([depositPath, accountPath, ledgerPath], (docs) => {
+    const currentDeposit = docs[depositPath];
+    if (currentDeposit?.status === "fulfilled") return { patches: {}, result: false };
+    const balance = Number(docs[accountPath]?.balance ?? 0) || 0;
+    const next = round5(balance + credit);
+    return {
+      patches: {
+        [depositPath]: { status: "fulfilled", fulfilledAt: now(), updatedAt: now() } as never,
+        [accountPath]: { balance: next, updatedAt: now() } as never,
+        [ledgerPath]: { orgId, kind: "deposit", meter: "", quantity: 0, amount: credit, balanceAfter: next, actorUid: String(dep.uid), note: "Paystack " + reference, opId: reference, createdAt: now() } as never,
+      },
+      result: true,
+    };
   });
-  await ledger({ orgId, kind: "deposit", amount: credit, balanceAfter: after, actorUid: String(dep.uid), note: `Paystack ${reference}`, opId: reference });
-  return { status: "fulfilled", orgId };
+  return { status: "fulfilled", orgId, ...(credited ? {} : { duplicate: true }) };
 }
