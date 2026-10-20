@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
+import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cjk } from "@streamdown/cjk";
@@ -401,6 +402,8 @@ export const MessageToolbar = ({
   }, [onVoice, selfSpeaking, content]);
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   const [loadingFeedback, setLoadingFeedback] = useState(false);
+  const [feedbackReason, setFeedbackReason] = useState("");
+  const [showFeedbackComment, setShowFeedbackComment] = useState(false);
 
   useEffect(() => {
     if (messageId) {
@@ -412,6 +415,7 @@ export const MessageToolbar = ({
               getMyMessageFeedback({ data: { idToken, messageId } })
                 .then(res => {
                   if (res?.type) setFeedback(res.type);
+                  if (res?.reason) setFeedbackReason(res.reason);
                 })
                 .catch(() => {});
             });
@@ -451,13 +455,34 @@ export const MessageToolbar = ({
         data: { idToken, chatId, messageId, type: nextType } 
       });
       setFeedback(nextType);
-      if (nextType) toast.success(`Feedback recorded.`);
+      setShowFeedbackComment(Boolean(nextType));
+      if (nextType) toast.success("Feedback recorded.");
     } catch (e) {
       toast.error("Unable to submit feedback.");
     } finally {
       setLoadingFeedback(false);
     }
   }, [messageId, chatId, feedback, loadingFeedback]);
+
+  const submitFeedbackComment = useCallback(async () => {
+    if (!messageId || !chatId || !feedback || loadingFeedback) return;
+    setLoadingFeedback(true);
+    try {
+      const { saveMyMessageFeedback } = await import("@/lib/feedback.functions");
+      const { getFirebaseAuth } = await import("@/lib/firebase");
+      const idToken = await getFirebaseAuth().currentUser?.getIdToken();
+      if (!idToken) throw new Error("Unauthorized");
+      await saveMyMessageFeedback({
+        data: { idToken, chatId, messageId, type: feedback, reason: feedbackReason.trim().slice(0, 500) },
+      });
+      setShowFeedbackComment(false);
+      toast.success("Your written feedback was sent to the BQ Sqwad AI team.");
+    } catch {
+      toast.error("Unable to send the written feedback.");
+    } finally {
+      setLoadingFeedback(false);
+    }
+  }, [messageId, chatId, feedback, feedbackReason, loadingFeedback]);
 
   const handleShare = useCallback(async () => {
     if (onShare) {
@@ -565,6 +590,25 @@ export const MessageToolbar = ({
           </MessageAction>
         )}
       </div>
+      {showFeedbackComment && feedback && (
+        <div className="mt-2 w-full max-w-xl space-y-2 rounded-xl border border-border/70 bg-card/60 p-3">
+          <p className="text-sm font-medium">{feedback === "like" ? "What worked well? (optional)" : "What should we improve? (optional)"}</p>
+          <Textarea
+            value={feedbackReason}
+            onChange={(event) => setFeedbackReason(event.target.value.slice(0, 500))}
+            rows={2}
+            maxLength={500}
+            placeholder="Add a short comment for the BQ Sqwad AI team…"
+            aria-label="Written feedback"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setShowFeedbackComment(false)} disabled={loadingFeedback}>Not now</Button>
+            <Button type="button" size="sm" onClick={() => void submitFeedbackComment()} disabled={loadingFeedback}>
+              {loadingFeedback ? "Sending…" : "Send feedback"}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
