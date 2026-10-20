@@ -15,8 +15,90 @@
  * request id and the recommended action. No provider names or stack traces are
  * ever included.
  */
-import { adminSetDoc, adminQuery, adminGetDoc, adminAtomicDocuments } from "@/lib/firebase-admin.server";
+import { adminSetDoc, adminQuery, adminGetDoc, adminAtomicDocuments, adminListDocsPage } from "@/lib/firebase-admin.server";
 import { alertAdmin } from "@/lib/monitoring.server";
+
+/**
+ * Idempotently imports one page of legacy Worker creditLedger rows into the
+ * canonical website transaction history. This is history-only: it never edits
+ * users/{uid}, credit balances, reservations, or organization wallets.
+ */
+export async function migrateLegacyCreditLedgerBatch(pageSize = 100) {
+  const statePath = "migrationState/workerCreditLedgerToCanonical";
+  const previous = await adminGetDoc(statePath);
+  if (previous?.completed === true) {
+    return { completed: true, scanned: 0, imported: 0, alreadyPresent: 0, skipped: 0, nextPage: false };
+  }
+  const size = Math.min(200, Math.max(1, Math.trunc(pageSize)));
+  const page = await adminListDocsPage("creditLedger", size, typeof previous?.nextPageToken === "string" ? previous.nextPageToken : null);
+  let imported = 0, alreadyPresent = 0, skipped = 0;
+  for (const row of page.rows) {
+    const legacyId = String(row.id || "");
+    const uid = String(row.uid || "");
+    const rawAmount = Number(row.amount ?? row.credits ?? row.delta);
+    if (!legacyId || !uid || !Number.isFinite(rawAmount) || rawAmount === 0) {
+      skipped++;
+      continue;
+    }
+    const legacyType = String(row.type || row.kind || row.capability || "").toLowerCase();
+    const allowed = new Set(["spend", "usage", "grant", "purchase", "subscription", "referral_reward", "promotional_credit", "refund", "expire", "remove", "admin_grant", "admin_adjustment", "admin_reversal"]);
+    const type = allowed.has(legacyType) ? legacyType : legacyType === "charge" || legacyType === "debit" ? "spend" : legacyType === "credit" ? "grant" : "usage";
+    const direct = await adminGetDoc("creditTransactions/" + legacyId);
+    if (direct && String(direct.uid || "") === uid) {
+      alreadyPresent++;
+      continue;
+    }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid + ":" + legacyId));
+    const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("").slice(0, 48);
+    const canonicalId = "legacy_worker_" + hash;
+    const canonicalPath = "creditTransactions/" + canonicalId;
+    const existing = await adminGetDoc(canonicalPath);
+    if (existing) {
+      if (String(existing.uid || "") === uid && String(existing.migrationSourceId || "") === legacyId) alreadyPresent++;
+      else skipped++;
+      continue;
+    }
+    const createdRaw = row.createdAt;
+    const createdAt = typeof createdRaw === "string" && Number.isFinite(Date.parse(createdRaw))
+      ? new Date(createdRaw).toISOString()
+      : createdRaw && typeof createdRaw === "object" && "seconds" in (createdRaw as object)
+        ? new Date(Number((createdRaw as { seconds: number }).seconds) * 1000).toISOString()
+        : new Date(0).toISOString();
+    const feature = String(row.feature || row.capability || row.kind || "legacy").slice(0, 120);
+    const record: Record<string, unknown> = {
+      id: canonicalId, uid, type, feature, credits: Math.abs(rawAmount),
+      balanceAfter: Math.max(0, Number(row.balanceAfter ?? row.balance ?? 0) || 0),
+      source: "legacy_worker_creditLedger", platform: "android",
+      migrationSource: "creditLedger", migrationSourceId: legacyId,
+      createdAt, metadata: JSON.stringify({
+        legacyKind: legacyType || "unknown",
+        legacyAmount: rawAmount,
+        legacyRequestId: row.requestId ? String(row.requestId) : null,
+        legacyReason: row.reason ? String(row.reason).slice(0, 500) : null,
+      }),
+      ...(row.requestId ? { requestId: String(row.requestId).slice(0, 180) } : {}),
+      ...(row.reason ? { reason: String(row.reason).slice(0, 500) } : {}),
+      ...(row.actorUid ? { adminUid: String(row.actorUid) } : {}),
+      ...(row.reference ? { reference: String(row.reference).slice(0, 180) } : {}),
+    };
+    // Deterministic document ID makes retries idempotent; the canonical credit
+    // balance is intentionally not touched by this history import.
+    await adminSetDoc(canonicalPath, record as never, false);
+    imported++;
+  }
+  const completed = !page.nextPageToken;
+  await adminSetDoc(statePath, {
+    nextPageToken: page.nextPageToken || "",
+    completed,
+    lastPageScanned: page.rows.length,
+    scannedTotal: Number(previous?.scannedTotal || 0) + page.rows.length,
+    importedTotal: Number(previous?.importedTotal || 0) + imported,
+    alreadyPresentTotal: Number(previous?.alreadyPresentTotal || 0) + alreadyPresent,
+    skippedTotal: Number(previous?.skippedTotal || 0) + skipped,
+    updatedAt: new Date().toISOString(),
+  }, false);
+  return { completed, scanned: page.rows.length, imported, alreadyPresent, skipped, nextPage: !completed };
+}
 
 export type ReconciliationKind = "stale_reserve" | "reserve_mismatch" | "provider_gap";
 
