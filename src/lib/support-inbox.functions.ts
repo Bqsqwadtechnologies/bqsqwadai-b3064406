@@ -40,6 +40,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
     const [contacts, leads, appSales, reactions, feedback, enterpriseLeads] = await Promise.all([
       listNewest("contactMessages"),
       listNewest("businessLeads"),
+      listNewest("enterpriseLeads"),
       listNewest("contactSalesRequests"),
       listNewest("messageFeedback"),
       listNewest("aiFeedback"),
@@ -56,6 +57,21 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
         id: String(x.id || ""), source: "sales" as const, category: "Contact sales",
         name: String(x.name || ""), email: String(x.email || ""), subject: String(x.company || x.subject || "Sales enquiry"),
         message: String(x.message || ""), sentiment: "", status: String(x.status || "new"),
+        createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
+      })),
+      ...enterpriseLeads.map((x: any) => ({
+        id: String(x.id || ""), source: "enterprise-sales" as const, category: "Enterprise contact sales",
+        name: String(x.fullName || x.name || ""), email: String(x.businessEmail || x.email || ""),
+        subject: String(x.companyName || x.company || "Enterprise quote request"),
+        message: [
+          x.position ? `Position: ${x.position}` : "",
+          x.phoneNumber ? `Phone: ${x.phoneNumber}` : "",
+          x.country ? `Country: ${x.country}` : "",
+          x.numberOfEmployees ? `Employees: ${x.numberOfEmployees}` : "",
+          x.expectedAiUsers ? `Expected AI users: ${x.expectedAiUsers}` : "",
+          x.message || "",
+        ].filter(Boolean).map(String).join("\\n"),
+        sentiment: "", status: String(x.status || "new"),
         createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
       })),
       ...appSales.map((x: any) => ({
