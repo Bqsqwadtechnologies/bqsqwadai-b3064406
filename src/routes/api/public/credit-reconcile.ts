@@ -36,6 +36,9 @@ async function handle(request: Request): Promise<Response> {
   try {
     const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets, auditLegacyCreditLedger, migrateLegacyCreditLedgerBatch, migrateLegacyOrganizationWalletBatch } = await import('@/lib/reconciliation.server');
 
+    // Migrations are opt-in per call: ?migrate=credit-ledger,org-wallets
+    const migrations = new Set((new URL(request.url).searchParams.get('migrate') ?? '').split(',').map((v) => v.trim()).filter(Boolean));
+
     // Run standard AI usage reconciliation
     const aiUsage = await runCreditReconciliation(400);
     
@@ -51,7 +54,7 @@ async function handle(request: Request): Promise<Response> {
     // and source markers make retries idempotent.
     let legacyCreditLedgerMigration: Record<string, unknown>;
     try {
-      legacyCreditLedgerMigration = await migrateLegacyCreditLedgerBatch(100);
+      legacyCreditLedgerMigration = migrations.has('credit-ledger') ? await migrateLegacyCreditLedgerBatch(100) : { skipped: 'not_requested' };
     } catch (error) {
       console.error("legacy credit history migration failed", error);
       legacyCreditLedgerMigration = { ok: false, error: "legacy_credit_migration_failed" };
@@ -63,7 +66,7 @@ async function handle(request: Request): Promise<Response> {
     // merged or overwritten. Each cron call processes one bounded page.
     let organizationWalletMigration: Record<string, unknown>;
     try {
-      organizationWalletMigration = await migrateLegacyOrganizationWalletBatch(50);
+      organizationWalletMigration = migrations.has('org-wallets') ? await migrateLegacyOrganizationWalletBatch(50) : { skipped: 'not_requested' };
     } catch (error) {
       console.error("legacy organization wallet migration failed", error);
       organizationWalletMigration = { ok: false, error: "legacy_organization_wallet_migration_failed" };
