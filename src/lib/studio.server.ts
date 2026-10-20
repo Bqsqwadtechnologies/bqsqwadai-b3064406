@@ -22,8 +22,8 @@ import {
 } from "@/lib/music-engine.server";
 
 import {
-  storageObjectUrl,
-  storageAuthHeaders,
+  storageObjectUrl as firebaseStorageObjectUrl,
+  storageAuthHeaders as firebaseStorageAuthHeaders,
   uploadObject,
   storageSigningSecret,
 } from "@/lib/gcs-storage.server";
@@ -58,9 +58,14 @@ export type GenerationRecord = {
 
 /** Signature that lets the `/api/file` route serve one stored object safely. */
 export async function signStoragePath(path: string): Promise<string> {
+  const legacyKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const signingSecret = path.startsWith("firebase/")
+    ? storageSigningSecret()
+    : legacyKey;
+  if (!signingSecret) throw new Error("Legacy file storage is not configured.");
   const cryptoKey = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(`bq-studio-file:${storageSigningSecret()}`),
+    new TextEncoder().encode(`bq-studio-file:${signingSecret}`),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -72,7 +77,19 @@ export async function signStoragePath(path: string): Promise<string> {
     .slice(0, 40);
 }
 
-export { storageObjectUrl, storageAuthHeaders };
+export function storageObjectUrl(path: string): string {
+  if (path.startsWith("firebase/")) return firebaseStorageObjectUrl(path);
+  const base = process.env.SUPABASE_URL;
+  if (!base) throw new Error("Legacy file storage is not configured.");
+  return `${base.replace(/\\/+$/, "")}/storage/v1/object/generations/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+export async function storageAuthHeaders(path: string): Promise<Record<string, string>> {
+  if (path.startsWith("firebase/")) return firebaseStorageAuthHeaders();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("Legacy file storage is not configured.");
+  return { authorization: `Bearer ${key}`, apikey: key };
+}
 
 /** App-served, signed link for a stored object. */
 export async function fileLink(path: string, fileName: string): Promise<string> {
@@ -88,7 +105,7 @@ export async function uploadGeneratedFile(input: {
   bytes: Uint8Array;
 }): Promise<{ url: string; path: string }> {
   const safeName = input.fileName.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 90) || "file";
-  const path = `${input.uid}/${Date.now()}-${newId().slice(0, 8)}-${safeName}`;
+  const path = `firebase/${input.uid}/${Date.now()}-${newId().slice(0, 8)}-${safeName}`;
   await uploadObject(path, input.bytes, input.contentType || "application/octet-stream");
   return { url: await fileLink(path, safeName), path };
 }
