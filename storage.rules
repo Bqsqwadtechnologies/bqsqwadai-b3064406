@@ -14,6 +14,26 @@ service firebase.storage {
                    && request.resource.contentType.matches('image/.*');
     }
 
+    // Dedicated admin-only brand asset path. The uploaded URL is stored in
+    // config/appConfig and read by the website push service worker.
+    function isBrandAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'isaacoshiomole0@gmail.com'
+        && request.auth.token.email_verified == true
+        && (request.auth.token.admin == true
+          || request.auth.token.superAdmin == true
+          || request.auth.token.role == 'admin'
+          || request.auth.token.role == 'super_admin');
+    }
+
+    match /branding/notification-logo/{fileName} {
+      allow read: if true;
+      allow write: if isBrandAdmin()
+                   && request.resource.size > 0
+                   && request.resource.size <= 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
