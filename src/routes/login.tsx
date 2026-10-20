@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { signInWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail } from "firebase/auth";
 import { trackEvent } from "@/lib/analytics";
-import { Loader2 } from "lucide-react";
+
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,7 +139,7 @@ function Login() {
           />
         </div>
         <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
-          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          {busy && <Spinner className="mr-2 size-4 animate-pulse" />}
           Log in
         </Button>
       </form>
