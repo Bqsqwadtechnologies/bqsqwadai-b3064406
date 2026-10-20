@@ -15,29 +15,30 @@ describe("central provider calculation", () => {
   it("charges OpenAI reference input and output rates", async () => {
     const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 1_000_000 });
     expect(result.providerCostUsd).toBe(0.3);
-    expect(result.credits).toBe(26.25328);
+    expect(result.credits).toBe(17.5146);
+    expect(result.policy.usdPerCredit).toBe(0.1199);
   });
   it("uses Gemini's own costs, not OpenAI's", async () => {
     const result = await priceProviderTokens({ model: "gemini-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 1_000_000 });
     expect(result.providerCostUsd).toBe(1);
-    expect(result.credits).toBe(87.51094);
+    expect(result.credits).toBe(58.38198);
   });
   it("counts cached input once at the cached rate", async () => {
     const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 0, cachedInputTokens: 1_000_000 });
     expect(result.providerCostUsd).toBe(0.005);
-    expect(result.credits).toBe(0.43755);
+    expect(result.credits).toBe(0.29191);
   });
   it("prices image input/output separately from text", async () => {
     const result = await priceProviderTokens({ model: "gpt-image-1", feature: "image", inputTokens: 1_000_000, outputTokens: 0, inputImageTokens: 1_000_000, outputImageTokens: 1_000_000 });
     expect(result.providerCostUsd).toBe(19.05);
-    expect(result.credits).toBe(1667.08339);
+    expect(result.credits).toBe(1112.17681);
   });
   it("refuses missing provider costs", async () => {
     mocks.resolve.mockResolvedValue(null);
     await expect(priceProviderTokens({ model: "unknown", feature: "chat", inputTokens: 10, outputTokens: 10 })).rejects.toThrow("not configured");
   });
   it("percentage saves cannot rewrite provider rates", async () => {
-    await saveUsageBillingPolicy({ markupPercent: 600, feePercent: 0, usdPerCredit: 0.07999 });
+    await saveUsageBillingPolicy({ markupPercent: 600, feePercent: 0, usdPerCredit: 0.1199 });
     expect(mocks.set).toHaveBeenCalledTimes(1);
     expect(mocks.set.mock.calls[0][0]).toBe("config/usageBilling");
     expect(mocks.resolve).not.toHaveBeenCalled();

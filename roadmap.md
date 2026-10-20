@@ -1,6 +1,6 @@
 # Roadmap — Organization AI + Business AI upgrade
 
-- [ ] Current continuation: fix preview type errors and add native File Box regression tests; no deployment, workflows, Paystack changes or live balance migration.
+- [x] Current continuation: fix credit-helper type errors and add native File Box/request-id regression tests; automatic preview build OK. Worker runtime, signed-in shared-balance and payment flows remain unverified; no deployment, workflows, Paystack changes or live balance migration.
 
 - [ ] Urgent website billing/consent: atomic shared chat settlement, remove active trial and duplicate free-request allowances, persist/reconcile consent, focused tests and verify available Worker integration; preserve Paystack/workflows.
 
