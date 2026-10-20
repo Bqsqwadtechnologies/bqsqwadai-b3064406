@@ -10,8 +10,8 @@ const ALLOWED_KEYS = new Set([
   "theme", "language", "voice", "notificationsEnabled",
   "dailyReminderEnabled", "soundEnabled", "fontScale",
   "chatRetentionMinutes", "preferredModel", "defaultWorkspaceId",
-  "theme_mode", "accent_palette", "training_consent", "chat_history",
-  "auto_save", "memory_enabled", "web_search_enabled", "voice_replies",
+  "theme_mode", "accent_palette", "chat_history",
+  "auto_save", "web_search_enabled", "voice_replies",
   "camera_enhance", "companion_memory", "truthguard_sources",
   "notifications_enabled", "text_scale", "file_box_retention_days",
 ]);
