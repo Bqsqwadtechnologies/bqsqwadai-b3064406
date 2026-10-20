@@ -8,7 +8,7 @@ vi.mock("@/lib/firebase-admin.server", () => ({
     return outcome.result;
   },
 }));
-import { claimAiRequest, linkAiRequestReservation } from "./credits.server";
+import { claimAiRequest } from "./credits.server";
 
 beforeEach(() => { store.docs = {}; });
 describe("canonical AI request idempotency", () => {
