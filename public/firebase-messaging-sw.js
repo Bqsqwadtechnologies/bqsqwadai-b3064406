@@ -13,12 +13,24 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-messaging.onBackgroundMessage((payload) => {
+messaging.onBackgroundMessage(async (payload) => {
   const notification = payload.notification || {};
-  self.registration.showNotification(notification.title || "BQ Sqwad AI", {
+  let icon = "/favicon.png";
+  try {
+    const response = await fetch("/api/public/app-config", { cache: "no-store" });
+    if (response.ok) {
+      const config = await response.json();
+      if (typeof config.logoUrl === "string" && config.logoUrl.startsWith("https://")) {
+        icon = config.logoUrl;
+      }
+    }
+  } catch {
+    // A branding lookup failure must not suppress the notification.
+  }
+  await self.registration.showNotification(notification.title || "BQ Sqwad AI", {
     body: notification.body || "",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon,
+    badge: "/favicon.png",
     data: payload.data || {},
   });
 });
