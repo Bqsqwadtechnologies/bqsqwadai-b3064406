@@ -3,7 +3,8 @@
  * Computes a "Save N%" badge for yearly billing directly from the plan's own
  * monthly vs. yearly prices — no invented numbers.
  */
-import { Check, Loader2, ShieldCheck } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/pricing";
@@ -153,7 +154,7 @@ export function PlanCard({
               disabled={disabled}
               onClick={() => onSubscribe(plan)}
             >
-              {isBusy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              {isBusy ? <Spinner className="mr-2 size-4 animate-pulse" /> : null}
               Subscribe
             </Button>
           </>
