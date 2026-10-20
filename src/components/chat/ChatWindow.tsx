@@ -41,6 +41,47 @@ async function idToken(): Promise<string> {
   return current.getIdToken(true);
 }
 
+async function fileBoxRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const token = await idToken();
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(path, { ...init, headers, cache: "no-store" });
+  if (!response.ok) {
+    const body = await response.clone().json().catch(() => ({})) as { error?: string };
+    throw new Error(body.error || `File Box request failed (${response.status}).`);
+  }
+  return response;
+}
+
+async function saveChatFileToBox(file: File): Promise<void> {
+  if (!file.size || file.size > 25 * 1024 * 1024) throw new Error(`${file.name} is empty or too large for File Box.`);
+  const slotResponse = await fileBoxRequest("/api/native/files?action=upload-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: file.name.slice(0, 180),
+      fileName: file.name.slice(0, 160),
+      contentType: file.type || "application/octet-stream",
+      size: file.size,
+    }),
+  });
+  const slot = await slotResponse.json() as { id?: string };
+  if (!slot.id) throw new Error("A secure File Box upload could not be prepared.");
+  const bytes = await file.arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-1", bytes);
+  const sha1 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  await fileBoxRequest(`/api/native/files?action=upload&id=${encodeURIComponent(slot.id)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream", "X-BQ-Content-SHA1": sha1 },
+    body: bytes,
+  });
+  await fileBoxRequest("/api/native/files?action=finalize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: slot.id }),
+  });
+}
+
 export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
@@ -83,6 +124,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [attachmentSourceOpen, setAttachmentSourceOpen] = useState(false);
+  const [fileBoxPickerOpen, setFileBoxPickerOpen] = useState(false);
+  const [fileBoxItems, setFileBoxItems] = useState<Array<{id:string;title?:string;fileName?:string;mimeType?:string;size?:number;createdAt?:string}>>([]);
+  const [fileBoxLoading, setFileBoxLoading] = useState(false);
 
   useEffect(() => {
     if (!window.visualViewport) return;
@@ -683,8 +728,19 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <Mic className="size-6" />
                   </Button>
                   
-                  <input type="file" ref={fileInputRef} className="hidden" multiple onChange={(e) => addFiles(e.target.files)} />
-                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
+                  <input type="file" ref={fileInputRef} className="hidden" multiple onChange={async (e) => {
+                    const selected = Array.from(e.currentTarget.files ?? []);
+                    e.currentTarget.value = "";
+                    if (!selected.length) return;
+                    addFiles(selected);
+                    let failed = 0;
+                    for (const file of selected) {
+                      try { await saveChatFileToBox(file); } catch { failed++; }
+                    }
+                    if (failed === 0) toast.success("Chat attachment(s) saved to your File Box.");
+                    else toast.error(`${failed} attachment(s) could not be saved to File Box. They remain attached to this message.`);
+                  }} />
+                  <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={(e) => { e.stopPropagation(); setAttachmentSourceOpen(true); }}>
                     <Paperclip className="size-6" />
                   </Button>
                 </div>
@@ -763,6 +819,65 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </PromptInput>
         </div>
       </div>
+
+      {attachmentSourceOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="attachment-source-title">
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-background p-5 shadow-2xl">
+            <h2 id="attachment-source-title" className="text-lg font-semibold">Add an attachment</h2>
+            <p className="text-sm text-muted-foreground">Choose a saved File Box item or select a file from your device. New device attachments are saved to your account File Box for reuse.</p>
+            <Button className="w-full" onClick={() => { setAttachmentSourceOpen(false); fileInputRef.current?.click(); }}>From device</Button>
+            <Button variant="outline" className="w-full" onClick={async () => {
+              setFileBoxLoading(true);
+              setFileBoxPickerOpen(true);
+              try {
+                const response = await fileBoxRequest("/api/native/files");
+                const data = await response.json() as { items?: typeof fileBoxItems };
+                setFileBoxItems(Array.isArray(data.items) ? data.items : []);
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Could not load your File Box.");
+                setFileBoxItems([]);
+              } finally {
+                setFileBoxLoading(false);
+                setAttachmentSourceOpen(false);
+              }
+            }}>From File Box</Button>
+            <Button variant="ghost" className="w-full" onClick={() => setAttachmentSourceOpen(false)}>Cancel</Button>
+          </div>
+        </div>
+      )}
+      {fileBoxPickerOpen && (
+        <div className="fixed inset-0 z-[121] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="filebox-picker-title">
+          <div className="w-full max-w-lg space-y-4 rounded-2xl border border-border bg-background p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="filebox-picker-title" className="text-lg font-semibold">Choose from File Box</h2>
+              <Button variant="ghost" size="sm" onClick={() => setFileBoxPickerOpen(false)}>Close</Button>
+            </div>
+            {fileBoxLoading ? <p className="text-sm text-muted-foreground">Loading saved files…</p> : fileBoxItems.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">Your File Box is empty. Attach a file from your device in chat to save it here.</p>
+            ) : (
+              <div className="max-h-[55vh] space-y-2 overflow-y-auto">
+                {fileBoxItems.map((item) => (
+                  <button key={item.id} type="button" className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left hover:bg-muted/50" onClick={async () => {
+                    try {
+                      const response = await fileBoxRequest(`/api/native/files?action=download&id=${encodeURIComponent(item.id)}`);
+                      const blob = await response.blob();
+                      const file = new File([blob], item.fileName || item.title || "bq-file", { type: item.mimeType || blob.type || "application/octet-stream" });
+                      addFiles([file]);
+                      setFileBoxPickerOpen(false);
+                      toast.success("Added the saved file to your chat composer.");
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "Could not open that File Box item.");
+                    }
+                  }}>
+                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{item.fileName || item.title || "Saved file"}</span><span className="block text-xs text-muted-foreground">{item.mimeType || "File"} · {Math.max(0, Number(item.size || 0))} bytes</span></span>
+                    <span className="shrink-0 text-sm text-primary">Use</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <ChatDrawer 
         open={historyOpen}
