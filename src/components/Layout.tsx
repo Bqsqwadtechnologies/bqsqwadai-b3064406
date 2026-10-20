@@ -27,9 +27,9 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  // Personal wallpaper remains an override; the admin-configured BQ background
-  // is shared across the Android app and website when no personal wallpaper is set.
-  const effectiveWallpaper = theme.wallpaper || sharedChatBackground;
+  // The admin-configured BQ background is authoritative across Android and web.
+  // A personal wallpaper remains available when no shared background is enabled.
+  const effectiveWallpaper = sharedChatBackground || theme.wallpaper;
 
   const wallpaperLayer = effectiveWallpaper ? (
     <>
