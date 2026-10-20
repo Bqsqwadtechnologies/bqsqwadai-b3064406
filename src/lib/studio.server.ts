@@ -21,7 +21,12 @@ import {
   type SectionName,
 } from "@/lib/music-engine.server";
 
-const BUCKET = "generations";
+import {
+  storageObjectUrl,
+  storageAuthHeaders,
+  uploadObject,
+  storageSigningSecret,
+} from "@/lib/gcs-storage.server";
 
 export type StudioKind = "image" | "video" | "music" | "pdf" | "resume" | "document";
 
@@ -51,19 +56,11 @@ export type GenerationRecord = {
 /* Storage                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function storageConfig(): { base: string; key: string } {
-  const base = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key) throw new Error("File storage is not configured on this server.");
-  return { base: base.replace(/\/+$/, ""), key };
-}
-
 /** Signature that lets the `/api/file` route serve one stored object safely. */
 export async function signStoragePath(path: string): Promise<string> {
-  const { key } = storageConfig();
   const cryptoKey = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(`bq-studio-file:${key}`),
+    new TextEncoder().encode(`bq-studio-file:${storageSigningSecret()}`),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -75,15 +72,7 @@ export async function signStoragePath(path: string): Promise<string> {
     .slice(0, 40);
 }
 
-export function storageObjectUrl(path: string): string {
-  const { base } = storageConfig();
-  return `${base}/storage/v1/object/${BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-export function storageAuthHeaders(): Record<string, string> {
-  const { key } = storageConfig();
-  return { authorization: `Bearer ${key}`, apikey: key };
-}
+export { storageObjectUrl, storageAuthHeaders };
 
 /** App-served, signed link for a stored object. */
 export async function fileLink(path: string, fileName: string): Promise<string> {
@@ -91,7 +80,7 @@ export async function fileLink(path: string, fileName: string): Promise<string> 
   return `/api/file/${path.split("/").map(encodeURIComponent).join("/")}?t=${token}&name=${encodeURIComponent(fileName)}`;
 }
 
-/** Upload bytes to managed storage and return the app link that serves them. */
+/** Upload bytes to Firebase Storage and return the app link that serves them. */
 export async function uploadGeneratedFile(input: {
   uid: string;
   fileName: string;
@@ -100,22 +89,7 @@ export async function uploadGeneratedFile(input: {
 }): Promise<{ url: string; path: string }> {
   const safeName = input.fileName.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 90) || "file";
   const path = `${input.uid}/${Date.now()}-${newId().slice(0, 8)}-${safeName}`;
-  const res = await fetch(storageObjectUrl(path), {
-    method: "POST",
-    headers: {
-      ...storageAuthHeaders(),
-      "content-type": input.contentType,
-      "cache-control": "max-age=3600",
-      "x-upsert": "true",
-    },
-    body: input.bytes as any,
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(
-      `Could not save the generated file (${res.status}). ${detail.slice(0, 160)}`.trim(),
-    );
-  }
+  await uploadObject(path, input.bytes, input.contentType || "application/octet-stream");
   return { url: await fileLink(path, safeName), path };
 }
 
