@@ -4,7 +4,6 @@
  * exist, so previously saved links do not silently change meaning.
  */
 import {
-  createSignedUploadUrl as createFirebaseSignedUploadUrl,
   objectExists as firebaseObjectExists,
   downloadObject as downloadFirebaseObject,
   deleteObjects as deleteFirebaseObjects,
@@ -28,7 +27,10 @@ function legacyUrl(base: string, path: string): string {
 
 export async function createSignedUploadUrl(path: string): Promise<string> {
   if (!path.startsWith("firebase/")) throw new Error("New uploads must use the Firebase Storage path prefix.");
-  return createFirebaseSignedUploadUrl(path);
+  const expiresAt = Date.now() + 60 * 60 * 1000;
+  const { signStorageUploadPath } = await import("./gcs-storage.server");
+  const token = await signStorageUploadPath(path, expiresAt);
+  return `/api/file/${path.split("/").map(encodeURIComponent).join("/")}?upload=1&exp=${expiresAt}&t=${token}`;
 }
 
 export async function objectExists(path: string): Promise<{ exists: boolean; sizeBytes: number }> {
