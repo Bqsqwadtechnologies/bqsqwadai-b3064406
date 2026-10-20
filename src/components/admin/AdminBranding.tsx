@@ -64,10 +64,10 @@ export function AdminBranding() {
         <div className="flex flex-col md:flex-row gap-8 items-start">
           <div className="space-y-4 flex-1">
             <div className="space-y-2">
-              <Label className="text-base font-bold text-white">Current App Logo</Label>
+              <Label className="text-base font-bold text-white">App & Push Notification Logo</Label>
               <div className="h-40 w-full bg-black/50 border border-border/50 rounded-lg flex items-center justify-center p-4">
                 {config?.logoUrl ? (
-                  <img src={config.logoUrl} alt="App Logo" className="max-h-full max-w-full object-contain" />
+                  <img src={config.logoUrl} alt="BQ Sqwad AI notification logo" className="max-h-full max-w-full object-contain" />
                 ) : (
                   <div className="text-muted-foreground text-sm flex flex-col items-center gap-2">
                     <Bot className="size-12 opacity-20" />
@@ -97,7 +97,7 @@ export function AdminBranding() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Recommended: 512×512 transparent PNG, up to 5 MB. This cloud-saved logo is used for website branding and push notifications.
+              Recommended: 512×512 transparent PNG, up to 5 MB. This logo is saved to cloud storage and used for website push notifications across browser sessions.
             </p>
           </div>
 
