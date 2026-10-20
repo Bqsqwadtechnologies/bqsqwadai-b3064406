@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Upload, Trash2, Check, RefreshCcw } from "lucide-react";
+import { Upload, RefreshCcw } from "lucide-react";
 import { useAppConfig } from "./useAppConfig";
 import { getBucket } from "@/lib/firebase";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
@@ -18,8 +18,9 @@ export function AdminBranding() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      toast.error("Please upload an image file");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast.error("Please upload a PNG, JPEG, or WebP image.");
+      e.target.value = "";
       return;
     }
 
@@ -38,20 +39,24 @@ export function AdminBranding() {
         customMetadata: { purpose: "bq-sqwad-ai-branding-logo" },
       });
       const logoUrl = await getDownloadURL(objectRef);
-      update({ logoUrl }, {
-        onSuccess: () => toast.success("Logo saved to cloud. Website push notifications will use this logo."),
+      // Keep both supported keys in sync. The public notification config can
+      // therefore never prefer an older notificationLogoUrl over this upload.
+      update({ logoUrl, notificationLogoUrl: logoUrl }, {
+        onSuccess: () => toast.success("Logo saved. Website and Android push notifications will use the latest uploaded logo."),
         onError: () => toast.error("Logo uploaded, but saving its configuration failed. Retry saving or contact support."),
       });
-    } catch (err) {
+    } catch {
       toast.error("Upload failed");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 
   const handleReset = () => {
-    update({ logoUrl: null }, {
+    update({ logoUrl: null, notificationLogoUrl: null }, {
       onSuccess: () => toast.success("Logo reset to default"),
+      onError: () => toast.error("Could not reset the logo. Please try again."),
     });
   };
 
@@ -91,13 +96,13 @@ export function AdminBranding() {
                   Change Logo
                 </Button>
               </div>
-              <Button variant="silver" size="sm" onClick={handleReset} className="gap-2" disabled={isLoading || !config?.logoUrl}>
+              <Button variant="silver" size="sm" onClick={handleReset} className="gap-2" disabled={isLoading || (!config?.logoUrl && !config?.notificationLogoUrl)}>
                 <RefreshCcw className="size-4" />
                 Reset to Default
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Recommended: 512×512 transparent PNG, up to 5 MB. This logo is saved to cloud storage and used for website push notifications across browser sessions.
+              Recommended: 512×512 transparent PNG, up to 5 MB. This logo is saved to cloud storage and used for website and Android push notifications.
             </p>
           </div>
 
@@ -107,7 +112,7 @@ export function AdminBranding() {
               <div className="space-y-3">
                 <div className="flex items-center gap-2 p-2 rounded bg-background border">
                   <div className="size-6 bg-primary/20 rounded flex items-center justify-center">
-                    {config?.logoUrl ? <img src={config.logoUrl} className="size-4" /> : <Bot className="size-4" />}
+                    {config?.logoUrl ? <img src={config.logoUrl} className="size-4" alt="" /> : <Bot className="size-4" />}
                   </div>
                   <span className="text-xs font-bold">{config?.name || "BQ Sqwad AI"}</span>
                 </div>
@@ -123,19 +128,19 @@ export function AdminBranding() {
   );
 }
 
-// Simple internal Bot icon since we can't easily import from lucide-react in a standalone snippet if not already there
+// Small inline fallback icon for when no branding image is configured.
 function Bot({ className }: { className?: string }) {
   return (
-    <svg 
-      xmlns="http://www.w3.org/2000/svg" 
-      width="24" 
-      height="24" 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round" 
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       className={className}
     >
       <path d="M12 8V4H8" />
