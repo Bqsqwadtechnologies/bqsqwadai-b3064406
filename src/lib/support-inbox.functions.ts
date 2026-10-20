@@ -99,7 +99,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
 
 export const updateAdminSupportInboxStatus = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => token.extend({
-    id: z.string().min(1).max(180),
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,180}$/),
     source: z.enum(["contact", "sales", "enterprise-sales", "app-sales", "message-feedback", "ai-feedback"]),
     status: z.enum(["new", "seen", "in-progress", "resolved"]),
   }).parse(input))
