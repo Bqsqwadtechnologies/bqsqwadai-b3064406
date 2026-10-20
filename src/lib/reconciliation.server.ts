@@ -360,25 +360,41 @@ export async function listReconciliationFindings(limit = 100): Promise<Reconcili
  */
 export async function auditLegacyOrganizationWallets(limit = 200) {
   const safeLimit = Math.min(500, Math.max(1, Math.trunc(limit)));
-  const [legacyWallets, legacyLedger, canonicalAccounts, settings] = await Promise.all([
+  const [legacyWallets, legacyLedger, canonicalAccounts, organizations, settings] = await Promise.all([
     adminQuery({ from: [{ collectionId: "organizationWallets" }], limit: safeLimit }),
     adminQuery({ from: [{ collectionId: "organizationWalletLedger" }], limit: safeLimit }),
     adminQuery({ from: [{ collectionId: "studioPaygAccounts" }], limit: safeLimit }),
+    adminQuery({ from: [{ collectionId: "organizations" }], limit: safeLimit }),
     adminGetDoc("config/studioPayg"),
   ]);
   const canonicalById = new Map(canonicalAccounts.map((row) => [String(row.id || ""), row]));
+  const orgsByOwner = new Map<string, string[]>();
+  for (const org of organizations) {
+    const ownerUid = String(org.ownerUid || "");
+    const orgId = String(org.id || "");
+    if (!ownerUid || !orgId) continue;
+    orgsByOwner.set(ownerUid, [...(orgsByOwner.get(ownerUid) || []), orgId]);
+  }
   let candidateMatches = 0;
   let exactBalanceMatches = 0;
   let balanceDifferences = 0;
   let unmatchedLegacyWallets = 0;
+  let ambiguousOwnerMappings = 0;
   let legacyBalanceUsd = 0;
   let candidateBalance = 0;
-  const differences: Array<{ legacyUid: string; legacyBalanceUsd: number; candidateOrgBalance: number; candidateMode: string }> = [];
+  const differences: Array<{ legacyUid: string; candidateOrgId: string; legacyBalanceUsd: number; candidateOrgBalance: number; candidateMode: string }> = [];
   for (const wallet of legacyWallets) {
     const uid = String(wallet.id || wallet.uid || "");
     const cents = Math.max(0, Number(wallet.balanceCents || 0));
     legacyBalanceUsd += cents / 100;
-    const candidate = canonicalById.get(uid);
+    const ownerOrgIds = orgsByOwner.get(uid) || [];
+    if (ownerOrgIds.length !== 1) {
+      if (ownerOrgIds.length > 1) ambiguousOwnerMappings++;
+      else unmatchedLegacyWallets++;
+      continue;
+    }
+    const orgId = ownerOrgIds[0];
+    const candidate = canonicalById.get(orgId);
     if (!candidate) { unmatchedLegacyWallets++; continue; }
     candidateMatches++;
     const balance = Number(candidate.balance || 0);
@@ -390,6 +406,7 @@ export async function auditLegacyOrganizationWallets(limit = 200) {
       balanceDifferences++;
       if (differences.length < 20) differences.push({
         legacyUid: uid,
+        candidateOrgId: orgId,
         legacyBalanceUsd: Math.round((cents / 100) * 100000) / 100000,
         candidateOrgBalance: Math.round(balance * 100000) / 100000,
         candidateMode: String(candidate.mode || "plan"),
@@ -402,15 +419,17 @@ export async function auditLegacyOrganizationWallets(limit = 200) {
     scannedLegacyWallets: legacyWallets.length,
     scannedLegacyLedgerRows: legacyLedger.length,
     scannedCanonicalAccounts: canonicalAccounts.length,
+    scannedOrganizations: organizations.length,
     candidateMatches,
     exactBalanceMatches,
     balanceDifferences,
     unmatchedLegacyWallets,
+    ambiguousOwnerMappings,
     legacyBalanceUsd: Math.round(legacyBalanceUsd * 100000) / 100000,
     candidateBalanceForMatchedIds: Math.round(candidateBalance * 100000) / 100000,
     differences,
-    truncated: legacyWallets.length >= safeLimit || legacyLedger.length >= safeLimit || canonicalAccounts.length >= safeLimit,
-    nextStep: "Verify organization-ID mapping and currency, then perform a stable-ID idempotent import only after this report is reviewed.",
+    truncated: legacyWallets.length >= safeLimit || legacyLedger.length >= safeLimit || canonicalAccounts.length >= safeLimit || organizations.length >= safeLimit,
+    nextStep: "Verify owner-to-organization mapping and currency, then perform a stable-ID idempotent import only after this report is reviewed.",
   };
 }
 
