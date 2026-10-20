@@ -46,20 +46,29 @@ export function FileBoxPanel() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const refresh = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const response = await authorizedFetch("/api/native/files");
       const data = await response.json() as { items?: FileBoxItem[] };
       setItems(Array.isArray(data.items) ? data.items : []);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load your File Box.");
+      if (!quiet) toast.error(error instanceof Error ? error.message : "Could not load your File Box.");
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    const onFocus = () => { void refresh(true); };
+    const timer = window.setInterval(() => { void refresh(true); }, 30000);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [refresh]);
 
   const upload = async (file: File) => {
     if (file.size <= 0) { toast.error("Choose a non-empty file."); return; }
