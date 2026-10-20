@@ -1,7 +1,10 @@
 import { SignJWT, importPKCS8, jwtVerify, createRemoteJWKSet } from "jose";
 
 export const PROJECT_ID = "bqsqwadai";
-export const ADMIN_EMAIL = "isaacoshiomole0@gmail.com";
+/** Comma-separated, server-only allow-list. Configure ADMIN_EMAIL_ALLOWLIST before publishing. */
+export const ADMIN_EMAILS = (process.env.ADMIN_EMAIL_ALLOWLIST ?? "")
+  .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+export const ADMIN_EMAIL = ADMIN_EMAILS[0] ?? "";
 
 type ServiceAccount = {
   client_email: string;
@@ -80,11 +83,11 @@ export async function verifyIdToken(idToken: string): Promise<VerifiedUser> {
     isAdmin:
       payload.email_verified === true &&
       !!email &&
-      email.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
+      ADMIN_EMAILS.includes(email.toLowerCase()),
     isSuperAdmin:
       payload.email_verified === true &&
       !!email &&
-      email.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
+      ADMIN_EMAILS[0] === email.toLowerCase(),
   };
 }
 
