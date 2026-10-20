@@ -8,7 +8,7 @@ const token = z.object({ idToken: z.string().min(20) });
 
 export type SupportInboxItem = {
   id: string;
-  source: "contact" | "sales" | "message-feedback" | "ai-feedback";
+  source: "contact" | "sales" | "message-feedback" | "ai-feedback" | "app-sales";
   category: string;
   name: string;
   email: string;
@@ -24,9 +24,10 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => token.parse(input))
   .handler(async ({ data }) => {
     await requirePermission(data.idToken, "support.tickets", await callerIp());
-    const [contacts, leads, reactions, feedback] = await Promise.all([
+    const [contacts, leads, appSales, reactions, feedback] = await Promise.all([
       adminListDocs("contactMessages"),
       adminListDocs("businessLeads"),
+      adminListDocs("contactSalesRequests"),
       adminListDocs("messageFeedback"),
       adminListDocs("aiFeedback"),
     ]);
@@ -42,6 +43,12 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
         name: String(x.name || ""), email: String(x.email || ""), subject: String(x.company || x.subject || "Sales enquiry"),
         message: String(x.message || ""), sentiment: "", status: String(x.status || "new"),
         createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
+      })),
+      ...appSales.map((x: any) => ({
+        id: String(x.id || ""), source: "app-sales" as const, category: "Contact sales (Android app)",
+        name: String(x.companyName || ""), email: String(x.email || x.companyEmail || ""), subject: String(x.planName || x.planId || "Sales enquiry"),
+        message: String(x.message || ""), sentiment: "", status: String(x.status || "new"),
+        createdAt: String(x.createdAt || x.updatedAt || ""), uid: String(x.uid || ""),
       })),
       ...reactions.map((x: any) => ({
         id: String(x.id || ""), source: "message-feedback" as const, category: "AI answer rating",
