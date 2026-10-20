@@ -254,7 +254,7 @@ function SettingsContent() {
             <div>
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">Personal information for your AI</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Add only what you want BQ Sqwad AI to know about you. This profile is saved to your account and can follow you between the website and Android app. You can edit or clear it at any time.
+                Add only what you want BQ Sqwad AI to know about you. This profile is saved to your account and can follow you between the website and Android app. It personalizes responses and is not automatically submitted for AI training. You can edit or clear it at any time.
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
