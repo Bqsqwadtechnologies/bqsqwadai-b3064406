@@ -76,6 +76,7 @@ import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricin
 import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
 import { Route as ApiNativeSettingsRouteImport } from './routes/api/native/settings'
 import { Route as ApiNativeStudioPaygRouteImport } from './routes/api/native/studio-payg'
+import { Route as ApiNativeFilesRouteImport } from './routes/api/native/files'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicCatalogRouteImport } from './routes/api/public/catalog'
@@ -430,6 +431,11 @@ const ApiNativeStudioPaygRoute = ApiNativeStudioPaygRouteImport.update({
   path: '/api/native/studio-payg',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeFilesRoute = ApiNativeFilesRouteImport.update({
+  id: '/api/native/files',
+  path: '/api/native/files',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
   id: '/api/public/billing-renew',
   path: '/api/public/billing-renew',
@@ -594,6 +600,7 @@ export interface FileRoutesByFullPath {
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
+  '/api/native/files': typeof ApiNativeFilesRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
@@ -679,6 +686,7 @@ export interface FileRoutesByTo {
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
+  '/api/native/files': typeof ApiNativeFilesRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
@@ -766,6 +774,7 @@ export interface FileRoutesById {
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
   '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
+  '/api/native/files': typeof ApiNativeFilesRoute
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
@@ -854,6 +863,7 @@ export interface FileRouteTypes {
     | '/api/native/pricing'
     | '/api/native/referrals'
     | '/api/native/studio-payg'
+     | '/api/native/files'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
@@ -939,6 +949,7 @@ export interface FileRouteTypes {
     | '/api/native/pricing'
     | '/api/native/referrals'
     | '/api/native/studio-payg'
+     | '/api/native/files'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
@@ -1025,6 +1036,7 @@ export interface FileRouteTypes {
     | '/api/native/pricing'
     | '/api/native/referrals'
     | '/api/native/studio-payg'
+     | '/api/native/files'
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
@@ -1110,6 +1122,7 @@ export interface RootRouteChildren {
   ApiNativeReferralsRoute: typeof ApiNativeReferralsRoute
   ApiNativeSettingsRoute: typeof ApiNativeSettingsRoute
   ApiNativeStudioPaygRoute: typeof ApiNativeStudioPaygRoute
+    ApiNativeFilesRoute: typeof ApiNativeFilesRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicCatalogRoute: typeof ApiPublicCatalogRoute
@@ -1601,6 +1614,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeStudioPaygRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/files': {
+      id: '/api/native/files'
+      path: '/api/native/files'
+      fullPath: '/api/native/files'
+      preLoaderRoute: typeof ApiNativeFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/billing-renew': {
       id: '/api/public/billing-renew'
       path: '/api/public/billing-renew'
@@ -1819,6 +1839,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativeReferralsRoute: ApiNativeReferralsRoute,
   ApiNativeSettingsRoute: ApiNativeSettingsRoute,
   ApiNativeStudioPaygRoute: ApiNativeStudioPaygRoute,
+  ApiNativeFilesRoute: ApiNativeFilesRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicCatalogRoute: ApiPublicCatalogRoute,
