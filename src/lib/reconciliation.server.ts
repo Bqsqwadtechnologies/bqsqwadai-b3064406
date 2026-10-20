@@ -426,11 +426,13 @@ export async function auditLegacyCreditLedger(limit = 200) {
     adminQuery({ from: [{ collectionId: "creditTransactions" }], limit: safeLimit }),
   ]);
   const canonicalIds = new Set(canonicalRows.map((row) => String(row.id || "")));
-  const canonicalSources = new Set(canonicalRows.flatMap((row) => [
-    String(row.migrationSourceId || ""),
-    String(row.requestId || ""),
-    String(row.legacySourceId || ""),
-  ]).filter(Boolean));
+  const canonicalSources = new Set(canonicalRows.flatMap((row) => {
+    const uid = String(row.uid || "");
+    return [row.migrationSourceId, row.requestId, row.legacySourceId]
+      .map((value) => String(value || ""))
+      .filter(Boolean)
+      .map((sourceId) => uid + ":" + sourceId);
+  }));
   let alreadyMirrored = 0;
   let unmatched = 0;
   let malformed = 0;
@@ -442,7 +444,7 @@ export async function auditLegacyCreditLedger(limit = 200) {
     const amount = Number(row.amount ?? row.credits ?? row.delta);
     if (!id || !uid || !Number.isFinite(amount)) malformed++;
     legacyAmountTotal += Number.isFinite(amount) ? amount : 0;
-    if (canonicalIds.has(id) || canonicalSources.has(id) || (row.requestId && canonicalSources.has(String(row.requestId)))) {
+    if (canonicalIds.has(id) || canonicalSources.has(uid + ":" + id) || (row.requestId && canonicalSources.has(uid + ":" + String(row.requestId)))) {
       alreadyMirrored++;
     } else {
       unmatched++;
