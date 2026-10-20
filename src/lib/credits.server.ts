@@ -192,8 +192,7 @@ function isAdminProfile(profile: UserDoc | null): boolean {
   return (
     profile.isAdmin === true || 
     profile.role === "admin" || 
-    email === ADMIN_EMAIL.toLowerCase() || 
-    profile.uid === "WqN3f2k4mQZ3b7V9X2p5R8t1Y6v"
+    email === ADMIN_EMAIL.toLowerCase()
   );
 
 }
