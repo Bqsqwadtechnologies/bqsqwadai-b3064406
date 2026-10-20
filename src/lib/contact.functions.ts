@@ -14,6 +14,10 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
+    const { getRequestIP } = await import("@tanstack/react-start/server");
+    const { enforceRateLimit } = await import("./guard.server");
+    const ip = getRequestIP({ xForwardedFor: true }) ?? "unknown";
+    await enforceRateLimit("contact-message", ip, 8, 60 * 60 * 1000);
     const { adminSetDoc } = await import("./firebase-admin.server");
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     await adminSetDoc(`contactMessages/${id}`, {
