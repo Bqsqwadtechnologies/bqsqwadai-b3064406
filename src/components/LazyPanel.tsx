@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import logo from "@/assets/bq-logo.png";
 import { Suspense, type ReactNode } from "react";
 
 /**
@@ -11,7 +11,7 @@ export function LazyPanel({ children }: { children: ReactNode }) {
     <Suspense
       fallback={
         <div className="flex min-h-[50vh] items-center justify-center">
-          <Loader2 className="size-6 animate-spin text-neon" />
+          <img src={logo} alt="Loading BQ Sqwad AI" className="size-14 animate-pulse object-contain" />
         </div>
       }
     >
