@@ -66,9 +66,6 @@ export async function listAccounts(): Promise<PaygAccount[]> {
   return rows.map((r) => toAccount(String(r.id), r));
 }
 
-async function ledger(entry: { orgId: string; kind: "charge" | "deposit" | "override" | "bypass"; meter?: string; quantity?: number; amount: number; balanceAfter: number; actorUid: string; note: string; opId: string }) {
-  await adminSetDoc(`studioPaygLedger/${Date.now()}_${rid()}`, { ...entry, meter: entry.meter ?? "", quantity: entry.quantity ?? 0, createdAt: now() } as never, false);
-}
 export async function listLedger(orgId: string, limit = 50) {
   const { adminQuery } = await import("@/lib/firebase-admin.server");
   const rows = await adminQuery({
