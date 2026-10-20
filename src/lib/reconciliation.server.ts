@@ -468,6 +468,107 @@ export async function listReconciliationFindings(limit = 100): Promise<Reconcili
  * UID is only a candidate mapping, never proof of equivalent account identity.
  * This function reports differences without moving or modifying money.
  */
+/**
+ * Safely migrates a bounded page of legacy per-owner organization wallets into
+ * the canonical Studio PAYG account only when the mapping is unambiguous, the
+ * canonical currency is USD, and no canonical account already exists.
+ * Existing balances are never overwritten or added together.
+ */
+export async function migrateLegacyOrganizationWalletBatch(pageSize = 50) {
+  const statePath = "migrationState/legacyOrganizationWalletsToStudioPayg";
+  const previous = await adminGetDoc(statePath);
+  if (previous?.completed === true) {
+    return { enabled: true, completed: true, scanned: 0, imported: 0, alreadyPresent: 0, skipped: 0, unmatched: 0, ambiguous: 0, nextPage: false };
+  }
+  const settings = await adminGetDoc("config/studioPayg");
+  if (settings?.enabled !== true || String(settings?.currency || "").toUpperCase() !== "USD") {
+    return { enabled: false, completed: false, reason: "canonical_studio_payg_must_be_enabled_in_usd", scanned: 0, imported: 0, alreadyPresent: 0, skipped: 0, unmatched: 0, ambiguous: 0, nextPage: true };
+  }
+  const size = Math.min(100, Math.max(1, Math.trunc(pageSize)));
+  const page = await adminListDocsPage("organizationWallets", size, typeof previous?.nextPageToken === "string" ? previous.nextPageToken : null);
+  let imported = 0, alreadyPresent = 0, skipped = 0, unmatched = 0, ambiguous = 0;
+  for (const wallet of page.rows) {
+    const uid = String(wallet.uid || wallet.id || "");
+    const cents = Number(wallet.balanceCents);
+    const currency = String(wallet.currency || "USD").toUpperCase();
+    if (!uid || !Number.isFinite(cents) || cents < 0 || currency !== "USD") {
+      skipped++;
+      continue;
+    }
+    if (cents <= 0) {
+      skipped++;
+      continue;
+    }
+    const organizations = await adminQuery({
+      from: [{ collectionId: "organizations" }],
+      where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: uid } } },
+      limit: 2,
+    });
+    if (organizations.length === 0) { unmatched++; continue; }
+    if (organizations.length !== 1) { ambiguous++; continue; }
+    const orgId = String(organizations[0].id || "");
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) { skipped++; continue; }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(uid + ":" + orgId));
+    const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("").slice(0, 40);
+    const accountPath = "studioPaygAccounts/" + orgId;
+    const ledgerPath = "studioPaygLedger/legacy_org_wallet_" + hash;
+    const markerPath = "migrationState/legacyOrganizationWallet_" + hash;
+    const balance = Math.round((cents / 100) * 100000) / 100000;
+    const timestamp = new Date().toISOString();
+    const result = await adminAtomicDocuments([accountPath, ledgerPath, markerPath], (docs) => {
+      const marker = docs[markerPath];
+      if (marker) return { patches: {}, result: marker.status === "imported" ? "already" : "skipped" as const };
+      if (docs[accountPath]) {
+        return {
+          patches: { [markerPath]: {
+            status: "skipped_existing_canonical_account", sourceUid: uid, orgId,
+            legacyBalanceUsd: balance, canonicalBalance: Number(docs[accountPath]?.balance || 0),
+            source: "organizationWallets", createdAt: timestamp,
+          } },
+          result: "already" as const,
+        };
+      }
+      return {
+        patches: {
+          [accountPath]: {
+            orgId, mode: "payg", balance, testMode: false, currency: "USD",
+            migratedFrom: "organizationWallets", migrationSourceUid: uid,
+            createdAt: timestamp, updatedAt: timestamp,
+          },
+          [ledgerPath]: {
+            orgId, type: "legacy_migration_opening_balance", meter: "legacy_worker_wallet",
+            quantity: 1, amount: balance, balanceBefore: 0, balanceAfter: balance,
+            actorUid: uid, reference: "legacy-organization-wallet:" + uid,
+            source: "organizationWallets", migrationSourceUid: uid, createdAt: timestamp,
+          },
+          [markerPath]: {
+            status: "imported", sourceUid: uid, orgId, legacyBalanceUsd: balance,
+            canonicalBalance: balance, source: "organizationWallets", createdAt: timestamp,
+          },
+        },
+        result: "imported" as const,
+      };
+    });
+    if (result === "imported") imported++;
+    else if (result === "already") alreadyPresent++;
+    else skipped++;
+  }
+  const completed = !page.nextPageToken;
+  await adminSetDoc(statePath, {
+    nextPageToken: page.nextPageToken || "",
+    completed,
+    lastPageScanned: page.rows.length,
+    scannedTotal: Number(previous?.scannedTotal || 0) + page.rows.length,
+    importedTotal: Number(previous?.importedTotal || 0) + imported,
+    alreadyPresentTotal: Number(previous?.alreadyPresentTotal || 0) + alreadyPresent,
+    skippedTotal: Number(previous?.skippedTotal || 0) + skipped,
+    unmatchedTotal: Number(previous?.unmatchedTotal || 0) + unmatched,
+    ambiguousTotal: Number(previous?.ambiguousTotal || 0) + ambiguous,
+    lastRunAt: new Date().toISOString(),
+  } as never);
+  return { enabled: true, completed, scanned: page.rows.length, imported, alreadyPresent, skipped, unmatched, ambiguous, nextPage: !completed };
+}
+
 export async function auditLegacyOrganizationWallets(limit = 200) {
   const safeLimit = Math.min(5000, Math.max(1, Math.trunc(limit)));
   const [legacyWalletPage, legacyLedgerPage, canonicalAccountPage, organizationPage, settings] = await Promise.all([
