@@ -159,7 +159,7 @@ export function AppearancePanel() {
     setSaving(true);
     try {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "wallpaper";
-      const objectRef = ref(getBucket(), `users/${current.uid}/wallpapers/${Date.now()}-${safeName}`);
+      const objectRef = ref(getBucket(), `avatars/${current.uid}/wallpapers/${Date.now()}-${safeName}`);
       await uploadBytes(objectRef, file, { contentType: file.type });
       const url = await getDownloadURL(objectRef);
       setTheme({ wallpaper: url });
