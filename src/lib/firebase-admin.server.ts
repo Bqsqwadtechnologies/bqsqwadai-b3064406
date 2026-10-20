@@ -237,8 +237,10 @@ export async function adminQuery(query: Json): Promise<Array<Record<string, Json
   return rows
     .filter((r) => r.document)
     .map((r) => ({
-      id: r.document!.name.split("/").pop() as string,
       ...fromFirestoreFields(r.document!.fields ?? {}),
+      // Firestore's actual document ID is authoritative; stored data must not
+      // redirect callers to a different document when they update an item.
+      id: r.document!.name.split("/").pop() as string,
     }));
 }
 
@@ -277,8 +279,10 @@ export async function adminListDocs(collection: string): Promise<Array<Record<st
   if (!res.ok) throw new Error(`Firestore list failed (${res.status}): ${await res.text()}`);
   const json = (await res.json()) as { documents?: Array<{ name: string; fields?: Record<string, Json> }> };
   return (json.documents ?? []).map((doc) => ({
-    id: doc.name.split("/").pop() as string,
     ...fromFirestoreFields(doc.fields ?? {}),
+    // Preserve the actual Firestore document ID even if a legacy document has
+    // a user-controlled field named "id".
+    id: doc.name.split("/").pop() as string,
   }));
 }
 
