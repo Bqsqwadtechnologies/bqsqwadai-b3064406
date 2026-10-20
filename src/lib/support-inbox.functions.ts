@@ -91,7 +91,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
           x.expectedAiUsers ? `Expected AI users: ${String(x.expectedAiUsers)}` : "",
           x.companyWebsite ? `Website: ${String(x.companyWebsite)}` : "",
           String(x.message || ""),
-        ].filter(Boolean).join("\\n"),
+        ].filter(Boolean).join("\n"),
         sentiment: "", status: String(x.status || "new"),
         createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
       })),
