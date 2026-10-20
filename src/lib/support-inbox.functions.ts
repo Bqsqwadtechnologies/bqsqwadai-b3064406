@@ -1,10 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requirePermission } from "@/lib/admin-access.server";
-import { adminGetDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminListDocs, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
 import { callerIp } from "@/lib/learning-guard.server";
 
 const token = z.object({ idToken: z.string().min(20) });
+
+async function listNewest(collectionId: string): Promise<Array<Record<string, any>>> {
+  try {
+    return await adminQuery({
+      from: [{ collectionId }],
+      orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
+      limit: 500,
+    });
+  } catch {
+    // Some legacy rows have no createdAt; preserve access to those rather than failing the inbox.
+    return adminListDocs(collectionId);
+  }
+}
 
 export type SupportInboxItem = {
   id: string;
@@ -25,11 +38,11 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requirePermission(data.idToken, "support.tickets", await callerIp());
     const [contacts, leads, appSales, reactions, feedback] = await Promise.all([
-      adminListDocs("contactMessages"),
-      adminListDocs("businessLeads"),
-      adminListDocs("contactSalesRequests"),
-      adminListDocs("messageFeedback"),
-      adminListDocs("aiFeedback"),
+      listNewest("contactMessages"),
+      listNewest("businessLeads"),
+      listNewest("contactSalesRequests"),
+      listNewest("messageFeedback"),
+      listNewest("aiFeedback"),
     ]);
     const items: SupportInboxItem[] = [
       ...contacts.map((x: any) => ({
