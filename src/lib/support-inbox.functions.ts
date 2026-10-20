@@ -81,7 +81,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
       })),
       ...reactions.map((x: any) => ({
         id: String(x.id || ""), source: "message-feedback" as const, category: "AI answer rating",
-        name: "", email: "", subject: String(x.chatId || "AI conversation"),
+        name: "", email: String(x.email || ""), subject: String(x.chatId || "AI conversation"),
         message: String(x.reason || ""), sentiment: String(x.type || ""),
         status: String(x.status || "new"), createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
       })),
