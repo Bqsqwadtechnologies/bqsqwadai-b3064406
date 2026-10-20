@@ -118,17 +118,19 @@ export function AppearancePanel() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
 
-  const saveToCloud = async (patch: Partial<AppTheme>) => {
+  const saveToCloud = async (patch: Partial<AppTheme>): Promise<boolean> => {
     const current = getFirebaseAuth().currentUser;
-    if (!current) return;
+    if (!current) return false;
     
     setSaving(true);
     try {
       const idToken = await current.getIdToken();
       await updateMyProfile({ data: { idToken, theme: { ...theme, ...patch } as any } });
       await refreshProfile();
+      return true;
     } catch (error) {
       console.error('Failed to sync theme', error);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -160,7 +162,7 @@ export function AppearancePanel() {
       await uploadBytes(objectRef, file, { contentType: file.type });
       const url = await getDownloadURL(objectRef);
       setTheme({ wallpaper: url });
-      await saveToCloud({ wallpaper: url });
+      if (!(await saveToCloud({ wallpaper: url }))) throw new Error("Wallpaper uploaded, but account sync failed. Please retry saving your appearance.");
       toast.success("Wallpaper saved to your account and synced across sign-ins.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Wallpaper upload failed.");
