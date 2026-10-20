@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { updateProfile, updatePassword, sendPasswordResetEmail } from "firebase/auth";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { Copy, Loader2 } from "lucide-react";
+import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -215,7 +216,7 @@ function ProfileContent() {
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
             >
-              {uploading && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {uploading && <Spinner className="mr-2 size-4 animate-pulse" />}
               {profile?.profilePhoto ? "Change photo" : "Upload photo"}
             </Button>
             <Button asChild variant="hero" size="lg" className="mt-6 w-full">
@@ -244,7 +245,7 @@ function ProfileContent() {
                 />
               </div>
               <Button variant="silver" size="lg" onClick={save} disabled={saving}>
-                {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
+                {saving && <Spinner className="mr-2 size-4 animate-pulse" />}
                 Save changes
               </Button>
             </div>
