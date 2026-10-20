@@ -145,7 +145,7 @@ export function AppearancePanel() {
       input.value = "";
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size >= 5 * 1024 * 1024) {
       toast.error("Image must be smaller than 5MB");
       input.value = "";
       return;
