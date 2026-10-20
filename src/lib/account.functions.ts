@@ -15,6 +15,14 @@ const profileInput = z.object({
   /** Selected AI voice id from the shared voice catalogue. */
   voiceId: z.string().trim().max(40).optional(),
   improveAiEnabled: z.boolean().optional(),
+  /** User-authored profile context shared with the assistant across devices. */
+  personalInformation: z.object({
+    aboutMe: z.string().trim().max(2000).optional(),
+    interests: z.string().trim().max(1200).optional(),
+    goals: z.string().trim().max(1200).optional(),
+    preferences: z.string().trim().max(1200).optional(),
+    instructions: z.string().trim().max(1200).optional(),
+  }).optional(),
   /** Voice engine preferences, shared by Live Voice, Live Camera and Settings. */
   voiceLanguage: z.string().trim().max(20).optional(),
   voiceStyle: z.enum(["concise", "balanced", "detailed", "friendly", "professional"]).optional(),
@@ -147,6 +155,15 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.photoURL !== undefined) patch.profilePhoto = data.photoURL;
     if (data.memoryEnabled !== undefined) patch.memoryEnabled = data.memoryEnabled;
     if (data.improveAiEnabled !== undefined) patch.improveAiEnabled = data.improveAiEnabled;
+    if (data.personalInformation !== undefined) {
+      patch.personalInformation = {
+        aboutMe: data.personalInformation.aboutMe ?? "",
+        interests: data.personalInformation.interests ?? "",
+        goals: data.personalInformation.goals ?? "",
+        preferences: data.personalInformation.preferences ?? "",
+        instructions: data.personalInformation.instructions ?? "",
+      };
+    }
     // Only accept a voice that exists in the catalogue.
     if (data.voiceId !== undefined && voiceById(data.voiceId)) patch.voiceId = data.voiceId;
     if (data.voiceLanguage !== undefined) patch.voiceLanguage = data.voiceLanguage;
