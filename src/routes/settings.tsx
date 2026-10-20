@@ -68,6 +68,13 @@ const LOCAL_KEYS = {
   notifications: "bq.settings.notifications",
 };
 
+const PERSONAL_RESPONSE_STYLES = ["Balanced", "Friendly", "Concise", "Professional", "Creative", "Tutor"] as const;
+type PersonalResponseStyle = (typeof PERSONAL_RESPONSE_STYLES)[number];
+
+function normalizePersonalResponseStyle(value: unknown): PersonalResponseStyle {
+  return PERSONAL_RESPONSE_STYLES.find((style) => style === value) ?? "Balanced";
+}
+
 function SettingsPage() {
   return (
     <Layout>
@@ -86,7 +93,7 @@ function SettingsContent() {
   const [goals, setGoals] = useState("");
   const [personalPreferences, setPersonalPreferences] = useState("");
   const [aiInstructions, setAiInstructions] = useState("");
-  const [responseStyle, setResponseStyle] = useState("Balanced");
+  const [responseStyle, setResponseStyle] = useState<PersonalResponseStyle>("Balanced");
   const [memory, setMemory] = useState(false);
   const [voice, setVoice] = useState(true);
   const [autoListen, setAutoListen] = useState(true);
@@ -104,7 +111,7 @@ function SettingsContent() {
     setGoals(typeof personal.goals === "string" ? personal.goals : "");
     setPersonalPreferences(typeof personal.preferences === "string" ? personal.preferences : "");
     setAiInstructions(typeof personal.instructions === "string" ? personal.instructions : "");
-    setResponseStyle(typeof personal.responseStyle === "string" ? personal.responseStyle : "Balanced");
+    setResponseStyle(normalizePersonalResponseStyle(personal.responseStyle));
     setMemory(profile?.memoryEnabled === true);
     setImproveAi(profile?.improveAiEnabled === true);
     // The account voice wins; new accounts inherit whatever this device used.
@@ -161,7 +168,7 @@ function SettingsContent() {
       goals?: string;
       preferences?: string;
       instructions?: string;
-      responseStyle?: "Balanced" | "Friendly" | "Concise" | "Professional" | "Creative" | "Tutor";
+      responseStyle?: PersonalResponseStyle;
     };
   }) => {
     const current = getFirebaseAuth().currentUser;
@@ -276,8 +283,8 @@ function SettingsContent() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="personal-response-style">Preferred AI response style</Label>
-                <select id="personal-response-style" value={responseStyle} onChange={(e) => setResponseStyle(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">
-                  {["Balanced", "Friendly", "Concise", "Professional", "Creative", "Tutor"].map((style) => <option key={style} value={style}>{style}</option>)}
+                <select id="personal-response-style" value={responseStyle} onChange={(e) => setResponseStyle(normalizePersonalResponseStyle(e.target.value))} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">
+                  {PERSONAL_RESPONSE_STYLES.map((style) => <option key={style} value={style}>{style}</option>)}
                 </select>
               </div>
               <div className="space-y-2 sm:col-span-2">
