@@ -60,7 +60,7 @@ async function proxy(request: Request): Promise<Response> {
       const size = body.byteLength;
       if (size <= 0 || size > 25 * 1024 * 1024) return Response.json({ error: "File size must be between 1 byte and 25 MB." }, { status: 413 });
       headers.set("Content-Type", request.headers.get("content-type") || "application/octet-stream");
-      headers.set("Content-Length", String(size));
+      headers.set("X-BQ-Content-Length", String(size));
       const checksum = request.headers.get("x-bq-content-sha1");
       if (checksum) headers.set("X-BQ-Content-SHA1", checksum);
     } else {
