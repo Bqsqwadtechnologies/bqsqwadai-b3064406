@@ -100,6 +100,22 @@ export async function migrateLegacyCreditLedgerBatch(pageSize = 100) {
   return { completed, scanned: page.rows.length, imported, alreadyPresent, skipped, nextPage: !completed };
 }
 
+async function readCollectionBounded(collection: string, maxRows: number) {
+  const rows: Array<Record<string, unknown>> = [];
+  let pageToken: string | null = null;
+  let truncated = false;
+  do {
+    const remaining = maxRows - rows.length;
+    if (remaining <= 0) { truncated = Boolean(pageToken); break; }
+    const page = await adminListDocsPage(collection, Math.min(500, remaining), pageToken);
+    rows.push(...page.rows);
+    pageToken = page.nextPageToken;
+    if (!pageToken) break;
+    if (rows.length >= maxRows) { truncated = true; break; }
+  } while (pageToken);
+  return { rows, truncated };
+}
+
 export type ReconciliationKind = "stale_reserve" | "reserve_mismatch" | "provider_gap";
 
 export type ReconciliationFinding = {
@@ -441,14 +457,16 @@ export async function listReconciliationFindings(limit = 100): Promise<Reconcili
  * This function reports differences without moving or modifying money.
  */
 export async function auditLegacyOrganizationWallets(limit = 200) {
-  const safeLimit = Math.min(500, Math.max(1, Math.trunc(limit)));
-  const [legacyWallets, legacyLedger, canonicalAccounts, organizations, settings] = await Promise.all([
-    adminQuery({ from: [{ collectionId: "organizationWallets" }], limit: safeLimit }),
-    adminQuery({ from: [{ collectionId: "organizationWalletLedger" }], limit: safeLimit }),
-    adminQuery({ from: [{ collectionId: "studioPaygAccounts" }], limit: safeLimit }),
-    adminQuery({ from: [{ collectionId: "organizations" }], limit: safeLimit }),
+  const safeLimit = Math.min(5000, Math.max(1, Math.trunc(limit)));
+  const [legacyWalletPage, legacyLedgerPage, canonicalAccountPage, organizationPage, settings] = await Promise.all([
+    readCollectionBounded("organizationWallets", safeLimit),
+    readCollectionBounded("organizationWalletLedger", safeLimit),
+    readCollectionBounded("studioPaygAccounts", safeLimit),
+    readCollectionBounded("organizations", safeLimit),
     adminGetDoc("config/studioPayg"),
   ]);
+  const legacyWallets = legacyWalletPage.rows, legacyLedger = legacyLedgerPage.rows;
+  const canonicalAccounts = canonicalAccountPage.rows, organizations = organizationPage.rows;
   const canonicalById = new Map(canonicalAccounts.map((row) => [String(row.id || ""), row]));
   const orgsByOwner = new Map<string, string[]>();
   for (const org of organizations) {
@@ -510,7 +528,7 @@ export async function auditLegacyOrganizationWallets(limit = 200) {
     legacyBalanceUsd: Math.round(legacyBalanceUsd * 100000) / 100000,
     candidateBalanceForMatchedIds: Math.round(candidateBalance * 100000) / 100000,
     differences,
-    truncated: legacyWallets.length >= safeLimit || legacyLedger.length >= safeLimit || canonicalAccounts.length >= safeLimit || organizations.length >= safeLimit,
+    truncated: legacyWalletPage.truncated || legacyLedgerPage.truncated || canonicalAccountPage.truncated || organizationPage.truncated,
     nextStep: "Verify owner-to-organization mapping and currency, then perform a stable-ID idempotent import only after this report is reviewed.",
   };
 }
@@ -521,11 +539,12 @@ export async function auditLegacyOrganizationWallets(limit = 200) {
  * it intentionally does not import rows or change balances.
  */
 export async function auditLegacyCreditLedger(limit = 200) {
-  const safeLimit = Math.min(500, Math.max(1, Math.trunc(limit)));
-  const [legacyRows, canonicalRows] = await Promise.all([
-    adminQuery({ from: [{ collectionId: "creditLedger" }], limit: safeLimit }),
-    adminQuery({ from: [{ collectionId: "creditTransactions" }], limit: safeLimit }),
+  const safeLimit = Math.min(5000, Math.max(1, Math.trunc(limit)));
+  const [legacyPage, canonicalPage] = await Promise.all([
+    readCollectionBounded("creditLedger", safeLimit),
+    readCollectionBounded("creditTransactions", safeLimit),
   ]);
+  const legacyRows = legacyPage.rows, canonicalRows = canonicalPage.rows;
   const canonicalIds = new Set(canonicalRows.map((row) => String(row.id || "")));
   const canonicalSources = new Set(canonicalRows.flatMap((row) => {
     const uid = String(row.uid || "");
@@ -566,7 +585,7 @@ export async function auditLegacyCreditLedger(limit = 200) {
     malformed,
     legacyAmountTotal: Math.round(legacyAmountTotal * 100000) / 100000,
     unmatchedSamples,
-    truncated: legacyRows.length >= safeLimit || canonicalRows.length >= safeLimit,
+    truncated: legacyPage.truncated || canonicalPage.truncated,
     nextStep: "Review source schemas and all canonical transaction pages before any idempotent import; this sample is not a complete ledger reconciliation.",
   };
 }
