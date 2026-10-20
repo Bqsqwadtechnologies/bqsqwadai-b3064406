@@ -76,7 +76,7 @@ self.addEventListener("push", (event) => {
     const data = payload && typeof payload.data === "object" ? payload.data : payload;
     const title = String(data.title || payload.notification?.title || "BQ Sqwad AI").slice(0, 120);
     const body = String(data.body || payload.notification?.body || "You have a new BQ Sqwad AI update.").slice(0, 2000);
-    const logo = self.location.origin + "/bq-notification-logo.png?v=20261020-bq-notification-v5";
+    const logo = await getUploadedNotificationLogoUrl();
     let target = String(data.link || data.url || payload.fcmOptions?.link || "/");
     try {
       const parsed = new URL(target, self.location.origin);
