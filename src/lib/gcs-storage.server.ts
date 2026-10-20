@@ -65,6 +65,10 @@ export async function createSignedUploadUrl(path: string): Promise<string> {
   return `${GCS}${canonicalUri}?${canonicalQuery}&X-Goog-Signature=${signature}`;
 }
 
+export function storageSigningSecret(): string {
+  return getStorageSigningCredentials().privateKey;
+}
+
 export function storageObjectUrl(path: string): string {
   return `${GCS}/${FIREBASE_STORAGE_BUCKET}/${encodeObjectPath(path)}`;
 }
