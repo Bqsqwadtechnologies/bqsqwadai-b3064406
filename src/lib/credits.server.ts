@@ -1568,7 +1568,12 @@ export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" 
       const sameRequest =
         String(existing.uid ?? "") === input.uid &&
         String(existing.requestId ?? "") === requestKey &&
-        String(existing.feature ?? "") === input.feature;
+        String(existing.feature ?? "") === input.feature &&
+        String(existing.model ?? "") === input.model &&
+        String(existing.provider ?? "") === input.provider &&
+        Number(existing.creditsCharged ?? 0) === Math.max(0, roundCredits(input.creditsCharged)) &&
+        Number(existing.inputTokens ?? 0) === Math.max(0, Math.round(input.inputTokens)) &&
+        Number(existing.outputTokens ?? 0) === Math.max(0, Math.round(input.outputTokens));
       if (sameRequest) return { patches: {}, result: undefined };
       throw new Error("provider_usage_id_conflict");
     }
