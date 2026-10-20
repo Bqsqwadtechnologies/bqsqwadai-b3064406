@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Upload, Trash2, Check, RefreshCcw } from "lucide-react";
 import { useAppConfig } from "./useAppConfig";
+import { getBucket } from "@/lib/firebase";
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 
 export function AdminBranding() {
   const { config, update, isLoading } = useAppConfig();
@@ -23,17 +25,22 @@ export function AdminBranding() {
 
     setUploading(true);
     try {
-      // In a real implementation, this would upload to Firebase Storage
-      // For now, we'll simulate it or use a placeholder if needed
-      // Mocking the upload process
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // Assume the upload returns a URL
-      const mockUrl = URL.createObjectURL(file); 
-      
-      update({ logoUrl: mockUrl }, {
-        onSuccess: () => toast.success("Logo updated successfully"),
-        onError: () => toast.error("Failed to update logo")
+      if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+        toast.error("Choose an image up to 5 MB.");
+        return;
+      }
+      const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+      const objectPath = `branding/notification-logo/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+      const objectRef = ref(getBucket(), objectPath);
+      await uploadBytes(objectRef, file, {
+        contentType: file.type,
+        cacheControl: "public,max-age=3600",
+        customMetadata: { purpose: "bq-sqwad-ai-branding-logo" },
+      });
+      const logoUrl = await getDownloadURL(objectRef);
+      update({ logoUrl }, {
+        onSuccess: () => toast.success("Logo saved to cloud. Website push notifications will use this logo."),
+        onError: () => toast.error("Logo uploaded, but saving its configuration failed. Retry saving or contact support."),
       });
     } catch (err) {
       toast.error("Upload failed");
@@ -90,7 +97,7 @@ export function AdminBranding() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Recommended: 512x512px transparent PNG. The logo will be scaled automatically.
+              Recommended: 512×512 transparent PNG, up to 5 MB. This cloud-saved logo is used for website branding and push notifications.
             </p>
           </div>
 
