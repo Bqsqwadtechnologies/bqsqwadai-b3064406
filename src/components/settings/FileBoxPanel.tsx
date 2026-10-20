@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, FileText, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { getFirebaseAuth } from "@/lib/firebase";
 
 type FileBoxItem = {
@@ -155,7 +156,7 @@ export function FileBoxPanel() {
         </div>
       </div>
       {loading ? (
-        <div className="py-8 text-center text-sm text-muted-foreground">Loading your cloud files…</div>
+        <div className="py-8 text-center text-sm text-muted-foreground"><Spinner className="mx-auto mb-3 size-12" />Loading your cloud files…</div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">
           <FileText className="mx-auto mb-3 size-8 text-muted-foreground" />
