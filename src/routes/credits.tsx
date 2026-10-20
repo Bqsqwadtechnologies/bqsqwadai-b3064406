@@ -98,7 +98,7 @@ function CreditsPage() {
         <PageHeader
           eyebrow="AI Credits"
           title="Credits & subscriptions"
-          description="See your shared account balance and usage. Website purchases are verified through Paystack; Android purchases remain in Google Play Billing inside the native app."
+          description="View your available credits, daily allowance, subscription, and recent activity."
         />
         <Section className="py-8">
           <CreditStore />
