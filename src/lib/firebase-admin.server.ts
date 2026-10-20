@@ -242,6 +242,32 @@ export async function adminQuery(query: Json): Promise<Array<Record<string, Json
     }));
 }
 
+/** Read one bounded page from a top-level Firestore collection. */
+export async function adminListDocsPage(
+  collection: string,
+  pageSize = 100,
+  pageToken?: string | null,
+): Promise<{ rows: Array<Record<string, Json>>; nextPageToken: string | null }> {
+  if (!/^[A-Za-z0-9_-]{1,150}$/.test(collection)) throw new Error("Invalid collection name");
+  const size = Math.min(1000, Math.max(1, Math.trunc(pageSize)));
+  const params = new URLSearchParams({ pageSize: String(size) });
+  if (pageToken) params.set("pageToken", pageToken);
+  const res = await fsFetch(`/${collection}?${params.toString()}`);
+  if (res.status === 404) return { rows: [], nextPageToken: null };
+  if (!res.ok) throw new Error(`Firestore page read failed (${res.status}): ${await res.text()}`);
+  const json = await res.json() as {
+    documents?: Array<{ name: string; fields?: Record<string, Json> }>;
+    nextPageToken?: string;
+  };
+  return {
+    rows: (json.documents ?? []).map(doc => ({
+      id: doc.name.split("/").pop() as string,
+      ...fromFirestoreFields(doc.fields ?? {}),
+    })),
+    nextPageToken: json.nextPageToken || null,
+  };
+}
+
 /** List all documents in a collection. */
 export async function adminListDocs(collection: string): Promise<Array<Record<string, Json>>> {
   const res = await fsFetch(`/${collection}`);
