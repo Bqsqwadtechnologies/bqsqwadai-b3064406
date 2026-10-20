@@ -75,6 +75,7 @@ import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payme
 import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
 import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
 import { Route as ApiNativeSettingsRouteImport } from './routes/api/native/settings'
+import { Route as ApiNativeStudioPaygRouteImport } from './routes/api/native/studio-payg'
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicCatalogRouteImport } from './routes/api/public/catalog'
@@ -422,6 +423,11 @@ const ApiNativeReferralsRoute = ApiNativeReferralsRouteImport.update({
 const ApiNativeSettingsRoute = ApiNativeSettingsRouteImport.update({
   id: '/api/native/settings',
   path: '/api/native/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeStudioPaygRoute = ApiNativeStudioPaygRouteImport.update({
+  id: '/api/native/studio-payg',
+  path: '/api/native/studio-payg',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicBillingRenewRoute = ApiPublicBillingRenewRouteImport.update({
@@ -1097,6 +1103,7 @@ export interface RootRouteChildren {
   ApiNativePricingRoute: typeof ApiNativePricingRoute
   ApiNativeReferralsRoute: typeof ApiNativeReferralsRoute
   ApiNativeSettingsRoute: typeof ApiNativeSettingsRoute
+  ApiNativeStudioPaygRoute: typeof ApiNativeStudioPaygRoute
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicCatalogRoute: typeof ApiPublicCatalogRoute
@@ -1581,6 +1588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/studio-payg': {
+      id: '/api/native/studio-payg'
+      path: '/api/native/studio-payg'
+      fullPath: '/api/native/studio-payg'
+      preLoaderRoute: typeof ApiNativeStudioPaygRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/billing-renew': {
       id: '/api/public/billing-renew'
       path: '/api/public/billing-renew'
@@ -1798,6 +1812,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativePricingRoute: ApiNativePricingRoute,
   ApiNativeReferralsRoute: ApiNativeReferralsRoute,
   ApiNativeSettingsRoute: ApiNativeSettingsRoute,
+  ApiNativeStudioPaygRoute: ApiNativeStudioPaygRoute,
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicCatalogRoute: ApiPublicCatalogRoute,
