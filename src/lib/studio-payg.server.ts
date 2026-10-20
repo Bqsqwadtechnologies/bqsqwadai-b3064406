@@ -6,7 +6,7 @@
  *   studioPaygLedger with an operation id so it can be audited.
  * - Test Mode bypass only applies when the acting user is a platform admin.
  */
-import { adminGetDoc, adminListDocs, adminSetDoc, adminUpdateAtomic, adminAtomicDocuments, type VerifiedUser } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminListDocs, adminSetDoc, adminAtomicDocuments, type VerifiedUser } from "@/lib/firebase-admin.server";
 import type { PaygAccount, PaygMeter, PaygRate, PaygSettings } from "@/lib/studio-schema";
 import { PAYG_METERS } from "@/lib/studio-schema";
 
