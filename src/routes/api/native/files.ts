@@ -32,6 +32,7 @@ function workerPath(request: Request): { path: string; binaryUpload: boolean } |
   }
   if (action === "upload-url") return { path: "/file-box/upload-url", binaryUpload: false };
   if (action === "finalize") return { path: "/file-box/finalize", binaryUpload: false };
+  if (action === "metadata") return { path: "/file-box/metadata", binaryUpload: false };
   if (action === "settings") return { path: "/file-box/settings", binaryUpload: false };
   if (action === "save") return { path: "/file-box", binaryUpload: false };
   return null;
