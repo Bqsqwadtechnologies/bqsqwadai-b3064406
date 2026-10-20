@@ -67,7 +67,7 @@ export async function listAccounts(): Promise<PaygAccount[]> {
 }
 
 async function ledger(entry: { orgId: string; kind: "charge" | "deposit" | "override" | "bypass"; meter?: string; quantity?: number; amount: number; balanceAfter: number; actorUid: string; note: string; opId: string }) {
-  await adminSetDoc(`studioPaygLedger/${Date.now()}_${rid()}`, { ...entry, meter: entry.meter ?? "", quantity: entry.quantity ?? 0, createdAt: now() } as never, false).catch(() => undefined);
+  await adminSetDoc(`studioPaygLedger/${Date.now()}_${rid()}`, { ...entry, meter: entry.meter ?? "", quantity: entry.quantity ?? 0, createdAt: now() } as never, false);
 }
 export async function listLedger(orgId: string, limit = 50) {
   const { adminQuery } = await import("@/lib/firebase-admin.server");
@@ -75,7 +75,7 @@ export async function listLedger(orgId: string, limit = 50) {
     from: [{ collectionId: "studioPaygLedger" }],
     where: { fieldFilter: { field: { fieldPath: "orgId" }, op: "EQUAL", value: { stringValue: orgId } } },
     limit: 500,
-  }).catch(() => []);
+  });
   return rows
     .map((r) => ({ id: String(r.id), kind: String(r.kind), meter: String(r.meter ?? ""), quantity: Number(r.quantity ?? 0), amount: Number(r.amount ?? 0), balanceAfter: Number(r.balanceAfter ?? 0), note: String(r.note ?? ""), createdAt: String(r.createdAt ?? "") }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
