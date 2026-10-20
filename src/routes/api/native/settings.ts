@@ -36,15 +36,12 @@ export const Route = createFileRoute("/api/native/settings")({
     handlers: {
       GET: async ({ request }) => withNativeUser(request, async (user) => {
         const { adminGetDoc } = await import("@/lib/firebase-admin.server");
-        const [profile, featureSettings] = await Promise.all([
-          adminGetDoc(`users/${user.uid}`),
-          adminGetDoc(`featureSettings/${user.uid}`),
-        ]);
-        const profileSettings = profile?.settings && typeof profile.settings === "object"
+        const profile = await adminGetDoc(`users/${user.uid}`);
+        const settings = profile?.settings && typeof profile.settings === "object"
           ? profile.settings as Record<string, unknown> : {};
-        const featureValues = featureSettings?.settings && typeof featureSettings.settings === "object"
-          ? featureSettings.settings as Record<string, unknown> : featureSettings ?? {};
-        return Response.json({ settings: { ...profileSettings, ...featureValues } });
+        const featureSettings = profile?.featureSettings && typeof profile.featureSettings === "object"
+          ? profile.featureSettings as Record<string, unknown> : {};
+        return Response.json({ settings, featureSettings });
       }),
       PATCH: async ({ request }) => withNativeUser(request, async (user) => {
         let body: unknown;
@@ -56,19 +53,11 @@ export const Route = createFileRoute("/api/native/settings")({
           return Response.json({ error: error instanceof Error ? error.message : "Invalid settings." }, { status: 400 });
         }
         const { adminGetDoc, adminSetDoc } = await import("@/lib/firebase-admin.server");
-        const [profile, featureSettings] = await Promise.all([
-          adminGetDoc(`users/${user.uid}`),
-          adminGetDoc(`featureSettings/${user.uid}`),
-        ]);
-        const oldProfile = profile?.settings && typeof profile.settings === "object"
+        const profile = await adminGetDoc(`users/${user.uid}`);
+        const oldSettings = profile?.settings && typeof profile.settings === "object"
           ? profile.settings as Record<string, unknown> : {};
-        const oldFeature = featureSettings?.settings && typeof featureSettings.settings === "object"
-          ? featureSettings.settings as Record<string, unknown> : featureSettings ?? {};
-        const merged = { ...oldProfile, ...oldFeature, ...patch };
-        await Promise.all([
-          adminSetDoc(`users/${user.uid}`, { settings: merged as never }, true),
-          adminSetDoc(`featureSettings/${user.uid}`, { uid: user.uid, settings: merged as never, updatedAt: new Date().toISOString() as never }, true),
-        ]);
+        const merged = { ...oldSettings, ...patch };
+        await adminSetDoc(`users/${user.uid}`, { settings: merged as never }, true);
         return Response.json({ ok: true, settings: merged });
       }),
     },
