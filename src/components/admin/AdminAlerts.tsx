@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, Loader2, Save, Send } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { BellRing, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ export function AdminAlerts() {
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not load alert settings."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  if (!cfg) return <Loader2 className="size-5 animate-spin" />;
+  if (!cfg) return <Spinner className="size-5 animate-pulse" />;
 
   const num = (k: "lowCreditThreshold" | "lowPaygMinutes" | "expiryWarnDays" | "repeatHours", label: string, step = "1") => (
     <label className="space-y-1 text-sm">
