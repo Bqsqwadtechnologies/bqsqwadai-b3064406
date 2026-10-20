@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Loader2, MailCheck } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import { sendEmailVerification } from "firebase/auth";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { firebaseAuthErrorMessage } from "@/lib/firebase";
 function FullScreenLoader() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
-      <Loader2 className="size-8 animate-spin text-neon/40" />
+      <Spinner className="size-8 animate-pulse text-neon/40" />
     </div>
   );
 }
