@@ -35,7 +35,7 @@ async function handle(request: Request): Promise<Response> {
   }
 
   try {
-    const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets } = await import('@/lib/reconciliation.server');
+    const { runCreditReconciliation, reconcileUserBalances, auditLegacyOrganizationWallets, auditLegacyCreditLedger } = await import('@/lib/reconciliation.server');
 
     // Run standard AI usage reconciliation
     const aiUsage = await runCreditReconciliation(400);
@@ -44,6 +44,7 @@ async function handle(request: Request): Promise<Response> {
     const balanceRecon = await reconcileUserBalances(100);
     // Read-only preflight only: never move legacy organization-wallet funds here.
     const organizationWalletAudit = await auditLegacyOrganizationWallets(200);
+    const legacyCreditLedgerAudit = await auditLegacyCreditLedger(200);
 
     return Response.json({
       ok: true,
@@ -59,6 +60,7 @@ async function handle(request: Request): Promise<Response> {
         corrected: balanceRecon.corrected,
       },
       organizationWalletAudit,
+      legacyCreditLedgerAudit,
       ranAt: new Date().toISOString(),
     });
   } catch (error) {
