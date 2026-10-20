@@ -17,8 +17,11 @@ service firebase.storage {
     // Dedicated admin-only brand asset path. The uploaded URL is stored in
     // config/appConfig and read by the website push service worker.
     function isBrandAdmin() {
+      // Storage Rules cannot read server environment variables such as
+      // ADMIN_EMAIL_ALLOWLIST. Use only trusted Firebase-managed custom claims
+      // here; the website's admin routes independently enforce the server
+      // allow-list and admin-account permissions.
       return request.auth != null
-        && request.auth.token.email == 'isaacoshiomole0@gmail.com'
         && request.auth.token.email_verified == true
         && (request.auth.token.admin == true
           || request.auth.token.superAdmin == true
