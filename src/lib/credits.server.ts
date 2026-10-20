@@ -17,7 +17,7 @@ import {
   adminSetDoc,
   adminUpdateAtomic,
   adminAtomicDocuments,
-  ADMIN_EMAIL,
+  ADMIN_EMAILS,
 } from "@/lib/firebase-admin.server";
 import {
   DEFAULT_PRICING,
@@ -188,13 +188,8 @@ export const SIGNUP_BONUS_CREDITS = 0;
 
 function isAdminProfile(profile: UserDoc | null): boolean {
   if (!profile) return false;
-  const email = typeof profile.email === "string" ? profile.email.toLowerCase() : "";
-  return (
-    profile.isAdmin === true || 
-    profile.role === "admin" || 
-    email === ADMIN_EMAIL.toLowerCase()
-  );
-
+  const email = typeof profile.email === "string" ? profile.email.trim().toLowerCase() : "";
+  return email.length > 0 && ADMIN_EMAILS.includes(email);
 }
 
 const DEFAULT_FREE_CREDIT_TIME_ZONE = "Africa/Lagos";
