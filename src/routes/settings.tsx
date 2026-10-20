@@ -161,7 +161,7 @@ function SettingsContent() {
       goals?: string;
       preferences?: string;
       instructions?: string;
-      responseStyle?: string;
+      responseStyle?: "Balanced" | "Friendly" | "Concise" | "Professional" | "Creative" | "Tutor";
     };
   }) => {
     const current = getFirebaseAuth().currentUser;
