@@ -137,22 +137,23 @@ export function AppearancePanel() {
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       toast.error("Choose an image file.");
-      e.currentTarget.value = "";
+      input.value = "";
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       toast.error("Image must be smaller than 5MB");
-      e.currentTarget.value = "";
+      input.value = "";
       return;
     }
     const current = getFirebaseAuth().currentUser;
     if (!current) {
       toast.error("Sign in to save a wallpaper to your account.");
-      e.currentTarget.value = "";
+      input.value = "";
       return;
     }
     setSaving(true);
@@ -168,7 +169,7 @@ export function AppearancePanel() {
       toast.error(error instanceof Error ? error.message : "Wallpaper upload failed.");
     } finally {
       setSaving(false);
-      e.currentTarget.value = "";
+      input.value = "";
     }
   };
 
