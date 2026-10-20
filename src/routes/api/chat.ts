@@ -153,6 +153,7 @@ export const Route = createFileRoute("/api/chat")({
               const personal = profile?.personalInformation && typeof profile.personalInformation === "object"
                 ? profile.personalInformation as Record<string, unknown> : {};
               const fields: Array<[string, unknown]> = [
+                ["Name", profile?.fullName],
                 ["About the user", personal.aboutMe],
                 ["Interests", personal.interests],
                 ["Goals", personal.goals],
