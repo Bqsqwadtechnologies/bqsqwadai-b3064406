@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   createUserWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
-import { Loader2, Mail, KeyRound, ArrowRight, RefreshCcw } from "lucide-react";
+import { Mail, KeyRound, ArrowRight, RefreshCcw } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -161,7 +162,7 @@ function SignUp() {
           </div>
           
           <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
-            {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ArrowRight className="mr-2 size-4" />}
+            {busy ? <Spinner className="mr-2 size-4 animate-pulse" /> : <ArrowRight className="mr-2 size-4" />}
             Verify & Create Account
           </Button>
 
@@ -262,7 +263,7 @@ function SignUp() {
           </span>
         </label>
         <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
-          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          {busy && <Spinner className="mr-2 size-4 animate-pulse" />}
           Continue
         </Button>
 
