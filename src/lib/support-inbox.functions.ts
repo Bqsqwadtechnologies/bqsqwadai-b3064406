@@ -79,6 +79,7 @@ export const updateAdminSupportInboxStatus = createServerFn({ method: "POST" })
     const collection = {
       contact: "contactMessages",
       sales: "businessLeads",
+      "app-sales": "contactSalesRequests",
       "message-feedback": "messageFeedback",
       "ai-feedback": "aiFeedback",
     }[data.source];
