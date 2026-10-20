@@ -5,11 +5,11 @@ import { DEFAULT_USAGE_POLICY, normaliseUsagePolicy, DEFAULT_SEARCH_CREDITS } fr
 describe("uploaded pricing rules", () => {
   it("applies 600% profit exactly once, with no additional fee", () => {
     expect(customerUsageUsd(1, DEFAULT_USAGE_POLICY)).toBe(7);
-    expect(usageCredits(1, DEFAULT_USAGE_POLICY)).toBe(87.51094);
+    expect(usageCredits(1, DEFAULT_USAGE_POLICY)).toBe(58.38198);
   });
-  it("uses the 0.07999 USD credit reference", () => {
-    expect(DEFAULT_USAGE_POLICY.usdPerCredit).toBe(0.07999);
-    expect(usageCredits(0.07999, DEFAULT_USAGE_POLICY)).toBe(7);
+  it("uses the 0.1199 USD credit reference", () => {
+    expect(DEFAULT_USAGE_POLICY.usdPerCredit).toBe(0.1199);
+    expect(usageCredits(0.1199, DEFAULT_USAGE_POLICY)).toBe(7);
   });
   it("preserves independently configured Tavily prices", () => {
     expect(DEFAULT_SEARCH_CREDITS["web.search"]).toBe(1.7);
