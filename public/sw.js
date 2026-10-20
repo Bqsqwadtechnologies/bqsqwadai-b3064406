@@ -1,7 +1,7 @@
 // BQ Sqwad AI Service Worker
-// Version: 2.4.0 — resolve the current admin-uploaded notification logo; install remains fail-safe.
+// Version: 2.4.1 — invalidate cached notification logo and resolve current admin upload; install remains fail-safe.
 
-const CACHE_VERSION = "2.4.0";
+const CACHE_VERSION = "2.4.1";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -14,7 +14,7 @@ const PRECACHE_ASSETS = [
   "/favicon.png",
   "/icon-192.png",
   "/icon-512.png",
-  "/bq-notification-logo.png?v=20261020-bq-notification-v6",
+  "/bq-notification-logo.png?v=20261020-bq-notification-v7",
 ];
 
 async function precache() {
@@ -53,7 +53,7 @@ self.addEventListener("activate", (event) => {
 // Explicit push rendering ensures the uploaded BQ notification artwork is used
 // consistently instead of a browser/FCM fallback icon.
 async function getUploadedNotificationLogoUrl() {
-  const fallback = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v6", self.location.origin).href;
+  const fallback = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v7", self.location.origin).href;
   try {
     const response = await fetch("/api/public/app-config?notificationLogo=1", { cache: "no-store", credentials: "same-origin" });
     if (!response.ok) return fallback;
