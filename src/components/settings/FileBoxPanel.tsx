@@ -113,8 +113,9 @@ export function FileBoxPanel() {
   const download = async (item: FileBoxItem) => {
     setBusyId(item.id);
     try {
-      const response = await authorizedFetch(`/api/native/files?action=download&id=${encodeURIComponent(item.id)}`);
-      const blob = await response.blob();
+      const blob = item.objectPath
+        ? await (await authorizedFetch(`/api/native/files?action=download&id=${encodeURIComponent(item.id)}`)).blob()
+        : new Blob([item.content || ""], { type: item.mimeType || "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
