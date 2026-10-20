@@ -10,6 +10,34 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/file/$")({
   server: {
     handlers: {
+      PUT: async ({ params, request }) => {
+        const path = (params as { _splat?: string })._splat ?? "";
+        if (!path.startsWith("firebase/") || !path || path.includes("..")) {
+          return new Response("Not found", { status: 404 });
+        }
+        const url = new URL(request.url);
+        const expiresAt = Number(url.searchParams.get("exp") || 0);
+        const token = url.searchParams.get("t") || "";
+        if (url.searchParams.get("upload") !== "1" || !Number.isSafeInteger(expiresAt) ||
+            expiresAt <= Date.now() || expiresAt > Date.now() + 60 * 60 * 1000 + 5000) {
+          return new Response("Upload link expired. Please choose the file again.", { status: 403 });
+        }
+        const contentLength = Number(request.headers.get("content-length") || 0);
+        if (contentLength > 2 * 1024 * 1024 * 1024) {
+          return new Response("File is too large.", { status: 413 });
+        }
+        const storage = await import("@/lib/gcs-storage.server");
+        const expected = await storage.signStorageUploadPath(path, expiresAt);
+        if (token.length !== expected.length || token !== expected) {
+          return new Response("Not authorised", { status: 403 });
+        }
+        try {
+          await storage.uploadObjectStream(path, request.body, request.headers.get("content-type") || "application/octet-stream");
+          return Response.json({ ok: true });
+        } catch {
+          return new Response("Upload could not be saved. Please try again.", { status: 502 });
+        }
+      },
       GET: async ({ params, request }) => {
         const path = (params as { _splat?: string })._splat ?? "";
         if (!path || path.includes("..")) return new Response("Not found", { status: 404 });
