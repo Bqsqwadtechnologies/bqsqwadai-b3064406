@@ -1,6 +1,7 @@
 import { useEffect } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Cake, Coins, Crown, MessageSquare, Loader2 } from "lucide-react";
+import { Cake, Coins, Crown, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/Layout";
 import { LogoMark } from "@/components/Logo";
@@ -36,7 +37,7 @@ function Dashboard() {
     <Layout bare>
       <RequireAuth>
         <div className="flex h-dvh items-center justify-center">
-          <Loader2 className="size-8 animate-spin text-neon/40" />
+          <Spinner className="size-8 animate-pulse text-neon/40" />
         </div>
       </RequireAuth>
     </Layout>
