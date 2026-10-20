@@ -106,9 +106,17 @@ export async function sendPush(
           body: JSON.stringify({
             message: {
               token,
-              notification: { title: message.title, body: message.body },
-              data: { ...(message.data ?? {}), ...(message.link ? { link: message.link } : {}) },
-              android: { priority: "HIGH", notification: { sound: "default" } },
+              // Data-only delivery makes Android's native service render the uploaded BQ
+              // notification logo instead of FCM falling back to the old launcher mark.
+              data: {
+                ...(message.data ?? {}),
+                title: message.title,
+                body: message.body,
+                ...(message.link ? { link: message.link } : {}),
+              },
+              android: { priority: "HIGH" },
+              // The website service worker owns display and always uses the uploaded
+              // /bq-notification-logo.png asset, avoiding platform-default icon fallback.
               webpush: message.link ? { fcmOptions: { link: message.link } } : undefined,
             },
           }),
