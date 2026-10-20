@@ -57,7 +57,7 @@ export function AdminAuthMedia() {
             <div className="flex flex-wrap gap-2">
               <label className="inline-flex">
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload("poster", f); e.target.value = ""; }} />
-                <span className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">{busy === "poster" ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Upload image</span>
+                <span className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">{busy === "poster" ? <Spinner className="size-4" /> : <Upload className="size-4" />}Upload image</span>
               </label>
               {m.posterUrl && <Button variant="ghost" size="sm" onClick={() => setM({ ...m, posterUrl: "" })}><Trash2 className="mr-1 size-4" />Remove</Button>}
             </div>
