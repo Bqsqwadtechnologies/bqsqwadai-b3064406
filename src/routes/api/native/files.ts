@@ -73,7 +73,7 @@ async function proxy(request: Request): Promise<Response> {
     method: request.method,
     headers,
     ...(body ? { body } : {}),
-    signal: AbortSignal.timeout(mapped.binaryUpload ? 65000 : 15000),
+    signal: AbortSignal.timeout(mapped.binaryUpload ? 120000 : 15000),
   });
   const responseHeaders = new Headers();
   for (const key of ["content-type", "content-disposition", "cache-control"]) {
