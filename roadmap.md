@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Current audit: known website revisions included; 71 website tests pass and automatic preview build OK; branding reset/metadata/migration opt-in verified with mocks. Blocked: exact GitHub repository/branch/latest intended SHA needs Project Settings evidence; deployed allowlist/claims/rules and authenticated Worker runtime remain unverified. Admin authorization mismatch and owner-verification/MFA exceptions require a focused security follow-up; no deployment or production migration performed.
+
 - [x] Current continuation: fix credit-helper type errors and add native File Box/request-id regression tests; automatic preview build OK. Worker runtime, signed-in shared-balance and payment flows remain unverified; no deployment, workflows, Paystack changes or live balance migration.
 
 - [ ] Urgent website billing/consent: atomic shared chat settlement, remove active trial and duplicate free-request allowances, persist/reconcile consent, focused tests and verify available Worker integration; preserve Paystack/workflows.
