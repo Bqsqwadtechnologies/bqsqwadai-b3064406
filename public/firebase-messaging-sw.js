@@ -16,11 +16,26 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+async function getUploadedNotificationLogoUrl() {
+  const fallback = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v6", self.location.origin).href;
+  try {
+    const response = await fetch("/api/public/app-config?notificationLogo=1", { cache: "no-store", credentials: "same-origin" });
+    if (!response.ok) return fallback;
+    const config = await response.json();
+    const candidate = typeof config.logoUrl === "string" ? config.logoUrl : "";
+    if (/^https:\/\//i.test(candidate)) {
+      const url = new URL(candidate);
+      if (url.hostname === "firebasestorage.googleapis.com" || url.hostname === "storage.googleapis.com" || url.origin === self.location.origin) return url.href;
+    }
+  } catch { /* Fall back to the bundled public BQ logo if the config service is offline. */ }
+  return fallback;
+}
+
 messaging.onBackgroundMessage(async (payload) => {
   // The server sends data-only FCM messages so this worker controls the display.
   const data = payload.data || {};
   const notification = payload.notification || {};
-  const icon = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v5", self.location.origin).href;
+  const icon = await getUploadedNotificationLogoUrl();
   await self.registration.showNotification(notification.title || data.title || "BQ Sqwad AI", {
     body: notification.body || data.body || "",
     icon,
