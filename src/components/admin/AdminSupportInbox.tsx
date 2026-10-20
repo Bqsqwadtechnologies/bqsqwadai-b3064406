@@ -41,7 +41,7 @@ export function AdminSupportInbox() {
   const visible = useMemo(() => items.filter((item) => {
     if (filter === "new") return item.status === "new";
     if (filter === "contact") return item.source === "contact";
-    if (filter === "sales") return item.source === "sales" || item.source === "app-sales";
+    if (filter === "sales") return item.source === "sales" || item.source === "app-sales" || item.source === "enterprise-sales";
     if (filter === "feedback") return item.source === "message-feedback" || item.source === "ai-feedback";
     return true;
   }), [items, filter]);
@@ -63,12 +63,12 @@ export function AdminSupportInbox() {
     all: items.length,
     new: items.filter((x) => x.status === "new").length,
     contact: items.filter((x) => x.source === "contact").length,
-    sales: items.filter((x) => x.source === "sales").length,
+    sales: items.filter((x) => x.source === "sales" || x.source === "app-sales" || x.source === "enterprise-sales").length,
     feedback: items.filter((x) => x.source === "message-feedback" || x.source === "ai-feedback").length,
   };
   const filters: { id: Filter; label: string }[] = [
     { id: "all", label: "All messages" }, { id: "new", label: "New" },
-    { id: "contact", label: "Contact / complaints" }, { id: "sales", label: "Contact sales" },
+    { id: "contact", label: "Contact / complaints" }, { id: "sales", label: "Contact sales & enterprise" },
     { id: "feedback", label: "Thumbs & AI feedback" },
   ];
 
