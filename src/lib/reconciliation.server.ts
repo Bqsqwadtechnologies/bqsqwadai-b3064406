@@ -65,8 +65,15 @@ export async function migrateLegacyCreditLedgerBatch(pageSize = 100) {
         ? new Date(Number((createdRaw as { seconds: number }).seconds) * 1000).toISOString()
         : new Date(0).toISOString();
     const feature = String(row.feature || row.capability || row.kind || "legacy").slice(0, 120);
+    // Canonical creditTransactions stores a signed delta: grants/refunds are
+    // positive, while usage/spends/removals/expiry are negative. Legacy rows may
+    // store a positive magnitude for a debit, so normalize by the legacy kind.
+    const debitKinds = new Set(["spend", "usage", "charge", "debit", "remove", "expire"]);
+    const signedCredits = rawAmount < 0
+      ? -Math.abs(rawAmount)
+      : debitKinds.has(legacyType) ? -Math.abs(rawAmount) : Math.abs(rawAmount);
     const record: Record<string, unknown> = {
-      id: canonicalId, uid, type, feature, credits: Math.abs(rawAmount),
+      id: canonicalId, uid, type, feature, credits: signedCredits,
       balanceAfter: Math.max(0, Number(row.balanceAfter ?? row.balance ?? 0) || 0),
       source: "legacy_worker_creditLedger", platform: "android",
       migrationSource: "creditLedger", migrationSourceId: legacyId,
@@ -546,9 +553,12 @@ export async function auditLegacyCreditLedger(limit = 200) {
   ]);
   const legacyRows = legacyPage.rows, canonicalRows = canonicalPage.rows;
   const canonicalIds = new Set(canonicalRows.map((row) => String(row.id || "")));
+  // Only explicit legacy source IDs prove that a row was imported. A
+  // shared requestId alone is not enough: one request can create multiple
+  // legitimate ledger movements, so treating it as a duplicate hides gaps.
   const canonicalSources = new Set(canonicalRows.flatMap((row) => {
     const uid = String(row.uid || "");
-    return [row.migrationSourceId, row.requestId, row.legacySourceId]
+    return [row.migrationSourceId, row.legacySourceId]
       .map((value) => String(value || ""))
       .filter(Boolean)
       .map((sourceId) => uid + ":" + sourceId);
@@ -564,7 +574,7 @@ export async function auditLegacyCreditLedger(limit = 200) {
     const amount = Number(row.amount ?? row.credits ?? row.delta);
     if (!id || !uid || !Number.isFinite(amount)) malformed++;
     legacyAmountTotal += Number.isFinite(amount) ? amount : 0;
-    if (canonicalIds.has(id) || canonicalSources.has(uid + ":" + id) || (row.requestId && canonicalSources.has(uid + ":" + String(row.requestId)))) {
+    if (canonicalIds.has(id) || canonicalSources.has(uid + ":" + id)) {
       alreadyMirrored++;
     } else {
       unmatched++;
