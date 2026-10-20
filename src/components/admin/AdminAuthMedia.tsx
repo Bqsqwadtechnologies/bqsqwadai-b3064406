@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Save, Upload, Trash2 } from "lucide-react";
+import { Save, Upload, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -22,7 +23,7 @@ export function AdminAuthMedia() {
     try { setM(await getAuthMedia()); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not load."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  if (!m) return <Loader2 className="size-5 animate-spin" />;
+  if (!m) return <Spinner className="size-10" />;
 
   const upload = async (kind: "video" | "poster", file: File) => {
     setBusy(kind);
@@ -45,7 +46,7 @@ export function AdminAuthMedia() {
             <div className="flex flex-wrap gap-2">
               <label className="inline-flex">
                 <input type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload("video", f); e.target.value = ""; }} />
-                <span className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">{busy === "video" ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Upload video (MP4/WebM, up to 200 MB)</span>
+                <span className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">{busy === "video" ? <Spinner className="size-4" /> : <Upload className="size-4" />}Upload video (MP4/WebM, up to 200 MB)</span>
               </label>
               {m.videoUrl && <Button variant="ghost" size="sm" onClick={() => setM({ ...m, videoUrl: "" })}><Trash2 className="mr-1 size-4" />Remove</Button>}
             </div>
