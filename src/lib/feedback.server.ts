@@ -4,6 +4,7 @@ import { newId } from "@/lib/business.server";
 export type MessageFeedback = {
   id: string;
   uid: string;
+  email?: string;
   chatId: string;
   messageId: string;
   type: "like" | "dislike";
@@ -34,6 +35,7 @@ export async function getMessageFeedback(uid: string, messageId: string): Promis
   return {
     id: row.id as string,
     uid: row.uid as string,
+    email: row.email as string,
     chatId: row.chatId as string,
     messageId: row.messageId as string,
     type: row.type as "like" | "dislike",
@@ -43,7 +45,7 @@ export async function getMessageFeedback(uid: string, messageId: string): Promis
   };
 }
 
-export async function saveMessageFeedback(uid: string, data: { chatId: string; messageId: string; type: "like" | "dislike" | null; reason?: string }): Promise<void> {
+export async function saveMessageFeedback(uid: string, data: { chatId: string; messageId: string; type: "like" | "dislike" | null; reason?: string; email?: string }): Promise<void> {
   const existing = await getMessageFeedback(uid, data.messageId);
   
   if (data.type === null) {
@@ -58,6 +60,7 @@ export async function saveMessageFeedback(uid: string, data: { chatId: string; m
   
   await adminSetDoc(`${COLLECTION}/${id}`, {
     uid,
+    email: (data.email || "").slice(0, 200),
     chatId: data.chatId,
     messageId: data.messageId,
     type: data.type,
