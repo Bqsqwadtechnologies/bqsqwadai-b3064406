@@ -190,7 +190,20 @@ export async function fulfilDeposit(reference: string): Promise<{ status: string
   const dep = await adminGetDoc(`studioPaygDeposits/${reference}`);
   if (!dep) return { status: "unknown" };
   const orgId = String(dep.orgId);
-  if (dep.status === "fulfilled") return { status: "fulfilled", orgId };
+  if (dep.status === "fulfilled") {
+    // Older releases marked deposits fulfilled before the wallet write and
+    // swallowed ledger errors. Never auto-credit again: require reconciliation
+    // if there is no auditable ledger entry for this payment reference.
+    const { adminQuery } = await import("@/lib/firebase-admin.server");
+    const priorLedger = await adminQuery({
+      from: [{ collectionId: "studioPaygLedger" }],
+      where: { fieldFilter: { field: { fieldPath: "opId" }, op: "EQUAL", value: { stringValue: reference } } },
+      limit: 1,
+    });
+    return priorLedger.length > 0
+      ? { status: "fulfilled", orgId }
+      : { status: "reconciliation_required", orgId };
+  }
   const paystack = await import("@/lib/paystack.server");
   const v = await paystack.verifyTransaction(reference);
   if (v.status !== "success") return { status: v.status || "pending", orgId };
