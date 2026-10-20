@@ -11,10 +11,15 @@ export const Route = createFileRoute("/api/native/studio-payg")({
       GET: async ({ request }) => withNativeUser(request, async (user) => {
         const url = new URL(request.url);
         const orgId = String(url.searchParams.get("orgId") || "").trim();
+        const organizationApi = await import("@/lib/organization.server");
+        if (!orgId) {
+          const organizations = await organizationApi.listMyOrganizations(user);
+          return Response.json({ organizations: organizations.map((org) => ({ id: org.id, name: org.name, ownerUid: org.ownerUid })) });
+        }
         if (!/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
           return Response.json({ error: "A valid organization ID is required." }, { status: 400 });
         }
-        const { requireMembership } = await import("@/lib/organization.server");
+        const { requireMembership } = organizationApi;
         await requireMembership(user, orgId, "org.read");
         const payg = await import("@/lib/studio-payg.server");
         const [settings, account, rates, ledger] = await Promise.all([
