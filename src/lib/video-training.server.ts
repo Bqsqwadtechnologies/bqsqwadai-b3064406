@@ -42,7 +42,7 @@ import { filterForTraining, overlapScore } from "./agent-lab.server";
 import { getTraining, saveTraining, type KnowledgeEntry } from "./training.server";
 
 const COLLECTION = "agentVideoTrainings";
-const PREFIX = "agent-training";
+const PREFIX = "firebase/agent-training";
 /** 16 MB slices: few enough requests for a 2 GB file, small enough for a Worker. */
 export const PART_SIZE = 16 * 1024 * 1024;
 /** Hard ceiling — Gemini's file API accepts up to 2 GB per file. */
