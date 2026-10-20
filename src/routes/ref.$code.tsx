@@ -6,8 +6,9 @@
  * has verified it (no self-referrals, no duplicates).
  */
 import { useEffect } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+
 import { Layout } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { storePendingReferral } from "@/lib/referral-invite";
@@ -47,7 +48,7 @@ function RefLanding() {
     <Layout>
       <Section>
         <div className="panel flex flex-col items-center gap-3 p-10 text-center">
-          <Loader2 className="size-6 animate-spin text-neon" />
+          <Spinner className="size-6 animate-pulse text-neon" />
           <h1 className="text-lg font-semibold">Preparing your invite…</h1>
           <p className="text-sm text-muted-foreground">
             Invite code <span className="font-mono text-foreground">{code}</span> saved. Taking you
