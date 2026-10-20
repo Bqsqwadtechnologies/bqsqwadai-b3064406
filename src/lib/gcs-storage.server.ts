@@ -69,6 +69,26 @@ export function storageSigningSecret(): string {
   return getStorageSigningCredentials().privateKey;
 }
 
+/** Time-limited HMAC for the same-origin streaming upload proxy. */
+export async function signStorageUploadPath(path: string, expiresAt: number): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(`bq-studio-upload:${storageSigningSecret()}`),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`${path}\\n${expiresAt}`),
+  );
+  return Array.from(new Uint8Array(signature))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 40);
+}
+
 export function storageObjectUrl(path: string): string {
   return `${GCS}/${FIREBASE_STORAGE_BUCKET}/${encodeObjectPath(path)}`;
 }
@@ -95,6 +115,27 @@ export async function downloadObject(path: string): Promise<ArrayBuffer> {
   );
   if (!response.ok) throw new Error(`Storage could not return the requested file (${response.status}).`);
   return response.arrayBuffer();
+}
+
+export async function uploadObjectStream(
+  path: string,
+  body: ReadableStream<Uint8Array> | null,
+  contentType: string,
+): Promise<void> {
+  if (!body) throw new Error("Upload body is empty.");
+  const response = await fetch(
+    `${GCS}/upload/storage/v1/b/${FIREBASE_STORAGE_BUCKET}/o?uploadType=media&name=${encodeURIComponent(path)}`,
+    {
+      method: "POST",
+      headers: { ...(await storageAuthHeaders()), "content-type": contentType || "application/octet-stream" },
+      body: body as any,
+      duplex: "half",
+    } as RequestInit & { duplex: "half" },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Could not save the uploaded file (${response.status}). ${detail.slice(0, 160)}`.trim());
+  }
 }
 
 export async function uploadObject(path: string, bytes: Uint8Array, contentType: string): Promise<void> {
