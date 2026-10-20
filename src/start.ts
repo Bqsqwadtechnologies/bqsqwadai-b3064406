@@ -1,10 +1,6 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
-import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
-
-
-
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -21,18 +17,15 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
-// Start installs this automatically when src/start.ts is absent; defining the
-// file opts out, so re-add it explicitly to keep server functions protected
-// from cross-site requests.
+// Keep cross-site request protection for server functions.
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
-
 /**
  * Makes the caller's IP and country available to every server function.
- * Admin access decisions (IP allow-list, brute-force lockout) and regional
- * pricing must come from the request itself, never from client-supplied data.
+ * Admin access decisions and regional pricing must come from the request,
+ * never from client-supplied data.
  */
 const clientInfoMiddleware = createMiddleware({ type: "request" }).server(({ request, next }) => {
   const headers = request.headers;
@@ -50,6 +43,8 @@ const clientInfoMiddleware = createMiddleware({ type: "request" }).server(({ req
 });
 
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  // Authentication is Firebase-based. Do not initialize a Supabase browser
+  // session globally: it breaks every server function when Supabase env vars
+  // are absent, even for routes that correctly use Firebase ID tokens.
   requestMiddleware: [errorMiddleware, csrfMiddleware, clientInfoMiddleware],
 }));
