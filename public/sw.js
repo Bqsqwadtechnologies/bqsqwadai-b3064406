@@ -1,7 +1,7 @@
 // BQ Sqwad AI Service Worker
-// Version: 2.3.0 — refreshed shared BQ notification logo cache; install remains fail-safe.
+// Version: 2.4.0 — resolve the current admin-uploaded notification logo; install remains fail-safe.
 
-const CACHE_VERSION = "2.3.0";
+const CACHE_VERSION = "2.4.0";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -14,7 +14,7 @@ const PRECACHE_ASSETS = [
   "/favicon.png",
   "/icon-192.png",
   "/icon-512.png",
-  "/bq-notification-logo.png?v=20261020-bq-notification-v5",
+  "/bq-notification-logo.png?v=20261020-bq-notification-v6",
 ];
 
 async function precache() {
@@ -52,6 +52,21 @@ self.addEventListener("activate", (event) => {
 
 // Explicit push rendering ensures the uploaded BQ notification artwork is used
 // consistently instead of a browser/FCM fallback icon.
+async function getUploadedNotificationLogoUrl() {
+  const fallback = new URL("/bq-notification-logo.png?v=20261020-bq-notification-v6", self.location.origin).href;
+  try {
+    const response = await fetch("/api/public/app-config?notificationLogo=1", { cache: "no-store", credentials: "same-origin" });
+    if (!response.ok) return fallback;
+    const config = await response.json();
+    const candidate = typeof config.logoUrl === "string" ? config.logoUrl : "";
+    if (/^https:\/\//i.test(candidate)) {
+      const url = new URL(candidate);
+      if (url.hostname === "firebasestorage.googleapis.com" || url.hostname === "storage.googleapis.com" || url.origin === self.location.origin) return url.href;
+    }
+  } catch { /* Fall back to the bundled public BQ logo if the config service is offline. */ }
+  return fallback;
+}
+
 self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     let payload = {};
