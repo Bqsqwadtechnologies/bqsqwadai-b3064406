@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ShieldCheck, Loader2, Fingerprint } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { ShieldCheck, Fingerprint } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,7 +92,7 @@ export function AdminLogin() {
             />
           </div>
           <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
-            {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ShieldCheck className="mr-2 size-4" />}
+            {busy ? <Spinner className="mr-2 size-4 animate-pulse" /> : <ShieldCheck className="mr-2 size-4" />}
             Authenticate
           </Button>
         </form>
@@ -107,7 +108,7 @@ export function AdminLogin() {
             </p>
           </div>
           <Button onClick={() => handlePasskey(pendingUid)} variant="hero" size="lg" className="w-full" disabled={busy}>
-            {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+            {busy && <Spinner className="mr-2 size-4 animate-pulse" />}
             Use Passkey
           </Button>
           <Button onClick={() => setPendingUid(null)} variant="ghost" size="sm" className="w-full">
