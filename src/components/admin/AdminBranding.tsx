@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, Upload, Trash2, Check, RefreshCcw } from "lucide-react";
+import { Upload, Trash2, Check, RefreshCcw } from "lucide-react";
 import { useAppConfig } from "./useAppConfig";
 
 export function AdminBranding() {
@@ -79,7 +80,7 @@ export function AdminBranding() {
                   disabled={uploading || isLoading}
                 />
                 <Button variant="hero" size="sm" className="gap-2" disabled={uploading || isLoading}>
-                  {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                  {uploading ? <Spinner className="size-4 animate-pulse" /> : <Upload className="size-4" />}
                   Change Logo
                 </Button>
               </div>
