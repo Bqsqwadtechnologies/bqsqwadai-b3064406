@@ -55,13 +55,13 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
       ...leads.map((x: any) => ({
         id: String(x.id || ""), source: "sales" as const, category: "Contact sales",
         name: String(x.name || ""), email: String(x.email || ""), subject: String(x.company || x.subject || "Sales enquiry"),
-        message: [x.phone ? `Phone: ${String(x.phone)}` : "", x.teamSize ? `Team size: ${String(x.teamSize)}` : "", String(x.message || "")].filter(Boolean).join("\\n"),
+        message: [x.phone ? `Phone: ${String(x.phone)}` : "", x.teamSize ? `Team size: ${String(x.teamSize)}` : "", String(x.message || "")].filter(Boolean).join("\n"),
         sentiment: "", status: String(x.status || "new"), createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
       })),
       ...appSales.map((x: any) => ({
         id: String(x.id || ""), source: "app-sales" as const, category: "Contact sales (Android app)",
         name: String(x.companyName || ""), email: String(x.email || x.companyEmail || ""), subject: String(x.planName || x.planId || "Sales enquiry"),
-        message: [x.billingPeriod ? `Billing: ${String(x.billingPeriod)}` : "", ...(Array.isArray(x.features) ? x.features.map((f: unknown) => String(f)) : []), String(x.message || "")].filter(Boolean).join("\\n"),
+        message: [x.billingPeriod ? `Billing: ${String(x.billingPeriod)}` : "", ...(Array.isArray(x.features) ? x.features.map((f: unknown) => String(f)) : []), String(x.message || "")].filter(Boolean).join("\n"),
         sentiment: "", status: String(x.status || "new"), createdAt: String(x.createdAt || x.updatedAt || ""), uid: String(x.uid || ""),
       })),
       ...enterpriseLeads.map((x: any) => ({
@@ -76,7 +76,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
           x.expectedAiUsers ? `Expected AI users: ${String(x.expectedAiUsers)}` : "",
           x.companyWebsite ? `Website: ${String(x.companyWebsite)}` : "",
           String(x.message || ""),
-        ].filter(Boolean).join("\\n"),
+        ].filter(Boolean).join("\n"),
         sentiment: "", status: String(x.status || "new"), createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
       })),
       ...reactions.map((x: any) => ({
@@ -88,7 +88,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
       ...feedback.map((x: any) => ({
         id: String(x.id || ""), source: "ai-feedback" as const, category: String(x.category || "AI feedback"),
         name: "", email: String(x.email || ""), subject: String(x.messageId || x.category || "User feedback"),
-        message: [x.sentiment ? `Sentiment: ${String(x.sentiment)}` : "", x.reason ? `Reason: ${String(x.reason)}` : "", x.comment ? String(x.comment) : ""].filter(Boolean).join("\\n"),
+        message: [x.sentiment ? `Sentiment: ${String(x.sentiment)}` : "", x.reason ? `Reason: ${String(x.reason)}` : "", x.comment ? String(x.comment) : ""].filter(Boolean).join("\n"),
         sentiment: String(x.sentiment || ""), status: String(x.status || "new"),
         createdAt: String(x.createdAt || ""), uid: String(x.uid || x.userId || ""),
       })),
