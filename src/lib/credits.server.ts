@@ -1535,31 +1535,45 @@ export type ProviderUsageRecord = {
 };
 
 export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" | "createdAt">): Promise<void> {
-  const id = newId();
-  try {
-    await adminSetDoc(`providerUsage/${id}`, {
-      uid: input.uid,
-      reservationId: input.reservationId ?? "",
-      requestId: input.requestId ?? "",
-      feature: input.feature,
-      inputTokens: Math.max(0, Math.round(input.inputTokens)),
-      outputTokens: Math.max(0, Math.round(input.outputTokens)),
-      cachedInputTokens: Math.max(0, Math.round(input.cachedInputTokens)),
-      totalTokens: Math.max(0, Math.round(input.inputTokens + input.outputTokens)),
-      model: input.model,
-      provider: input.provider,
-      estimatedApiCostUsd: input.estimatedApiCostUsd,
-      creditsCharged: Math.max(0, roundCredits(input.creditsCharged)),
-      creditsBefore: roundCredits(input.creditsBefore),
-      creditsAfter: roundCredits(input.creditsAfter),
-      freeRequest: input.freeRequest === true,
-      adminBypass: input.adminBypass === true,
-      status: input.status,
-      createdAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    console.error("recordProviderUsage failed", error);
-  }
+  const requestKey = String(input.requestId ?? "").trim();
+  const id = requestKey
+    ? "usage_" + safeKeyPath(`${input.uid}:${input.feature}:${requestKey}`)
+    : newId();
+  const path = `providerUsage/${id}`;
+  const data = {
+    uid: input.uid,
+    reservationId: input.reservationId ?? "",
+    requestId: requestKey,
+    feature: input.feature,
+    inputTokens: Math.max(0, Math.round(input.inputTokens)),
+    outputTokens: Math.max(0, Math.round(input.outputTokens)),
+    cachedInputTokens: Math.max(0, Math.round(input.cachedInputTokens)),
+    totalTokens: Math.max(0, Math.round(input.inputTokens + input.outputTokens)),
+    model: input.model,
+    provider: input.provider,
+    estimatedApiCostUsd: input.estimatedApiCostUsd,
+    creditsCharged: Math.max(0, roundCredits(input.creditsCharged)),
+    creditsBefore: roundCredits(input.creditsBefore),
+    creditsAfter: roundCredits(input.creditsAfter),
+    freeRequest: input.freeRequest === true,
+    adminBypass: input.adminBypass === true,
+    status: input.status,
+    source: "web",
+    platform: "web",
+    createdAt: new Date().toISOString(),
+  };
+  await adminAtomicDocuments([path], (docs) => {
+    const existing = docs[path];
+    if (existing) {
+      const sameRequest =
+        String(existing.uid ?? "") === input.uid &&
+        String(existing.requestId ?? "") === requestKey &&
+        String(existing.feature ?? "") === input.feature;
+      if (sameRequest) return { patches: {}, result: undefined };
+      throw new Error("provider_usage_id_conflict");
+    }
+    return { patches: { [path]: data as never }, result: undefined };
+  });
 }
 
 function mapProviderUsage(r: Record<string, unknown>): ProviderUsageRecord {
