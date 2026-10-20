@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/file/$")({
         }
 
         const upstream = await fetch(storage.storageObjectUrl(path), {
-          headers: storage.storageAuthHeaders(),
+          headers: await storage.storageAuthHeaders(),
         });
         if (!upstream.ok || !upstream.body) {
           return new Response("That file is no longer available.", { status: upstream.status });
