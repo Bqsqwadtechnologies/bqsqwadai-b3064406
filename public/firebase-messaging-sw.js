@@ -30,7 +30,7 @@ messaging.onBackgroundMessage(async (payload) => {
   await self.registration.showNotification(notification.title || "BQ Sqwad AI", {
     body: notification.body || "",
     icon,
-    badge: "/favicon.png",
+    badge: icon,
     data: payload.data || {},
   });
 });
