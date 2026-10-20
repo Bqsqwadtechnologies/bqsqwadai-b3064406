@@ -14,25 +14,22 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(async (payload) => {
+  // The server sends data-only FCM messages so this worker consistently owns
+  // the notification presentation and uses the uploaded notification asset.
+  const data = payload.data || {};
   const notification = payload.notification || {};
-  let icon = "/bq-notification-logo.png";
-  try {
-    const response = await fetch("/api/public/app-config", { cache: "no-store" });
-    if (response.ok) {
-      const config = await response.json();
-      if (typeof config.logoUrl === "string" && config.logoUrl.startsWith("https://")) {
-        icon = config.logoUrl;
-      }
-    }
-  } catch {
-    // A branding lookup failure must not suppress the notification.
-  }
-  await self.registration.showNotification(notification.title || "BQ Sqwad AI", {
-    body: notification.body || "",
-    icon,
-    badge: icon,
-    data: payload.data || {},
-  });
+  const icon = "/bq-notification-logo.png";
+  await self.registration.showNotification(
+    notification.title || data.title || "BQ Sqwad AI",
+    {
+      body: notification.body || data.body || "",
+      icon,
+      badge: icon,
+      data,
+      tag: data.notificationId || data.requestId || undefined,
+      renotify: false,
+    },
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
