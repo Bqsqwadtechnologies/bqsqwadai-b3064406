@@ -24,6 +24,8 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { getFirebaseAuth } from '@/lib/firebase';
 import { updateMyProfile } from '@/lib/account.functions';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { getBucket } from '@/lib/firebase';
 
 const PRESET_THEMES = [
   { 
@@ -132,22 +134,39 @@ export function AppearancePanel() {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("Image must be smaller than 5MB");
-        return;
-      }
-      
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const url = event.target?.result as string;
-        setTheme({ wallpaper: url });
-        saveToCloud({ wallpaper: url });
-        toast.success("Wallpaper updated locally");
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error("Choose an image file.");
+      e.currentTarget.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be smaller than 5MB");
+      e.currentTarget.value = "";
+      return;
+    }
+    const current = getFirebaseAuth().currentUser;
+    if (!current) {
+      toast.error("Sign in to save a wallpaper to your account.");
+      e.currentTarget.value = "";
+      return;
+    }
+    setSaving(true);
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "wallpaper";
+      const objectRef = ref(getBucket(), `users/${current.uid}/wallpapers/${Date.now()}-${safeName}`);
+      await uploadBytes(objectRef, file, { contentType: file.type });
+      const url = await getDownloadURL(objectRef);
+      setTheme({ wallpaper: url });
+      await saveToCloud({ wallpaper: url });
+      toast.success("Wallpaper saved to your account and synced across sign-ins.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Wallpaper upload failed.");
+    } finally {
+      setSaving(false);
+      e.currentTarget.value = "";
     }
   };
 
