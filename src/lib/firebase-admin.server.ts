@@ -348,23 +348,25 @@ export async function adminAtomicDocuments<T>(
     }));
     const { patches, result } = fn(Object.fromEntries(snapshots.map(s => [s.path, s.doc])));
     if (!Object.keys(patches).length) return result;
-    const writes = snapshots.flatMap(snapshot => {
+    const writes: Array<Record<string, unknown>> = [];
+    for (const snapshot of snapshots) {
       const isPatched = Object.prototype.hasOwnProperty.call(patches, snapshot.path);
       // A missing document that is not being changed needs no write. For a new
       // document, Firestore requires a create write; update + exists:false is
       // invalid and caused first-use atomic account creation to fail.
-      if (!snapshot.updateTime && !isPatched) return [];
+      if (!snapshot.updateTime && !isPatched) continue;
       const patch = isPatched ? patches[snapshot.path] : snapshot.doc ?? {};
       const name = `${FS_BASE}/${snapshot.path}`;
       if (!snapshot.updateTime) {
-        return [{ create: { name, fields: toFirestoreFields(patch) } }];
+        writes.push({ create: { name, fields: toFirestoreFields(patch) } });
+      } else {
+        writes.push({
+          update: { name, fields: toFirestoreFields(patch) },
+          updateMask: { fieldPaths: Object.keys(patch) },
+          currentDocument: { updateTime: snapshot.updateTime },
+        });
       }
-      return [{
-        update: { name, fields: toFirestoreFields(patch) },
-        updateMask: { fieldPaths: Object.keys(patch) },
-        currentDocument: { updateTime: snapshot.updateTime },
-      }];
-    });
+    }
     if (Object.keys(patches).some(path => !paths.includes(path))) throw new Error("Atomic write path was not read.");
     const response = await fsFetch(":commit", { method: "POST", body: JSON.stringify({ writes }) });
     if (response.ok) return result;
