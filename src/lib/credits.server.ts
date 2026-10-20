@@ -388,11 +388,11 @@ async function writeLedger(entry: LedgerInput): Promise<string> {
     const existing = docs[path];
     if (existing) {
       const sameMovement =
-        String(existing.uid ?? "") === String((rest as Record<string, unknown>).uid ?? "") &&
-        String(existing.type ?? "") === String((rest as Record<string, unknown>).type ?? "") &&
-        Number(existing.credits ?? 0) === Number((rest as Record<string, unknown>).credits ?? 0) &&
-        String(existing.requestId ?? "") === String((rest as Record<string, unknown>).requestId ?? "") &&
-        String(existing.feature ?? "") === String((rest as Record<string, unknown>).feature ?? "");
+        String(existing.uid ?? "") === String(entry.uid ?? "") &&
+        String(existing.type ?? "") === String(entry.type ?? "") &&
+        Number(existing.credits ?? 0) === Number(entry.credits ?? 0) &&
+        String(existing.requestId ?? "") === String(entry.requestId ?? "") &&
+        String(existing.feature ?? "") === String(entry.feature ?? "");
       if (sameMovement) return { patches: {}, result: id };
       throw new Error("credit_ledger_id_conflict");
     }
