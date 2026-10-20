@@ -261,8 +261,10 @@ export async function adminListDocsPage(
   };
   return {
     rows: (json.documents ?? []).map(doc => ({
-      id: doc.name.split("/").pop() as string,
       ...fromFirestoreFields(doc.fields ?? {}),
+      // The actual Firestore document ID is authoritative; never trust a
+      // stored field named "id" to redirect a migration to another path.
+      id: doc.name.split("/").pop() as string,
     })),
     nextPageToken: json.nextPageToken || null,
   };
