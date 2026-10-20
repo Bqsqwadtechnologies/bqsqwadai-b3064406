@@ -384,7 +384,7 @@ async function writeLedger(entry: LedgerInput): Promise<string> {
     platform: "web",
     createdAt: new Date().toISOString(),
   };
-  return adminAtomicDocuments<{ requestId: string; replay: boolean; reservationId: string | null }>([path], (docs) => {
+  return adminAtomicDocuments<string>([path], (docs) => {
     const existing = docs[path];
     if (existing) {
       const sameMovement =
@@ -1669,7 +1669,7 @@ export async function claimAiRequest(input: {
   requestId: string;
 }): Promise<{ requestId: string; replay: boolean; reservationId: string | null }> {
   const path = `aiIdempotency/${safeKeyPath(`${input.uid}:${input.feature}:${input.key}`)}`;
-  return adminAtomicDocuments([path], (docs) => {
+  return adminAtomicDocuments<{ requestId: string; replay: boolean; reservationId: string | null }>([path], (docs) => {
     const existing = docs[path];
     if (existing?.requestId) {
       if (String(existing.uid ?? "") !== input.uid || String(existing.feature ?? "") !== input.feature) {
