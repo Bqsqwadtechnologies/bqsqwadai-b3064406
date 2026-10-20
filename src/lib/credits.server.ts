@@ -377,15 +377,27 @@ type LedgerInput = Omit<LedgerEntry, "id" | "createdAt"> & {
 async function writeLedger(entry: LedgerInput): Promise<string> {
   const { ledgerId, ...rest } = entry;
   const id = ledgerId ?? newId();
-  try {
-    await adminSetDoc(`creditTransactions/${id}`, {
-      ...rest,
-      createdAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    console.error("ledger write failed", error);
-  }
-  return id;
+  const path = `creditTransactions/${id}`;
+  const data = {
+    ...rest,
+    source: "web",
+    platform: "web",
+    createdAt: new Date().toISOString(),
+  };
+  return adminAtomicDocuments([path], (docs) => {
+    const existing = docs[path];
+    if (existing) {
+      const sameMovement =
+        String(existing.uid ?? "") === String((rest as Record<string, unknown>).uid ?? "") &&
+        String(existing.type ?? "") === String((rest as Record<string, unknown>).type ?? "") &&
+        Number(existing.credits ?? 0) === Number((rest as Record<string, unknown>).credits ?? 0) &&
+        String(existing.requestId ?? "") === String((rest as Record<string, unknown>).requestId ?? "") &&
+        String(existing.feature ?? "") === String((rest as Record<string, unknown>).feature ?? "");
+      if (sameMovement) return { patches: {}, result: id };
+      throw new Error("credit_ledger_id_conflict");
+    }
+    return { patches: { [path]: data as never }, result: id };
+  });
 }
 
 export async function getTransaction(id: string): Promise<LedgerEntry | null> {
