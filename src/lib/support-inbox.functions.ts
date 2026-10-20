@@ -21,7 +21,7 @@ async function listNewest(collectionId: string): Promise<Array<Record<string, an
 
 export type SupportInboxItem = {
   id: string;
-  source: "contact" | "sales" | "message-feedback" | "ai-feedback" | "app-sales";
+  source: "contact" | "sales" | "enterprise-sales" | "message-feedback" | "ai-feedback" | "app-sales";
   category: string;
   name: string;
   email: string;
@@ -37,12 +37,13 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => token.parse(input))
   .handler(async ({ data }) => {
     await requirePermission(data.idToken, "support.tickets", await callerIp());
-    const [contacts, leads, appSales, reactions, feedback] = await Promise.all([
+    const [contacts, leads, appSales, reactions, feedback, enterpriseLeads] = await Promise.all([
       listNewest("contactMessages"),
       listNewest("businessLeads"),
       listNewest("contactSalesRequests"),
       listNewest("messageFeedback"),
       listNewest("aiFeedback"),
+      listNewest("enterpriseLeads"),
     ]);
     const items: SupportInboxItem[] = [
       ...contacts.map((x: any) => ({
@@ -62,6 +63,21 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
         name: String(x.companyName || ""), email: String(x.email || x.companyEmail || ""), subject: String(x.planName || x.planId || "Sales enquiry"),
         message: String(x.message || ""), sentiment: "", status: String(x.status || "new"),
         createdAt: String(x.createdAt || x.updatedAt || ""), uid: String(x.uid || ""),
+      })),
+      ...enterpriseLeads.map((x: any) => ({
+        id: String(x.id || ""), source: "enterprise-sales" as const, category: "Enterprise sales / quote request",
+        name: String(x.fullName || ""), email: String(x.businessEmail || ""), subject: String(x.companyName || "Enterprise quote request"),
+        message: [
+          x.position ? `Position: ${String(x.position)}` : "",
+          x.phoneNumber ? `Phone: ${String(x.phoneNumber)}` : "",
+          x.country ? `Country: ${String(x.country)}` : "",
+          x.numberOfEmployees ? `Employees: ${String(x.numberOfEmployees)}` : "",
+          x.expectedAiUsers ? `Expected AI users: ${String(x.expectedAiUsers)}` : "",
+          x.companyWebsite ? `Website: ${String(x.companyWebsite)}` : "",
+          String(x.message || ""),
+        ].filter(Boolean).join("\\n"),
+        sentiment: "", status: String(x.status || "new"),
+        createdAt: String(x.createdAt || ""), uid: String(x.uid || ""),
       })),
       ...reactions.map((x: any) => ({
         id: String(x.id || ""), source: "message-feedback" as const, category: "AI answer rating",
@@ -84,7 +100,7 @@ export const listAdminSupportInbox = createServerFn({ method: "POST" })
 export const updateAdminSupportInboxStatus = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => token.extend({
     id: z.string().min(1).max(180),
-    source: z.enum(["contact", "sales", "app-sales", "message-feedback", "ai-feedback"]),
+    source: z.enum(["contact", "sales", "enterprise-sales", "app-sales", "message-feedback", "ai-feedback"]),
     status: z.enum(["new", "seen", "in-progress", "resolved"]),
   }).parse(input))
   .handler(async ({ data }) => {
@@ -92,6 +108,7 @@ export const updateAdminSupportInboxStatus = createServerFn({ method: "POST" })
     const collection = {
       contact: "contactMessages",
       sales: "businessLeads",
+      "enterprise-sales": "enterpriseLeads",
       "app-sales": "contactSalesRequests",
       "message-feedback": "messageFeedback",
       "ai-feedback": "aiFeedback",
