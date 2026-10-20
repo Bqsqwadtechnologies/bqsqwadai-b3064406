@@ -81,7 +81,7 @@ export function storageObjectUrl(path: string): string {
   if (path.startsWith("firebase/")) return firebaseStorageObjectUrl(path);
   const base = process.env.SUPABASE_URL;
   if (!base) throw new Error("Legacy file storage is not configured.");
-  return `${base.replace(/\\/+$/, "")}/storage/v1/object/generations/${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `${base.replace(/\/+$/, "")}/storage/v1/object/generations/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 export async function storageAuthHeaders(path: string): Promise<Record<string, string>> {
