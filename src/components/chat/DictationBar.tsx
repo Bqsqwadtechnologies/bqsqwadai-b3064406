@@ -1,4 +1,5 @@
-import { Check, Loader2, Square, Trash2, X } from "lucide-react";
+import { Check, Square, Trash2, X } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
   SelectContent,
@@ -71,7 +72,7 @@ export function DictationBar({
   if (state === "transcribing") {
     return (
       <div className="flex w-full items-center justify-center gap-3 py-3">
-        <Loader2 className="size-5 animate-spin text-neon" />
+        <Spinner className="size-5 animate-pulse text-neon" />
         <span className="text-sm font-medium text-silver">Transcribing your voice...</span>
       </div>
     );
