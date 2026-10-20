@@ -48,11 +48,18 @@ async function handle(request: Request): Promise<Response> {
     // Migrate one bounded page of legacy ledger history per authorized cron run.
     // This copies transaction history only and never mutates balances.
     let legacyCreditLedgerMigration: Record<string, unknown>;
-    try {
-      legacyCreditLedgerMigration = await migrateLegacyCreditLedgerBatch(100);
-    } catch (error) {
-      console.error("legacy credit history migration failed", error);
-      legacyCreditLedgerMigration = { ok: false, error: "legacy_credit_migration_failed" };
+    if (process.env.ENABLE_LEGACY_CREDIT_LEDGER_IMPORT !== "true") {
+      // The source collection remains read-only until an administrator reviews
+      // the full reconciliation report and explicitly enables this history-only
+      // import in the server environment.
+      legacyCreditLedgerMigration = { enabled: false, awaitingReviewedApproval: true };
+    } else {
+      try {
+        legacyCreditLedgerMigration = await migrateLegacyCreditLedgerBatch(100);
+      } catch (error) {
+        console.error("legacy credit history migration failed", error);
+        legacyCreditLedgerMigration = { ok: false, error: "legacy_credit_migration_failed" };
+      }
     }
 
     return Response.json({
