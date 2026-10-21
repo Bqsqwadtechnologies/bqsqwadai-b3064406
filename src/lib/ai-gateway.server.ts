@@ -113,7 +113,13 @@ export function createGeminiProvider(apiKey: string) {
 
 /** OpenAI service-account credential — lives only in server environment secrets. */
 export function getOpenAiApiKey(): string | undefined {
-  const key = process.env.service_account_api_key;
+  // Accept the canonical BQ secret plus common deployment aliases so a valid
+  // server key does not become invisible merely because the host uses its
+  // conventional OpenAI environment-variable name.
+  const key =
+    process.env.service_account_api_key ??
+    process.env.OPENAI_API_KEY ??
+    process.env.openai_api_key;
   if (!key || key.trim().length < 10) return undefined;
   return key.trim();
 }
