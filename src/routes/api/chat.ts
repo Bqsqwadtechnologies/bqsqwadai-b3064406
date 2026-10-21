@@ -447,12 +447,23 @@ VIDEO: You have a real tool called generate_video. Whenever the user asks you to
                     try {
                       if (reservationId) {
                         const { reportedTurnUsage } = await import("@/lib/provider-usage");
-                        await settleChatReservation(reservationId, 0, {
-                          ...reportedTurnUsage(res),
-                          model: res.response?.modelId ?? MODEL_ID,
-                          requestId: ctx.requestId,
-                          status: "completed"
-                        });
+                        try {
+                          await settleChatReservation(reservationId, 0, {
+                            ...reportedTurnUsage(res),
+                            model: res.response?.modelId ?? MODEL_ID,
+                            requestId: ctx.requestId,
+                            status: "completed"
+                          });
+                        } catch (settlementError) {
+                          // Do not leave an estimated reservation stuck when actual
+                          // provider usage cannot be priced after a fallback. Log it
+                          // for admin review and release the reservation safely.
+                          logError(ctx, "Usage settlement failed; releasing reservation", settlementError);
+                          const { releaseChatReservation } = await import("@/lib/credits.server");
+                          await releaseChatReservation(reservationId).catch((releaseError) =>
+                            logError(ctx, "Reservation release after settlement failure failed", releaseError)
+                          );
+                        }
                       }
                       
                       // NOTE: conversation persistence happens in the UI-message
