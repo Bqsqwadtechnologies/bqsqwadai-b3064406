@@ -60,7 +60,7 @@ describe("Firestore chat reservation commit contract", () => {
   });
   it("re-reads after a concurrent create and returns replay without a second grant", async () => {
     conflict = true;
-    const result = await adminAtomicDocuments(["reservations/turn-a"], docs => docs["reservations/turn-a"]
+    const result = await adminAtomicDocuments(["reservations/turn-a"], (docs): { patches: Record<string, Record<string, unknown>>; result: string } => docs["reservations/turn-a"]
       ? { patches: {}, result: "replay" }
       : { patches: { "reservations/turn-a": { amount: 1 } }, result: "reserved" });
     expect(result).toBe("replay");
