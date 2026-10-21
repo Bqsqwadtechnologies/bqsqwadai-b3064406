@@ -597,10 +597,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 Unable to reach BQ Sqwad AI
               </p>
               <p className="text-sm font-medium text-silver mb-6">
-                {error.message.includes("402") 
-                  ? "You have run out of credits. Please top up to continue." 
-                  : error.message.includes("401")
+                {error.message.includes("402") || /insufficient credits|not enough credits/i.test(error.message)
+                  ? "You have run out of credits. Please top up to continue."
+                  : error.message.includes("401") || /SIGN_IN_REQUIRED|please sign in|signed out|session has expired/i.test(error.message)
                   ? "Your session has expired. Please sign in again."
+                  : /provider usage rates are not configured|pricing.*not configured/i.test(error.message)
+                  ? "Chat pricing is not configured for the selected AI model yet. Please try again later."
+                  : /no ai provider is configured/i.test(error.message)
+                  ? "The AI service is temporarily unavailable. Please try again shortly."
                   : "Something went wrong while generating your response. Please try again."}
               </p>
               <div className="flex flex-col gap-3">
