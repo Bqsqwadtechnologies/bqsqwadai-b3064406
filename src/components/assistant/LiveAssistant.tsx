@@ -156,6 +156,26 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     setIsLiveActive(active);
   }, [active]);
 
+  // Keep the preview bound to the real camera stream after the video element
+  // becomes visible. Some mobile browsers/WebViews can miss the first play()
+  // while the session is still transitioning from "starting" to "active".
+  useEffect(() => {
+    if (liveMode !== "camera" || !active) return;
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) video.srcObject = stream;
+    const playPreview = () => {
+      void video.play().catch((error) => {
+        console.warn("Live Camera preview playback failed", error);
+        setNotice("Camera is connected, but the preview could not start. Check camera permission and try again.");
+      });
+    };
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) playPreview();
+    else video.addEventListener("loadedmetadata", playPreview, { once: true });
+    return () => video.removeEventListener("loadedmetadata", playPreview);
+  }, [active, liveMode]);
+
   // Sync settings when modified elsewhere (e.g. Settings page)
   useEffect(() => {
     const handleStorage = () => {
