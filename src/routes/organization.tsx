@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { LazyPanel } from "@/components/LazyPanel";
 import { PublicOverview } from "@/components/PublicOverview";
 import { OrganizationConsole } from "@/components/organization/OrganizationConsole";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { useAuth } from "@/lib/auth-context";
 import { canonical, publicPageMeta } from "@/lib/seo";
 
@@ -64,6 +65,9 @@ function OrganizationPage() {
 
   return (
     <Layout>
+      <Section className="pb-0">
+        <PlanWorkspaceHero workspace="organization" />
+      </Section>
       <Section
         eyebrow="Organization AI"
         title="Your organization, working with AI"
