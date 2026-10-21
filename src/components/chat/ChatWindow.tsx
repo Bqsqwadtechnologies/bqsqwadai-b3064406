@@ -414,9 +414,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     }
   }, [sendMessage, readyParts, clearAttachments, setMessages, error, user]);
 
+  const chatTheme = (profile as any)?.theme ?? {};
+  const chatWallpaper = typeof chatTheme.wallpaper === "string" && chatTheme.wallpaper.startsWith("https://") ? chatTheme.wallpaper : null;
+  const wallpaperOpacity = Number.isFinite(Number(chatTheme.opacity)) ? Math.min(1, Math.max(0.05, Number(chatTheme.opacity))) : 0.62;
+  const wallpaperBrightness = Number.isFinite(Number(chatTheme.brightness)) ? Math.min(2, Math.max(0.1, Number(chatTheme.brightness))) : 1;
+  const wallpaperBlur = Number.isFinite(Number(chatTheme.blur)) ? Math.min(20, Math.max(0, Number(chatTheme.blur))) : 0;
+  const wallpaperOverlay = Number.isFinite(Number(chatTheme.overlay)) ? Math.min(1, Math.max(0, Number(chatTheme.overlay))) : 0.25;
+
   return (
-    <div className="flex h-dvh flex-col bg-black text-white">
-      <header className="flex h-16 items-center justify-between border-b border-white/10 bg-black/60 px-4 backdrop-blur-md">
+    <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-black text-white">
+      {chatWallpaper && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundImage: `url("${chatWallpaper.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}")`, backgroundSize: "cover", backgroundPosition: "center", opacity: wallpaperOpacity, filter: `brightness(${wallpaperBrightness}) blur(${wallpaperBlur}px)`, transform: wallpaperBlur > 0 ? "scale(1.04)" : undefined }} />}
+      {chatWallpaper && wallpaperOverlay > 0 && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 bg-black" style={{ opacity: wallpaperOverlay }} />}
+      <header className="relative z-10 flex h-16 items-center justify-between border-b border-white/10 bg-black/60 px-4 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => setHistoryOpen(true)} className="h-10 w-10 text-silver hover:text-white">
             <Menu className="size-5" />
@@ -464,7 +473,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         </div>
       </header>
 
-      <Conversation className="flex-1">
+      <Conversation className="relative z-10 flex-1">
         <ConversationContent>
           {messages.length === 0 && (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]">
