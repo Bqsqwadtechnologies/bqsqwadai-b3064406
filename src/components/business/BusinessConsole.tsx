@@ -67,6 +67,7 @@ import { BusinessAddonsPanel } from "@/components/business/BusinessAddonsPanel";
 import { BrandVoicePanel, type BrandVoice } from "@/components/business/BrandVoicePanel";
 import { VoiceSelect } from "@/components/voice/VoicePicker";
 import { setBrandVoiceAuth } from "@/lib/speech";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 
 type Workspace = Awaited<ReturnType<typeof getWorkspace>>;
 
@@ -171,6 +172,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <Section className="pt-0">
+      <PlanWorkspaceHero workspace="business" />
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <Badge className="gap-1">
           <Building2 className="size-3" /> {ws.tier?.name ?? "Business"}
