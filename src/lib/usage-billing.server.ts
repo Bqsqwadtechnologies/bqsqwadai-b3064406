@@ -27,11 +27,16 @@ export async function planIncludesUsage(uid: string, feature: string): Promise<b
 
 export function canonicalProvider(provider: string, model: string): string {
   const key = provider.toLowerCase();
+  const modelId = model.trim().toLowerCase();
   if (key.includes("openai")) return "openai";
-  if (key.includes("gateway")) return "lovable-gateway";
+  if (key.includes("gateway") || key.includes("lovable")) return "lovable-gateway";
   if (key.includes("gemini") || key === "google") return "google-gemini";
-  if (/^gpt-|^o[134]/.test(model)) return "openai";
-  if (model.startsWith("gemini")) return "google-gemini";
+  // Gateway responses may report the underlying routed model with a provider
+  // prefix (for example, "google/gemini-…" or "openai/gpt-…"). Resolve that
+  // prefix so settlement selects the matching active token-price rule.
+  if (/^(?:google\/)?gemini(?:[-/]|$)/.test(modelId)) return "google-gemini";
+  if (/^(?:openai\/)?(?:gpt-|o[134](?:-|$))/.test(modelId)) return "openai";
+  if (/^(?:anthropic\/)?claude(?:-|$)/.test(modelId)) return "anthropic";
   return provider;
 }
 
