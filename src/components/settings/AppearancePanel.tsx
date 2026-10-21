@@ -27,6 +27,36 @@ import { updateMyProfile, saveChatBackgroundToAccount } from '@/lib/account.func
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getBucket } from '@/lib/firebase';
 
+async function prepareWallpaperUpload(file: File): Promise<File> {
+  // Firebase Storage rules cap account images below 5 MiB. Resize/compress
+  // large phone photos before upload so normal camera images work reliably.
+  const limit = 4.7 * 1024 * 1024;
+  if (file.size < limit) return file;
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("This browser cannot optimize the selected photo. Please choose an image smaller than 5 MB.");
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not prepare this photo for upload.");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.88, 0.8, 0.72, 0.64]) {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size < limit) {
+        const base = file.name.replace(/\\.[^.]+$/, "") || "chat-background";
+        return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+      }
+    }
+    throw new Error("This photo is still too large after optimization. Please choose another image.");
+  } finally {
+    bitmap.close();
+  }
+}
+
 const PRESET_THEMES = [
   { 
     id: 'dark', 
@@ -145,11 +175,6 @@ export function AppearancePanel() {
       input.value = "";
       return;
     }
-    if (file.size >= 5 * 1024 * 1024) {
-      toast.error("Image must be smaller than 5MB");
-      input.value = "";
-      return;
-    }
     const current = getFirebaseAuth().currentUser;
     if (!current) {
       toast.error("Sign in to save a wallpaper to your account.");
@@ -158,9 +183,10 @@ export function AppearancePanel() {
     }
     setSaving(true);
     try {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "wallpaper";
+      const uploadFile = await prepareWallpaperUpload(file);
+      const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "wallpaper.jpg";
       const objectRef = ref(getBucket(), `avatars/${current.uid}/wallpapers/${Date.now()}-${safeName}`);
-      await uploadBytes(objectRef, file, { contentType: file.type });
+      await uploadBytes(objectRef, uploadFile, { contentType: uploadFile.type });
       const url = await getDownloadURL(objectRef);
       const idToken = await current.getIdToken();
       const result = await saveChatBackgroundToAccount({
