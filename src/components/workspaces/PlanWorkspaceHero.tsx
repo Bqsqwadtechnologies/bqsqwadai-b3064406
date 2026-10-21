@@ -9,7 +9,7 @@ import {
   Compass,
 } from "lucide-react";
 
-type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio" | "frontier" | "companion" | "lifematters";
+type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio" | "organizationStudio" | "frontier" | "companion" | "lifematters";
 
 const THEMES = {
   business: {
@@ -60,6 +60,16 @@ const THEMES = {
     surface: "from-slate-950 via-blue-950 to-black",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
+    glow: "bg-blue-400/10",
+  },
+  organizationStudio: {
+    eyebrow: "ORGANIZATION AI STUDIO",
+    title: "Live Production Control Room",
+    description: "Prepare services, connect your YouTube channel, manage on-screen verses and lower thirds, and coordinate camera and media cues from one production desk.",
+    icon: Clapperboard,
+    surface: "from-blue-950 via-slate-950 to-black",
+    border: "border-blue-400/25",
+    iconSurface: "bg-blue-400/15 text-blue-100",
     glow: "bg-blue-400/10",
   },
   frontier: {
