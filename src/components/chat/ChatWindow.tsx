@@ -502,7 +502,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               return true;
             });
             // … and images persisted with the saved assistant message.
-            const savedImages = isAssistant
+            const savedImageParts = isAssistant
               ? parts.filter(
                   (p) =>
                     p.type === "file" &&
@@ -511,6 +511,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     !String(p.url ?? p.data?.url).startsWith("["),
                 )
               : [];
+            // Older app messages stored generated media only in imageUrl. Adapt
+            // that legacy field to the standard file-part shape at render time.
+            const legacyImageUrl = (m as any).imageUrl;
+            const savedImages = isAssistant && typeof legacyImageUrl === "string" &&
+              /^https:\/\//i.test(legacyImageUrl) &&
+              !savedImageParts.some((p) => String(p.url ?? p.data?.url ?? "") === legacyImageUrl)
+              ? [...savedImageParts, { type: "file", mediaType: "image/png", url: legacyImageUrl, filename: "Generated image.png" }]
+              : savedImageParts;
             // Live video-generation tool parts (this turn) …
             const videoToolParts = parts.filter(
               (p) =>
