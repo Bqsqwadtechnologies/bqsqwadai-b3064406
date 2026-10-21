@@ -360,14 +360,17 @@ export async function adminAtomicDocuments<T>(
     const writes: Array<Record<string, unknown>> = [];
     for (const snapshot of snapshots) {
       const isPatched = Object.prototype.hasOwnProperty.call(patches, snapshot.path);
-      // A missing document that is not being changed needs no write. For a new
-      // document, Firestore requires a create write; update + exists:false is
-      // invalid and caused first-use atomic account creation to fail.
+      // Firestore Commit uses update for both creates and updates; exists:false
+      // makes a create exclusive. Resource names must not include the HTTP URL.
+      // Missing, unpatched documents need no write.
       if (!snapshot.updateTime && !isPatched) continue;
       const patch = isPatched ? patches[snapshot.path] : snapshot.doc ?? {};
-      const name = `${FS_BASE}/${snapshot.path}`;
+      const name = `projects/${PROJECT_ID}/databases/(default)/documents/${snapshot.path}`;
       if (!snapshot.updateTime) {
-        writes.push({ create: { name, fields: toFirestoreFields(patch) } });
+        writes.push({
+          update: { name, fields: toFirestoreFields(patch) },
+          currentDocument: { exists: false },
+        });
       } else {
         writes.push({
           update: { name, fields: toFirestoreFields(patch) },

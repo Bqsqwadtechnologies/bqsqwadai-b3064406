@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Main chat repair: fix rejected Firestore atomic reservation payload, cover REST creates/concurrency with regression tests, clear current Credits build blocker, verify chat UI; live Firebase-signed-in reply needs an available session. No deployment or Paystack changes.
+
 - [x] Restore failed website build: fix Studio storage URL regex and Settings response-style typing; automatic build OK and 32 relevant regression tests passed. No deployment or payment changes.
 
 - [ ] Current audit: known website revisions included; 71 website tests pass and automatic preview build OK; branding reset/metadata/migration opt-in verified with mocks. Blocked: exact GitHub repository/branch/latest intended SHA needs Project Settings evidence; deployed allowlist/claims/rules and authenticated Worker runtime remain unverified. Admin authorization mismatch and owner-verification/MFA exceptions require a focused security follow-up; no deployment or production migration performed.

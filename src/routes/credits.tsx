@@ -60,6 +60,10 @@ export const Route = createFileRoute("/credits")({
         name: "description",
         content: "BQ Sqwad AI credit balance, subscriptions, purchase history, and usage-based billing.",
       },
+      { property: "og:title", content: "AI Credit Pricing — BQ Sqwad AI" },
+      { property: "og:description", content: "Your BQ Sqwad AI credit balance, subscriptions and usage history." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [canonical("/credits")],
   }),
@@ -256,7 +260,7 @@ function CreditStore() {
   if (!state)
     return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
 
-  const { balance, daily, transactions, purchases } = state;
+  const { pricing, balance, daily, transactions, purchases } = state;
 
   return (
     <div className="space-y-8">
