@@ -7,13 +7,15 @@ import {
   Pin, 
   Clock,
   Trash2,
-  X
+  X,
+  Plug
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 interface ChatSummary {
@@ -94,6 +96,16 @@ export function ChatDrawer({
           <MessageSquarePlus className="size-5" />
           New Chat
         </Button>
+        <Link
+          to="/settings"
+          hash="connectors"
+          onClick={() => onClose?.()}
+          className="mb-4 flex h-12 w-full items-center gap-3 rounded-xl border border-primary/25 bg-primary/10 px-4 text-base font-semibold text-primary transition-colors hover:bg-primary/15"
+        >
+          <Plug className="size-5" />
+          Connectors
+          <span className="ml-auto text-xs font-medium text-muted-foreground">Services & devices</span>
+        </Link>
 
         <div className="relative">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
