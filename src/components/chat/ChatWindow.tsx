@@ -55,17 +55,15 @@ async function fileBoxRequest(path: string, init: RequestInit = {}): Promise<Res
   return response;
 }
 
-async function saveChatFileToBox(file: File): Promise<void> {
+async function saveChatFileToBox(file: File): Promise<{ id: string; title: string; fileName: string; mimeType: string; size: number; createdAt: string }> {
   if (!file.size || file.size > 25 * 1024 * 1024) throw new Error(`${file.name} is empty or too large for File Box.`);
+  const title = file.name.slice(0, 180);
+  const fileName = file.name.slice(0, 160);
+  const mimeType = file.type || "application/octet-stream";
   const slotResponse = await fileBoxRequest("/api/native/files?action=upload-url", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      title: file.name.slice(0, 180),
-      fileName: file.name.slice(0, 160),
-      contentType: file.type || "application/octet-stream",
-      size: file.size,
-    }),
+    body: JSON.stringify({ title, fileName, contentType: mimeType, size: file.size }),
   });
   const slot = await slotResponse.json() as { id?: string };
   if (!slot.id) throw new Error("A secure File Box upload could not be prepared.");
@@ -82,6 +80,7 @@ async function saveChatFileToBox(file: File): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: slot.id }),
   });
+  return { id: slot.id, title, fileName, mimeType, size: file.size, createdAt: new Date().toISOString() };
 }
 
 export function ChatWindow({ chatId }: { chatId: string }) {
@@ -130,6 +129,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [fileBoxPickerOpen, setFileBoxPickerOpen] = useState(false);
   const [fileBoxItems, setFileBoxItems] = useState<Array<{id:string;title?:string;fileName?:string;mimeType?:string;size?:number;createdAt?:string}>>([]);
   const [fileBoxLoading, setFileBoxLoading] = useState(false);
+  const [fileBoxUploadCount, setFileBoxUploadCount] = useState(0);
 
   useEffect(() => {
     if (!window.visualViewport) return;
@@ -701,6 +701,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <div className="flex w-full flex-col relative z-50 pointer-events-auto bg-black rounded-[28px]">
               {/* Attachment Tray now sits above the input grid */}
               <AttachmentTray attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} className="pb-2 border-b border-white/5" />
+              {fileBoxUploadCount > 0 && (
+                <div role="status" aria-live="polite" className="px-3 py-1.5 text-xs text-primary">
+                  {fileBoxUploadCount} file{fileBoxUploadCount === 1 ? "" : "s"} visible above · saving to File Box…
+                </div>
+              )}
               
               <div className="flex items-end w-full px-2 py-1 gap-1 min-h-[50px] pointer-events-auto">
                 <div className="flex flex-col items-center gap-1 shrink-0 w-11 pb-1">
@@ -732,13 +737,37 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     const selected = Array.from(e.currentTarget.files ?? []);
                     e.currentTarget.value = "";
                     if (!selected.length) return;
+                    // Show files in the composer immediately; File Box upload happens in the background.
                     addFiles(selected);
+                    setAttachmentSourceOpen(false);
+                    setFileBoxUploadCount((count) => count + selected.length);
                     let failed = 0;
+                    const saved: Array<{id:string;title:string;fileName:string;mimeType:string;size:number;createdAt:string}> = [];
                     for (const file of selected) {
-                      try { await saveChatFileToBox(file); } catch { failed++; }
+                      try {
+                        saved.push(await saveChatFileToBox(file));
+                        setFileBoxItems((current) => [
+                          ...saved.filter((item) => !current.some((existing) => existing.id === item.id)),
+                          ...current.filter((existing) => !saved.some((item) => item.id === existing.id)),
+                        ]);
+                      } catch (error) {
+                        failed++;
+                        console.error("File Box upload failed", file.name, error);
+                      } finally {
+                        setFileBoxUploadCount((count) => Math.max(0, count - 1));
+                      }
                     }
-                    if (failed === 0) toast.success("Chat attachment(s) saved to your File Box.");
-                    else toast.error(`${failed} attachment(s) could not be saved to File Box. They remain attached to this message.`);
+                    // Refresh from the canonical API after finalization so the picker reflects
+                    // server metadata immediately instead of waiting for a later screen reload.
+                    try {
+                      const response = await fileBoxRequest("/api/native/files");
+                      const data = await response.json() as { items?: Array<{id:string;title?:string;fileName?:string;mimeType?:string;size?:number;createdAt?:string}> };
+                      if (Array.isArray(data.items)) setFileBoxItems(data.items);
+                    } catch (error) {
+                      console.warn("Could not refresh File Box after upload", error);
+                    }
+                    if (failed === 0) toast.success("File(s) attached to chat and saved to File Box.");
+                    else toast.error(`${failed} file(s) could not be saved to File Box. They remain attached to this message.`);
                   }} />
                   <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-silver hover:text-white" onClick={(e) => { e.stopPropagation(); setAttachmentSourceOpen(true); }}>
                     <Paperclip className="size-6" />
