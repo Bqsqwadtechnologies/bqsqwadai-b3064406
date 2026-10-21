@@ -46,7 +46,9 @@ async function importLegacyWorkerHistory(
   const existingIds = new Set(existing.map((item) => String(item.id ?? "")));
   for (const legacy of ids) {
     // A durable tombstone wins over any stale Android/Worker copy.
-    if (await isChatDeleted(uid, legacy.id).catch(() => false)) continue;
+    // Fail closed if the tombstone store is unavailable: abort this migration
+    // pass rather than risk resurrecting deleted conversations.
+    if (await isChatDeleted(uid, legacy.id)) continue;
     if (existingIds.has(legacy.id)) continue;
     try {
       const detailResponse = await fetch(`${workerBase}/history/${encodeURIComponent(legacy.id)}`, {
