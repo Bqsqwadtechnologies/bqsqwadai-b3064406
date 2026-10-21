@@ -19,6 +19,7 @@ import { MemoryPanel } from "@/components/settings/MemoryPanel";
 import { DeviceActivityPanel } from "@/components/settings/DeviceActivityPanel";
 import { AppearancePanel } from "@/components/settings/AppearancePanel";
 import { FileBoxPanel } from "@/components/settings/FileBoxPanel";
+import { ConnectorsPanel } from "@/components/settings/ConnectorsPanel";
 
 import { LatencyPanel } from "@/components/voice/LatencyPanel";
 
@@ -640,6 +641,9 @@ function SettingsContent() {
           </div>
 
         </div>
+      </Section>
+      <Section className="pt-0 pb-16">
+        <ConnectorsPanel />
       </Section>
     </>
   );
