@@ -30,10 +30,10 @@ function FrontierPage() {
   return (
     <Layout bare>
       <RequireAuth>
-        <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-5"><PlanWorkspaceHero workspace="frontier" /></div>
         <h1 className="sr-only">BQ Frontier Lab</h1>
         <PersonaChat
           persona="frontier"
+          workspaceHero={<PlanWorkspaceHero workspace="frontier" />}
           title="BQ Frontier Lab (Experimental)"
           subtitle="Experimental research workspace — answers may be incomplete."
           emptyTitle="What should we investigate?"
