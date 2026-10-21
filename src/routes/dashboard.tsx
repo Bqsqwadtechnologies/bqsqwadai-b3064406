@@ -37,7 +37,7 @@ function Dashboard() {
     <Layout bare>
       <RequireAuth>
         <div className="flex h-dvh items-center justify-center">
-          <Spinner className="size-8 animate-pulse text-neon/40" />
+          <Spinner className="size-8 animate-spin text-neon/70" />
         </div>
       </RequireAuth>
     </Layout>
