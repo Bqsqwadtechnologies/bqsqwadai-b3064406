@@ -116,11 +116,13 @@ export function ConnectorsPanel() {
               <button type="button" aria-label="Close connector details" onClick={() => setSelected(null)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><X className="size-5" /></button>
             </div>
             <p className="text-sm leading-6 text-muted-foreground">{selected.description}</p>
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-foreground">
-              <strong>Connection not enabled yet.</strong> This service is listed, but the secure account-authorization gateway is not configured for BQ Sqwad AI yet. Your account has not been connected, and tapping this card will not grant access.
+            <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm leading-6 text-foreground">
+              <strong>Secure account connection.</strong> Continue to the provider authorization page to choose what BQ Sqwad AI may access. You can cancel there at any time.
             </div>
-            <p className="text-xs leading-5 text-muted-foreground">To enable real connections, the server needs its connector-provider API key and provider authorization configuration. Secrets must stay on the server, never in the browser or Android app.</p>
-            <button type="button" onClick={() => setSelected(null)} className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground">Close</button>
+            {connectionError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{connectionError}</p>}
+            {["Local device", "Bluetooth devices"].includes(selected.name) && <p className="text-sm text-muted-foreground">This device target uses Android permissions or pairing rather than a cloud account connection.</p>}
+            <button type="button" disabled={connecting || ["Local device", "Bluetooth devices"].includes(selected.name)} onClick={() => void connectSelected()} className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">{connecting ? "Preparing secure connection…" : "Connect account"}</button>
+            <button type="button" onClick={() => setSelected(null)} className="w-full rounded-xl border border-border px-4 py-3 font-semibold text-foreground">Close</button>
           </div>
         </div>
       )}
