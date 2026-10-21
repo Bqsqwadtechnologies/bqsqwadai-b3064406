@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { Section } from "@/components/sections/Section";
 import { PublicGate } from "@/components/PublicGate";
 import { PublicOverview } from "@/components/PublicOverview";
@@ -42,6 +43,7 @@ function StudioPage() {
         }
       >
         <Section className="py-6">
+          <PlanWorkspaceHero workspace="organizationStudio" />
           <LazyPanel>
             <StudioLive />
           </LazyPanel>
