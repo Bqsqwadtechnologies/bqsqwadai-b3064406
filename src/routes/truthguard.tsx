@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -292,6 +293,7 @@ function TruthGuardPage() {
         title="Know what is true, in seconds"
         description={PRODUCT.description}
       />
+      <Section className="pt-0"><PlanWorkspaceHero workspace="truthguard" /></Section>
 
       <Section className="pt-0">
         <div className="mx-auto max-w-3xl rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-6">
