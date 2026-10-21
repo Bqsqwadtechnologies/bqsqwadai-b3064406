@@ -34,6 +34,9 @@ type FeatureItem = {
 
 /** Only features that genuinely exist in this application. */
 export const AI_FEATURES: (FeatureItem & { category: string })[] = [
+  // CHAT
+  { key: "general", label: "General AI", description: "Return to the main chat assistant", icon: Sparkles, mode: "general", category: "CHAT" },
+
   // LIVE
   { key: "live-voice", label: "AI Live Voice", description: "Real-time multimodal speech", icon: Mic, mode: "live-voice", category: "LIVE" },
   { key: "live-camera", label: "AI Live Camera", description: "Real-time vision assistant", icon: Camera, mode: "live-camera", category: "LIVE" },
@@ -49,7 +52,7 @@ export const AI_FEATURES: (FeatureItem & { category: string })[] = [
 
   // STUDIO
   { key: "org-studio", label: "Organization AI Studio", description: "Live church studio: YouTube streaming, verses on screen", icon: Video, to: "/organization/studio", category: "STUDIO" },
-  { key: "studio", label: "Studio", description: "Professional video and FX", icon: Clapperboard, to: "/studio", category: "STUDIO" },
+  { key: "studio", label: "Video & Creative Studio", description: "Generate videos, edit clips, animate and create visual effects", icon: Clapperboard, to: "/studio", category: "STUDIO" },
 ];
 
 export function FeatureMenu({
