@@ -25,6 +25,25 @@ export type ChatRecord = ChatSummary & {
 };
 
 const COLLECTION = "chats";
+const DELETED_CHATS_COLLECTION = "chatDeletionTombstones";
+
+function deletionTombstonePath(uid: string, chatId: string): string {
+  return `${DELETED_CHATS_COLLECTION}/${uid}_${chatId}`;
+}
+
+/** Durable marker prevents legacy Android copies from resurrecting deleted chats. */
+export async function isChatDeleted(uid: string, chatId: string): Promise<boolean> {
+  return Boolean(await adminGetDoc(deletionTombstonePath(uid, chatId)));
+}
+
+async function writeChatDeletionTombstone(uid: string, chatId: string): Promise<void> {
+  await adminSetDoc(deletionTombstonePath(uid, chatId), {
+    uid,
+    chatId,
+    deletedAt: new Date().toISOString(),
+    source: "shared_chat_history",
+  });
+}
 
 export function newChatId(): string {
   return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
@@ -243,6 +262,9 @@ async function writeChatInner(
   messages: unknown[],
   title?: string,
 ): Promise<ChatSummary> {
+  if (await isChatDeleted(uid, chatId)) {
+    throw new Error("This conversation was deleted and cannot be restored from an older device copy.");
+  }
   const existing = await adminGetDoc(`${COLLECTION}/${chatId}`);
   if (existing && existing.uid !== uid) throw new Error("Chat not found");
   const now = new Date().toISOString();
@@ -279,11 +301,19 @@ export async function removeChat(uid: string, chatId: string): Promise<void> {
   if (!existing || existing.uid !== uid) {
     throw new Error("You do not have permission to delete this conversation.");
   }
+  // Write the tombstone first. If deletion fails part-way through, the legacy
+  // import path still cannot resurrect the conversation.
+  await writeChatDeletionTombstone(uid, chatId);
   await adminDeleteDoc(`${COLLECTION}/${chatId}`);
 }
 
 export async function removeAllChats(uid: string): Promise<number> {
   const chats = await listChatsForUser(uid);
+  // Tombstone every ID before deleting any records so a partial failure cannot
+  // make an already-deleted chat reappear from Android's legacy Worker history.
+  for (const chat of chats) {
+    await writeChatDeletionTombstone(uid, chat.id);
+  }
   for (const chat of chats) {
     await adminDeleteDoc(`${COLLECTION}/${chat.id}`);
   }
