@@ -33,7 +33,7 @@ function ConnectorLogo({ connector }: { connector: Connector }) {
   return (
     <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border/70 bg-background p-2">
       <span aria-hidden="true" className="font-black tracking-tight text-primary">
-        {connector.name.split(/\\s+/).map((part) => part[0]).join("").slice(0, 2)}
+        {connector.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2)}
       </span>
       <img
         src={`https://cdn.simpleicons.org/${connector.slug}/${connector.color}`}
