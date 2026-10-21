@@ -1,5 +1,6 @@
 import { ExternalLink, Plug, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
+import { getFirebaseAuth } from "@/lib/firebase";
 
 type Connector = {
   name: string;
@@ -49,6 +50,36 @@ function ConnectorLogo({ connector }: { connector: Connector }) {
 
 export function ConnectorsPanel() {
   const [selected, setSelected] = useState<Connector | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const connectSelected = async () => {
+    if (!selected) return;
+    const user = getFirebaseAuth().currentUser;
+    if (!user) { setConnectionError("Sign in to BQ Sqwad AI before connecting a service."); return; }
+    setConnecting(true);
+    setConnectionError(null);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/link", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ toolkit: selected.slug }),
+      });
+      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; error?: string };
+      if (!response.ok || !payload.redirectUrl) {
+        if (payload.error === "connector_service_not_configured") throw new Error("Secure connector service is not configured on the server yet. The account has not been connected.");
+        if (payload.error === "unsupported_connector") throw new Error("This connector does not support account linking yet.");
+        throw new Error("Could not start the secure authorization flow. Please try again later.");
+      }
+      const redirect = new URL(payload.redirectUrl);
+      if (redirect.protocol !== "https:" || redirect.hostname !== "app.composio.dev") throw new Error("The authorization service returned an untrusted destination.");
+      window.location.assign(redirect.toString());
+    } catch (error) {
+      setConnectionError(error instanceof Error ? error.message : "Could not start connector authorization.");
+    } finally {
+      setConnecting(false);
+    }
+  };
   return (
     <section id="connectors" className="scroll-mt-6 space-y-5 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-sm sm:p-7">
       <div className="flex items-start gap-3">
@@ -64,7 +95,7 @@ export function ConnectorsPanel() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {CONNECTORS.map((connector) => (
-          <button type="button" key={connector.slug} onClick={() => setSelected(connector)} className="flex min-w-0 w-full items-start gap-3 rounded-2xl border border-border/70 bg-background/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <button type="button" key={connector.slug} onClick={() => { setSelected(connector); setConnectionError(null); }} className="flex min-w-0 w-full items-start gap-3 rounded-2xl border border-border/70 bg-background/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <ConnectorLogo connector={connector} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-foreground">{connector.name}</div>
