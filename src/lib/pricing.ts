@@ -511,6 +511,6 @@ export function formatPrice(amount: number, currency = "USD"): string {
  */
 export function formatCredits(credits: number): string {
   const safe = Math.max(0, Number.isFinite(credits) ? credits : 0);
-  if (safe >= 1000) return safe.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  return safe.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (safe >= 1000) return safe.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return safe.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 }
