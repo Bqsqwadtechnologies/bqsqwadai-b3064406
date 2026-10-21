@@ -9,7 +9,7 @@ import {
   Compass,
 } from "lucide-react";
 
-type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio" | "companion" | "lifematters";
+type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio" | "frontier" | "companion" | "lifematters";
 
 const THEMES = {
   business: {
@@ -61,6 +61,16 @@ const THEMES = {
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
     glow: "bg-blue-400/10",
+  },
+  frontier: {
+    eyebrow: "FRONTIER LAB",
+    title: "Research & Innovation Workspace",
+    description: "Turn open questions into sourced research briefs, market maps, feasibility reviews and practical next steps.",
+    icon: Compass,
+    surface: "from-blue-950 via-slate-950 to-black",
+    border: "border-cyan-400/25",
+    iconSurface: "bg-cyan-400/15 text-cyan-100",
+    glow: "bg-cyan-400/10",
   },
   companion: {
     eyebrow: "AI COMPANION PLAN",
