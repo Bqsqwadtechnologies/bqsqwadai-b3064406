@@ -1,6 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
-- [ ] Main chat repair: fix rejected Firestore atomic reservation payload, cover REST creates/concurrency with regression tests, clear current Credits build blocker, verify chat UI; live Firebase-signed-in reply needs an available session. No deployment or Paystack changes.
+- [x] Main chat blocker: production logs confirmed Firestore rejected unsupported create writes before inference; corrected REST resource names and exclusive update/exists:false creates. Four new contract/concurrency tests; all 75 website tests pass, automatic build OK, guest composer/sign-in prompt retains draft without runtime errors. Credits pricing binding restored; no deployment or Paystack changes.
+- [ ] Main chat signed-in reply verification: blocked by unavailable Firebase browser session; the published site still uses its previous version because no deployment was requested. Separate audit follow-up: stream-failure reservation cleanup, awaited settlement and first-profile initialization race remain unverified.
 
 - [x] Restore failed website build: fix Studio storage URL regex and Settings response-style typing; automatic build OK and 32 relevant regression tests passed. No deployment or payment changes.
 
