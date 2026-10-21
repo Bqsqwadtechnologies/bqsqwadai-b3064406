@@ -1,4 +1,5 @@
-import { ExternalLink, Plug, ShieldCheck } from "lucide-react";
+import { ExternalLink, Plug, ShieldCheck, X } from "lucide-react";
+import { useState } from "react";
 
 type Connector = {
   name: string;
@@ -47,6 +48,7 @@ function ConnectorLogo({ connector }: { connector: Connector }) {
 }
 
 export function ConnectorsPanel() {
+  const [selected, setSelected] = useState<Connector | null>(null);
   return (
     <section id="connectors" className="scroll-mt-6 space-y-5 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-sm sm:p-7">
       <div className="flex items-start gap-3">
@@ -62,7 +64,7 @@ export function ConnectorsPanel() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {CONNECTORS.map((connector) => (
-          <article key={connector.slug} className="flex min-w-0 items-start gap-3 rounded-2xl border border-border/70 bg-background/70 p-4">
+          <button type="button" key={connector.slug} onClick={() => setSelected(connector)} className="flex min-w-0 w-full items-start gap-3 rounded-2xl border border-border/70 bg-background/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <ConnectorLogo connector={connector} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-foreground">{connector.name}</div>
@@ -72,9 +74,25 @@ export function ConnectorsPanel() {
                 <ExternalLink className="size-3" /> Setup required
               </span>
             </div>
-          </article>
+          </button>
         ))}
       </div>
+      {selected && (
+        <div role="dialog" aria-modal="true" aria-labelledby="connector-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setSelected(null)}>
+          <div className="w-full max-w-lg space-y-4 rounded-3xl border border-border bg-card p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3"><ConnectorLogo connector={selected} /><div><h3 id="connector-dialog-title" className="text-xl font-semibold text-foreground">{selected.name}</h3><p className="text-sm text-muted-foreground">{selected.category}</p></div></div>
+              <button type="button" aria-label="Close connector details" onClick={() => setSelected(null)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><X className="size-5" /></button>
+            </div>
+            <p className="text-sm leading-6 text-muted-foreground">{selected.description}</p>
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-foreground">
+              <strong>Connection not enabled yet.</strong> This service is listed, but the secure account-authorization gateway is not configured for BQ Sqwad AI yet. Your account has not been connected, and tapping this card will not grant access.
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">To enable real connections, the server needs its connector-provider API key and provider authorization configuration. Secrets must stay on the server, never in the browser or Android app.</p>
+            <button type="button" onClick={() => setSelected(null)} className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground">Close</button>
+          </div>
+        </div>
+      )}
       <div className="flex items-start gap-2 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" />
         <p>For security, BQ Sqwad AI must request scoped authorization before accessing external accounts. Actions such as sending messages, deleting files or publishing content should require confirmation. Listing a service here does not mean it is connected.</p>
