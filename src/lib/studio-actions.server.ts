@@ -250,36 +250,48 @@ export async function runPdfGeneration(input: {
     fallback: 0.5,
     note: `PDF generation (${input.template})`,
   });
-  const source = await readAttachments(input.attachments);
-  const brief = [input.content, source && `Attached source files:\n${source}`]
-    .filter(Boolean)
-    .join("\n\n");
-  const markdown =
-    input.expand || brief.trim().length < 40
-      ? await writeCopy(
-          DOC_SYSTEM,
-          `Document title: ${input.title}\n${TEMPLATE_BRIEF[input.template] ?? TEMPLATE_BRIEF.custom}\n\nSource material / brief:\n${brief || input.title}`,
-        )
-      : brief;
-  const bytes = renderDocument({ format: "pdf", title: input.title, markdown });
-  const fileName = `${slugify(input.title)}.pdf`;
-  const { url } = await uploadGeneratedFile({
-    uid,
-    fileName,
-    contentType: "application/pdf",
-    bytes,
-  });
-  return recordGeneration(uid, {
-    kind: "pdf",
-    title: input.title,
-    prompt: input.content.slice(0, 400),
-    url,
-    fileName,
-    contentType: "application/pdf",
-    sizeBytes: bytes.length,
-    credits,
-    option: input.template,
-  });
+  try {
+    const source = await readAttachments(input.attachments);
+    const brief = [input.content, source && `Attached source files:\n${source}`]
+      .filter(Boolean)
+      .join("\n\n");
+    const markdown =
+      input.expand || brief.trim().length < 40
+        ? await writeCopy(
+            DOC_SYSTEM,
+            `Document title: ${input.title}\n${TEMPLATE_BRIEF[input.template] ?? TEMPLATE_BRIEF.custom}\n\nSource material / brief:\n${brief || input.title}`,
+          )
+        : brief;
+    const bytes = renderDocument({ format: "pdf", title: input.title, markdown });
+    const fileName = `${slugify(input.title)}.pdf`;
+    const { url } = await uploadGeneratedFile({
+      uid,
+      fileName,
+      contentType: "application/pdf",
+      bytes,
+    });
+    return await recordGeneration(uid, {
+      kind: "pdf",
+      title: input.title,
+      prompt: input.content.slice(0, 400),
+      url,
+      fileName,
+      contentType: "application/pdf",
+      sizeBytes: bytes.length,
+      credits,
+      option: input.template,
+    });
+  } catch (error) {
+    // PDF charges are returned when generation, storage, or history recording fails.
+    await refundCredits({
+      uid,
+      credits,
+      feature: "pdf",
+      reference: newId(),
+      note: "PDF generation failed before a downloadable result was delivered.",
+    }).catch(() => {});
+    throw error;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
