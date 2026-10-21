@@ -269,10 +269,10 @@ function LifeMattersPage() {
   if (user && home && home.enabled !== false && !showPlans) {
     return (
       <Layout bare>
-        <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-5"><PlanWorkspaceHero workspace="lifematters" /></div>
         <h1 className="sr-only">AI Life Mathis</h1>
         <PersonaChat
           persona="lifematters"
+          workspaceHero={<PlanWorkspaceHero workspace="lifematters" />}
           voice
           title="AI Life Mathis"
           subtitle={allowance}
