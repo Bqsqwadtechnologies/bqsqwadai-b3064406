@@ -37,8 +37,10 @@ import { couldBeDeviceCommand } from "@/lib/device/gate";
 async function idToken(): Promise<string> {
   const auth = getFirebaseAuth();
   const current = auth.currentUser;
-  if (!current) throw new Error("You are signed out.");
-  return current.getIdToken(true);
+  if (!current) throw new Error("You are signed out. Sign in again to use Main Chat.");
+  // Let Firebase refresh expired tokens as needed. Forcing a network refresh
+  // before every message made chat unnecessarily fragile on slow connections.
+  return current.getIdToken();
 }
 
 async function fileBoxRequest(path: string, init: RequestInit = {}): Promise<Response> {
@@ -168,16 +170,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       new DefaultChatTransport({
         api: "/api/chat",
         headers: async () => {
-          try {
-            const token = await idToken();
-            const headers: Record<string, string> = {
-              "Authorization": `Bearer ${token}`
-            };
-            return headers;
-          } catch (e) {
-            console.warn("[ChatWindow] idToken failed, proceeding without auth:", e);
-            return {} as Record<string, string>;
-          }
+          const token = await idToken();
+          return {
+            "Authorization": `Bearer ${token}`
+          };
         },
         body: async () => ({
           chatId,
