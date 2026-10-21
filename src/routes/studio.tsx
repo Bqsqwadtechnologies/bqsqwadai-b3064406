@@ -4,6 +4,7 @@ import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { PublicGate } from "@/components/PublicGate";
 import { PublicOverview } from "@/components/PublicOverview";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { LazyPanel } from "@/components/LazyPanel";
 import { canonical, publicPageMeta } from "@/lib/seo";
 
@@ -43,6 +44,7 @@ function StudioPage() {
         }
       >
         <Section className="pb-0">
+          <PlanWorkspaceHero workspace="studio" />
           <PageHeader
             eyebrow="AI Studio"
             title="Professional Visual Studio"
