@@ -603,7 +603,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           {((status as string) === "submitted" || (status as string) === "loading" || status === "streaming" && !messages.some(m => m.role === 'assistant' && ((m as any).content || m.parts?.some(p => p.type === 'text')))) && (
             <Message from="assistant" data-from="assistant">
               <MessageContent>
-                <Shimmer>Thinking...</Shimmer>
+                <div className="flex items-center gap-3 py-2" role="status" aria-live="polite">
+                  <span className="inline-flex animate-[spin_2.4s_linear_infinite] motion-reduce:animate-none">
+                    <LogoMark size="sm" />
+                  </span>
+                  <span className="text-sm text-muted-foreground">BQ Sqwad AI is thinking…</span>
+                </div>
               </MessageContent>
             </Message>
           )}
