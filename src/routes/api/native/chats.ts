@@ -29,6 +29,7 @@ async function importLegacyWorkerHistory(
   uid: string,
   listChatsForUser: (uid: string) => Promise<unknown[]>,
   readChat: (uid: string, chatId: string) => Promise<unknown>,
+  isChatDeleted: (uid: string, chatId: string) => Promise<boolean>,
 ): Promise<void> {
   const workerBase = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
   const response = await fetch(`${workerBase}/history?limit=100`, {
@@ -44,6 +45,8 @@ async function importLegacyWorkerHistory(
   const existing = await listChatsForUser(uid) as Array<{ id?: string }>;
   const existingIds = new Set(existing.map((item) => String(item.id ?? "")));
   for (const legacy of ids) {
+    // A durable tombstone wins over any stale Android/Worker copy.
+    if (await isChatDeleted(uid, legacy.id).catch(() => false)) continue;
     if (existingIds.has(legacy.id)) continue;
     try {
       const detailResponse = await fetch(`${workerBase}/history/${encodeURIComponent(legacy.id)}`, {
@@ -83,7 +86,7 @@ export const Route = createFileRoute("/api/native/chats")({
       GET: async ({ request }) => {
         const idToken = bearer(request);
         if (idToken.length < 20) return unauthorized();
-        const { requireUid, listChatsForUser, readChat } = await import("@/lib/chat.server");
+        const { requireUid, listChatsForUser, readChat, isChatDeleted } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
           const url = new URL(request.url);
@@ -95,7 +98,7 @@ export const Route = createFileRoute("/api/native/chats")({
           }
           // Import old Android-only Worker history only for list requests. Each
           // record is ownership-checked and import failures leave the legacy source intact.
-          await importLegacyWorkerHistory(idToken, uid, listChatsForUser, readChat).catch(() => {});
+          await importLegacyWorkerHistory(idToken, uid, listChatsForUser, readChat, isChatDeleted).catch(() => {});
           const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 50)));
           const summaries = await listChatsForUser(uid);
           const selected = summaries.slice(0, limit);
