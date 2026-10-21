@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Award,
@@ -200,6 +201,7 @@ function LearningPage() {
         title="An AI teacher for every learner"
         description="Pick a curriculum, choose a subject, and learn with a patient AI teacher. Child-safe mode, parent consent and progress tracking are built in."
       />
+      <Section className="pt-0"><PlanWorkspaceHero workspace="learning" /></Section>
 
       {user ? (
         <LearnerWorkspace home={home} loading={loading} reload={load} />
