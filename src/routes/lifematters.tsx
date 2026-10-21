@@ -4,6 +4,7 @@ import { Check, Compass, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { PersonaChat } from "@/components/chat/PersonaChat";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -268,6 +269,7 @@ function LifeMattersPage() {
   if (user && home && home.enabled !== false && !showPlans) {
     return (
       <Layout bare>
+        <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-5"><PlanWorkspaceHero workspace="lifematters" /></div>
         <h1 className="sr-only">AI Life Mathis</h1>
         <PersonaChat
           persona="lifematters"
