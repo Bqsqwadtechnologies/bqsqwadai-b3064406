@@ -65,6 +65,7 @@ export function PersonaChat({
   bodyExtras,
   headerExtra,
   renderAssistantFooter,
+  workspaceHero,
   voice = false,
 }: {
   persona: "companion" | "frontier" | "lifematters";
@@ -81,6 +82,8 @@ export function PersonaChat({
   bodyExtras?: Record<string, unknown>;
   /** Controls rendered next to the three-dot menu in the single header. */
   headerExtra?: React.ReactNode;
+  /** Optional plan-specific visual header kept inside the full-screen workspace. */
+  workspaceHero?: React.ReactNode;
   /** Optional controls rendered under each completed assistant answer. */
   renderAssistantFooter?: (text: string) => React.ReactNode;
   /** Enables voice note input and spoken replies for this workspace. */
@@ -349,6 +352,12 @@ export function PersonaChat({
       {toolbar ? (
         <div className="border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
           {toolbar}
+        </div>
+      ) : null}
+
+      {workspaceHero ? (
+        <div className="mx-auto w-full max-w-5xl shrink-0 px-3 pt-2 sm:px-5 [&>section]:mb-1 [&>section]:p-3 sm:[&>section]:p-4">
+          {workspaceHero}
         </div>
       ) : null}
 
