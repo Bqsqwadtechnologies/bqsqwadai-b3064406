@@ -78,7 +78,7 @@ const ACCEPT: Record<string, { accept: string; hint: string }> = {
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: any; blurb: string }> = [
   { id: "video", label: "Video", icon: Film, blurb: "Generate videos or edit an existing clip" },
-  { id: "animation", label: "Animation", icon: Wand2, blurb: "Animation tools and visual motion effects" },
+  { id: "animation", label: "Image-to-Video Animation", icon: Wand2, blurb: "Animate reference images into a video" },
   { id: "image-edit", label: "Visual FX", icon: Wand2, blurb: "Edit images and create production effects" },
   { id: "image", label: "Image", icon: ImageIcon, blurb: "Generate images from a prompt" },
 ];
@@ -236,13 +236,13 @@ export function StudioWorkbench() {
         {tool === "video" && <VideoStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
         {tool === "animation" && (
-           <div className="py-12 text-center">
-             <Film className="mx-auto size-12 text-muted-foreground opacity-20 mb-4" />
-             <h3 className="text-lg font-bold">Landly Animation Studio</h3>
-             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-               The animation studio is currently in administrative early access.
-             </p>
-           </div>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Create an animated clip from a prompt and reference images. Add your images in scene
+              order, choose a duration and quality, then preview or download the finished video.
+            </p>
+            <VideoStudioPanel onGenerated={(record) => void finish(record)} />
+          </div>
         )}
 
         {result && <ResultPreview item={result} />}
@@ -267,9 +267,14 @@ export function StudioWorkbench() {
                   <img src={item.url} alt="" className="aspect-square w-full rounded-lg object-cover grayscale transition group-hover:grayscale-0" />
                 )}
                 {item.kind === "video" && (
-                  <div className="aspect-video w-full rounded-lg bg-black flex items-center justify-center">
-                    <Film className="size-6 text-muted-foreground" />
-                  </div>
+                  <video
+                    src={item.url}
+                    controls
+                    preload="metadata"
+                    playsInline
+                    aria-label={item.title}
+                    className="aspect-video w-full rounded-lg bg-black object-contain"
+                  />
                 )}
                 <p className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground">
                   {item.kind} · {formatSize(item.sizeBytes)}
