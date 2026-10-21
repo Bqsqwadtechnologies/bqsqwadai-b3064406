@@ -34,6 +34,7 @@ import { ImageEditPanel } from "@/components/studio/ImageEditPanel";
 import { ImageStudioPanel } from "@/components/studio/ImageStudioPanel";
 import { VideoStudioPanel } from "@/components/studio/VideoStudioPanel";
 import { MusicStudioPanel } from "@/components/studio/MusicStudioPanel";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 
 type Generation = {
   id: string;
@@ -197,6 +198,7 @@ export function StudioWorkbench() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
+      <PlanWorkspaceHero workspace="studio" />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-4">
         {TOOLS.map((item) => {
           const Icon = item.icon;
