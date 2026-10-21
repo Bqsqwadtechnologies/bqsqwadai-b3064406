@@ -52,6 +52,7 @@ import {
   updateOrganizationSettings,
 } from "@/lib/organization.functions";
 import { ORG_ROLES, ORG_ROLE_LABEL, orgRoleHas, type OrgRole } from "@/lib/organization-schema";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 
 type Snapshot = Awaited<ReturnType<typeof getOrganizationWorkspace>>;
 type Analytics = Awaited<ReturnType<typeof getOrganizationAnalytics>>;
@@ -153,6 +154,7 @@ export function OrganizationConsole() {
 
   return (
     <div className="space-y-5">
+      <PlanWorkspaceHero workspace="organization" />
       <div className="panel flex flex-wrap items-center gap-3 p-4">
         <span className="text-xs text-muted-foreground">Organization</span>
         <select
