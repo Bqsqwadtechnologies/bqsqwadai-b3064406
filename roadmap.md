@@ -1,5 +1,8 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [x] Main chat blocker: production logs confirmed Firestore rejected unsupported create writes before inference; corrected REST resource names and exclusive update/exists:false creates. Four new contract/concurrency tests; all 75 website tests pass, automatic build OK, guest composer/sign-in prompt retains draft without runtime errors. Credits pricing binding restored; no deployment or Paystack changes.
+- [ ] Main chat signed-in reply verification: blocked by unavailable Firebase browser session; the published site still uses its previous version because no deployment was requested. Separate audit follow-up: stream-failure reservation cleanup, awaited settlement and first-profile initialization race remain unverified.
+
 - [x] Restore failed website build: fix Studio storage URL regex and Settings response-style typing; automatic build OK and 32 relevant regression tests passed. No deployment or payment changes.
 
 - [ ] Current audit: known website revisions included; 71 website tests pass and automatic preview build OK; branding reset/metadata/migration opt-in verified with mocks. Blocked: exact GitHub repository/branch/latest intended SHA needs Project Settings evidence; deployed allowlist/claims/rules and authenticated Worker runtime remain unverified. Admin authorization mismatch and owner-verification/MFA exceptions require a focused security follow-up; no deployment or production migration performed.

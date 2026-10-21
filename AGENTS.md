@@ -21,3 +21,4 @@
 - Usage billing policy lives in config/usageBilling, separate from provider USD rates in tokenPricingRules; measured chat/image usage uses usage-billing.server.ts and plan includedFeatures so percentage changes cannot rewrite provider costs or stack a second feature charge.
 - Usage policy defaults and conservative legacy normalization live in usage-billing-policy.ts; explicit saves are marked customized so defaults never replace owner pricing. Token-based calculators call priceProviderTokens; fixed generation rules bypass markup.
 - Complete-turn token accounting uses provider-usage.ts to prefer SDK totalUsage and preserve cache-read tokens; last-step usage undercounts tool calls.
+- Firestore atomic commits use resource names without an HTTPS prefix and `update` with `currentDocument.exists: false` for new documents; this preserves exclusive reservation/ledger creation using the REST Write schema.
