@@ -6,6 +6,7 @@ import {
   createGeminiProvider,
   createLovableAiGatewayProvider,
   getGeminiApiKey,
+  getOpenAiApiKey,
 } from "./ai-gateway.server";
 
 /**
@@ -24,7 +25,7 @@ export function geminiBackupModels(): unknown[] {
 }
 
 export function getMainChatModel(tier: RoutingTier = "normal"): { model: LanguageModel; modelId: string } {
-  const key = process.env.service_account_api_key?.trim();
+  const key = getOpenAiApiKey();
   const config = aiModelConfigSync();
   const backups = geminiBackupModels();
 
