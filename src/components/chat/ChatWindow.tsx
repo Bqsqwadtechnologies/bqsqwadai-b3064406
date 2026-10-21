@@ -7,7 +7,7 @@ import { DictationBar } from "@/components/chat/DictationBar";
 import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit, PromptInputFooter } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2, SquareIcon } from "lucide-react";
+import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2, SquareIcon, Coins } from "lucide-react";
 import { toast } from "sonner";
 import { sanitizeChatMessages } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth-context";
 import { promptSignIn } from "@/lib/sign-in-prompt";
 import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { useCredits } from "@/lib/credits-context";
 import { useDictation } from "@/hooks/use-dictation";
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
@@ -85,6 +86,7 @@ async function saveChatFileToBox(file: File): Promise<{ id: string; title: strin
 
 export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
+  const { total: creditTotal, refresh: refreshCredits } = useCredits();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -187,13 +189,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     id: chatId,
     transport,
     onFinish: () => {
-      // Clear dictation state if it was waiting for transcription
+      // Clear dictation state if it was waiting for transcription and refresh
+      // the canonical server balance after the usage reservation settles.
       if (dictation.state === 'transcribing') {
         dictation.cancel();
       }
+      void refreshCredits();
     },
     onError: (err) => {
       console.error("[ChatWindow] useChat error:", err);
+      // A failed request may have reversed a reservation; re-read the real balance.
+      void refreshCredits();
     }
   });
 
@@ -424,6 +430,16 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void navigate({ to: "/credits" })}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-blue-400/25 bg-blue-950/50 px-3 text-xs font-semibold text-blue-100 transition hover:bg-blue-900/60"
+            title="Open credit balance and purchase history"
+            aria-label={creditTotal === null ? "Credit balance is loading" : `Credit balance: ${creditTotal} credits. Open Credits.`}
+          >
+            <Coins className="size-4" />
+            <span>{creditTotal === null ? "Balance…" : `${creditTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })} credits`}</span>
+          </button>
           <Button 
             variant="ghost" 
             size="icon" 
