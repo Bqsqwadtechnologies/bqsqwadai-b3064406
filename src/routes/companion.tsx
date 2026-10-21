@@ -43,10 +43,10 @@ function CompanionPage() {
 
   return (
     <Layout bare>
-      <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-5"><PlanWorkspaceHero workspace="companion" /></div>
       <h1 className="sr-only">BQ Sqwad AI Companion</h1>
         <PersonaChat
           persona="companion"
+          workspaceHero={<PlanWorkspaceHero workspace="companion" />}
           title="Your AI companion"
           subtitle="Here to listen, any time of day."
           emptyTitle="Hi, I'm glad you're here"
