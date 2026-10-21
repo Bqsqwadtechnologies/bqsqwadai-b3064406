@@ -47,7 +47,7 @@ async function prepareWallpaperUpload(file: File): Promise<File> {
     for (const quality of [0.88, 0.8, 0.72, 0.64]) {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       if (blob && blob.size < limit) {
-        const base = file.name.replace(/\\.[^.]+$/, "") || "chat-background";
+        const base = file.name.replace(/\.[^.]+$/, "") || "chat-background";
         return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
       }
     }
