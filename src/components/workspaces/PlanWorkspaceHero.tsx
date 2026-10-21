@@ -5,9 +5,11 @@ import {
   GraduationCap,
   ShieldCheck,
   Sparkles,
+  HeartHandshake,
+  Compass,
 } from "lucide-react";
 
-type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio";
+type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio" | "companion" | "lifematters";
 
 const THEMES = {
   business: {
@@ -59,6 +61,26 @@ const THEMES = {
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
     glow: "bg-blue-400/10",
+  },
+  companion: {
+    eyebrow: "AI COMPANION PLAN",
+    title: "Personal Companion Workspace",
+    description: "Keep conversations, check-ins, personal preferences and meaningful reflections together in a private, calm space.",
+    icon: HeartHandshake,
+    surface: "from-blue-950 via-slate-950 to-black",
+    border: "border-cyan-400/25",
+    iconSurface: "bg-cyan-400/15 text-cyan-100",
+    glow: "bg-cyan-400/10",
+  },
+  lifematters: {
+    eyebrow: "LIFE MATHIS PLAN",
+    title: "Life Planning Workspace",
+    description: "Organize personal goals, decisions, routines and next steps in a thoughtful, focused environment.",
+    icon: Compass,
+    surface: "from-sky-950 via-blue-950 to-black",
+    border: "border-sky-400/25",
+    iconSurface: "bg-sky-400/15 text-sky-100",
+    glow: "bg-sky-400/10",
   },
 } satisfies Record<Workspace, {
   eyebrow: string;
