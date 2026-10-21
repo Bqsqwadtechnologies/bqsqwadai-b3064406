@@ -237,8 +237,27 @@ function shrinkPart(part: unknown): unknown {
 function shrinkMessage(message: unknown): unknown {
   if (!message || typeof message !== "object") return message;
   const m = message as Record<string, unknown>;
-  if (!Array.isArray(m.parts)) return m;
-  return { ...m, parts: m.parts.map(shrinkPart) };
+  const existingParts = Array.isArray(m.parts) ? m.parts : [];
+  const legacyImageUrl = typeof m.imageUrl === "string" && /^https:\/\//i.test(m.imageUrl)
+    ? m.imageUrl
+    : null;
+  const hasLegacyImagePart = legacyImageUrl && existingParts.some((part) => {
+    if (!part || typeof part !== "object") return false;
+    const value = part as Record<string, unknown>;
+    return value.type === "file" && String(value.url ?? "") === legacyImageUrl;
+  });
+  // Keep the old imageUrl field for older clients and normalize it into the
+  // shared AI SDK file-part contract for all current clients.
+  const normalizedParts = legacyImageUrl && !hasLegacyImagePart
+    ? [...existingParts, {
+        type: "file",
+        mediaType: "image/png",
+        url: legacyImageUrl,
+        filename: "Generated image.png",
+      }]
+    : existingParts;
+  if (!Array.isArray(m.parts) && !legacyImageUrl) return m;
+  return { ...m, parts: normalizedParts.map(shrinkPart) };
 }
 
 export function compactMessages(messages: unknown[]): string {
