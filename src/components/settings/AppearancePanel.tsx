@@ -175,6 +175,11 @@ export function AppearancePanel() {
       input.value = "";
       return;
     }
+    if (file.size <= 0) {
+      toast.error("The selected image is empty. Choose another photo.");
+      input.value = "";
+      return;
+    }
     const current = getFirebaseAuth().currentUser;
     if (!current) {
       toast.error("Sign in to save a wallpaper to your account.");
