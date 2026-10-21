@@ -11,8 +11,6 @@ import {
   Loader2,
   Receipt,
   ShieldCheck,
-  Sparkles,
-  Video,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,14 +47,9 @@ import {
 } from "@/components/premium/PaymentNoticeDialog";
 import {
   PERIOD_LABEL,
-  VIDEO_LENGTHS,
-  VIDEO_TIERS,
-  videoCost,
   formatCredits,
   type SubscriptionPeriod,
-  type VideoTier,
 } from "@/lib/pricing";
-import { QUALITY_LABEL, QUALITY_LEVELS, cameraRate } from "@/lib/quality-pricing";
 
 export const Route = createFileRoute("/credits")({
   head: () => ({
@@ -65,7 +58,7 @@ export const Route = createFileRoute("/credits")({
       { title: "AI Credit Pricing — BQ Sqwad AI" },
       {
         name: "description",
-        content: "BQ Sqwad AI credit pricing: subscriptions and per-second video/camera rates.",
+        content: "BQ Sqwad AI credit balance, subscriptions, purchase history, and usage-based billing.",
       },
     ],
     links: [canonical("/credits")],
@@ -88,7 +81,6 @@ function CreditsPage() {
               { h: "100, 250, 500 or 1,000 credits", p: "Pick the credit allowance that matches how much you generate each cycle." },
               { h: "Daily, weekly, monthly, yearly", p: "Four renewal cycles, priced in USD and converted to your local currency at checkout." },
               { h: "Usage-based metering", p: "Requests are charged from actual usage, so light conversations cost a fraction of a credit." },
-              { h: "Video and camera rates", p: "Video is billed per second by quality tier, and live camera per second of session time." },
             ]}
             note="Sign in to see your balance, buy credits and view your transaction history. Balances, receipts and payment details are private to your account."
             primary={{ to: "/pricing", label: "Compare all plans" }}
@@ -118,8 +110,6 @@ function CreditStore() {
   const [notice, setNotice] = useState<PaymentPreview | null>(null);
   const [noticePlan, setNoticePlan] = useState<string | null>(null);
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
-  const [tier, setTier] = useState<VideoTier>("basic");
-  const [seconds, setSeconds] = useState<number>(10);
   const [paymentsReady, setPaymentsReady] = useState<boolean | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -266,7 +256,7 @@ function CreditStore() {
   if (!state)
     return <p className="text-sm text-muted-foreground">Credits are unavailable right now.</p>;
 
-  const { balance, pricing, daily, transactions, purchases } = state;
+  const { balance, daily, transactions, purchases } = state;
 
   return (
     <div className="space-y-8">
@@ -339,7 +329,6 @@ function CreditStore() {
       <Tabs defaultValue="subscription">
         <TabsList className="flex-wrap">
           <TabsTrigger value="subscription">Subscriptions</TabsTrigger>
-          <TabsTrigger value="costs">Feature costs</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
@@ -404,92 +393,6 @@ function CreditStore() {
                 </Button>
               </div>
             ))}
-          </div>
-        </TabsContent>
-
-        {/* Feature costs */}
-        <TabsContent value="costs" className="mt-5 space-y-6">
-          <div className="panel p-5">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-              <Sparkles className="size-4 text-neon" /> Credit cost per feature
-            </h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {pricing.features.map((f) => (
-                <div
-                  key={f.id}
-                  className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-sm"
-                >
-                  <span className={f.enabled ? "" : "text-muted-foreground line-through"}>
-                    {f.label}
-                  </span>
-                  <span className="font-semibold text-neon">
-                    {f.credits} {f.unit ?? "credits"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="panel p-5">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-              <Video className="size-4 text-neon" /> AI video generation estimator
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {VIDEO_TIERS.map((t) => (
-                <Button
-                  key={t}
-                  size="sm"
-                  variant={tier === t ? "hero" : "silver"}
-                  onClick={() => setTier(t)}
-                >
-                  {t[0].toUpperCase() + t.slice(1)}
-                </Button>
-              ))}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {VIDEO_LENGTHS.map((s) => (
-                <Button
-                  key={s}
-                  size="sm"
-                  variant={seconds === s ? "hero" : "silver"}
-                  onClick={() => setSeconds(s)}
-                >
-                  {s} seconds
-                </Button>
-              ))}
-            </div>
-            <p className="mt-4 text-sm">
-              Estimated cost:{" "}
-              <span className="text-xl font-bold text-gradient">
-                {videoCost(pricing, tier, seconds).toLocaleString()} credits
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              You always see and confirm this cost before generation starts, and credits are only
-              deducted once a generation succeeds.
-            </p>
-          </div>
-
-          <div className="panel p-5">
-            <h3 className="mb-2 text-sm font-semibold">Live Camera Assistant</h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {QUALITY_LEVELS.map((q) => (
-                <div
-                  key={q}
-                  className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-sm"
-                >
-                  <span>{QUALITY_LABEL[q]}</span>
-                  <span className="font-semibold text-neon">
-                    {cameraRate(pricing.quality, q)} credits / second
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Max session {pricing.camera.maxSessionMinutes} minutes. Opening the camera is free —
-              credits are only deducted for the seconds the AI actually processes, deduction pauses
-              when you pause, and the session stops automatically at zero credits.
-            </p>
           </div>
         </TabsContent>
 
