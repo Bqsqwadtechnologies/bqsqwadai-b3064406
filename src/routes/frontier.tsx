@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
 import { RequireAuth } from "@/components/RequireAuth";
 import { PersonaChat } from "@/components/chat/PersonaChat";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 
 export const Route = createFileRoute("/frontier")({
   head: () => ({
@@ -29,6 +30,7 @@ function FrontierPage() {
   return (
     <Layout bare>
       <RequireAuth>
+        <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-5"><PlanWorkspaceHero workspace="frontier" /></div>
         <h1 className="sr-only">BQ Frontier Lab</h1>
         <PersonaChat
           persona="frontier"
