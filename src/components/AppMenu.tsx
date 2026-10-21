@@ -131,7 +131,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
             <Link to="/settings" className="flex items-center gap-2">Settings</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-            <Link to="/settings#connectors" className="flex items-center gap-2">Connectors</Link>
+            <Link to="/settings" hash="connectors" className="flex items-center gap-2">Connectors</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
             <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
