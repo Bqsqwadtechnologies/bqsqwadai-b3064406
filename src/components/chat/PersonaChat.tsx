@@ -303,8 +303,13 @@ export function PersonaChat({
   }, [messages, isSpeaking, speakReplies, profile?.voiceId]);
 
   return (
-    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-black">
-      <header className="z-40 flex shrink-0 flex-col border-b border-white/5 bg-black/60 backdrop-blur-xl" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <div className={cn(
+      "relative flex h-dvh w-full flex-col overflow-hidden",
+      persona === "companion" && "bg-gradient-to-b from-blue-950 via-slate-950 to-black",
+      persona === "frontier" && "bg-gradient-to-b from-indigo-950 via-slate-950 to-black",
+      persona === "lifematters" && "bg-gradient-to-b from-sky-950 via-slate-950 to-black"
+    )}>
+      <header className={cn("z-40 flex shrink-0 flex-col border-b border-white/10 bg-black/35 backdrop-blur-xl", persona === "companion" && "border-blue-400/20", persona === "frontier" && "border-indigo-400/20", persona === "lifematters" && "border-sky-400/20")} style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <AnnouncementBanner />
         <div className="flex h-16 items-center gap-1 px-3 sm:px-4">
           <div className="flex min-w-0 shrink-0 items-center ml-2">
@@ -351,7 +356,7 @@ export function PersonaChat({
         <ConversationContent className="mx-auto w-full max-w-none px-1 sm:px-4">
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]">
-              <div className="mb-6 flex animate-float items-center justify-center">
+              <div className="mb-6 flex animate-[spin_3s_linear_infinite] items-center justify-center motion-reduce:animate-none">
                 <LogoMark size="xl" />
               </div>
               <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
