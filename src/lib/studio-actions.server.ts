@@ -247,7 +247,7 @@ export async function runPdfGeneration(input: {
   const credits = await chargeFeature({
     uid,
     featureId: "pdf",
-    fallback: 25,
+    fallback: 0.5,
     note: `PDF generation (${input.template})`,
   });
   const source = await readAttachments(input.attachments);
