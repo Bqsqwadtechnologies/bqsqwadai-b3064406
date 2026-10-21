@@ -222,6 +222,9 @@ export const Route = createFileRoute("/api/chat")({
           /** Videos the model actually produced this turn (persisted with the reply). */
           const generatedVideos: Array<{ url: string; prompt: string }> = [];
 
+          /** PDFs created by main chat (persisted as downloadable file parts). */
+          const generatedPdfs: Array<{ url: string; title: string; fileName: string }> = [];
+
 
           /** Images the user attached to the latest turn — used as edit input. */
           const editSources: Array<{ name: string; mimeType: string; dataUrl: string }> = [];
@@ -422,6 +425,45 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
 
+          const generatePdf = tool({
+            description: "Create a real downloadable PDF document. Use whenever the user asks to make, create, generate, export, or turn content into a PDF. The generated PDF is attached to the chat; do not merely provide instructions.",
+            inputSchema: z.object({
+              title: z.string().min(1).max(160).describe("Short document title"),
+              content: z.string().max(30000).describe("Document content or the user's brief"),
+              template: z.enum(["custom", "report", "letter", "proposal", "invoice", "study-notes", "certificate"]).optional(),
+              expand: z.boolean().optional().describe("Expand a short brief into a complete polished document"),
+            }),
+            execute: async ({ title, content, template, expand }) => {
+              if (typeof idToken !== "string" || idToken.length < 20 || uid === "GUEST") {
+                return { error: "PDF generation requires you to sign in to BQ Sqwad AI." };
+              }
+              try {
+                const { runPdfGeneration } = await import("@/lib/studio-actions.server");
+                const record = await runPdfGeneration({
+                  idToken,
+                  title,
+                  content,
+                  template: template ?? "custom",
+                  expand: expand ?? true,
+                });
+                generatedPdfs.push({ url: record.url, title: record.title, fileName: record.fileName });
+                logTrace(ctx, "generate_pdf executed", { credits: record.credits, sizeBytes: record.sizeBytes });
+                return {
+                  ok: true,
+                  title: record.title,
+                  fileName: record.fileName,
+                  url: record.url,
+                  credits: record.credits,
+                  note: "The PDF is attached to the conversation. Tell the user it is ready and do not paste the URL.",
+                };
+              } catch (error) {
+                const message = error instanceof Error ? error.message : "PDF generation failed.";
+                logError(ctx, "generate_pdf failed", error);
+                return { error: message };
+              }
+            },
+          });
+
           try {
             logTrace(ctx, "Starting streamText", { modelId: MODEL_ID });
 
@@ -433,9 +475,11 @@ WEB SEARCH: You have a real tool called web_search. Call it whenever the user as
 
 IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.
 
-VIDEO: You have a real tool called generate_video. Whenever the user asks you to create, make, generate, render or edit a video, clip, reel, ad or explainer, CALL generate_video with a complete brief or script. Never answer "your video has been created" without calling the tool. The chat renders the real player and the progress bar itself, so never paste a URL and never claim the video is ready unless the tool returned a url. If it returns a jobId instead, say the render is still running and that they will be notified when it is done. If it returns an error, report that error exactly.${modeFocus}`,
+VIDEO: You have a real tool called generate_video. Whenever the user asks you to create, make, generate, render or edit a video, clip, reel, ad or explainer, CALL generate_video with a complete brief or script. Never answer "your video has been created" without calling the tool. The chat renders the real player and the progress bar itself, so never paste a URL and never claim the video is ready unless the tool returned a url. If it returns a jobId instead, say the render is still running and that they will be notified when it is done. If it returns an error, report that error exactly.
+
+PDF: You have a real tool called generate_pdf. Whenever the user asks to create, generate, export, or turn content into a PDF, CALL generate_pdf. Never pretend a PDF exists unless the tool succeeds. The resulting PDF is attached to the conversation for download; if the tool returns an error, report it plainly.${modeFocus}`,
               messages: modelMessages,
-              tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo },
+              tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf },
 
               stopWhen: stepCountIs(6),
               maxRetries: 3,
@@ -557,6 +601,18 @@ VIDEO: You have a real tool called generate_video. Whenever the user asks you to
                         mediaType: "video/mp4",
                         filename: vid.prompt.slice(0, 120),
                         url: vid.url,
+                      })),
+                    ];
+                  }
+                  // Attach generated PDFs so they remain downloadable after refresh.
+                  if (last?.role === "assistant" && generatedPdfs.length > 0) {
+                    last.parts = [
+                      ...(last.parts ?? []),
+                      ...generatedPdfs.map((pdf) => ({
+                        type: "file",
+                        mediaType: "application/pdf",
+                        filename: pdf.fileName || pdf.title,
+                        url: pdf.url,
                       })),
                     ];
                   }
