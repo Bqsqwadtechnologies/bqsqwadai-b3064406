@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Layout } from "@/components/Layout";
 import { PublicOverview } from "@/components/PublicOverview";
 import { PersonaChat } from "@/components/chat/PersonaChat";
+import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { useAuth } from "@/lib/auth-context";
 import { canonical, publicPageMeta } from "@/lib/seo";
 
@@ -42,6 +43,7 @@ function CompanionPage() {
 
   return (
     <Layout bare>
+      <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-5"><PlanWorkspaceHero workspace="companion" /></div>
       <h1 className="sr-only">BQ Sqwad AI Companion</h1>
         <PersonaChat
           persona="companion"
