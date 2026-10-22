@@ -29,7 +29,6 @@ const CONNECTORS: Connector[] = [
   { name: "Figma", category: "Design", slug: "figma", color: "F24E1E", description: "Work with design references and handoff notes." },
   { name: "Jira", category: "Project management", slug: "jira", color: "0052CC", description: "Review issues and project status." },
   { name: "Airtable", category: "Data", slug: "airtable", color: "18BFFF", description: "Work with approved records and tables." },
-  { name: "Zapier", category: "Automation", slug: "zapier", color: "FF4A00", description: "Potentially trigger approved workflows after setup." },
 ];
 
 function ConnectorLogo({ connector }: { connector: Connector }) {
@@ -136,7 +135,7 @@ export function ConnectorsPanel() {
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ toolkit: selected.slug }),
       });
-      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; redirect_url?: string; error?: string; providerStatus?: number; providerCode?: string };
+      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; redirect_url?: string; error?: string; stage?: string; providerStatus?: number; providerCode?: string; providerMessage?: string };
       const redirectRaw = extractComposioRedirect(payload);
       if (!response.ok || !redirectRaw) {
         if (payload.error === "connector_service_not_configured") throw new Error("The secure connector service is not configured on the server. The account has not been connected.");
