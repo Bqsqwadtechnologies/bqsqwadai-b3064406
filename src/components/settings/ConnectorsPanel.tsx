@@ -144,7 +144,13 @@ export function ConnectorsPanel() {
           providerStatus: Number(payload.providerStatus || 0) || undefined,
           providerCode: String(payload.providerCode || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) || undefined,
         });
-        throw new Error("We couldn't connect this service right now. Check your internet connection and try again.");
+        const diagnostic = [
+          payload.stage ? String(payload.stage).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) : "",
+          Number(payload.providerStatus || 0) > 0 ? "Composio HTTP " + Number(payload.providerStatus) : "Worker HTTP " + response.status,
+          payload.providerCode ? String(payload.providerCode).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) : "",
+          payload.error ? String(payload.error).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) : "",
+        ].filter(Boolean).join(" · ");
+        throw new Error("Connector setup failed: " + diagnostic + ". The account was not connected. Share this diagnostic with support.");
       }
       // Only exact official Composio Connect Link hosts over HTTPS with a /link/ path.
       const check = validateComposioRedirect(redirectRaw);
@@ -173,7 +179,9 @@ export function ConnectorsPanel() {
         ? "You're offline. Reconnect to the internet and try again."
         : error instanceof Error && /trusted|invalid authorization link/i.test(error.message)
           ? "We couldn't verify the secure connection link. Please try again later."
-          : "We couldn't connect this service right now. Check your internet connection and try again.");
+          : error instanceof Error && error.message.startsWith("Connector setup failed:")
+            ? error.message
+            : "We couldn't connect this service right now. Check your internet connection and try again.");
     } finally {
       setConnecting(false);
     }
