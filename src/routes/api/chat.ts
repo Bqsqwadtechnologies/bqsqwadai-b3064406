@@ -44,6 +44,36 @@ const MODE_FOCUS: Record<string, string> = {
     "ACTIVE FEATURE — STUDIO: the user is making visual work. Prefer generate_image and generate_video for anything they ask to see.",
 };
 
+function connectorInputSchema(raw: unknown): z.ZodTypeAny {
+  const schema = raw && typeof raw === "object" ? raw as {
+    type?: string;
+    properties?: Record<string, { type?: string; description?: string; enum?: unknown[] }>;
+    required?: string[];
+  } : {};
+  const properties = schema.properties && typeof schema.properties === "object" ? schema.properties : null;
+  if (schema.type !== "object" || !properties) return z.record(z.string(), z.unknown());
+  const required = new Set(Array.isArray(schema.required) ? schema.required : []);
+  const shape: Record<string, z.ZodTypeAny> = {};
+  for (const [key, field] of Object.entries(properties).slice(0, 40)) {
+    let value: z.ZodTypeAny;
+    if (Array.isArray(field.enum) && field.enum.length > 0 && field.enum.every(item => typeof item === "string")) {
+      value = z.enum(field.enum as [string, ...string[]]);
+    } else {
+      switch (field.type) {
+        case "string": value = z.string(); break;
+        case "number": case "integer": value = z.number(); break;
+        case "boolean": value = z.boolean(); break;
+        case "array": value = z.array(z.unknown()); break;
+        case "object": value = z.record(z.string(), z.unknown()); break;
+        default: value = z.unknown();
+      }
+    }
+    if (field.description) value = value.describe(String(field.description).slice(0, 300));
+    shape[key] = required.has(key) ? value : value.optional();
+  }
+  return z.object(shape).passthrough();
+}
+
 function trimHistory(messages: UIMessage[]): UIMessage[] {
   if (messages.length <= HISTORY_TURNS) return messages;
   const recent = messages.slice(-HISTORY_TURNS);
@@ -330,6 +360,90 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
 
+          // Discover only connector sessions owned by the authenticated Firebase user.
+          // The Composio key stays in the Worker; chat only receives tool names/schemas.
+          const connectorTools: Record<string, any> = {};
+          let connectorToolCount = 0;
+          if (uid !== "GUEST" && typeof idToken === "string" && idToken.length > 20) {
+            try {
+              const workerBase = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
+              const headers = { Authorization: `Bearer ${idToken}` };
+              const sessionResponse = await fetch(workerBase + "/connectors/list", {
+                headers,
+                signal: AbortSignal.timeout(8000),
+              });
+              if (sessionResponse.ok) {
+                const sessionPayload = await sessionResponse.json().catch(() => ({})) as {
+                  connectors?: Array<{ toolkit: string }>;
+                };
+                const sessions = Array.isArray(sessionPayload.connectors) ? sessionPayload.connectors.slice(0, 18) : [];
+                const discovered = await Promise.all(sessions.map(async (session) => {
+                  const toolkit = String(session?.toolkit || "").trim().toLowerCase();
+                  if (!/^[a-z0-9]+$/.test(toolkit)) return [];
+                  try {
+                    const response = await fetch(workerBase + "/connectors/tools?toolkit=" + encodeURIComponent(toolkit), {
+                      headers,
+                      signal: AbortSignal.timeout(8000),
+                    });
+                    if (!response.ok) return [];
+                    const payload = await response.json().catch(() => ({})) as {
+                      tools?: Array<{ slug?: string; name?: string; description?: string; inputSchema?: unknown }>;
+                    };
+                    return (Array.isArray(payload.tools) ? payload.tools : []).slice(0, 80).map((item) => ({ toolkit, item }));
+                  } catch {
+                    return [];
+                  }
+                }));
+                for (const connector of discovered.flat()) {
+                  const slug = String(connector.item.slug || connector.item.name || "").trim().toUpperCase();
+                  if (!/^[A-Z0-9_]{1,100}$/.test(slug) || connectorToolCount >= 60) continue;
+                  const toolName = ("connector_" + connector.toolkit + "_" + slug).toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 64);
+                  if (connectorTools[toolName]) continue;
+                  const toolDescription = [
+                    "Use this connected-service tool only for read-only lookup/search/read operations.",
+                    String(connector.item.description || connector.item.name || slug).slice(0, 300),
+                    "Toolkit: " + connector.toolkit + ". Exact tool slug: " + slug + ".",
+                    "Input schema: " + JSON.stringify(connector.item.inputSchema || {}).slice(0, 1800),
+                    "Never use this tool to send messages, modify, create, delete, publish, or otherwise change external data."
+                  ].join(" ");
+                  connectorTools[toolName] = tool({
+                    description: toolDescription,
+                    inputSchema: connectorInputSchema(connector.item.inputSchema),
+                    execute: async (arguments_: Record<string, unknown>) => {
+                      try {
+                        const response = await fetch(workerBase + "/connectors/call", {
+                          method: "POST",
+                          headers: { ...headers, "Content-Type": "application/json" },
+                          body: JSON.stringify({ toolkit: connector.toolkit, toolSlug: slug, arguments: arguments_ }),
+                          signal: AbortSignal.timeout(35000),
+                        });
+                        const result = await response.json().catch(() => ({})) as {
+                          ok?: boolean; data?: unknown; error?: string;
+                        };
+                        if (!response.ok || result.ok !== true) {
+                          return { ok: false, error: result.error || "This connector action could not be completed." };
+                        }
+                        logTrace(ctx, "Connector read-only tool executed", { toolkit: connector.toolkit, toolSlug: slug });
+                        return { ok: true, toolkit: connector.toolkit, tool: slug, data: result.data ?? null };
+                      } catch (error) {
+                        logError(ctx, "Connector tool execution failed", error);
+                        return { ok: false, error: "The connected service is temporarily unavailable." };
+                      }
+                    },
+                  });
+                  connectorToolCount += 1;
+                }
+                if (connectorToolCount > 0) {
+                  logTrace(ctx, "Connector tools available to chat", { count: connectorToolCount });
+                }
+              } else if (sessionResponse.status !== 404) {
+                logTrace(ctx, "Connector session discovery unavailable", { status: sessionResponse.status });
+              }
+            } catch (error) {
+              logTrace(ctx, "Connector discovery skipped", { reason: error instanceof Error ? error.message : "unavailable" });
+            }
+          }
+
           // Real video generation — reuses the HeyGen studio pipeline (reserves
           // credits, refunds on provider failure, stores the finished MP4 and
           // records it in the user's generation history).
@@ -471,7 +585,7 @@ export const Route = createFileRoute("/api/chat")({
               model: model as any,
               system: `${BQ_SYSTEM_PROMPT}${personalContext}
 
-WEB SEARCH: You have a real tool called web_search. Call it whenever the user asks for current, recent, or verifiable facts (news, prices, scores, events, "search the web"). Never claim you searched unless the tool actually returned results. When you use it, list the source links you used. If it returns an error or no results, say so plainly.
+CONNECTED SERVICES: If connector tools are present, use them to search/read the user's authorized Google, Microsoft, GitHub, Dropbox, Notion, Slack, Trello, Linear, Figma, Jira, Airtable, or other connected data when relevant. Explain what you found and do not claim success unless the tool returns data. These tools are read-only; never try to send, create, edit, delete, publish, or otherwise change external data.\n\nWEB SEARCH: You have a real tool called web_search. Call it whenever the user asks for current, recent, or verifiable facts (news, prices, scores, events, "search the web"). Never claim you searched unless the tool actually returned results. When you use it, list the source links you used. If it returns an error or no results, say so plainly.
 
 IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.
 
@@ -479,7 +593,7 @@ VIDEO: You have a real tool called generate_video. Whenever the user asks you to
 
 PDF: You have a real tool called generate_pdf. Whenever the user asks to create, generate, export, or turn content into a PDF, CALL generate_pdf. Never pretend a PDF exists unless the tool succeeds. The resulting PDF is attached to the conversation for download; if the tool returns an error, report it plainly.${modeFocus}`,
               messages: modelMessages,
-              tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf },
+              tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf, ...connectorTools },
 
               stopWhen: stepCountIs(6),
               maxRetries: 3,
