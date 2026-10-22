@@ -405,7 +405,7 @@ export const Route = createFileRoute("/api/chat")({
                 for (const connector of discovered.flat()) {
                   const slug = String(connector.item.slug || connector.item.name || "").trim().toUpperCase();
                   if (!/^[A-Z0-9_]{1,100}$/.test(slug) || connectorToolCount >= 60) continue;
-                  const toolkitPrefix = connector.toolkit === "microsoftonedrive" ? "MICROSOFT_ONEDRIVE_" : connector.toolkit === "microsoftoutlook" ? "MICROSOFT_OUTLOOK_" : connector.toolkit.toUpperCase() + "_";
+                  const toolkitPrefix = connector.toolkit.toUpperCase() + "_";
                   const readOnlyAction = /_(GET|LIST|SEARCH|FIND|READ|VIEW|CHECK|WHOAMI|QUERY|FETCH|RETRIEVE|LOOKUP|INFO|DETAILS|STATUS|PROFILE|DESCRIBE|ENUMERATE|DOWNLOAD_METADATA)(_|$)/;
                   const mutationAction = /CREATE|UPDATE|DELETE|REMOVE|ADD_|EDIT|PUSH|MERGE|CLOSE|OPEN_ISSUE|COMMENT|PUBLISH|UPLOAD|WRITE|DISPATCH|STAR|FORK|TRANSFER|INVITE|REVOKE|SEND_|MOVE_|ARCHIVE|TRASH|SHARE|UNSHARE|COMPLETE|CANCEL|SUBMIT|POST_/;
                   if (!slug.startsWith(toolkitPrefix)) continue;
