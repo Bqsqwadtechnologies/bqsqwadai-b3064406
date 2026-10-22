@@ -1,5 +1,5 @@
 import { ExternalLink, Plug, ShieldCheck, X } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getFirebaseAuth } from "@/lib/firebase";
 
 type Connector = {
@@ -48,10 +48,47 @@ function ConnectorLogo({ connector }: { connector: Connector }) {
   );
 }
 
+type ConnectorTool = { slug: string; name: string; description: string };
+
 export function ConnectorsPanel() {
   const [selected, setSelected] = useState<Connector | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [toolsByToolkit, setToolsByToolkit] = useState<Record<string, ConnectorTool[]>>({});
+  const [checkingToolkit, setCheckingToolkit] = useState<string | null>(null);
+  const [statusByToolkit, setStatusByToolkit] = useState<Record<string, "connected" | "not-connected" | "error">>({});
+
+  const refreshConnector = useCallback(async (connector: Connector) => {
+    const user = getFirebaseAuth().currentUser;
+    if (!user) return;
+    setCheckingToolkit(connector.slug);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/tools?toolkit=${encodeURIComponent(connector.slug)}`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      const payload = await response.json().catch(() => ({})) as { tools?: ConnectorTool[]; error?: string };
+      if (response.ok && Array.isArray(payload.tools)) {
+        setToolsByToolkit((current) => ({ ...current, [connector.slug]: payload.tools! }));
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "connected" }));
+      } else if (response.status === 404 || payload.error === "connector_not_initialized") {
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "not-connected" }));
+        setToolsByToolkit((current) => ({ ...current, [connector.slug]: [] }));
+      } else {
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "error" }));
+      }
+    } catch {
+      setStatusByToolkit((current) => ({ ...current, [connector.slug]: "error" }));
+    } finally {
+      setCheckingToolkit((current) => current === connector.slug ? null : current);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!getFirebaseAuth().currentUser) return;
+    CONNECTORS.forEach((connector) => { void refreshConnector(connector); });
+  }, [refreshConnector]);
+
   const connectSelected = async () => {
     if (!selected) return;
     const user = getFirebaseAuth().currentUser;
@@ -89,7 +126,7 @@ export function ConnectorsPanel() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">Connectors</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-            Bring approved services into your BQ Sqwad AI conversations. These are planned connector targets; provider authorization and server-side actions must be enabled before an account can be connected.
+            Connect your approved services through BQ Sqwad AI's secure Cloudflare backend. Your Composio API key stays on the server; each service is authorized separately, and available tools are discovered for each connected account.
           </p>
         </div>
       </div>
@@ -102,8 +139,16 @@ export function ConnectorsPanel() {
               <div className="mt-0.5 text-xs font-medium text-primary">{connector.category}</div>
               <p className="mt-2 text-sm leading-5 text-muted-foreground">{connector.description}</p>
               <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                <ExternalLink className="size-3" /> Setup required
+                {checkingToolkit === connector.slug ? "Checking connection…" : statusByToolkit[connector.slug] === "connected" ? "Connected · tools available" : statusByToolkit[connector.slug] === "error" ? "Could not check connection" : "Not connected"}
               </span>
+              {statusByToolkit[connector.slug] === "connected" && (
+                <button type="button" onClick={(event) => { event.stopPropagation(); void refreshConnector(connector); }} className="mt-2 block text-xs font-semibold text-primary underline underline-offset-4">
+                  Refresh available tools
+                </button>
+              )}
+              {statusByToolkit[connector.slug] === "connected" && (
+                <p className="mt-1 text-xs text-muted-foreground">{toolsByToolkit[connector.slug]?.length ?? 0} tools discovered</p>
+              )}
             </div>
           </button>
         ))}
@@ -122,6 +167,21 @@ export function ConnectorsPanel() {
             {connectionError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{connectionError}</p>}
             {["Local device", "Bluetooth devices"].includes(selected.name) && <p className="text-sm text-muted-foreground">This device target uses Android permissions or pairing rather than a cloud account connection.</p>}
             <button type="button" disabled={connecting || ["Local device", "Bluetooth devices"].includes(selected.name)} onClick={() => void connectSelected()} className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">{connecting ? "Preparing secure connection…" : "Connect account"}</button>
+            {statusByToolkit[selected.slug] === "connected" && (
+              <div className="max-h-52 space-y-2 overflow-y-auto rounded-xl border border-border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-foreground">Available tools</p>
+                  <button type="button" disabled={checkingToolkit === selected.slug} onClick={() => void refreshConnector(selected)} className="text-xs font-semibold text-primary underline disabled:opacity-50">Refresh</button>
+                </div>
+                {(toolsByToolkit[selected.slug] || []).length === 0 ? <p className="text-xs text-muted-foreground">No tools were returned for this connection.</p> : (toolsByToolkit[selected.slug] || []).map((tool) => (
+                  <div key={tool.slug} className="rounded-lg bg-muted/50 p-2">
+                    <p className="break-all text-xs font-semibold text-foreground">{tool.name}</p>
+                    {tool.description && <p className="mt-1 text-xs leading-5 text-muted-foreground">{tool.description}</p>}
+                  </div>
+                ))}
+                <p className="text-xs leading-5 text-muted-foreground">Tool discovery is enabled. This panel lists tools; it does not execute external actions.</p>
+              </div>
+            )}
             <button type="button" onClick={() => setSelected(null)} className="w-full rounded-xl border border-border px-4 py-3 font-semibold text-foreground">Close</button>
           </div>
         </div>
