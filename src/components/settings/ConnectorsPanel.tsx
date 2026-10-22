@@ -136,7 +136,7 @@ export function ConnectorsPanel() {
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ toolkit: selected.slug }),
       });
-      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; redirect_url?: string; error?: string; stage?: string; providerStatus?: number; providerCode?: string };
+      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; redirect_url?: string; error?: string; stage?: string; providerStatus?: number; providerCode?: string; providerMessage?: string };
       const redirectRaw = extractComposioRedirect(payload);
       if (!response.ok || !redirectRaw) {
         if (payload.error === "connector_service_not_configured") throw new Error("The secure connector service is not configured on the server. The account has not been connected.");
@@ -152,7 +152,7 @@ export function ConnectorsPanel() {
         if (payload.error === "connector_session_creation_failed" || payload.error === "connector_authorization_link_failed") {
           const stage = payload.stage === "session_creation" || payload.error === "connector_session_creation_failed"
             ? "session creation" : "authorization-link creation";
-          throw new Error("Composio " + stage + " failed" + (providerStatus ? " (HTTP " + providerStatus + (providerCode ? ", code: " + providerCode : "") + ")" : "") + ". No credentials or tokens are included in this diagnostic.");
+          throw new Error("Composio " + stage + " failed" + (providerStatus ? " (HTTP " + providerStatus + (providerCode ? ", code: " + providerCode : "") + ")" : "") + (payload.providerMessage ? ": " + payload.providerMessage : "") + ". No credentials or tokens are included in this diagnostic.");
         }
         throw new Error("Could not start the secure authorization flow (HTTP " + response.status + (payload.error ? ", " + String(payload.error).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) : "") + "). Please retry. If it repeats, share this status text—do not share tokens or API keys.");
       }
