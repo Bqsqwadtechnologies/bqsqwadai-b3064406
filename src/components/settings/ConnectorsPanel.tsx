@@ -1,6 +1,7 @@
 import { ExternalLink, Plug, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { extractComposioRedirect, validateComposioRedirect } from "@/lib/composio-link";
 
 type Connector = {
   name: string;
@@ -135,8 +136,9 @@ export function ConnectorsPanel() {
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ toolkit: selected.slug }),
       });
-      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; error?: string; providerStatus?: number; providerCode?: string };
-      if (!response.ok || !payload.redirectUrl) {
+      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; redirect_url?: string; error?: string; providerStatus?: number; providerCode?: string };
+      const redirectRaw = extractComposioRedirect(payload);
+      if (!response.ok || !redirectRaw) {
         if (payload.error === "connector_service_not_configured") throw new Error("The secure connector service is not configured on the server. The account has not been connected.");
         if (payload.error === "unsupported_connector") throw new Error("This connector does not support account linking yet.");
         const providerStatus = Number(payload.providerStatus || 0);
@@ -152,27 +154,14 @@ export function ConnectorsPanel() {
         }
         throw new Error("Could not start the secure authorization flow. Please try again later.");
       }
-      let redirect: URL;
-      try {
-        redirect = new URL(payload.redirectUrl);
-      } catch {
-        throw new Error("Composio returned an invalid authorization link. Please retry.");
+      // Only exact official Composio Connect Link hosts over HTTPS with a /link/ path.
+      const check = validateComposioRedirect(redirectRaw);
+      if (!check.ok) {
+        throw new Error(check.reason === "invalid"
+          ? "Composio returned an invalid authorization link. Please retry."
+          : "Composio returned an authorization link outside its trusted Connect Link domains. Please retry; if it repeats, contact support.");
       }
-      // Composio has used both hosted Connect Link domains in documented flows.
-      // Trust only those exact HTTPS hosts and the expected /link/ path; never accept
-      // credentials, custom ports, lookalike domains, or arbitrary HTTPS destinations.
-      const trustedComposioHosts = new Set(["app.composio.dev", "connect.composio.dev"]);
-      if (
-        redirect.protocol !== "https:" ||
-        !trustedComposioHosts.has(redirect.hostname.toLowerCase()) ||
-        redirect.port !== "" ||
-        redirect.username !== "" ||
-        redirect.password !== "" ||
-        !redirect.pathname.startsWith("/link/")
-      ) {
-        throw new Error("Composio returned an authorization link outside its trusted Connect Link domains. Please retry; if it repeats, contact support.");
-      }
-      window.location.assign(redirect.toString());
+      window.location.assign(check.url);
     } catch (error) {
       setConnectionError(error instanceof Error ? error.message : "Could not start connector authorization.");
     } finally {
