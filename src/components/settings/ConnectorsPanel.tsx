@@ -150,7 +150,9 @@ export function ConnectorsPanel() {
         if (providerStatus === 429) throw new Error("Composio is temporarily rate-limiting connection requests. Wait briefly and try again.");
         if (providerStatus >= 500) throw new Error("Composio's authorization service returned an error (" + providerStatus + "). Please retry shortly.");
         if (payload.error === "connector_session_creation_failed" || payload.error === "connector_authorization_link_failed") {
-          throw new Error("Secure connection could not be created" + (providerStatus ? " (Composio " + providerStatus + (providerCode ? ": " + providerCode : "") + ")" : "") + ". Please retry; if it repeats, share this error text.");
+          const stage = payload.stage === "session_creation" || payload.error === "connector_session_creation_failed"
+            ? "session creation" : "authorization-link creation";
+          throw new Error("Composio " + stage + " failed" + (providerStatus ? " (HTTP " + providerStatus + (providerCode ? ", code: " + providerCode : "") + ")" : "") + ". No credentials or tokens are included in this diagnostic.");
         }
         throw new Error("Could not start the secure authorization flow (HTTP " + response.status + (payload.error ? ", " + String(payload.error).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) : "") + "). Please retry. If it repeats, share this status text—do not share tokens or API keys.");
       }
