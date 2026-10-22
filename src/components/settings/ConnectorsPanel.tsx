@@ -16,8 +16,8 @@ const CONNECTORS: Connector[] = [
   { name: "Google Calendar", category: "Productivity", slug: "googlecalendar", color: "4285F4", description: "Review events and prepare schedules." },
   { name: "Gmail", category: "Productivity", slug: "gmail", color: "EA4335", description: "Search mail and prepare drafts." },
   { name: "GitHub", category: "Development", slug: "github", color: "FFFFFF", description: "Review repositories, issues and pull requests." },
-  { name: "Microsoft OneDrive", category: "Files & knowledge", slug: "microsoftonedrive", color: "0078D4", description: "Find and summarize authorized cloud files." },
-  { name: "Microsoft Outlook", category: "Productivity", slug: "microsoftoutlook", color: "0078D4", description: "Search mail and prepare drafts." },
+  { name: "Microsoft OneDrive", category: "Files & knowledge", slug: "one_drive", color: "0078D4", description: "Find and summarize authorized cloud files." },
+  { name: "Microsoft Outlook", category: "Productivity", slug: "outlook", color: "0078D4", description: "Search mail and prepare drafts." },
   { name: "Dropbox", category: "Files & knowledge", slug: "dropbox", color: "0061FF", description: "Find and organize approved documents." },
   { name: "Notion", category: "Knowledge", slug: "notion", color: "FFFFFF", description: "Search authorized pages and notes." },
   { name: "Slack", category: "Team collaboration", slug: "slack", color: "E01E5A", description: "Search channels and summarize discussions." },
@@ -152,7 +152,7 @@ export function ConnectorsPanel() {
         if (payload.error === "connector_session_creation_failed" || payload.error === "connector_authorization_link_failed") {
           throw new Error("Secure connection could not be created" + (providerStatus ? " (Composio " + providerStatus + (providerCode ? ": " + providerCode : "") + ")" : "") + ". Please retry; if it repeats, share this error text.");
         }
-        throw new Error("Could not start the secure authorization flow. Please try again later.");
+        throw new Error("Could not start the secure authorization flow (HTTP " + response.status + (payload.error ? ", " + String(payload.error).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) : "") + "). Please retry. If it repeats, share this status text—do not share tokens or API keys.");
       }
       // Only exact official Composio Connect Link hosts over HTTPS with a /link/ path.
       const check = validateComposioRedirect(redirectRaw);
