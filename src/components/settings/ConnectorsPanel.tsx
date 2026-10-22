@@ -141,7 +141,7 @@ export function ConnectorsPanel() {
         if (payload.error === "unsupported_connector") throw new Error("This connector does not support account linking yet.");
         const providerStatus = Number(payload.providerStatus || 0);
         const providerCode = String(payload.providerCode || "").replace(/_/g, " ");
-        if (providerStatus === 401) throw new Error("Composio rejected the server API key (401). Check that the Cloudflare COMPOSIO_API_KEY secret is valid for this Composio project.");
+        if (providerStatus === 401) throw new Error("Composio returned 401: the configured credential is invalid, expired, or the wrong key type. In Composio, open your project → Settings → API Keys and use a Project API key in Cloudflare Worker secrets as COMPOSIO_API_KEY. Do not use an Organization Access Token here. The Worker also supports a user key (uak_...) via COMPOSIO_USER_API_KEY. Replace the secret in Cloudflare and redeploy the Worker, then retry.");
         if (providerStatus === 403) throw new Error("Composio denied the connection request (403). The API key/project may not have permission to create authorization sessions.");
         if (providerStatus === 400) throw new Error("Composio rejected the connection request (400" + (providerCode ? ": " + providerCode : "") + "). Check the toolkit configuration.");
         if (providerStatus === 404) throw new Error("Composio could not find the requested connection resource (404). Try again; if it repeats, check the toolkit setup in Composio.");
