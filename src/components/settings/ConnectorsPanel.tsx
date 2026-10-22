@@ -152,7 +152,7 @@ export function ConnectorsPanel() {
         if (payload.error === "connector_session_creation_failed" || payload.error === "connector_authorization_link_failed") {
           throw new Error("Secure connection could not be created" + (providerStatus ? " (Composio " + providerStatus + (providerCode ? ": " + providerCode : "") + ")" : "") + ". Please retry; if it repeats, share this error text.");
         }
-        throw new Error("Could not start the secure authorization flow. Please try again later.");
+        throw new Error("Could not start the secure authorization flow (HTTP " + response.status + (payload.error ? ", " + String(payload.error).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) : "") + "). Please retry. If it repeats, share this status text—do not share tokens or API keys.");
       }
       // Only exact official Composio Connect Link hosts over HTTPS with a /link/ path.
       const check = validateComposioRedirect(redirectRaw);
