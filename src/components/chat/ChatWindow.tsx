@@ -401,13 +401,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       setInput(text);
       
       if (!error) {
+        const offline = typeof navigator !== "undefined" && !navigator.onLine;
+        const networkFailure = offline || (err instanceof TypeError && /fetch|network|connection/i.test(err.message));
+        const friendlyMessage = networkFailure
+          ? "You're offline or your connection is unstable. Check your internet connection and try again."
+          : "BQ Sqwad AI couldn't complete that request. Please try again.";
         setMessages(prev => [
-          ...prev, 
-          { 
-            id: `err_${Date.now()}`, 
-            role: 'assistant', 
-            content: "Network error: Unable to connect to BQ Sqwad AI. Please check your connection and try again.", 
-            parts: [{ type: 'text', text: "Network error: Unable to connect to BQ Sqwad AI. Please check your connection and try again." }] 
+          ...prev,
+          {
+            id: `err_${Date.now()}`,
+            role: 'assistant',
+            content: friendlyMessage,
+            parts: [{ type: 'text', text: friendlyMessage }]
           } as any
         ]);
       }
@@ -635,14 +640,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 Unable to reach BQ Sqwad AI
               </p>
               <p className="text-sm font-medium text-silver mb-6">
-                {error.message.includes("402") || /insufficient credits|not enough credits/i.test(error.message)
+                {typeof navigator !== "undefined" && !navigator.onLine
+                  ? "You're offline. Reconnect to the internet and try again."
+                  : error.message.includes("402") || /insufficient credits|not enough credits/i.test(error.message)
                   ? "You have run out of credits. Please top up to continue."
                   : error.message.includes("401") || /SIGN_IN_REQUIRED|please sign in|signed out|session has expired/i.test(error.message)
                   ? "Your session has expired. Please sign in again."
-                  : /provider usage rates are not configured|pricing.*not configured/i.test(error.message)
-                  ? "Chat pricing is not configured for the selected AI model yet. Please try again later."
-                  : /no ai provider is configured/i.test(error.message)
-                  ? "The AI service is temporarily unavailable. Please try again shortly."
                   : "Something went wrong while generating your response. Please try again."}
               </p>
               <div className="flex flex-col gap-3">
