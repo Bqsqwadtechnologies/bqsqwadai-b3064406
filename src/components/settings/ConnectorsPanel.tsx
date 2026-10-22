@@ -29,7 +29,6 @@ const CONNECTORS: Connector[] = [
   { name: "Figma", category: "Design", slug: "figma", color: "F24E1E", description: "Work with design references and handoff notes." },
   { name: "Jira", category: "Project management", slug: "jira", color: "0052CC", description: "Review issues and project status." },
   { name: "Airtable", category: "Data", slug: "airtable", color: "18BFFF", description: "Work with approved records and tables." },
-  { name: "Zapier", category: "Automation", slug: "zapier", color: "FF4A00", description: "Potentially trigger approved workflows after setup." },
 ];
 
 function ConnectorLogo({ connector }: { connector: Connector }) {
