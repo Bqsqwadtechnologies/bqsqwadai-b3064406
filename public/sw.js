@@ -1,7 +1,7 @@
 // BQ Sqwad AI Service Worker
-// Version: 2.4.1 — invalidate cached notification logo and resolve current admin upload; install remains fail-safe.
+// Version: 2.4.2 — evict stale cached page code (Connectors link check); install remains fail-safe.
 
-const CACHE_VERSION = "2.4.1";
+const CACHE_VERSION = "2.4.2";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
