@@ -21,6 +21,7 @@ import { Route as CameraRouteImport } from './routes/camera'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
 import { Route as CompanionRouteImport } from './routes/companion'
+import { Route as ConnectorsRouteImport } from './routes/connectors'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CopyrightRouteImport } from './routes/copyright'
 import { Route as CreditsRouteImport } from './routes/credits'
@@ -155,6 +156,11 @@ const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
 const CompanionRoute = CompanionRouteImport.update({
   id: '/companion',
   path: '/companion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectorsRoute = ConnectorsRouteImport.update({
+  id: '/connectors',
+  path: '/connectors',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -552,6 +558,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof ChatRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
+  '/connectors': typeof ConnectorsRoute
   '/contact': typeof ContactRoute
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
@@ -640,6 +647,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
+  '/connectors': typeof ConnectorsRoute
   '/contact': typeof ContactRoute
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
@@ -730,6 +738,7 @@ export interface FileRoutesById {
   '/chat': typeof ChatRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
+  '/connectors': typeof ConnectorsRoute
   '/contact': typeof ContactRoute
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
@@ -821,6 +830,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/community-guidelines'
     | '/companion'
+    | '/connectors'
     | '/contact'
     | '/copyright'
     | '/credits'
@@ -909,6 +919,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/community-guidelines'
     | '/companion'
+    | '/connectors'
     | '/contact'
     | '/copyright'
     | '/credits'
@@ -998,6 +1009,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/community-guidelines'
     | '/companion'
+    | '/connectors'
     | '/contact'
     | '/copyright'
     | '/credits'
@@ -1088,6 +1100,7 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   CommunityGuidelinesRoute: typeof CommunityGuidelinesRoute
   CompanionRoute: typeof CompanionRoute
+  ConnectorsRoute: typeof ConnectorsRoute
   ContactRoute: typeof ContactRoute
   CopyrightRoute: typeof CopyrightRoute
   CreditsRoute: typeof CreditsRoute
@@ -1246,6 +1259,13 @@ declare module '@tanstack/react-router' {
       path: '/companion'
       fullPath: '/companion'
       preLoaderRoute: typeof CompanionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connectors': {
+      id: '/connectors'
+      path: '/connectors'
+      fullPath: '/connectors'
+      preLoaderRoute: typeof ConnectorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -1813,6 +1833,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   CommunityGuidelinesRoute: CommunityGuidelinesRoute,
   CompanionRoute: CompanionRoute,
+  ConnectorsRoute: ConnectorsRoute,
   ContactRoute: ContactRoute,
   CopyrightRoute: CopyrightRoute,
   CreditsRoute: CreditsRoute,
