@@ -57,6 +57,9 @@ export function ConnectorsPanel() {
   const [toolsByToolkit, setToolsByToolkit] = useState<Record<string, ConnectorTool[]>>({});
   const [checkingToolkit, setCheckingToolkit] = useState<string | null>(null);
   const [statusByToolkit, setStatusByToolkit] = useState<Record<string, "connected" | "not-connected" | "error">>({});
+  const [accessModeByToolkit, setAccessModeByToolkit] = useState<Record<string, "read_only" | "full_access">>({});
+  const [savingAccessToolkit, setSavingAccessToolkit] = useState<string | null>(null);
+  const [accessSaveError, setAccessSaveError] = useState<string | null>(null);
 
   const refreshConnector = useCallback(async (connector: Connector) => {
     const user = getFirebaseAuth().currentUser;
@@ -71,9 +74,15 @@ export function ConnectorsPanel() {
       if (response.ok && Array.isArray(payload.tools)) {
         setToolsByToolkit((current) => ({ ...current, [connector.slug]: payload.tools! }));
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "connected" }));
+        const permissionResponse = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/permissions?toolkit=${encodeURIComponent(connector.slug)}`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        const permissionPayload = await permissionResponse.json().catch(() => ({})) as { accessMode?: "read_only" | "full_access" };
+        setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: permissionResponse.ok && permissionPayload.accessMode === "full_access" ? "full_access" : "read_only" }));
       } else if (response.status === 404 || payload.error === "connector_not_initialized") {
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "not-connected" }));
         setToolsByToolkit((current) => ({ ...current, [connector.slug]: [] }));
+        setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: "read_only" }));
       } else {
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "error" }));
       }
@@ -88,6 +97,30 @@ export function ConnectorsPanel() {
     if (!getFirebaseAuth().currentUser) return;
     CONNECTORS.forEach((connector) => { void refreshConnector(connector); });
   }, [refreshConnector]);
+
+  const saveAccessMode = async (connector: Connector, accessMode: "read_only" | "full_access") => {
+    const user = getFirebaseAuth().currentUser;
+    if (!user) { setAccessSaveError("Sign in before changing connector permissions."); return; }
+    setSavingAccessToolkit(connector.slug);
+    setAccessSaveError(null);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/permissions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ toolkit: connector.slug, accessMode }),
+      });
+      const payload = await response.json().catch(() => ({})) as { accessMode?: string; error?: string };
+      if (!response.ok || payload.accessMode !== accessMode) {
+        throw new Error(payload.error === "connector_not_initialized" ? "Connect this account before changing its permissions." : "Could not save this permission choice. Please try again.");
+      }
+      setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: accessMode }));
+    } catch (error) {
+      setAccessSaveError(error instanceof Error ? error.message : "Could not save connector permissions.");
+    } finally {
+      setSavingAccessToolkit((current) => current === connector.slug ? null : current);
+    }
+  };
 
   const connectSelected = async () => {
     if (!selected) return;
@@ -161,6 +194,25 @@ export function ConnectorsPanel() {
               <button type="button" aria-label="Close connector details" onClick={() => setSelected(null)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><X className="size-5" /></button>
             </div>
             <p className="text-sm leading-6 text-muted-foreground">{selected.description}</p>
+            {statusByToolkit[selected.slug] === "connected" && (
+              <div className="space-y-2 rounded-2xl border border-border p-4">
+                <label htmlFor="connector-access-mode" className="block text-sm font-semibold text-foreground">Permission for {selected.name}</label>
+                <select
+                  id="connector-access-mode"
+                  value={accessModeByToolkit[selected.slug] || "read_only"}
+                  disabled={savingAccessToolkit === selected.slug}
+                  onChange={(event) => void saveAccessMode(selected, event.target.value === "full_access" ? "full_access" : "read_only")}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground disabled:opacity-60"
+                >
+                  <option value="read_only">Read-only — search and view information</option>
+                  <option value="full_access">Full access — allow supported changes and actions</option>
+                </select>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {savingAccessToolkit === selected.slug ? "Saving permission…" : accessModeByToolkit[selected.slug] === "full_access" ? "BQ Sqwad AI may use supported actions for this service when you request them." : "BQ Sqwad AI can search and read this service, but cannot change its data."}
+                </p>
+                {accessSaveError && <p role="alert" className="text-xs text-destructive">{accessSaveError}</p>}
+              </div>
+            )}
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm leading-6 text-foreground">
               <strong>Secure account connection.</strong> Continue to the provider authorization page to choose what BQ Sqwad AI may access. You can cancel there at any time.
             </div>
