@@ -152,8 +152,26 @@ export function ConnectorsPanel() {
         }
         throw new Error("Could not start the secure authorization flow. Please try again later.");
       }
-      const redirect = new URL(payload.redirectUrl);
-      if (redirect.protocol !== "https:" || redirect.hostname !== "app.composio.dev") throw new Error("The authorization service returned an untrusted destination.");
+      let redirect: URL;
+      try {
+        redirect = new URL(payload.redirectUrl);
+      } catch {
+        throw new Error("Composio returned an invalid authorization link. Please retry.");
+      }
+      // Composio has used both hosted Connect Link domains in documented flows.
+      // Trust only those exact HTTPS hosts and the expected /link/ path; never accept
+      // credentials, custom ports, lookalike domains, or arbitrary HTTPS destinations.
+      const trustedComposioHosts = new Set(["app.composio.dev", "connect.composio.dev"]);
+      if (
+        redirect.protocol !== "https:" ||
+        !trustedComposioHosts.has(redirect.hostname.toLowerCase()) ||
+        redirect.port !== "" ||
+        redirect.username !== "" ||
+        redirect.password !== "" ||
+        !redirect.pathname.startsWith("/link/")
+      ) {
+        throw new Error("Composio returned an authorization link outside its trusted Connect Link domains. Please retry; if it repeats, contact support.");
+      }
       window.location.assign(redirect.toString());
     } catch (error) {
       setConnectionError(error instanceof Error ? error.message : "Could not start connector authorization.");
