@@ -157,9 +157,18 @@ export function ConnectorsPanel() {
       // Only exact official Composio Connect Link hosts over HTTPS with a /link/ path.
       const check = validateComposioRedirect(redirectRaw);
       if (!check.ok) {
+        // Show only the origin and path for support diagnostics. Never expose
+        // query parameters, which may contain short-lived authorization data.
+        let safeDestination = "unparseable destination";
+        try {
+          const diagnosticUrl = new URL(redirectRaw);
+          safeDestination = diagnosticUrl.origin + diagnosticUrl.pathname.slice(0, 120);
+        } catch {
+          // Keep the generic diagnostic for malformed URLs.
+        }
         throw new Error(check.reason === "invalid"
-          ? "Composio returned an invalid authorization link. Please retry."
-          : "Composio returned an authorization link outside its trusted Connect Link domains. Please retry; if it repeats, contact support.");
+          ? "Composio returned an invalid authorization link (" + safeDestination + "). Please retry."
+          : "Composio returned an authorization link outside the trusted Connect Link domains (" + safeDestination + "). The link was blocked for security; no account was connected. Please share this host/path with support.");
       }
       window.location.assign(check.url);
     } catch (error) {
