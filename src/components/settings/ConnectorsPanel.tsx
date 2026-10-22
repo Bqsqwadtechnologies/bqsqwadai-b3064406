@@ -135,10 +135,21 @@ export function ConnectorsPanel() {
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ toolkit: selected.slug }),
       });
-      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; error?: string };
+      const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; error?: string; providerStatus?: number; providerCode?: string };
       if (!response.ok || !payload.redirectUrl) {
-        if (payload.error === "connector_service_not_configured") throw new Error("Secure connector service is not configured on the server yet. The account has not been connected.");
+        if (payload.error === "connector_service_not_configured") throw new Error("The secure connector service is not configured on the server. The account has not been connected.");
         if (payload.error === "unsupported_connector") throw new Error("This connector does not support account linking yet.");
+        const providerStatus = Number(payload.providerStatus || 0);
+        const providerCode = String(payload.providerCode || "").replace(/_/g, " ");
+        if (providerStatus === 401) throw new Error("Composio rejected the server API key (401). Check that the Cloudflare COMPOSIO_API_KEY secret is valid for this Composio project.");
+        if (providerStatus === 403) throw new Error("Composio denied the connection request (403). The API key/project may not have permission to create authorization sessions.");
+        if (providerStatus === 400) throw new Error("Composio rejected the connection request (400" + (providerCode ? ": " + providerCode : "") + "). Check the toolkit configuration.");
+        if (providerStatus === 404) throw new Error("Composio could not find the requested connection resource (404). Try again; if it repeats, check the toolkit setup in Composio.");
+        if (providerStatus === 429) throw new Error("Composio is temporarily rate-limiting connection requests. Wait briefly and try again.");
+        if (providerStatus >= 500) throw new Error("Composio's authorization service returned an error (" + providerStatus + "). Please retry shortly.");
+        if (payload.error === "connector_session_creation_failed" || payload.error === "connector_authorization_link_failed") {
+          throw new Error("Secure connection could not be created" + (providerStatus ? " (Composio " + providerStatus + (providerCode ? ": " + providerCode : "") + ")" : "") + ". Please retry; if it repeats, share this error text.");
+        }
         throw new Error("Could not start the secure authorization flow. Please try again later.");
       }
       const redirect = new URL(payload.redirectUrl);
