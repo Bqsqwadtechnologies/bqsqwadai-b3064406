@@ -67,6 +67,11 @@ export function ConnectorsPanel() {
     setCheckingToolkit(connector.slug);
     try {
       const idToken = await user.getIdToken();
+      const permissionResponse = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/permissions?toolkit=${encodeURIComponent(connector.slug)}`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      const permissionPayload = await permissionResponse.json().catch(() => ({})) as { accessMode?: "read_only" | "full_access" };
+      setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: permissionResponse.ok && permissionPayload.accessMode === "full_access" ? "full_access" : "read_only" }));
       const response = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/tools?toolkit=${encodeURIComponent(connector.slug)}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
@@ -74,11 +79,6 @@ export function ConnectorsPanel() {
       if (response.ok && Array.isArray(payload.tools)) {
         setToolsByToolkit((current) => ({ ...current, [connector.slug]: payload.tools! }));
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "connected" }));
-        const permissionResponse = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/permissions?toolkit=${encodeURIComponent(connector.slug)}`, {
-          headers: { Authorization: `Bearer ${idToken}` },
-        });
-        const permissionPayload = await permissionResponse.json().catch(() => ({})) as { accessMode?: "read_only" | "full_access" };
-        setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: permissionResponse.ok && permissionPayload.accessMode === "full_access" ? "full_access" : "read_only" }));
       } else if (response.status === 404 || payload.error === "connector_not_initialized") {
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "not-connected" }));
         setToolsByToolkit((current) => ({ ...current, [connector.slug]: [] }));
@@ -194,7 +194,7 @@ export function ConnectorsPanel() {
               <button type="button" aria-label="Close connector details" onClick={() => setSelected(null)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><X className="size-5" /></button>
             </div>
             <p className="text-sm leading-6 text-muted-foreground">{selected.description}</p>
-            {statusByToolkit[selected.slug] === "connected" && (
+            {!["Local device", "Bluetooth devices"].includes(selected.name) && (
               <div className="space-y-2 rounded-2xl border border-border p-4">
                 <label htmlFor="connector-access-mode" className="block text-sm font-semibold text-foreground">Permission for {selected.name}</label>
                 <select
