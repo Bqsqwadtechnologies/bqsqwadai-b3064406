@@ -138,20 +138,13 @@ export function ConnectorsPanel() {
       const payload = await response.json().catch(() => ({})) as { redirectUrl?: string; redirect_url?: string; error?: string; stage?: string; providerStatus?: number; providerCode?: string; providerMessage?: string };
       const redirectRaw = extractComposioRedirect(payload);
       if (!response.ok || !redirectRaw) {
-        if (payload.error === "connector_service_not_configured") throw new Error("The secure connector service is not configured on the server. The account has not been connected.");
-        if (payload.error === "unsupported_connector") throw new Error("This connector does not support account linking yet.");
-        const providerStatus = Number(payload.providerStatus || 0);
-        const providerCode = String(payload.providerCode || "").replace(/_/g, " ");
-        if (providerStatus === 401) throw new Error("Composio returned 401: the configured credential is invalid, expired, or the wrong key type. In Composio, open your project → Settings → API Keys and use a Project API key in Cloudflare Worker secrets as COMPOSIO_API_KEY. Do not use an Organization Access Token here. The Worker also supports a user key (uak_...) via COMPOSIO_USER_API_KEY. Replace the secret in Cloudflare and redeploy the Worker, then retry.");
-        if (providerStatus === 403) throw new Error("Composio denied the connection request (403). The API key/project may not have permission to create authorization sessions.");
-        if (providerStatus === 400) throw new Error("Composio rejected the connection request (400" + (providerCode ? ": " + providerCode : "") + "). Check the toolkit configuration.");
-        if (providerStatus === 404) throw new Error("Composio could not find the requested connection resource (404). Try again; if it repeats, check the toolkit setup in Composio.");
-        if (providerStatus === 429) throw new Error("Composio is temporarily rate-limiting connection requests. Wait briefly and try again.");
-        if (providerStatus >= 500) throw new Error("Composio's authorization service returned an error (" + providerStatus + "). Please retry shortly.");
-        if (payload.error === "connector_session_creation_failed" || payload.error === "connector_authorization_link_failed") {
-          throw new Error("Secure connection could not be created" + (providerStatus ? " (Composio " + providerStatus + (providerCode ? ": " + providerCode : "") + ")" : "") + ". Please retry; if it repeats, share this error text.");
-        }
-        throw new Error("Could not start the secure authorization flow (HTTP " + response.status + (payload.error ? ", " + String(payload.error).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) : "") + "). Please retry. If it repeats, share this status text—do not share tokens or API keys.");
+        console.warn("[Connectors] Authorization link request failed", {
+          status: response.status,
+          error: String(payload.error || "unknown").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60),
+          providerStatus: Number(payload.providerStatus || 0) || undefined,
+          providerCode: String(payload.providerCode || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) || undefined,
+        });
+        throw new Error("We couldn't connect this service right now. Check your internet connection and try again.");
       }
       // Only exact official Composio Connect Link hosts over HTTPS with a /link/ path.
       const check = validateComposioRedirect(redirectRaw);
@@ -171,7 +164,16 @@ export function ConnectorsPanel() {
       }
       window.location.assign(check.url);
     } catch (error) {
-      setConnectionError(error instanceof Error ? error.message : "Could not start connector authorization.");
+      const offline = typeof navigator !== "undefined" && !navigator.onLine;
+      console.warn("[Connectors] Authorization flow could not be started", {
+        offline,
+        errorType: error instanceof Error ? error.name : "unknown",
+      });
+      setConnectionError(offline
+        ? "You're offline. Reconnect to the internet and try again."
+        : error instanceof Error && /trusted|invalid authorization link/i.test(error.message)
+          ? "We couldn't verify the secure connection link. Please try again later."
+          : "We couldn't connect this service right now. Check your internet connection and try again.");
     } finally {
       setConnecting(false);
     }
