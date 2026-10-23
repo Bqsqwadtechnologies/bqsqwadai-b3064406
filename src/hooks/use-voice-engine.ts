@@ -300,10 +300,10 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         // by speaking again. Explicit end commands also tear down camera/mic tracks and billing.
         const normalizedCommand = spoken.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
         const endSessionCommand =
-          /^(stop|stop now|end it|end this|end session|end the session|stop session|stop the session|disconnect|close live|close the live session)$/.test(normalizedCommand) ||
+          /^(stop|stop now|stop talking|end it|end this|end session|end the session|stop session|stop the session|disconnect|close live|close the live session)$/.test(normalizedCommand) ||
           ["end live voice", "stop live voice", "end live camera", "stop live camera", "end live session", "stop live session", "turn off live voice", "turn off live camera", "end this live session", "stop this live session", "stop the live session", "end the live session"].some((phrase) => normalizedCommand.includes(phrase));
         const stopSpeakingCommand =
-          ["stop talking", "stop speaking", "be quiet", "silence", "quiet please"].includes(normalizedCommand);
+          ["stop speaking", "be quiet", "silence", "quiet please"].includes(normalizedCommand);
         if (endSessionCommand || stopSpeakingCommand) {
           turnSeqRef.current += 1;
           replyAbortRef.current?.abort();
