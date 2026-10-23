@@ -98,6 +98,8 @@ export type VoiceEngineOptions = {
   /** Fires after each completed exchange (for chat persistence / transcripts). */
   onTurn?: (user: string, assistant: string) => void;
   onError?: (message: string) => void;
+  /** End the owning live voice/camera session when the user gives a clear end-session command. */
+  onEndSessionCommand?: () => void;
   /** Called when the engine wants an ID token for the server call. */
   getIdToken: () => Promise<string>;
   /** Speak replies aloud (the user can mute the AI voice separately). */
@@ -293,6 +295,28 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
         setTranscript(spoken);
         setAnswer("");
         trace.meta({ questionChars: spoken.length });
+
+        // Treat live-session commands locally so the AI does not answer "stop talking"
+        // by speaking again. Explicit end commands also tear down camera/mic tracks and billing.
+        const normalizedCommand = spoken.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+        const endSessionCommand =
+          /^(stop|stop now|end it|end this|end session|end the session|stop session|stop the session|disconnect|close live|close the live session)$/.test(normalizedCommand) ||
+          ["end live voice", "stop live voice", "end live camera", "stop live camera", "end live session", "stop live session", "turn off live voice", "turn off live camera", "end this live session", "stop this live session", "stop the live session", "end the live session"].some((phrase) => normalizedCommand.includes(phrase));
+        const stopSpeakingCommand =
+          ["stop talking", "stop speaking", "be quiet", "silence", "quiet please"].includes(normalizedCommand);
+        if (endSessionCommand || stopSpeakingCommand) {
+          turnSeqRef.current += 1;
+          replyAbortRef.current?.abort();
+          replyAbortRef.current = null;
+          cancelSpeech();
+          busyRef.current = false;
+          if (endSessionCommand) {
+            optionsRef.current.onEndSessionCommand?.();
+          } else if (idRef.current) {
+            setEngineState(mutedRef.current ? "paused" : "listening");
+          }
+          return;
+        }
 
         // Device commands are executed by the shared Device Action Engine before
         // any model call, and the spoken reply is the real device outcome.
