@@ -22,7 +22,7 @@ const CONNECTORS: Connector[] = [
   { name: "Notion", category: "Knowledge", slug: "notion", color: "FFFFFF", description: "Search authorized pages and notes." },
   { name: "Slack", category: "Team collaboration", slug: "slack", color: "E01E5A", description: "Search channels and summarize discussions." },
   { name: "Trello", category: "Project management", slug: "trello", color: "0052CC", description: "Review boards and organize tasks." },
-  { name: "Linear", category: "Project management", slug: "linear", color: "5E6AD2", description: "Review issues and project status." },
+  { name: "Linear", category: "Project management", slug: "linear_mcp", color: "5E6AD2", description: "Review issues and project status." },
   { name: "Google Docs", category: "Documents", slug: "googledocs", color: "4285F4", description: "Create and summarize documents after authorization." },
   { name: "Google Sheets", category: "Data", slug: "googlesheets", color: "34A853", description: "Analyze authorized spreadsheet data." },
   { name: "Google Meet", category: "Meetings", slug: "googlemeet", color: "00897B", description: "Prepare meeting notes from supported source material." },
