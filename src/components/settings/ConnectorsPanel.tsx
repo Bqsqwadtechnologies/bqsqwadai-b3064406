@@ -143,6 +143,8 @@ export function ConnectorsPanel() {
         if (payload.error === "unsupported_connector") throw new Error("This connector does not support account linking yet.");
         const providerStatus = Number(payload.providerStatus || 0);
         const providerCode = String(payload.providerCode || "").replace(/_/g, " ");
+        const providerMessage = String(payload.providerMessage || "").replace(/[\\r\\n\\t]/g, " ").replace(/[^a-zA-Z0-9 .,:_()/-]/g, "").trim().slice(0, 180);
+        const stage = payload.stage === "session_creation" ? "session creation" : payload.stage === "authorization_link" ? "authorization link creation" : "";
         const providerMessage = String(payload.providerMessage || "").trim();
         const stage = String(payload.stage || "").replace(/_/g, " ");
         if (providerStatus === 401) throw new Error("Composio returned 401: the configured credential is invalid, expired, or the wrong key type. In Composio, open your project → Settings → API Keys and use a Project API key in Cloudflare Worker secrets as COMPOSIO_API_KEY. Do not use an Organization Access Token here. The Worker also supports a user key (uak_...) via COMPOSIO_USER_API_KEY. Replace the secret in Cloudflare and redeploy the Worker, then retry.");
