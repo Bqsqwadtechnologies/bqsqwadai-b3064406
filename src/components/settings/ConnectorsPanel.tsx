@@ -49,6 +49,7 @@ function ConnectorLogo({ connector }: { connector: Connector }) {
 }
 
 type ConnectorTool = { slug: string; name: string; description: string };
+type ConnectorLinkErrorPayload = { redirectUrl?: string; redirect_url?: string; error?: string; stage?: string; providerStatus?: number; providerCode?: string; providerMessage?: string };
 
 export function ConnectorsPanel() {
   const [selected, setSelected] = useState<Connector | null>(null);
@@ -186,7 +187,7 @@ export function ConnectorsPanel() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {CONNECTORS.map((connector) => (
-          <button type="button" key={connector.slug} onClick={() => { setSelected(connector); setConnectionError(null); }} className="flex min-w-0 w-full items-start gap-3 rounded-2xl border border-border/70 bg-background/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <div key={connector.slug} role="button" tabIndex={0} onClick={() => { setSelected(connector); setConnectionError(null); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(connector); setConnectionError(null); } }} className="flex min-w-0 w-full cursor-pointer items-start gap-3 rounded-2xl border border-border/70 bg-background/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <ConnectorLogo connector={connector} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-foreground">{connector.name}</div>
