@@ -432,6 +432,28 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   }, [liveMode, flushBilling, voice, stopEverything, onExit]);
   endSessionRef.current = () => { void end(); };
 
+  // If the assistant explicitly announces that it is ending the live session,
+  // perform the teardown instead of leaving the microphone/camera running.
+  const handledAssistantEndRef = useRef("");
+  useEffect(() => {
+    const answer = voice.answer.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+    if (!active || !answer || answer === handledAssistantEndRef.current) return;
+    const explicitEnd = [
+      "i am ending this live session now",
+      "i m ending this live session now",
+      "i will end this live session now",
+      "i ll end this live session now",
+      "i am stopping the live camera now",
+      "i m stopping the live camera now",
+      "i am ending the live voice session now",
+      "i m ending the live voice session now",
+    ].some((phrase) => answer.includes(phrase));
+    if (explicitEnd) {
+      handledAssistantEndRef.current = answer;
+      endSessionRef.current();
+    }
+  }, [active, voice.answer]);
+
   const orbState: OrbState = !active ? "idle" : voice.state === "error" ? "error" : status === "processing" ? "thinking" : status === "speaking" ? "speaking" : micOn ? "listening" : "idle";
 
   const activeVoice = voiceById(voiceSettings.voiceId);
