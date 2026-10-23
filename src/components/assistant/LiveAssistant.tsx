@@ -242,8 +242,10 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     return dataUrl;
   }, []);
 
+  const endSessionRef = useRef<() => void>(() => {});
   const voice = useVoiceEngine({
     settings: voiceSettings,
+    onEndSessionCommand: () => endSessionRef.current(),
     voiceOut: voiceOn,
     getExternalStream: () => streamRef.current,
     getFrame: liveMode === "camera" ? captureFrame : undefined,
@@ -428,6 +430,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     if (onExit) onExit();
     stopEverything();
   }, [liveMode, flushBilling, voice, stopEverything, onExit]);
+  endSessionRef.current = () => { void end(); };
 
   const orbState: OrbState = !active ? "idle" : voice.state === "error" ? "error" : status === "processing" ? "thinking" : status === "speaking" ? "speaking" : micOn ? "listening" : "idle";
 
