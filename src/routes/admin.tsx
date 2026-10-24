@@ -161,6 +161,10 @@ const AdminTestCenter = lazy(() =>
   import("@/components/admin/AdminTestCenter").then((m) => ({ default: m.AdminTestCenter })),
 );
 
+const AdminSupportConsole = lazy(() =>
+  import("@/components/admin/AdminSupportConsole").then((m) => ({ default: m.AdminSupportConsole })),
+);
+
 const AdminTokenPricing = lazy(() =>
   import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
 );
@@ -197,6 +201,13 @@ type Category = {
 };
 
 const CATEGORIES: Category[] = [
+  {
+    id: "user-support",
+    label: "User Support Console",
+    icon: ShieldCheck,
+    keywords: ["support", "diagnostics", "client errors", "find user", "account help", "credits", "google sign in", "connectors doctor", "reference code"],
+    render: () => <AdminSupportConsole />,
+  },
   {
     id: "support-inbox",
     label: "User messages & feedback",
