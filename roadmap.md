@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Owner production repair (website only): unified authorized support console, scoped roles/actions and audit, authenticated issue intake, safe catalog/payment diagnostics, regression tests; no publish, workflows, payment changes or production migration.
+
 - [x] Main chat blocker: production logs confirmed Firestore rejected unsupported create writes before inference; corrected REST resource names and exclusive update/exists:false creates. Four new contract/concurrency tests; all 75 website tests pass, automatic build OK, guest composer/sign-in prompt retains draft without runtime errors. Credits pricing binding restored; no deployment or Paystack changes.
 - [ ] Main chat signed-in reply verification: blocked by unavailable Firebase browser session; the published site still uses its previous version because no deployment was requested. Separate audit follow-up: stream-failure reservation cleanup, awaited settlement and first-profile initialization race remain unverified.
 
