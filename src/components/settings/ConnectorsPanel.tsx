@@ -144,13 +144,8 @@ export function ConnectorsPanel() {
           providerStatus: Number(payload.providerStatus || 0) || undefined,
           providerCode: String(payload.providerCode || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60) || undefined,
         });
-        const diagnostic = [
-          payload.stage ? String(payload.stage).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) : "",
-          Number(payload.providerStatus || 0) > 0 ? "Composio HTTP " + Number(payload.providerStatus) : "Worker HTTP " + response.status,
-          payload.providerCode ? String(payload.providerCode).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) : "",
-          payload.error ? String(payload.error).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) : "",
-        ].filter(Boolean).join(" · ");
-        throw new Error("Connector setup failed: " + diagnostic + ". The account was not connected. Share this diagnostic with support.");
+        const safeCode = String(payload.error || "connector_provider_rejected").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+        throw new Error(safeCode || "connector_provider_rejected");
       }
       // Only exact official Composio Connect Link hosts over HTTPS with a /link/ path.
       const check = validateComposioRedirect(redirectRaw);
@@ -175,13 +170,18 @@ export function ConnectorsPanel() {
         offline,
         errorType: error instanceof Error ? error.name : "unknown",
       });
+      const code = error instanceof Error ? error.message : "";
       setConnectionError(offline
         ? "You're offline. Reconnect to the internet and try again."
-        : error instanceof Error && /trusted|invalid authorization link/i.test(error.message)
+        : /trusted|invalid authorization link/i.test(code)
           ? "We couldn't verify the secure connection link. Please try again later."
-          : error instanceof Error && error.message.startsWith("Connector setup failed:")
-            ? error.message
-            : "We couldn't connect this service right now. Check your internet connection and try again.");
+          : code === "connector_service_not_configured"
+            ? "Connector setup is not complete yet. Contact the BQ Sqwad AI administrator."
+            : code === "connector_needs_auth"
+              ? "Sign in to the provider and authorize this service to continue."
+              : code.startsWith("connector_")
+                ? "The connector provider could not start authorization. Please try again later."
+                : "We couldn't connect this service right now. Check your internet connection and try again.");
     } finally {
       setConnecting(false);
     }
@@ -246,13 +246,13 @@ export function ConnectorsPanel() {
                 <p className="text-xs leading-5 text-muted-foreground">
                   {savingAccessToolkit === selected.slug ? "Saving permission…" : accessModeByToolkit[selected.slug] === "full_access" ? "BQ Sqwad AI may use supported actions for this service when you request them." : "BQ Sqwad AI can search and read this service, but cannot change its data."}
                 </p>
-                {accessSaveError && <p role="alert" className="text-xs text-destructive">{accessSaveError}</p>}
+                {accessSaveError && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{accessSaveError}</p>}
               </div>
             )}
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm leading-6 text-foreground">
               <strong>Secure account connection.</strong> Continue to the provider authorization page to choose what BQ Sqwad AI may access. You can cancel there at any time.
             </div>
-            {connectionError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{connectionError}</p>}
+            {connectionError && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-300">{connectionError}</p>}
             {["Local device", "Bluetooth devices"].includes(selected.name) && <p className="text-sm text-muted-foreground">This device target uses Android permissions or pairing rather than a cloud account connection.</p>}
             <button type="button" disabled={connecting || statusByToolkit[selected.slug] === "connected" || ["Local device", "Bluetooth devices"].includes(selected.name)} onClick={() => void connectSelected()} className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">{connecting ? "Preparing secure connection…" : statusByToolkit[selected.slug] === "connected" ? "Account already connected" : "Connect account"}</button>
             {statusByToolkit[selected.slug] === "connected" && <p className="text-center text-xs text-muted-foreground">This account is already connected. Use Refresh to reload its available tools instead of starting another authorization flow.</p>}
