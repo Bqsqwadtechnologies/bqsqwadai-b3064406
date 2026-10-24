@@ -33,6 +33,8 @@ export const ADMIN_PERMISSIONS = [
   "system.lockdown",
   "system.maintenance",
   "system.manage",
+  "diagnostics.read",
+  "support.credits",
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
@@ -63,6 +65,8 @@ export const PERMISSION_LABEL: Record<AdminPermission, string> = {
   "system.lockdown": "Activate / deactivate emergency lockdown",
   "system.maintenance": "Toggle maintenance mode",
   "system.manage": "Manage branding and global application configuration",
+  "diagnostics.read": "Read sanitized diagnostics and catalog checks",
+  "support.credits": "Correct account credits with reason and audit",
 };
 
 export const ADMIN_ROLES = [
@@ -71,16 +75,18 @@ export const ADMIN_ROLES = [
   "finance_admin",
   "support_admin",
   "content_admin",
+  "operations_admin",
 ] as const;
 
 export type AdminRole = (typeof ADMIN_ROLES)[number];
 
 export const ROLE_LABEL: Record<AdminRole, string> = {
   super_admin: "Super Admin",
-  platform_admin: "Platform Admin",
-  finance_admin: "Finance Admin",
-  support_admin: "Support Admin",
-  content_admin: "Content / Curriculum Admin",
+  platform_admin: "Admin",
+  finance_admin: "Billing Support",
+  support_admin: "Support Agent / Customer Care",
+  content_admin: "Editor / Content Manager",
+  operations_admin: "Diagnostics / Operations",
 };
 
 export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
@@ -89,12 +95,15 @@ export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
   finance_admin: "Billing, refunds, revenue and payouts. No access to user conversations.",
   support_admin: "Account support and tickets, limited to what a fix requires.",
   content_admin: "AI training data, curricula and knowledge uploads. No billing, no PII.",
+  operations_admin: "Sanitized diagnostics, catalog health and incident triage. No billing changes or role management.",
 };
 
 /** Super Admin is intentionally not listed: it holds every permission. */
 export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
   super_admin: [...ADMIN_PERMISSIONS],
   platform_admin: [
+    "support.tickets",
+    "diagnostics.read",
     "system.manage",
     "users.read",
     "users.manage",
@@ -114,19 +123,24 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     "system.maintenance",
   ],
   finance_admin: [
+    "users.read",
+    "support.tickets",
+    "diagnostics.read",
     "billing.read",
     "billing.refund",
     "pricing.manage",
     "packages.manage",
     "analytics.read",
   ],
-  support_admin: ["users.read", "support.tickets"],
+  support_admin: ["users.read", "support.tickets", "diagnostics.read"],
   content_admin: [
+    "announcements.manage",
     "training.manage",
     "curriculum.manage",
     "content.moderate",
     "learning.certificates",
   ],
+  operations_admin: ["users.read", "support.tickets", "diagnostics.read"],
 };
 
 /** Fields a role is allowed to receive when reading a user record. */
@@ -136,6 +150,7 @@ export const ROLE_USER_FIELDS: Record<AdminRole, "all" | string[]> = {
   finance_admin: ["uid", "userId", "email", "subscriptionPlan", "credits", "subCredits"],
   support_admin: ["uid", "userId", "email", "fullName", "subscriptionPlan", "suspended", "credits"],
   content_admin: ["uid", "userId"],
+  operations_admin: ["uid", "userId", "subscriptionPlan", "suspended"],
 };
 
 /**
@@ -193,7 +208,14 @@ export const STEP_UP_ACTIONS: (SensitiveAction | AdminPermission)[] = [
 export const STEP_UP_MINUTES = 5;
 
 export function roleHasPermission(role: AdminRole, permission: AdminPermission): boolean {
+  if (permission === "admins.manage") return role === "super_admin";
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
+}
+
+/** Extra grants never permit delegation of the owner's role-management power. */
+export function hasAdminPermission(role: AdminRole, extras: readonly AdminPermission[], permission: AdminPermission): boolean {
+  if (permission === "admins.manage") return role === "super_admin";
+  return roleHasPermission(role, permission) || extras.includes(permission);
 }
 
 /** Idle timeout for admin sessions — far stricter than a regular user session. */

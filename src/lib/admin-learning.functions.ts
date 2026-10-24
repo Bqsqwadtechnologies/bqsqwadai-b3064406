@@ -5,6 +5,8 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { ADMIN_ROLES, ADMIN_PERMISSIONS } from "./admin-roles";
+import { supportId } from "./support-policy";
 import { type RegistrationResponseJSON, type AuthenticationResponseJSON } from "@simplewebauthn/server";
 
 const tokenOnly = z.object({ idToken: z.string().min(20) });
@@ -39,16 +41,12 @@ export const adminGrantRole = createServerFn({ method: "POST" })
     z
       .object({
         idToken: z.string().min(20),
-        uid: z.string().trim().min(6).max(128),
+        uid: supportId,
         email: z.string().trim().email().max(160),
-        role: z.enum([
-          "super_admin",
-          "platform_admin",
-          "finance_admin",
-          "support_admin",
-          "content_admin",
-        ]),
-        note: z.string().trim().max(300).optional(),
+        role: z.enum(ADMIN_ROLES),
+        note: z.string().trim().min(4).max(300),
+        extraPermissions: z.array(z.enum(ADMIN_PERMISSIONS)).max(36).default([]),
+        requestId: z.string().uuid(), confirmed: z.literal(true),
       })
       .parse(data),
   )
@@ -65,6 +63,8 @@ export const adminGrantRole = createServerFn({ method: "POST" })
       uid: data.uid,
       email: data.email,
       role: data.role,
+      requestId: data.requestId,
+      extraPermissions: data.extraPermissions,
       ...(data.note ? { note: data.note } : {}),
     });
   });
@@ -74,9 +74,10 @@ export const adminRevokeRole = createServerFn({ method: "POST" })
     z
       .object({
         idToken: z.string().min(20),
-        uid: z.string().trim().min(6).max(128),
+        uid: supportId,
         approvalId: z.string().trim().max(128).optional(),
-        reason: z.string().trim().max(300).default("Access no longer required"),
+        reason: z.string().trim().min(4).max(300),
+        requestId: z.string().uuid(), confirmed: z.literal(true),
       })
       .parse(data),
   )
@@ -101,6 +102,7 @@ export const adminRevokeRole = createServerFn({ method: "POST" })
     await access.revokeAdmin({
       identity,
       uid: data.uid,
+      reason: data.reason, requestId: data.requestId,
       ...(data.approvalId ? { approvalId: data.approvalId } : {}),
     });
     return { pendingApprovalId: null, revoked: true };
