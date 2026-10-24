@@ -56,7 +56,7 @@ export function ConnectorsPanel() {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [toolsByToolkit, setToolsByToolkit] = useState<Record<string, ConnectorTool[]>>({});
   const [checkingToolkit, setCheckingToolkit] = useState<string | null>(null);
-  const [statusByToolkit, setStatusByToolkit] = useState<Record<string, "connected" | "not-connected" | "error">>({});
+  const [statusByToolkit, setStatusByToolkit] = useState<Record<string, "connected" | "not-connected" | "error" | "setup-needed" | "needs-auth">>({});
   const [accessModeByToolkit, setAccessModeByToolkit] = useState<Record<string, "read_only" | "full_access">>({});
   const [savingAccessToolkit, setSavingAccessToolkit] = useState<string | null>(null);
   const [accessSaveError, setAccessSaveError] = useState<string | null>(null);
@@ -83,6 +83,10 @@ export function ConnectorsPanel() {
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "not-connected" }));
         setToolsByToolkit((current) => ({ ...current, [connector.slug]: [] }));
         setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: "read_only" }));
+      } else if (payload.error === "connector_service_not_configured") {
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "setup-needed" }));
+      } else if (payload.error === "connector_needs_auth") {
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "needs-auth" }));
       } else {
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "error" }));
       }
@@ -96,6 +100,18 @@ export function ConnectorsPanel() {
   useEffect(() => {
     if (!getFirebaseAuth().currentUser) return;
     CONNECTORS.forEach((connector) => { void refreshConnector(connector); });
+    let lastRefresh = 0;
+    const refreshAfterReturn = () => {
+      if (document.visibilityState === "hidden" || Date.now() - lastRefresh < 3000) return;
+      lastRefresh = Date.now();
+      CONNECTORS.forEach((connector) => { void refreshConnector(connector); });
+    };
+    window.addEventListener("pageshow", refreshAfterReturn);
+    document.addEventListener("visibilitychange", refreshAfterReturn);
+    return () => {
+      window.removeEventListener("pageshow", refreshAfterReturn);
+      document.removeEventListener("visibilitychange", refreshAfterReturn);
+    };
   }, [refreshConnector]);
 
   const saveAccessMode = async (connector: Connector, accessMode: "read_only" | "full_access") => {
@@ -208,7 +224,7 @@ export function ConnectorsPanel() {
               <div className="mt-0.5 text-xs font-medium text-primary">{connector.category}</div>
               <p className="mt-2 text-sm leading-5 text-muted-foreground">{connector.description}</p>
               <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                {checkingToolkit === connector.slug ? "Checking connection…" : statusByToolkit[connector.slug] === "connected" ? "Connected · tools available" : statusByToolkit[connector.slug] === "error" ? "Could not check connection" : "Not connected"}
+                {checkingToolkit === connector.slug ? "Checking connection…" : statusByToolkit[connector.slug] === "connected" ? "Connected · tools available" : statusByToolkit[connector.slug] === "setup-needed" ? "Setup needed (admin)" : statusByToolkit[connector.slug] === "needs-auth" ? "Sign in to provider" : statusByToolkit[connector.slug] === "error" ? "Could not check connection" : "Not connected"}
               </span>
               {statusByToolkit[connector.slug] === "connected" && (
                 <button type="button" onClick={(event) => { event.stopPropagation(); void refreshConnector(connector); }} className="mt-2 block text-xs font-semibold text-primary underline underline-offset-4">
