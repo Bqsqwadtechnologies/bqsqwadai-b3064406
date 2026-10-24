@@ -391,6 +391,7 @@ export const getClientDiagnosticsAdmin = createServerFn({ method: "POST" })
     const admin = await import("./firebase-admin.server");
     const rows = await admin.adminQuery({
       from: [{ collectionId: "adminIssues" }],
+      orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
       limit: 500,
     });
     const diagnostics = rows
