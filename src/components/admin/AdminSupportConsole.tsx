@@ -59,9 +59,7 @@ export function AdminSupportConsole() {
     }
   };
 
-  const visibleDiagnostics = selected
-    ? diagnostics.filter((item) => item.refCode.toLowerCase() === query.trim().toLowerCase())
-    : diagnostics;
+  const visibleDiagnostics = diagnostics;
 
   return (
     <div className="space-y-6">
