@@ -375,3 +375,50 @@ export const listOpenAiModels = createServerFn({ method: "POST" })
       };
     }
   });
+
+
+/* ------------------------ App diagnostics / support ----------------------- */
+
+export const getClientDiagnosticsAdmin = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({
+      idToken: z.string().min(20),
+      limit: z.number().int().min(1).max(200).optional(),
+    }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const actor = await requireAdmin(data.idToken);
+    const admin = await import("./firebase-admin.server");
+    const rows = await admin.adminQuery({
+      from: [{ collectionId: "adminIssues" }],
+      limit: 500,
+    });
+    const diagnostics = rows
+      .filter((row) => row.category === "client_diagnostic" || row.safeCode !== undefined)
+      .map((row) => ({
+        id: String(row.id ?? ""),
+        refCode: String(row.refCode ?? ""),
+        severity: String(row.severity ?? "info"),
+        state: String(row.state ?? "open"),
+        route: String(row.route ?? "unknown"),
+        step: String(row.step ?? "unknown"),
+        httpStatus: Number(row.httpStatus ?? row.status ?? 0),
+        safeCode: String(row.safeCode ?? row.code ?? "unknown"),
+        appVersion: String(row.appVersion ?? "unknown"),
+        androidVersion: String(row.androidVersion ?? "unknown"),
+        signedIn: row.signedIn === true,
+        note: typeof row.note === "string" ? row.note.slice(0, 500) : "",
+        createdAt: String(row.createdAt ?? ""),
+      }))
+      .sort((a, b) => Date.parse(b.createdAt || "") - Date.parse(a.createdAt || ""))
+      .slice(0, data.limit ?? 100);
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      action: "admin.client_diagnostics_read",
+      target: "adminIssues/client_diagnostic",
+      metadata: { count: diagnostics.length },
+    });
+    return { diagnostics };
+  });
