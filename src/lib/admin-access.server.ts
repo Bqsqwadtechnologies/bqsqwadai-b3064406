@@ -20,6 +20,7 @@ import {
   adminGetDoc,
   adminQuery,
   adminSetDoc,
+  adminAtomicDocuments,
   ADMIN_EMAIL,
   verifyIdToken,
   type VerifiedUser,
@@ -30,6 +31,8 @@ import {
   ADMIN_LOGIN_MAX_FAILURES,
   ADMIN_LOGIN_WINDOW_MINUTES,
   ADMIN_ROLES,
+  ADMIN_PERMISSIONS,
+  hasAdminPermission,
   FOUR_EYES_ACTIONS,
   ROLE_PERMISSIONS,
   ROLE_USER_FIELDS,
@@ -144,7 +147,7 @@ function mapAdmin(row: Record<string, unknown>): AdminAccount {
     email: String(row.email ?? ""),
     role: (ADMIN_ROLES as readonly string[]).includes(role) ? role : "support_admin",
     extraPermissions: Array.isArray(row.extraPermissions)
-      ? (row.extraPermissions as unknown[]).map((v) => String(v) as AdminPermission)
+      ? (row.extraPermissions as unknown[]).map((v) => String(v) as AdminPermission).filter(v => ADMIN_PERMISSIONS.includes(v))
       : [],
     mfaEnrolled: row.mfaEnrolled === true,
     revoked: row.revoked === true,
@@ -228,7 +231,7 @@ export async function resolveAdmin(
   }
 
   const email = user.email ?? "";
-  const owner = isOwnerEmail(email);
+  const owner = user.emailVerified && isOwnerEmail(email);
   const account = await getAdminAccount(user.uid);
   const facts = tokenFacts(idToken);
   const session = await adminGetDoc(`adminSessions/${user.uid}`);
@@ -290,7 +293,7 @@ export async function resolveAdmin(
     );
   }
 
-  const role: AdminRole = user.isSuperAdmin ? "super_admin" : account!.role;
+  const role: AdminRole = user.isSuperAdmin || owner ? "super_admin" : account?.role ?? "support_admin";
 
   if (role === "super_admin" && security.superAdminIpAllowlist.length > 0) {
     if (!ip || !security.superAdminIpAllowlist.includes(ip)) {
@@ -362,8 +365,7 @@ export async function requirePermission(
 
   // Authoritative server-side check: Ensure the role actually grants this permission
   // regardless of what the token claims.
-  const { ROLE_PERMISSIONS } = await import("./admin-roles");
-  const allowed = identity.role === "super_admin" || identity.isOwner || identity.isSuperAdmin || ROLE_PERMISSIONS[identity.role]?.includes(permission);
+  const allowed = identity.role === "super_admin" || hasAdminPermission(identity.role, identity.permissions, permission);
   if (!allowed) {
      throw new AdminAccessError(
       `Your admin role (${identity.role}) is not permitted to perform the "${permission}" action.`,
@@ -836,10 +838,15 @@ export async function grantAdminRole(input: {
   role: AdminRole;
   extraPermissions?: AdminPermission[];
   note?: string;
+  requestId: string;
 }): Promise<AdminAccount> {
-  if (isOwnerEmail(input.email) === false && input.uid === input.identity.uid) {
-    throw new AdminAccessError("You cannot change your own admin role.", "forbidden");
-  }
+  if (input.identity.role !== "super_admin") throw new AdminAccessError("Only Super Admin may manage roles.");
+  if (input.uid === input.identity.uid || isOwnerEmail(input.email) || input.role === "super_admin")
+    throw new AdminAccessError("The owner cannot be replaced or modified through delegated role grants.");
+  if (!input.note || input.note.trim().length < 4) throw new AdminAccessError("A reason is required.");
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile || String(profile.email ?? "").toLowerCase() !== input.email.toLowerCase())
+    throw new AdminAccessError("UID and email must match an existing account.");
   const before = await getAdminAccount(input.uid);
   const record = {
     uid: input.uid,
@@ -853,7 +860,19 @@ export async function grantAdminRole(input: {
     lastReviewedAt: new Date().toISOString(),
     note: input.note ?? "",
   };
-  await adminSetDoc(`adminAccounts/${input.uid}`, record);
+  const path = `adminAccounts/${input.uid}`;
+  const receipt = `adminRoleOperations/${input.identity.uid}_${input.requestId}`;
+  const audit = `adminAudit/role_${input.identity.uid}_${input.requestId}`;
+  await adminAtomicDocuments([path, receipt, audit], docs => {
+    if (docs[receipt]) {
+      if (docs[receipt].signature !== JSON.stringify(record)) throw new AdminAccessError("Request already used. Refresh and retry.");
+      return { patches: {}, result: null };
+    }
+    return { patches: { [path]: record, [receipt]: { signature: JSON.stringify(record) },
+      [audit]: { actorUid: input.identity.uid, actorEmail: input.identity.email, role: input.identity.role,
+        action: "role.change", target: input.uid, summary: input.note,
+        before: JSON.stringify(docs[path] ?? {}), after: JSON.stringify(record), severity: "sensitive", createdAt: new Date().toISOString() } }, result: null };
+  });
   await auditLog({
     actorUid: input.identity.uid,
     actorEmail: input.identity.email,
@@ -873,19 +892,32 @@ export async function revokeAdmin(input: {
   identity: AdminIdentity;
   uid: string;
   approvalId?: string;
+  reason: string;
+  requestId: string;
 }): Promise<void> {
+  if (input.identity.role !== "super_admin" || input.uid === input.identity.uid) throw new AdminAccessError("Only Super Admin may revoke other roles.");
   const before = await getAdminAccount(input.uid);
   if (!before) throw new AdminAccessError("That admin account does not exist.", "not_found");
+  if (isOwnerEmail(before.email)) throw new AdminAccessError("Owner access cannot be revoked.");
   await consumeApproval({
     identity: input.identity,
     approvalId: input.approvalId,
     action: "access.revoke",
     target: before.email,
   });
-  await adminSetDoc(`adminAccounts/${input.uid}`, {
-    revoked: true,
-    revokedBy: input.identity.email,
-    revokedAt: new Date().toISOString(),
+  const path = `adminAccounts/${input.uid}`;
+  const receipt = `adminRoleOperations/${input.identity.uid}_${input.requestId}`;
+  const audit = `adminAudit/role_${input.identity.uid}_${input.requestId}`;
+  await adminAtomicDocuments([path, receipt, audit], docs => {
+    if (docs[receipt]) {
+      if (docs[receipt].target !== input.uid || docs[receipt].action !== "revoke") throw new AdminAccessError("Request already used.");
+      return { patches: {}, result: null };
+    }
+    const after = { revoked: true, revokedBy: input.identity.email, revokedAt: new Date().toISOString() };
+    return { patches: { [path]: after, [receipt]: { target: input.uid, action: "revoke" },
+      [audit]: { actorUid: input.identity.uid, actorEmail: input.identity.email, role: input.identity.role,
+        action: "access.revoke", target: input.uid, summary: input.reason,
+        before: JSON.stringify(docs[path] ?? {}), after: JSON.stringify(after), severity: "sensitive", createdAt: new Date().toISOString() } }, result: null };
   });
   await auditLog({
     actorUid: input.identity.uid,
