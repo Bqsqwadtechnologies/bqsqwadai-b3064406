@@ -235,6 +235,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const voice = useVoiceEngine({
     settings: voiceSettings,
     onEndSessionCommand: () => endSessionRef.current(),
+    onSmartModeCommand: (enabled) => { setSmartMode(enabled); setVoiceOn(!enabled); },
     voiceOut: smartMode ? false : voiceOn,
     responseMode: smartMode ? "smart" : "normal",
     getExternalStream: () => streamRef.current,
@@ -271,6 +272,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     streamRef.current = null;
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
     screenStreamRef.current = null;
+    if (screenVideoRef.current) screenVideoRef.current.srcObject = null;
     setScreenActive(false);
     if (videoRef.current) videoRef.current.srcObject = null;
     setActive(false);
@@ -597,7 +599,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
               >
                 {smartMode ? "Smart Practice · ON (silent)" : "Enable Smart Practice"}
               </Button>
-              <p className="max-w-xl text-center text-[11px] text-white/45">For practice, accessibility, and permitted open-resource use. AI answers stay on the live panel and are not spoken.</p>
+              <p className="max-w-xl text-center text-[11px] text-white/45">For practice, accessibility, and permitted open-resource use. Say “turn on smart mode” or “turn off smart mode” to switch by voice.</p>
               <div className="flex justify-center gap-4">
              <Button 
                 variant={liveMode === "voice" ? "hero" : "ghost"}
