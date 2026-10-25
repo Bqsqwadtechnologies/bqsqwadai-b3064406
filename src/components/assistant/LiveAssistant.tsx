@@ -548,12 +548,13 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                    voiceOn={voiceOn}
                    active={active}
                    onToggleMic={() => voice.toggleMute()}
-                    onToggleVoice={() => { setVoiceOn(!voiceOn); voice.interrupt(); }}
+                    onToggleVoice={() => { if (smartMode) { setSmartMode(false); setVoiceOn(true); } else { setVoiceOn(!voiceOn); } voice.interrupt(); }}
                     onEnd={end}
                     onStart={() => start(facing)}
                     onOpenSettings={() => setShowSettings(true)}
                     onToggleScreen={() => screenActive ? (screenStreamRef.current?.getTracks().forEach(t => t.stop()), setScreenActive(false)) : startScreenShare()}
                     screenActive={screenActive}
+                    smartMode={smartMode}
                  />
             ) : (
                 <LiveCameraView 
@@ -588,7 +589,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                 className={cn("rounded-full border border-sky-300/30 px-5", smartMode ? "bg-sky-500 text-white hover:bg-sky-400" : "text-white/70")}
                 onClick={() => setSmartMode((enabled) => {
                   const next = !enabled;
-                  if (next) setVoiceOn(false);
+                  setVoiceOn(!next);
                   return next;
                 })}
                 aria-pressed={smartMode}
