@@ -11,6 +11,7 @@ import { ModuleSelector } from "@/components/premium/ModuleSelector";
 import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
 import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
 import { CompanionPlansPanel } from "@/components/premium/CompanionPlansPanel";
+import { BusinessAddonsPanel } from "@/components/business/BusinessAddonsPanel";
 import { TrialDialog } from "@/components/premium/TrialDialog";
 import { PaymentNoticeDialog } from "@/components/premium/PaymentNoticeDialog";
 import { usePremiumCatalog, type ModuleId } from "@/components/premium/usePremiumCatalog";
@@ -59,29 +60,47 @@ export function PremiumPlansGrid() {
         its supported local currency at the current rate.
       </p>
 
-      {module === "business" && businessPlans.length > 0 ? (
+      {module === "business" && activeModules.has("business") ? (
+        <BusinessAddonsPanel />
+      ) : module === "business" && businessPlans.length > 0 ? (
         <BusinessPlansPanel
           plans={businessPlans}
           trialDays={trialDays}
           busyKey={busy}
           disabled={busy !== null}
           onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
-          active={activeModules.has("business")}
+          active={false}
         />
       ) : null}
 
-      {module === "education" && educationPlans.length > 0 ? (
+      {module === "education" && activeModules.has("education") ? (
+        <div className="rounded-2xl border border-border/60 bg-card/50 p-5">
+          <h3 className="text-base font-semibold">BQ Sqwad Learning is active</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your existing plan is active. You cannot purchase a second Learning plan while this one is active.
+            Manage renewal and billing from Settings → Payment methods & subscriptions.
+          </p>
+        </div>
+      ) : module === "education" && educationPlans.length > 0 ? (
         <LearningPlansPanel
           plans={educationPlans}
           trialDays={trialDays}
           busyKey={busy}
           disabled={busy !== null}
           onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
-          active={activeModules.has("education")}
+          active={false}
         />
       ) : null}
 
-      {module === "companion" ? (
+      {module === "companion" && activeModules.has("companion") ? (
+        <div className="rounded-2xl border border-border/60 bg-card/50 p-5">
+          <h3 className="text-base font-semibold">Your Companion plan is active</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your existing plan is active. You cannot purchase a second Companion plan while this one is active.
+            Manage renewal and billing from Settings → Payment methods & subscriptions.
+          </p>
+        </div>
+      ) : module === "companion" ? (
         <CompanionPlansPanel
           plans={companionPlans}
           busyKey={busy}
@@ -89,7 +108,7 @@ export function PremiumPlansGrid() {
           onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
           onStartFree={() => void startCompanionFree()}
           freeBusy={freeBusy}
-          active={activeModules.has("companion")}
+          active={false}
         />
       ) : null}
 
