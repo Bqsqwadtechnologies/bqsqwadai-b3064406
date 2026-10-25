@@ -101,6 +101,7 @@ function toStatus(state: VoiceEngineState, muted: boolean): Status {
 
 export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: boolean; onExit?: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const screenVideoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sampleCanvasRef = useRef<HTMLCanvasElement>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
@@ -141,7 +142,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [notice, setNotice] = useState<string | null>(null);
   const [presenterMode, setPresenterMode] = useState<PresenterMode>("camera");
   const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
-  const [smartMode, setSmartMode] = useState(true);
+  const [smartMode, setSmartMode] = useState(false);
   const [policy, setPolicy] = useState<CameraQualityPolicy>(DEFAULT_CAMERA_QUALITY_POLICY);
   const [minimized, setMinimized] = useState(false);
   const [askFloating, setAskFloating] = useState(false);
@@ -216,37 +217,26 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   }, []);
 
   const captureScreenFrame = useCallback((): string | null => {
-    if (!screenStreamRef.current) return null;
+    const video = screenVideoRef.current;
     const canvas = canvasRef.current;
-    if (!canvas) return null;
-    
-    // Create a temporary video element to capture the stream frame
-    const tempVideo = document.createElement("video");
-    tempVideo.srcObject = screenStreamRef.current;
-    tempVideo.play();
-    
-    if (!tempVideo.videoWidth) return null;
-    
+    if (!screenStreamRef.current || !video || !canvas || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) return null;
     const maxWidth = 1024;
-    const width = Math.min(tempVideo.videoWidth, maxWidth);
-    const scale = width / tempVideo.videoWidth;
+    const width = Math.min(video.videoWidth, maxWidth);
+    const scale = width / video.videoWidth;
     canvas.width = width;
-    canvas.height = Math.round(tempVideo.videoHeight * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
-    
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
-    tempVideo.pause();
-    tempVideo.srcObject = null;
-    return dataUrl;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.7);
   }, []);
 
   const endSessionRef = useRef<() => void>(() => {});
   const voice = useVoiceEngine({
     settings: voiceSettings,
     onEndSessionCommand: () => endSessionRef.current(),
-    voiceOut: voiceOn,
+    voiceOut: smartMode ? false : voiceOn,
+    responseMode: smartMode ? "smart" : "normal",
     getExternalStream: () => streamRef.current,
     getFrame: liveMode === "camera" ? captureFrame : undefined,
     getScreenFrame: screenActive ? captureScreenFrame : undefined,
@@ -412,12 +402,21 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
         video: true,
       });
       screenStreamRef.current = stream;
+      const video = screenVideoRef.current;
+      if (video) {
+        video.srcObject = stream;
+        await video.play().catch(() => undefined);
+      }
       setScreenActive(true);
-      stream.getTracks()[0].onended = () => {
-        setScreenActive(false);
-        screenStreamRef.current = null;
-      };
-      toast.success("Screen sharing active. The AI can now see your screen.");
+      stream.getTracks().forEach((track) => {
+        track.onended = () => {
+          stream.getTracks().forEach((item) => item.stop());
+          if (screenVideoRef.current) screenVideoRef.current.srcObject = null;
+          screenStreamRef.current = null;
+          setScreenActive(false);
+        };
+      });
+      toast.success("Screen sharing active. Choose the window or tab you want BQ Sqwad AI to analyze.");
     } catch (error) {
       toast.error("Could not start screen sharing.");
     }
@@ -488,6 +487,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
 
   return (
     <>
+      <video ref={screenVideoRef} autoPlay playsInline muted className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px opacity-0" aria-hidden="true" />
       {minimized && (
         <FloatingOrb
           state={orbState}
