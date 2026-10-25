@@ -101,6 +101,7 @@ function toStatus(state: VoiceEngineState, muted: boolean): Status {
 
 export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: boolean; onExit?: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const screenVideoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sampleCanvasRef = useRef<HTMLCanvasElement>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
@@ -141,7 +142,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [notice, setNotice] = useState<string | null>(null);
   const [presenterMode, setPresenterMode] = useState<PresenterMode>("camera");
   const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
-  const [smartMode, setSmartMode] = useState(true);
+  const [smartMode, setSmartMode] = useState(false);
   const [policy, setPolicy] = useState<CameraQualityPolicy>(DEFAULT_CAMERA_QUALITY_POLICY);
   const [minimized, setMinimized] = useState(false);
   const [askFloating, setAskFloating] = useState(false);
@@ -216,37 +217,27 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   }, []);
 
   const captureScreenFrame = useCallback((): string | null => {
-    if (!screenStreamRef.current) return null;
+    const video = screenVideoRef.current;
     const canvas = canvasRef.current;
-    if (!canvas) return null;
-    
-    // Create a temporary video element to capture the stream frame
-    const tempVideo = document.createElement("video");
-    tempVideo.srcObject = screenStreamRef.current;
-    tempVideo.play();
-    
-    if (!tempVideo.videoWidth) return null;
-    
+    if (!screenStreamRef.current || !video || !canvas || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) return null;
     const maxWidth = 1024;
-    const width = Math.min(tempVideo.videoWidth, maxWidth);
-    const scale = width / tempVideo.videoWidth;
+    const width = Math.min(video.videoWidth, maxWidth);
+    const scale = width / video.videoWidth;
     canvas.width = width;
-    canvas.height = Math.round(tempVideo.videoHeight * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
-    
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
-    tempVideo.pause();
-    tempVideo.srcObject = null;
-    return dataUrl;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.7);
   }, []);
 
   const endSessionRef = useRef<() => void>(() => {});
   const voice = useVoiceEngine({
     settings: voiceSettings,
     onEndSessionCommand: () => endSessionRef.current(),
-    voiceOut: voiceOn,
+    onSmartModeCommand: (enabled) => { setSmartMode(enabled); setVoiceOn(!enabled); },
+    voiceOut: smartMode ? false : voiceOn,
+    responseMode: smartMode ? "smart" : "normal",
     getExternalStream: () => streamRef.current,
     getFrame: liveMode === "camera" ? captureFrame : undefined,
     getScreenFrame: screenActive ? captureScreenFrame : undefined,
@@ -281,6 +272,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
     streamRef.current = null;
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
     screenStreamRef.current = null;
+    if (screenVideoRef.current) screenVideoRef.current.srcObject = null;
     setScreenActive(false);
     if (videoRef.current) videoRef.current.srcObject = null;
     setActive(false);
@@ -412,12 +404,21 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
         video: true,
       });
       screenStreamRef.current = stream;
+      const video = screenVideoRef.current;
+      if (video) {
+        video.srcObject = stream;
+        await video.play().catch(() => undefined);
+      }
       setScreenActive(true);
-      stream.getTracks()[0].onended = () => {
-        setScreenActive(false);
-        screenStreamRef.current = null;
-      };
-      toast.success("Screen sharing active. The AI can now see your screen.");
+      stream.getTracks().forEach((track) => {
+        track.onended = () => {
+          stream.getTracks().forEach((item) => item.stop());
+          if (screenVideoRef.current) screenVideoRef.current.srcObject = null;
+          screenStreamRef.current = null;
+          setScreenActive(false);
+        };
+      });
+      toast.success("Screen sharing active. Choose the window or tab you want BQ Sqwad AI to analyze.");
     } catch (error) {
       toast.error("Could not start screen sharing.");
     }
@@ -488,6 +489,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
 
   return (
     <>
+      <video ref={screenVideoRef} autoPlay playsInline muted className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px opacity-0" aria-hidden="true" />
       {minimized && (
         <FloatingOrb
           state={orbState}
@@ -528,6 +530,18 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
               </div>
             )}
 
+            {active && smartMode && (
+              <div className="absolute inset-x-3 top-3 z-40 mx-auto max-w-2xl rounded-2xl border border-sky-300/40 bg-slate-950/95 p-4 text-left shadow-2xl backdrop-blur-xl">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold uppercase tracking-widest text-sky-300">Smart Practice · Silent answers</span>
+                  <span className="rounded-full bg-sky-400/15 px-2 py-1 text-[10px] text-sky-200">AI voice off</span>
+                </div>
+                <p className="mb-1 text-xs uppercase tracking-wide text-white/50">Heard</p>
+                <p className="mb-3 text-sm text-white/80">{voice.transcript || "Listening for the next question…"}</p>
+                <p className="mb-1 text-xs uppercase tracking-wide text-white/50">Suggested answer</p>
+                <div className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-base font-medium leading-relaxed text-white">{voice.answer || "Your answer will appear here as text."}</div>
+              </div>
+            )}
             {liveMode === "voice" ? (
                 <LiveVoiceView 
                    state={orbState === "thinking" ? "processing" : (orbState === "error" ? "idle" : orbState)} 
@@ -536,12 +550,13 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
                    voiceOn={voiceOn}
                    active={active}
                    onToggleMic={() => voice.toggleMute()}
-                    onToggleVoice={() => { setVoiceOn(!voiceOn); voice.interrupt(); }}
+                    onToggleVoice={() => { if (smartMode) { setSmartMode(false); setVoiceOn(true); } else { setVoiceOn(!voiceOn); } voice.interrupt(); }}
                     onEnd={end}
                     onStart={() => start(facing)}
                     onOpenSettings={() => setShowSettings(true)}
                     onToggleScreen={() => screenActive ? (screenStreamRef.current?.getTracks().forEach(t => t.stop()), setScreenActive(false)) : startScreenShare()}
                     screenActive={screenActive}
+                    smartMode={smartMode}
                  />
             ) : (
                 <LiveCameraView 
@@ -570,7 +585,22 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
             )}
         </div>
 
-        <div className={cn("flex justify-center gap-4 bg-gradient-to-t from-black via-black/80 to-transparent", liveMode === "camera" ? "p-2" : "p-6")}>
+        <div className={cn("flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-black via-black/80 to-transparent", liveMode === "camera" ? "p-2" : "p-6")}>
+              <Button
+                variant={smartMode ? "hero" : "ghost"}
+                className={cn("rounded-full border border-sky-300/30 px-5", smartMode ? "bg-sky-500 text-white hover:bg-sky-400" : "text-white/70")}
+                onClick={() => setSmartMode((enabled) => {
+                  const next = !enabled;
+                  setVoiceOn(!next);
+                  return next;
+                })}
+                aria-pressed={smartMode}
+                title="Text-only Smart Practice for mock interviews, accessibility, and permitted open-resource tasks"
+              >
+                {smartMode ? "Smart Practice · ON (silent)" : "Enable Smart Practice"}
+              </Button>
+              <p className="max-w-xl text-center text-[11px] text-white/45">For practice, accessibility, and permitted open-resource use. Say “turn on smart mode” or “turn off smart mode” to switch by voice.</p>
+              <div className="flex justify-center gap-4">
              <Button 
                 variant={liveMode === "voice" ? "hero" : "ghost"}
                 className="rounded-full w-24"
@@ -585,6 +615,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
              >
                 Camera
              </Button>
+              </div>
         </div>
       </div>
 
