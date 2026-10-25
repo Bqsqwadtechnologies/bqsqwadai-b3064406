@@ -22,7 +22,7 @@ export type PushResult = { status: PushStatus; message: string };
 
 const vapidKey = (): string | null => {
   const key =
-    import.meta.env["VITE_FIREBASE_VAPID_KEY"] ??
+    import.meta.env["VITE_FIREBASE_VAPID_KEY"] ||
     import.meta.env["VITE_WEB_PUSH_KEY"];
   if (typeof key === "string" && key.length > 20) return key;
   return serverKey;
