@@ -205,6 +205,18 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     const origin = safeOrigin(data.origin);
     if (!origin) throw new Error("Invalid return address.");
 
+    // Prevent duplicate paid plans for a module while a verified subscription is active.
+    // Add-ons are handled by their separate server-authorized checkout flow.
+    const existingSubscriptions = await billing.mySubscriptions(user.uid);
+    if (existingSubscriptions.some((subscription) => subscription.module === data.module && subscription.active)) {
+      const moduleLabel = data.module === "business"
+        ? "Business"
+        : data.module === "education"
+          ? "BQ Sqwad Learning"
+          : "Companion";
+      throw new Error(`Your ${moduleLabel} plan is already active. You can manage it in Settings or purchase available add-ons; a second plan is not available while this one is active.`);
+    }
+
     // Loneliness AI has a permanently free tier instead of a trial, so its paid
     // plans always start as a real subscription.
     const trial = data.module === "companion" ? false : data.trial;
