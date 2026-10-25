@@ -212,7 +212,7 @@ export function ConnectorsPanel() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">Connectors</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-            Connect your approved services through BQ Sqwad AI's secure Cloudflare backend. Your Composio API key stays on the server; each service is authorized separately, and available tools are discovered for each connected account.
+            Connect your approved services through BQ Sqwad AI's secure Cloudflare backend. Composio provides the hosted authorization screen for this connection flow; seeing Composio during sign-in is expected and does not replace BQ Sqwad AI. Your Composio API key stays on the server, and each service is authorized separately.
           </p>
         </div>
       </div>
@@ -267,7 +267,7 @@ export function ConnectorsPanel() {
               </div>
             )}
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm leading-6 text-foreground">
-              <strong>Secure account connection.</strong> Continue to the provider authorization page to choose what BQ Sqwad AI may access. You can cancel there at any time.
+              <strong>Secure account connection, provided with Composio.</strong> The sign-in page may show Composio branding because Composio securely handles the authorization handoff. You are connecting your selected account to BQ Sqwad AI, not handing control of BQ Sqwad AI to the provider. Choose the permissions carefully; you can cancel at any time.
             </div>
             {connectionError && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-300">{connectionError}</p>}
             {["Local device", "Bluetooth devices"].includes(selected.name) && <p className="text-sm text-muted-foreground">This device target uses Android permissions or pairing rather than a cloud account connection.</p>}
