@@ -100,6 +100,8 @@ export type VoiceEngineOptions = {
   onError?: (message: string) => void;
   /** End the owning live voice/camera session when the user gives a clear end-session command. */
   onEndSessionCommand?: () => void;
+  /** Switch Smart Practice on/off directly from a spoken command. */
+  onSmartModeCommand?: (enabled: boolean) => void;
   /** Called when the engine wants an ID token for the server call. */
   getIdToken: () => Promise<string>;
   /** Speak replies aloud (the user can mute the AI voice separately). */
@@ -306,6 +308,28 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           ["end live voice", "stop live voice", "end live camera", "stop live camera", "end live session", "stop live session", "turn off live voice", "turn off live camera", "end this live session", "stop this live session", "stop the live session", "end the live session"].some((phrase) => normalizedCommand.includes(phrase));
         const stopSpeakingCommand =
           ["stop", "stop now", "stop now please", "please stop", "stop talking", "stop talking now", "stop speaking", "stop speaking now", "stop responding", "stop the voice", "be quiet", "quiet", "quiet please", "silence", "be quiet now"].includes(normalizedCommand);
+        const enableSmartMode = [
+          "turn on smart mode", "enable smart mode", "smart mode on",
+          "turn on smart practice", "enable smart practice", "silent answers on",
+        ].some((phrase) => normalizedCommand.includes(phrase));
+        const disableSmartMode = [
+          "turn off smart mode", "disable smart mode", "smart mode off",
+          "turn off smart practice", "disable smart practice", "silent answers off",
+        ].some((phrase) => normalizedCommand.includes(phrase));
+        if (enableSmartMode || disableSmartMode) {
+          turnSeqRef.current += 1;
+          replyAbortRef.current?.abort();
+          replyAbortRef.current = null;
+          cancelSpeech();
+          busyRef.current = false;
+          const enabled = enableSmartMode;
+          optionsRef.current.onSmartModeCommand?.(enabled);
+          setAnswer(enabled
+            ? "Smart Practice enabled. Answers will appear as text without speech."
+            : "Smart Practice disabled. Normal voice responses restored.");
+          if (idRef.current) setEngineState(mutedRef.current ? "paused" : "listening");
+          return;
+        }
         if (endSessionCommand || stopSpeakingCommand) {
           turnSeqRef.current += 1;
           replyAbortRef.current?.abort();
