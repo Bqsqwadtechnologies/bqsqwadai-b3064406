@@ -1,4 +1,4 @@
-import { Mic, MicOff, Volume2, VolumeX, X, Settings } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeX, X, Settings, MonitorUp, MonitorX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VoiceVisualizer } from "./VoiceVisualizer";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ interface LiveVoiceViewProps {
   onOpenSettings?: () => void;
   onToggleScreen?: () => void;
   screenActive?: boolean;
+  smartMode?: boolean;
 }
 
 export function LiveVoiceView({
@@ -31,6 +32,7 @@ export function LiveVoiceView({
   onOpenSettings,
   onToggleScreen,
   screenActive,
+  smartMode = false,
 }: LiveVoiceViewProps) {
   return (
     <div className="relative flex flex-1 flex-col items-center justify-between p-6 overflow-hidden">
@@ -102,10 +104,11 @@ export function LiveVoiceView({
               "size-14 rounded-full transition-all duration-300",
               screenActive ? "bg-primary/20 text-primary border border-primary/30" : "bg-white/5 text-white/40"
             )}
-            title={screenActive ? "Stop Sharing Screen" : "Share Screen"}
+            title={screenActive ? "Stop sharing screen" : smartMode ? "Smart Share Screen · text-only answers" : "Share screen"}
+            aria-label={screenActive ? "Stop sharing screen" : smartMode ? "Start Smart Share Screen" : "Share screen"}
           >
             <div className="relative">
-              <Settings className="size-6" />
+              {screenActive ? <MonitorX className="size-6" /> : <MonitorUp className="size-6" />}
               {screenActive && <span className="absolute -top-1 -right-1 size-3 bg-primary rounded-full animate-pulse" />}
             </div>
           </Button>
