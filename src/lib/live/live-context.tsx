@@ -140,10 +140,19 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       recognition.onstart = () => setStatus("listening");
       recognition.onresult = (event: any) => {
         const result = event.results[event.results.length - 1];
-        if (result.isFinal) {
-          const text = result[0].transcript;
-          handleUserSpeech(text);
+        const heardText = String(result?.[0]?.transcript ?? "").trim();
+        if (!result?.isFinal) {
+          // SpeechRecognition emits interim hypotheses while the user is still
+          // talking. Stop playback here, not after the final transcript arrives.
+          if (settings.interrupt && heardText) {
+            liveTurnSeqRef.current += 1;
+            cancelSpeech();
+            speechStreamRef.current = null;
+            setStatus("listening");
+          }
+          return;
         }
+        if (heardText) handleUserSpeech(heardText);
       };
       
       recognition.onerror = (event: any) => {
