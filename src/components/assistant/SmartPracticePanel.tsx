@@ -8,6 +8,8 @@ type Props = {
 };
 
 export function SmartPracticePanel({ transcript, answer, onClose }: Props) {
+  const viewportWidth = typeof window === "undefined" ? 1024 : window.innerWidth;
+  const viewportHeight = typeof window === "undefined" ? 768 : window.innerHeight;
   const [position, setPosition] = useState({ x: 16, y: 88 });
   const [size, setSize] = useState({ width: 360, height: 300 });
   const [minimized, setMinimized] = useState(false);
@@ -19,8 +21,8 @@ export function SmartPracticePanel({ transcript, answer, onClose }: Props) {
       aria-label="BQ Sqwad AI Smart Practice panel"
       className="fixed z-[100] flex flex-col overflow-hidden rounded-2xl border border-sky-300/60 bg-slate-950/95 text-left text-white shadow-2xl backdrop-blur-xl"
       style={{
-        left: Math.max(8, Math.min(position.x, Math.max(8, window.innerWidth - Math.min(size.width, window.innerWidth - 16) - 8))),
-        top: Math.max(8, Math.min(position.y, Math.max(8, window.innerHeight - (minimized ? 54 : size.height) - 8))),
+        left: Math.max(8, Math.min(position.x, Math.max(8, viewportWidth - Math.min(size.width, viewportWidth - 16) - 8))),
+        top: Math.max(8, Math.min(position.y, Math.max(8, viewportHeight - (minimized ? 54 : size.height) - 8))),
         width: "min(" + size.width + "px, calc(100vw - 16px))",
         height: minimized ? 52 : "min(" + size.height + "px, calc(100vh - 16px))",
         touchAction: "none",
