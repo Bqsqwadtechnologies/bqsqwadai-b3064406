@@ -22,6 +22,7 @@ const bodySchema = z.object({
     .enum(["concise", "balanced", "detailed", "friendly", "professional"])
     .default("balanced"),
   language: z.string().trim().max(20).default("en-US"),
+  responseMode: z.enum(["normal", "smart"]).default("normal"),
 });
 
 const STYLE_RULES: Record<string, string> = {
@@ -120,8 +121,10 @@ export const Route = createFileRoute("/api/voice-turn")({
           Voice Selection: ${parsed.style}
           `,
           memory,
-          `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
-          STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced,
+          parsed.responseMode === "smart"
+            ? `You are in Smart Practice mode for mock interviews, practice conversations, accessibility, and permitted open-resource work. Return text only; the UI will display the answer and will not speak it. Give a direct, concise answer first, use readable short paragraphs or numbered steps when useful, and never claim to have seen content that is not in the current camera/screen frame. Do not provide covert answers for closed-book or proctored assessments or help the user misrepresent AI assistance; offer practice or explanatory help instead.`
+            : `You are in a live, spoken conversation. Reply in natural spoken language with no markdown, lists, emoji or stage directions — every word is read aloud.`,
+          parsed.responseMode === "smart" ? "Prefer a clear, compact on-screen answer. Use numbered items for multiple questions and include a short explanation only when it improves understanding." : (STYLE_RULES[parsed.style] ?? STYLE_RULES.balanced),
           `LANGUAGE: Detect the language, dialect, and register the user just spoke in. Respond EXACTLY in that same language—including Nigerian English, Nigerian Pidgin, Igbo, Yoruba, Hausa, French, Spanish, Chinese, or a mix of them. NEVER translate their dialect to formal English or "correct" their speech unless explicitly asked. Your response must preserve their specific cultural and regional tone.
           
           IF the user spoke in Pidgin, your entire response MUST be in Pidgin.
