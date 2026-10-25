@@ -528,6 +528,18 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
               </div>
             )}
 
+            {active && smartMode && (
+              <div className="absolute inset-x-3 top-3 z-40 mx-auto max-w-2xl rounded-2xl border border-sky-300/40 bg-slate-950/95 p-4 text-left shadow-2xl backdrop-blur-xl">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold uppercase tracking-widest text-sky-300">Smart Practice · Silent answers</span>
+                  <span className="rounded-full bg-sky-400/15 px-2 py-1 text-[10px] text-sky-200">AI voice off</span>
+                </div>
+                <p className="mb-1 text-xs uppercase tracking-wide text-white/50">Heard</p>
+                <p className="mb-3 text-sm text-white/80">{voice.transcript || "Listening for the next question…"}</p>
+                <p className="mb-1 text-xs uppercase tracking-wide text-white/50">Suggested answer</p>
+                <div className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-base font-medium leading-relaxed text-white">{voice.answer || "Your answer will appear here as text."}</div>
+              </div>
+            )}
             {liveMode === "voice" ? (
                 <LiveVoiceView 
                    state={orbState === "thinking" ? "processing" : (orbState === "error" ? "idle" : orbState)} 
@@ -570,7 +582,22 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
             )}
         </div>
 
-        <div className={cn("flex justify-center gap-4 bg-gradient-to-t from-black via-black/80 to-transparent", liveMode === "camera" ? "p-2" : "p-6")}>
+        <div className={cn("flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-black via-black/80 to-transparent", liveMode === "camera" ? "p-2" : "p-6")}>
+              <Button
+                variant={smartMode ? "hero" : "ghost"}
+                className={cn("rounded-full border border-sky-300/30 px-5", smartMode ? "bg-sky-500 text-white hover:bg-sky-400" : "text-white/70")}
+                onClick={() => setSmartMode((enabled) => {
+                  const next = !enabled;
+                  if (next) setVoiceOn(false);
+                  return next;
+                })}
+                aria-pressed={smartMode}
+                title="Text-only Smart Practice for mock interviews, accessibility, and permitted open-resource tasks"
+              >
+                {smartMode ? "Smart Practice · ON (silent)" : "Enable Smart Practice"}
+              </Button>
+              <p className="max-w-xl text-center text-[11px] text-white/45">For practice, accessibility, and permitted open-resource use. AI answers stay on the live panel and are not spoken.</p>
+              <div className="flex justify-center gap-4">
              <Button 
                 variant={liveMode === "voice" ? "hero" : "ghost"}
                 className="rounded-full w-24"
@@ -585,6 +612,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
              >
                 Camera
              </Button>
+              </div>
         </div>
       </div>
 
