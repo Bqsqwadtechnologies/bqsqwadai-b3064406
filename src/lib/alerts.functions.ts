@@ -11,14 +11,13 @@ async function adminGate(idToken: string) {
 
 /** Public web-push (VAPID) key — public by design, read from the saved secret. */
 export const getPushPublicKey = createServerFn({ method: "POST" }).handler(async () => {
-  const key = (
-    process.env["web_push_key"] ??
-    process.env["WEB_PUSH_KEY"] ??
-    process.env["FIREBASE_VAPID_KEY"] ??
-    process.env["VITE_WEB_PUSH_KEY"] ??
-    process.env["VITE_FIREBASE_VAPID_KEY"] ??
-    ""
-  ).trim();
+  const key = [
+    process.env["web_push_key"],
+    process.env["WEB_PUSH_KEY"],
+    process.env["FIREBASE_VAPID_KEY"],
+    process.env["VITE_WEB_PUSH_KEY"],
+    process.env["VITE_FIREBASE_VAPID_KEY"],
+  ].find((candidate) => typeof candidate === "string" && candidate.trim().length > 20)?.trim() ?? "";
   return { key: key.length > 20 ? key : null };
 });
 
