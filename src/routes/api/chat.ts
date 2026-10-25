@@ -375,7 +375,7 @@ export const Route = createFileRoute("/api/chat")({
               });
               if (sessionResponse.ok) {
                 const sessionPayload = await sessionResponse.json().catch(() => ({})) as {
-                  connectors?: Array<{ toolkit: string }>;
+                  connectors?: Array<{ toolkit: string; accessMode?: string }>;
                 };
                 const sessions = Array.isArray(sessionPayload.connectors) ? sessionPayload.connectors.slice(0, 18) : [];
                 const connectedEntries = sessions.map((session) => {
