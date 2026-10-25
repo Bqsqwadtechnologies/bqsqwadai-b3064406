@@ -154,9 +154,9 @@ export function usePremiumCatalog() {
         void checkout(plan, cycle, false);
         return;
       }
-      const already = (data?.subscriptions ?? []).some((s) => s.module === plan.module);
+      const already = (data?.subscriptions ?? []).some((s) => s.module === plan.module && s.active);
       if (already) {
-        void checkout(plan, cycle, false);
+        toast.info("Your plan is already active. Manage it in Settings or choose an available add-on instead.");
         return;
       }
       setConfirmCycle(cycle);
