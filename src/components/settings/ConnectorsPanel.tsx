@@ -145,7 +145,8 @@ export function ConnectorsPanel() {
     setConnecting(true);
     setConnectionError(null);
     try {
-      const idToken = await user.getIdToken();
+      // Refresh Firebase auth before starting provider OAuth to avoid stale-token 401s.
+      const idToken = await user.getIdToken(true);
       const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/link", {
         method: "POST",
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
