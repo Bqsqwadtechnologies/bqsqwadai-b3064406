@@ -82,9 +82,13 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const recognitionRef = useRef<any>(null);
   const speechStreamRef = useRef<ReturnType<typeof createSpeechStream> | null>(null);
   const meterCleanupRef = useRef<(() => void) | null>(null);
-
+  // Invalidates older model replies whenever the user interrupts or ends Live mode.
+  const liveTurnSeqRef = useRef(0);
+  const liveActiveRef = useRef(false);
 
   const endLive = useCallback(() => {
+    liveActiveRef.current = false;
+    liveTurnSeqRef.current += 1;
     setStatus("idle");
     setSession(null);
     setIsCameraOn(false);
@@ -120,6 +124,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     if (ensureFreeChat && !ensureFreeChat()) return;
 
     try {
+      liveActiveRef.current = true;
       setStatus("connecting");
       
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -137,10 +142,19 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       recognition.onstart = () => setStatus("listening");
       recognition.onresult = (event: any) => {
         const result = event.results[event.results.length - 1];
-        if (result.isFinal) {
-          const text = result[0].transcript;
-          handleUserSpeech(text);
+        const heardText = String(result?.[0]?.transcript ?? "").trim();
+        if (!result?.isFinal) {
+          // SpeechRecognition emits interim hypotheses while the user is still
+          // talking. Stop playback here, not after the final transcript arrives.
+          if (settings.interrupt && heardText) {
+            liveTurnSeqRef.current += 1;
+            cancelSpeech();
+            speechStreamRef.current = null;
+            setStatus("listening");
+          }
+          return;
         }
+        if (heardText) handleUserSpeech(heardText);
       };
       
       recognition.onerror = (event: any) => {
@@ -151,8 +165,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       };
 
       recognition.onend = () => {
-        if (status !== "idle") {
-          recognition.start();
+        if (liveActiveRef.current && recognitionRef.current === recognition) {
+          try { recognition.start(); } catch { /* already restarting or browser is shutting down */ }
         }
       };
 
@@ -183,15 +197,48 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     async (text: string) => {
       if (!text.trim()) return;
 
-      const orch = orchestrate(text, "companion");
-      setTranscript((prev) => [...prev, { role: "user", text }]);
-      setStatus("thinking");
+      const normalizedCommand = text
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[.!?,]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const endSessionCommands = new Set([
+        "stop live", "stop live voice", "end live", "end live voice",
+        "stop live session", "end live session", "stop the live session",
+        "end the live session", "stop listening", "disconnect",
+      ]);
+      if (endSessionCommands.has(normalizedCommand)) {
+        endLive();
+        return;
+      }
+      if (["stop camera", "stop the camera", "turn off camera", "turn off the camera"].includes(normalizedCommand)) {
+        streamRef.current?.getVideoTracks().forEach((track) => track.stop());
+        setIsCameraOn(false);
+        liveTurnSeqRef.current += 1;
+        cancelSpeech();
+        speechStreamRef.current = null;
+        setStatus("listening");
+        return;
+      }
+      if (["stop", "stop now", "please stop", "stop talking", "stop speaking", "be quiet", "quiet", "quiet please", "silence"].includes(normalizedCommand)) {
+        liveTurnSeqRef.current += 1;
+        cancelSpeech();
+        speechStreamRef.current = null;
+        setStatus("listening");
+        return;
+      }
 
-      // Interrupt if AI is speaking
+      // Barge-in: stop current audio immediately and make any older response stale.
+      const turnSeq = ++liveTurnSeqRef.current;
       if (settings.interrupt) {
         cancelSpeech();
         speechStreamRef.current = null;
       }
+
+      const orch = orchestrate(text, "companion");
+      setTranscript((prev) => [...prev, { role: "user", text }]);
+      setStatus("thinking");
 
       try {
         const response = await streamLiveResponse({
@@ -206,6 +253,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           },
         });
 
+        if (turnSeq !== liveTurnSeqRef.current) return;
         const responseText = response.text;
         setTranscript((prev) => [...prev, { role: "assistant", text: responseText }]);
 
@@ -220,14 +268,15 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         stream.end();
 
         await stream.finished;
-        setStatus("listening");
+        if (turnSeq === liveTurnSeqRef.current) setStatus("listening");
       } catch (err) {
+        if (turnSeq !== liveTurnSeqRef.current) return;
         console.error("Live AI response error", err);
         setStatus("connected");
         toast.error("Failed to get AI response.");
       }
     },
-    [settings, transcript],
+    [settings, transcript, endLive],
   );
 
   const toggleMute = () => {

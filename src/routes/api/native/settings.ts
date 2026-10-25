@@ -19,7 +19,7 @@ const FEATURE_KEY_MAP: Record<string, string> = {
 };
 
 const ALLOWED_KEYS = new Set([
-  "theme", "language", "voice", "notificationsEnabled",
+  "theme", "language", "voice", "voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed", "voiceCaptions", "voiceFastMode", "voiceFloating", "voiceBackground", "notificationsEnabled",
   "dailyReminderEnabled", "soundEnabled", "fontScale",
   "chatRetentionMinutes", "preferredModel", "defaultWorkspaceId",
   "theme_mode", "accent_palette", "chat_history",
@@ -49,6 +49,14 @@ function sanitizeSettings(value: unknown): Record<string, unknown> {
         instructions: bounded("instructions", 1200),
         responseStyle: ["Balanced", "Friendly", "Concise", "Professional", "Creative", "Tutor"].includes(responseStyle) ? responseStyle : "Balanced",
       };
+    } else if (["voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed"].includes(key)) {
+      if (typeof raw !== "string") continue;
+      const candidate = raw.trim().slice(0, 64);
+      if (key === "voiceStyle" && !["concise", "balanced", "detailed", "friendly", "professional"].includes(candidate)) continue;
+      if (key === "voiceSpeed" && !["slow", "normal", "fast"].includes(candidate)) continue;
+      if (key === "voiceLanguage" && !/^(auto|[a-z]{2,3}(-[A-Z]{2})?)$/.test(candidate)) continue;
+      if (key === "voiceId" && !/^[a-z0-9_-]{1,64}$/.test(candidate)) continue;
+      out[key] = candidate;
     } else if (typeof raw === "boolean") out[key] = raw;
     else if (typeof raw === "number" && Number.isFinite(raw)) {
       if (key === "fontScale") out[key] = Math.min(1.5, Math.max(0.8, raw));
@@ -70,6 +78,11 @@ export const Route = createFileRoute("/api/native/settings")({
         const profile = await adminGetDoc(`users/${user.uid}`);
         const settings = profile?.settings && typeof profile.settings === "object"
           ? { ...(profile.settings as Record<string, unknown>) } : {};
+        // Voice preferences are stored on the canonical user profile by the website.
+        // Project them into the native settings payload so Android sees the same values.
+        for (const key of ["voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed", "voiceCaptions", "voiceFastMode", "voiceFloating", "voiceBackground"]) {
+          if (Object.prototype.hasOwnProperty.call(profile ?? {}, key)) settings[key] = (profile as Record<string, unknown>)[key];
+        }
         if (profile?.personalInformation && typeof profile.personalInformation === "object" && !Array.isArray(profile.personalInformation)) {
           settings.personalInformation = profile.personalInformation;
         }
@@ -110,8 +123,13 @@ export const Route = createFileRoute("/api/native/settings")({
           }
         }
         const mergedFeatureSettings = { ...oldFeatureSettings, ...featurePatch };
+        const voiceProfilePatch: Record<string, unknown> = {};
+        for (const key of ["voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed", "voiceCaptions", "voiceFastMode", "voiceFloating", "voiceBackground"]) {
+          if (Object.prototype.hasOwnProperty.call(patch, key)) voiceProfilePatch[key] = patch[key];
+        }
         await adminSetDoc(`users/${user.uid}`, {
           settings: merged as never,
+          ...voiceProfilePatch,
           featureSettings: mergedFeatureSettings as never,
           ...(personalInformation !== undefined ? { personalInformation } : {}),
           updatedAt: new Date().toISOString(),

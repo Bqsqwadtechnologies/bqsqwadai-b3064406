@@ -298,12 +298,12 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
 
         // Treat live-session commands locally so the AI does not answer "stop talking"
         // by speaking again. Explicit end commands also tear down camera/mic tracks and billing.
-        const normalizedCommand = spoken.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+        const normalizedCommand = spoken.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
         const endSessionCommand =
-          /^(stop|stop now|stop talking|end it|end this|end session|end the session|stop session|stop the session|disconnect|close live|close the live session)$/.test(normalizedCommand) ||
+          /^(stop listening|end session|end the session|stop session|stop the session|disconnect|close live|close the live session)$/.test(normalizedCommand) ||
           ["end live voice", "stop live voice", "end live camera", "stop live camera", "end live session", "stop live session", "turn off live voice", "turn off live camera", "end this live session", "stop this live session", "stop the live session", "end the live session"].some((phrase) => normalizedCommand.includes(phrase));
         const stopSpeakingCommand =
-          ["stop speaking", "be quiet", "silence", "quiet please"].includes(normalizedCommand);
+          ["stop", "stop now", "stop now please", "please stop", "stop talking", "stop talking now", "stop speaking", "stop speaking now", "stop responding", "stop the voice", "be quiet", "quiet", "quiet please", "silence", "be quiet now"].includes(normalizedCommand);
         if (endSessionCommand || stopSpeakingCommand) {
           turnSeqRef.current += 1;
           replyAbortRef.current?.abort();
