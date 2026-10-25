@@ -225,7 +225,7 @@ export function ConnectorsPanel() {
               <div className="mt-0.5 text-xs font-medium text-primary">{connector.category}</div>
               <p className="mt-2 text-sm leading-5 text-muted-foreground">{connector.description}</p>
               <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                {checkingToolkit === connector.slug ? "Checking connection…" : statusByToolkit[connector.slug] === "connected" ? "Connected · tools available" : statusByToolkit[connector.slug] === "setup-needed" ? "Setup needed (admin)" : statusByToolkit[connector.slug] === "needs-auth" ? "Sign in to provider" : statusByToolkit[connector.slug] === "error" ? "Could not check connection" : "Not connected"}
+                {checkingToolkit === connector.slug ? "Checking connection…" : statusByToolkit[connector.slug] === "connected" ? ((toolsByToolkit[connector.slug]?.length ?? 0) > 0 ? "Connected · " + toolsByToolkit[connector.slug].length + " tools" : "Connected · no tools returned") : statusByToolkit[connector.slug] === "setup-needed" ? "Setup needed (admin)" : statusByToolkit[connector.slug] === "needs-auth" ? "Sign in to provider" : statusByToolkit[connector.slug] === "error" ? "Could not check connection" : "Not connected"}
               </span>
               {statusByToolkit[connector.slug] === "connected" && (
                 <button type="button" onClick={(event) => { event.stopPropagation(); void refreshConnector(connector); }} className="mt-2 block text-xs font-semibold text-primary underline underline-offset-4">
