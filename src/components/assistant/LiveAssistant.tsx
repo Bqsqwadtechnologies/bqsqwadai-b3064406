@@ -32,6 +32,7 @@ import { registerActiveTrack, onTorchChange, isTorchOn, executeIntent } from "@/
 
 import { cancelSpeech } from "@/lib/speech";
 import { PresenterAvatar, type PresenterMode } from "@/components/camera/PresenterAvatar";
+import { SmartPracticePanel } from "@/components/assistant/SmartPracticePanel";
 import { FloatingOrb, type OrbState } from "@/components/assistant/FloatingOrb";
 import {
   floatingAsked,
@@ -143,6 +144,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const [presenterMode, setPresenterMode] = useState<PresenterMode>("camera");
   const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
   const [smartMode, setSmartMode] = useState(false);
+  const [smartPanelVisible, setSmartPanelVisible] = useState(true);
   const [policy, setPolicy] = useState<CameraQualityPolicy>(DEFAULT_CAMERA_QUALITY_POLICY);
   const [minimized, setMinimized] = useState(false);
   const [askFloating, setAskFloating] = useState(false);
@@ -235,7 +237,7 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
   const voice = useVoiceEngine({
     settings: voiceSettings,
     onEndSessionCommand: () => endSessionRef.current(),
-    onSmartModeCommand: (enabled) => { setSmartMode(enabled); setVoiceOn(!enabled); },
+    onSmartModeCommand: (enabled) => { setSmartMode(enabled); setVoiceOn(!enabled); if (enabled) setSmartPanelVisible(true); },
     voiceOut: smartMode ? false : voiceOn,
     responseMode: smartMode ? "smart" : "normal",
     getExternalStream: () => streamRef.current,
@@ -530,17 +532,21 @@ export function LiveAssistant({ withCamera = true, onExit }: { withCamera?: bool
               </div>
             )}
 
-            {active && smartMode && (
-              <div className="absolute inset-x-3 top-3 z-40 mx-auto max-w-2xl rounded-2xl border border-sky-300/40 bg-slate-950/95 p-4 text-left shadow-2xl backdrop-blur-xl">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <span className="text-xs font-bold uppercase tracking-widest text-sky-300">Smart Practice · Silent answers</span>
-                  <span className="rounded-full bg-sky-400/15 px-2 py-1 text-[10px] text-sky-200">AI voice off</span>
-                </div>
-                <p className="mb-1 text-xs uppercase tracking-wide text-white/50">Heard</p>
-                <p className="mb-3 text-sm text-white/80">{voice.transcript || "Listening for the next question…"}</p>
-                <p className="mb-1 text-xs uppercase tracking-wide text-white/50">Suggested answer</p>
-                <div className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-base font-medium leading-relaxed text-white">{voice.answer || "Your answer will appear here as text."}</div>
-              </div>
+            {active && smartMode && smartPanelVisible && (
+              <SmartPracticePanel
+                transcript={voice.transcript}
+                answer={voice.answer}
+                onClose={() => setSmartPanelVisible(false)}
+              />
+            )}
+            {active && smartMode && !smartPanelVisible && (
+              <button
+                type="button"
+                onClick={() => setSmartPanelVisible(true)}
+                className="fixed right-4 top-20 z-[100] rounded-xl border border-sky-300/50 bg-slate-950 px-4 py-2 text-sm font-semibold text-sky-200 shadow-xl"
+              >
+                Open Smart Practice panel
+              </button>
             )}
             {liveMode === "voice" ? (
                 <LiveVoiceView 
