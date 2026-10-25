@@ -104,6 +104,8 @@ export type VoiceEngineOptions = {
   getIdToken: () => Promise<string>;
   /** Speak replies aloud (the user can mute the AI voice separately). */
   voiceOut?: boolean;
+  /** Smart Practice returns text-only answers for on-screen reading. */
+  responseMode?: "normal" | "smart";
   /** Live playback amplitude while the AI speaks (used for avatar lip-sync). */
   onSpeechLevel?: (level: number) => void;
   /** Fast Response Mode — shorter endpointing and earlier speech. Default on. */
@@ -378,6 +380,7 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
             history: historyRef.current.slice(-10),
             style: settingsRef.current.style,
             language: settingsRef.current.language,
+            responseMode: optionsRef.current.responseMode === "smart" ? "smart" : "normal",
             ...(imageDataUrl ? { imageDataUrl } : {}),
           }),
           signal: controller.signal,
