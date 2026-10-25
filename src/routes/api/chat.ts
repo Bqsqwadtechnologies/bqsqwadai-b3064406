@@ -616,6 +616,10 @@ export const Route = createFileRoute("/api/chat")({
             }),
             execute: async ({ category, key, value }) => {
               if (!chatContext.memoryEnabled) return { ok: false, saved: false, message: "Long-term memory is turned off in this account." };
+              // Enforce memory safety at the server boundary; tool instructions alone are not a security control.
+              if (/\b(password|passcode|one[- ]time code|otp|api key|access token|refresh token|private key|secret key|bank account|card number|cvv|pin)\b/i.test(String(key) + " " + String(value))) {
+                return { ok: false, saved: false, message: "This fact was not saved because it appears to contain credentials or payment details." };
+              }
               try {
                 const { saveMemory } = await import("@/lib/memory.server");
                 const entry = await saveMemory(uid, { category, key, value, source: "assistant" });
