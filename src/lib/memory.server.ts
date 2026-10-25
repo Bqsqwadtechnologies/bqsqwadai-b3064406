@@ -249,7 +249,7 @@ export async function memoryPrompt(ownerUid: string, enabled: boolean): Promise<
     "--- CONVERSATION MEMORY ---",
     "Things you have learned about this user (use naturally, never recite the list):",
     ...lines,
-    "Use these details to provide personalized, context-aware responses. If they share a new lasting detail, call rememberFact. If they correct you or share a preference, update the memory.",
+    "Use these details to provide personalized, context-aware responses. If they share a new lasting detail, use the remember_fact tool when available. If they correct you or share a durable preference, update the memory.",
     "--- END MEMORY ---",
     "",
   ].join("\n");
