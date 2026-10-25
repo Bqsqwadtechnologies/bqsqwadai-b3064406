@@ -82,9 +82,12 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const recognitionRef = useRef<any>(null);
   const speechStreamRef = useRef<ReturnType<typeof createSpeechStream> | null>(null);
   const meterCleanupRef = useRef<(() => void) | null>(null);
+  // Invalidates older model replies whenever the user interrupts or ends Live mode.
+  const liveTurnSeqRef = useRef(0);
 
 
   const endLive = useCallback(() => {
+    liveTurnSeqRef.current += 1;
     setStatus("idle");
     setSession(null);
     setIsCameraOn(false);
@@ -183,15 +186,16 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     async (text: string) => {
       if (!text.trim()) return;
 
-      const orch = orchestrate(text, "companion");
-      setTranscript((prev) => [...prev, { role: "user", text }]);
-      setStatus("thinking");
-
-      // Interrupt if AI is speaking
+      // Barge-in: stop current audio immediately and make any older response stale.
+      const turnSeq = ++liveTurnSeqRef.current;
       if (settings.interrupt) {
         cancelSpeech();
         speechStreamRef.current = null;
       }
+
+      const orch = orchestrate(text, "companion");
+      setTranscript((prev) => [...prev, { role: "user", text }]);
+      setStatus("thinking");
 
       try {
         const response = await streamLiveResponse({
@@ -206,6 +210,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           },
         });
 
+        if (turnSeq !== liveTurnSeqRef.current) return;
         const responseText = response.text;
         setTranscript((prev) => [...prev, { role: "assistant", text: responseText }]);
 
@@ -220,8 +225,9 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         stream.end();
 
         await stream.finished;
-        setStatus("listening");
+        if (turnSeq === liveTurnSeqRef.current) setStatus("listening");
       } catch (err) {
+        if (turnSeq !== liveTurnSeqRef.current) return;
         console.error("Live AI response error", err);
         setStatus("connected");
         toast.error("Failed to get AI response.");
