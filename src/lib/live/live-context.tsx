@@ -84,9 +84,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const meterCleanupRef = useRef<(() => void) | null>(null);
   // Invalidates older model replies whenever the user interrupts or ends Live mode.
   const liveTurnSeqRef = useRef(0);
-
+  const liveActiveRef = useRef(false);
 
   const endLive = useCallback(() => {
+    liveActiveRef.current = false;
     liveTurnSeqRef.current += 1;
     setStatus("idle");
     setSession(null);
@@ -123,6 +124,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     if (ensureFreeChat && !ensureFreeChat()) return;
 
     try {
+      liveActiveRef.current = true;
       setStatus("connecting");
       
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -163,8 +165,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       };
 
       recognition.onend = () => {
-        if (status !== "idle") {
-          recognition.start();
+        if (liveActiveRef.current && recognitionRef.current === recognition) {
+          try { recognition.start(); } catch { /* already restarting or browser is shutting down */ }
         }
       };
 
