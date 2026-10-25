@@ -195,6 +195,38 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     async (text: string) => {
       if (!text.trim()) return;
 
+      const normalizedCommand = text
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[.!?,]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const endSessionCommands = new Set([
+        "stop live", "stop live voice", "end live", "end live voice",
+        "stop live session", "end live session", "stop the live session",
+        "end the live session", "stop listening", "disconnect",
+      ]);
+      if (endSessionCommands.has(normalizedCommand)) {
+        endLive();
+        return;
+      }
+      if (["stop camera", "stop the camera", "turn off camera", "turn off the camera"].includes(normalizedCommand)) {
+        streamRef.current?.getVideoTracks().forEach((track) => track.stop());
+        setIsCameraOn(false);
+        liveTurnSeqRef.current += 1;
+        cancelSpeech();
+        speechStreamRef.current = null;
+        setStatus("listening");
+        return;
+      }
+      if (["stop", "stop now", "please stop", "stop talking", "stop speaking", "be quiet", "quiet", "quiet please", "silence"].includes(normalizedCommand)) {
+        liveTurnSeqRef.current += 1;
+        cancelSpeech();
+        speechStreamRef.current = null;
+        setStatus("listening");
+        return;
+      }
+
       // Barge-in: stop current audio immediately and make any older response stale.
       const turnSeq = ++liveTurnSeqRef.current;
       if (settings.interrupt) {
@@ -242,7 +274,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         toast.error("Failed to get AI response.");
       }
     },
-    [settings, transcript],
+    [settings, transcript, endLive],
   );
 
   const toggleMute = () => {
