@@ -133,7 +133,17 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion", "inputImageUsdPerMillion", "outputImageUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "text input" : field === "outputUsdPerMillion" ? "text output" : field === "cachedInputUsdPerMillion" ? "cached input" : field === "inputImageUsdPerMillion" ? "image input" : "image output"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => setTokenDraft({ ...tokenDraft, [field]: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>)}
+            {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion", "inputImageUsdPerMillion", "outputImageUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "text input" : field === "outputUsdPerMillion" ? "text output" : field === "cachedInputUsdPerMillion" ? "cached input" : field === "inputImageUsdPerMillion" ? "image input" : "image output"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => {
+              const value = e.target.value === "" ? undefined : Number(e.target.value);
+              const perTokenField = ({
+                inputUsdPerMillion: "inputUsdPerToken",
+                outputUsdPerMillion: "outputUsdPerToken",
+                cachedInputUsdPerMillion: "cachedInputUsdPerToken",
+                inputImageUsdPerMillion: "inputImageUsdPerToken",
+                outputImageUsdPerMillion: "outputImageUsdPerToken",
+              } as const)[field];
+              setTokenDraft((previous) => ({ ...previous, [field]: value, [perTokenField]: value === undefined ? undefined : value / 1_000_000 }));
+            }} /></label>)}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
