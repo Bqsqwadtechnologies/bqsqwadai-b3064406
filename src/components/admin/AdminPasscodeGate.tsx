@@ -18,8 +18,27 @@ export function AdminPasscodeGate({ children }: { children: ReactNode }) {
   const [st, setSt] = useState<{ configured: boolean; unlocked: boolean } | null>(null);
   const [pass, setPass] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void (async () => { try { setSt(await adminPasscodeStatus({ data: { idToken: await tok() } })); } catch (e) { toast.error(msg(e)); setSt({ configured: true, unlocked: false }); } })(); }, []);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadStatus = async () => {
+    setLoadError(null);
+    try {
+      setSt(await adminPasscodeStatus({ data: { idToken: await tok() } }));
+    } catch (e) {
+      setLoadError(msg(e));
+    }
+  };
+  useEffect(() => { void loadStatus(); }, []);
 
+  if (!st && loadError) return (
+    <div className="mx-auto flex min-h-[60vh] max-w-sm flex-col justify-center px-4">
+      <div className="space-y-4 rounded-2xl border border-border bg-card p-6">
+        <Lock className="size-8 text-primary" />
+        <h1 className="text-xl font-semibold">Could not check admin password status</h1>
+        <p className="text-sm text-muted-foreground">{loadError}</p>
+        <Button type="button" variant="hero" className="w-full" onClick={() => void loadStatus()}>Try again</Button>
+      </div>
+    </div>
+  );
   if (!st) return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-6 animate-spin" /></div>;
   if (st.unlocked) return <>{children}</>;
   return (
