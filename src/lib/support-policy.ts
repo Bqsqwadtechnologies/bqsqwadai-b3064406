@@ -4,7 +4,7 @@ import type { AdminPermission } from "./admin-roles";
 export const supportId = z.string().trim().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const supportActionSchema = z.object({
   idToken: z.string().min(20), uid: supportId,
-  action: z.enum(["note", "suspend", "reactivate", "grant", "remove"]),
+  action: z.enum(["note", "reply", "suspend", "reactivate", "grant", "remove"]),
   reason: z.string().trim().min(4).max(500),
   requestId: z.string().uuid(), confirmed: z.literal(true),
   credits: z.number().int().min(1).max(1_000_000).optional(),
