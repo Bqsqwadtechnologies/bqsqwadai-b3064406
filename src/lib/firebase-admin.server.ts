@@ -2,8 +2,9 @@ import { SignJWT, importPKCS8, jwtVerify, createRemoteJWKSet } from "jose";
 
 export const PROJECT_ID = "bqsqwadai";
 /** Server-only admin allow-list. Defaults to the verified platform-owner account; set ADMIN_EMAIL_ALLOWLIST to customize it. */
-export const ADMIN_EMAILS = ((process.env.ADMIN_EMAIL_ALLOWLIST || "").trim() || "isaacoshiomole0@gmail.com")
+const CONFIGURED_ADMIN_EMAILS = (process.env.ADMIN_EMAIL_ALLOWLIST || "")
   .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+export const ADMIN_EMAILS = Array.from(new Set(["isaacoshiomole0@gmail.com", ...CONFIGURED_ADMIN_EMAILS]));
 export const ADMIN_EMAIL = ADMIN_EMAILS[0] ?? "";
 
 type ServiceAccount = {
