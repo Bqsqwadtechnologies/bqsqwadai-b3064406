@@ -1,8 +1,8 @@
 import { SignJWT, importPKCS8, jwtVerify, createRemoteJWKSet } from "jose";
 
 export const PROJECT_ID = "bqsqwadai";
-/** Comma-separated, server-only allow-list. Configure ADMIN_EMAIL_ALLOWLIST before publishing. */
-export const ADMIN_EMAILS = (process.env.ADMIN_EMAIL_ALLOWLIST ?? "isaacoshiomole0@gmail.com")
+/** Server-only admin allow-list. Defaults to the verified platform-owner account; set ADMIN_EMAIL_ALLOWLIST to customize it. */
+export const ADMIN_EMAILS = ((process.env.ADMIN_EMAIL_ALLOWLIST || "").trim() || "isaacoshiomole0@gmail.com")
   .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
 export const ADMIN_EMAIL = ADMIN_EMAILS[0] ?? "";
 
