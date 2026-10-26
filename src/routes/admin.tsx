@@ -162,7 +162,7 @@ const AdminTestCenter = lazy(() =>
 );
 
 const AdminSupportConsole = lazy(() =>
-  import("@/components/admin/AdminSupportConsole").then((m) => ({ default: m.AdminSupportConsole })),
+  import("@/components/admin/AdminGuidedSupport").then((m) => ({ default: m.AdminGuidedSupport })),
 );
 
 const AdminTokenPricing = lazy(() =>
