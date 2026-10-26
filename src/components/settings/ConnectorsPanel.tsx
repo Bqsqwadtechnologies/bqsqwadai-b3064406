@@ -72,6 +72,23 @@ export function ConnectorsPanel() {
       });
       const permissionPayload = await permissionResponse.json().catch(() => ({})) as { accessMode?: "read_only" | "full_access" };
       setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: permissionResponse.ok && permissionPayload.accessMode === "full_access" ? "full_access" : "read_only" }));
+      const statusResponse = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/status?toolkit=${encodeURIComponent(connector.slug)}`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      const statusPayload = await statusResponse.json().catch(() => ({})) as { connected?: boolean; error?: string };
+      if (statusResponse.status === 503 || statusPayload.error === "connector_service_not_configured") {
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "setup-needed" }));
+        return;
+      }
+      if (!statusResponse.ok) {
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "error" }));
+        return;
+      }
+      if (statusPayload.connected !== true) {
+        setStatusByToolkit((current) => ({ ...current, [connector.slug]: "not-connected" }));
+        setToolsByToolkit((current) => ({ ...current, [connector.slug]: [] }));
+        return;
+      }
       const response = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/tools?toolkit=${encodeURIComponent(connector.slug)}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });

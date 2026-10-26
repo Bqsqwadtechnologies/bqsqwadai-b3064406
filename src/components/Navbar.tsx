@@ -17,6 +17,7 @@ const links = [
   { to: "/about", label: "About" },
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
+  { to: "/help", label: "Help & Support" },
   { to: "/business", label: "Business Plan" },
   { to: "/organization", label: "Organization" },
 ] as const;

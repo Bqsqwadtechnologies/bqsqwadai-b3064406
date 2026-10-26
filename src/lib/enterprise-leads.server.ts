@@ -8,7 +8,7 @@
  * domain or API key can never drop a lead.
  */
 import { sendLovableEmail } from "@lovable.dev/email-js";
-import { adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 
 export const ENTERPRISE_INBOX = "hello@bqsqwadai.com";
 
@@ -124,4 +124,56 @@ export async function recordEnterpriseLead(
   }
 
   return { id, emailed };
+}
+
+
+/** Best-effort email notification for the Business Plan Contact Sales form.
+ * The lead is persisted in businessLeads before this function is called.
+ * Configure CONTACT_SALES_INBOX as a comma-separated list; otherwise use the sales inbox.
+ */
+export async function notifyBusinessLead(
+  lead: { id: string; name: string; email: string; company: string; phone?: string; teamSize?: string; message: string },
+): Promise<boolean> {
+  const apiKey = process.env["LOVABLE_API_KEY"];
+  const from = senderDomain();
+  const routing = await adminGetDoc("config/contactSalesNotifications").catch(() => null);
+  const configuredRecipients = Array.isArray(routing?.recipients)
+    ? routing.recipients.map((value: unknown) => String(value).trim().toLowerCase())
+    : [];
+  const envRecipients = (process.env["CONTACT_SALES_INBOX"] || ENTERPRISE_INBOX)
+    .split(",")
+    .map((value) => value.trim().toLowerCase());
+  const recipients = [...new Set((configuredRecipients.length ? configuredRecipients : envRecipients)
+    .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)))].slice(0, 20);
+  if (!apiKey || !from || recipients.length === 0) return false;
+  const rows: Array<[string, string]> = [
+    ["Name", lead.name],
+    ["Email", lead.email],
+    ["Company", lead.company],
+    ["Phone", lead.phone || "(not provided)"],
+    ["Team size", lead.teamSize || "(not provided)"],
+  ];
+  const rowsHtml = rows
+    .map(([label, value]) => `<p style="margin:0 0 8px"><strong>${esc(label)}:</strong> ${esc(value)}</p>`)
+    .join("");
+  try {
+    for (const recipient of recipients) {
+      await sendLovableEmail(
+        {
+          to: recipient,
+          from,
+          subject: `New Contact Sales request — ${lead.company}`,
+          html: `<div style="font-family:system-ui,sans-serif;line-height:1.55"><h2>New Contact Sales request</h2>${rowsHtml}<p><strong>Message:</strong><br/>${esc(lead.message).replace(/\n/g, "<br/>")}</p><p>Lead ID: ${esc(lead.id)}</p></div>`,
+          text: ["New Contact Sales request", ...rows.map(([label, value]) => `${label}: ${value}`), `Message: ${lead.message}`, `Lead ID: ${lead.id}`].join("\n"),
+          purpose: "business-contact-sales",
+          idempotency_key: `${lead.id}-${recipient}`,
+        },
+        { apiKey },
+      );
+    }
+    return true;
+  } catch (error) {
+    console.error("[contact-sales] email send failed", error);
+    return false;
+  }
 }

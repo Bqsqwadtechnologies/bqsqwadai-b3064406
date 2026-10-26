@@ -10,6 +10,7 @@ const nav = [
   { to: "/ai-video-generator", label: "AI Video Generator" },
   { to: "/pricing", label: "Pricing" },
   { to: "/contact", label: "Contact" },
+  { to: "/help", label: "Help & Troubleshooting" },
 ] as const;
 
 /** Public legal & support pages (required for app-store listings). */
