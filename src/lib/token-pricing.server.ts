@@ -70,7 +70,19 @@ export async function listTokenRules(): Promise<TokenRule[]> {
 }
 
 export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
-  const rates = tokenRates(rule);
+  // The admin form edits USD-per-million values. They are the source of truth
+  // for this form, so overwrite any older derived per-token mirrors on save.
+  // Otherwise an old inputUsdPerToken value can silently override a newly
+  // configured inputUsdPerMillion rate in the Worker.
+  const derivedRates = tokenRates(rule);
+  const rates: typeof derivedRates = {
+    ...derivedRates,
+    ...(typeof rule.inputUsdPerMillion === "number" ? { inputUsdPerToken: rule.inputUsdPerMillion / 1_000_000 } : {}),
+    ...(typeof rule.outputUsdPerMillion === "number" ? { outputUsdPerToken: rule.outputUsdPerMillion / 1_000_000 } : {}),
+    ...(typeof rule.cachedInputUsdPerMillion === "number" ? { cachedInputUsdPerToken: rule.cachedInputUsdPerMillion / 1_000_000 } : {}),
+    ...(typeof rule.inputImageUsdPerMillion === "number" ? { inputImageUsdPerToken: rule.inputImageUsdPerMillion / 1_000_000 } : {}),
+    ...(typeof rule.outputImageUsdPerMillion === "number" ? { outputImageUsdPerToken: rule.outputImageUsdPerMillion / 1_000_000 } : {}),
+  };
   if (rule.status === "active" && (rates.inputUsdPerToken === undefined || rates.outputUsdPerToken === undefined)) {
     throw new PricingUnavailableError("Active provider rates require both text input and output USD costs.");
   }
