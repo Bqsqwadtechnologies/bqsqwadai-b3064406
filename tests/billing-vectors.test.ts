@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { usageCredits, type UsageBillingPolicy } from "../src/lib/usage-billing";
 
@@ -33,4 +34,16 @@ describe("shared cross-platform billing vectors", () => {
       expect(usageCredits(cost, policy), vector.id).toBe(vector.expectedCredits);
     }
   });
+});
+
+it("settles web chat from measured provider usage without a flat per-message fallback", async () => {
+  const source = await readFile(resolve(process.cwd(), "src/lib/credits.server.ts"), "utf8");
+  const start = source.indexOf("export async function settleChatReservation(");
+  const end = source.indexOf("\nexport type ProviderUsageRecord", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const settlement = source.slice(start, end);
+  expect(settlement).toContain("priceProviderTokens");
+  expect(settlement).toContain("measured?.credits ?? 0");
+  expect(settlement).not.toMatch(/measured\?\.credits\s*\?\?\s*[1-9]/);
 });
