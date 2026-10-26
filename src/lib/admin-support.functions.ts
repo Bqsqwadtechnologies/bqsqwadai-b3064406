@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requirePermission } from './admin-access.server';
 import { callerIp } from './learning-guard.server';
-import { adminQuery, adminAtomicDocuments, verifyIdToken } from './firebase-admin.server';
+import { adminQuery, adminAtomicDocuments, adminSetDoc, verifyIdToken } from './firebase-admin.server';
 import { searchSupportUsers, supportAccount, performSupportAction } from './admin-support.server';
 import { supportId, supportActionSchema, supportFields, issueSchema, sanitizeSupportText } from './support-policy';
 const token = z.object({ idToken: z.string().min(20) });
@@ -45,5 +45,7 @@ export async function recordSupportIssue(uid: string, data: z.infer<typeof issue
 export const getMySupportReplies = createServerFn({ method: 'POST' }).inputValidator(token).handler(async ({ data }) => {
  const user = await verifyIdToken(data.idToken);
  const rows = await adminQuery({ from: [{ collectionId: 'supportReplies' }], where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: { stringValue: user.uid } } }, limit: 50 });
- return rows.filter(row => row.visibleToUser === true).map(row => supportFields(row, ['id','message','createdAt','read'])).sort((a,b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+ const visible = rows.filter(row => row.visibleToUser === true);
+ await Promise.all(visible.filter(row => row.id).map(row => adminSetDoc(`supportReplies/${row.id}`, { read: true, readAt: new Date().toISOString() }, true).catch(() => undefined)));
+ return visible.map(row => supportFields({ ...row, read: true }, ['id','message','createdAt','read'])).sort((a,b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 });
