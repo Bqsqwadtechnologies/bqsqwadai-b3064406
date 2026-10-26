@@ -27,12 +27,13 @@ export async function supportAccount(identity: AdminIdentity, uid: string) {
     try { return await fn(); } catch { unavailable.push(name); return fallback; }
   }
   const billing = identity.permissions.includes('billing.read');
-  const [ledger, purchases, play, issues, notes, devices, history] = await Promise.all([
+  const [ledger, purchases, play, issues, notes, replies, devices, history] = await Promise.all([
     billing ? read('Ledger', () => scoped('creditTransactions','uid',uid), []) : [],
     billing ? read('Purchases', () => scoped('purchases','uid',uid), []) : [],
     read('Play entitlement', () => adminGetDoc(`entitlements/${uid}`), null),
     read('Issues', () => scoped('supportIssues','uid',uid), []),
     read('Notes', () => scoped('supportNotes','uid',uid), []),
+    read('Replies', () => scoped('supportReplies','uid',uid), []),
     read('Device metadata', () => adminGetDoc(`signInDevices/${uid}`), null),
     read('Audit history', () => scoped('adminAudit','target',uid), []),
   ]);
@@ -43,6 +44,7 @@ export async function supportAccount(identity: AdminIdentity, uid: string) {
     play: supportFields(play,['source','planId','productId','basePlanId','state','endDate','autoRenewEnabled']),
     issues: issues.map(r => supportFields(r,['id','refCode','subject','description','category','status','assignedTo','createdAt'])),
     notes: notes.map(r => supportFields(r,['id','reason','actorUid','createdAt'])),
+    replies: replies.map(r => supportFields(r,['id','message','actorUid','actorEmail','createdAt','read'])),
     history: history.map(r => supportFields(r,['id','action','summary','actorEmail','before','after','createdAt'])),
     deviceCount: Array.isArray(devices?.devices) ? devices.devices.length : null,
     unavailable, billingAvailable: billing,
@@ -56,10 +58,11 @@ export async function performSupportAction(input: SupportAction, ip: string | nu
   const operation = `supportOperations/${identity.uid}_${input.requestId}`;
   const audit = `adminAudit/support_${identity.uid}_${input.requestId}`;
   const note = `supportNotes/${identity.uid}_${input.requestId}`;
+  const reply = `supportReplies/${input.uid}_${input.requestId}`;
   const ledger = `creditTransactions/support_${identity.uid}_${input.requestId}`;
   const signature = JSON.stringify({ uid: input.uid, action: input.action, credits: input.credits ?? null, reason: input.reason });
   const now = new Date().toISOString();
-  return adminAtomicDocuments([account, operation, audit, note, ledger, `adminAccounts/${input.uid}`], docs => {
+  return adminAtomicDocuments([account, operation, audit, note, reply, ledger, `adminAccounts/${input.uid}`], docs => {
     if (docs[operation]) {
       if (docs[operation].signature !== signature) throw new Error('Request ID already used for a different action.');
       return { patches: {}, result: { ok: true, replay: true } };
@@ -83,6 +86,8 @@ export async function performSupportAction(input: SupportAction, ip: string | nu
       after = { credits: prior + delta };
       patches[account] = { ...after, updatedAt: now };
       patches[ledger] = { uid: input.uid, type: delta > 0 ? 'admin_grant' : 'admin_adjustment', feature: 'support-correction', credits: delta, balanceAfter: prior + delta, reason, adminUid: identity.uid, createdAt: now };
+    } else if (input.action === "reply") {
+      patches[reply] = { uid: input.uid, message: reason, actorUid: identity.uid, actorEmail: identity.email, visibleToUser: true, read: false, createdAt: now };
     } else patches[note] = { uid: input.uid, reason, actorUid: identity.uid, createdAt: now };
     patches[operation] = { signature, createdAt: now };
     patches[audit] = { actorUid: identity.uid, actorEmail: identity.email, role: identity.role, action: `support.${input.action}`, target: input.uid, summary: reason, before: JSON.stringify(before), after: JSON.stringify(after), severity: input.action === 'note' ? 'info' : 'sensitive', createdAt: now };
