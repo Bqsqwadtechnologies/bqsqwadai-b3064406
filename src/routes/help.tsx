@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { BookOpen, LifeBuoy, ShieldCheck } from "lucide-react";
+import { BookOpen, LifeBuoy, ShieldCheck, RefreshCw } from "lucide-react";
 import { Layout, PageHeader } from "@/components/Layout";
 import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { submitSupportIssue } from "@/lib/admin-support.functions";
+import { submitSupportIssue, getMySupportReplies } from "@/lib/admin-support.functions";
 
 export const Route = createFileRoute("/help")({
   head: () => ({ meta: [
@@ -37,6 +37,17 @@ function HelpPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [refCode, setRefCode] = useState("");
+  const [replies, setReplies] = useState<Awaited<ReturnType<typeof getMySupportReplies>>>([]);
+  const [loadingReplies, setLoadingReplies] = useState(false);
+
+  const refreshReplies = async () => {
+    const user = getFirebaseAuth().currentUser;
+    if (!user) { setMessage("Please sign in to view support replies."); return; }
+    setLoadingReplies(true);
+    try { setReplies(await getMySupportReplies({ data: { idToken: await user.getIdToken() } })); }
+    catch { setMessage("Could not load support replies. Check your connection and retry."); }
+    finally { setLoadingReplies(false); }
+  };
 
   const submit = async () => {
     const user = getFirebaseAuth().currentUser;
@@ -71,6 +82,12 @@ function HelpPage() {
           <div className="panel p-5"><ol className="list-decimal space-y-3 pl-5 text-sm">{guides[active].steps.map((step) => <li key={step}>{step}</li>)}</ol><p className="mt-4 flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground"><ShieldCheck className="size-4 shrink-0 text-primary" />Support will never need your password, one-time login code, payment card number or provider access token.</p></div>
         </Section>
       </div>
+      <Section title="Support replies" description="When the support team sends troubleshooting instructions, they appear here. Sign in first, then refresh to check for new replies.">
+        <div className="panel space-y-3 p-5">
+          <Button variant="outline" onClick={() => void refreshReplies()} disabled={loadingReplies} className="gap-2"><RefreshCw className="size-4" />{loadingReplies ? "Refreshing…" : "Refresh replies"}</Button>
+          {replies.length === 0 ? <p className="text-sm text-muted-foreground">No replies loaded. Sign in and refresh to check for a support response.</p> : <div className="space-y-3">{replies.map((reply) => <article key={String(reply.id)} className="rounded-xl border border-border p-4"><p className="whitespace-pre-wrap text-sm">{String(reply.message || "")}</p><p className="mt-2 text-xs text-muted-foreground">{String(reply.createdAt || "")}</p></article>)}</div>}
+        </div>
+      </Section>
       <Section title="Contact support" description="If the guide did not solve the problem, send the team a short description and the safe reference code shown by the app or website.">
         <div className="panel space-y-4 p-5">
           <div className="grid gap-2"><Label htmlFor="help-category">Issue category</Label><select id="help-category" className="w-full rounded-lg border border-input bg-background p-2 text-sm" value={category} onChange={(e) => setCategory(e.target.value as typeof category)}><option value="account">Account or sign-in</option><option value="billing">Credits or billing</option><option value="connector">Connector authorization</option><option value="catalog">Plans or catalog</option><option value="app">App, upload or live features</option><option value="other">Other</option></select></div>
