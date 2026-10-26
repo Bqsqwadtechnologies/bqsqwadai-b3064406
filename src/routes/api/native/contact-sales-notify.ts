@@ -2,12 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { withNativeUser } from "@/lib/native-api.server";
 import { adminGetDoc } from "@/lib/firebase-admin.server";
 import { notifyBusinessLead } from "@/lib/enterprise-leads.server";
+import { enforceRateLimit } from "@/lib/guard.server";
 
 export const Route = createFileRoute("/api/native/contact-sales-notify")({
   server: {
     handlers: {
       POST: async ({ request }) => withNativeUser(request, async (user) => {
         try {
+          await enforceRateLimit("contact-sales-notify", user.uid, 5, 60_000);
           const body = await request.json().catch(() => ({})) as { leadId?: unknown };
           const leadId = String(body.leadId || "").trim();
           if (!/^[A-Za-z0-9_-]{1,128}$/.test(leadId)) {
