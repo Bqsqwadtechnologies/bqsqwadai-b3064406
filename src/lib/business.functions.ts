@@ -757,7 +757,7 @@ export const submitBusinessLead = createServerFn({ method: "POST" })
         uid = undefined;
       }
     }
-    await business.createLead({
+    const lead = {
       name: data.name,
       email: data.email,
       company: data.company,
@@ -765,8 +765,16 @@ export const submitBusinessLead = createServerFn({ method: "POST" })
       ...(data.phone ? { phone: data.phone } : {}),
       ...(data.teamSize ? { teamSize: data.teamSize } : {}),
       ...(uid ? { uid } : {}),
-    });
-    return { ok: true };
+    };
+    const leadId = await business.createLead(lead);
+    // Persist first; email delivery is best-effort and must not lose the lead.
+    try {
+      const { notifyBusinessLead } = await import("./enterprise-leads.server");
+      await notifyBusinessLead({ ...lead, id: leadId });
+    } catch (error) {
+      console.error("[contact-sales] notification failed; lead remains saved", error);
+    }
+    return { ok: true, leadId };
   });
 
 /* -------------------------------------------------------------------------- */
