@@ -26,7 +26,7 @@ function safeEq(a: string, b: string) {
 }
 
 export async function passcodeConfigured(): Promise<boolean> {
-  const d = await adminGetDoc(DOC).catch(() => null);
+  const d = await adminGetDoc(DOC);
   return !!(d && d.hash);
 }
 
@@ -43,7 +43,7 @@ export async function status(uid: string) {
 
 export async function setPasscode(current: string | null, next: string) {
   if (next.length < 8) throw new Error("The dashboard password must be at least 8 characters.");
-  const d = await adminGetDoc(DOC).catch(() => null);
+  const d = await adminGetDoc(DOC);
   if (d?.hash) {
     if (!current || !safeEq(await derive(current, String(d.salt)), String(d.hash))) throw new Error("The current dashboard password is wrong.");
   }
@@ -52,14 +52,14 @@ export async function setPasscode(current: string | null, next: string) {
 }
 
 export async function removePasscode(current: string) {
-  const d = await adminGetDoc(DOC).catch(() => null);
+  const d = await adminGetDoc(DOC);
   if (!d?.hash) return;
   if (!safeEq(await derive(current, String(d.salt)), String(d.hash))) throw new Error("The current dashboard password is wrong.");
   await adminDeleteDoc(DOC);
 }
 
 export async function unlock(uid: string, pass: string) {
-  const d = await adminGetDoc(DOC).catch(() => null);
+  const d = await adminGetDoc(DOC);
   if (!d?.hash) return { ok: true };
   const failPath = `adminUnlockFails/${uid}`;
   const f = await adminGetDoc(failPath).catch(() => null);
