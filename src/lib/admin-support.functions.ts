@@ -41,3 +41,9 @@ export async function recordSupportIssue(uid: string, data: z.infer<typeof issue
  await adminAtomicDocuments([path], docs => ({ patches: docs[path] ? {} : { [path]: { uid, refCode, subject: sanitizeSupportText(data.subject), description: sanitizeSupportText(data.description), category: data.category, correlationCode: data.correlationCode, status: 'open', createdAt: new Date().toISOString() } }, result: null }));
  return { ok: true, refCode };
 }
+
+export const getMySupportReplies = createServerFn({ method: 'POST' }).inputValidator(token).handler(async ({ data }) => {
+ const user = await verifyIdToken(data.idToken);
+ const rows = await adminQuery({ from: [{ collectionId: 'supportReplies' }], where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: { stringValue: user.uid } } }, limit: 50 });
+ return rows.filter(row => row.visibleToUser === true).map(row => supportFields(row, ['id','message','createdAt','read'])).sort((a,b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+});
