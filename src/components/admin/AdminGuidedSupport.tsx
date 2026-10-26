@@ -28,6 +28,7 @@ export function AdminGuidedSupport() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState("");
+  const [supportReply, setSupportReply] = useState("");
   const [message, setMessage] = useState("");
   const [guideIndex, setGuideIndex] = useState(0);
 
@@ -55,6 +56,17 @@ export function AdminGuidedSupport() {
     } catch { setMessage("Could not save the note. Confirm your role permits support actions."); }
     finally { setLoading(false); }
   };
+  const sendReply = async () => {
+    if (!selected || supportReply.trim().length < 4) { setMessage("Write a reply of at least four characters."); return; }
+    setLoading(true); setMessage("");
+    try {
+      await supportMutate({ data: { idToken: await token(), uid: selected.uid, action: "reply", reason: supportReply.trim(), requestId: crypto.randomUUID(), confirmed: true } });
+      setSupportReply("");
+      setDetail(await supportDetail({ data: { idToken: await token(), uid: selected.uid } }));
+      setMessage("Reply saved. It is now available to the user in Help & Support.");
+    } catch { setMessage("Could not send the reply. Confirm your role permits support actions."); }
+    finally { setLoading(false); }
+  };
   const corpus = (detail?.issues || []).map((issue) => [issue.category, issue.subject, issue.description].join(" ")).join(" ").toLowerCase();
   const guide = guides.find((item) => item.terms.some((term) => corpus.includes(term))) || guides[guideIndex];
 
@@ -72,6 +84,7 @@ export function AdminGuidedSupport() {
           <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Account</p><p className="break-all font-medium">{detail.profile.email || selected.email || "Email unavailable"}</p><p className="text-xs text-muted-foreground">UID: {selected.uid}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Balance and plan</p><p>{detail.profile.subscriptionPlan || "Plan unavailable"} · {detail.profile.credits ?? "—"} credits</p><p className="text-xs text-muted-foreground">Subscription credits: {detail.profile.subCredits ?? "—"}</p></div></div>
           <div><h4 className="mb-2 flex items-center gap-2 font-medium"><FileText className="size-4" />Linked support issues</h4>{detail.issues.length === 0 ? <p className="text-sm text-muted-foreground">No support tickets are linked to this account yet. Ask the user for the reference code displayed in their app or website.</p> : <div className="space-y-2">{detail.issues.map((issue) => <article key={issue.id} className="rounded-lg border border-border p-3"><div className="flex flex-wrap justify-between gap-2"><strong>{issue.subject || issue.refCode || "Support issue"}</strong><span className="text-xs text-muted-foreground">{issue.status || "open"} · {issue.category || "other"}</span></div><p className="mt-1 whitespace-pre-wrap text-sm">{issue.description || "No description supplied."}</p><p className="mt-1 text-xs text-muted-foreground">Reference: {issue.refCode || "not assigned"} · {issue.createdAt || "time unavailable"}</p></article>)}</div>}</div>
           <div><h4 className="mb-2 font-medium">Support notes (audited)</h4>{detail.notes.length === 0 ? <p className="text-sm text-muted-foreground">No notes recorded.</p> : <div className="space-y-2">{detail.notes.map((item) => <div key={item.id} className="rounded-lg bg-muted/50 p-3 text-sm"><p>{item.reason}</p><p className="mt-1 text-xs text-muted-foreground">{item.actorUid} · {item.createdAt}</p></div>)}</div>}<Textarea className="mt-3" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Issue, steps tried and outcome. Never include passwords, OTPs, tokens or private chat content." /><Button className="mt-2" onClick={() => void saveNote()} disabled={loading || note.trim().length < 4}>Save audited note</Button></div>
+          <div><h4 className="mb-2 font-medium">Reply to user</h4><p className="mb-2 text-sm text-muted-foreground">Send the user step-by-step instructions or explain the next action. This reply is visible in their Help & Support inbox.</p>{detail.replies.length === 0 ? <p className="text-sm text-muted-foreground">No replies sent yet.</p> : <div className="mb-3 space-y-2">{detail.replies.map((item) => <div key={item.id} className="rounded-lg border border-primary/20 p-3 text-sm"><p className="whitespace-pre-wrap">{item.message}</p><p className="mt-1 text-xs text-muted-foreground">{item.createdAt} · {item.read ? "Read" : "Unread"}</p></div>)}</div>}<Textarea value={supportReply} onChange={(e) => setSupportReply(e.target.value)} placeholder="Write safe troubleshooting steps for the user. Never include secrets." /><Button className="mt-2" onClick={() => void sendReply()} disabled={loading || supportReply.trim().length < 4}>Send reply to user</Button></div>
           <div className="rounded-xl border border-primary/25 p-4"><h4 className="mb-2 flex items-center gap-2 font-semibold"><BookOpen className="size-4 text-primary" />Guided troubleshooting</h4><p className="mb-3 text-sm text-muted-foreground">Choose a step-by-step playbook and walk the user through it. Steps are suggestions, not proof the issue is fixed.</p><label className="mb-2 block text-sm" htmlFor="support-guide">Issue type</label><select id="support-guide" className="mb-3 w-full rounded-lg border border-input bg-background p-2 text-sm" value={guideIndex} onChange={(e) => setGuideIndex(Number(e.target.value))}>{guides.map((item, index) => <option key={item.title} value={index}>{item.title}</option>)}</select><h5 className="font-medium">{guide.title}</h5><ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol><Button variant="outline" className="mt-3" onClick={() => setNote((old) => old + (old ? "\n\n" : "") + "Guide shared: " + guide.title + ". " + guide.steps.join(" "))}>Add guide to support note</Button></div>
           {detail.unavailable.length > 0 && <p className="text-xs text-muted-foreground">Unavailable sources: {detail.unavailable.join(", ")}. Missing data is not treated as healthy or empty.</p>}
         </>}
