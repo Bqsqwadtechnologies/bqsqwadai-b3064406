@@ -60,6 +60,9 @@ const AdminCredits = lazy(() =>
 const AdminBusiness = lazy(() =>
   import("@/components/admin/AdminBusiness").then((m) => ({ default: m.AdminBusiness })),
 );
+const AdminSalesRouting = lazy(() =>
+  import("@/components/admin/AdminSalesRouting").then((m) => ({ default: m.AdminSalesRouting })),
+);
 const AdminRoles = lazy(() =>
   import("@/components/admin/AdminRoles").then((m) => ({ default: m.AdminRoles })),
 );
@@ -338,8 +341,13 @@ const CATEGORIES: Category[] = [
     id: "business",
     label: "Business",
     icon: Users,
-    keywords: ["business", "workspace", "enterprise", "leads", "quotes", "assistants"],
-    render: () => <AdminBusiness />,
+    keywords: ["business", "workspace", "enterprise", "leads", "quotes", "assistants", "contact sales inbox", "sales email routing"],
+    render: () => (
+      <>
+        <AdminBusiness />
+        <AdminSalesRouting />
+      </>
+    ),
   },
   {
     id: "referrals",
