@@ -8,7 +8,7 @@
  * domain or API key can never drop a lead.
  */
 import { sendLovableEmail } from "@lovable.dev/email-js";
-import { adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 
 export const ENTERPRISE_INBOX = "hello@bqsqwadai.com";
 
@@ -136,10 +136,15 @@ export async function notifyBusinessLead(
 ): Promise<boolean> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   const from = senderDomain();
-  const recipients = (process.env["CONTACT_SALES_INBOX"] || ENTERPRISE_INBOX)
+  const routing = await adminGetDoc("config/contactSalesNotifications").catch(() => null);
+  const configuredRecipients = Array.isArray(routing?.recipients)
+    ? routing.recipients.map((value: unknown) => String(value).trim().toLowerCase())
+    : [];
+  const envRecipients = (process.env["CONTACT_SALES_INBOX"] || ENTERPRISE_INBOX)
     .split(",")
-    .map((value) => value.trim())
-    .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
+    .map((value) => value.trim().toLowerCase());
+  const recipients = [...new Set((configuredRecipients.length ? configuredRecipients : envRecipients)
+    .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)))].slice(0, 20);
   if (!apiKey || !from || recipients.length === 0) return false;
   const rows: Array<[string, string]> = [
     ["Name", lead.name],
