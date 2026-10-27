@@ -1,7 +1,7 @@
 # Project Memory
 
 ## Core
-Never change or regenerate the BQ Sqwad AI logo — always reuse the original uploaded logo, always on a dark background.
+Official BQ Sqwad AI logo is the blue/silver "BQ" hexagon uploaded Oct 2026 (src/assets/bq-logo.png); never redesign or regenerate it.
 App background is pure black (#000000); dark gray only for cards and panels.
 Official automated/promotional accounts must never carry a public "official" label anywhere in the UI.
 
