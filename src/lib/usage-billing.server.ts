@@ -44,8 +44,13 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   const provider = canonicalProvider(input.provider ?? "", input.model);
   const [rule, policy] = await Promise.all([resolveTokenRule({ ...input, provider }), getUsageBillingPolicy()]);
   if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
-  const providerCostUsd = providerTokenCost(tokenRates(rule), input);
-  return { credits: usageCredits(providerCostUsd, policy), providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
+  // Bill from configured customer credit rates, never from provider USD costs.
+  const uncachedInputTokens = Math.max(0, input.inputTokens - (input.cachedInputTokens ?? 0));
+  const inputCreditsPer1k = Number.isFinite(rule.inputCreditsPer1k) ? Math.max(0, rule.inputCreditsPer1k) : 0.03;
+  const cachedInputCreditsPer1k = Number.isFinite(rule.cachedInputCreditsPer1k) ? Math.max(0, rule.cachedInputCreditsPer1k) : 0.003;
+  const outputCreditsPer1k = Number.isFinite(rule.outputCreditsPer1k) ? Math.max(0, rule.outputCreditsPer1k) : 0.24;
+  const credits = Number((uncachedInputTokens * inputCreditsPer1k / 1000 + (input.cachedInputTokens ?? 0) * cachedInputCreditsPer1k / 1000 + input.outputTokens * outputCreditsPer1k / 1000).toFixed(5));
+  return { credits, providerCostUsd: 0, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
 }
 
 export async function getConnectionRates(): Promise<ConnectionRates> {
