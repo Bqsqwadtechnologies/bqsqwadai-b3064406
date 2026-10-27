@@ -147,7 +147,7 @@ export async function resolveTokenRule(input: {
   // disabled/scoped rule must never be silently replaced by a default.
   const all = await listTokenRules();
   if (input.provider === "openai" && !all.some((r) => r.provider === "openai" && (r.model === "*" || r.model === input.model))) {
-    return { ...OPENAI_TOKEN_DEFAULTS, id: "openai-reference", provider: "openai", model: "*", status: "active", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
+    return { ...OPENAI_TOKEN_DEFAULTS, id: "openai-reference", provider: "openai", model: "*", status: "active", inputCreditsPer1k: 0.03, cachedInputCreditsPer1k: 0.003, outputCreditsPer1k: 0.24, minimumCredits: 0, effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
   }
   return null;
 }
