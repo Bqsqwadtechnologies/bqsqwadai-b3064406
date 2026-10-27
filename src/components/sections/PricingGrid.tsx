@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
+  DEFAULT_PACKAGES,
   DEFAULT_SUBSCRIPTIONS,
   PERIOD_LABEL,
   PERIOD_RENEWAL,
@@ -101,9 +102,30 @@ export function PricingGrid() {
         )}
       </div>
 
+      <section className="space-y-5">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold tracking-widest text-neon uppercase">One-time purchases</p>
+          <h2 className="mt-2 text-2xl font-bold">Credit add-ons</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Need extra credits before your next renewal? Buy a top-up whenever you need it. Add-ons never renew automatically and can be purchased again.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {(data?.packages?.length ? data.packages : DEFAULT_PACKAGES).filter((pack) => pack.enabled).map((pack) => (
+            <article key={pack.id} className="panel flex flex-col p-5">
+              <h3 className="text-sm font-semibold">{pack.name}</h3>
+              <p className="mt-2 text-2xl font-bold text-gradient">{pack.credits.toLocaleString()} <span className="text-sm font-medium text-muted-foreground">credits</span></p>
+              <p className="mt-2 text-lg font-semibold">{price(pack.price)}</p>
+              <p className="mt-2 flex-1 text-xs text-muted-foreground">One-time payment. Credits are added after payment verification.</p>
+              <Button asChild variant="silver" size="sm" className="mt-4 w-full">
+                <Link to="/credits">Buy add-on</Link>
+              </Button>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <p className="text-center text-xs text-muted-foreground">
         All prices are shown in US dollars. Checkout is processed securely by Paystack, which may
-        charge you in its supported local currency at the current rate.
+        charge you in its supported local currency at the current rate. One-time credit add-ons do not auto-renew.
       </p>
     </div>
   );
