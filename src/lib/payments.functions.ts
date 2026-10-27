@@ -129,6 +129,20 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
     let price = 0;
     let period: string | undefined;
     if (data.kind === "package") {
+      // Credit offers are available only to an account with an active paid
+      // subscription whose included balance is exhausted. Enforce this on the
+      // server so hiding the offers in the UI is not the only protection.
+      const balance = await credits.getBalance(user.uid);
+      if (
+        !balance.subscriptionExpiresAt ||
+        Date.parse(balance.subscriptionExpiresAt) <= Date.now() ||
+        !balance.plan ||
+        balance.plan === "free" ||
+        balance.plan === "admin" ||
+        balance.total > 0
+      ) {
+        throw new Error("Credit offers are available only while your paid plan is active and your available credits are exhausted. Subscribe to a plan to unlock offers.");
+      }
       const pack = pricing.packages.find((p) => p.id === data.planId && p.enabled);
       if (!pack) throw new Error("That credit add-on is no longer available.");
       planName = pack.name;
