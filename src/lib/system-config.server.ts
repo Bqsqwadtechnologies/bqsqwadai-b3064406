@@ -66,6 +66,8 @@ export type PublicConfiguration = {
   /** Credit costs of every active generator. */
   generation: GenerationPricing;
   currency: string;
+  /** One-time credit add-ons currently available for purchase. */
+  packages: { id: string; name: string; credits: number; price: number; enabled: boolean; validityDays?: number }[];
   /** Money-priced subscription plans that are currently on sale. */
   subscriptions: {
     id: string;
@@ -132,6 +134,16 @@ export async function getPublicConfiguration(): Promise<PublicConfiguration> {
     branding,
     generation,
     currency: pricing.currency,
+    packages: (pricing.packages ?? [])
+      .filter((pack) => pack.enabled)
+      .map((pack) => ({
+        id: pack.id,
+        name: pack.name,
+        credits: pack.credits,
+        price: pack.price,
+        enabled: pack.enabled,
+        validityDays: 0,
+      })),
     subscriptions: (pricing.subscriptions ?? [])
       .filter((plan) => plan.enabled)
       .map((plan) => ({
