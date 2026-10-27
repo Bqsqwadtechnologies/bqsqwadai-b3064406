@@ -633,7 +633,7 @@ function SettingsContent() {
             <p className="text-sm text-muted-foreground pt-4">
               Version {APP_VERSION} · BQ Sqwad Technologies
             </p>
-            {user && (
+            {user && !user.isAnonymous && (
               <div className="flex flex-wrap gap-3">
                 <Button variant="ghost" size="xl" onClick={() => void signOut()} className="h-12 px-6">
                   Sign out
