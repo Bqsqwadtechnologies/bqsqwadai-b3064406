@@ -143,11 +143,31 @@ export async function resolveTokenRule(input: {
   });
   const matched = rules.sort((a, b) => (a.model === "*" ? 1 : 0) - (b.model === "*" ? 1 : 0))[0];
   if (matched) return matched;
-  // Only the named OpenAI provider receives these reference defaults. A saved
-  // disabled/scoped rule must never be silently replaced by a default.
+  // Use the shared customer-credit token defaults when a provider/model has
+  // never had a pricing rule. Provider USD costs, markup and USD-per-credit are
+  // deliberately excluded from customer billing. A saved disabled/scoped rule
+  // must never be silently replaced by this fallback.
   const all = await listTokenRules();
-  if (input.provider === "openai" && !all.some((r) => r.provider === "openai" && (r.model === "*" || r.model === input.model))) {
-    return { ...OPENAI_TOKEN_DEFAULTS, id: "openai-reference", provider: "openai", model: "*", status: "active", inputCreditsPer1k: 0.03, cachedInputCreditsPer1k: 0.003, outputCreditsPer1k: 0.24, minimumCredits: 0, effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
+  const hasMatchingConfiguredRule = all.some((r) =>
+    r.provider === input.provider && (r.model === "*" || r.model === input.model),
+  );
+  if (!hasMatchingConfiguredRule) {
+    const providerKey = input.provider.replace(/[^a-z0-9-]/gi, "-").toLowerCase() || "default";
+    return {
+      id: `${providerKey}-token-reference`,
+      provider: input.provider,
+      model: "*",
+      status: "active",
+      inputCreditsPer1k: 0.03,
+      cachedInputCreditsPer1k: 0.003,
+      outputCreditsPer1k: 0.24,
+      minimumCredits: 0,
+      effectiveFrom: "",
+      plans: [],
+      features: [],
+      version: 1,
+      updatedAt: "",
+    };
   }
   return null;
 }
