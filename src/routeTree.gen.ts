@@ -31,6 +31,7 @@ import { Route as DeviceRouteImport } from './routes/device'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as FrontierRouteImport } from './routes/frontier'
 import { Route as GuideRouteImport } from './routes/guide'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as LearningRouteImport } from './routes/learning'
 import { Route as LifemattersRouteImport } from './routes/lifematters'
 import { Route as LoginRouteImport } from './routes/login'
@@ -70,6 +71,7 @@ import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billin
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
 import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
+import { Route as ApiNativeContactSalesNotifyRouteImport } from './routes/api/native/contact-sales-notify'
 import { Route as ApiNativeDeviceCommandRouteImport } from './routes/api/native/device-command'
 import { Route as ApiNativeFilesRouteImport } from './routes/api/native/files'
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
@@ -206,6 +208,11 @@ const FrontierRoute = FrontierRouteImport.update({
 const GuideRoute = GuideRouteImport.update({
   id: '/guide',
   path: '/guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LearningRoute = LearningRouteImport.update({
@@ -403,6 +410,12 @@ const ApiNativeConsentRoute = ApiNativeConsentRouteImport.update({
   path: '/api/native/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeContactSalesNotifyRoute =
+  ApiNativeContactSalesNotifyRouteImport.update({
+    id: '/api/native/contact-sales-notify',
+    path: '/api/native/contact-sales-notify',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiNativeDeviceCommandRoute = ApiNativeDeviceCommandRouteImport.update({
   id: '/api/native/device-command',
   path: '/api/native/device-command',
@@ -568,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/guide': typeof GuideRoute
+  '/help': typeof HelpRoute
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
@@ -607,6 +621,7 @@ export interface FileRoutesByFullPath {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
+  '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
@@ -657,6 +672,7 @@ export interface FileRoutesByTo {
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/guide': typeof GuideRoute
+  '/help': typeof HelpRoute
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
@@ -696,6 +712,7 @@ export interface FileRoutesByTo {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
+  '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
@@ -748,6 +765,7 @@ export interface FileRoutesById {
   '/features': typeof FeaturesRoute
   '/frontier': typeof FrontierRoute
   '/guide': typeof GuideRoute
+  '/help': typeof HelpRoute
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
@@ -787,6 +805,7 @@ export interface FileRoutesById {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
+  '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
@@ -840,6 +859,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/frontier'
     | '/guide'
+    | '/help'
     | '/learning'
     | '/lifematters'
     | '/login'
@@ -879,6 +899,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
+    | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
     | '/api/native/files'
     | '/api/native/me'
@@ -929,6 +950,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/frontier'
     | '/guide'
+    | '/help'
     | '/learning'
     | '/lifematters'
     | '/login'
@@ -968,6 +990,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
+    | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
     | '/api/native/files'
     | '/api/native/me'
@@ -1019,6 +1042,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/frontier'
     | '/guide'
+    | '/help'
     | '/learning'
     | '/lifematters'
     | '/login'
@@ -1058,6 +1082,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/chats'
     | '/api/native/consent'
+    | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
     | '/api/native/files'
     | '/api/native/me'
@@ -1110,6 +1135,7 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   FrontierRoute: typeof FrontierRoute
   GuideRoute: typeof GuideRoute
+  HelpRoute: typeof HelpRoute
   LearningRoute: typeof LearningRoute
   LifemattersRoute: typeof LifemattersRoute
   LoginRoute: typeof LoginRoute
@@ -1146,6 +1172,7 @@ export interface RootRouteChildren {
   ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
   ApiNativeConsentRoute: typeof ApiNativeConsentRoute
+  ApiNativeContactSalesNotifyRoute: typeof ApiNativeContactSalesNotifyRoute
   ApiNativeDeviceCommandRoute: typeof ApiNativeDeviceCommandRoute
   ApiNativeFilesRoute: typeof ApiNativeFilesRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
@@ -1329,6 +1356,13 @@ declare module '@tanstack/react-router' {
       path: '/guide'
       fullPath: '/guide'
       preLoaderRoute: typeof GuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/learning': {
@@ -1604,6 +1638,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/contact-sales-notify': {
+      id: '/api/native/contact-sales-notify'
+      path: '/api/native/contact-sales-notify'
+      fullPath: '/api/native/contact-sales-notify'
+      preLoaderRoute: typeof ApiNativeContactSalesNotifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/device-command': {
       id: '/api/native/device-command'
       path: '/api/native/device-command'
@@ -1843,6 +1884,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   FrontierRoute: FrontierRoute,
   GuideRoute: GuideRoute,
+  HelpRoute: HelpRoute,
   LearningRoute: LearningRoute,
   LifemattersRoute: LifemattersRoute,
   LoginRoute: LoginRoute,
@@ -1879,6 +1921,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativeBusinessRoute: ApiNativeBusinessRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
   ApiNativeConsentRoute: ApiNativeConsentRoute,
+  ApiNativeContactSalesNotifyRoute: ApiNativeContactSalesNotifyRoute,
   ApiNativeDeviceCommandRoute: ApiNativeDeviceCommandRoute,
   ApiNativeFilesRoute: ApiNativeFilesRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,

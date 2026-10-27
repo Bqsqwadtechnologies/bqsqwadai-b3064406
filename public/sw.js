@@ -1,7 +1,7 @@
 // BQ Sqwad AI Service Worker
 // Version: 2.4.2 — evict stale cached page code (Connectors link check); install remains fail-safe.
 
-const CACHE_VERSION = "2.4.2";
+const CACHE_VERSION = "2.4.3";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
