@@ -30,6 +30,7 @@ import { useCredits } from "@/lib/credits-context";
 import {
   confirmPaystackPayment,
   getPaymentStatus,
+  startPaystackCheckout,
 } from "@/lib/payments.functions";
 import { confirmSubscription, startSubscription } from "@/lib/subscriptions.functions";
 import {
@@ -246,6 +247,28 @@ function CreditStore() {
     }
   };
 
+  /** One-time add-ons are purchased independently from recurring plans. */
+  const buyAddon = async (planId: string) => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    setBuying(planId);
+    const unstick = window.setTimeout(() => setBuying(null), 20000);
+    try {
+      const idToken = await current.getIdToken();
+      const result = await startPaystackCheckout({
+        data: { idToken, kind: "package", planId, origin: window.location.origin },
+      });
+      trackEvent("credit_addon_purchase_started", { plan_id: planId, currency: result.currency });
+      toast.success(`Redirecting to secure checkout · ${formatMoney(result.amount, result.currency)}`);
+      window.location.href = result.checkoutUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start that credit add-on purchase.");
+      setBuying(null);
+    } finally {
+      window.clearTimeout(unstick);
+    }
+  };
+
   /** Naira credit plans for the selected cycle, straight from the plan mapping. */
   const subs = useMemo(() => creditPlansFor(period), [period]);
 
@@ -333,6 +356,7 @@ function CreditStore() {
       <Tabs defaultValue="subscription">
         <TabsList className="flex-wrap">
           <TabsTrigger value="subscription">Subscriptions</TabsTrigger>
+          <TabsTrigger value="addons">Credit add-ons</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
@@ -398,6 +422,35 @@ function CreditStore() {
               </div>
             ))}
           </div>
+        </TabsContent>
+
+        {/* One-time credit top-ups: never renew and never replace subscription credits. */}
+        <TabsContent value="addons" className="mt-5 space-y-4">
+          <div className="flex items-start gap-2 text-xs text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-neon" />
+            <p>One-time purchase. Add-on credits are added to your existing balance after payment is verified. They do not renew automatically and do not change your subscription.</p>
+          </div>
+          {pricing.packages.filter((pack) => pack.enabled).length === 0 ? (
+            <p className="text-sm text-muted-foreground">Credit add-ons are temporarily unavailable.</p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {pricing.packages.filter((pack) => pack.enabled).map((pack) => (
+                <div key={pack.id} className="panel flex flex-col gap-3 p-5">
+                  <h3 className="text-sm font-semibold">{pack.name}</h3>
+                  <p className="text-2xl font-bold text-gradient">
+                    {pack.credits.toLocaleString()}
+                    <span className="ml-1 text-sm font-medium text-muted-foreground">credits</span>
+                  </p>
+                  <p className="text-lg font-semibold">{formatMoney(pack.price, pricing.currency)}</p>
+                  <p className="flex-1 text-xs text-muted-foreground">Buy again whenever you need more credits. Credits are added after payment confirmation.</p>
+                  <Button variant="hero" size="sm" className="mt-1 h-11" disabled={buying === pack.id || paymentsReady === false} onClick={() => void buyAddon(pack.id)}>
+                    {buying === pack.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                    Buy add-on · {formatMoney(pack.price, pricing.currency)}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         {/* History */}
