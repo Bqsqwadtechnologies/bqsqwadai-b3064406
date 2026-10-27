@@ -14,6 +14,8 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   provider: string;
   /** Credits charged per 1,000 input tokens. */
   inputCreditsPer1k: number;
+  /** Credits charged per 1,000 cached input tokens. */
+  cachedInputCreditsPer1k?: number;
   /** Credits charged per 1,000 output tokens. */
   outputCreditsPer1k: number;
   /** Private provider USD rates; never altered by percentage policy saves. */
