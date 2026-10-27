@@ -28,13 +28,13 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
         <div
           key={a.id}
           className={cn(
-            "relative flex w-[140px] max-w-full items-center gap-2 rounded-xl border bg-white/5 p-1.5",
+            "relative flex w-[min(82vw,360px)] max-w-full shrink-0 flex-col items-stretch gap-2 rounded-xl border bg-white/5 p-2.5",
             a.status === "error" ? "border-destructive/60" : "border-white/10",
           )}
         >
-          <div className="relative size-8 shrink-0 overflow-hidden rounded-lg bg-black/60">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-black/60">
             {a.previewUrl ? (
-              <img src={a.previewUrl} alt={a.name} className="size-full object-cover" />
+              <img src={a.previewUrl} alt={a.name} className="size-full object-contain" />
             ) : (
               <div className="flex size-full items-center justify-center text-muted-foreground">
                 <FileText className="size-4" />
@@ -71,7 +71,7 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
             type="button"
             aria-label={`Remove ${a.name}`}
             onClick={() => onRemove(a.id)}
-            className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border border-white/20 bg-black text-muted-foreground hover:text-white"
+            className="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-full border border-white/20 bg-black/90 text-muted-foreground hover:text-white"
           >
             <X className="size-3" />
           </button>
