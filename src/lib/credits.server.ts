@@ -73,19 +73,23 @@ export async function getPricing(force = false): Promise<PricingConfig> {
         },
         features: (value.features ?? []).filter((f) => f.id !== "live-camera"),
       };
-      // BQ Sqwad AI has no one-time credits: never resurrect stored packs.
-      // Retired billing periods stored by older configurations are dropped so
-      // only Daily / Weekly / Monthly / Yearly plans can ever be sold.
-      // Only the authoritative plan matrix in pricing.ts can be sold. Stored
-      // documents may adjust a known plan (price, name, enabled) but can never
-      // resurrect a retired tier or invent a new credit quantity. Historical
-      // purchase records are untouched by this — they keep their own snapshot.
+      // Only the known one-time add-on IDs and subscription matrix can be sold.
+      // Admin configuration may adjust names, prices and enabled state, but may
+      // not introduce arbitrary credit quantities or resurrect retired products.
+      const storedPackages = (value.packages ?? []).filter((pack) =>
+        DEFAULT_PRICING.packages.some((known) => known.id === pack.id),
+      );
       const stored = (value.subscriptions ?? []).filter((s) =>
         SUBSCRIPTION_PERIODS.includes(s.period),
       );
       value = {
         ...value,
-        packages: [],
+        packages: DEFAULT_PRICING.packages.map((pack) => {
+          const override = storedPackages.find((p) => p.id === pack.id);
+          return override
+            ? { ...pack, name: override.name, price: override.price, enabled: override.enabled, validityDays: 0 }
+            : pack;
+        }),
         subscriptions: DEFAULT_PRICING.subscriptions.map((plan) => {
           const override = stored.find((s) => s.tier === plan.tier && s.period === plan.period);
           return override
