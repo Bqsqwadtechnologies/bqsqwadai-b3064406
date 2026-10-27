@@ -185,9 +185,11 @@ export function validityLabel(days?: number): string {
  * balance. Prices are USD defaults and can be adjusted in the admin pricing config.
  */
 export const DEFAULT_PACKAGES: CreditPackage[] = [
-  { id: "addon-credits-100", name: "100 Credit Add-on", credits: 100, price: 11.99, enabled: true, validityDays: 0 },
-  { id: "addon-credits-200", name: "200 Credit Add-on", credits: 200, price: 21.99, enabled: true, validityDays: 0 },
-  { id: "addon-credits-500", name: "500 Credit Add-on", credits: 500, price: 44.99, enabled: true, validityDays: 0 },
+  { id: "addon-credits-25", name: "25 Credit Offer", credits: 25, price: 3.5, enabled: true, validityDays: 0 },
+  { id: "addon-credits-50", name: "50 Credit Offer", credits: 50, price: 6, enabled: true, validityDays: 0 },
+  { id: "addon-credits-100", name: "100 Credit Offer", credits: 100, price: 11, enabled: true, validityDays: 0 },
+  { id: "addon-credits-200", name: "200 Credit Offer", credits: 200, price: 20, enabled: true, validityDays: 0 },
+  { id: "addon-credits-500", name: "500 Credit Offer", credits: 500, price: 43, enabled: true, validityDays: 0 },
 ];
 
 export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly";
