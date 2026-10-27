@@ -37,7 +37,17 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
               <img src={a.previewUrl} alt={a.name} className="size-full object-contain" />
             ) : (
               <div className="flex size-full items-center justify-center text-muted-foreground">
-                <FileText className="size-4" />
+                <FileText className="size-8" />
+              </div>
+            )}
+            {a.status === "uploading" && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/65 backdrop-blur-[2px]" role="status" aria-live="polite">
+                <div className="flex h-9 items-end justify-center gap-1" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((bar) => (
+                    <span key={bar} className="w-1.5 rounded-full bg-sky-300 animate-pulse" style={{ height: `${12 + (bar % 3) * 7}px`, animationDelay: `${bar * 100}ms` }} />
+                  ))}
+                </div>
+                <span className="text-sm font-semibold text-white">{a.progress}%</span>
               </div>
             )}
           </div>
