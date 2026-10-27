@@ -11,7 +11,7 @@ import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin
 import { newId } from "@/lib/business.server";
 import type { ChargeBreakdown, GenerationRule, TokenRule } from "@/lib/token-pricing";
 import { DEFAULT_SEARCH_CREDITS } from "@/lib/usage-billing-policy";
-import { OPENAI_TOKEN_DEFAULTS, tokenRates } from "@/lib/provider-rate-defaults";
+import { tokenRates } from "@/lib/provider-rate-defaults";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown, f = "") => (v === undefined || v === null ? f : String(v));
