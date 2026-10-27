@@ -7,7 +7,7 @@ import { DictationBar } from "@/components/chat/DictationBar";
 import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit, PromptInputFooter } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2, SquareIcon, Coins } from "lucide-react";
+import { Plus, Paperclip, Mic, Menu, MessageSquarePlus, Loader2, SquareIcon } from "lucide-react";
 import { toast } from "sonner";
 import { sanitizeChatMessages } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
@@ -86,7 +86,7 @@ async function saveChatFileToBox(file: File): Promise<{ id: string; title: strin
 
 export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
-  const { total: creditTotal, refresh: refreshCredits } = useCredits();
+  const { refresh: refreshCredits } = useCredits();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -444,16 +444,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void navigate({ to: "/credits" })}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-blue-400/25 bg-blue-950/50 px-3 text-xs font-semibold text-blue-100 transition hover:bg-blue-900/60"
-            title="Open credit balance and purchase history"
-            aria-label={creditTotal === null ? "Credit balance is loading" : `Credit balance: ${creditTotal} credits. Open Credits.`}
-          >
-            <Coins className="size-4" />
-            <span>{creditTotal === null ? "Balance…" : `${creditTotal.toLocaleString("en-US", { maximumFractionDigits: 2 })} credits`}</span>
-          </button>
           <Button 
             variant="ghost" 
             size="icon" 
