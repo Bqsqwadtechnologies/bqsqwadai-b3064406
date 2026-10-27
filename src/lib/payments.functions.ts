@@ -24,8 +24,8 @@ function receiptNumber() {
 
 const checkoutInput = z.object({
   idToken: z.string().min(20),
-  /** One-time credit packages are retired — subscriptions only. */
-  kind: z.literal("subscription"),
+  /** Subscription renewals and one-time credit add-ons use separate product kinds. */
+  kind: z.enum(["subscription", "package"]),
   planId: z.string().trim().min(2).max(60),
   promoCode: z.string().trim().max(40).optional(),
   origin: z.string().trim().url().max(300),
@@ -128,7 +128,13 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
     let baseCredits = 0;
     let price = 0;
     let period: string | undefined;
-    {
+    if (data.kind === "package") {
+      const pack = pricing.packages.find((p) => p.id === data.planId && p.enabled);
+      if (!pack) throw new Error("That credit add-on is no longer available.");
+      planName = pack.name;
+      baseCredits = pack.credits;
+      price = pack.price;
+    } else {
       const plan = pricing.subscriptions.find((p) => p.id === data.planId && p.enabled);
       if (!plan) throw new Error("That plan is no longer available.");
       planName = `${plan.name} — ${plan.period}`;
