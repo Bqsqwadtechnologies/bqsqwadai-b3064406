@@ -2,10 +2,10 @@
  * Token & generation cost engine — server only.
  *
  * The backend is the only place a charge is ever calculated. Administrators
- * configure rules at runtime; nothing here has a hardcoded price, and no
- * fallback rate exists. When no active rule matches, `chargeForTokens` throws
- * so the caller reports honestly that usage could not be priced instead of
- * charging a made-up amount.
+ * configure rules at runtime. Customer billing uses configured credit rates;
+ * if a provider/model has never had a rule, the shared input/cached/output
+ * credit rates are used as the fallback. Provider USD costs never determine
+ * customer credits, and an explicitly saved disabled rule is respected.
  */
 import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
