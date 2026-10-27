@@ -180,11 +180,15 @@ export function validityLabel(days?: number): string {
 }
 
 /**
- * BQ Sqwad AI does not sell one-time credits, credit packs or bonus credits.
- * Every credit belongs to an active subscription plan and follows that plan's
- * billing cycle. This list stays empty so historical records still render.
+ * One-time credit add-ons. These never renew and never replace a user's
+ * subscription allowance; verified purchases add credits to the permanent
+ * balance. Prices are USD defaults and can be adjusted in the admin pricing config.
  */
-export const DEFAULT_PACKAGES: CreditPackage[] = [];
+export const DEFAULT_PACKAGES: CreditPackage[] = [
+  { id: "addon-credits-100", name: "100 Credit Add-on", credits: 100, price: 11.99, enabled: true, validityDays: 0 },
+  { id: "addon-credits-200", name: "200 Credit Add-on", credits: 200, price: 21.99, enabled: true, validityDays: 0 },
+  { id: "addon-credits-500", name: "500 Credit Add-on", credits: 500, price: 44.99, enabled: true, validityDays: 0 },
+];
 
 export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly";
 
