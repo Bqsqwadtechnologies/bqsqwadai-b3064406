@@ -115,6 +115,7 @@ function CreditStore() {
   const [notice, setNotice] = useState<PaymentPreview | null>(null);
   const [noticePlan, setNoticePlan] = useState<string | null>(null);
   const [period, setPeriod] = useState<SubscriptionPeriod>("monthly");
+  const [activeTab, setActiveTab] = useState("subscription");
   const [paymentsReady, setPaymentsReady] = useState<boolean | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -300,17 +301,18 @@ function CreditStore() {
         <StatCard icon={Zap} label="Daily allowance" value={formatCredits(balance.daily)} />
       </div>
 
-      {balance.total === 0 && purchases.length === 0 && (
-        <div className="panel flex items-start gap-3 border-neon/40 p-4 text-sm">
-          <Gift className="mt-0.5 size-4 shrink-0 text-neon" />
-          <p className="text-muted-foreground">
-            <span className="font-semibold text-foreground">
-              Every account gets free AI requests every day.
-            </span>{" "}
-            Use them anywhere in BQ Sqwad AI at no cost. Choose a Daily, Weekly, Monthly or Yearly
-            plan whenever you want a credit allowance for heavier work such as video, voice and live
-            camera.
-          </p>
+      {balance.total <= 0 && (
+        <div className="panel flex flex-col items-start gap-3 border-neon/40 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <Gift className="mt-0.5 size-4 shrink-0 text-neon" />
+            <p className="text-muted-foreground">
+              <span className="font-semibold text-foreground">You have no paid credits remaining.</span>{" "}
+              Your daily free allowance is still available where eligible. Buy a one-time credit add-on to top up your existing balance, or choose a subscription for recurring allowances. Add-ons do not renew automatically.
+            </p>
+          </div>
+          <Button variant="hero" size="sm" className="shrink-0" onClick={() => setActiveTab("addons")}>
+            <Coins className="mr-2 size-4" /> Buy credit add-on
+          </Button>
         </div>
       )}
 
@@ -353,7 +355,7 @@ function CreditStore() {
         </div>
       )}
 
-      <Tabs defaultValue="subscription">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="subscription">Subscriptions</TabsTrigger>
           <TabsTrigger value="addons">Credit add-ons</TabsTrigger>
