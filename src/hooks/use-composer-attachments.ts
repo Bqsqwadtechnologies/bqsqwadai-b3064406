@@ -12,6 +12,8 @@ export type ComposerAttachment = {
   progress: number;
   status: "uploading" | "ready" | "error";
   error?: string;
+  lineCount?: number;
+  textPreview?: string;
 };
 
 const MAX_SIZE = 20 * 1024 * 1024;
@@ -44,6 +46,14 @@ export function useComposerAttachments() {
       reader.onload = () => {
         readersRef.current.delete(item.id);
         patch(item.id, { dataUrl: String(reader.result), progress: 100, status: "ready" });
+        if (item.name.startsWith("pasted-text-") && item.contentType === "text/plain") {
+          void item.file.text().then((text) => {
+            patch(item.id, {
+              lineCount: text.length > 0 ? text.split(/\r\n|\n|\r/).length : 0,
+              textPreview: text.slice(0, 4000),
+            });
+          }).catch(() => {});
+        }
       };
       reader.onerror = () => {
         readersRef.current.delete(item.id);
