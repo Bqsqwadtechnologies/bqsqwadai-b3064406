@@ -1,4 +1,6 @@
 import { FileText, RefreshCcw, X } from "lucide-react";
+import { useState } from "react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { ComposerAttachment } from "@/hooks/use-composer-attachments";
 
@@ -13,6 +15,7 @@ const formatSize = (bytes: number) =>
   bytes > 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 export function AttachmentTray({ attachments, onRemove, onRetry, className }: Props) {
+  const [preview, setPreview] = useState<ComposerAttachment | null>(null);
   if (attachments.length === 0) return null;
 
   return (
@@ -53,7 +56,12 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-medium text-white">{a.name}</p>
+            <p className="truncate text-[11px] font-medium text-white" title={a.name}>{a.name}</p>
+            {a.lineCount !== undefined && (
+              <button type="button" className="mt-1 text-left text-[10px] text-sky-300 hover:underline" onClick={() => setPreview(a)}>
+                {a.lineCount} lines · Preview text
+              </button>
+            )}
             {a.status === "uploading" ? (
               <>
                 <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10">
@@ -88,5 +96,14 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
         </div>
       ))}
     </div>
+      <Dialog open={preview !== null} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+        <DialogContent className="max-h-[80vh] max-w-2xl overflow-hidden">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{preview?.name ?? "Pasted text"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{preview?.lineCount ?? 0} lines · preview limited to 4,000 characters</p>
+            <pre className="mt-3 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/30 p-3 text-xs">{preview?.textPreview ?? ""}</pre>
+          </div>
+        </DialogContent>
+      </Dialog>
   );
 }
