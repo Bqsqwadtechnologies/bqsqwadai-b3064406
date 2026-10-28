@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { generateStudioImage } from "@/lib/studio.functions";
 import { saveMyMessageFeedback } from "@/lib/feedback.functions";
+import logo from "@/assets/bq-logo.png";
 
 export type GeneratedImageState = {
   /** "pending" while the tool is still running, "ready" once a real URL exists. */
@@ -281,9 +282,12 @@ export function GeneratedImage({ status, url, prompt, error, messageId, chatId }
           />
         )}
         {(!showImage || !loaded) && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-center">
-            <Loader2 className="size-6 animate-spin text-neon" />
-            <span className="text-sm font-semibold text-white/80">Generating…</span>
+          <div className="absolute inset-0 bg-black/20" aria-label="Image preview is being prepared">
+            <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <image href={logo} x="-10" y="-10" width="20" height="20" preserveAspectRatio="xMidYMid meet">
+                <animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" path="M 10 10 H 90 V 90 H 10 Z" />
+              </image>
+            </svg>
           </div>
         )}
         {showImage && loaded && (
