@@ -1,0 +1,49 @@
+name: Deploy Firebase security rules
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "storage.rules"
+      - "firestore.rules"
+      - ".github/workflows/deploy-firebase-rules.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-rules-bqsqwadai
+  cancel-in-progress: false
+
+jobs:
+  deploy-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout website repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Validate Firebase service account secret
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "::error::Missing FIREBASE_SERVICE_ACCOUNT repository/environment secret"; exit 1; }
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          node -e "const x=require(process.argv[1]); if(!x.project_id || !x.client_email || !x.private_key) process.exit(1)" "$RUNNER_TEMP/firebase-service-account.json"
+          test "$(node -p "require('$RUNNER_TEMP/firebase-service-account.json').project_id")" = "bqsqwadai" || { echo "::error::Service account must belong to Firebase project bqsqwadai"; exit 1; }
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Deploy Firebase Storage and Firestore rules
+        run: npx firebase-tools deploy --only storage,firestore:rules --project bqsqwadai --non-interactive
+
+      - name: Verify rules deployment completed
+        run: echo "Firebase Storage and Firestore rules deployment command completed for project bqsqwadai."
