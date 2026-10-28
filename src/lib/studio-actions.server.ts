@@ -10,7 +10,6 @@ import {
   chargeFeature,
   composeMusic,
   DOC_FORMATS,
-  featureCredits,
   generateImageBytes,
   IMAGE_QUALITY,
   listGenerationHistory,
