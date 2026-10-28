@@ -273,7 +273,7 @@ export function ConnectorsPanel() {
                 <select
                   id="connector-access-mode"
                   value={accessModeByToolkit[selected.slug] || "read_only"}
-                  disabled={savingAccessToolkit === selected.slug}
+                  disabled={savingAccessToolkit === selected.slug || statusByToolkit[selected.slug] !== "connected"}
                   onChange={(event) => void saveAccessMode(selected, event.target.value === "full_access" ? "full_access" : "read_only")}
                   className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground disabled:opacity-60"
                 >
@@ -281,7 +281,7 @@ export function ConnectorsPanel() {
                   <option value="full_access">Full access — allow supported changes and actions</option>
                 </select>
                 <p className="text-xs leading-5 text-muted-foreground">
-                  {savingAccessToolkit === selected.slug ? "Saving permission…" : accessModeByToolkit[selected.slug] === "full_access" ? "BQ Sqwad AI may use supported actions for this service when you request them." : "BQ Sqwad AI can search and read this service, but cannot change its data."}
+                  {statusByToolkit[selected.slug] !== "connected" ? "Connect this account first, then choose its permission level." : savingAccessToolkit === selected.slug ? "Saving permission…" : accessModeByToolkit[selected.slug] === "full_access" ? "BQ Sqwad AI may use supported actions for this service when you request them." : "BQ Sqwad AI can search and read this service, but cannot change its data."}
                 </p>
                 {accessSaveError && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{accessSaveError}</p>}
               </div>
