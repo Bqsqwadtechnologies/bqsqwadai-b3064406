@@ -6,35 +6,31 @@ rules_version = '2';
 // avatar folder.
 service firebase.storage {
   match /b/{bucket}/o {
-    match /avatars/{uid}/{file=**} {
-      allow read: if true;
-      allow write: if request.auth != null
+    // Owner-scoped uploads for chat attachments, pasted text and File Box.
+    match /users/{uid}/uploads/{allPaths=**} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType.matches('(image/.*|audio/.*|video/.*|text/plain|application/pdf|application/json|application/zip|application/msword|application/vnd.openxmlformats-officedocument/.*)');
+    }
+
+    // Generated PDFs and other generated files.
+    match /users/{uid}/generated-files/{allPaths=**} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size <= 50 * 1024 * 1024;
+    }
+
+    // Signed-in users may view profile images; only owners may modify them.
+    match /avatars/{uid}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
                    && request.auth.uid == uid
-                   && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
-    }
-
-    // Dedicated admin-only brand asset path. The uploaded URL is stored in
-    // config/appConfig and read by the website push service worker.
-    function isBrandAdmin() {
-      // Storage Rules cannot read server environment variables such as
-      // ADMIN_EMAIL_ALLOWLIST. Use only trusted Firebase-managed custom claims
-      // here; the website's admin routes independently enforce the server
-      // allow-list and admin-account permissions.
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && (request.auth.token.admin == true
-          || request.auth.token.superAdmin == true
-          || request.auth.token.role == 'admin'
-          || request.auth.token.role == 'super_admin');
-    }
-
-    match /branding/notification-logo/{fileName} {
-      allow read: if true;
-      allow write: if isBrandAdmin()
-                   && request.resource.size > 0
                    && request.resource.size <= 5 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
     match /{allPaths=**} {
