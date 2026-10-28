@@ -194,7 +194,6 @@ export async function runMusicGeneration(input: {
   const credits = await chargeFeature({
     uid,
     featureId: "music",
-    fallback: 80,
     note: "Music generation",
   });
   const source = await readAttachments(
@@ -246,7 +245,6 @@ export async function runPdfGeneration(input: {
   const credits = await chargeFeature({
     uid,
     featureId: "pdf",
-    fallback: 0.5,
     note: `PDF generation (${input.template})`,
   });
   try {
@@ -322,7 +320,6 @@ export async function runResumeGeneration(input: {
   const credits = await chargeFeature({
     uid,
     featureId: "resume",
-    fallback: 20,
     note: "Resume generation",
   });
   const source = await readAttachments(
@@ -379,8 +376,7 @@ export async function runDocumentGeneration(input: {
 
   const credits = await chargeFeature({
     uid,
-    featureId: input.format === "pdf" ? "pdf" : "social-post",
-    fallback: input.format === "pdf" ? 25 : 10,
+    featureId: input.format === "pdf" ? "pdf" : `file_generation_${input.format}`,
     note: `Document generation (${spec.label})`,
   });
   const source = await readAttachments(input.attachments);
@@ -453,7 +449,6 @@ export async function runPrices(): Promise<Record<string, number>> {
 /* -------------------------------------------------------------------------- */
 
 import {
-  imageEditCost,
   musicRate,
   videoEditRate,
   timedCost,
