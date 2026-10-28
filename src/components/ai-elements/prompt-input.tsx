@@ -59,6 +59,8 @@ import {
   useState,
 } from "react";
 
+export const PASTE_TO_FILE_LINE_THRESHOLD = 50;
+
 // ============================================================================
 // Helpers
 // ============================================================================
@@ -970,6 +972,19 @@ export const PromptInputTextarea = ({
       if (files.length > 0) {
         event.preventDefault();
         attachments.add(files);
+        return;
+      }
+
+      const pastedText = event.clipboardData?.getData("text/plain") ?? "";
+      const lineCount = pastedText.length > 0 ? pastedText.split(/\r\n|\n|\r/).length : 0;
+      if (lineCount >= PASTE_TO_FILE_LINE_THRESHOLD) {
+        event.preventDefault();
+        const file = new File(
+          [pastedText],
+          `pasted-text-${Date.now()}.txt`,
+          { type: "text/plain" },
+        );
+        attachments.add([file]);
       }
     },
     [attachments],
