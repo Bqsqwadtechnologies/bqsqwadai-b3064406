@@ -6,7 +6,7 @@ vi.mock("@/lib/firebase-admin.server", () => ({
   adminSetDoc: mocks.set,
 }));
 
-import { featurePrice } from "./feature-pricing.server";
+import { featurePrice, seedAdminPricingDefaults } from "./feature-pricing.server";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,6 +31,10 @@ describe("shared feature pricing", () => {
   });
 
   it("uses an administrator price change on the next call", async () => {
+    // Resolve the idempotent seed phase before sequencing the two live price reads.
+    mocks.get.mockResolvedValue({ creditCost: 1 });
+    await seedAdminPricingDefaults();
+    vi.clearAllMocks();
     mocks.get.mockResolvedValueOnce({ creditCost: 1.25 }).mockResolvedValueOnce({ creditCost: 4.5 });
     await expect(featurePrice("image_generation")).resolves.toBe(1.25);
     await expect(featurePrice("image_generation")).resolves.toBe(4.5);
