@@ -101,14 +101,20 @@ function ProfileContent() {
 
   const uploadPhoto = async (file: File) => {
     if (!user) return;
+    const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowedImageTypes.has(file.type.toLowerCase())) {
+      toast.error("Choose a JPG, PNG or WebP image.");
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Please choose an image under 5 MB.");
+      const actualMb = (file.size / (1024 * 1024)).toFixed(1);
+      toast.error(`This image is ${actualMb} MB; profile images must be under 5 MB. Please choose a smaller image.`);
       return;
     }
     setUploading(true);
     try {
-      const storageRef = ref(getBucket(), `users/${user.uid}/profile/${Date.now()}-${file.name}`);
-      await uploadBytes(storageRef, file);
+      const storageRef = ref(getBucket(), `avatars/${user.uid}/profile/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`);
+      await uploadBytes(storageRef, file, { contentType: file.type });
       const photoURL = await getDownloadURL(storageRef);
       const { current, idToken } = await withToken();
       await updateMyProfile({ data: { idToken, photoURL } });
