@@ -30,11 +30,28 @@ async function tok() {
 export function AdminAlerts() {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pricingAudit, setPricingAudit] = useState<{ missing?: Array<{ feature?: string; document?: string; reason?: string }>; missingCount?: number } | null>(null);
+  const [pricingAuditBusy, setPricingAuditBusy] = useState(false);
+  const loadPricingAudit = useCallback(async () => {
+    setPricingAuditBusy(true);
+    try {
+      const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/admin/pricing/audit", {
+        headers: { Authorization: `Bearer ${await tok()}` },
+      });
+      const payload = await response.json().catch(() => ({})) as { missing?: Array<{ feature?: string; document?: string; reason?: string }>; missingCount?: number; error?: string };
+      if (!response.ok) throw new Error(response.status === 403 ? "Administrator access is required to view the live price audit." : "Could not load live feature prices.");
+      setPricingAudit(payload);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load live feature prices.");
+    } finally {
+      setPricingAuditBusy(false);
+    }
+  }, []);
   const load = useCallback(async () => {
     try { setCfg(await adminGetAlertConfig({ data: { idToken: await tok() } })); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not load alert settings."); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); void loadPricingAudit(); }, [load, loadPricingAudit]);
   if (!cfg) return <Spinner className="size-5 animate-pulse" />;
 
   const num = (k: "lowCreditThreshold" | "lowPaygMinutes" | "expiryWarnDays" | "repeatHours", label: string, step = "1") => (
@@ -47,6 +64,33 @@ export function AdminAlerts() {
   return (
     <Section title="Push notifications & alerts" description="Choose which alerts users receive on their devices and in the app. Every change is recorded in the admin log.">
       <div className="space-y-6">
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold text-foreground">Live feature-price audit</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {pricingAudit ? (pricingAudit.missingCount ?? pricingAudit.missing?.length ?? 0) === 0
+                  ? "All audited features have a valid credit cost."
+                  : `${pricingAudit.missingCount ?? pricingAudit.missing?.length ?? 0} feature price(s) need attention in the live admin store.`
+                  : "Check live admin pricing documents for missing or invalid credit costs."}
+              </p>
+            </div>
+            <Button type="button" variant="outline" disabled={pricingAuditBusy} onClick={() => void loadPricingAudit()}>
+              {pricingAuditBusy ? <Spinner className="mr-2 size-4 animate-spin" /> : null}
+              Refresh audit
+            </Button>
+          </div>
+          {(pricingAudit?.missing?.length ?? 0) > 0 && (
+            <ul className="mt-3 space-y-2 text-sm">
+              {pricingAudit?.missing?.slice(0, 20).map((item) => (
+                <li key={item.document || item.feature} className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2">
+                  <span className="font-medium text-foreground">{item.document || item.feature || "Unknown feature"}</span>
+                  <span className="ml-2 text-muted-foreground">{item.reason || "needs review"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {(Object.keys(LABELS) as Key[]).map((k) => (
             <label key={k} className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-card p-4">
