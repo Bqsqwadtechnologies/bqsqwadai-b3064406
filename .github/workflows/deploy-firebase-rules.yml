@@ -32,6 +32,11 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
 
+      - name: Validate Firebase Storage rules configuration
+        run: |
+          node -e "const c=require('./firebase.json'); if(c.storage?.rules !== 'storage.rules') process.exit(1)"
+          test -s storage.rules
+
       - name: Validate Firebase service account secret
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -41,11 +46,6 @@ jobs:
           node -e "const x=require(process.argv[1]); if(!x.project_id || !x.client_email || !x.private_key) process.exit(1)" "$RUNNER_TEMP/firebase-service-account.json"
           test "$(node -p "require('$RUNNER_TEMP/firebase-service-account.json').project_id")" = "bqsqwadai" || { echo "::error::Service account must belong to Firebase project bqsqwadai"; exit 1; }
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-
-      - name: Validate Firebase Storage rules configuration
-        run: |
-          node -e "const c=require('./firebase.json'); if(c.storage?.rules !== 'storage.rules') process.exit(1)"
-          test -s storage.rules
 
       - name: Deploy Firebase Storage rules only
         run: npx firebase-tools deploy --only storage --project bqsqwadai --non-interactive
