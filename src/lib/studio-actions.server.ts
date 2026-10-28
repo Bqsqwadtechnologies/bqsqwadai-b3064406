@@ -421,25 +421,26 @@ export async function runHistory(input: { idToken: string }): Promise<Generation
 }
 
 export async function runPrices(): Promise<Record<string, number>> {
-  const entries: Array<[string, number]> = [
-    ["image-basic", 20],
-    ["image-hd", 40],
-    ["image-4k", 80],
-    ["video-hd", 120],
-    ["video-4k", 250],
-    ["music", 80],
-    ["pdf", 25],
-    ["resume", 20],
-    ["social-post", 10],
-    ["logo", 20],
-    ["banner", 20],
+  const { featurePrice } = await import("@/lib/feature-pricing.server");
+  const entries: Array<[string, string]> = [
+    ["image-basic", "image_generation"],
+    ["image-hd", "image_generation"],
+    ["image-4k", "image_generation"],
+    ["video-hd", "video_generation"],
+    ["video-4k", "video_generation"],
+    ["music", "music"],
+    ["pdf", "pdf"],
+    ["resume", "resume"],
+    ["social-post", "file_generation"],
+    ["logo", "file_generation_logo"],
+    ["banner", "file_generation_banner"],
   ];
   const out: Record<string, number> = {};
-  for (const [id, fallback] of entries) {
+  for (const [id, feature] of entries) {
     try {
-      out[id] = await featureCredits(id, fallback);
-    } catch {
-      out[id] = fallback;
+      out[id] = await featurePrice(feature);
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== "price_not_configured") throw error;
     }
   }
   return out;
