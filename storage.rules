@@ -1,21 +1,38 @@
 rules_version = '2';
-
-// BQ Sqwad AI — Firebase Storage security rules.
-// Generated media is stored server-side and served through signed links from
-// our own API, so direct client access is denied. Users may only read their own
-// avatar folder.
 service firebase.storage {
   match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'isaacoshiomole0@gmail.com'
+        && request.auth.token.email_verified == true
+        && (request.auth.token.admin == true
+          || request.auth.token.superAdmin == true
+          || request.auth.token.role == 'admin'
+          || request.auth.token.role == 'super_admin');
+    }
+
+    // Shared auth media: public reads, verified owner-admin writes.
+    match /auth-background/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Shared Main Chat background across the website and Android app.
+    match /chat-background/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Owner-scoped uploads for chat attachments, pasted text and File Box.
     match /users/{uid}/uploads/{allPaths=**} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null
         && request.auth.uid == uid
         && request.resource.size <= 25 * 1024 * 1024
-        && request.resource.contentType.matches('(image/.*|audio/.*|video/.*|text/plain|application/pdf|application/json|application/zip|application/msword|application/vnd.openxmlformats-officedocument/.*)');
+        && request.resource.contentType.matches('(image/.*|audio/.*|video/.*|text/plain|application/pdf|application/json|application/zip|application/msword|application/vnd\\.openxmlformats-officedocument\\..*)');
     }
 
-    // Generated PDFs and other generated files.
+    // Generated PDFs and other generated files; owner-only direct access.
     match /users/{uid}/generated-files/{allPaths=**} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null
@@ -23,13 +40,13 @@ service firebase.storage {
         && request.resource.size <= 50 * 1024 * 1024;
     }
 
-    // Signed-in users may view profile images; only owners may modify them.
+    // Profile images and wallpapers: signed-in reads, owner-only writes.
     match /avatars/{uid}/{allPaths=**} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null
-                   && request.auth.uid == uid
-                   && request.resource.size <= 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+        && request.auth.uid == uid
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
