@@ -57,6 +57,7 @@ export function ConnectorsPanel() {
   const [toolsByToolkit, setToolsByToolkit] = useState<Record<string, ConnectorTool[]>>({});
   const [checkingToolkit, setCheckingToolkit] = useState<string | null>(null);
   const [statusByToolkit, setStatusByToolkit] = useState<Record<string, "connected" | "not-connected" | "error" | "setup-needed" | "needs-auth">>({});
+  const [accountNameByToolkit, setAccountNameByToolkit] = useState<Record<string, string>>({});
   const [accessModeByToolkit, setAccessModeByToolkit] = useState<Record<string, "read_only" | "full_access">>({});
   const [savingAccessToolkit, setSavingAccessToolkit] = useState<string | null>(null);
   const [accessSaveError, setAccessSaveError] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export function ConnectorsPanel() {
       const statusResponse = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/status?toolkit=${encodeURIComponent(connector.slug)}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
-      const statusPayload = await statusResponse.json().catch(() => ({})) as { connected?: boolean; error?: string };
+      const statusPayload = await statusResponse.json().catch(() => ({})) as { connected?: boolean; error?: string; accountName?: string | null };
       if (statusResponse.status === 503 || statusPayload.error === "connector_service_not_configured") {
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "setup-needed" }));
         return;
@@ -85,10 +86,12 @@ export function ConnectorsPanel() {
         return;
       }
       if (statusPayload.connected !== true) {
+        setAccountNameByToolkit((current) => { const next = { ...current }; delete next[connector.slug]; return next; });
         setStatusByToolkit((current) => ({ ...current, [connector.slug]: "not-connected" }));
         setToolsByToolkit((current) => ({ ...current, [connector.slug]: [] }));
         return;
       }
+      setAccountNameByToolkit((current) => ({ ...current, [connector.slug]: String(statusPayload.accountName || "").slice(0, 100) }));
       const response = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/tools?toolkit=${encodeURIComponent(connector.slug)}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
@@ -242,7 +245,7 @@ export function ConnectorsPanel() {
               <div className="mt-0.5 text-xs font-medium text-primary">{connector.category}</div>
               <p className="mt-2 text-sm leading-5 text-muted-foreground">{connector.description}</p>
               <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                {checkingToolkit === connector.slug ? "Checking connection…" : statusByToolkit[connector.slug] === "connected" ? ((toolsByToolkit[connector.slug]?.length ?? 0) > 0 ? "Connected · " + toolsByToolkit[connector.slug].length + " tools" : "Connected · no tools returned") : statusByToolkit[connector.slug] === "setup-needed" ? "Setup needed (admin)" : statusByToolkit[connector.slug] === "needs-auth" ? "Sign in to provider" : statusByToolkit[connector.slug] === "error" ? "Could not check connection" : "Not connected"}
+                {checkingToolkit === connector.slug ? "Checking connection…" : statusByToolkit[connector.slug] === "connected" ? ("Connected" + (accountNameByToolkit[connector.slug] ? " · " + accountNameByToolkit[connector.slug] : "") + ((toolsByToolkit[connector.slug]?.length ?? 0) > 0 ? " · " + toolsByToolkit[connector.slug].length + " tools" : " · no tools returned")) : statusByToolkit[connector.slug] === "setup-needed" ? "Setup needed (admin)" : statusByToolkit[connector.slug] === "needs-auth" ? "Sign in to provider" : statusByToolkit[connector.slug] === "error" ? "Could not check connection" : "Not connected"}
               </span>
               {statusByToolkit[connector.slug] === "connected" && (
                 <button type="button" onClick={(event) => { event.stopPropagation(); void refreshConnector(connector); }} className="mt-2 block text-xs font-semibold text-primary underline underline-offset-4">
@@ -288,8 +291,8 @@ export function ConnectorsPanel() {
             </div>
             {connectionError && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-300">{connectionError}</p>}
             {["Local device", "Bluetooth devices"].includes(selected.name) && <p className="text-sm text-muted-foreground">This device target uses Android permissions or pairing rather than a cloud account connection.</p>}
-            <button type="button" disabled={connecting || statusByToolkit[selected.slug] === "connected" || ["Local device", "Bluetooth devices"].includes(selected.name)} onClick={() => void connectSelected()} className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">{connecting ? "Preparing secure connection…" : statusByToolkit[selected.slug] === "connected" ? "Account already connected" : "Connect account"}</button>
-            {statusByToolkit[selected.slug] === "connected" && <p className="text-center text-xs text-muted-foreground">This account is already connected. Use Refresh to reload its available tools instead of starting another authorization flow.</p>}
+            <button type="button" disabled={connecting || ["Local device", "Bluetooth devices"].includes(selected.name)} onClick={() => void connectSelected()} className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">{connecting ? "Preparing secure connection…" : statusByToolkit[selected.slug] === "connected" ? "Reconnect account" : "Connect account"}</button>
+            {statusByToolkit[selected.slug] === "connected" && <p className="text-center text-xs text-muted-foreground">Connected{accountNameByToolkit[selected.slug] ? " as " + accountNameByToolkit[selected.slug] : ""}. Reconnect to refresh the provider authorization, or use Refresh to reload available tools.</p>}
             {statusByToolkit[selected.slug] === "connected" && (
               <div className="max-h-52 space-y-2 overflow-y-auto rounded-xl border border-border p-3">
                 <div className="flex items-center justify-between gap-2">
