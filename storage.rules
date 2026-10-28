@@ -17,10 +17,18 @@ service firebase.storage {
       allow write: if isAdmin();
     }
 
-    // Shared Main Chat background across the website and Android app.
+    // Shared Main Chat background: the published object can be used on both clients.
     match /chat-background/{allPaths=**} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // Admin-uploaded notification branding, consumed by website and Android.
+    match /branding/notification-logo/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
     }
 
     // Owner-scoped uploads for chat attachments, pasted text and File Box.
