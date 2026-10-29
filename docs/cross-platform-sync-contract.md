@@ -130,3 +130,11 @@ Status: implementation baseline; runtime verification remains required.
 - The admin-only Worker endpoint `GET /admin/pricing/audit` reports missing or invalid `creditCost` values in live `adminAdvancedOptions/capability_*` configuration and writes `adminAlerts/missingPrice_<feature>` documents. Both admin UIs still need to display these results before this is considered complete.
 - Connector state is shared through the authenticated Worker connector session and permission endpoints. Permission mode values are `read_only` and `full_access`; an OAuth connection does not itself grant full access. Clients must refresh connection and permission state after returning from OAuth.
 - Rules deployment workflow: `.github/workflows/deploy-firebase-rules.yml`; requires GitHub secret `FIREBASE_SERVICE_ACCOUNT`. Repository presence of the workflow does not prove the secret is configured or that production rules have deployed.
+
+### Credit-price enforcement and spend safety
+
+- The website admin dashboard owns the canonical customer price records: `tokenPricingRules/{id}` for token rates and `generationCostRules/{id}` for fixed/per-unit generation, live voice, live camera, and transcription prices.
+- All customer prices are denominated in credits. Provider USD rates in `config/providerConnections` and the private USD metadata on token rules are reporting-only telemetry and must never determine customer charges.
+- Token rates must explicitly define input, cached-input, and output credit prices. A missing or incomplete rule must block the provider request with a clear configuration error; no synthetic fallback price may be used.
+- Live voice, live camera, and transcription generation rules use operation IDs `live.voice`, `live.camera`, and `speech.transcribe`. Configure a base credit price and, where applicable, credits per minute or second in the website admin panel.
+- The Android app and Cloudflare Worker must consume these same canonical Firebase records; they must not create independent price tables. This repository change does not by itself verify or change the Android/Worker consumers.
