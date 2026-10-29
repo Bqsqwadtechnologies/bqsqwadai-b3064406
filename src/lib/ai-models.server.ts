@@ -64,7 +64,7 @@ export const DEFAULT_METERING: CreditMetering = {
   creditsPerCachedInputToken: 0.000003,
   minimumCredits: 0.002,
   fallbackCredits: 0.05,
-  precision: 4,
+  precision: 7,
   conversionRate: 1,
   modelMultipliers: {
     luna: 1,
@@ -156,7 +156,7 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
         metering.usdPerMillionOutputTokens,
         DEFAULT_METERING.usdPerMillionOutputTokens,
       ),
-      precision: Math.min(6, Math.max(0, Math.round(num(metering.precision, DEFAULT_METERING.precision)))),
+      precision: Math.min(7, Math.max(0, Math.round(num(metering.precision, DEFAULT_METERING.precision)))),
     },
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
   };
