@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { submitBusinessLead } from "@/lib/business.functions";
+import { salesSubmit } from "@/lib/admin-tags-tasks.functions";
 
 export function ContactSalesDialog({
   trigger,
@@ -50,6 +51,8 @@ export function ContactSalesDialog({
       } catch {
         idToken = undefined;
       }
+
+      // Always keep the existing business-lead path (immutable integration).
       await submitBusinessLead({
         data: {
           ...(idToken ? { idToken } : {}),
@@ -61,6 +64,24 @@ export function ContactSalesDialog({
           message: form.message,
         },
       });
+
+      // When signed in, also create the Contact Sales pipeline document + task.
+      if (idToken) {
+        try {
+          await salesSubmit({
+            data: {
+              idToken,
+              company: form.company,
+              needs: form.message,
+              expectedUsage: form.teamSize || "Not specified",
+              contact: [form.name, form.email, form.phone].filter(Boolean).join(" · "),
+            },
+          });
+        } catch {
+          // Pipeline failure must not undo a successful lead submission.
+        }
+      }
+
       toast.success("Thanks — our team will reach out within one business day.");
       setOpen(false);
       setForm({ name: "", email: "", company: "", phone: "", teamSize: "", message: "" });
