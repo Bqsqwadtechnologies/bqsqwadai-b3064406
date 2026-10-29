@@ -719,7 +719,7 @@ export const adminSaveGenerationRule = createServerFn({ method: "POST" })
           label: z.string().trim().min(2).max(160),
           credits: z.number().min(0).max(1_000_000),
           creditsPerUnit: z.number().min(0).max(1_000_000),
-          unit: z.enum(["none", "second", "page", "image"]),
+          unit: z.enum(["none", "second", "minute", "page", "image"]),
           status: z.enum(["active", "inactive"]),
           version: z.number().int().min(1).max(100_000),
         }),
