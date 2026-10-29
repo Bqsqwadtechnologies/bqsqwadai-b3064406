@@ -263,17 +263,15 @@ export const Route = createFileRoute("/api/chat")({
 
           let reservationId: string | null = null;
           if (uid !== "GUEST") {
-            // Admins still get a zero-credit reservation so every provider call is
-            // settled into providerUsage with actual token counts and spend data.
-            // reserveChatCredits applies the server-verified admin bypass; normal
-            // users must pass the same preflight balance check as before.
-            const costResult = isAdmin
-              ? { credits: 0 }
-              : await estimateChatCost({
-                  inputTokens: estimatedInputTokens,
-                  modelId: MODEL_ID,
-                  expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
-                });
+            // Reserve every signed-in request, including admin requests. The
+            // reservation service applies the server-side admin bypass unless
+            // Plan Test Mode is enabled; in test mode the real preflight estimate
+            // must still prevent an unaffordable provider request.
+            const costResult = await estimateChatCost({
+              inputTokens: estimatedInputTokens,
+              modelId: MODEL_ID,
+              expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
+            });
             const reservation = await reserveChatCredits({
               uid,
               estimatedCost: costResult.credits,
