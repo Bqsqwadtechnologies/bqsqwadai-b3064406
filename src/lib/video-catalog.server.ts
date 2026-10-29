@@ -42,7 +42,7 @@ function mergeModel(base: VideoModelConfig, patch: Partial<VideoModelConfig>): V
       String(patch.providerModel ?? base.providerModel).trim().slice(0, 80) || base.providerModel,
     active: typeof patch.active === "boolean" ? patch.active : base.active,
     creditPerSecond:
-      Number.isFinite(rate) && rate > 0 ? Number(rate.toFixed(2)) : base.creditPerSecond,
+      Number.isFinite(rate) && rate >= 0 ? Number(rate.toFixed(7)) : base.creditPerSecond,
     durations: sanitizeDurations(patch.durations, base.durations),
     providerDurations: sanitizeDurations(patch.providerDurations, base.providerDurations),
     resolution: String(patch.resolution ?? base.resolution).slice(0, 24) || base.resolution,
@@ -75,7 +75,6 @@ export async function getVideoModels(force = false): Promise<VideoModelConfig[]>
   } catch {
     /* never block a render on a config read — defaults are authoritative */
   }
-  value = DEFAULT_VIDEO_MODELS; // ENFORCE hardcoded defaults for now to ensure prices match request
   value = enforceHeygenOnly(value);
   cache = { value, at: Date.now() };
   return value;
