@@ -122,7 +122,7 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     const usageTime = (row: Record<string, unknown>) =>
       timeOf(row.createdAt ?? row.timestamp ?? row.completedAt);
     const userActivityTime = (row: Record<string, unknown>) =>
-      Math.max(timeOf(row.lastActiveAt), timeOf(row.lastLogin), timeOf(row.updatedAt));
+      Math.max(timeOf(row.lastActiveAt), timeOf(row.lastLogin));
     const activeToday = users.filter((u) => userActivityTime(u) >= today).length;
     const activeWeek = users.filter((u) => userActivityTime(u) >= weekStart).length;
     const signupsToday = users.filter((u) => {
