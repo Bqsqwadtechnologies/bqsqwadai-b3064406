@@ -26,6 +26,28 @@ describe("request-scoped AI fallback", () => {
     expect(onFallback).toHaveBeenCalledTimes(1);
   });
 
+  it("does not switch providers after OpenAI has already produced a response", async () => {
+    const primary = {
+      provider: "openai",
+      modelId: "gpt-6-luna",
+      doGenerate: vi.fn()
+        .mockResolvedValueOnce({ text: "primary reply" })
+        .mockRejectedValueOnce(new Error("later step failed")),
+      doStream: vi.fn(),
+    };
+    const fallback = {
+      provider: "google-gemini",
+      modelId: "gemini-3.6-flash",
+      doGenerate: vi.fn().mockResolvedValue({ text: "must not mix providers" }),
+      doStream: vi.fn(),
+    };
+    const model = withFallback(primary as never, [fallback as never]) as any;
+
+    await expect(model.doGenerate({})).resolves.toEqual({ text: "primary reply" });
+    await expect(model.doGenerate({})).rejects.toThrow("later step failed");
+    expect(fallback.doGenerate).not.toHaveBeenCalled();
+  });
+
   it("does not retry another provider when the request was aborted", async () => {
     const abort = Object.assign(new Error("stopped"), { name: "AbortError" });
     const primary = {
