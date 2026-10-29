@@ -1,10 +1,5 @@
 /**
  * BQ Sqwad AI — Admin Control Center.
- *
- * One categorised shell instead of one endless page: a category is chosen (or
- * searched for) and only that category's panels are mounted, so heavy tables and
- * charts are downloaded on demand. Every panel still performs its own
- * server-verified admin calls; this file only organises them.
  */
 import { lazy, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -41,8 +36,6 @@ import { AdminSupportInbox } from "@/components/admin/AdminSupportInbox";
 import { AdminPasscodeGate, AdminPasscodeSettings } from "@/components/admin/AdminPasscodeGate";
 import { cn } from "@/lib/utils";
 
-// Admin panels (charts, large tables) are code-split so the rest of the app
-// never downloads them.
 const AdminGenerationPricing = lazy(() =>
   import("@/components/admin/AdminGenerationPricing").then((m) => ({
     default: m.AdminGenerationPricing,
@@ -96,16 +89,12 @@ const AdminAudit = lazy(() =>
 const AdminMonitoring = lazy(() =>
   import("@/components/admin/AdminMonitoring").then((m) => ({ default: m.AdminMonitoring })),
 );
-const AdminIncidents = lazy(() =>
-  import("@/components/admin/AdminIncidents").then((m) => ({ default: m.AdminIncidents })),
-);
 const AdminSecurity = lazy(() =>
   import("@/components/admin/AdminSecurity").then((m) => ({ default: m.AdminSecurity })),
 );
 const AdminVerification = lazy(() =>
   import("@/components/admin/AdminVerification").then((m) => ({ default: m.AdminVerification })),
 );
-
 const AdminBranding = lazy(() =>
   import("@/components/admin/AdminBranding").then((m) => ({ default: m.AdminBranding })),
 );
@@ -115,30 +104,23 @@ const AdminAppConfig = lazy(() =>
 const AdminAssistant = lazy(() =>
   import("@/components/admin/AdminAssistant").then((m) => ({ default: m.AdminAssistant })),
 );
-
 const AdminAiImprovement = lazy(() =>
   import("@/components/admin/AdminAiImprovement").then((m) => ({ default: m.AdminAiImprovement })),
 );
-
 const AdminAiAgentLab = lazy(() =>
   import("@/components/admin/AdminAiAgentLab").then((m) => ({ default: m.AdminAiAgentLab })),
 );
-
 const AdminVideoTraining = lazy(() =>
   import("@/components/admin/AdminVideoTraining").then((m) => ({
     default: m.AdminVideoTraining,
   })),
 );
-
-
 const AdminConsentCenter = lazy(() =>
   import("@/components/admin/AdminConsentCenter").then((m) => ({ default: m.AdminConsentCenter })),
 );
-
 const AdminLegalCenter = lazy(() =>
   import("@/components/admin/AdminLegalCenter").then((m) => ({ default: m.AdminLegalCenter })),
 );
-
 const AdminStudio = lazy(() =>
   import("@/components/admin/AdminStudio").then((m) => ({ default: m.AdminStudio })),
 );
@@ -148,6 +130,9 @@ const AdminStudioPayg = lazy(() =>
 const AdminAlerts = lazy(() =>
   import("@/components/admin/AdminAlerts").then((m) => ({ default: m.AdminAlerts })),
 );
+const AdminBroadcast = lazy(() =>
+  import("@/components/admin/AdminBroadcast").then((m) => ({ default: m.AdminBroadcast })),
+);
 const AdminAuthMedia = lazy(() =>
   import("@/components/admin/AdminAuthMedia").then((m) => ({ default: m.AdminAuthMedia })),
 );
@@ -156,30 +141,23 @@ const AdminOrganizationPlans = lazy(() =>
     default: m.AdminOrganizationPlans,
   })),
 );
-
 const AdminPlanTest = lazy(() =>
   import("@/components/admin/AdminPlanTest").then((m) => ({ default: m.AdminPlanTest })),
 );
 const AdminTestCenter = lazy(() =>
   import("@/components/admin/AdminTestCenter").then((m) => ({ default: m.AdminTestCenter })),
 );
-
 const AdminSupportConsole = lazy(() =>
   import("@/components/admin/AdminSupportConsole").then((m) => ({ default: m.AdminSupportConsole })),
 );
 const AdminGuidedSupport = lazy(() =>
   import("@/components/admin/AdminGuidedSupport").then((m) => ({ default: m.AdminGuidedSupport })),
 );
-
 const AdminTokenPricing = lazy(() =>
   import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
 );
-
 export const Route = createFileRoute("/admin")({
-  beforeLoad: async ({ context }) => {
-    // Note: Use RequireAuth for route protection in the component.
-    // Server functions already perform authoritative admin checks.
-  },
+  beforeLoad: async () => {},
   head: () => ({
     meta: [
       { title: "Admin Control Center — BQ Sqwad AI" },
@@ -187,17 +165,12 @@ export const Route = createFileRoute("/admin")({
         name: "description",
         content: "Administrator control centre for BQ Sqwad AI users, credits and subscriptions.",
       },
-      { property: "og:title", content: "Admin Control Center — BQ Sqwad AI" },
-      { property: "og:description", content: "Server-verified administrator control centre." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
   component: AdminPage,
 });
 
-/** A category groups panels and carries the words an admin might search for. */
 type Category = {
   id: string;
   label: string;
@@ -211,7 +184,7 @@ const CATEGORIES: Category[] = [
     id: "user-support",
     label: "User Support Console",
     icon: ShieldCheck,
-    keywords: ["support", "diagnostics", "client errors", "find user", "account help", "credits", "google sign in", "connectors doctor", "reference code"],
+    keywords: ["support", "diagnostics", "client errors", "find user"],
     render: () => (
       <>
         <AdminGuidedSupport />
@@ -223,14 +196,14 @@ const CATEGORIES: Category[] = [
     id: "support-inbox",
     label: "User messages & feedback",
     icon: MessageSquareText,
-    keywords: ["feedback", "thumbs up", "thumbs down", "complaints", "contact sales", "contact us", "inbox", "user messages", "support"],
+    keywords: ["feedback", "inbox", "support"],
     render: () => <AdminSupportInbox />,
   },
   {
     id: "overview",
     label: "Overview",
     icon: LayoutDashboard,
-    keywords: ["users", "online", "stats", "analytics", "revenue", "announcement", "errors"],
+    keywords: ["users", "online", "stats", "analytics"],
     render: () => (
       <>
         <AdminAssistant />
@@ -242,46 +215,35 @@ const CATEGORIES: Category[] = [
     id: "branding",
     label: "Branding",
     icon: Palette,
-    keywords: ["logo", "identity", "visuals", "colors", "favicon", "branding"],
+    keywords: ["logo", "branding"],
     render: () => <AdminBranding />,
   },
   {
     id: "config",
     label: "App Config",
     icon: Settings,
-    keywords: ["name", "description", "features", "settings", "global"],
+    keywords: ["settings", "global"],
     render: () => <AdminAppConfig />,
   },
   {
     id: "plan-test",
     label: "Plan Test Mode",
     icon: FlaskConical,
-    keywords: ["test mode", "switch plan", "free plan", "deactivate plan", "activate plan", "testing", "bypass", "user plan"],
+    keywords: ["test mode", "plan"],
     render: () => <AdminPlanTest />,
   },
   {
     id: "test-center",
     label: "Test Center",
     icon: CheckCircle2,
-    keywords: ["test", "pass", "fail", "checks", "verify", "features", "health"],
+    keywords: ["test", "health"],
     render: () => <AdminTestCenter />,
   },
   {
     id: "monetization",
     label: "Monetization",
     icon: Coins,
-    keywords: [
-      "credits",
-      "credit rates",
-      "generation cost",
-      "pricing",
-      "plans",
-      "subscription",
-      "grant",
-      "reversal",
-      "ledger",
-      "refund",
-    ],
+    keywords: ["credits", "pricing", "plans"],
     render: () => (
       <>
         <AdminGenerationPricing />
@@ -294,7 +256,7 @@ const CATEGORIES: Category[] = [
     id: "video",
     label: "Video",
     icon: Film,
-    keywords: ["video", "avatar", "presenter", "render", "providers", "quality", "duration"],
+    keywords: ["video", "avatar"],
     render: () => (
       <>
         <AdminVideoProviders />
@@ -306,14 +268,14 @@ const CATEGORIES: Category[] = [
     id: "animation",
     label: "Animation",
     icon: Sparkles,
-    keywords: ["cartoon", "animation", "landly", "characters", "official studio", "20 credits"],
+    keywords: ["animation", "cartoon"],
     render: () => <AdminGenerationPricing />,
   },
   {
     id: "ai",
     label: "AI services",
     icon: Bot,
-    keywords: ["models", "providers", "openai", "gateway", "luna", "terra", "sol", "fallback", "improvement", "privacy", "agent", "training", "lab", "evaluation", "video training", "long video", "transcription", "upload video"],
+    keywords: ["models", "openai", "fallback"],
     render: () => (
       <>
         <AdminAiProviders />
@@ -323,12 +285,11 @@ const CATEGORIES: Category[] = [
       </>
     ),
   },
-
   {
     id: "content",
     label: "Learning & content",
     icon: GraduationCap,
-    keywords: ["learning", "subjects", "lessons", "life matters", "curriculum", "taxonomy"],
+    keywords: ["learning", "lessons"],
     render: () => (
       <>
         <AdminLearning />
@@ -341,7 +302,7 @@ const CATEGORIES: Category[] = [
     id: "business",
     label: "Business",
     icon: Users,
-    keywords: ["business", "workspace", "enterprise", "leads", "quotes", "assistants", "contact sales inbox", "sales email routing"],
+    keywords: ["business", "sales"],
     render: () => (
       <>
         <AdminBusiness />
@@ -353,25 +314,14 @@ const CATEGORIES: Category[] = [
     id: "referrals",
     label: "Referral program",
     icon: Handshake,
-    keywords: [
-      "referral",
-      "invite",
-      "leaderboard",
-      "points",
-      "tasks",
-      "rewards",
-      "cash",
-      "airtime",
-      "tickets",
-      "competition",
-    ],
+    keywords: ["referral", "invite"],
     render: () => <AdminReferralProgram />,
   },
   {
     id: "security",
     label: "Security & roles",
     icon: ShieldCheck,
-    keywords: ["roles", "admin", "audit", "log", "permissions", "suspend", "sessions", "passkey", "biometric", "security question", "verify", "mfa"],
+    keywords: ["roles", "audit", "security"],
     render: () => (
       <>
         <AdminSecurity />
@@ -381,105 +331,73 @@ const CATEGORIES: Category[] = [
         <AdminAudit />
       </>
     ),
-
   },
   {
     id: "privacy",
     label: "Privacy & consent",
     icon: ScrollText,
-    keywords: ["privacy", "consent", "policy", "cookies", "gdpr", "opt-in", "opt-out", "terms"],
+    keywords: ["privacy", "consent"],
     render: () => <AdminConsentCenter />,
   },
   {
     id: "legal",
     label: "Legal & privacy pages",
     icon: ScrollText,
-    keywords: [
-      "legal",
-      "privacy policy",
-      "terms",
-      "terms and conditions",
-      "refund",
-      "copyright",
-      "community guidelines",
-      "ai usage",
-      "account deletion",
-      "sections",
-      "version history",
-      "publish",
-      "last updated",
-    ],
+    keywords: ["legal", "terms"],
     render: () => <AdminLegalCenter />,
   },
   {
     id: "organizations",
     label: "Organization plans",
     icon: Building2,
-    keywords: [
-      "organization",
-      "organisation",
-      "org plans",
-      "departments",
-      "teams",
-      "workspaces",
-      "member limit",
-      "token allowance",
-      "enterprise",
-    ],
+    keywords: ["organization", "org plans"],
     render: () => <AdminOrganizationPlans />,
   },
   {
     id: "studio",
     label: "Organization AI Studio",
     icon: Building2,
-    keywords: ["studio", "church", "live", "youtube", "streaming", "add-ons", "cameras", "channels", "storage"],
+    keywords: ["studio", "streaming"],
     render: () => <AdminStudio />,
   },
   {
     id: "studio-payg",
     label: "Studio pay-as-you-go",
     icon: Coins,
-    keywords: ["payg", "pay as you go", "test mode", "balance", "deposit", "deactivate", "plan"],
+    keywords: ["payg"],
     render: () => <AdminStudioPayg />,
   },
   {
     id: "alerts",
     label: "Push notifications & alerts",
     icon: BellRing,
-    keywords: ["push", "notifications", "alerts", "low balance", "expiry", "daily usage", "sign-in"],
-    render: () => <AdminAlerts />,
+    keywords: ["push", "notifications", "broadcast", "announce", "all users"],
+    render: () => (
+      <>
+        <AdminBroadcast />
+        <AdminAlerts />
+      </>
+    ),
   },
   {
     id: "auth-media",
     label: "Sign-in screen video",
     icon: Clapperboard,
-    keywords: ["video", "sign in", "sign up", "login", "background", "auth"],
+    keywords: ["sign in", "login", "video"],
     render: () => <AdminAuthMedia />,
   },
   {
     id: "tokens",
     label: "Token & generation costs",
     icon: Coins,
-    keywords: [
-      "tokens",
-      "token pricing",
-      "input tokens",
-      "output tokens",
-      "model rates",
-      "generation cost",
-      "image cost",
-      "video cost",
-      "transcription",
-      "embeddings",
-    ],
+    keywords: ["tokens", "token pricing", "generation cost"],
     render: () => <AdminTokenPricing />,
   },
-
   {
     id: "system",
     label: "System health",
     icon: Gauge,
-    keywords: ["monitoring", "errors", "uptime", "alerts", "reconciliation", "jobs"],
+    keywords: ["monitoring", "errors"],
     render: () => <AdminMonitoring />,
   },
 ];
@@ -511,8 +429,6 @@ function AdminControlCenter() {
     );
   }, [query]);
 
-  // While searching, show the first matching category so the search itself
-  // navigates instead of only filtering the buttons.
   const shown = matches.find((c) => c.id === active) ?? matches[0] ?? CATEGORIES[0]!;
 
   return (
@@ -529,7 +445,7 @@ function AdminControlCenter() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search controls — credits, cartoon rate, roles, learning, monitoring…"
+              placeholder="Search controls — credits, broadcast, roles…"
               className="pl-9"
               aria-label="Search admin controls"
             />
@@ -553,7 +469,6 @@ function AdminControlCenter() {
           </div>
         </div>
       </Section>
-
       <LazyPanel>{shown.render()}</LazyPanel>
     </>
   );
