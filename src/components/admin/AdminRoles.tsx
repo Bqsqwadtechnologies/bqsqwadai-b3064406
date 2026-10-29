@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { ADMIN_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type AdminRole } from "@/lib/admin-roles";
+import { ADMIN_PERMISSIONS, PERMISSION_LABEL, ADMIN_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type AdminPermission, type AdminRole } from "@/lib/admin-roles";
 import { startRegistration } from "@simplewebauthn/browser";
 import {
   adminDecideApproval,
@@ -40,6 +40,8 @@ export function AdminRoles() {
   const [uid, setUid] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AdminRole>("support_admin");
+  const [extraPermissions, setExtraPermissions] = useState<AdminPermission[]>([]);
+  const [roleNote, setRoleNote] = useState("");
   const [minutes, setMinutes] = useState(120);
   const [allowlist, setAllowlist] = useState("");
   const [requireMfa, setRequireMfa] = useState(true);
@@ -84,12 +86,29 @@ export function AdminRoles() {
   const grant = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
+      const cleanNote = roleNote.trim();
+      if (cleanNote.length < 4) {
+        toast.error("Add a reason of at least 4 characters for the role change.");
+        return;
+      }
       await adminGrantRole({
-        data: { idToken: await token(), uid: uid.trim(), email: email.trim(), role },
+        data: {
+          idToken: await token(),
+          uid: uid.trim(),
+          email: email.trim(),
+          role,
+          extraPermissions: extraPermissions.filter((permission) => permission !== "admins.manage"),
+          note: cleanNote,
+          requestId: crypto.randomUUID(),
+          confirmed: true,
+        },
       });
       setUid("");
       setEmail("");
-      toast.success("Admin role saved.");
+      setRole("support_admin");
+      setExtraPermissions([]);
+      setRoleNote("");
+      toast.success("Admin role and task permissions saved.");
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save role");
@@ -98,7 +117,14 @@ export function AdminRoles() {
 
   const revoke = async (targetUid: string) => {
     try {
-      const result = await adminRevokeRole({ data: { idToken: await token(), uid: targetUid } });
+      const reason = window.prompt("Why are you revoking this admin access?");
+      if (!reason || reason.trim().length < 4) {
+        toast.error("A revocation reason of at least 4 characters is required.");
+        return;
+      }
+      const result = await adminRevokeRole({
+        data: { idToken: await token(), uid: targetUid, reason: reason.trim(), requestId: crypto.randomUUID(), confirmed: true },
+      });
       toast.success(
         result.revoked
           ? "Admin access revoked."
@@ -197,7 +223,7 @@ export function AdminRoles() {
       <div className="grid gap-4 lg:grid-cols-2">
         <form className="panel space-y-3 p-6" onSubmit={grant}>
           <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <UserCog className="size-4 text-neon" /> Provision an admin
+            <UserCog className="size-4 text-neon" /> Add or edit admin access
           </h3>
           <Input
             value={uid}
@@ -230,8 +256,24 @@ export function AdminRoles() {
             ))}
           </select>
           <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTION[role]}</p>
+          <div className="space-y-2">
+            <Label htmlFor="admin-role-note">Reason for this role change</Label>
+            <Input id="admin-role-note" value={roleNote} onChange={(e) => setRoleNote(e.target.value)} minLength={4} maxLength={300} placeholder="e.g. Handle customer support tickets" required />
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">Additional task permissions</p>
+            <p className="text-xs text-muted-foreground">Choose only the tasks this person needs. The role’s default permissions still apply.</p>
+            <div className="grid max-h-64 gap-2 overflow-y-auto rounded-lg border border-border/50 p-3 sm:grid-cols-2">
+              {ADMIN_PERMISSIONS.filter((permission) => permission !== "admins.manage").map((permission) => (
+                <label key={permission} className="flex items-start gap-2 text-xs">
+                  <input type="checkbox" checked={extraPermissions.includes(permission)} onChange={(e) => setExtraPermissions((current) => e.target.checked ? [...new Set([...current, permission])] : current.filter((value) => value !== permission))} />
+                  <span>{PERMISSION_LABEL[permission]}</span>
+                </label>
+              ))}
+            </div>
+          </div>
           <Button type="submit" variant="hero" size="sm">
-            Save role
+            Save role &amp; task permissions
           </Button>
         </form>
 
@@ -308,6 +350,13 @@ export function AdminRoles() {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => {
+                      setUid(a.uid);
+                      setEmail(a.email);
+                      setRole(a.role);
+                      setExtraPermissions((a.extraPermissions ?? []).filter((permission) => permission !== "admins.manage"));
+                      setRoleNote(`Updated role and task permissions for ${a.email}`);
+                    }}>Edit role</Button>
                     <Button size="sm" variant="ghost" onClick={() => review(a.uid)}>
                       Mark reviewed
                     </Button>
