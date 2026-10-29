@@ -280,7 +280,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.00001"
+                step="0.0000001"
                 value={String(genDraft.credits)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, credits: Number(e.target.value) }))}
                 className="mt-1"
@@ -291,7 +291,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.00001"
+                step="0.0000001"
                 value={String(genDraft.creditsPerUnit)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, creditsPerUnit: Number(e.target.value) }))}
                 className="mt-1"
