@@ -1,7 +1,6 @@
 # App contract — Teams (website → Android)
 
-Status: website Phase 1 shipped on `main` (types, server engine, `/teams`, `/t/{username}`).
-Android implements the same documents and credit rules; do not invent a second pricing path.
+Status: website teams on `main`. Android implements the same documents and credit rules.
 
 ## Collections
 
@@ -10,7 +9,7 @@ teams/{teamId}
   name, username, logoUrl, visibility: public|private, ownerUid,
   creditPoolId, memberCount, projectCount, description, createdAt, updatedAt
 
-teamUsernames/{username}          { teamId, claimedAt, claimedBy }   // unique claim
+teamUsernames/{username}          { teamId, claimedAt, claimedBy }
 
 teams/{teamId}/members/{uid}
   role: owner|admin|member|viewer, displayName, photoUrl, email,
@@ -36,28 +35,31 @@ teamInvites/{token}
   teamId, email?, role, createdBy, expiresAt, status
 ```
 
-## Rules of engagement
+## AI behaviour (critical)
 
-1. **Team AI never uses personal credits.** Settlement always debits `teamCreditPools/{creditPoolId}`.
-2. Zero team balance → single clear reply: *"This team has no credits. Ask an admin to add credits, or continue in your personal chat."*
-3. Username is unique; claim via `teamUsernames/{username}` with exists:false / optimistic concurrency.
-4. Public join is immediate (`status: active`); private join is `pending` until admin/owner approves.
-5. Search lists public teams; exact username resolves private teams without listing them.
-6. Recommended onboarding team username: `white` (when present).
-7. Messages are paginated (30); realtime listener should attach only to the newest page.
-8. AI prompt must include participant roster (display names) so the model can address members by name.
-9. Provider routing + Gemini fallback come from the admin config (Prompt 1); team chat uses the same orchestrator with team billing context.
+1. **Member-to-member messages never call the model and never charge credits.**
+2. The AI runs only when explicitly asked:
+   - UI **Ask AI** action, or
+   - message text matches invoke patterns (`@ai`, `@bq`, `AI:`, etc.).
+3. When the AI runs, it uses the shared main-chat model path (OpenAI primary → Gemini fallback when configured) and debits **only** `teamCreditPools/{creditPoolId}` from measured token usage.
+4. Zero team balance → single clear reply: *"This team has no credits. Ask an admin to add credits, or continue in your personal chat."*
+5. AI prompt includes participant roster and recent room history so it can address members by name.
 
-## Website endpoints (TanStack server functions)
+## Other rules
 
-- `teamCreate`, `teamSearch`, `teamJoin`, `teamApproveMember`
+- Username unique via `teamUsernames/{username}`.
+- Public join immediate; private = pending until admin/owner approves.
+- Search lists public teams; exact username resolves private teams.
+- Recommended onboarding team username: `white`.
+- Messages paginated (30).
+
+## Website endpoints
+
+- `teamCreate`, `teamSeedWhite`, `teamSearch`, `teamJoin`, `teamApproveMember`
 - `teamListMine`, `teamGet`, `teamListMembers`
 - `teamListProjects`, `teamCreateProject`
-- `teamListMessages`, `teamPostMessage`
+- `teamListMessages`, `teamPostMessage` (member or @ai escalate)
+- `teamAskAi` (explicit AI turn)
 - `teamListMemory`, `teamAddMemory`
 
 Native Worker routes under `/native/team/*` should mirror these for Android.
-
-## Security
-
-Browser never writes Firestore directly (global deny in `firestore.rules`). All mutations go through verified ID tokens and server functions.
