@@ -179,14 +179,12 @@ export const Route = createFileRoute("/api/chat")({
           logTrace(ctx, "Routing to model", { modelId: MODEL_ID, tier });
 
           let uid = "GUEST";
-          let isAdmin = false;
 
           if (typeof idToken === "string" && idToken.length > 20) {
             try {
               const { verifyIdToken } = await import("@/lib/firebase-admin.server");
               const user = await verifyIdToken(idToken);
               uid = user.uid;
-              isAdmin = !!user.isAdmin;
               ctx.uid = uid;
               
               const { ensureChatProfile } = await import("@/lib/chat.server");
