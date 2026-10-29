@@ -260,13 +260,13 @@ export function AdminTokenPricing() {
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "web.research", label: "Deep research (Tavily)", credits: 5 })}>Price deep research</Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Set each operation price in credits. Values from 0.0000000 upward are supported; 0 makes the operation free.
+            Set every customer price in credits. For live voice/camera/transcription use operation IDs live.voice, live.camera and speech.transcribe with unit Per minute (or Per second). Values support seven decimals; 0 makes an operation free.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               value={genDraft.operation}
               onChange={(e) => setGenDraft((p) => ({ ...p, operation: e.target.value }))}
-              placeholder="Operation id (image.generate, video.render, speech.transcribe…)"
+              placeholder="Operation id (live.voice, live.camera, speech.transcribe…)"
             />
             <Input
               value={genDraft.label}
