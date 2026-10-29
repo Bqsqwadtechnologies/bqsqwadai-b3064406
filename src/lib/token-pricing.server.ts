@@ -2,10 +2,9 @@
  * Token & generation cost engine — server only.
  *
  * The backend is the only place a charge is ever calculated. Administrators
- * configure rules at runtime. Customer billing uses configured credit rates;
- * if a provider/model has never had a rule, the shared input/cached/output
- * credit rates are used as the fallback. Provider USD costs never determine
- * customer credits, and an explicitly saved disabled rule is respected.
+ * configure rules at runtime. Customer billing uses configured credit rates.
+ * Provider USD costs are optional internal telemetry and never determine
+ * customer credits. Missing customer rates must fail closed.
  */
 import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
@@ -84,9 +83,6 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
     ...(typeof rule.inputImageUsdPerMillion === "number" ? { inputImageUsdPerToken: rule.inputImageUsdPerMillion / 1_000_000 } : {}),
     ...(typeof rule.outputImageUsdPerMillion === "number" ? { outputImageUsdPerToken: rule.outputImageUsdPerMillion / 1_000_000 } : {}),
   };
-  if (rule.status === "active" && (rates.inputUsdPerToken === undefined || rates.outputUsdPerToken === undefined)) {
-    throw new PricingUnavailableError("Active provider rates require both text input and output USD costs.");
-  }
   for (const value of [...Object.values(rates), rule.inputUsdPerMillion, rule.outputUsdPerMillion, rule.cachedInputUsdPerMillion, rule.inputImageUsdPerMillion, rule.outputImageUsdPerMillion]) {
     if (value !== undefined && (!Number.isFinite(value) || value < 0)) throw new PricingUnavailableError("Provider costs must be finite and non-negative.");
   }
