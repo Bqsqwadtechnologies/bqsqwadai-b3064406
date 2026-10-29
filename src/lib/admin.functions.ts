@@ -67,34 +67,153 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
     const access = await import("./admin-access.server");
     const guard = await import("./learning-guard.server");
     const identity = await access.requirePermission(data.idToken, "analytics.read", await guard.callerIp());
-
     const admin = await import("./firebase-admin.server");
-    
-    // Minimal mock to fix UI errors
-    return { 
-      activity: {
-        activeToday: 0,
-        activeWeek: 0,
-        signupsToday: 0,
-        requests: 0,
-        webSearches: 0,
+    const credits = await import("./credits.server");
+
+    const [usersRaw, usageRaw, issuesRaw, announcementsRaw, purchases] = await Promise.all([
+      admin.adminQuery({ from: [{ collectionId: "users" }], limit: 1_000 }),
+      admin.adminQuery({
+        from: [{ collectionId: "providerUsage" }],
+        orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
+        limit: 2_000,
+      }).catch(() => []),
+      admin.adminQuery({
+        from: [{ collectionId: "adminIssues" }],
+        orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
+        limit: 100,
+      }).catch(() => []),
+      admin.adminListDocs("announcements").catch(() => []),
+      credits.listPurchases(undefined, 500).catch(() => []),
+    ]);
+    const users = usersRaw as Array<Record<string, unknown>>;
+    const usage = usageRaw as Array<Record<string, unknown>>;
+    const issues = issuesRaw as Array<Record<string, unknown>>;
+    const announcements = announcementsRaw as Array<Record<string, unknown>>;
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const todayStart = new Date(now);
+    todayStart.setUTCHours(0, 0, 0, 0);
+    const today = todayStart.getTime();
+    const weekStart = now - 7 * dayMs;
+    const monthStart = now - 30 * dayMs;
+    const timeOf = (value: unknown): number => {
+      if (typeof value === "number" && Number.isFinite(value)) return value;
+      const parsed = Date.parse(String(value ?? ""));
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    const numeric = (value: unknown) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    };
+    const usageTime = (row: Record<string, unknown>) =>
+      timeOf(row.createdAt ?? row.timestamp ?? row.completedAt);
+    const userActivityTime = (row: Record<string, unknown>) =>
+      Math.max(timeOf(row.lastActiveAt), timeOf(row.lastLogin), timeOf(row.updatedAt));
+    const activeToday = users.filter((u) => userActivityTime(u) >= today).length;
+    const activeWeek = users.filter((u) => userActivityTime(u) >= weekStart).length;
+    const signupsToday = users.filter((u) => {
+      const created = timeOf(u.createdAt);
+      return created >= today && created <= now;
+    }).length;
+
+    const usageByDay = Array.from({ length: 14 }, (_, index) => {
+      const date = new Date(today - (13 - index) * dayMs);
+      return { day: date.toISOString().slice(0, 10), requests: 0, tokens: 0 };
+    });
+    const dayBuckets = new Map(usageByDay.map((row) => [row.day, row]));
+    const featureBuckets = new Map<string, { feature: string; requests: number; tokens: number }>();
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let webSearches = 0;
+    let requestsToday = 0;
+
+    for (const row of usage) {
+      const created = usageTime(row);
+      const feature = String(row.feature ?? row.modality ?? "unknown");
+      const input = numeric(row.inputTokens);
+      const output = numeric(row.outputTokens);
+      const tokens = input + output;
+      inputTokens += input;
+      outputTokens += output;
+      if (created >= today) requestsToday += 1;
+      if (/search|tavily/i.test(feature) || /tavily/i.test(String(row.providerId ?? row.provider ?? ""))) {
+        webSearches += 1;
+      }
+      const featureBucket = featureBuckets.get(feature) ?? { feature, requests: 0, tokens: 0 };
+      featureBucket.requests += 1;
+      featureBucket.tokens += tokens;
+      featureBuckets.set(feature, featureBucket);
+      const day = created > 0 ? new Date(created).toISOString().slice(0, 10) : "";
+      const bucket = dayBuckets.get(day);
+      if (bucket) {
+        bucket.requests += 1;
+        bucket.tokens += tokens;
+      }
+    }
+
+    const completedPurchases = (purchases as Array<Record<string, unknown>>)
+      .filter((p) => String(p.status ?? "").toLowerCase() === "completed")
+      .map((p) => ({ ...p, _time: timeOf(p.completedAt ?? p.createdAt ?? p.updatedAt) }))
+      .sort((a, b) => Number(b._time) - Number(a._time));
+    const currencyCounts = new Map<string, number>();
+    for (const purchase of completedPurchases) {
+      const currency = String(purchase.currency ?? "USD").toUpperCase();
+      currencyCounts.set(currency, (currencyCounts.get(currency) ?? 0) + 1);
+    }
+    const currency = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "USD";
+    const sameCurrencyPurchases = completedPurchases.filter(
+      (p) => String(p.currency ?? "USD").toUpperCase() === currency,
+    );
+    const purchaseAmount = (p: Record<string, unknown>) => numeric(p.amount ?? p.paidAmount ?? p.total);
+    const revenueTotal = sameCurrencyPurchases.reduce((sum, p) => sum + purchaseAmount(p), 0);
+    const revenueLast30 = sameCurrencyPurchases
+      .filter((p) => Number(p._time) >= monthStart)
+      .reduce((sum, p) => sum + purchaseAmount(p), 0);
+    const recentPurchases = sameCurrencyPurchases.slice(0, 10).map((p) => ({
+      id: String(p.id ?? ""),
+      uid: String(p.uid ?? ""),
+      email: String(p.email ?? ""),
+      kind: String(p.kind ?? p.type ?? "purchase"),
+      currency,
+      amount: purchaseAmount(p),
+    }));
+    const errors = issues
+      .filter((row) => {
+        const severity = String(row.severity ?? row.level ?? "").toLowerCase();
+        return severity === "error" || severity === "critical" || row.status === 500;
+      })
+      .slice(0, 20)
+      .map((row) => ({
+        id: String(row.id ?? ""),
+        message: String(row.message ?? row.safeCode ?? row.code ?? "Recorded issue"),
+        source: String(row.source ?? row.route ?? row.category ?? "unknown"),
+        uid: String(row.uid ?? ""),
+        createdAt: String(row.createdAt ?? ""),
+      }));
+
+    return {
+      activity: { activeToday, activeWeek, signupsToday, requests: requestsToday, webSearches },
+      usageByDay,
+      tokens: { input: inputTokens, output: outputTokens, total: inputTokens + outputTokens },
+      byFeature: [...featureBuckets.values()].sort((a, b) => b.requests - a.requests).slice(0, 12),
+      revenue: {
+        currency,
+        total: revenueTotal,
+        daily: sameCurrencyPurchases.filter((p) => Number(p._time) >= today).reduce((sum, p) => sum + purchaseAmount(p), 0),
+        weekly: sameCurrencyPurchases.filter((p) => Number(p._time) >= weekStart).reduce((sum, p) => sum + purchaseAmount(p), 0),
+        monthly: revenueLast30,
+        last30d: revenueLast30,
+        transactions: sameCurrencyPurchases.length,
+        recent: recentPurchases,
       },
-      usageByDay: [],
-      tokens: { input: 0, output: 0, total: 0 },
-      byFeature: [],
-      revenue: { 
-        currency: "USD",
-        total: 0,
-        daily: 0,
-        weekly: 0,
-        monthly: 0,
-        last30d: 0,
-        transactions: 0,
-        recent: []
-      },
-      announcements: [],
-      errors: [],
-      recent: []
+      announcements: announcements.map((a) => ({
+        id: String(a.id ?? ""),
+        title: String(a.title ?? ""),
+        body: String(a.content ?? a.body ?? ""),
+        active: a.active !== false,
+      })),
+      errors,
+      recent: [],
     };
   });
 
