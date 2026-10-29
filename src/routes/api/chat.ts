@@ -193,7 +193,11 @@ export const Route = createFileRoute("/api/chat")({
               // valid first chat fail with "Account unavailable".
               await ensureChatProfile(idToken);
             } catch (e) {
-              logTrace(ctx, "Auth verification failed, using guest session", { error: e instanceof Error ? e.message : String(e) });
+              logTrace(ctx, "Auth verification failed", { error: e instanceof Error ? e.message : String(e) });
+              return new Response(
+                JSON.stringify({ error: "SESSION_INVALID", message: "Your sign-in session expired. Please sign in again to continue." }),
+                { status: 401, headers: { "Content-Type": "application/json" } },
+              );
             }
           }
 
