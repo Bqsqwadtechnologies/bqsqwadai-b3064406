@@ -101,8 +101,8 @@ function mergeRates<K extends string>(
 
 /**
  * Merges a stored (possibly partial or hand-edited) configuration document over
- * the defaults. A missing, malformed or non-positive value always falls back to
- * the shipped default, so a bad document can never make generation free.
+ * the defaults. Missing or malformed values fall back to the shipped defaults;
+ * an explicit zero is a valid administrator-configured credit price.
  */
 export function normaliseGenerationPricing(stored: unknown): GenerationPricing {
   const raw = (stored ?? {}) as Partial<Record<keyof GenerationPricing, unknown>>;
