@@ -46,7 +46,7 @@ export type GenerationRule = {
   credits: number;
   /** Optional per-unit rate, e.g. credits per second of video or audio. */
   creditsPerUnit: number;
-  unit: "none" | "second" | "page" | "image";
+  unit: "none" | "second" | "minute" | "page" | "image";
   status: "active" | "inactive";
   version: number;
   updatedAt: string;
