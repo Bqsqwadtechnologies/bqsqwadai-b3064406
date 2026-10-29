@@ -148,6 +148,7 @@ export type AssistantRunResult = {
  */
 export async function runAssistant(options: AssistantRunOptions): Promise<AssistantRunResult> {
   const { generateText } = await import("ai");
+  const aiModelConfig = await (await import("@/lib/ai-models.server")).getAiModelConfig();
   const requestId = options.requestId ?? `gen_${Date.now().toString(36)}`;
   const routingText = (options.routingText ?? options.prompt ?? "").trim();
   const selection = await selectAssistant({
@@ -165,13 +166,20 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     throw new Error("Something went wrong. Please try again.");
   }
 
-  const prompt = options.prompt === undefined ? undefined : clampAssistantInput(options.prompt);
+  const configuredInputChars = Math.min(
+    MAX_ASSISTANT_INPUT_CHARS,
+    Math.max(3_500, Math.round(aiModelConfig.metering.maxRequestTokens * 3.5)),
+  );
+  const prompt = options.prompt === undefined
+    ? undefined
+    : clampAssistantInput(options.prompt, configuredInputChars);
   
   for (const candidate of selection.chain) {
     const started = Date.now();
     try {
       const result = await generateText({
         model: candidate.model as LanguageModel,
+        maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
         maxRetries: candidate.provider === "openai" ? 3 : 1,
         ...(options.system ? { system: options.system } : {}),
         ...(prompt === undefined ? {} : { prompt }),
