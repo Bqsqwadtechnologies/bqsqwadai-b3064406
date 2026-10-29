@@ -142,11 +142,11 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
       minimumBalance: num(metering.minimumBalance, DEFAULT_METERING.minimumBalance),
       // Keep an absolute per-request ceiling even if old config records or UI values are larger.
       maxRequestTokens: Math.min(
-        16_000,
+        8_000,
         Math.max(1_000, Math.round(num(metering.maxRequestTokens, DEFAULT_METERING.maxRequestTokens))),
       ),
       maxOutputTokens: Math.min(
-        1_024,
+        512,
         Math.max(128, Math.round(num(metering.maxOutputTokens, DEFAULT_METERING.maxOutputTokens))),
       ),
       usdPerMillionInputTokens: num(
