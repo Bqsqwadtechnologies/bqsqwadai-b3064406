@@ -1,0 +1,707 @@
+/**
+ * Team workspace engine — server only.
+ *
+ * All AI usage in a team is billed to the team credit pool.
+ * Personal free credits and personal balances are never used for team AI.
+ * Username is unique and claimed transactionally via teamUsernames/{username}.
+ */
+import {
+  adminDeleteDoc,
+  adminGetDoc,
+  adminListDocs,
+  adminQuery,
+  adminSetDoc,
+  adminUpdateAtomic,
+  type VerifiedUser,
+} from "@/lib/firebase-admin.server";
+import { newId } from "@/lib/business.server";
+import {
+  RECOMMENDED_TEAM_USERNAME,
+  RESERVED_TEAM_USERNAMES,
+  type Team,
+  type TeamInvite,
+  type TeamMember,
+  type TeamMemberRole,
+  type TeamMemory,
+  type TeamMessage,
+  type TeamProject,
+  type TeamSummary,
+  type TeamVisibility,
+} from "@/lib/teams";
+
+type Row = Record<string, unknown>;
+const str = (v: unknown, f = "") => (v === undefined || v === null ? f : String(v));
+const num = (v: unknown, f = 0) => (Number.isFinite(Number(v)) ? Number(v) : f);
+const bool = (v: unknown, f = false) => (typeof v === "boolean" ? v : f);
+const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
+const now = () => new Date().toISOString();
+
+export class TeamAccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TeamAccessError";
+  }
+}
+
+function normalizeUsername(raw: string): string {
+  return raw
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9_]/g, "")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 32);
+}
+
+function toTeam(row: Row, id: string): Team {
+  return {
+    id,
+    name: str(row.name),
+    username: str(row.username),
+    logoUrl: row.logoUrl ? str(row.logoUrl) : null,
+    visibility: (str(row.visibility, "private") as TeamVisibility) || "private",
+    ownerUid: str(row.ownerUid),
+    creditPoolId: str(row.creditPoolId, id),
+    memberCount: num(row.memberCount),
+    projectCount: num(row.projectCount),
+    description: str(row.description),
+    createdAt: str(row.createdAt),
+    updatedAt: str(row.updatedAt),
+  };
+}
+
+function toMember(row: Row, teamId: string, uid: string): TeamMember {
+  return {
+    uid,
+    teamId,
+    role: (str(row.role, "member") as TeamMemberRole) || "member",
+    displayName: str(row.displayName, "Member"),
+    photoUrl: row.photoUrl ? str(row.photoUrl) : null,
+    email: row.email ? str(row.email).toLowerCase() : null,
+    status: (str(row.status, "active") as TeamMember["status"]) || "active",
+    tags: list(row.tags),
+    joinedAt: str(row.joinedAt),
+    spendLimitCredits:
+      row.spendLimitCredits === null || row.spendLimitCredits === undefined
+        ? null
+        : num(row.spendLimitCredits),
+  };
+}
+
+function toProject(row: Row, teamId: string, id: string): TeamProject {
+  return {
+    id,
+    teamId,
+    name: str(row.name),
+    description: str(row.description),
+    createdBy: str(row.createdBy),
+    lastMessageAt: row.lastMessageAt ? str(row.lastMessageAt) : null,
+    archived: bool(row.archived),
+    createdAt: str(row.createdAt),
+  };
+}
+
+function toMessage(row: Row, teamId: string, projectId: string, id: string): TeamMessage {
+  const author = str(row.authorUid);
+  return {
+    id,
+    teamId,
+    projectId,
+    authorUid: author === "ai" ? "ai" : author,
+    authorName: str(row.authorName),
+    text: str(row.text),
+    attachments: Array.isArray(row.attachments)
+      ? (row.attachments as Array<Record<string, unknown>>).map((a) => ({
+          id: str(a.id),
+          name: str(a.name),
+          mimeType: str(a.mimeType),
+          url: str(a.url),
+          size: a.size !== undefined ? num(a.size) : undefined,
+        }))
+      : [],
+    createdAt: str(row.createdAt),
+    tokenUsage: row.tokenUsage && typeof row.tokenUsage === "object"
+      ? {
+          inputTokens: num((row.tokenUsage as Row).inputTokens),
+          cachedInputTokens: num((row.tokenUsage as Row).cachedInputTokens),
+          outputTokens: num((row.tokenUsage as Row).outputTokens),
+        }
+      : undefined,
+    credits: row.credits !== undefined ? num(row.credits) : undefined,
+    sources: Array.isArray(row.sources)
+      ? (row.sources as Array<Record<string, unknown>>).map((s) => ({
+          title: str(s.title),
+          url: str(s.url),
+          domain: s.domain ? str(s.domain) : undefined,
+        }))
+      : undefined,
+  };
+}
+
+function toMemory(row: Row, teamId: string, id: string): TeamMemory {
+  return {
+    id,
+    teamId,
+    title: str(row.title),
+    text: str(row.text),
+    createdBy: str(row.createdBy),
+    createdAt: str(row.createdAt),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Access helpers                                                              */
+/* -------------------------------------------------------------------------- */
+
+export async function getTeam(teamId: string): Promise<Team | null> {
+  const doc = await adminGetDoc(`teams/${teamId}`);
+  if (!doc) return null;
+  return toTeam(doc, teamId);
+}
+
+export async function getTeamByUsername(username: string): Promise<Team | null> {
+  const handle = normalizeUsername(username);
+  if (!handle) return null;
+  const map = await adminGetDoc(`teamUsernames/${handle}`);
+  if (!map?.teamId) return null;
+  return getTeam(str(map.teamId));
+}
+
+export async function getMember(teamId: string, uid: string): Promise<TeamMember | null> {
+  const doc = await adminGetDoc(`teams/${teamId}/members/${uid}`);
+  if (!doc) return null;
+  return toMember(doc, teamId, uid);
+}
+
+export async function requireTeamMember(
+  user: VerifiedUser,
+  teamId: string,
+  minRole: TeamMemberRole = "viewer",
+): Promise<{ team: Team; member: TeamMember }> {
+  const team = await getTeam(teamId);
+  if (!team) throw new TeamAccessError("That team does not exist.");
+  const member = await getMember(teamId, user.uid);
+  if (!member || member.status !== "active") {
+    throw new TeamAccessError("You are not an active member of this team.");
+  }
+  const rank: Record<TeamMemberRole, number> = {
+    viewer: 1,
+    member: 2,
+    admin: 3,
+    owner: 4,
+  };
+  if (rank[member.role] < rank[minRole]) {
+    throw new TeamAccessError("Your role in this team does not allow that action.");
+  }
+  return { team, member };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Create + username uniqueness                                                */
+/* -------------------------------------------------------------------------- */
+
+export async function createTeam(
+  user: VerifiedUser,
+  input: {
+    name: string;
+    username: string;
+    visibility?: TeamVisibility;
+    description?: string;
+    logoUrl?: string | null;
+  },
+): Promise<Team> {
+  const name = input.name.trim().slice(0, 80);
+  if (name.length < 2) throw new TeamAccessError("Team name must be at least 2 characters.");
+
+  const username = normalizeUsername(input.username);
+  if (username.length < 3) throw new TeamAccessError("Username must be at least 3 characters.");
+  if (RESERVED_TEAM_USERNAMES.has(username) && !user.isAdmin) {
+    throw new TeamAccessError("That username is reserved.");
+  }
+
+  const teamId = newId();
+  const creditPoolId = teamId;
+  const ts = now();
+
+  // Claim username transactionally (exists:false on teamUsernames/{username}).
+  try {
+    await adminUpdateAtomic(`teamUsernames/${username}`, (current) => {
+      if (current?.teamId) throw new TeamAccessError("That username is already taken.");
+      return {
+        patch: { teamId, claimedAt: ts, claimedBy: user.uid },
+        result: true,
+      };
+    });
+  } catch (error) {
+    if (error instanceof TeamAccessError) throw error;
+    // Race: another create claimed it first.
+    throw new TeamAccessError("That username is already taken.");
+  }
+
+  const teamRecord = {
+    name,
+    username,
+    logoUrl: input.logoUrl ?? "",
+    visibility: input.visibility === "public" ? "public" : "private",
+    ownerUid: user.uid,
+    creditPoolId,
+    memberCount: 1,
+    projectCount: 0,
+    description: (input.description ?? "").slice(0, 500),
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  await adminSetDoc(`teams/${teamId}`, teamRecord as never, false);
+
+  await adminSetDoc(
+    `teams/${teamId}/members/${user.uid}`,
+    {
+      role: "owner",
+      displayName: user.name ?? user.email ?? "Owner",
+      photoUrl: user.picture ?? "",
+      email: (user.email ?? "").toLowerCase(),
+      status: "active",
+      tags: [],
+      joinedAt: ts,
+      spendLimitCredits: null,
+    } as never,
+    false,
+  );
+
+  // Seed team credit pool (zero until admin tops up).
+  await adminSetDoc(
+    `teamCreditPools/${creditPoolId}`,
+    {
+      teamId,
+      balance: 0,
+      lifetimeGranted: 0,
+      lifetimeSpent: 0,
+      updatedAt: ts,
+    } as never,
+    false,
+  );
+
+  // Default project so the team has a chat room immediately.
+  const projectId = newId();
+  await adminSetDoc(
+    `teams/${teamId}/projects/${projectId}`,
+    {
+      name: "General",
+      description: "Main team chat",
+      createdBy: user.uid,
+      lastMessageAt: "",
+      archived: false,
+      createdAt: ts,
+    } as never,
+    false,
+  );
+  await adminSetDoc(`teams/${teamId}`, { projectCount: 1, updatedAt: ts } as never);
+
+  return toTeam({ ...teamRecord, projectCount: 1 }, teamId);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Discovery + join                                                            */
+/* -------------------------------------------------------------------------- */
+
+export async function searchTeams(
+  query: string,
+  viewerUid?: string,
+): Promise<TeamSummary[]> {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    // Recommend public teams + White team when list is empty-ish.
+    const publicTeams = await adminQuery({
+      from: [{ collectionId: "teams" }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "visibility" },
+          op: "EQUAL",
+          value: { stringValue: "public" },
+        },
+      },
+      limit: 40,
+    } as never);
+    const summaries = publicTeams.map((r) => ({
+      id: str(r.id),
+      name: str(r.name),
+      username: str(r.username),
+      logoUrl: r.logoUrl ? str(r.logoUrl) : null,
+      visibility: "public" as const,
+      memberCount: num(r.memberCount),
+      projectCount: num(r.projectCount),
+      description: str(r.description),
+    }));
+    // Always surface recommended team first when present.
+    summaries.sort((a, b) => {
+      if (a.username === RECOMMENDED_TEAM_USERNAME) return -1;
+      if (b.username === RECOMMENDED_TEAM_USERNAME) return 1;
+      return a.name.localeCompare(b.name);
+    });
+    return summaries;
+  }
+
+  // Exact username match works for both public and private (discovery by handle).
+  const exact = await getTeamByUsername(q);
+  if (exact) {
+    return [
+      {
+        id: exact.id,
+        name: exact.name,
+        username: exact.username,
+        logoUrl: exact.logoUrl,
+        visibility: exact.visibility,
+        memberCount: exact.memberCount,
+        projectCount: exact.projectCount,
+        description: exact.description,
+      },
+    ];
+  }
+
+  const publicTeams = await adminQuery({
+    from: [{ collectionId: "teams" }],
+    where: {
+      fieldFilter: {
+        field: { fieldPath: "visibility" },
+        op: "EQUAL",
+        value: { stringValue: "public" },
+      },
+    },
+    limit: 80,
+  } as never);
+
+  return publicTeams
+    .filter((r) => {
+      const name = str(r.name).toLowerCase();
+      const username = str(r.username).toLowerCase();
+      return name.includes(q) || username.includes(q);
+    })
+    .map((r) => ({
+      id: str(r.id),
+      name: str(r.name),
+      username: str(r.username),
+      logoUrl: r.logoUrl ? str(r.logoUrl) : null,
+      visibility: "public" as const,
+      memberCount: num(r.memberCount),
+      projectCount: num(r.projectCount),
+      description: str(r.description),
+    }))
+    .slice(0, 30);
+}
+
+export async function joinTeam(
+  user: VerifiedUser,
+  teamId: string,
+): Promise<{ team: Team; member: TeamMember; pending: boolean }> {
+  const team = await getTeam(teamId);
+  if (!team) throw new TeamAccessError("That team does not exist.");
+
+  const existing = await getMember(teamId, user.uid);
+  if (existing?.status === "active") {
+    return { team, member: existing, pending: false };
+  }
+
+  const ts = now();
+  const displayName = user.name ?? user.email ?? "Member";
+  const photoUrl = user.picture ?? "";
+  const email = (user.email ?? "").toLowerCase();
+
+  if (team.visibility === "public") {
+    await adminSetDoc(
+      `teams/${teamId}/members/${user.uid}`,
+      {
+        role: "member",
+        displayName,
+        photoUrl,
+        email,
+        status: "active",
+        tags: [],
+        joinedAt: ts,
+        spendLimitCredits: null,
+      } as never,
+      false,
+    );
+    await adminSetDoc(`teams/${teamId}`, {
+      memberCount: team.memberCount + 1,
+      updatedAt: ts,
+    } as never);
+    const member = await getMember(teamId, user.uid);
+    return { team, member: member!, pending: false };
+  }
+
+  // Private: request approval.
+  await adminSetDoc(
+    `teams/${teamId}/members/${user.uid}`,
+    {
+      role: "member",
+      displayName,
+      photoUrl,
+      email,
+      status: "pending",
+      tags: [],
+      joinedAt: ts,
+      spendLimitCredits: null,
+    } as never,
+    false,
+  );
+  const member = await getMember(teamId, user.uid);
+  return { team, member: member!, pending: true };
+}
+
+export async function approveMember(
+  actor: VerifiedUser,
+  teamId: string,
+  targetUid: string,
+): Promise<void> {
+  await requireTeamMember(actor, teamId, "admin");
+  const target = await getMember(teamId, targetUid);
+  if (!target || target.status !== "pending") {
+    throw new TeamAccessError("No pending join request for that member.");
+  }
+  const team = await getTeam(teamId);
+  if (!team) throw new TeamAccessError("That team does not exist.");
+  const ts = now();
+  await adminSetDoc(`teams/${teamId}/members/${targetUid}`, {
+    status: "active",
+    joinedAt: ts,
+  } as never);
+  await adminSetDoc(`teams/${teamId}`, {
+    memberCount: team.memberCount + 1,
+    updatedAt: ts,
+  } as never);
+}
+
+export async function listMembers(teamId: string, limit = 100): Promise<TeamMember[]> {
+  const rows = await adminListDocs(`teams/${teamId}/members`);
+  return rows
+    .map((r) => toMember(r, teamId, str(r.id)))
+    .filter((m) => m.status === "active" || m.status === "pending")
+    .sort((a, b) => a.displayName.localeCompare(b.displayName))
+    .slice(0, limit);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Projects + messages                                                         */
+/* -------------------------------------------------------------------------- */
+
+export async function listProjects(teamId: string): Promise<TeamProject[]> {
+  const rows = await adminListDocs(`teams/${teamId}/projects`);
+  return rows
+    .map((r) => toProject(r, teamId, str(r.id)))
+    .filter((p) => !p.archived)
+    .sort((a, b) => (b.lastMessageAt || b.createdAt).localeCompare(a.lastMessageAt || a.createdAt));
+}
+
+export async function createProject(
+  user: VerifiedUser,
+  teamId: string,
+  input: { name: string; description?: string },
+): Promise<TeamProject> {
+  await requireTeamMember(user, teamId, "member");
+  const id = newId();
+  const ts = now();
+  const record = {
+    name: input.name.trim().slice(0, 80) || "Untitled project",
+    description: (input.description ?? "").slice(0, 500),
+    createdBy: user.uid,
+    lastMessageAt: "",
+    archived: false,
+    createdAt: ts,
+  };
+  await adminSetDoc(`teams/${teamId}/projects/${id}`, record as never, false);
+  const team = await getTeam(teamId);
+  if (team) {
+    await adminSetDoc(`teams/${teamId}`, {
+      projectCount: team.projectCount + 1,
+      updatedAt: ts,
+    } as never);
+  }
+  return toProject(record, teamId, id);
+}
+
+export async function listMessages(
+  teamId: string,
+  projectId: string,
+  limit = 30,
+): Promise<TeamMessage[]> {
+  // Lightweight page: newest first, then reverse for UI chronological order.
+  const rows = await adminListDocs(`teams/${teamId}/projects/${projectId}/messages`);
+  return rows
+    .map((r) => toMessage(r, teamId, projectId, str(r.id)))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit)
+    .reverse();
+}
+
+export async function postMessage(
+  user: VerifiedUser,
+  teamId: string,
+  projectId: string,
+  input: {
+    text: string;
+    attachments?: TeamMessage["attachments"];
+  },
+): Promise<TeamMessage> {
+  const { member } = await requireTeamMember(user, teamId, "member");
+  const id = newId();
+  const ts = now();
+  const record = {
+    authorUid: user.uid,
+    authorName: member.displayName,
+    text: input.text.slice(0, 20_000),
+    attachments: input.attachments ?? [],
+    createdAt: ts,
+  };
+  await adminSetDoc(`teams/${teamId}/projects/${projectId}/messages/${id}`, record as never, false);
+  await adminSetDoc(`teams/${teamId}/projects/${projectId}`, {
+    lastMessageAt: ts,
+  } as never);
+  return toMessage(record, teamId, projectId, id);
+}
+
+export async function postAiMessage(
+  teamId: string,
+  projectId: string,
+  input: {
+    text: string;
+    tokenUsage?: TeamMessage["tokenUsage"];
+    credits?: number;
+    sources?: TeamMessage["sources"];
+  },
+): Promise<TeamMessage> {
+  const id = newId();
+  const ts = now();
+  const record = {
+    authorUid: "ai",
+    authorName: "BQ Sqwad AI",
+    text: input.text,
+    attachments: [],
+    createdAt: ts,
+    ...(input.tokenUsage ? { tokenUsage: input.tokenUsage } : {}),
+    ...(input.credits !== undefined ? { credits: input.credits } : {}),
+    ...(input.sources ? { sources: input.sources } : {}),
+  };
+  await adminSetDoc(`teams/${teamId}/projects/${projectId}/messages/${id}`, record as never, false);
+  await adminSetDoc(`teams/${teamId}/projects/${projectId}`, {
+    lastMessageAt: ts,
+  } as never);
+  return toMessage(record, teamId, projectId, id);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Memory                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export async function listTeamMemory(teamId: string): Promise<TeamMemory[]> {
+  const rows = await adminListDocs(`teams/${teamId}/memory`);
+  return rows
+    .map((r) => toMemory(r, teamId, str(r.id)))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function addTeamMemory(
+  user: VerifiedUser,
+  teamId: string,
+  input: { title: string; text: string },
+): Promise<TeamMemory> {
+  await requireTeamMember(user, teamId, "admin");
+  const id = newId();
+  const ts = now();
+  const record = {
+    title: input.title.slice(0, 120),
+    text: input.text.slice(0, 10_000),
+    createdBy: user.uid,
+    createdAt: ts,
+  };
+  await adminSetDoc(`teams/${teamId}/memory/${id}`, record as never, false);
+  return toMemory(record, teamId, id);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Team credit pool                                                            */
+/* -------------------------------------------------------------------------- */
+
+export async function getTeamCreditBalance(teamId: string): Promise<number> {
+  const team = await getTeam(teamId);
+  if (!team) return 0;
+  const pool = await adminGetDoc(`teamCreditPools/${team.creditPoolId}`);
+  return num(pool?.balance);
+}
+
+export async function ensureTeamHasCredits(teamId: string): Promise<void> {
+  const balance = await getTeamCreditBalance(teamId);
+  if (balance <= 0) {
+    throw new TeamAccessError(
+      "This team has no credits. Ask an admin to add credits, or continue in your personal chat.",
+    );
+  }
+}
+
+/** Debit team pool after a successful AI response. Never touches personal balances. */
+export async function debitTeamCredits(
+  teamId: string,
+  amount: number,
+  meta: { uid: string; requestId: string },
+): Promise<number> {
+  if (!(amount > 0)) return await getTeamCreditBalance(teamId);
+  const team = await getTeam(teamId);
+  if (!team) throw new TeamAccessError("That team does not exist.");
+
+  const result = await adminUpdateAtomic(`teamCreditPools/${team.creditPoolId}`, (current) => {
+    const balance = num(current?.balance);
+    if (balance < amount) {
+      throw new TeamAccessError(
+        "This team has no credits. Ask an admin to add credits, or continue in your personal chat.",
+      );
+    }
+    return {
+      patch: {
+        balance: Number((balance - amount).toFixed(7)),
+        lifetimeSpent: num(current?.lifetimeSpent) + amount,
+        updatedAt: now(),
+      },
+      result: Number((balance - amount).toFixed(7)),
+    };
+  });
+
+  // Per-member monthly usage rollup.
+  const ym = new Date().toISOString().slice(0, 7).replace("-", "");
+  const usagePath = `teams/${teamId}/usage/${ym}_${meta.uid}`;
+  const usage = await adminGetDoc(usagePath);
+  await adminSetDoc(usagePath, {
+    credits: num(usage?.credits) + amount,
+    tokens: num(usage?.tokens),
+    updatedAt: now(),
+  } as never);
+
+  return result;
+}
+
+export async function listMyTeams(user: VerifiedUser): Promise<TeamSummary[]> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "teams" }],
+    limit: 200,
+  } as never);
+  // Membership is under subcollections; we approximate by checking owner + a member scan for small sets.
+  // For production scale, maintain users/{uid}/teamMemberships/{teamId} index.
+  const out: TeamSummary[] = [];
+  for (const row of rows) {
+    const teamId = str(row.id);
+    const member = await getMember(teamId, user.uid);
+    if (member && (member.status === "active" || member.status === "pending")) {
+      out.push({
+        id: teamId,
+        name: str(row.name),
+        username: str(row.username),
+        logoUrl: row.logoUrl ? str(row.logoUrl) : null,
+        visibility: (str(row.visibility, "private") as TeamVisibility) || "private",
+        memberCount: num(row.memberCount),
+        projectCount: num(row.projectCount),
+        description: str(row.description),
+        myRole: member.role,
+        myStatus: member.status,
+      });
+    }
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
