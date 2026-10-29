@@ -27,6 +27,10 @@ describe("admin provider rates and separate search prices", () => {
   it("does not multiply fixed deep research pricing by the usage markup", async () => {
     expect((await chargeForGeneration("web.research")).credits).toBe(5);
   });
+  it("preserves seven decimal places for generation credit prices", async () => {
+    mocks.list.mockResolvedValue([{ id: "tiny-image", operation: "image.generate", status: "active", credits: 0.0000001, creditsPerUnit: 0, version: 1 }]);
+    expect(await chargeForGeneration("image.generate")).toEqual({ credits: 0.0000001, ruleVersion: "tiny-image:v1" });
+  });
   it("respects an administrator's zero-credit search price", async () => {
     mocks.list.mockResolvedValue([{ id: "search", operation: "web.search", status: "active", credits: 0, creditsPerUnit: 0, version: 3 }]);
     expect(await chargeForGeneration("web.search")).toEqual({ credits: 0, ruleVersion: "search:v3" });
