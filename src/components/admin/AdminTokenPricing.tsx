@@ -117,9 +117,9 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPer1k" value={String(tokenDraft.inputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 cached input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPer1k" value={String(tokenDraft.cachedInputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 output tokens</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPer1k" value={String(tokenDraft.outputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPer1k" value={Number.isFinite(tokenDraft.inputCreditsPer1k) ? String(tokenDraft.inputCreditsPer1k) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 cached input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPer1k" value={Number.isFinite(tokenDraft.cachedInputCreditsPer1k) ? String(tokenDraft.cachedInputCreditsPer1k) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 output tokens</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPer1k" value={Number.isFinite(tokenDraft.outputCreditsPer1k) ? String(tokenDraft.outputCreditsPer1k) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -159,7 +159,7 @@ export function AdminTokenPricing() {
           <div className="flex gap-2">
             <Button
               className="gap-2"
-              disabled={busy || tokenDraft.model.trim().length === 0}
+              disabled={busy || tokenDraft.model.trim().length === 0 || ![tokenDraft.inputCreditsPer1k, tokenDraft.cachedInputCreditsPer1k, tokenDraft.outputCreditsPer1k].every((rate) => Number.isFinite(rate) && rate >= 0)}
               onClick={() =>
                 void act(
                   async () =>
@@ -218,10 +218,10 @@ export function AdminTokenPricing() {
                   <span className="flex-1">
                     {rule.provider} · {rule.model}
                     <span className="block text-xs text-muted-foreground">
-                      Customer credits / 1,000 tokens: input {rule.inputCreditsPer1k} · cached {rule.cachedInputCreditsPer1k ?? 0} · output {rule.outputCreditsPer1k} · v{rule.version}
+                      Customer credits / 1,000 tokens: input {Number.isFinite(rule.inputCreditsPer1k) ? rule.inputCreditsPer1k : "not set"} · cached {Number.isFinite(rule.cachedInputCreditsPer1k) ? rule.cachedInputCreditsPer1k : "not set"} · output {Number.isFinite(rule.outputCreditsPer1k) ? rule.outputCreditsPer1k : "not set"} · v{rule.version}
                     </span>
                   </span>
-                  <Badge variant={rule.status === "active" ? "default" : "secondary"}>{rule.status}</Badge>
+                  <Badge variant={rule.priceConfigurationError ? "destructive" : rule.status === "active" ? "default" : "secondary"}>{rule.priceConfigurationError ? "missing prices" : rule.status}</Badge>
                   <Button size="sm" variant="silver" onClick={() => setTokenDraft(rule)}>
                     Edit
                   </Button>
