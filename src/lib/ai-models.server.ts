@@ -73,8 +73,8 @@ export const DEFAULT_METERING: CreditMetering = {
     gemini: 0.8,
   },
   minimumBalance: 0,
-  maxRequestTokens: 16_000,
-  maxOutputTokens: 1_024,
+  maxRequestTokens: 8_000,
+  maxOutputTokens: 512,
   usdPerMillionInputTokens: 0.1,
   usdPerMillionOutputTokens: 0.8,
 };
@@ -140,12 +140,13 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
       })(),
       modelMultipliers: multipliers,
       minimumBalance: num(metering.minimumBalance, DEFAULT_METERING.minimumBalance),
+      // Keep an absolute per-request ceiling even if old config records or UI values are larger.
       maxRequestTokens: Math.min(
         16_000,
         Math.max(1_000, Math.round(num(metering.maxRequestTokens, DEFAULT_METERING.maxRequestTokens))),
       ),
       maxOutputTokens: Math.min(
-        2_048,
+        1_024,
         Math.max(128, Math.round(num(metering.maxOutputTokens, DEFAULT_METERING.maxOutputTokens))),
       ),
       usdPerMillionInputTokens: num(
