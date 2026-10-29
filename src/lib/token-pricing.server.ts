@@ -31,9 +31,9 @@ function toTokenRule(row: Row): TokenRule {
     id: str(row.id),
     model: str(row.model, "*"),
     provider: str(row.provider),
-    inputCreditsPer1k: num(row.inputCreditsPer1k, 0.03),
-    cachedInputCreditsPer1k: num(row.cachedInputCreditsPer1k, 0.003),
-    outputCreditsPer1k: num(row.outputCreditsPer1k, 0.24),
+    inputCreditsPer1k: num(row.inputCreditsPer1k, Number.NaN),
+    cachedInputCreditsPer1k: num(row.cachedInputCreditsPer1k, Number.NaN),
+    outputCreditsPer1k: num(row.outputCreditsPer1k, Number.NaN),
     inputUsdPerMillion: typeof row.inputUsdPerMillion === "number" ? row.inputUsdPerMillion : undefined,
     outputUsdPerMillion: typeof row.outputUsdPerMillion === "number" ? row.outputUsdPerMillion : undefined,
     cachedInputUsdPerMillion: typeof row.cachedInputUsdPerMillion === "number" ? row.cachedInputUsdPerMillion : undefined,
@@ -130,6 +130,9 @@ export async function resolveTokenRule(input: {
 }): Promise<TokenRule | null> {
   const rules = (await listTokenRules()).filter((rule) => {
     if (rule.status !== "active") return false;
+    // A rule is billable only when all customer credit rates are explicitly saved.
+    if (![rule.inputCreditsPer1k, rule.cachedInputCreditsPer1k, rule.outputCreditsPer1k]
+      .every((rate) => Number.isFinite(rate) && rate >= 0)) return false;
     if (rule.provider && rule.provider !== input.provider) return false;
     if (rule.model !== "*" && rule.model !== input.model) return false;
     if (rule.features.length > 0 && (!input.feature || !rule.features.includes(input.feature))) return false;
@@ -139,32 +142,6 @@ export async function resolveTokenRule(input: {
   });
   const matched = rules.sort((a, b) => (a.model === "*" ? 1 : 0) - (b.model === "*" ? 1 : 0))[0];
   if (matched) return matched;
-  // Use the shared customer-credit token defaults when a provider/model has
-  // never had a pricing rule. Provider USD costs, markup and USD-per-credit are
-  // deliberately excluded from customer billing. A saved disabled/scoped rule
-  // must never be silently replaced by this fallback.
-  const all = await listTokenRules();
-  const hasMatchingConfiguredRule = all.some((r) =>
-    r.provider === input.provider && (r.model === "*" || r.model === input.model),
-  );
-  if (!hasMatchingConfiguredRule) {
-    const providerKey = input.provider.replace(/[^a-z0-9-]/gi, "-").toLowerCase() || "default";
-    return {
-      id: `${providerKey}-token-reference`,
-      provider: input.provider,
-      model: "*",
-      status: "active",
-      inputCreditsPer1k: 0.03,
-      cachedInputCreditsPer1k: 0.003,
-      outputCreditsPer1k: 0.24,
-      minimumCredits: 0,
-      effectiveFrom: "",
-      plans: [],
-      features: [],
-      version: 1,
-      updatedAt: "",
-    };
-  }
   return null;
 }
 
