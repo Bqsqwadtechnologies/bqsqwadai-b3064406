@@ -8,7 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-const rate = z.number().min(0.0001).max(100_000);
+const rate = z.number().min(0).max(100_000);
 const seconds = z.number().int().min(1).max(3_600);
 const quad = z.object({
   standard: rate,
