@@ -1,10 +1,5 @@
 /**
  * Notification bell + history.
- *
- * Honest by design: the enable-push button reports exactly what happened
- * (enabled / blocked / unsupported / unconfigured / failed) instead of
- * pretending background push works. In-app history always works, so a user
- * whose browser cannot receive push still sees every finished AI task here.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellRing, Check, Loader2 } from "lucide-react";
@@ -41,6 +36,13 @@ const KIND_LABEL: Record<string, string> = {
   file: "File",
   training: "Training",
   system: "System",
+  team_invite: "Team invite",
+  team_join: "Team",
+  team_message: "Team chat",
+  task: "Task",
+  sales: "Sales",
+  plan: "Plan",
+  credits: "Credits",
 };
 
 function when(iso: string): string {
@@ -58,7 +60,9 @@ export function NotificationCenter() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [, setPushKeyTick] = useState(0);
-  useEffect(() => { void loadPushKey().then(() => setPushKeyTick((n) => n + 1)); }, []);
+  useEffect(() => {
+    void loadPushKey().then(() => setPushKeyTick((n) => n + 1));
+  }, []);
   const [rows, setRows] = useState<Row[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -69,7 +73,6 @@ export function NotificationCenter() {
       ? Notification.permission === "granted"
       : false,
   );
-
   const token = useCallback(async () => {
     const user = getFirebaseAuth().currentUser;
     if (!user) return null;
@@ -85,7 +88,7 @@ export function NotificationCenter() {
       setRows((res?.items ?? []) as Row[]);
       setUnread(Number(res?.unread ?? 0));
     } catch {
-      /* offline or signed out — keep the last known list */
+      /* offline or signed out */
     } finally {
       setLoading(false);
     }
@@ -189,7 +192,7 @@ export function NotificationCenter() {
           )}
           {!loading && rows.length === 0 && (
             <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-              No notifications yet. Finished images, videos and training runs will appear here.
+              No notifications yet. Team invites, tasks and finished AI work appear here.
             </p>
           )}
           {rows.map((row) => (
