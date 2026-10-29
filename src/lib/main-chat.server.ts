@@ -1,47 +1,20 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { type RoutingTier, openAiModelForTier, aiModelConfigSync } from "./ai-models.server";
+import { type RoutingTier } from "./ai-models.server";
 import { type LanguageModel } from "ai";
-import { withFallback } from "./ai-fallback.server";
-import {
-  createGeminiProvider,
-  createLovableAiGatewayProvider,
-  getGeminiApiKey,
-  getOpenAiApiKey,
-} from "./ai-gateway.server";
+import { getOpenAiApiKey } from "./ai-gateway.server";
 
 /**
- * Isolated configuration for the main text chatbot.
- * Uses the OpenAI service-account credential (server-side only, never exposed).
+ * Main chat is pinned to the only text model allowed in the OpenAI project.
+ * API credentials stay server-side. Do not silently route to Gemini or a
+ * gateway when OpenAI fails, because that changes provider, model and spend.
  */
-/** Gemini backups used automatically whenever OpenAI fails. */
-export function geminiBackupModels(): unknown[] {
-  const out: unknown[] = [];
-  const config = aiModelConfigSync();
-  const geminiKey = getGeminiApiKey();
-  if (geminiKey) out.push(createGeminiProvider(geminiKey)(config.geminiChatModel));
-  const gatewayKey = process.env.LOVABLE_API_KEY;
-  if (gatewayKey) out.push(createLovableAiGatewayProvider(gatewayKey)(config.gatewayChatModel));
-  return out;
-}
-
-export function getMainChatModel(tier: RoutingTier = "normal"): { model: LanguageModel; modelId: string } {
+export function getMainChatModel(_tier: RoutingTier = "normal"): { model: LanguageModel; modelId: string } {
   const key = getOpenAiApiKey();
-  const config = aiModelConfigSync();
-  const backups = geminiBackupModels();
-
   if (!key || key.length < 10) {
-    // No OpenAI credential: answer with Gemini rather than failing.
-    if (backups.length === 0) {
-      throw new Error("No AI provider is configured on the server.");
-    }
-    const [first, ...rest] = backups;
-    return { model: withFallback(first, rest) as LanguageModel, modelId: config.geminiChatModel };
+    throw new Error("OpenAI is not configured for main chat. Check the server-side OpenAI API key.");
   }
 
+  const modelId = "gpt-6-luna";
   const provider = createOpenAI({ apiKey: key });
-  const modelId = openAiModelForTier(tier, config);
-  return {
-    model: withFallback(provider(modelId), backups) as LanguageModel,
-    modelId,
-  };
+  return { model: provider(modelId), modelId };
 }
