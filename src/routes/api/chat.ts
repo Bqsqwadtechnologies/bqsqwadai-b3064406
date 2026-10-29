@@ -190,7 +190,10 @@ export const Route = createFileRoute("/api/chat")({
               ctx.uid = uid;
               
               const { ensureChatProfile } = await import("@/lib/chat.server");
-              void ensureChatProfile(idToken).catch(e => logError(ctx, "Profile sync failed", e));
+              // Ensure the shared Firestore user exists before reservation/usage writes.
+              // Fire-and-forget here raced the credit reservation and could make a
+              // valid first chat fail with "Account unavailable".
+              await ensureChatProfile(idToken);
             } catch (e) {
               logTrace(ctx, "Auth verification failed, using guest session", { error: e instanceof Error ? e.message : String(e) });
             }
@@ -259,12 +262,18 @@ export const Route = createFileRoute("/api/chat")({
           }
 
           let reservationId: string | null = null;
-          if (uid !== "GUEST" && !isAdmin) {
-            const costResult = await estimateChatCost({
-              inputTokens: estimatedInputTokens,
-              modelId: MODEL_ID,
-              expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
-            });
+          if (uid !== "GUEST") {
+            // Admins still get a zero-credit reservation so every provider call is
+            // settled into providerUsage with actual token counts and spend data.
+            // reserveChatCredits applies the server-verified admin bypass; normal
+            // users must pass the same preflight balance check as before.
+            const costResult = isAdmin
+              ? { credits: 0 }
+              : await estimateChatCost({
+                  inputTokens: estimatedInputTokens,
+                  modelId: MODEL_ID,
+                  expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
+                });
             const reservation = await reserveChatCredits({
               uid,
               estimatedCost: costResult.credits,
