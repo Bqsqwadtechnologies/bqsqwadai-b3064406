@@ -173,6 +173,12 @@ export function AdminTokenPricing() {
                           inputCreditsPer1k: Number(tokenDraft.inputCreditsPer1k),
                           cachedInputCreditsPer1k: Number(tokenDraft.cachedInputCreditsPer1k ?? 0),
                           outputCreditsPer1k: Number(tokenDraft.outputCreditsPer1k),
+                          // Keep existing private provider-cost telemetry on edit, but do not expose it as a customer price.
+                          ...(typeof tokenDraft.inputUsdPerMillion === "number" ? { inputUsdPerMillion: tokenDraft.inputUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.cachedInputUsdPerMillion === "number" ? { cachedInputUsdPerMillion: tokenDraft.cachedInputUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.outputUsdPerMillion === "number" ? { outputUsdPerMillion: tokenDraft.outputUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.inputImageUsdPerMillion === "number" ? { inputImageUsdPerMillion: tokenDraft.inputImageUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.outputImageUsdPerMillion === "number" ? { outputImageUsdPerMillion: tokenDraft.outputImageUsdPerMillion } : {}),
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,
