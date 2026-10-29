@@ -18,7 +18,7 @@ export function usageCredits(providerCostUsd: number, policy: UsageBillingPolicy
   if (policy.usdPerCredit === null || !Number.isFinite(policy.usdPerCredit) || policy.usdPerCredit <= 0) {
     throw new Error("Usage credit conversion is not configured.");
   }
-  return Math.round(customerUsageUsd(providerCostUsd, policy) / policy.usdPerCredit * 100_000) / 100_000;
+  return Math.round(customerUsageUsd(providerCostUsd, policy) / policy.usdPerCredit * 10_000_000) / 10_000_000;
 }
 
 export function isPlanFeatureIncluded(plan: { enabled: boolean; includedFeatures?: string[] } | undefined, expiresAt: string | null, feature: string, now = Date.now()): boolean {

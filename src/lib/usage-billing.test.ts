@@ -5,7 +5,7 @@ import { DEFAULT_USAGE_POLICY, normaliseUsagePolicy, DEFAULT_SEARCH_CREDITS } fr
 describe("uploaded pricing rules", () => {
   it("applies 600% profit exactly once, with no additional fee", () => {
     expect(customerUsageUsd(1, DEFAULT_USAGE_POLICY)).toBe(7);
-    expect(usageCredits(1, DEFAULT_USAGE_POLICY)).toBe(58.38198);
+    expect(usageCredits(1, DEFAULT_USAGE_POLICY)).toBe(58.381985);
   });
   it("uses the 0.1199 USD credit reference", () => {
     expect(DEFAULT_USAGE_POLICY.usdPerCredit).toBe(0.1199);

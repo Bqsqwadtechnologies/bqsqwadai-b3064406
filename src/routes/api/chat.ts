@@ -21,8 +21,8 @@ type ChatRequestBody = {
 };
 
 const HISTORY_TURNS = 12;
-const MAX_HISTORY_CHARS = 24_000;
-const MAX_MESSAGE_TEXT_CHARS = 8_000;
+const MAX_HISTORY_CHARS = 16_000;
+const MAX_MESSAGE_TEXT_CHARS = 6_000;
 
 /**
  * Feature focus lines. The native app and the chat UI can name the active BQ
@@ -399,7 +399,7 @@ export const Route = createFileRoute("/api/chat")({
                 return {
                   provider: res.provider,
                   limited: res.limited,
-                  results: res.results,
+                  results: res.results.slice(0, 5).map((item) => ({ title: String(item.title || "").slice(0, 180), url: String(item.url || "").slice(0, 500), snippet: String(item.snippet || "").slice(0, 900) })),
                 };
               } catch (e) {
                 logError(ctx, "web_search failed", e);
@@ -463,7 +463,7 @@ export const Route = createFileRoute("/api/chat")({
                 }));
                 for (const connector of discovered.flat()) {
                   const slug = String(connector.item.slug || connector.item.name || "").trim().toUpperCase();
-                  if (!/^[A-Z0-9_]{1,100}$/.test(slug) || connectorToolCount >= 60) continue;
+                  if (!/^[A-Z0-9_]{1,100}$/.test(slug) || connectorToolCount >= 12) continue;
                   const toolkitPrefix = connector.toolkit.toUpperCase() + "_";
                   const readOnlyAction = /_(GET|LIST|SEARCH|FIND|READ|VIEW|CHECK|WHOAMI|QUERY|FETCH|RETRIEVE|LOOKUP|INFO|DETAILS|STATUS|PROFILE|DESCRIBE|ENUMERATE|DOWNLOAD_METADATA)(_|$)/;
                   const mutationAction = /CREATE|UPDATE|DELETE|REMOVE|ADD_|EDIT|PUSH|MERGE|CLOSE|OPEN_ISSUE|COMMENT|PUBLISH|UPLOAD|WRITE|DISPATCH|STAR|FORK|TRANSFER|INVITE|REVOKE|SEND_|MOVE_|ARCHIVE|TRASH|SHARE|UNSHARE|COMPLETE|CANCEL|SUBMIT|POST_/;
@@ -475,7 +475,7 @@ export const Route = createFileRoute("/api/chat")({
                     "Use this connected-service tool according to the user's saved permission for this connector: " + connector.accessMode + ".",
                     String(connector.item.description || connector.item.name || slug).slice(0, 300),
                     "Toolkit: " + connector.toolkit + ". Exact tool slug: " + slug + ".",
-                    "Input schema: " + JSON.stringify(connector.item.inputSchema || {}).slice(0, 1800),
+                    "Input schema: " + JSON.stringify(connector.item.inputSchema || {}).slice(0, 1200),
                     connector.accessMode === "full_access" ? "Only perform actions that directly match the user's request, and accurately report the result." : "Read-only mode: never send messages, modify, create, delete, publish, or otherwise change external data."
                   ].join(" ");
                   connectorTools[toolName] = tool({
@@ -496,7 +496,12 @@ export const Route = createFileRoute("/api/chat")({
                           return { ok: false, error: result.error || "This connector action could not be completed." };
                         }
                         logTrace(ctx, "Connector read-only tool executed", { toolkit: connector.toolkit, toolSlug: slug });
-                        return { ok: true, toolkit: connector.toolkit, tool: slug, data: result.data ?? null };
+                        const data = result.data ?? null;
+                        const serializedData = JSON.stringify(data);
+                        if (typeof serializedData === "string" && serializedData.length > 12_000) {
+                          return { ok: true, toolkit: connector.toolkit, tool: slug, dataPreview: serializedData.slice(0, 12_000), truncated: true };
+                        }
+                        return { ok: true, toolkit: connector.toolkit, tool: slug, data };
                       } catch (error) {
                         logError(ctx, "Connector tool execution failed", error);
                         return { ok: false, error: "The connected service is temporarily unavailable." };
@@ -693,7 +698,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
               maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
 
-              stopWhen: stepCountIs(4),
+              stopWhen: stepCountIs(3),
               maxRetries: 1,
 
               onFinish: async (res) => {
