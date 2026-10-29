@@ -50,7 +50,7 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   const cachedRate = Number(rule.cachedInputCreditsPer1k);
   const cachedInputCreditsPer1k = Number.isFinite(cachedRate) ? Math.max(0, cachedRate) : 0.003;
   const outputCreditsPer1k = Number.isFinite(rule.outputCreditsPer1k) ? Math.max(0, rule.outputCreditsPer1k) : 0.24;
-  const credits = Number((uncachedInputTokens * inputCreditsPer1k / 1000 + (input.cachedInputTokens ?? 0) * cachedInputCreditsPer1k / 1000 + input.outputTokens * outputCreditsPer1k / 1000).toFixed(5));
+  const credits = Number((uncachedInputTokens * inputCreditsPer1k / 1000 + (input.cachedInputTokens ?? 0) * cachedInputCreditsPer1k / 1000 + input.outputTokens * outputCreditsPer1k / 1000).toFixed(7));
   return { credits, providerCostUsd: 0, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
 }
 
