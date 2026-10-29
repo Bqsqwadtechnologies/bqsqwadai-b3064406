@@ -1,10 +1,12 @@
 /**
  * Team workspace — TanStack server functions (authenticated).
+ * Member chat never invokes the model. Ask AI is a separate explicit call.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { verifyIdToken } from "@/lib/firebase-admin.server";
 import * as teams from "@/lib/teams.server";
 import { ensureWhiteTeam } from "@/lib/seed-white-team.server";
+import { messageInvokesAi, postTeamMemberMessage, runTeamAiTurn } from "@/lib/team-ai.server";
 import type { TeamVisibility } from "@/lib/teams";
 
 async function auth(idToken: string) {
@@ -129,6 +131,7 @@ export const teamListMessages = createServerFn("POST", async (data: {
   return teams.listMessages(data.teamId, data.projectId, data.limit ?? 30);
 });
 
+/** Member-to-member message only. Never calls the model. */
 export const teamPostMessage = createServerFn("POST", async (data: {
   idToken: string;
   teamId: string;
@@ -136,7 +139,42 @@ export const teamPostMessage = createServerFn("POST", async (data: {
   text: string;
 }) => {
   const user = await auth(data.idToken);
-  return teams.postMessage(user, data.teamId, data.projectId, { text: data.text });
+  const text = data.text.trim();
+  // If the user @mentioned the AI, escalate to an AI turn instead.
+  if (messageInvokesAi(text)) {
+    const result = await runTeamAiTurn({
+      user,
+      teamId: data.teamId,
+      projectId: data.projectId,
+      text,
+      storeUserMessage: true,
+    });
+    return { kind: "ai" as const, userText: text, ai: result.aiMsg, creditsCharged: result.creditsCharged };
+  }
+  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text);
+  return { kind: "member" as const, message: msg };
+});
+
+/** Explicit Ask AI — always invokes the model and may charge team credits. */
+export const teamAskAi = createServerFn("POST", async (data: {
+  idToken: string;
+  teamId: string;
+  projectId: string;
+  text: string;
+}) => {
+  const user = await auth(data.idToken);
+  const result = await runTeamAiTurn({
+    user,
+    teamId: data.teamId,
+    projectId: data.projectId,
+    text: data.text.trim(),
+    storeUserMessage: true,
+  });
+  return {
+    kind: "ai" as const,
+    ai: result.aiMsg,
+    creditsCharged: result.creditsCharged,
+  };
 });
 
 export const teamListMemory = createServerFn("POST", async (data: {
