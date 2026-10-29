@@ -1,8 +1,8 @@
 /**
- * Notification bell + history.
+ * Notification bell + history + search.
  */
-import { useCallback, useEffect, useState } from "react";
-import { Bell, BellRing, Check, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bell, BellRing, Check, Loader2, Search } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/lib/notifications.functions";
 import { enableBackgroundPush, pushConfigured, pushSupported, loadPushKey } from "@/lib/push-client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -64,6 +65,7 @@ export function NotificationCenter() {
     void loadPushKey().then(() => setPushKeyTick((n) => n + 1));
   }, []);
   const [rows, setRows] = useState<Row[]>([]);
+  const [query, setQuery] = useState("");
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -88,7 +90,7 @@ export function NotificationCenter() {
       setRows((res?.items ?? []) as Row[]);
       setUnread(Number(res?.unread ?? 0));
     } catch {
-      /* offline or signed out */
+      /* offline */
     } finally {
       setLoading(false);
     }
@@ -103,6 +105,17 @@ export function NotificationCenter() {
   useEffect(() => {
     if (open) void load();
   }, [open, load]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (r) =>
+        r.title.toLowerCase().includes(q) ||
+        r.body.toLowerCase().includes(q) ||
+        (KIND_LABEL[r.kind] ?? r.kind).toLowerCase().includes(q),
+    );
+  }, [rows, query]);
 
   const enablePush = async () => {
     const idToken = await token();
@@ -161,6 +174,18 @@ export function NotificationCenter() {
           )}
         </div>
 
+        <div className="border-b border-border/60 px-3 py-2">
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search notifications"
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+        </div>
+
         {!pushOn && (
           <div className="border-b border-border/60 px-3 py-2">
             <Button
@@ -190,12 +215,12 @@ export function NotificationCenter() {
           {loading && rows.length === 0 && (
             <p className="px-3 py-6 text-center text-xs text-muted-foreground">Loading…</p>
           )}
-          {!loading && rows.length === 0 && (
+          {!loading && filtered.length === 0 && (
             <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-              No notifications yet. Team invites, tasks and finished AI work appear here.
+              {query ? "No matches." : "No notifications yet."}
             </p>
           )}
-          {rows.map((row) => (
+          {filtered.map((row) => (
             <button
               key={row.id}
               onClick={() => void openRow(row)}
