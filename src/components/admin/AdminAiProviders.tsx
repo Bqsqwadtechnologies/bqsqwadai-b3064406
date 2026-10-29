@@ -286,85 +286,13 @@ function AiModelSettings() {
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {field("Gemini model (device commands + fallback)", "geminiChatModel", "Direct Gemini API model id.")}
+        {field("Gemini model (device commands only)", "geminiChatModel", "Used for device commands; not the main chat model.")}
         {field("Gateway model", "gatewayChatModel", "Model id used through the AI network.")}
-        {field(
-          "OpenAI default (cheapest suitable)",
-          "openaiDefaultModel",
-          "Used for normal conversations when OpenAI takes traffic.",
-        )}
-        {field(
-          "OpenAI stronger model",
-          "openaiStrongModel",
-          "Only used when a request genuinely needs more reasoning.",
-        )}
-        {field(
-          "OpenAI maximum model",
-          "openaiExtremeModel",
-          "Reserved for exceptionally difficult tasks only.",
-        )}
-      </div>
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">OpenAI model reference (internal provider costs; customer charges use credits)</h3>
-          <button
-            type="button"
-            className="rounded-md border border-primary/40 px-3 py-1 text-xs text-primary hover:bg-primary/10"
-            onClick={() =>
-              setConfig({
-                ...config,
-                openaiDefaultModel: "gpt-5-nano",
-                openaiStrongModel: "gpt-5.6-luna",
-                openaiExtremeModel: "gpt-5.6-terra",
-              })
-            }
-          >
-            Save-money preset
-          </button>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Click a button to put that model in a slot, then press Deploy live — it is used by every chat within 5 seconds. Fast models answer quickest.
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="text-muted-foreground">
-              <tr className="text-left">
-                <th className="py-1 pr-2">Model</th>
-                <th className="pr-2">Input</th>
-                <th className="pr-2">Output</th>
-                <th className="pr-2">Quality</th>
-                <th>Use as</th>
-              </tr>
-            </thead>
-            <tbody>
-              {MODEL_PRICES.map((m) => (
-                <tr key={m.id} className="border-t border-white/10">
-                  <td className="py-1 pr-2 font-mono">{m.id}</td>
-                  <td className="pr-2">${m.input}</td>
-                  <td className="pr-2">${m.output}</td>
-                  <td className="pr-2">{m.quality}</td>
-                  <td className="space-x-1 whitespace-nowrap">
-                    {(
-                      [
-                        ["openaiDefaultModel", "Default"],
-                        ["openaiStrongModel", "Strong"],
-                        ["openaiExtremeModel", "Max"],
-                      ] as const
-                    ).map(([k, l]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`rounded border px-1.5 py-0.5 ${config[k] === m.id ? "border-primary text-primary" : "border-white/15"}`}
-                        onClick={() => setConfig({ ...config, [k]: m.id })}
-                      >
-                        {l}
-                      </button>
-                    ))}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2">
+          <p className="font-medium">Main chat model: gpt-6-luna</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Main chat is pinned to the GPT-6 Luna model allowed by the OpenAI project. It will not silently switch to a different provider or model if a request fails.
+          </p>
         </div>
       </div>
       <div>
@@ -424,11 +352,3 @@ function AiModelSettings() {
 }
 
 /** Provider list prices (USD per 1M tokens), cheapest first. */
-const MODEL_PRICES = [
-  { id: "gpt-5-nano", input: 0.05, output: 0.4, quality: "Basic · fastest" },
-  { id: "gpt-5.6-luna", input: 0.2, output: 1.2, quality: "Good · fast" },
-  { id: "gpt-5-mini", input: 0.25, output: 2, quality: "Good" },
-  { id: "gpt-5.4-mini", input: 0.75, output: 4.5, quality: "Very good" },
-  { id: "gpt-5.6-terra", input: 2, output: 12, quality: "Strong" },
-  { id: "gpt-5.6-sol", input: 4, output: 20, quality: "Top · expensive" },
-];
