@@ -26,6 +26,8 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   outputImageUsdPerMillion?: number;
   /** Minimum credits charged for a single operation. */
   minimumCredits: number;
+  /** Read-time warning only; true when stored customer credit rates are incomplete. */
+  priceConfigurationError?: boolean;
   status: "active" | "inactive";
   effectiveFrom: string;
   /** Empty array = all plans. */
