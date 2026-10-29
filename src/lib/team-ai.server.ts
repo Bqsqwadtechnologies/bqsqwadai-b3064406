@@ -1,9 +1,6 @@
 /**
  * Team AI turn: build roster-aware prompt context, gate on team credits,
  * post the AI message, and debit the team pool only.
- *
- * Full provider streaming reuses the main-chat orchestrator when wired;
- * this module owns team-specific settlement and membership checks.
  */
 import type { VerifiedUser } from "@/lib/firebase-admin.server";
 import {
@@ -14,7 +11,6 @@ import {
   postAiMessage,
   postMessage,
   requireTeamMember,
-  type /* re-export path */
 } from "@/lib/teams.server";
 import { notifyTeamLowCredits } from "@/lib/team-notify.server";
 
@@ -26,7 +22,6 @@ export async function teamUserMessageAndContext(
 ) {
   const { team, member } = await requireTeamMember(user, teamId, "member");
 
-  // Fail closed on team credits before any provider call.
   try {
     await ensureTeamHasCredits(teamId);
   } catch (error) {
@@ -34,7 +29,6 @@ export async function teamUserMessageAndContext(
       error instanceof Error
         ? error.message
         : "This team has no credits. Ask an admin to add credits, or continue in your personal chat.";
-    // Still store the user message so history is coherent.
     await postMessage(user, teamId, projectId, { text });
     await postAiMessage(teamId, projectId, { text: message });
     const admins = (await listMembers(teamId)).filter(
@@ -75,10 +69,6 @@ export async function teamUserMessageAndContext(
   return { team, member, userMsg, systemAddon };
 }
 
-/**
- * After the provider returns a completed reply, persist it and settle team credits.
- * creditsCharged must come from the shared token settlement path (never a flat 1).
- */
 export async function settleTeamAiReply(input: {
   teamId: string;
   projectId: string;
