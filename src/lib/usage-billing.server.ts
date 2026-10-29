@@ -2,7 +2,7 @@
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
-import { isPlanFeatureIncluded, usageCredits, tokenUsageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
+import { isPlanFeatureIncluded, tokenUsageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
 import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
 import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, type ConnectionRates } from "@/lib/provider-rate-defaults";
 
