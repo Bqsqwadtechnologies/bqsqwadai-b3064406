@@ -19,6 +19,7 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
   if (attachments.length === 0) return null;
 
   return (
+    <>
     <div
       className={cn(
         // Multiple files scroll horizontally so the composer never grows tall.
@@ -105,5 +106,6 @@ export function AttachmentTray({ attachments, onRemove, onRetry, className }: Pr
           </div>
         </DialogContent>
       </Dialog>
+    </>
   );
 }

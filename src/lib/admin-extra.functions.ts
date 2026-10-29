@@ -328,6 +328,7 @@ export const saveAiModelSettings = createServerFn({ method: "POST" })
           conversionRate: z.number().min(0.0001).max(1000),
           minimumBalance: z.number().min(0).max(10_000),
           maxRequestTokens: z.number().int().min(1_000).max(2_000_000),
+          maxOutputTokens: z.number().int().min(128).max(2_048),
           usdPerMillionInputTokens: z.number().min(0).max(10_000),
           usdPerMillionOutputTokens: z.number().min(0).max(10_000),
           modelMultipliers: z.record(z.string().min(1).max(60), z.number().min(0).max(1000)),

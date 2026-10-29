@@ -20,15 +20,20 @@ export function supportPermission(action: SupportAction["action"]): AdminPermiss
 }
 
 /** Allow-listed scalar fields only: no raw documents, tokens or nested configuration. */
-export function supportFields(row: Record<string, unknown> | null, keys: readonly string[]) {
-  const out: Record<string, string | number | boolean | null> = {};
-  if (!row) return out;
+export type SupportValue = string | number | boolean | null;
+
+export function supportFields<const T extends readonly string[]>(
+  row: Record<string, unknown> | null,
+  keys: T,
+): { [K in T[number]]?: SupportValue } {
+  const out: Record<string, SupportValue> = {};
+  if (!row) return out as { [K in T[number]]?: SupportValue };
   for (const key of keys) {
     const v = row[key];
     if (v === null || typeof v === "number" || typeof v === "boolean") out[key] = v;
     else if (typeof v === "string") out[key] = sanitizeSupportText(v);
   }
-  return out;
+  return out as { [K in T[number]]?: SupportValue };
 }
 export function sanitizeSupportText(value: string): string {
   return value.slice(0, 2000)
@@ -44,3 +49,47 @@ export const issueSchema = z.object({
   correlationCode: z.string().trim().regex(/^[A-Za-z0-9_-]{0,100}$/).default(""),
   requestId: z.string().uuid(),
 });
+
+/** Concrete shapes the support console renders; optional means "not exposed to this role". */
+export type SupportProfile = {
+  uid?: SupportValue;
+  userId?: SupportValue;
+  customerId?: SupportValue;
+  accountId?: SupportValue;
+  email?: SupportValue;
+  fullName?: SupportValue;
+  accountStatus?: SupportValue;
+  subscriptionPlan?: SupportValue;
+  suspended?: SupportValue;
+  credits?: SupportValue;
+  subCredits?: SupportValue;
+  subExpiresAt?: SupportValue;
+  createdAt?: SupportValue;
+  lastLogin?: SupportValue;
+  lastSeen?: SupportValue;
+  onlineStatus?: SupportValue;
+  emailVerified?: SupportValue;
+};
+export type SupportSearchRow = SupportProfile & { uid: string };
+export type SupportLedgerRow = { id: string; type?: SupportValue; feature?: SupportValue; credits?: SupportValue; balanceAfter?: SupportValue; reason?: SupportValue; createdAt?: SupportValue };
+export type SupportPurchaseRow = { id: string; provider?: SupportValue; planId?: SupportValue; status?: SupportValue; fulfilledAt?: SupportValue; amount?: SupportValue; currency?: SupportValue; createdAt?: SupportValue };
+export type SupportPlayEntitlement = { source?: SupportValue; planId?: SupportValue; productId?: SupportValue; basePlanId?: SupportValue; state?: SupportValue; endDate?: SupportValue; autoRenewEnabled?: SupportValue };
+export type SupportIssueRow = { id: string; refCode?: SupportValue; subject?: SupportValue; description?: SupportValue; category?: SupportValue; status?: SupportValue; assignedTo?: SupportValue; createdAt?: SupportValue };
+export type SupportNoteRow = { id: string; reason?: SupportValue; actorUid?: SupportValue; createdAt?: SupportValue };
+export type SupportReplyRow = { id: string; message?: SupportValue; actorUid?: SupportValue; actorEmail?: SupportValue; createdAt?: SupportValue; read?: SupportValue };
+export type SupportAuditRow = { id: string; action?: SupportValue; summary?: SupportValue; actorEmail?: SupportValue; before?: SupportValue; after?: SupportValue; createdAt?: SupportValue };
+export type SupportAccountView = {
+  profile: SupportProfile;
+  ledger: SupportLedgerRow[];
+  purchases: SupportPurchaseRow[];
+  play: SupportPlayEntitlement;
+  issues: SupportIssueRow[];
+  notes: SupportNoteRow[];
+  replies: SupportReplyRow[];
+  history: SupportAuditRow[];
+  deviceCount: number | null;
+  unavailable: string[];
+  billingAvailable: boolean;
+  connectorStatus: string;
+  sessionStatus: string;
+};

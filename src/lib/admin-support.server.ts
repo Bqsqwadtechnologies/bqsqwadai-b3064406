@@ -1,12 +1,12 @@
 import { adminGetDoc, adminQuery, adminAtomicDocuments } from './firebase-admin.server';
 import { requirePermission, projectUser, auditLog, type AdminIdentity } from './admin-access.server';
-import { supportFields, supportPermission, sanitizeSupportText, type SupportAction } from './support-policy';
+import { supportFields, supportPermission, sanitizeSupportText, type SupportAccountView, type SupportAction, type SupportSearchRow } from './support-policy';
 
-const profileKeys = ['uid','userId','customerId','accountId','email','fullName','accountStatus','subscriptionPlan','suspended','credits','subCredits','subExpiresAt','createdAt','lastLogin','lastSeen','onlineStatus','emailVerified'];
+const profileKeys = ['uid','userId','customerId','accountId','email','fullName','accountStatus','subscriptionPlan','suspended','credits','subCredits','subExpiresAt','createdAt','lastLogin','lastSeen','onlineStatus','emailVerified'] as const;
 async function scoped(collectionId: string, field: string, value: string) {
   return adminQuery({ from: [{ collectionId }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } } }, limit: 100 });
 }
-export async function searchSupportUsers(identity: AdminIdentity, query: string) {
+export async function searchSupportUsers(identity: AdminIdentity, query: string): Promise<SupportSearchRow[]> {
   const matches = new Map<string, Record<string, unknown>>();
   if (/^[A-Za-z0-9_-]{1,128}$/.test(query)) {
     const direct = await adminGetDoc(`users/${query}`);
@@ -19,7 +19,7 @@ export async function searchSupportUsers(identity: AdminIdentity, query: string)
   await auditLog({ ...identity, actorUid: identity.uid, actorEmail: identity.email, action: 'support.search', target: 'users', summary: 'Exact account lookup', after: { count: matches.size } });
   return [...matches.values()].slice(0,20).map(row => ({ ...supportFields(projectUser(identity, row), profileKeys), uid: String(row.uid) }));
 }
-export async function supportAccount(identity: AdminIdentity, uid: string) {
+export async function supportAccount(identity: AdminIdentity, uid: string): Promise<SupportAccountView> {
   const profile = await adminGetDoc(`users/${uid}`);
   if (!profile) throw new Error('Account not found.');
   const unavailable: string[] = [];
@@ -39,13 +39,13 @@ export async function supportAccount(identity: AdminIdentity, uid: string) {
   ]);
   await auditLog({ actorUid: identity.uid, actorEmail: identity.email, role: identity.role, action: 'support.account_read', target: uid, summary: 'Read scoped support account', ip: identity.ip });
   return { profile: supportFields(projectUser(identity, { ...profile, uid }), profileKeys),
-    ledger: ledger.map(r => supportFields(r,['id','type','feature','credits','balanceAfter','reason','createdAt'])),
-    purchases: purchases.map(r => supportFields(r,['id','provider','planId','status','fulfilledAt','amount','currency','createdAt'])),
+    ledger: ledger.map(r => ({ ...supportFields(r,['id','type','feature','credits','balanceAfter','reason','createdAt']), id: String(r.id ?? '') })),
+    purchases: purchases.map(r => ({ ...supportFields(r,['id','provider','planId','status','fulfilledAt','amount','currency','createdAt']), id: String(r.id ?? '') })),
     play: supportFields(play,['source','planId','productId','basePlanId','state','endDate','autoRenewEnabled']),
-    issues: issues.map(r => supportFields(r,['id','refCode','subject','description','category','status','assignedTo','createdAt'])),
-    notes: notes.map(r => supportFields(r,['id','reason','actorUid','createdAt'])),
-    replies: replies.map(r => supportFields(r,['id','message','actorUid','actorEmail','createdAt','read'])),
-    history: history.map(r => supportFields(r,['id','action','summary','actorEmail','before','after','createdAt'])),
+    issues: issues.map(r => ({ ...supportFields(r,['id','refCode','subject','description','category','status','assignedTo','createdAt']), id: String(r.id ?? '') })),
+    notes: notes.map(r => ({ ...supportFields(r,['id','reason','actorUid','createdAt']), id: String(r.id ?? '') })),
+    replies: replies.map(r => ({ ...supportFields(r,['id','message','actorUid','actorEmail','createdAt','read']), id: String(r.id ?? '') })),
+    history: history.map(r => ({ ...supportFields(r,['id','action','summary','actorEmail','before','after','createdAt']), id: String(r.id ?? '') })),
     deviceCount: Array.isArray(devices?.devices) ? devices.devices.length : null,
     unavailable, billingAvailable: billing,
     connectorStatus: 'Unavailable: the connected service has no delegated support status endpoint. User authorization is required.',

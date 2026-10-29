@@ -31,6 +31,7 @@ export type GaEvent =
   | "video_edit_completed"
   | "credit_purchase_started"
   | "credit_purchase_completed"
+  | "credit_addon_purchase_started"
   | "subscription_started"
   | "subscription_completed";
 
