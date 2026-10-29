@@ -26,19 +26,19 @@ This is a **source-code audit only**. It does not read live Firestore pricing do
 
 ## Important code finding
 
-`src/lib/token-pricing.server.ts` currently returns synthetic default credit rates when a provider/model has no matching saved rule (`0.03` input, `0.003` cached input, and `0.24` output credits per 1,000 tokens). This can mask an actually missing live price rule. These are code fallbacks, **not verified production prices**.
+The synthetic default token-price fallback has been removed from `src/lib/token-pricing.server.ts`. A provider/model request now requires an active rule with explicit uncached-input, cached-input, and output credit rates. Chat checks this before calling the provider and returns a configuration error instead of generating unpriced API spend.
 
 ## Usage and spend safety changes in this audit
 
 - Main-chat input limits are clamped to 8,000 estimated tokens and output to 512 tokens per model step, including when legacy configuration contains larger values.
-- The website admin UI no longer presents the separate global token-credit rates and model multipliers as if they were the customer-pricing source of truth. Customer prices belong in **Token & generation costs**.
+- The website admin UI uses **Token & generation costs** for token rates and fixed/per-unit generation prices; voice/camera/transcription are now wired to the same credit-priced generation rules. Private USD provider rates remain telemetry only.
 - Signed-in admin chat now creates a zero-credit reservation under the existing admin-bypass rules so provider token usage can be recorded. Plan Test Mode still follows the ordinary preflight path.
 - First-time profile synchronization is awaited before reservation, preventing the prior fire-and-forget race with a new user's first chat request.
 
 ## Not verified
 
 - Live Firestore pricing records and admin privileges.
-- The actual API provider/model behind the reported 104,105-token / $1.31 event.
+- The actual API provider/model behind the reported 104,105-token / $1.31 event; repository code cannot inspect the provider account usage dashboard.
 - Runtime response, signed-in first-chat flow, production provider usage records, and deployed-site build.
 - App/Worker consumption of the same canonical settings; this document records the intended contract, not proof of a live cross-platform request.
 
