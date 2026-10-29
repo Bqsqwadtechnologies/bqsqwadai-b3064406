@@ -53,8 +53,8 @@ function RateRow({
             <Label className="text-xs">{QUALITY_LABEL[key] ?? key}</Label>
             <Input
               type="number"
-              min={0.01}
-              step={0.1}
+              min={0}
+              step={0.0000001}
               value={rates[key] ?? 0}
               onChange={(e) => onChange(key, Number(e.target.value))}
             />
