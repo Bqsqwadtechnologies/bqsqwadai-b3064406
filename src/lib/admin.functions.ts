@@ -43,20 +43,34 @@ export const getAdminOverview = createServerFn({ method: "POST" })
 
     const admin = await import("./firebase-admin.server");
 
-    const [users, announcements] = await Promise.all([
-      admin.adminListDocs("users"),
+    const [usersRaw, announcements] = await Promise.all([
+      admin.adminQuery({ from: [{ collectionId: "users" }], limit: 1_000 }),
       admin.adminListDocs("announcements"),
     ]);
+    const users = usersRaw
+      .map((u) => ({
+        ...u,
+        uid: String(u.uid ?? u.id ?? ""),
+        email: String(u.email ?? ""),
+        fullName: String(u.fullName ?? u.displayName ?? u.name ?? ""),
+        subscriptionPlan: String(u.subscriptionPlan ?? "free"),
+        suspended: u.suspended === true || u.accountStatus === "suspended",
+        onlineStatus: u.onlineStatus === true,
+        credits: Number(u.credits) || 0,
+        subCredits: Number(u.subCredits) || 0,
+        createdAt: String(u.createdAt ?? ""),
+      }))
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
     return {
       stats: {
         total: users.length,
-        online: users.filter(u => u.onlineStatus).length,
-        premium: users.filter(u => u.subscriptionPlan !== "free").length,
-        suspended: users.filter(u => u.suspended).length,
-        credits: users.reduce((acc, u) => acc + (Number(u.credits) || 0), 0),
+        online: users.filter((u) => u.onlineStatus).length,
+        premium: users.filter((u) => u.subscriptionPlan !== "free" && u.subscriptionPlan !== "").length,
+        suspended: users.filter((u) => u.suspended).length,
+        credits: users.reduce((acc, u) => acc + u.credits + u.subCredits, 0),
       },
-      announcements: announcements,
+      announcements,
       recent: users.slice(0, 5),
     };
   });
@@ -151,7 +165,7 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
       }
     }
 
-    const completedPurchases = (purchases as Array<Record<string, unknown>>)
+    const completedPurchases = (purchases as unknown as Array<Record<string, unknown>>)
       .filter((p) => String(p.status ?? "").toLowerCase() === "completed")
       .map((p) => ({ ...p, _time: timeOf(p.completedAt ?? p.createdAt ?? p.updatedAt) }))
       .sort((a, b) => Number(b._time) - Number(a._time));
