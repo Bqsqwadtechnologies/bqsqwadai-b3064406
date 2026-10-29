@@ -83,8 +83,10 @@ export const DEFAULT_AI_MODELS: AiModelConfig = {
   geminiChatModel: "gemini-3.6-flash",
   gatewayChatModel: "google/gemini-3.6-flash",
   openaiDefaultModel: "gpt-6-luna",
-  openaiStrongModel: "gpt-6.1-terra",
-  openaiExtremeModel: "gpt-6.1-sol",
+  // The current OpenAI project allowlist permits only GPT-6 Luna for chat.
+  // Keep all chat tiers on that allowed model until another chat model is explicitly allowed.
+  openaiStrongModel: "gpt-6-luna",
+  openaiExtremeModel: "gpt-6-luna",
   metering: DEFAULT_METERING,
 };
 
@@ -112,9 +114,11 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
   return {
     geminiChatModel: text(raw.geminiChatModel, DEFAULT_AI_MODELS.geminiChatModel),
     gatewayChatModel: text(raw.gatewayChatModel, DEFAULT_AI_MODELS.gatewayChatModel),
-    openaiDefaultModel: text(raw.openaiDefaultModel, DEFAULT_AI_MODELS.openaiDefaultModel),
-    openaiStrongModel: text(raw.openaiStrongModel, DEFAULT_AI_MODELS.openaiStrongModel),
-    openaiExtremeModel: text(raw.openaiExtremeModel, DEFAULT_AI_MODELS.openaiExtremeModel),
+    // Enforce the current project allowlist for chat model routing. Stored legacy
+    // Terra/Sol values are blocked in the OpenAI project and must not be selected.
+    openaiDefaultModel: "gpt-6-luna",
+    openaiStrongModel: "gpt-6-luna",
+    openaiExtremeModel: "gpt-6-luna",
     metering: {
       creditsPerInputToken: num(
         metering.creditsPerInputToken,
