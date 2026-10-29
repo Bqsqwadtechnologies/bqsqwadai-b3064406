@@ -36,6 +36,8 @@ export type CreditMetering = {
   minimumBalance: number;
   /** Hard ceiling on the estimated input tokens of one request. */
   maxRequestTokens: number;
+  /** Maximum generated tokens per step; server-enforced to prevent runaway output spend. */
+  maxOutputTokens: number;
   /** Provider price reference (USD per million tokens) for cost reporting. */
   usdPerMillionInputTokens: number;
   usdPerMillionOutputTokens: number;
@@ -71,7 +73,8 @@ export const DEFAULT_METERING: CreditMetering = {
     gemini: 0.8,
   },
   minimumBalance: 0,
-  maxRequestTokens: 120_000,
+  maxRequestTokens: 16_000,
+  maxOutputTokens: 1_024,
   usdPerMillionInputTokens: 0.1,
   usdPerMillionOutputTokens: 0.8,
 };
@@ -133,9 +136,13 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
       })(),
       modelMultipliers: multipliers,
       minimumBalance: num(metering.minimumBalance, DEFAULT_METERING.minimumBalance),
-      maxRequestTokens: Math.max(
-        1_000,
-        Math.round(num(metering.maxRequestTokens, DEFAULT_METERING.maxRequestTokens)),
+      maxRequestTokens: Math.min(
+        16_000,
+        Math.max(1_000, Math.round(num(metering.maxRequestTokens, DEFAULT_METERING.maxRequestTokens))),
+      ),
+      maxOutputTokens: Math.min(
+        2_048,
+        Math.max(128, Math.round(num(metering.maxOutputTokens, DEFAULT_METERING.maxOutputTokens))),
       ),
       usdPerMillionInputTokens: num(
         metering.usdPerMillionInputTokens,

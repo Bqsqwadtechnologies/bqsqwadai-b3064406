@@ -1331,7 +1331,9 @@ export async function estimateChatCost(input: {
     outputTokens: input.expectedOutputTokens ?? 2000,
   });
   return {
-    credits: quote.credits,
+    // Reserve a 25% safety margin for tokenizer differences and provider-added
+    // framing. Settlement still charges only the provider-reported usage.
+    credits: quote.credits * 1.25,
     maxRequestTokens: config.metering.maxRequestTokens,
     minimumBalance: config.metering.minimumBalance,
   };

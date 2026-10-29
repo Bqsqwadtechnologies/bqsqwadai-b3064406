@@ -20,7 +20,9 @@ type ChatRequestBody = {
   attachments?: Array<{ name: string; contentType: string; url: string }>;
 };
 
-const HISTORY_TURNS = 24;
+const HISTORY_TURNS = 12;
+const MAX_HISTORY_CHARS = 24_000;
+const MAX_MESSAGE_TEXT_CHARS = 8_000;
 
 /**
  * Feature focus lines. The native app and the chat UI can name the active BQ
@@ -75,10 +77,29 @@ function connectorInputSchema(raw: unknown): z.ZodTypeAny {
 }
 
 function trimHistory(messages: UIMessage[]): UIMessage[] {
-  if (messages.length <= HISTORY_TURNS) return messages;
   const recent = messages.slice(-HISTORY_TURNS);
   while (recent.length > 1 && recent[0]?.role !== "user") recent.shift();
-  return recent;
+
+  // Keep the newest conversational text within a strict budget. File/image parts
+  // remain attached, but the serialized request is separately checked below.
+  let remaining = MAX_HISTORY_CHARS;
+  const kept: UIMessage[] = [];
+  for (let i = recent.length - 1; i >= 0 && remaining > 0; i--) {
+    const message = recent[i]!;
+    let messageRemaining = Math.min(MAX_MESSAGE_TEXT_CHARS, remaining);
+    const parts = (Array.isArray(message.parts) ? message.parts : []).map((part: any) => {
+      if (part?.type !== "text" || typeof part.text !== "string") return part;
+      if (messageRemaining <= 0) return { ...part, text: "" };
+      const text = part.text.slice(0, messageRemaining);
+      messageRemaining -= text.length;
+      return { ...part, text };
+    }).filter((part: any) => part?.type !== "text" || (typeof part.text === "string" && part.text.length > 0));
+    const used = parts.reduce((sum: number, part: any) =>
+      sum + (part?.type === "text" && typeof part.text === "string" ? part.text.length : 0), 0);
+    remaining = Math.max(0, remaining - used);
+    if (parts.length > 0) kept.push({ ...message, parts });
+  }
+  return kept.reverse();
 }
 
 
@@ -120,7 +141,7 @@ export const Route = createFileRoute("/api/chat")({
 
           const { clampAssistantInput } = await import("@/lib/assistant.server");
           const { getMainChatModel } = await import("@/lib/main-chat.server");
-          await (await import("@/lib/ai-models.server")).getAiModelConfig();
+          const aiModelConfig = await (await import("@/lib/ai-models.server")).getAiModelConfig();
           const { classifyRoutingTier } = await import("@/lib/ai-models.server");
           const { sanitizeChatMessages, sanitizeAttachmentList } = await import(
             "@/lib/chat-attachments"
@@ -219,16 +240,38 @@ export const Route = createFileRoute("/api/chat")({
 
           const { estimateChatCost, reserveChatCredits, settleChatReservation } = await import("@/lib/credits.server");
           
+          const trimmedMessages = trimHistory(uiMessages);
+          const estimatedPromptChars =
+            JSON.stringify(trimmedMessages).length +
+            BQ_SYSTEM_PROMPT.length +
+            personalContext.length +
+            persistentMemoryPrompt.length +
+            modeFocus.length +
+            5_000; // conservative allowance for connector and tool instructions
+          const estimatedInputTokens = Math.ceil(estimatedPromptChars / 3.5);
+          const maxRequestTokens = aiModelConfig.metering.maxRequestTokens;
+          if (estimatedInputTokens > maxRequestTokens) {
+            logTrace(ctx, "Request rejected by input-token safety limit", { estimatedInputTokens, maxRequestTokens });
+            return new Response(JSON.stringify({
+              error: "REQUEST_TOO_LARGE",
+              message: "This conversation or its attachments are too large for one AI request. Start a new chat or remove large attachments.",
+            }), { status: 413, headers: { "Content-Type": "application/json" } });
+          }
+
           let reservationId: string | null = null;
           if (uid !== "GUEST" && !isAdmin) {
-            const costResult = await estimateChatCost({ inputTokens: routingText.length / 4, modelId: MODEL_ID });
-            const reservation = await reserveChatCredits({ 
-              uid, 
-              estimatedCost: costResult.credits, 
+            const costResult = await estimateChatCost({
+              inputTokens: estimatedInputTokens,
+              modelId: MODEL_ID,
+              expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
+            });
+            const reservation = await reserveChatCredits({
+              uid,
+              estimatedCost: costResult.credits,
               requestId: ctx.requestId,
               modelId: MODEL_ID,
             });
-            
+
             if (!reservation.reservationId) {
               logTrace(ctx, "Insufficient credits", { uid });
               return new Response("Insufficient credits", { status: 402 });
@@ -240,10 +283,10 @@ export const Route = createFileRoute("/api/chat")({
           // fall back to a text-only view of the history instead of a 500.
           let modelMessages;
           try {
-            modelMessages = await convertToModelMessages(trimHistory(uiMessages));
+            modelMessages = await convertToModelMessages(trimmedMessages);
           } catch (e) {
             logError(ctx, "History conversion failed, retrying text-only", e);
-            const textOnly = trimHistory(uiMessages).map((m) => ({
+            const textOnly = trimmedMessages.map((m) => ({
               ...m,
               parts: (m.parts as any[]).filter((p: any) => p?.type === "text"),
             })) as UIMessage[];
@@ -647,10 +690,11 @@ VIDEO: You have a real tool called generate_video. Whenever the user asks you to
 
 PDF: You have a real tool called generate_pdf. Whenever the user asks to create, generate, export, or turn content into a PDF, CALL generate_pdf. Never pretend a PDF exists unless the tool succeeds. The resulting PDF is attached to the conversation for download; if the tool returns an error, report it plainly.${modeFocus}`,
               messages: modelMessages,
+              maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
 
-              stopWhen: stepCountIs(6),
-              maxRetries: 3,
+              stopWhen: stepCountIs(4),
+              maxRetries: 1,
 
               onFinish: async (res) => {
                 logTrace(ctx, "Stream finished", { modelId: MODEL_ID, usage: res.usage });
