@@ -1,17 +1,20 @@
 /**
  * Team workspace at /t/{username}.
- * Group-style chat: avatars, names, AI that addresses members.
+ * Members message each other freely (no AI, no credits).
+ * AI only runs when the user taps Ask AI or mentions @ai / @bq.
  * AI usage is billed only to the team credit pool.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Loader2, Send, Users } from "lucide-react";
+import { Loader2, Send, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { RequireAuth } from "@/components/RequireAuth";
+import { BqLoader } from "@/components/BqLoader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
+  teamAskAi,
   teamGet,
   teamJoin,
   teamListMembers,
@@ -47,6 +50,7 @@ function TeamWorkspace() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +88,16 @@ function TeamWorkspace() {
     void load();
   }, [load]);
 
+  const refreshMessages = async (tid: string, pid: string) => {
+    const token = await idToken();
+    const msgs = await teamListMessages({
+      data: { idToken: token, teamId: tid, projectId: pid },
+    });
+    setMessages(msgs);
+    const res = await teamGet({ data: { idToken: token, teamId: tid } });
+    setBalance(res.balance);
+  };
+
   const join = async () => {
     if (!team) return;
     setBusy(true);
@@ -100,22 +114,24 @@ function TeamWorkspace() {
     }
   };
 
+  /** Member-to-member only. No AI unless text contains @ai / @bq. */
   const send = async () => {
     if (!team || !projectId || !text.trim()) return;
     setBusy(true);
     try {
       const token = await idToken();
-      const msg = await teamPostMessage({
+      const result = await teamPostMessage({
         data: { idToken: token, teamId: team.id, projectId, text: text.trim() },
       });
-      setMessages((prev) => [...prev, msg]);
       setText("");
-      // AI reply is handled by a separate stream endpoint (wired in next phase).
-      // For now surface the no-credit message path when balance is zero.
-      if (balance <= 0) {
-        toast.message(
-          "This team has no credits. Ask an admin to add credits, or continue in your personal chat.",
-        );
+      if (result.kind === "member") {
+        setMessages((prev) => [...prev, result.message]);
+      } else {
+        // @mention triggered AI
+        await refreshMessages(team.id, projectId);
+        if (result.creditsCharged > 0) {
+          toast.message(`${result.creditsCharged.toFixed(4)} team credits used`);
+        }
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not send.");
@@ -124,10 +140,32 @@ function TeamWorkspace() {
     }
   };
 
+  /** Explicit Ask AI — model runs and may debit team credits. */
+  const askAi = async () => {
+    if (!team || !projectId || !text.trim()) return;
+    setAiBusy(true);
+    try {
+      const token = await idToken();
+      const result = await teamAskAi({
+        data: { idToken: token, teamId: team.id, projectId, text: text.trim() },
+      });
+      setText("");
+      await refreshMessages(team.id, projectId);
+      if (result.creditsCharged > 0) {
+        toast.message(`${result.creditsCharged.toFixed(4)} team credits used`);
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "AI could not reply.");
+      if (team && projectId) await refreshMessages(team.id, projectId).catch(() => undefined);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex h-[60vh] items-center justify-center text-muted-foreground">
-        <Loader2 className="size-6 animate-spin" />
+        <BqLoader size={32} label="Opening team" />
       </div>
     );
   }
@@ -156,7 +194,8 @@ function TeamWorkspace() {
           <p className="text-xs text-muted-foreground">@{team.username}</p>
           <p className="mt-2 text-sm">{team.description}</p>
           <p className="mt-3 text-xs text-muted-foreground">
-            Team credits: <span className="font-medium text-foreground">{balance.toFixed(2)}</span>
+            Team credits:{" "}
+            <span className="font-medium text-foreground">{balance.toFixed(2)}</span>
           </p>
           <Button
             size="sm"
@@ -210,13 +249,7 @@ function TeamWorkspace() {
                       }`}
                       onClick={() => {
                         setProjectId(p.id);
-                        void (async () => {
-                          const token = await idToken();
-                          const msgs = await teamListMessages({
-                            data: { idToken: token, teamId: team.id, projectId: p.id },
-                          });
-                          setMessages(msgs);
-                        })();
+                        void refreshMessages(team.id, p.id);
                       }}
                     >
                       {p.name}
@@ -235,7 +268,7 @@ function TeamWorkspace() {
             <p className="text-sm text-muted-foreground">
               {member?.status === "pending"
                 ? "Your join request is waiting for approval."
-                : "Join this team to chat with members and the AI."}
+                : "Join this team to chat with members and ask the AI when you need it."}
             </p>
           </div>
         ) : (
@@ -243,16 +276,12 @@ function TeamWorkspace() {
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {messages.length === 0 && (
                 <p className="py-12 text-center text-sm text-muted-foreground">
-                  Start planning. The AI will recognize every member in the room.
+                  Chat with your team. Use <strong>Ask AI</strong> or type @ai when you want the AI to reply.
+                  Member messages never use credits.
                 </p>
               )}
               {messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={`flex gap-2 ${
-                    m.authorUid === "ai" ? "" : ""
-                  }`}
-                >
+                <div key={m.id} className="flex gap-2">
                   <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">
                     {m.authorUid === "ai" ? "AI" : m.authorName.slice(0, 1).toUpperCase()}
                   </div>
@@ -267,7 +296,7 @@ function TeamWorkspace() {
                       </span>
                     </p>
                     <p className="mt-0.5 whitespace-pre-wrap text-sm">{m.text}</p>
-                    {m.credits !== undefined && (
+                    {m.credits !== undefined && m.credits > 0 && (
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         {m.credits.toFixed(4)} team credits
                       </p>
@@ -275,20 +304,46 @@ function TeamWorkspace() {
                   </div>
                 </div>
               ))}
+              {aiBusy && (
+                <div className="flex items-center gap-2 px-1">
+                  <BqLoader size={22} label="AI is working…" />
+                </div>
+              )}
             </div>
             <div className="border-t border-border/60 p-3">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Input
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder="Message the team…"
+                  placeholder="Message the team… or @ai to ask the AI"
                   onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && void send()}
-                  className="min-h-10"
+                  className="min-h-10 min-w-[12rem] flex-1"
                 />
-                <Button disabled={busy || !text.trim()} onClick={() => void send()}>
+                <Button
+                  variant="secondary"
+                  disabled={busy || aiBusy || !text.trim()}
+                  onClick={() => void send()}
+                  title="Send to team members only"
+                >
                   {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                 </Button>
+                <Button
+                  disabled={busy || aiBusy || !text.trim()}
+                  onClick={() => void askAi()}
+                  title="Ask the AI (uses team credits)"
+                  className="gap-1.5"
+                >
+                  {aiBusy ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-4" />
+                  )}
+                  Ask AI
+                </Button>
               </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Send is free for the team. Ask AI (or @ai) uses team credits per token.
+              </p>
             </div>
           </>
         )}
