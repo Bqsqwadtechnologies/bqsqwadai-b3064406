@@ -30,6 +30,7 @@ const BLANK_TOKEN: TokenRule = {
   model: "",
   provider: "openai",
   inputCreditsPer1k: 0,
+  cachedInputCreditsPer1k: 0,
   outputCreditsPer1k: 0,
   minimumCredits: 0,
   status: "active",
@@ -133,6 +134,11 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPer1k" value={String(tokenDraft.inputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 cached input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPer1k" value={String(tokenDraft.cachedInputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 output tokens</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPer1k" value={String(tokenDraft.outputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
             {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion", "inputImageUsdPerMillion", "outputImageUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "text input" : field === "outputUsdPerMillion" ? "text output" : field === "cachedInputUsdPerMillion" ? "cached input" : field === "inputImageUsdPerMillion" ? "image input" : "image output"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => {
               const value = e.target.value === "" ? undefined : Number(e.target.value);
               const perTokenField = ({
@@ -195,6 +201,7 @@ export function AdminTokenPricing() {
                           model: tokenDraft.model,
                           provider: tokenDraft.provider,
                           inputCreditsPer1k: Number(tokenDraft.inputCreditsPer1k),
+                          cachedInputCreditsPer1k: Number(tokenDraft.cachedInputCreditsPer1k ?? 0),
                           outputCreditsPer1k: Number(tokenDraft.outputCreditsPer1k),
                           inputUsdPerMillion: tokenDraft.inputUsdPerMillion,
                           outputUsdPerMillion: tokenDraft.outputUsdPerMillion,
