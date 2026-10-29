@@ -309,8 +309,8 @@ function AiModelSettings() {
         {meterField("Decimal precision", "precision", "1")}
         {meterField("Conversion rate (global × )", "conversionRate", "0.05")}
         {meterField("Minimum balance", "minimumBalance", "0.1")}
-        {meterField("Maximum estimated input tokens per request (hard cap 16,000)", "maxRequestTokens", "1000")}
-        {meterField("Maximum output tokens per model step (hard cap 1,024)", "maxOutputTokens", "128")}
+        {meterField("Maximum estimated input tokens per request (hard cap 8,000)", "maxRequestTokens", "1000")}
+        {meterField("Maximum output tokens per model step (hard cap 512)", "maxOutputTokens", "128")}
       </div>
       <div>
         <h3 className="font-medium">Model cost multipliers</h3>
