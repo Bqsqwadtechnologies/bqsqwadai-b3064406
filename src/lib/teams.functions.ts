@@ -4,7 +4,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { verifyIdToken } from "@/lib/firebase-admin.server";
 import * as teams from "@/lib/teams.server";
-import type { TeamMemberRole, TeamVisibility } from "@/lib/teams";
+import { ensureWhiteTeam } from "@/lib/seed-white-team.server";
+import type { TeamVisibility } from "@/lib/teams";
 
 async function auth(idToken: string) {
   if (!idToken) throw new Error("Please sign in again.");
@@ -25,6 +26,11 @@ export const teamCreate = createServerFn("POST", async (data: {
     visibility: data.visibility,
     description: data.description,
   });
+});
+
+export const teamSeedWhite = createServerFn("POST", async (data: { idToken: string }) => {
+  const user = await auth(data.idToken);
+  return ensureWhiteTeam(user);
 });
 
 export const teamSearch = createServerFn("POST", async (data: {
@@ -87,7 +93,6 @@ export const teamListMembers = createServerFn("POST", async (data: {
   teamId: string;
 }) => {
   await auth(data.idToken);
-  // Membership check inside require when mutating; list is gated by membership on client after teamGet.
   return teams.listMembers(data.teamId);
 });
 
