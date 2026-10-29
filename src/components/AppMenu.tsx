@@ -44,13 +44,16 @@ export function transcript(messages: UIMessage[]): string {
     .join("\n\n");
 }
 
-/**
- * Three-dot overflow menu holding every secondary destination and setting.
- * On the chat surface it also carries the conversation controls (export,
- * share, clear, delete) so the chat area itself stays clean.
- */
-export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation?: ConversationActions, onSignOut?: () => Promise<void>, triggerIcon?: React.ReactNode } = {}) {
-  const { user, profile, isAdmin, signOut } = useAuth();
+export function AppMenu({
+  conversation,
+  onSignOut,
+  triggerIcon,
+}: {
+  conversation?: ConversationActions;
+  onSignOut?: () => Promise<void>;
+  triggerIcon?: React.ReactNode;
+} = {}) {
+  const { user, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -83,7 +86,7 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
       await navigator.clipboard.writeText(body);
       toast.success("Conversation copied to your clipboard.");
     } catch {
-      /* the user dismissed the share sheet */
+      /* dismissed */
     }
   };
 
@@ -91,11 +94,19 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="More options" className="h-10 w-10 rounded-xl border border-border/60 bg-card/70 text-muted-foreground shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="More options"
+            className="h-10 w-10 rounded-xl border border-border/60 bg-card/70 text-muted-foreground shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
+          >
             {triggerIcon || <MoreVertical className="size-5" />}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-border/70 bg-card/95 p-2 shadow-2xl backdrop-blur-2xl">
+        <DropdownMenuContent
+          align="end"
+          className="w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-border/70 bg-card/95 p-2 shadow-2xl backdrop-blur-2xl"
+        >
           {conversation && user && (
             <>
               <DropdownMenuLabel>Conversation</DropdownMenuLabel>
@@ -119,47 +130,112 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
             </>
           )}
 
-          <DropdownMenuLabel className="px-3 py-3 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-muted-foreground">App Options</DropdownMenuLabel>
-          
+          <DropdownMenuLabel className="px-3 py-3 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+            App Options
+          </DropdownMenuLabel>
+
           {(isAdmin || user?.email === "isaacoshiomole0@gmail.com") && (
-            <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-semibold text-primary focus:bg-primary/10 focus:text-primary">
-              <Link to="/admin" className="flex items-center gap-2">Admin Dashboard</Link>
+            <DropdownMenuItem
+              asChild
+              className="h-10 rounded-xl px-3 text-sm font-semibold text-primary focus:bg-primary/10 focus:text-primary"
+            >
+              <Link to="/admin" className="flex items-center gap-2">
+                Admin Dashboard
+              </Link>
             </DropdownMenuItem>
           )}
 
-          <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-            <Link to="/settings" className="flex items-center gap-2">Settings</Link>
+          <DropdownMenuItem
+            asChild
+            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+          >
+            <Link to="/teams" className="flex items-center gap-2">
+              Teams
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-            <Link to="/connectors" className="flex items-center gap-2">Connectors</Link>
+          <DropdownMenuItem
+            asChild
+            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+          >
+            <Link to="/tasks" className="flex items-center gap-2">
+              My tasks
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-            <Link to="/studio" className="flex items-center gap-2">Workspace / Studio</Link>
+          <DropdownMenuItem
+            asChild
+            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+          >
+            <Link to="/settings" className="flex items-center gap-2">
+              Settings
+            </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-            <Link to="/organization" className="flex items-center gap-2">Organization AI</Link>
+          <DropdownMenuItem
+            asChild
+            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+          >
+            <Link to="/connectors" className="flex items-center gap-2">
+              Connectors
+            </Link>
           </DropdownMenuItem>
-          
+          <DropdownMenuItem
+            asChild
+            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+          >
+            <Link to="/studio" className="flex items-center gap-2">
+              Workspace / Studio
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            asChild
+            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+          >
+            <Link to="/organization" className="flex items-center gap-2">
+              Organization AI
+            </Link>
+          </DropdownMenuItem>
+
           {user && (
             <>
-              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-                <Link to="/profile" className="flex items-center gap-2">Account</Link>
+              <DropdownMenuItem
+                asChild
+                className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+              >
+                <Link to="/profile" className="flex items-center gap-2">
+                  Account
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-                <Link to="/settings" className="flex items-center gap-2">Memory</Link>
+              <DropdownMenuItem
+                asChild
+                className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+              >
+                <Link to="/settings" className="flex items-center gap-2">
+                  Memory
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-                <Link to="/credits" className="flex items-center gap-2">Balance & Credits</Link>
+              <DropdownMenuItem
+                asChild
+                className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+              >
+                <Link to="/credits" className="flex items-center gap-2">
+                  Balance & Credits
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10">
-                <Link to="/referrals" className="flex items-center gap-2">Referral dashboard</Link>
+              <DropdownMenuItem
+                asChild
+                className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+              >
+                <Link to="/referrals" className="flex items-center gap-2">
+                  Referral dashboard
+                </Link>
               </DropdownMenuItem>
             </>
           )}
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuLabel className="px-3 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">Help & Support</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-3 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">
+            Help & Support
+          </DropdownMenuLabel>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/guide">How it works</Link>
           </DropdownMenuItem>
@@ -170,18 +246,18 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
             <Link to="/contact">Support</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
-            <Link to="/terms">Terms &amp; Conditions</Link>
+            <Link to="/terms">Terms & Conditions</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="h-11 px-3 text-base">
             <Link to="/privacy-policy">Privacy Policy</Link>
           </DropdownMenuItem>
-          
+
           <DropdownMenuSeparator />
-          
+
           <DropdownMenuItem disabled className="px-3 text-xs text-muted-foreground">
             Version {APP_VERSION} · Stable
           </DropdownMenuItem>
-          
+
           {user ? (
             <DropdownMenuItem
               className="h-11 px-3 text-[1.0625rem] font-semibold text-destructive focus:text-destructive"
@@ -196,7 +272,10 @@ export function AppMenu({ conversation, onSignOut, triggerIcon }: { conversation
               Sign out
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem asChild className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon">
+            <DropdownMenuItem
+              asChild
+              className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon"
+            >
               <Link to="/login">Sign in</Link>
             </DropdownMenuItem>
           )}
