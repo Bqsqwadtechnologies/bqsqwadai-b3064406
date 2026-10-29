@@ -20,7 +20,7 @@ This is a **source-code audit only**. It does not read live Firestore pricing do
 | New model price | Confirm the rate is saved, active, and matches the provider/model names reported by the request path |
 | Image generation | Active credit price for the exact image-generation operation and any required token/model rules |
 | Video generation | Active credit price per configured unit for each enabled video model |
-| Voice, camera and transcription | Confirm provider-connection rates and corresponding customer credit pricing are set intentionally |
+| Voice, camera and transcription | Configure active `live.voice`, `live.camera`, and `speech.transcribe` generation rules in credits; USD connection rates are private telemetry only |
 | Zero-price entries | Check that any zero rate is intentional; the UI permits zero and must not silently substitute a different price |
 | Provider spend telemetry | If USD provider-rate metadata is absent, the website's private estimated provider-cost figure may be zero even while the external API provider bills real usage |
 
