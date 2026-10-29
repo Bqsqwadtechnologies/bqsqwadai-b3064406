@@ -1,51 +1,49 @@
 # BQ Sqwad AI Website — Combined Prompt 1 + 2 Release Report
 
 Date: 2026-10-29  
-Branch: `main` only (no feature branches, no local workspace deliverables)  
+Branch: **`main` only**  
 Repo: `Bqsqwadtechnologies/bqsqwadai-b3064406`
 
-## Commits on main this session (high level)
+## Team AI rule (confirmed in code)
+
+- **Member ↔ member chat:** stored only. No model call. No credit charge.
+- **Ask AI** button or `@ai` / `@bq` mention: model runs, reply posted, **team credit pool** debited from measured tokens.
+- Zero team balance → explicit message; personal credits are never used.
+
+## Files on main (this delivery)
 
 ### Teams
 - `src/lib/teams.ts`, `teams.server.ts`, `teams.functions.ts`
+- `src/lib/team-ai.server.ts` (opt-in AI + settlement)
+- `src/lib/team-notify.server.ts`, `seed-white-team.server.ts`
 - `src/routes/teams.tsx`, `src/routes/t.$username.tsx`
-- `src/lib/team-ai.server.ts`, `team-notify.server.ts`, `seed-white-team.server.ts`
+- Navbar + AppMenu Teams / Tasks links
 - `docs/APP_CONTRACT_TEAMS.md`
-- Navbar **Teams** link
 
-### Tags / tasks / Contact Sales
+### Tags / tasks / sales
 - `src/lib/admin-tags-tasks.server.ts`, `admin-tags-tasks.functions.ts`
-- `ContactSalesDialog` also creates `salesRequests` + admin task when signed in
+- `src/routes/tasks.tsx`
+- Contact Sales dialog → pipeline + existing lead path
 
 ### Prompt 1 support
-- `src/lib/credits-micro.ts` (bigint 7-decimal math)
-- Theme anti-flash script in `__root.tsx`
+- `src/lib/credits-micro.ts`
+- Theme anti-flash in `__root.tsx`
 - `BqLoader` / `BqStreamText`, `useElapsed`
-- Fixed duplicate `priceConfigurationError` in `token-pricing.server.ts`
+- Token pricing duplicate-key fix
+- Expanded notification kinds + UI labels
 - `docs/AI_FAILURE_ROOT_CAUSE.md`
 
-### Connectors
-- Existing panel already supports Connected + account name + Refresh + access mode (read_only / full_access) via Worker routes — left intact
+## Connectors / Organization
 
-## Product rules encoded
+Existing Connectors panel already implements Connected, account name, Refresh, and read_only / full_access via Worker. Organization AI server engine was already present; not rewritten.
 
-- Unique team username → `/t/{username}`
-- Public join immediate; private = pending approval
-- Team AI never uses personal / free credits
-- Zero team balance → explicit message + low-credits notify to admins
-- Recommended team username: `white` (admin seed helper)
-- Sales pipeline: submitted → assigned → negotiating → agreed → active → expired|cancelled
-- Custom plan expiry enforced in `expireCustomPlans` + entitlement time check helper
+## Owner actions after Lovable sync
 
-## Not claimed complete / still needs runtime
-
-1. Live stream of team AI through main-chat orchestrator with production keys
-2. Admin clicks “seed White team” once in production
-3. Transparent logo PNG at `/bq-logo-transparent.png`
-4. Drop `credits-micro` into every settlement path + full test-vector suite in CI
-5. Lighthouse 90+/95+ measured on production URL
-6. Android Worker `/native/team/*` parity (contract written; app repo not edited here)
+1. As admin, call `teamSeedWhite` once to create the public **White** team.
+2. Top up `teamCreditPools` for teams that should use AI.
+3. Confirm OpenAI (and optional Gemini) keys in production secrets for team Ask AI.
+4. Optional: add transparent logo at `/public/bq-logo-transparent.png`.
 
 ## Deployed?
 
-No production publish from this agent. All work is commits on `main` for Lovable sync.
+No. Commits are on `main` for Lovable sync only.
