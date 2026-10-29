@@ -99,7 +99,7 @@ export function AdminTokenPricing() {
     <Section
       eyebrow="Monetization"
       title="Token & generation costs"
-      description="Private provider rates and usage markup for chat and images, plus separate fixed-operation prices. Voice and legacy media still use their existing billing paths."
+      description="Set customer charges in credits per 1,000 input, cached-input, and output tokens, plus credit prices for fixed operations. Provider costs are internal reporting only; they never set customer prices."
     >
       <div className="space-y-6">
         <div className="panel space-y-4 p-5">
@@ -241,7 +241,7 @@ export function AdminTokenPricing() {
 
         <div className="panel space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold">Generation costs</h3>
+            <h3 className="font-semibold">Generation prices (credits)</h3>
             <Button
               size="sm"
               variant="outline"
@@ -260,7 +260,7 @@ export function AdminTokenPricing() {
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "web.research", label: "Deep research (Tavily)", credits: 5 })}>Price deep research</Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Any cost from 0.00000 upward is allowed. 0 makes the operation free.
+            Set each operation price in credits. Values from 0.0000000 upward are supported; 0 makes the operation free.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
