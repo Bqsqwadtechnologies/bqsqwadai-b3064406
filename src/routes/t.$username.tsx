@@ -1,15 +1,16 @@
 /**
  * Team workspace at /t/{username}.
- * Members message each other freely (no AI, no credits).
- * AI only runs when the user taps Ask AI or mentions @ai / @bq.
- * AI usage is billed only to the team credit pool.
+ * Members message freely (no AI, no credits).
+ * Ask AI / @ai only invokes the model.
+ * Team admins cannot set prices — only members opt in to personal credits.
  */
 import { useCallback, useEffect, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { Loader2, Send, Sparkles, Users } from "lucide-react";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Loader2, LogOut, Send, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BqLoader } from "@/components/BqLoader";
+import { CreditReloadBanner } from "@/components/CreditReloadBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -22,6 +23,11 @@ import {
   teamListProjects,
   teamPostMessage,
 } from "@/lib/teams.functions";
+import {
+  teamGetContribute,
+  teamLeave,
+  teamSetContribute,
+} from "@/lib/team-settings.functions";
 import type { Team, TeamMember, TeamMessage, TeamProject } from "@/lib/teams";
 
 export const Route = createFileRoute("/t/$username")({
@@ -40,6 +46,7 @@ async function idToken() {
 
 function TeamWorkspace() {
   const { username } = Route.useParams();
+  const navigate = useNavigate();
   const [team, setTeam] = useState<Team | null>(null);
   const [member, setMember] = useState<TeamMember | null>(null);
   const [balance, setBalance] = useState(0);
@@ -51,6 +58,9 @@ function TeamWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [contribute, setContribute] = useState(false);
+  const [minCredits, setMinCredits] = useState("");
+  const [maxPerDay, setMaxPerDay] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,12 +72,20 @@ function TeamWorkspace() {
       setBalance(res.balance);
 
       if (res.member?.status === "active") {
-        const [mems, projs] = await Promise.all([
+        const [mems, projs, contrib] = await Promise.all([
           teamListMembers({ data: { idToken: token, teamId: res.team.id } }),
           teamListProjects({ data: { idToken: token, teamId: res.team.id } }),
+          teamGetContribute({ data: { idToken: token, teamId: res.team.id } }),
         ]);
         setMembers(mems);
         setProjects(projs);
+        setContribute(contrib.contributeCredits);
+        setMinCredits(
+          contrib.contributeMinCredits != null ? String(contrib.contributeMinCredits) : "",
+        );
+        setMaxPerDay(
+          contrib.contributeMaxPerDay != null ? String(contrib.contributeMaxPerDay) : "",
+        );
         const first = projs[0]?.id ?? null;
         setProjectId(first);
         if (first) {
@@ -88,14 +106,28 @@ function TeamWorkspace() {
     void load();
   }, [load]);
 
+  // Lightweight poll so members see each other's messages without full refresh.
+  useEffect(() => {
+    if (!team || !projectId || member?.status !== "active") return;
+    const id = setInterval(() => {
+      void refreshMessages(team.id, projectId);
+    }, 8_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [team?.id, projectId, member?.status]);
+
   const refreshMessages = async (tid: string, pid: string) => {
-    const token = await idToken();
-    const msgs = await teamListMessages({
-      data: { idToken: token, teamId: tid, projectId: pid },
-    });
-    setMessages(msgs);
-    const res = await teamGet({ data: { idToken: token, teamId: tid } });
-    setBalance(res.balance);
+    try {
+      const token = await idToken();
+      const msgs = await teamListMessages({
+        data: { idToken: token, teamId: tid, projectId: pid },
+      });
+      setMessages(msgs);
+      const res = await teamGet({ data: { idToken: token, teamId: tid } });
+      setBalance(res.balance);
+    } catch {
+      /* ignore poll errors */
+    }
   };
 
   const join = async () => {
@@ -114,7 +146,44 @@ function TeamWorkspace() {
     }
   };
 
-  /** Member-to-member only. No AI unless text contains @ai / @bq. */
+  const leave = async () => {
+    if (!team) return;
+    if (!window.confirm("Leave this team?")) return;
+    setBusy(true);
+    try {
+      const token = await idToken();
+      await teamLeave({ data: { idToken: token, teamId: team.id } });
+      toast.success("You left the team.");
+      void navigate({ to: "/teams" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not leave.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveContribute = async () => {
+    if (!team) return;
+    setBusy(true);
+    try {
+      const token = await idToken();
+      await teamSetContribute({
+        data: {
+          idToken: token,
+          teamId: team.id,
+          contributeCredits: contribute,
+          contributeMinCredits: minCredits === "" ? null : Number(minCredits),
+          contributeMaxPerDay: maxPerDay === "" ? null : Number(maxPerDay),
+        },
+      });
+      toast.success(contribute ? "Personal credits enabled for this team." : "Personal credits disabled.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async () => {
     if (!team || !projectId || !text.trim()) return;
     setBusy(true);
@@ -127,10 +196,9 @@ function TeamWorkspace() {
       if (result.kind === "member") {
         setMessages((prev) => [...prev, result.message]);
       } else {
-        // @mention triggered AI
         await refreshMessages(team.id, projectId);
         if (result.creditsCharged > 0) {
-          toast.message(`${result.creditsCharged.toFixed(4)} team credits used`);
+          toast.message(`${result.creditsCharged.toFixed(4)} credits used`);
         }
       }
     } catch (e) {
@@ -140,7 +208,6 @@ function TeamWorkspace() {
     }
   };
 
-  /** Explicit Ask AI — model runs and may debit team credits. */
   const askAi = async () => {
     if (!team || !projectId || !text.trim()) return;
     setAiBusy(true);
@@ -152,7 +219,7 @@ function TeamWorkspace() {
       setText("");
       await refreshMessages(team.id, projectId);
       if (result.creditsCharged > 0) {
-        toast.message(`${result.creditsCharged.toFixed(4)} team credits used`);
+        toast.message(`${result.creditsCharged.toFixed(4)} credits used`);
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "AI could not reply.");
@@ -174,9 +241,7 @@ function TeamWorkspace() {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
         <h1 className="text-xl font-semibold">Team not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          No team uses the username @{username}.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">No team uses the username @{username}.</p>
         <Button className="mt-6" asChild>
           <Link to="/teams">Browse teams</Link>
         </Button>
@@ -185,6 +250,7 @@ function TeamWorkspace() {
   }
 
   const isActive = member?.status === "active";
+  const canLeave = isActive && member?.role !== "owner";
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 md:flex-row">
@@ -194,8 +260,7 @@ function TeamWorkspace() {
           <p className="text-xs text-muted-foreground">@{team.username}</p>
           <p className="mt-2 text-sm">{team.description}</p>
           <p className="mt-3 text-xs text-muted-foreground">
-            Team credits:{" "}
-            <span className="font-medium text-foreground">{balance.toFixed(2)}</span>
+            Team credits: <span className="font-medium text-foreground">{balance.toFixed(2)}</span>
           </p>
           <Button
             size="sm"
@@ -213,10 +278,59 @@ function TeamWorkspace() {
               {team.visibility === "private" ? "Request to join" : "Join team"}
             </Button>
           )}
+          {canLeave && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-2 w-full text-destructive"
+              disabled={busy}
+              onClick={() => void leave()}
+            >
+              <LogOut className="mr-1 size-3.5" /> Leave team
+            </Button>
+          )}
         </div>
 
         {isActive && (
           <>
+            <div className="rounded-2xl border border-border/60 p-4">
+              <h2 className="mb-2 text-sm font-semibold">My credit contribution</h2>
+              <p className="mb-2 text-[11px] text-muted-foreground">
+                Optional. If the team pool is empty, Ask AI may use your personal credits only when
+                you allow it. You can turn this off anytime. Credit prices are set by the platform,
+                not by team admins.
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={contribute}
+                  onChange={(e) => setContribute(e.target.checked)}
+                />
+                Allow my personal credits for this team
+              </label>
+              <div className="mt-2 grid gap-2">
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Min balance required (optional)"
+                  value={minCredits}
+                  onChange={(e) => setMinCredits(e.target.value)}
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Max per day (optional)"
+                  value={maxPerDay}
+                  onChange={(e) => setMaxPerDay(e.target.value)}
+                />
+              </div>
+              <Button size="sm" className="mt-2 w-full" disabled={busy} onClick={() => void saveContribute()}>
+                Save
+              </Button>
+            </div>
+
             <div className="rounded-2xl border border-border/60 p-4">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                 <Users className="size-4" /> Members
@@ -276,7 +390,7 @@ function TeamWorkspace() {
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {messages.length === 0 && (
                 <p className="py-12 text-center text-sm text-muted-foreground">
-                  Chat with your team. Use <strong>Ask AI</strong> or type @ai when you want the AI to reply.
+                  Chat with your team. Use <strong>Ask AI</strong> or type @ai when you want a reply.
                   Member messages never use credits.
                 </p>
               )}
@@ -298,7 +412,7 @@ function TeamWorkspace() {
                     <p className="mt-0.5 whitespace-pre-wrap text-sm">{m.text}</p>
                     {m.credits !== undefined && m.credits > 0 && (
                       <p className="mt-1 text-[10px] text-muted-foreground">
-                        {m.credits.toFixed(4)} team credits
+                        {m.credits.toFixed(4)} credits
                       </p>
                     )}
                   </div>
@@ -311,6 +425,7 @@ function TeamWorkspace() {
               )}
             </div>
             <div className="border-t border-border/60 p-3">
+              <CreditReloadBanner totalCredits={balance} className="mb-2" />
               <div className="flex flex-wrap gap-2">
                 <Input
                   value={text}
@@ -318,6 +433,7 @@ function TeamWorkspace() {
                   placeholder="Message the team… or @ai to ask the AI"
                   onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && void send()}
                   className="min-h-10 min-w-[12rem] flex-1"
+                  disabled={balance <= 0 && !contribute ? false : false}
                 />
                 <Button
                   variant="secondary"
@@ -330,19 +446,15 @@ function TeamWorkspace() {
                 <Button
                   disabled={busy || aiBusy || !text.trim()}
                   onClick={() => void askAi()}
-                  title="Ask the AI (uses team credits)"
+                  title="Ask the AI"
                   className="gap-1.5"
                 >
-                  {aiBusy ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="size-4" />
-                  )}
+                  {aiBusy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
                   Ask AI
                 </Button>
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Send is free for the team. Ask AI (or @ai) uses team credits per token.
+                Send is free. Ask AI uses team credits (or your personal credits if you opted in).
               </p>
             </div>
           </>
