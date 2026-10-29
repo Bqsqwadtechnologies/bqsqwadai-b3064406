@@ -141,6 +141,9 @@ const AdminOrganizationPlans = lazy(() =>
     default: m.AdminOrganizationPlans,
   })),
 );
+const AdminTeams = lazy(() =>
+  import("@/components/admin/AdminTeams").then((m) => ({ default: m.AdminTeams })),
+);
 const AdminPlanTest = lazy(() =>
   import("@/components/admin/AdminPlanTest").then((m) => ({ default: m.AdminPlanTest })),
 );
@@ -275,7 +278,7 @@ const CATEGORIES: Category[] = [
     id: "ai",
     label: "AI services",
     icon: Bot,
-    keywords: ["models", "openai", "fallback"],
+    keywords: ["models", "fallback", "providers"],
     render: () => (
       <>
         <AdminAiProviders />
@@ -311,6 +314,13 @@ const CATEGORIES: Category[] = [
     ),
   },
   {
+    id: "teams",
+    label: "Teams",
+    icon: Users,
+    keywords: ["teams", "team", "group", "workspace", "username", "white", "members"],
+    render: () => <AdminTeams />,
+  },
+  {
     id: "referrals",
     label: "Referral program",
     icon: Handshake,
@@ -343,7 +353,7 @@ const CATEGORIES: Category[] = [
     id: "legal",
     label: "Legal & privacy pages",
     icon: ScrollText,
-    keywords: ["legal", "terms"],
+    keywords: ["legal", "terms", "privacy policy"],
     render: () => <AdminLegalCenter />,
   },
   {
@@ -445,7 +455,7 @@ function AdminControlCenter() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search controls — credits, broadcast, roles…"
+              placeholder="Search controls — teams, credits, broadcast, roles…"
               className="pl-9"
               aria-label="Search admin controls"
             />
