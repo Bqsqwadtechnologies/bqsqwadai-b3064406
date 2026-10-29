@@ -21,6 +21,7 @@ import { InstallAppPrompt } from "../components/InstallAppPrompt";
 import { AndroidShell } from "../components/native/AndroidShell";
 import { ThemeManager } from "../components/theme/ThemeManager";
 import { CookieConsentBanner, ConsentGate } from "../components/privacy/ConsentCenter";
+import { BlockingBroadcastGate } from "../components/BlockingBroadcastGate";
 
 const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("bq-theme")||"system";var dark=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=dark?"dark":"light";document.documentElement.style.colorScheme=dark?"dark":"light";if(dark)document.documentElement.classList.add("dark");else document.documentElement.classList.remove("dark");var c=localStorage.getItem("bq-theme-tokens");if(c){var o=JSON.parse(c);for(var k in o)document.documentElement.style.setProperty(k,o[k]);}}catch(e){}})();`;
 
@@ -92,7 +93,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "BQ Sqwad AI — The AI that grows with you" },
       {
         name: "description",
-        content: "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, and creation.",
+        content:
+          "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, and creation.",
       },
       { name: "author", content: "BQ Sqwad Technologies" },
       {
@@ -102,7 +104,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "BQ Sqwad AI" },
       {
         property: "og:description",
-        content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
+        content:
+          "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
       },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
@@ -110,7 +113,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:title", content: "BQ Sqwad AI" },
       {
         name: "twitter:description",
-        content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
+        content:
+          "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
       },
       { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
       { name: "theme-color", content: "#000000" },
@@ -257,14 +261,12 @@ function RootComponent() {
           <LiveProvider>
             {isMaintenance && !window.location.pathname.startsWith("/admin") ? (
               <div className="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center p-6 text-center">
-                <div className="size-20 mb-8 p-5 rounded-full bg-amber-500/10 flex items-center justify-center">
-                  <svg className="size-10 text-amber-500 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
-                </div>
-                <h1 className="text-3xl font-black uppercase tracking-tighter mb-4">Maintenance in Progress</h1>
+                <h1 className="text-3xl font-black uppercase tracking-tighter mb-4">
+                  Maintenance in Progress
+                </h1>
                 <p className="text-muted-foreground max-w-md">
-                  We're currently performing scheduled system updates. BQ Sqwad AI will be back online shortly.
+                  We're currently performing scheduled system updates. BQ Sqwad AI will be back
+                  online shortly.
                 </p>
               </div>
             ) : (
@@ -274,6 +276,7 @@ function RootComponent() {
                 <Toaster />
                 {!bareOutput && (
                   <>
+                    <BlockingBroadcastGate />
                     <InstallAppPrompt />
                     <AndroidShell />
                     <CookieConsentBanner />
