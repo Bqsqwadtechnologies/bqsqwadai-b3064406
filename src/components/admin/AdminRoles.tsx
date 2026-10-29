@@ -249,7 +249,7 @@ export function AdminRoles() {
             onChange={(e) => setRole(e.target.value as AdminRole)}
             className="w-full rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm"
           >
-            {ADMIN_ROLES.map((r) => (
+            {ADMIN_ROLES.filter((r) => r !== "super_admin").map((r) => (
               <option key={r} value={r}>
                 {ROLE_LABEL[r]}
               </option>
