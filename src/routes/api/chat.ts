@@ -237,6 +237,47 @@ export const Route = createFileRoute("/api/chat")({
             );
           }
 
+          // Refuse to spend provider tokens unless the website admin has saved
+          // a complete credit-price rule for this exact provider/model/feature.
+          // This is checked before streamText so missing prices cannot become
+          // unpriced API spend followed by a silently released reservation.
+          try {
+            const [{ resolveTokenRule }, { getBalance }] = await Promise.all([
+              import("@/lib/token-pricing.server"),
+              import("@/lib/credits.server"),
+            ]);
+            const balance = await getBalance(uid);
+            const priceRule = await resolveTokenRule({
+              model: MODEL_ID,
+              provider: "openai",
+              feature: "chat",
+              planId: balance.plan,
+            });
+            if (!priceRule || ![
+              priceRule.inputCreditsPer1k,
+              priceRule.cachedInputCreditsPer1k,
+              priceRule.outputCreditsPer1k,
+            ].every((rate) => Number.isFinite(rate) && rate >= 0)) {
+              logTrace(ctx, "Chat blocked: customer credit prices are missing", { modelId: MODEL_ID });
+              return new Response(
+                JSON.stringify({
+                  error: "PRICING_NOT_CONFIGURED",
+                  message: "BQ Sqwad AI is temporarily unavailable because an administrator has not configured all three credit prices for this model. Please contact support.",
+                }),
+                { status: 503, headers: { "Content-Type": "application/json" } },
+              );
+            }
+          } catch (pricingError) {
+            logError(ctx, "Chat pricing preflight failed", pricingError);
+            return new Response(
+              JSON.stringify({
+                error: "PRICING_CHECK_FAILED",
+                message: "BQ Sqwad AI could not verify its credit prices, so no AI request was sent. Please try again shortly.",
+              }),
+              { status: 503, headers: { "Content-Type": "application/json" } },
+            );
+          }
+
           // Shared long-term memory is the canonical aiMemories collection used by Android too.
           // Only load or write memory when the account owner has explicitly enabled it.
           const { userChatContext } = await import("@/lib/chat-context.server");
