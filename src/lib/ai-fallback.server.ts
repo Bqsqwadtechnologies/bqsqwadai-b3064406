@@ -55,16 +55,22 @@ export function withFallback<T>(primary: T, fallbacks: unknown[], onFallback?: (
   // must not jump back to a failing primary midway through one response; a new
   // request creates a new wrapper and tries the primary again.
   let activeIndex = 0;
+  // Do not switch providers after the primary has already produced a step;
+  // that would mix providers inside one aggregate usage receipt.
+  let primaryHasProducedResult = false;
   const label = (m: AnyModel) => `${m.provider ?? "?"}:${m.modelId ?? "?"}`;
 
   const run = async <R>(call: (m: AnyModel) => Promise<R>): Promise<R> => {
     let lastError: unknown;
     for (let i = activeIndex; i < chain.length; i++) {
       try {
-        return await call(chain[i]);
+        const result = await call(chain[i]);
+        if (i === 0) primaryHasProducedResult = true;
+        return result;
       } catch (error) {
         // A user pressing Stop is not a provider failure.
         if ((error as { name?: string })?.name === "AbortError") throw error;
+        if (i === 0 && primaryHasProducedResult) throw error;
         lastError = error;
         const next = chain[i + 1];
         if (next) {
