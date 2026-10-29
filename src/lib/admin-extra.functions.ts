@@ -324,7 +324,7 @@ export const saveAiModelSettings = createServerFn({ method: "POST" })
           creditsPerCachedInputToken: z.number().min(0).max(1),
           minimumCredits: z.number().min(0).max(100),
           fallbackCredits: z.number().min(0).max(100),
-          precision: z.number().int().min(0).max(6),
+          precision: z.number().int().min(0).max(7),
           conversionRate: z.number().min(0.0001).max(1000),
           minimumBalance: z.number().min(0).max(10_000),
           maxRequestTokens: z.number().int().min(1_000).max(2_000_000),
