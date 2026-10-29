@@ -47,7 +47,8 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   // Bill from configured customer credit rates, never from provider USD costs.
   const uncachedInputTokens = Math.max(0, input.inputTokens - (input.cachedInputTokens ?? 0));
   const inputCreditsPer1k = Number.isFinite(rule.inputCreditsPer1k) ? Math.max(0, rule.inputCreditsPer1k) : 0.03;
-  const cachedInputCreditsPer1k = Number.isFinite(rule.cachedInputCreditsPer1k) ? Math.max(0, rule.cachedInputCreditsPer1k) : 0.003;
+  const cachedRate = Number(rule.cachedInputCreditsPer1k);
+  const cachedInputCreditsPer1k = Number.isFinite(cachedRate) ? Math.max(0, cachedRate) : 0.003;
   const outputCreditsPer1k = Number.isFinite(rule.outputCreditsPer1k) ? Math.max(0, rule.outputCreditsPer1k) : 0.24;
   const credits = Number((uncachedInputTokens * inputCreditsPer1k / 1000 + (input.cachedInputTokens ?? 0) * cachedInputCreditsPer1k / 1000 + input.outputTokens * outputCreditsPer1k / 1000).toFixed(5));
   return { credits, providerCostUsd: 0, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
