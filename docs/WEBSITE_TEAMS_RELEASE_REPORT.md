@@ -1,62 +1,51 @@
 # BQ Sqwad AI Website — Combined Prompt 1 + 2 Release Report
 
 Date: 2026-10-29  
-Branch: `main` (Lovable sync)  
+Branch: `main` only (no feature branches, no local workspace deliverables)  
 Repo: `Bqsqwadtechnologies/bqsqwadai-b3064406`
 
-## Shipped on main in this session
+## Commits on main this session (high level)
 
-### Teams (Prompt 2 Part 1)
-- `src/lib/teams.ts` — types, reserved usernames, recommended `white`
-- `src/lib/teams.server.ts` — create (transactional username), search, join/approve, members, projects, messages, memory, **team credit pool only**
-- `src/lib/teams.functions.ts` — authenticated server functions
-- `src/routes/teams.tsx` — discover / create / join; recommends White team
-- `src/routes/t.$username.tsx` — workspace: members, projects, group chat shell, balance, copy link
-- `src/lib/team-notify.server.ts` — invite / join / approval / low-credits notifications
-- `docs/APP_CONTRACT_TEAMS.md` — Android parity contract
+### Teams
+- `src/lib/teams.ts`, `teams.server.ts`, `teams.functions.ts`
+- `src/routes/teams.tsx`, `src/routes/t.$username.tsx`
+- `src/lib/team-ai.server.ts`, `team-notify.server.ts`, `seed-white-team.server.ts`
+- `docs/APP_CONTRACT_TEAMS.md`
+- Navbar **Teams** link
 
-### Admin tags, tasks, Contact Sales (Prompt 2 Parts 2–3)
-- `src/lib/admin-tags-tasks.server.ts` — tags, tasks, sales state machine, custom plans, expiry
-- `src/lib/admin-tags-tasks.functions.ts` — client server functions
+### Tags / tasks / Contact Sales
+- `src/lib/admin-tags-tasks.server.ts`, `admin-tags-tasks.functions.ts`
+- `ContactSalesDialog` also creates `salesRequests` + admin task when signed in
 
-### Billing precision (Prompt 1 Part 1)
-- `src/lib/credits-micro.ts` — bigint SCALE=10_000_000n, parse/format/creditsFor
+### Prompt 1 support
+- `src/lib/credits-micro.ts` (bigint 7-decimal math)
+- Theme anti-flash script in `__root.tsx`
+- `BqLoader` / `BqStreamText`, `useElapsed`
+- Fixed duplicate `priceConfigurationError` in `token-pricing.server.ts`
+- `docs/AI_FAILURE_ROOT_CAUSE.md`
 
-### Theme + loaders + timer (Prompt 1 Parts 6–8)
-- `__root.tsx` — anti-flash theme boot script before React
-- `src/components/BqLoader.tsx` — transparent logo spinner + BqStreamText
-- `src/hooks/useElapsed.ts` — live work timer + phase phrases
+### Connectors
+- Existing panel already supports Connected + account name + Refresh + access mode (read_only / full_access) via Worker routes — left intact
 
-## Already present (inspected, not rewritten)
-- Admin token pricing UI with input / cached-input / output + 7-decimal step
-- Fail-closed pricing (no silent 1-credit default)
-- `ai-fallback.server.ts` primary→fallback stream wrapper
-- Notification center + FCM push path
-- Organization AI server engine
-- Connectors panel route
-- Contact Sales dialog component
+## Product rules encoded
 
-## Remaining / next commits (not claimed complete)
-1. Wire team AI stream to main-chat orchestrator with team-pool debit + member roster in prompt
-2. Seed / document system **White** team creation for onboarding
-3. Expand NotificationKind union + UI labels for team/sales/task kinds
-4. Wire Contact Sales UI to new server functions end-to-end
-5. Integrate `credits-micro` into `token-pricing.server` settlement path + test vectors parity
-6. Admin fallback route config UI + costlier-fallback flag
-7. `docs/AI_FAILURE_ROOT_CAUSE.md` from real logs when available
-8. Transparent logo asset `/bq-logo-transparent.png` (use existing white-bg logo until alpha export)
-9. Full Lighthouse pass + automated tests for username race, sales transitions, team debit
-10. Organization AI redesign polish + connector Connected/Reconnect parity polish
+- Unique team username → `/t/{username}`
+- Public join immediate; private = pending approval
+- Team AI never uses personal / free credits
+- Zero team balance → explicit message + low-credits notify to admins
+- Recommended team username: `white` (admin seed helper)
+- Sales pipeline: submitted → assigned → negotiating → agreed → active → expired|cancelled
+- Custom plan expiry enforced in `expireCustomPlans` + entitlement time check helper
 
-## Checks run
-- GitHub API create/update on main: success for all listed files
-- No production deploy performed (authorized push only)
-- Live Firestore / OpenAI / Paystack not exercised from this agent session
+## Not claimed complete / still needs runtime
 
-## Blockers
-- Transparent logo binary asset not generated here (needs design export)
-- Team AI streaming needs existing `main-chat.server` / provider keys in runtime env
-- White team must be created once by an admin (username `white` is reserved for non-admins)
+1. Live stream of team AI through main-chat orchestrator with production keys
+2. Admin clicks “seed White team” once in production
+3. Transparent logo PNG at `/bq-logo-transparent.png`
+4. Drop `credits-micro` into every settlement path + full test-vector suite in CI
+5. Lighthouse 90+/95+ measured on production URL
+6. Android Worker `/native/team/*` parity (contract written; app repo not edited here)
 
 ## Deployed?
-No. Code is on `main` for Lovable sync only.
+
+No production publish from this agent. All work is commits on `main` for Lovable sync.
