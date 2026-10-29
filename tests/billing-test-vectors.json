@@ -1,71 +1,112 @@
 {
-  "version": 1,
-  "currency": "USD",
-  "rounding": "credits rounded to 5 decimal places",
-  "defaults": {
-    "markupPercent": 600,
-    "feePercent": 0,
-    "usdPerCredit": 0.1199,
-    "openAiInputUsdPerToken": 5e-8,
-    "openAiCachedInputUsdPerToken": 5e-9,
-    "openAiOutputUsdPerToken": 2.5e-7
-  },
+  "version": 2,
+  "pricingUnit": "Customer-configured credits; token rates are credits per 1,000 tokens and duration rates are credits per minute.",
+  "rounding": "Up to 7 decimal places.",
   "cases": [
     {
       "id": "chat-short",
       "kind": "tokens",
-      "uncachedInputTokens": 1000,
+      "inputTokens": 1000,
       "cachedInputTokens": 0,
       "outputTokens": 500,
-      "expectedCredits": 0.01022
+      "rates": {
+        "inputCreditsPer1k": 0.03,
+        "cachedInputCreditsPer1k": 0.003,
+        "outputCreditsPer1k": 0.24
+      },
+      "expectedCredits": 0.15
     },
     {
       "id": "chat-long",
       "kind": "tokens",
-      "uncachedInputTokens": 8000,
+      "inputTokens": 8000,
       "cachedInputTokens": 0,
       "outputTokens": 1500,
-      "expectedCredits": 0.04525
+      "rates": {
+        "inputCreditsPer1k": 0.03,
+        "cachedInputCreditsPer1k": 0.003,
+        "outputCreditsPer1k": 0.24
+      },
+      "expectedCredits": 0.6
     },
     {
       "id": "chat-cached",
       "kind": "tokens",
-      "uncachedInputTokens": 2000,
+      "inputTokens": 3000,
       "cachedInputTokens": 1000,
       "outputTokens": 300,
-      "expectedCredits": 0.01051
+      "rates": {
+        "inputCreditsPer1k": 0.03,
+        "cachedInputCreditsPer1k": 0.003,
+        "outputCreditsPer1k": 0.24
+      },
+      "expectedCredits": 0.135
+    },
+    {
+      "id": "chat-cached-explicit",
+      "kind": "tokens",
+      "inputTokens": 2000,
+      "cachedInputTokens": 500,
+      "outputTokens": 250,
+      "rates": {
+        "inputCreditsPer1k": 0.03,
+        "cachedInputCreditsPer1k": 0.003,
+        "outputCreditsPer1k": 0.24
+      },
+      "expectedCredits": 0.1065
+    },
+    {
+      "id": "fractional-rate",
+      "kind": "tokens",
+      "inputTokens": 1000,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "rates": {
+        "inputCreditsPer1k": 1e-7,
+        "cachedInputCreditsPer1k": 0,
+        "outputCreditsPer1k": 0
+      },
+      "expectedCredits": 1e-7
+    },
+    {
+      "id": "explicit-zero-pricing",
+      "kind": "tokens",
+      "inputTokens": 5000,
+      "cachedInputTokens": 1000,
+      "outputTokens": 2000,
+      "rates": {
+        "inputCreditsPer1k": 0,
+        "cachedInputCreditsPer1k": 0,
+        "outputCreditsPer1k": 0
+      },
+      "expectedCredits": 0
     },
     {
       "id": "live-voice-minute",
-      "kind": "minute",
-      "providerCostUsd": 0.05,
-      "expectedCredits": 2.9191
+      "kind": "duration",
+      "seconds": 60,
+      "creditsPerMinute": 0.05,
+      "expectedCredits": 0.05
     },
     {
       "id": "live-camera-minute",
-      "kind": "minute",
-      "providerCostUsd": 0.05,
-      "expectedCredits": 2.9191
+      "kind": "duration",
+      "seconds": 60,
+      "creditsPerMinute": 0.05,
+      "expectedCredits": 0.05
     },
     {
       "id": "transcription-minute",
-      "kind": "minute",
-      "providerCostUsd": 0.003,
-      "expectedCredits": 0.17515
+      "kind": "duration",
+      "seconds": 60,
+      "creditsPerMinute": 0.003,
+      "expectedCredits": 0.003
     },
     {
       "id": "web-search-fixed",
       "kind": "fixed",
       "configuredCredits": 1.7,
       "expectedCredits": 1.7
-    },
-    {
-      "id": "chat-cached-explicit",
-      "kind": "tokens",
-      "uncachedInputTokens": 1500,
-      "cachedInputTokens": 500,
-      "outputTokens": 250,
-      "expectedCredits": 0.00817
     }
   ]
 }
