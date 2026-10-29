@@ -264,6 +264,9 @@ export function AdminTokenPricing() {
               Price web search (Tavily)
             </Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "web.research", label: "Deep research (Tavily)", credits: 5 })}>Price deep research</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "live.voice", label: "Live voice", unit: "minute" })}>Price live voice</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "live.camera", label: "Live camera", unit: "minute" })}>Price live camera</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "speech.transcribe", label: "Transcription", unit: "minute" })}>Price transcription</Button>
           </div>
           <p className="text-xs text-muted-foreground">
             Set every customer price in credits. For live voice/camera/transcription use operation IDs live.voice, live.camera and speech.transcribe with unit Per minute (or Per second). Values support seven decimals; 0 makes an operation free.
