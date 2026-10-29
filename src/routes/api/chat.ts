@@ -712,6 +712,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                           await settleChatReservation(reservationId, 0, {
                             ...reportedTurnUsage(res),
                             model: res.response?.modelId ?? MODEL_ID,
+                            provider: "openai",
                             requestId: ctx.requestId,
                             status: "completed"
                           });

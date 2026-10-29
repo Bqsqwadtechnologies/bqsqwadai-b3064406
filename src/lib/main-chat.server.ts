@@ -16,5 +16,5 @@ export function getMainChatModel(_tier: RoutingTier = "normal"): { model: Langua
 
   const modelId = "gpt-6-luna";
   const provider = createOpenAI({ apiKey: key });
-  return { model: provider(modelId), modelId };
+  return { model: provider.responses(modelId), modelId };
 }
