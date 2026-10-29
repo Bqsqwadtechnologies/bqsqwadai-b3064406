@@ -141,8 +141,8 @@ export function AdminVideoProviders() {
                       <Input
                         id={`rate-${item.id}`}
                         type="number"
-                        min={0.1}
-                        step={0.1}
+                        min={0}
+                        step={0.0000001}
                         className="w-24"
                         defaultValue={item.creditPerSecond}
                         disabled={saving}
