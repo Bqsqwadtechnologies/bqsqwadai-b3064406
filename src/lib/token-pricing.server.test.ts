@@ -8,9 +8,12 @@ import type { TokenRule } from "./token-pricing";
 const rate: TokenRule = { id: "", model: "specific-model", provider: "openai", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, status: "active", effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
 beforeEach(() => { vi.clearAllMocks(); mocks.list.mockResolvedValue([]); mocks.set.mockResolvedValue(undefined); });
 describe("admin provider rates and separate search prices", () => {
-  it("refuses active rates without provider input and output costs", async () => {
-    await expect(saveTokenRule(rate)).rejects.toThrow("both text input and output");
-    expect(mocks.set).not.toHaveBeenCalled();
+  it("allows active customer credit rates without requiring provider USD costs", async () => {
+    const saved = await saveTokenRule({ ...rate, cachedInputCreditsPer1k: 0.0000001 });
+    expect(saved.inputCreditsPer1k).toBe(0);
+    expect(saved.cachedInputCreditsPer1k).toBe(0.0000001);
+    expect(saved.outputCreditsPer1k).toBe(0);
+    expect(mocks.set).toHaveBeenCalledTimes(1);
   });
   it("preserves explicitly entered provider costs", async () => {
     const saved = await saveTokenRule({ ...rate, inputUsdPerMillion: 0.05, outputUsdPerMillion: 0.25, cachedInputUsdPerMillion: 0.005 });
