@@ -51,11 +51,24 @@ describe("customer-configured token credit pricing", () => {
 
   it("preserves seven decimal places for small configured credit rates", async () => {
     mocks.resolve.mockResolvedValue({
-      id: "tiny-rate", version: 1, inputCreditsPer1k: 0.0001,
+      id: "tiny-rate", version: 1, inputCreditsPer1k: 0.0000001,
       cachedInputCreditsPer1k: 0, outputCreditsPer1k: 0,
     });
     const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000, outputTokens: 0 });
-    expect(result.credits).toBe(0.0001);
+    expect(result.credits).toBe(0.0000001);
+  });
+
+  it("charges configured credits when private provider USD rates are omitted", async () => {
+    mocks.resolve.mockResolvedValue({
+      id: "credit-only", version: 1,
+      inputCreditsPer1k: 0.02, cachedInputCreditsPer1k: 0.001, outputCreditsPer1k: 0.1,
+      minimumCredits: 0,
+    });
+    const result = await priceProviderTokens({
+      model: "gpt-reference", feature: "chat", inputTokens: 1_000, outputTokens: 100,
+    });
+    expect(result.credits).toBe(0.03);
+    expect(result.providerCostUsd).toBe(0);
   });
 
   it("allows an explicitly configured zero credit rate without a minimum charge", async () => {
