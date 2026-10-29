@@ -279,10 +279,8 @@ function AiModelSettings() {
       <div>
         <h3 className="font-medium">Model routing</h3>
         <p className="text-xs text-muted-foreground">
-          OpenAI is the primary chat provider across every BQ Sqwad AI surface. Gemini is the
-          phone/device-command receiver (torch, calls, maps, alarms) and the chat fallback. Routing
-          is normal chat → default model, complex reasoning → stronger model, exceptionally hard
-          tasks → maximum model. Ordinary messages are never upgraded.
+          Main chat is pinned to GPT-6 Luna with no automatic provider fallback. Gemini remains
+          available for supported phone/device commands (torch, calls, maps, alarms).
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -327,7 +325,7 @@ function AiModelSettings() {
         {multiplierField("Luna (default)", "luna", "Baseline low-cost model.")}
         {multiplierField("Terra (stronger)", "terra", "Charged this many times the baseline.")}
         {multiplierField("Sol (maximum)", "sol", "Charged this many times the baseline.")}
-        {multiplierField("Gemini fallback", "gemini", "Used only when OpenAI is unavailable.")}
+        {multiplierField("Gemini device commands", "gemini", "Applies only to supported device-command requests.")}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" onClick={() => void save()} disabled={busy}>
