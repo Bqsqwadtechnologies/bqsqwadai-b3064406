@@ -306,7 +306,7 @@ function AiModelSettings() {
       </div>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">Compare OpenAI models (USD per 1M tokens)</h3>
+          <h3 className="font-medium">OpenAI model reference (internal provider costs; customer charges use credits)</h3>
           <button
             type="button"
             className="rounded-md border border-primary/40 px-3 py-1 text-xs text-primary hover:bg-primary/10"
@@ -375,9 +375,9 @@ function AiModelSettings() {
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
-        {meterField("Credits / input token", "creditsPerInputToken", "0.00001")}
-        {meterField("Credits / output token", "creditsPerOutputToken", "0.00001")}
-        {meterField("Credits / cached input token", "creditsPerCachedInputToken", "0.000001")}
+        {meterField("Credits / input token", "creditsPerInputToken", "0.0000001")}
+        {meterField("Credits / output token", "creditsPerOutputToken", "0.0000001")}
+        {meterField("Credits / cached input token", "creditsPerCachedInputToken", "0.0000001")}
         {meterField("Minimum credits", "minimumCredits", "0.001")}
         {meterField("Fallback (no usage reported)", "fallbackCredits", "0.001")}
         {meterField("Decimal precision", "precision", "1")}
@@ -385,8 +385,8 @@ function AiModelSettings() {
         {meterField("Minimum balance", "minimumBalance", "0.1")}
         {meterField("Max request size (input tokens; hard cap 16,000)", "maxRequestTokens", "1000")}
         {meterField("Max output tokens per step (hard cap 2,048)", "maxOutputTokens", "128")}
-        {meterField("USD / million input tokens", "usdPerMillionInputTokens", "0.01")}
-        {meterField("USD / million output tokens", "usdPerMillionOutputTokens", "0.01")}
+        {meterField("Internal provider cost reference — input (USD / million tokens)", "usdPerMillionInputTokens", "0.01")}
+        {meterField("Internal provider cost reference — output (USD / million tokens)", "usdPerMillionOutputTokens", "0.01")}
       </div>
       <div>
         <h3 className="font-medium">Model cost multipliers</h3>
