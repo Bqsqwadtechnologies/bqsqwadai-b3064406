@@ -308,6 +308,7 @@ export function AdminTokenPricing() {
               >
                 <option value="none">None</option>
                 <option value="second">Per second</option>
+                <option value="minute">Per minute</option>
                 <option value="page">Per page</option>
                 <option value="image">Per image</option>
               </select>
