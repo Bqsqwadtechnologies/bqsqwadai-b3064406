@@ -31,9 +31,9 @@ function toTokenRule(row: Row): TokenRule {
     id: str(row.id),
     model: str(row.model, "*"),
     provider: str(row.provider),
-    inputCreditsPer1k: num(row.inputCreditsPer1k, Number.NaN),
-    cachedInputCreditsPer1k: num(row.cachedInputCreditsPer1k, Number.NaN),
-    outputCreditsPer1k: num(row.outputCreditsPer1k, Number.NaN),
+    inputCreditsPer1k: typeof row.inputCreditsPer1k === "number" && Number.isFinite(row.inputCreditsPer1k) ? row.inputCreditsPer1k : Number.NaN,
+    cachedInputCreditsPer1k: typeof row.cachedInputCreditsPer1k === "number" && Number.isFinite(row.cachedInputCreditsPer1k) ? row.cachedInputCreditsPer1k : Number.NaN,
+    outputCreditsPer1k: typeof row.outputCreditsPer1k === "number" && Number.isFinite(row.outputCreditsPer1k) ? row.outputCreditsPer1k : Number.NaN,
     priceConfigurationError: ![row.inputCreditsPer1k, row.cachedInputCreditsPer1k, row.outputCreditsPer1k]
       .every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0),
     priceConfigurationError: ![row.inputCreditsPer1k, row.cachedInputCreditsPer1k, row.outputCreditsPer1k]
