@@ -82,9 +82,9 @@ export const DEFAULT_METERING: CreditMetering = {
 export const DEFAULT_AI_MODELS: AiModelConfig = {
   geminiChatModel: "gemini-3.6-flash",
   gatewayChatModel: "google/gemini-3.6-flash",
-  openaiDefaultModel: "gpt-5.6-luna",
-  openaiStrongModel: "gpt-5.6-terra",
-  openaiExtremeModel: "gpt-5.6-sol",
+  openaiDefaultModel: "gpt-6-luna",
+  openaiStrongModel: "gpt-6.1-terra",
+  openaiExtremeModel: "gpt-6.1-sol",
   metering: DEFAULT_METERING,
 };
 
