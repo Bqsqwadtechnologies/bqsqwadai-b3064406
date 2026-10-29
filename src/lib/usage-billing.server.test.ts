@@ -9,35 +9,69 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.get.mockResolvedValue(null);
   mocks.set.mockResolvedValue(undefined);
-  mocks.resolve.mockImplementation(async ({ provider }: { provider: string }) => ({ id: "rate", version: 1, inputUsdPerMillion: provider === "openai" ? 0.05 : 0.2, outputUsdPerMillion: provider === "openai" ? 0.25 : 0.8, cachedInputUsdPerMillion: 0.005, inputImageUsdPerMillion: 4, outputImageUsdPerMillion: 15 }));
+  mocks.resolve.mockImplementation(async ({ provider }: { provider: string }) => ({
+    id: "rate",
+    version: 1,
+    provider,
+    model: "*",
+    status: "active",
+    inputCreditsPer1k: provider === "openai" ? 0.03 : 0.1,
+    cachedInputCreditsPer1k: 0.003,
+    outputCreditsPer1k: provider === "openai" ? 0.24 : 0.8,
+    inputUsdPerMillion: provider === "openai" ? 0.05 : 0.2,
+    outputUsdPerMillion: provider === "openai" ? 0.25 : 0.8,
+    cachedInputUsdPerMillion: 0.005,
+    minimumCredits: 0,
+    plans: [],
+    features: [],
+    effectiveFrom: "",
+    updatedAt: "",
+  }));
 });
-describe("central provider calculation", () => {
-  it("charges OpenAI reference input and output rates", async () => {
+
+describe("customer-configured token credit pricing", () => {
+  it("charges the admin-configured input and output credit rates, not provider USD cost", async () => {
     const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 1_000_000 });
-    expect(result.providerCostUsd).toBe(0.3);
-    expect(result.credits).toBe(17.5146);
-    expect(result.policy.usdPerCredit).toBe(0.1199);
+    expect(result.credits).toBe(270);
+    expect(result.providerCostUsd).toBe(0);
+    expect(result.ruleVersion).toBe("rate:v1");
   });
-  it("uses Gemini's own costs, not OpenAI's", async () => {
+
+  it("uses the matching provider/model's own customer credit rates", async () => {
     const result = await priceProviderTokens({ model: "gemini-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 1_000_000 });
-    expect(result.providerCostUsd).toBe(1);
-    expect(result.credits).toBe(58.38198);
+    expect(result.credits).toBe(900);
+    expect(result.providerCostUsd).toBe(0);
   });
-  it("counts cached input once at the cached rate", async () => {
+
+  it("counts cached input once at the separately configured cached credit rate", async () => {
     const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 0, cachedInputTokens: 1_000_000 });
-    expect(result.providerCostUsd).toBe(0.005);
-    expect(result.credits).toBe(0.29191);
+    expect(result.credits).toBe(3);
   });
-  it("prices image input/output separately from text", async () => {
-    const result = await priceProviderTokens({ model: "gpt-image-1", feature: "image", inputTokens: 1_000_000, outputTokens: 0, inputImageTokens: 1_000_000, outputImageTokens: 1_000_000 });
-    expect(result.providerCostUsd).toBe(19.05);
-    expect(result.credits).toBe(1112.17681);
+
+  it("preserves seven decimal places for small configured credit rates", async () => {
+    mocks.resolve.mockResolvedValue({
+      id: "tiny-rate", version: 1, inputCreditsPer1k: 0.0001,
+      cachedInputCreditsPer1k: 0, outputCreditsPer1k: 0,
+    });
+    const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000, outputTokens: 0 });
+    expect(result.credits).toBe(0.0001);
   });
-  it("refuses missing provider costs", async () => {
+
+  it("allows an explicitly configured zero credit rate without a minimum charge", async () => {
+    mocks.resolve.mockResolvedValue({
+      id: "free-rate", version: 1, inputCreditsPer1k: 0,
+      cachedInputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0,
+    });
+    const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 10_000, outputTokens: 10_000 });
+    expect(result.credits).toBe(0);
+  });
+
+  it("refuses when no matching customer pricing rule exists", async () => {
     mocks.resolve.mockResolvedValue(null);
     await expect(priceProviderTokens({ model: "unknown", feature: "chat", inputTokens: 10, outputTokens: 10 })).rejects.toThrow("not configured");
   });
-  it("percentage saves cannot rewrite provider rates", async () => {
+
+  it("percentage policy saves cannot rewrite token credit rates", async () => {
     await saveUsageBillingPolicy({ markupPercent: 600, feePercent: 0, usdPerCredit: 0.1199 });
     expect(mocks.set).toHaveBeenCalledTimes(1);
     expect(mocks.set.mock.calls[0][0]).toBe("config/usageBilling");
