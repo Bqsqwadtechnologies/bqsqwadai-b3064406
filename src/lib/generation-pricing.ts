@@ -77,9 +77,9 @@ export const DEFAULT_GENERATION_PRICING: GenerationPricing = {
   camera: { ...DEFAULT_QUALITY_PRICING.camera },
 };
 
-const positive = (value: unknown, fallback: number, max = 100_000): number => {
+const nonNegative = (value: unknown, fallback: number, max = 100_000): number => {
   const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : fallback;
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : fallback;
 };
 
 const wholePositive = (value: unknown, fallback: number, max = 100_000): number => {
@@ -94,7 +94,7 @@ function mergeRates<K extends string>(
   const source = (stored ?? {}) as Record<string, unknown>;
   const out = {} as Record<K, number>;
   for (const key of Object.keys(defaults) as K[]) {
-    out[key] = positive(source[key], defaults[key]);
+    out[key] = nonNegative(source[key], defaults[key]);
   }
   return out;
 }
@@ -120,7 +120,7 @@ export function normaliseGenerationPricing(stored: unknown): GenerationPricing {
       maxSeconds: wholePositive(videoEdit.maxSeconds, d.videoEdit.maxSeconds, 3_600),
     },
     animation: {
-      creditsPerSecond: positive(animation.creditsPerSecond, d.animation.creditsPerSecond, 10_000),
+      creditsPerSecond: nonNegative(animation.creditsPerSecond, d.animation.creditsPerSecond, 10_000),
       maxSeconds: wholePositive(animation.maxSeconds, d.animation.maxSeconds, 3_600),
     },
     image: mergeRates(raw.image, d.image),
