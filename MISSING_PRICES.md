@@ -6,7 +6,7 @@ This is a **source-code audit only**. It does not read live Firestore pricing do
 
 ## What the website admin code supports
 
-- `src/components/admin/AdminTokenPricing.tsx` has editable customer credit rates per 1,000 uncached-input, cached-input, and output tokens.
+- `src/components/admin/AdminTokenPricing.tsx` presents editable customer credit rates per individual uncached-input, cached-input, and output token. It converts to the existing shared per-1,000-token storage fields at the UI boundary so Worker billing remains compatible.
 - The token-price inputs support seven decimal places (`step=0.0000001`) and pass the cached-input rate through the save request.
 - The same panel supports fixed and per-unit generation prices in credits.
 - The server writes token rules to `tokenPricingRules` and generation rules to `generationCostRules`.
