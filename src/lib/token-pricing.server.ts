@@ -209,6 +209,6 @@ export async function chargeForGeneration(operation: string, units = 0): Promise
       `No active cost is configured for "${operation}", so it cannot be charged.`,
     );
   }
-  const credits = Number((rule.credits + rule.creditsPerUnit * Math.max(0, units)).toFixed(5));
+  const credits = Number((rule.credits + rule.creditsPerUnit * Math.max(0, units)).toFixed(7));
   return { credits, ruleVersion: `${rule.id}:v${rule.version}` };
 }
