@@ -1,37 +1,36 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { usageCredits, type UsageBillingPolicy } from "../src/lib/usage-billing";
+import { durationUsageCredits, tokenUsageCredits } from "../src/lib/usage-billing";
 
 const vectors = JSON.parse(await readFile(new URL("./billing-test-vectors.json", import.meta.url), "utf8"));
-const policy: UsageBillingPolicy = {
-  markupPercent: vectors.defaults.markupPercent,
-  feePercent: vectors.defaults.feePercent,
-  usdPerCredit: vectors.defaults.usdPerCredit,
-  version: 1,
-};
 
-function providerCost(v: any): number {
-  const uncached = Math.max(0, v.uncachedInputTokens ?? 0);
-  const cached = Math.max(0, v.cachedInputTokens ?? 0);
-  const output = Math.max(0, v.outputTokens ?? 0);
-  return uncached * vectors.defaults.openAiInputUsdPerToken
-    + cached * vectors.defaults.openAiCachedInputUsdPerToken
-    + output * vectors.defaults.openAiOutputUsdPerToken;
-}
-
-describe("shared cross-platform billing vectors", () => {
-  it("matches all token vectors to five decimal places, including cached input", () => {
+describe("website-admin credit pricing vectors", () => {
+  it("charges uncached, cached and output tokens from explicit credit rates", () => {
     for (const vector of vectors.cases.filter((v: any) => v.kind === "tokens")) {
-      const cost = providerCost(vector);
-      expect(usageCredits(cost, policy), vector.id).toBe(vector.expectedCredits);
+      expect(tokenUsageCredits(
+        { inputTokens: vector.inputTokens, cachedInputTokens: vector.cachedInputTokens, outputTokens: vector.outputTokens },
+        vector.rates,
+      ), vector.id).toBe(vector.expectedCredits);
     }
   });
 
-  it("matches the configured per-minute usage vectors", () => {
-    for (const vector of vectors.cases.filter((v: any) => v.kind === "minute")) {
-      const cost = vector.providerCostUsd * (60 / 60);
-      expect(usageCredits(cost, policy), vector.id).toBe(vector.expectedCredits);
+  it("supports credit prices down to seven decimal places and intentional zero rates", () => {
+    const fractional = vectors.cases.find((v: any) => v.id === "fractional-rate");
+    const zero = vectors.cases.find((v: any) => v.id === "explicit-zero-pricing");
+    expect(tokenUsageCredits(fractional, fractional.rates)).toBe(fractional.expectedCredits);
+    expect(tokenUsageCredits(zero, zero.rates)).toBe(zero.expectedCredits);
+  });
+
+  it("prices durations directly in configured credits per minute", () => {
+    for (const vector of vectors.cases.filter((v: any) => v.kind === "duration")) {
+      expect(durationUsageCredits(vector.seconds, vector.creditsPerMinute), vector.id).toBe(vector.expectedCredits);
+    }
+  });
+
+  it("keeps fixed-operation prices as administrator-entered credits", () => {
+    for (const vector of vectors.cases.filter((v: any) => v.kind === "fixed")) {
+      expect(vector.configuredCredits, vector.id).toBe(vector.expectedCredits);
     }
   });
 });
@@ -46,4 +45,10 @@ it("settles web chat from measured provider usage without a flat per-message fal
   expect(settlement).toContain("priceProviderTokens");
   expect(settlement).toContain("measured?.credits ?? 0");
   expect(settlement).not.toMatch(/measured\?\.credits\s*\?\?\s*[1-9]/);
+});
+
+it("does not invent a default token-price rule when the admin has not configured one", async () => {
+  const source = await readFile(resolve(process.cwd(), "src/lib/token-pricing.server.ts"), "utf8");
+  expect(source).not.toContain("token-reference");
+  expect(source).not.toContain("inputCreditsPer1k: 0.03");
 });
