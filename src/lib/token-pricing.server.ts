@@ -26,23 +26,35 @@ export class PricingUnavailableError extends Error {
 }
 
 function toTokenRule(row: Row): TokenRule {
+  const ratesOk = [row.inputCreditsPer1k, row.cachedInputCreditsPer1k, row.outputCreditsPer1k].every(
+    (rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0,
+  );
   return {
     ...tokenRates(row),
     id: str(row.id),
     model: str(row.model, "*"),
     provider: str(row.provider),
-    inputCreditsPer1k: typeof row.inputCreditsPer1k === "number" && Number.isFinite(row.inputCreditsPer1k) ? row.inputCreditsPer1k : Number.NaN,
-    cachedInputCreditsPer1k: typeof row.cachedInputCreditsPer1k === "number" && Number.isFinite(row.cachedInputCreditsPer1k) ? row.cachedInputCreditsPer1k : Number.NaN,
-    outputCreditsPer1k: typeof row.outputCreditsPer1k === "number" && Number.isFinite(row.outputCreditsPer1k) ? row.outputCreditsPer1k : Number.NaN,
-    priceConfigurationError: ![row.inputCreditsPer1k, row.cachedInputCreditsPer1k, row.outputCreditsPer1k]
-      .every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0),
-    priceConfigurationError: ![row.inputCreditsPer1k, row.cachedInputCreditsPer1k, row.outputCreditsPer1k]
-      .every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0),
+    inputCreditsPer1k:
+      typeof row.inputCreditsPer1k === "number" && Number.isFinite(row.inputCreditsPer1k)
+        ? row.inputCreditsPer1k
+        : Number.NaN,
+    cachedInputCreditsPer1k:
+      typeof row.cachedInputCreditsPer1k === "number" && Number.isFinite(row.cachedInputCreditsPer1k)
+        ? row.cachedInputCreditsPer1k
+        : Number.NaN,
+    outputCreditsPer1k:
+      typeof row.outputCreditsPer1k === "number" && Number.isFinite(row.outputCreditsPer1k)
+        ? row.outputCreditsPer1k
+        : Number.NaN,
+    priceConfigurationError: !ratesOk,
     inputUsdPerMillion: typeof row.inputUsdPerMillion === "number" ? row.inputUsdPerMillion : undefined,
     outputUsdPerMillion: typeof row.outputUsdPerMillion === "number" ? row.outputUsdPerMillion : undefined,
-    cachedInputUsdPerMillion: typeof row.cachedInputUsdPerMillion === "number" ? row.cachedInputUsdPerMillion : undefined,
-    inputImageUsdPerMillion: typeof row.inputImageUsdPerMillion === "number" ? row.inputImageUsdPerMillion : undefined,
-    outputImageUsdPerMillion: typeof row.outputImageUsdPerMillion === "number" ? row.outputImageUsdPerMillion : undefined,
+    cachedInputUsdPerMillion:
+      typeof row.cachedInputUsdPerMillion === "number" ? row.cachedInputUsdPerMillion : undefined,
+    inputImageUsdPerMillion:
+      typeof row.inputImageUsdPerMillion === "number" ? row.inputImageUsdPerMillion : undefined,
+    outputImageUsdPerMillion:
+      typeof row.outputImageUsdPerMillion === "number" ? row.outputImageUsdPerMillion : undefined,
     minimumCredits: num(row.minimumCredits),
     status: (str(row.status, "inactive") as TokenRule["status"]) ?? "inactive",
     effectiveFrom: str(row.effectiveFrom),
@@ -74,21 +86,36 @@ export async function listTokenRules(): Promise<TokenRule[]> {
 }
 
 export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
-  // Customer prices are the credit-per-1,000-token fields on the admin form.
-  // Optional USD-per-million values are internal provider-cost telemetry only.
-  // Keep their derived per-token mirrors consistent when those private values
-  // are supplied, without using them to determine customer credit charges.
   const derivedRates = tokenRates(rule);
   const rates: typeof derivedRates = {
     ...derivedRates,
-    ...(typeof rule.inputUsdPerMillion === "number" ? { inputUsdPerToken: rule.inputUsdPerMillion / 1_000_000 } : {}),
-    ...(typeof rule.outputUsdPerMillion === "number" ? { outputUsdPerToken: rule.outputUsdPerMillion / 1_000_000 } : {}),
-    ...(typeof rule.cachedInputUsdPerMillion === "number" ? { cachedInputUsdPerToken: rule.cachedInputUsdPerMillion / 1_000_000 } : {}),
-    ...(typeof rule.inputImageUsdPerMillion === "number" ? { inputImageUsdPerToken: rule.inputImageUsdPerMillion / 1_000_000 } : {}),
-    ...(typeof rule.outputImageUsdPerMillion === "number" ? { outputImageUsdPerToken: rule.outputImageUsdPerMillion / 1_000_000 } : {}),
+    ...(typeof rule.inputUsdPerMillion === "number"
+      ? { inputUsdPerToken: rule.inputUsdPerMillion / 1_000_000 }
+      : {}),
+    ...(typeof rule.outputUsdPerMillion === "number"
+      ? { outputUsdPerToken: rule.outputUsdPerMillion / 1_000_000 }
+      : {}),
+    ...(typeof rule.cachedInputUsdPerMillion === "number"
+      ? { cachedInputUsdPerToken: rule.cachedInputUsdPerMillion / 1_000_000 }
+      : {}),
+    ...(typeof rule.inputImageUsdPerMillion === "number"
+      ? { inputImageUsdPerToken: rule.inputImageUsdPerMillion / 1_000_000 }
+      : {}),
+    ...(typeof rule.outputImageUsdPerMillion === "number"
+      ? { outputImageUsdPerToken: rule.outputImageUsdPerMillion / 1_000_000 }
+      : {}),
   };
-  for (const value of [...Object.values(rates), rule.inputUsdPerMillion, rule.outputUsdPerMillion, rule.cachedInputUsdPerMillion, rule.inputImageUsdPerMillion, rule.outputImageUsdPerMillion]) {
-    if (value !== undefined && (!Number.isFinite(value) || value < 0)) throw new PricingUnavailableError("Provider costs must be finite and non-negative.");
+  for (const value of [
+    ...Object.values(rates),
+    rule.inputUsdPerMillion,
+    rule.outputUsdPerMillion,
+    rule.cachedInputUsdPerMillion,
+    rule.inputImageUsdPerMillion,
+    rule.outputImageUsdPerMillion,
+  ]) {
+    if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+      throw new PricingUnavailableError("Provider costs must be finite and non-negative.");
+    }
   }
   const id = rule.id || newId();
   const record: TokenRule = {
@@ -134,12 +161,18 @@ export async function resolveTokenRule(input: {
 }): Promise<TokenRule | null> {
   const rules = (await listTokenRules()).filter((rule) => {
     if (rule.status !== "active") return false;
-    // A rule is billable only when all customer credit rates are explicitly saved.
-    if (![rule.inputCreditsPer1k, rule.cachedInputCreditsPer1k, rule.outputCreditsPer1k]
-      .every((rate) => Number.isFinite(rate) && rate >= 0)) return false;
+    if (
+      ![rule.inputCreditsPer1k, rule.cachedInputCreditsPer1k, rule.outputCreditsPer1k].every(
+        (rate) => Number.isFinite(rate) && rate >= 0,
+      )
+    ) {
+      return false;
+    }
     if (rule.provider && rule.provider !== input.provider) return false;
     if (rule.model !== "*" && rule.model !== input.model) return false;
-    if (rule.features.length > 0 && (!input.feature || !rule.features.includes(input.feature))) return false;
+    if (rule.features.length > 0 && (!input.feature || !rule.features.includes(input.feature))) {
+      return false;
+    }
     if (rule.plans.length > 0 && (!input.planId || !rule.plans.includes(input.planId))) return false;
     if (rule.effectiveFrom && new Date(rule.effectiveFrom).getTime() > Date.now()) return false;
     return true;
@@ -149,10 +182,6 @@ export async function resolveTokenRule(input: {
   return null;
 }
 
-/**
- * Prices measured usage. `inputTokens`/`outputTokens` must come from the
- * provider's own usage report — never from a client estimate.
- */
 export async function chargeForTokens(input: {
   model: string;
   provider: string;
@@ -174,16 +203,17 @@ export async function chargeForTokens(input: {
   };
 }
 
-/** Price for a non-token generation. Throws when no active rule exists. */
-export async function chargeForGeneration(operation: string, units = 0): Promise<{
-  credits: number;
-  ruleVersion: string;
-}> {
+export async function chargeForGeneration(
+  operation: string,
+  units = 0,
+): Promise<{ credits: number; ruleVersion: string }> {
   const rules = await listGenerationRules();
   const rule = rules.find((r) => r.operation === operation && r.status === "active");
   if (!rule) {
-    // A saved inactive rule disables the operation; defaults never override it.
-    if (!rules.some((r) => r.operation === operation) && (operation === "web.search" || operation === "web.research")) {
+    if (
+      !rules.some((r) => r.operation === operation) &&
+      (operation === "web.search" || operation === "web.research")
+    ) {
       return { credits: DEFAULT_SEARCH_CREDITS[operation], ruleVersion: "search-default:v2" };
     }
     throw new PricingUnavailableError(
