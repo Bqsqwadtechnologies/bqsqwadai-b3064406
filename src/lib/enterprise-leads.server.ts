@@ -107,6 +107,7 @@ export async function recordEnterpriseLead(
     emailed: false,
     createdAt,
   });
+  await notifyBusinessLeadAdmins({ id, name: lead.fullName, company: lead.companyName });
 
   const emailed = await notifyEnterpriseTeam(lead, id);
   if (emailed) {
