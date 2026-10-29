@@ -661,7 +661,7 @@ export const adminSaveTokenRule = createServerFn({ method: "POST" })
           model: z.string().trim().min(1).max(160),
           provider: z.string().trim().min(1).max(80),
           inputCreditsPer1k: z.number().finite().min(0).max(100_000),
-          cachedInputCreditsPer1k: z.number().finite().min(0).max(100_000).optional(),
+          cachedInputCreditsPer1k: z.number().finite().min(0).max(100_000),
           outputCreditsPer1k: z.number().finite().min(0).max(100_000),
           inputUsdPerMillion: z.number().finite().min(0).optional(),
           outputUsdPerMillion: z.number().finite().min(0).optional(),
