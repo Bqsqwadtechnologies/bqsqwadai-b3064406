@@ -8,7 +8,9 @@
  * domain or API key can never drop a lead.
  */
 import { sendLovableEmail } from "@lovable.dev/email-js";
-import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { ADMIN_EMAIL, adminGetDoc, adminListDocs, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
+import { hasAdminPermission, type AdminRole, type AdminPermission } from "@/lib/admin-roles";
+import { notifyTaskComplete } from "@/lib/notifications.server";
 
 export const ENTERPRISE_INBOX = "hello@bqsqwadai.com";
 
@@ -127,6 +129,54 @@ export async function recordEnterpriseLead(
 }
 
 
+/** Deliver a shared in-app + push notification to admins who can manage business leads. */
+async function notifyBusinessLeadAdmins(
+  lead: { id: string; name: string; company: string },
+): Promise<void> {
+  const marker = `businessLeadAdminNotifications/${lead.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 120)}`;
+  try {
+    if (await adminGetDoc(marker)) return;
+    const rows = await adminListDocs("adminAccounts").catch(() => []);
+    const recipients = new Set<string>();
+    for (const row of rows) {
+      if (row.revoked === true) continue;
+      const uid = String(row.uid ?? row.id ?? "").trim();
+      const role = String(row.role ?? "support_admin") as AdminRole;
+      const extras = Array.isArray(row.extraPermissions)
+        ? row.extraPermissions.map(String) as AdminPermission[]
+        : [];
+      if (uid && hasAdminPermission(role, extras, "business.manage")) recipients.add(uid);
+    }
+    // The verified platform owner may not have a separate adminAccounts row.
+    const owners = await adminQuery({
+      from: [{ collectionId: "users" }],
+      where: { fieldFilter: { field: { fieldPath: "email" }, op: "EQUAL", value: { stringValue: ADMIN_EMAIL } } },
+      limit: 5,
+    } as never).catch(() => []);
+    for (const row of owners) {
+      const uid = String(row.id ?? row.uid ?? "").trim();
+      if (uid) recipients.add(uid);
+    }
+    await Promise.all([...recipients].map(async (uid) => {
+      await notifyTaskComplete({
+        uid,
+        kind: "system",
+        title: "New Contact Sales request",
+        body: `${lead.name} from ${lead.company} requested a business-plan discussion.`,
+        link: "/admin?section=business",
+      });
+    }));
+    await adminSetDoc(marker, {
+      leadId: lead.id,
+      notifiedAdminUids: [...recipients],
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    // Notification failure must never discard a persisted sales lead.
+    console.error("[contact-sales] admin notification failed", error);
+  }
+}
+
 /** Best-effort email notification for the Business Plan Contact Sales form.
  * The lead is persisted in businessLeads before this function is called.
  * Configure CONTACT_SALES_INBOX as a comma-separated list; otherwise use the sales inbox.
@@ -134,6 +184,7 @@ export async function recordEnterpriseLead(
 export async function notifyBusinessLead(
   lead: { id: string; name: string; email: string; company: string; phone?: string; teamSize?: string; message: string },
 ): Promise<boolean> {
+  await notifyBusinessLeadAdmins(lead);
   const apiKey = process.env["LOVABLE_API_KEY"];
   const from = senderDomain();
   const routing = await adminGetDoc("config/contactSalesNotifications").catch(() => null);
