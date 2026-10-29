@@ -33,19 +33,20 @@ describe("customer-configured token credit pricing", () => {
   it("charges the admin-configured input and output credit rates, not provider USD cost", async () => {
     const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 1_000_000 });
     expect(result.credits).toBe(270);
-    expect(result.providerCostUsd).toBe(0);
+    expect(result.providerCostUsd).toBe(0.3);
     expect(result.ruleVersion).toBe("rate:v1");
   });
 
   it("uses the matching provider/model's own customer credit rates", async () => {
     const result = await priceProviderTokens({ model: "gemini-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 1_000_000 });
     expect(result.credits).toBe(900);
-    expect(result.providerCostUsd).toBe(0);
+    expect(result.providerCostUsd).toBe(1);
   });
 
   it("counts cached input once at the separately configured cached credit rate", async () => {
     const result = await priceProviderTokens({ model: "gpt-reference", feature: "chat", inputTokens: 1_000_000, outputTokens: 0, cachedInputTokens: 1_000_000 });
     expect(result.credits).toBe(3);
+    expect(result.providerCostUsd).toBe(0.005);
   });
 
   it("preserves seven decimal places for small configured credit rates", async () => {
