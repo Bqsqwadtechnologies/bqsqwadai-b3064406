@@ -1510,9 +1510,31 @@ export async function settleChatReservation(id: string, _actualCost: number, usa
   if (usage.status === "failed") return finishChatReservation(id, 0, "released", usage);
   const hasUsage = (usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0;
   const { priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const measured = hasUsage ? await priceProviderTokens({ model: usage.model ?? reservation.modelId,
-    provider: usage.provider, feature: "chat", inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0,
-    cachedInputTokens: usage.cachedInputTokens ?? 0 }) : null;
+  let measured: Awaited<ReturnType<typeof priceProviderTokens>> | null = null;
+  if (hasUsage) {
+    try {
+      measured = await priceProviderTokens({
+        model: usage.model ?? reservation.modelId,
+        provider: usage.provider,
+        feature: "chat",
+        inputTokens: usage.inputTokens ?? 0,
+        outputTokens: usage.outputTokens ?? 0,
+        cachedInputTokens: usage.cachedInputTokens ?? 0,
+      });
+    } catch (error) {
+      // Admin-bypassed requests still need a usage record even if a price rule
+      // is missing or the provider reports a model alias. Do not invent a charge;
+      // retain the real token counts and flag the missing pricing for audit.
+      if (!reservation.admin) throw error;
+      return finishChatReservation(id, 0, "settled", {
+        ...usage,
+        estimatedApiCostUsd: 0,
+        billingPolicyVersion: 0,
+        providerRateVersion: "unreported",
+        billingPricingError: error instanceof Error ? error.message.slice(0, 300) : "Pricing unavailable",
+      });
+    }
+  }
   // No invented flat fee if provider usage is absent.
   return finishChatReservation(id, measured?.credits ?? 0, "settled", { ...usage,
     estimatedApiCostUsd: measured?.providerCostUsd ?? 0, billingPolicyVersion: measured?.policy.version ?? 0,
