@@ -175,7 +175,11 @@ export const Route = createFileRoute("/api/chat")({
           });
 
           // 2. Get Isolated Model
-          const { model, modelId: MODEL_ID } = getMainChatModel(tier);
+          const initialMainChat = getMainChatModel(tier);
+          const MODEL_ID = initialMainChat.modelId;
+          let model = initialMainChat.model;
+          let getUsageTarget = initialMainChat.getUsageTarget;
+          let geminiFallbackModelId: string | undefined;
           logTrace(ctx, "Routing to model", { modelId: MODEL_ID, tier });
 
           let uid = "GUEST";
@@ -242,9 +246,10 @@ export const Route = createFileRoute("/api/chat")({
           // This is checked before streamText so missing prices cannot become
           // unpriced API spend followed by a silently released reservation.
           try {
-            const [{ resolveTokenRule }, { getBalance }] = await Promise.all([
+            const [{ resolveTokenRule }, { getBalance }, { getGeminiApiKey }] = await Promise.all([
               import("@/lib/token-pricing.server"),
               import("@/lib/credits.server"),
+              import("@/lib/ai-gateway.server"),
             ]);
             const balance = await getBalance(uid);
             const priceRule = await resolveTokenRule({
@@ -267,6 +272,27 @@ export const Route = createFileRoute("/api/chat")({
                 { status: 503, headers: { "Content-Type": "application/json" } },
               );
             }
+
+            // Gemini is a temporary fallback only when its own customer credit
+            // rule is active. Otherwise OpenAI remains primary without risking
+            // an unpriced fallback request.
+            const geminiKey = getGeminiApiKey();
+            const candidateGeminiModel = String(aiModelConfig.geminiChatModel || "").trim();
+            if (geminiKey && candidateGeminiModel) {
+              const geminiRule = await resolveTokenRule({
+                model: candidateGeminiModel,
+                provider: "google-gemini",
+                feature: "chat",
+                planId: balance.plan,
+              });
+              if (geminiRule) {
+                geminiFallbackModelId = candidateGeminiModel;
+              } else {
+                logTrace(ctx, "Gemini fallback disabled because its credit prices are not configured", {
+                  modelId: candidateGeminiModel,
+                });
+              }
+            }
           } catch (pricingError) {
             logError(ctx, "Chat pricing preflight failed", pricingError);
             return new Response(
@@ -276,6 +302,13 @@ export const Route = createFileRoute("/api/chat")({
               }),
               { status: 503, headers: { "Content-Type": "application/json" } },
             );
+          }
+
+          if (geminiFallbackModelId) {
+            const fallbackReady = getMainChatModel(tier, { geminiFallbackModelId });
+            model = fallbackReady.model;
+            getUsageTarget = fallbackReady.getUsageTarget;
+            logTrace(ctx, "Gemini emergency fallback armed", { modelId: geminiFallbackModelId });
           }
 
           // Shared long-term memory is the canonical aiMemories collection used by Android too.
@@ -310,14 +343,23 @@ export const Route = createFileRoute("/api/chat")({
             // reservation service applies the server-side admin bypass unless
             // Plan Test Mode is enabled; in test mode the real preflight estimate
             // must still prevent an unaffordable provider request.
-            const costResult = await estimateChatCost({
+            const primaryCost = await estimateChatCost({
               inputTokens: estimatedInputTokens,
               modelId: MODEL_ID,
               expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
             });
+            let estimatedCost = primaryCost.credits;
+            if (geminiFallbackModelId) {
+              const fallbackCost = await estimateChatCost({
+                inputTokens: estimatedInputTokens,
+                modelId: geminiFallbackModelId,
+                expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
+              });
+              estimatedCost = Math.max(estimatedCost, fallbackCost.credits);
+            }
             const reservation = await reserveChatCredits({
               uid,
-              estimatedCost: costResult.credits,
+              estimatedCost,
               requestId: ctx.requestId,
               modelId: MODEL_ID,
             });
@@ -759,10 +801,11 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                       if (reservationId) {
                         const { reportedTurnUsage } = await import("@/lib/provider-usage");
                         try {
+                          const usedModel = getUsageTarget();
                           await settleChatReservation(reservationId, 0, {
                             ...reportedTurnUsage(res),
-                            model: res.response?.modelId ?? MODEL_ID,
-                            provider: "openai",
+                            model: usedModel.modelId,
+                            provider: usedModel.provider,
                             requestId: ctx.requestId,
                             status: "completed"
                           });
