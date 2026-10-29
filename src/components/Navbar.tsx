@@ -10,6 +10,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 const links = [
   { to: "/", label: "Home" },
   { to: "/chat", label: "AI Chat" },
+  { to: "/teams", label: "Teams" },
   { to: "/camera", label: "Live Camera" },
   { to: "/voice", label: "Live Voice" },
   { to: "/translator", label: "Translator" },
@@ -60,7 +61,6 @@ export function Navbar() {
             <>
               <NotificationCenter />
               {isAdmin && (
-
                 <Button asChild variant="ghost" size="sm">
                   <Link to="/admin">
                     <Shield className="mr-2 size-4" />
