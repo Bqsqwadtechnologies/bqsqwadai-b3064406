@@ -1,16 +1,8 @@
 /**
- * AI task notifications (server only).
+ * AI task + product notifications (server only).
  *
- * Every finished AI task (chat reply, image, video, agent training, file
- * generation) writes one notification row for the user and — best effort —
- * delivers an FCM push so the result can be opened from the lock screen.
- *
- * Firestore
- *  - notifications/{uid}/items/{id}
- *      kind, title, body, link, read, createdAt
- *
- * Honesty rule: push delivery is best effort. When no device token exists the
- * row is still stored so the in-app notification centre stays truthful.
+ * Firestore: notifications/{uid}/items/{id}
+ * Push is best effort; in-app history is always stored.
  */
 import {
   adminDeleteDoc,
@@ -28,14 +20,20 @@ export type NotificationKind =
   | "video-edit"
   | "file"
   | "training"
-  | "system";
+  | "system"
+  | "team_invite"
+  | "team_join"
+  | "team_message"
+  | "task"
+  | "sales"
+  | "plan"
+  | "credits";
 
 export type AppNotification = {
   id: string;
   kind: NotificationKind;
   title: string;
   body: string;
-  /** In-app route that opens the finished result. */
   link: string;
   read: boolean;
   createdAt: string;
@@ -47,10 +45,6 @@ function clean(value: string, max: number): string {
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-/**
- * Stores one notification and pushes it. Never throws: a notification failure
- * must never break the AI task that produced the result.
- */
 export async function notifyTaskComplete(input: {
   uid: string;
   kind: NotificationKind;
@@ -103,7 +97,7 @@ export async function listNotifications(uid: string, limit = 40): Promise<AppNot
   return rows
     .map((row) => ({
       id: String(row.id ?? ""),
-      kind: (String(row.kind ?? "system") as NotificationKind),
+      kind: String(row.kind ?? "system") as NotificationKind,
       title: String(row.title ?? "BQ Sqwad AI"),
       body: String(row.body ?? ""),
       link: String(row.link ?? "/chat"),
@@ -136,7 +130,6 @@ export async function markAllNotificationsRead(uid: string): Promise<number> {
   return changed;
 }
 
-/** Keeps the per-user history bounded so reads stay fast. */
 async function pruneNotifications(uid: string): Promise<void> {
   const rows = await adminListDocs(`notifications/${uid}/items`).catch(() => []);
   if (rows.length <= MAX_ROWS) return;
