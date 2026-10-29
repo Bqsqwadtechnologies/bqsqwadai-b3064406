@@ -98,7 +98,33 @@ export async function saveConnectionRates(rates: ConnectionRates) {
 }
 
 export async function priceProviderDuration(kind: keyof ConnectionRates, seconds: number) {
-  const [rates, policy] = await Promise.all([getConnectionRates(), getUsageBillingPolicy()]);
+  if (!Number.isFinite(seconds) || seconds < 0) throw new Error("Invalid duration usage.");
+  const operationByKind: Record<keyof ConnectionRates, string> = {
+    liveVoiceUsdPerMinute: "live.voice",
+    liveCameraUsdPerMinute: "live.camera",
+    transcriptionUsdPerMinute: "speech.transcribe",
+  };
+  const operation = operationByKind[kind];
+  const [{ listGenerationRules }, rates, policy] = await Promise.all([
+    import("@/lib/token-pricing.server"),
+    getConnectionRates(),
+    getUsageBillingPolicy(),
+  ]);
+  const rule = (await listGenerationRules()).find((candidate) =>
+    candidate.operation === operation && candidate.status === "active",
+  );
+  if (!rule) {
+    throw new PricingUnavailableError(
+      `No active credit price is configured for "${operation}". Configure it in the website admin dashboard before starting this feature.`,
+    );
+  }
+  if (rule.unit !== "none" && rule.unit !== "second" && rule.unit !== "minute") {
+    throw new PricingUnavailableError(`The credit-price unit for "${operation}" must be seconds or minutes.`);
+  }
+  const units = rule.unit === "minute" ? seconds / 60 : rule.unit === "second" ? seconds : 0;
+  const credits = Number((rule.credits + rule.creditsPerUnit * units).toFixed(7));
+  // USD is retained only as private provider-spend telemetry; it never sets
+  // the customer credit charge.
   const providerCostUsd = durationCost(seconds, rates[kind]);
-  return { credits: usageCredits(providerCostUsd, policy), providerCostUsd, policy };
+  return { credits, providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}` };
 }
