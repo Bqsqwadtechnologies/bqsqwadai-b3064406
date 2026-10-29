@@ -243,7 +243,7 @@ export const saveVideoModelAdmin = createServerFn({ method: "POST" })
         provider: z.enum(["heygen"]).optional(),
         providerModel: z.string().trim().min(1).max(80).optional(),
         active: z.boolean().optional(),
-        creditPerSecond: z.number().positive().max(500).optional(),
+        creditPerSecond: z.number().min(0).max(500).optional(),
         durations: z.array(z.number().int().min(1).max(60)).min(1).max(12).optional(),
         providerDurations: z.array(z.number().int().min(1).max(60)).min(1).max(12).optional(),
         resolution: z.string().trim().min(2).max(24).optional(),
