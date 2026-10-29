@@ -28,6 +28,8 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   minimumCredits: number;
   /** Read-time warning only; true when stored customer credit rates are incomplete. */
   priceConfigurationError?: boolean;
+  /** Read-time warning only; true when stored customer credit rates are incomplete. */
+  priceConfigurationError?: boolean;
   status: "active" | "inactive";
   effectiveFrom: string;
   /** Empty array = all plans. */
