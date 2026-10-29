@@ -51,11 +51,15 @@ export function withFallback<T>(primary: T, fallbacks: unknown[], onFallback?: (
   const chain = [primary, ...fallbacks].filter(Boolean) as AnyModel[];
   if (chain.length < 2) return primary;
   const head = chain[0];
+  // Keep failover sticky for this model instance/request. Multi-step tool calls
+  // must not jump back to a failing primary midway through one response; a new
+  // request creates a new wrapper and tries the primary again.
+  let activeIndex = 0;
   const label = (m: AnyModel) => `${m.provider ?? "?"}:${m.modelId ?? "?"}`;
 
   const run = async <R>(call: (m: AnyModel) => Promise<R>): Promise<R> => {
     let lastError: unknown;
-    for (let i = 0; i < chain.length; i++) {
+    for (let i = activeIndex; i < chain.length; i++) {
       try {
         return await call(chain[i]);
       } catch (error) {
@@ -64,6 +68,7 @@ export function withFallback<T>(primary: T, fallbacks: unknown[], onFallback?: (
         lastError = error;
         const next = chain[i + 1];
         if (next) {
+          activeIndex = i + 1;
           console.warn(`[ai-fallback] ${label(chain[i])} failed → ${label(next)}`, error instanceof Error ? error.message : error);
           onFallback?.(label(chain[i]), label(next), error);
         }
