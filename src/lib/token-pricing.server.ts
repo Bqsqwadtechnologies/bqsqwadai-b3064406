@@ -70,10 +70,10 @@ export async function listTokenRules(): Promise<TokenRule[]> {
 }
 
 export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
-  // The admin form edits USD-per-million values. They are the source of truth
-  // for this form, so overwrite any older derived per-token mirrors on save.
-  // Otherwise an old inputUsdPerToken value can silently override a newly
-  // configured inputUsdPerMillion rate in the Worker.
+  // Customer prices are the credit-per-1,000-token fields on the admin form.
+  // Optional USD-per-million values are internal provider-cost telemetry only.
+  // Keep their derived per-token mirrors consistent when those private values
+  // are supplied, without using them to determine customer credit charges.
   const derivedRates = tokenRates(rule);
   const rates: typeof derivedRates = {
     ...derivedRates,
