@@ -50,8 +50,27 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   const cachedRate = Number(rule.cachedInputCreditsPer1k);
   const cachedInputCreditsPer1k = Number.isFinite(cachedRate) ? Math.max(0, cachedRate) : 0.003;
   const outputCreditsPer1k = Number.isFinite(rule.outputCreditsPer1k) ? Math.max(0, rule.outputCreditsPer1k) : 0.24;
-  const credits = Number((uncachedInputTokens * inputCreditsPer1k / 1000 + (input.cachedInputTokens ?? 0) * cachedInputCreditsPer1k / 1000 + input.outputTokens * outputCreditsPer1k / 1000).toFixed(7));
-  return { credits, providerCostUsd: 0, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
+  const cachedInputTokens = Math.min(input.inputTokens, Math.max(0, input.cachedInputTokens ?? 0));
+  const inputUsdPerMillion = Number.isFinite(rule.inputUsdPerMillion)
+    ? Math.max(0, Number(rule.inputUsdPerMillion))
+    : Number.isFinite(rule.inputUsdPerToken) ? Math.max(0, Number(rule.inputUsdPerToken) * 1_000_000) : undefined;
+  const outputUsdPerMillion = Number.isFinite(rule.outputUsdPerMillion)
+    ? Math.max(0, Number(rule.outputUsdPerMillion))
+    : Number.isFinite(rule.outputUsdPerToken) ? Math.max(0, Number(rule.outputUsdPerToken) * 1_000_000) : undefined;
+  const cachedUsdPerMillion = Number.isFinite(rule.cachedInputUsdPerMillion)
+    ? Math.max(0, Number(rule.cachedInputUsdPerMillion))
+    : Number.isFinite(rule.cachedInputUsdPerToken)
+      ? Math.max(0, Number(rule.cachedInputUsdPerToken) * 1_000_000)
+      : inputUsdPerMillion;
+  // Customer credits use the admin-entered credit rates above. Provider USD
+  // rates are calculated separately for private spend/profit reporting.
+  const providerCostUsd = inputUsdPerMillion === undefined || outputUsdPerMillion === undefined
+    ? 0
+    : (uncachedInputTokens / 1_000_000) * inputUsdPerMillion +
+      (cachedInputTokens / 1_000_000) * (cachedUsdPerMillion ?? inputUsdPerMillion) +
+      (input.outputTokens / 1_000_000) * outputUsdPerMillion;
+  const credits = Number((uncachedInputTokens * inputCreditsPer1k / 1000 + cachedInputTokens * cachedInputCreditsPer1k / 1000 + input.outputTokens * outputCreditsPer1k / 1000).toFixed(7));
+  return { credits, providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
 }
 
 export async function getConnectionRates(): Promise<ConnectionRates> {
