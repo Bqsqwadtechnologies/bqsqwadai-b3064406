@@ -49,19 +49,18 @@ Status: implementation baseline; runtime verification remains required.
 - Push tokens are canonical in `pushTokens/{token}`; consent state is `users/{uid}.consents` with history in `consentEvents`.
 - Companion, Learning, TruthGuard, Life Mathis, and Frontier data use the website's canonical models and authenticated native endpoints. Device permissions, camera/microphone state, flashlight and local audio volume remain device-local.
 
-### Canonical billing formula
-```
-customerUsd = providerCostUsd * (1 + markupPercent / 100) * (1 + feePercent / 100)
-credits = round5(customerUsd / usdPerCredit)
-```
-Defaults apply only when `config/usageBilling` is missing: markup 85%, fee allowance 15%, USD per credit 0.07999 (the $79.99 / 1,000-credit reference). The Worker records an administrator-visible warning when this fallback is active. An existing valid admin configuration remains authoritative; an invalid existing document fails safely.
+### Canonical billing and model configuration
 
-- Token charges use provider-reported uncached input, cached input and output token counts, and the active matching `tokenPricingRules` rule. Do not impose a minimum charge.
-- Voice, camera, screen-share and transcription costs use canonical `config/providerConnections` rates and elapsed seconds; do not round elapsed time up to whole minutes. An explicit `creditsPerMinute: 0` means free.
-- Fixed-price generation rules are final customer prices and receive no second markup. Reference fixed prices: web search 1.7 credits and deep research 5 credits.
-- Live plan-included features cost zero while entitlement is active. Deduction order is daily-free, subscription, permanent; refunds return to the original buckets. Configured admin accounts are unlimited.
-- One charge creates one `creditTransactions` row and one `providerUsage` row with a breakdown. Responses expose safe `creditsCharged` and breakdown fields; provider USD rates and secrets are never exposed to normal clients.
-- Web search runs only when requested/needed, charges once per question only if usable sources were returned, and appears as a separate fixed-price line item.
+- Customer-facing AI prices are denominated in **credits**, not USD. The website admin dashboard is the only place to edit these rules; Android and website request handlers must read the same canonical Firebase configuration.
+- `tokenPricingRules/{id}` stores the customer price for each provider/model in credits per 1,000 uncached input tokens, cached input tokens, and output tokens. The admin form supports fractional values down to seven decimal places, including an explicit zero.
+- `generationCostRules/{id}` stores fixed and per-unit generation prices in credits (image, video, audio/transcription and other priced operations). These configured credit amounts are final customer charges and must not be converted from USD or marked up a second time.
+- `config/aiModels` stores the canonical main-chat model, metering values and enforced per-request limits. The current main-chat model is `gpt-6-luna`; provider/model selection must not silently switch to a blocked or more expensive model.
+- Optional provider USD rates are private operational telemetry for estimating platform spend and auditing provider usage only. They must never determine a customer's credit deduction or be shown as customer prices.
+- `config/providerConnections` stores internal provider rates for metered voice/camera/transcription connections. Any customer charge must still resolve to an administrator-configured credit price.
+- All token and generation pricing changes must be written by authenticated, server-authorized admin handlers, audited, and read by the website and Android Worker from the same canonical Firebase project. The Worker may cache settings briefly, so changes should take effect after its documented cache expires.
+- Every signed-in chat request, including an admin request, must produce a `providerUsage` record from provider-reported token usage. Admin bypass can set the customer credit charge to zero, but must not skip provider-usage telemetry. Plan Test Mode should continue to follow normal credit preflight and settlement rules.
+- Main chat enforces a maximum estimated input of 8,000 tokens and a maximum output of 512 tokens per model step. Existing stored settings above these limits are clamped by the server; the admin UI cannot raise the ceilings.
+- Never claim the production configuration is correct based on source code alone. The live Firebase rules, saved token-price records, provider health, and an authenticated end-to-end request still require runtime verification.
 
 ### Shared settings and activity
 - Synced settings live on `users/{uid}`, preserving existing top-level `memoryEnabled`, voice fields and `theme`, and adding `featureSettings`: `web_search`, `memory`, `notifications`, `history`, `auto_save`, `streaming`, `voice_responses`, `save_files`, `personalization`, `camera_enhance`, `companion_memory`, `truthguard_sources`, and `text_scale`.
