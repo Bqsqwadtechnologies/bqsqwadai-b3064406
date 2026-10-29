@@ -1,0 +1,130 @@
+/**
+ * Team workspace — client-safe types.
+ *
+ * A team is a shared AI group chat: members plan together, the AI recognizes
+ * every participant by name, and all token usage is billed to the team credit
+ * pool (never a member's personal balance).
+ *
+ * Collections (server-authoritative; browser never writes Firestore directly):
+ *   teams/{teamId}
+ *   teamUsernames/{username}          unique, transactional
+ *   teams/{teamId}/members/{uid}
+ *   teams/{teamId}/projects/{pid}
+ *   teams/{teamId}/projects/{pid}/messages/{mid}
+ *   teams/{teamId}/memory/{id}
+ *   teams/{teamId}/usage/{yyyymm}_{uid}
+ *   teamInvites/{token}
+ */
+
+export type TeamVisibility = "public" | "private";
+export type TeamMemberRole = "owner" | "admin" | "member" | "viewer";
+export type TeamMemberStatus = "active" | "pending" | "invited";
+
+export type Team = {
+  id: string;
+  name: string;
+  /** Unique handle; one team only. Used in /t/{username}. */
+  username: string;
+  logoUrl: string | null;
+  visibility: TeamVisibility;
+  ownerUid: string;
+  /** Points at the shared credit pool document used for team AI spend. */
+  creditPoolId: string;
+  memberCount: number;
+  projectCount: number;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TeamMember = {
+  uid: string;
+  teamId: string;
+  role: TeamMemberRole;
+  displayName: string;
+  photoUrl: string | null;
+  email: string | null;
+  status: TeamMemberStatus;
+  tags: string[];
+  joinedAt: string;
+  spendLimitCredits: number | null;
+};
+
+export type TeamProject = {
+  id: string;
+  teamId: string;
+  name: string;
+  description: string;
+  createdBy: string;
+  lastMessageAt: string | null;
+  archived: boolean;
+  createdAt: string;
+};
+
+export type TeamMessageAuthor = string | "ai";
+
+export type TeamMessage = {
+  id: string;
+  teamId: string;
+  projectId: string;
+  authorUid: TeamMessageAuthor;
+  authorName: string;
+  text: string;
+  attachments: Array<{
+    id: string;
+    name: string;
+    mimeType: string;
+    url: string;
+    size?: number;
+  }>;
+  createdAt: string;
+  tokenUsage?: {
+    inputTokens: number;
+    cachedInputTokens: number;
+    outputTokens: number;
+  };
+  credits?: number;
+  sources?: Array<{ title: string; url: string; domain?: string }>;
+};
+
+export type TeamMemory = {
+  id: string;
+  teamId: string;
+  title: string;
+  text: string;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type TeamInvite = {
+  token: string;
+  teamId: string;
+  email: string | null;
+  role: TeamMemberRole;
+  createdBy: string;
+  expiresAt: string;
+  status: "pending" | "accepted" | "declined" | "expired";
+};
+
+export type TeamSummary = Pick<
+  Team,
+  "id" | "name" | "username" | "logoUrl" | "visibility" | "memberCount" | "projectCount" | "description"
+> & {
+  myRole?: TeamMemberRole;
+  myStatus?: TeamMemberStatus;
+};
+
+/** Reserved usernames that cannot be claimed by user teams. */
+export const RESERVED_TEAM_USERNAMES = new Set([
+  "white",
+  "system",
+  "admin",
+  "bq",
+  "bqsqwad",
+  "official",
+  "support",
+  "help",
+]);
+
+/** Default recommended team shown on first join / onboarding. */
+export const RECOMMENDED_TEAM_USERNAME = "white";
