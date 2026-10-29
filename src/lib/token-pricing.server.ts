@@ -34,6 +34,8 @@ function toTokenRule(row: Row): TokenRule {
     inputCreditsPer1k: num(row.inputCreditsPer1k, Number.NaN),
     cachedInputCreditsPer1k: num(row.cachedInputCreditsPer1k, Number.NaN),
     outputCreditsPer1k: num(row.outputCreditsPer1k, Number.NaN),
+    priceConfigurationError: ![row.inputCreditsPer1k, row.cachedInputCreditsPer1k, row.outputCreditsPer1k]
+      .every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0),
     inputUsdPerMillion: typeof row.inputUsdPerMillion === "number" ? row.inputUsdPerMillion : undefined,
     outputUsdPerMillion: typeof row.outputUsdPerMillion === "number" ? row.outputUsdPerMillion : undefined,
     cachedInputUsdPerMillion: typeof row.cachedInputUsdPerMillion === "number" ? row.cachedInputUsdPerMillion : undefined,
