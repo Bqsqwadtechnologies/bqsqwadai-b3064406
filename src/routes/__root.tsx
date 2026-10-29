@@ -22,6 +22,7 @@ import { AndroidShell } from "../components/native/AndroidShell";
 import { ThemeManager } from "../components/theme/ThemeManager";
 import { CookieConsentBanner, ConsentGate } from "../components/privacy/ConsentCenter";
 
+const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("bq-theme")||"system";var dark=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=dark?"dark":"light";document.documentElement.style.colorScheme=dark?"dark":"light";if(dark)document.documentElement.classList.add("dark");else document.documentElement.classList.remove("dark");var c=localStorage.getItem("bq-theme-tokens");if(c){var o=JSON.parse(c);for(var k in o)document.documentElement.style.setProperty(k,o[k]);}}catch(e){}})();`;
 
 function NotFoundComponent() {
   return (
@@ -88,9 +89,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      {
-        title: "BQ Sqwad AI — The AI that grows with you",
-      },
+      { title: "BQ Sqwad AI — The AI that grows with you" },
       {
         name: "description",
         content: "BQ Sqwad AI — the AI that grows with you. A unified AI operating environment for chat, vision, agents, and creation.",
@@ -100,20 +99,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "google-site-verification",
         content: "Sjr0KJyVMIxvUyEjLTdfCxNJgjgep03x3XXxRSUcTXM",
       },
-      {
-        property: "og:title",
-        content: "BQ Sqwad AI",
-      },
+      { property: "og:title", content: "BQ Sqwad AI" },
       {
         property: "og:description",
         content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
       },
       { property: "og:type", content: "website" },
-      
       { property: "og:image", content: "https://bqsqwadai.com/icon-512.png" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "BQ Sqwad AI" },
-      { name: "twitter:description", content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers." },
+      {
+        name: "twitter:description",
+        content: "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
+      },
       { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
       { name: "theme-color", content: "#000000" },
       { name: "mobile-web-app-capable", content: "yes" },
@@ -125,7 +123,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "BQ Sqwad AI" },
     ],
     links: [
-      
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -133,10 +130,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=DM+Sans:wght@400;500;600&display=swap",
       },
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
+      { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
       { rel: "icon", href: "/icon-512.png", type: "image/png", sizes: "512x512" },
@@ -154,14 +148,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: "BQ Sqwad AI",
               url: "https://bqsqwadai.com",
               logo: "https://bqsqwadai.com/icon-512.png",
-              description: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
+              description:
+                "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity and daily planning.",
             },
             {
               "@type": "WebSite",
               "@id": "https://bqsqwadai.com/#website",
               name: "BQ Sqwad AI",
               url: "https://bqsqwadai.com",
-              description: "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
+              description:
+                "BQ Sqwad AI is an intelligent personal AI assistant for chat, voice, memory, creativity, productivity, AI Studio, and device assistance—designed to grow with you.",
               publisher: { "@id": "https://bqsqwadai.com/#organization" },
             },
           ],
@@ -179,6 +175,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
@@ -191,11 +188,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  // Studio Output is a transparent overlay inside encoders: no banners or prompts on top of it.
-  const bareOutput = useRouterState({ select: (s) => s.location.pathname.startsWith("/studio-display/") });
+  const bareOutput = useRouterState({
+    select: (s) => s.location.pathname.startsWith("/studio-display/"),
+  });
   const router = useRouter();
 
-  // Google Analytics 4: injected once, then one page_view per SPA navigation.
   useEffect(() => {
     if (!router) return;
     primePageView(window.location.pathname + window.location.search);
@@ -206,14 +203,12 @@ function RootComponent() {
     return unsubscribe;
   }, [router]);
 
-  // Production Service Worker registration (guarded; skipped in dev/preview)
   useEffect(() => {
     const start = () => {
       void import("@/lib/register-sw").then(({ registerAppServiceWorker }) =>
         registerAppServiceWorker(),
       );
     };
-
     if (document.readyState === "complete") {
       start();
       return;
@@ -222,14 +217,12 @@ function RootComponent() {
     return () => window.removeEventListener("load", start);
   }, []);
 
-  // Install the native Android bridge when running inside the Capacitor shell.
   useEffect(() => {
     void import("@/lib/device/native").then(({ installNativeBridge }) => {
       installNativeBridge();
     });
   }, []);
 
-  // Real browser crashes reach the administrator instead of dying silently.
   useEffect(() => {
     let last = "";
     const send = (message: string) => {
@@ -255,7 +248,6 @@ function RootComponent() {
     };
   }, []);
 
-  // In a real implementation, we'd check a global state for maintenance
   const isMaintenance = false;
 
   return (
@@ -263,7 +255,7 @@ function RootComponent() {
       <AuthProvider>
         <CreditsProvider>
           <LiveProvider>
-            {isMaintenance && !window.location.pathname.startsWith('/admin') ? (
+            {isMaintenance && !window.location.pathname.startsWith("/admin") ? (
               <div className="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center p-6 text-center">
                 <div className="size-20 mb-8 p-5 rounded-full bg-amber-500/10 flex items-center justify-center">
                   <svg className="size-10 text-amber-500 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -280,13 +272,14 @@ function RootComponent() {
                 <Outlet />
                 <ThemeManager />
                 <Toaster />
-
-                {!bareOutput && <>
-                  <InstallAppPrompt />
-                  <AndroidShell />
-                  <CookieConsentBanner />
-                  <ConsentGate />
-                </>}
+                {!bareOutput && (
+                  <>
+                    <InstallAppPrompt />
+                    <AndroidShell />
+                    <CookieConsentBanner />
+                    <ConsentGate />
+                  </>
+                )}
               </>
             )}
           </LiveProvider>
