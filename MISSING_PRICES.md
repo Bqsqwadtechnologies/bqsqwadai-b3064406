@@ -31,7 +31,7 @@ The synthetic default token-price fallback has been removed from `src/lib/token-
 ## Usage and spend safety changes in this audit
 
 - Main-chat input limits are clamped to 8,000 estimated tokens and output to 512 tokens per model step, including when legacy configuration contains larger values.
-- The website admin UI uses **Token & generation costs** for token rates and fixed/per-unit generation prices; voice/camera/transcription are now wired to the same credit-priced generation rules. Private USD provider rates remain telemetry only.
+- The website admin UI uses **Token & generation costs** for token rates and fixed/per-unit generation prices. Voice/camera/transcription credit rules are now editable there, and the website duration-pricing helper reads those rules; active production call sites and Android realtime duration settlement still need end-to-end verification. Private USD provider rates remain telemetry only.
 - Signed-in admin chat now creates a zero-credit reservation under the existing admin-bypass rules so provider token usage can be recorded. Plan Test Mode still follows the ordinary preflight path.
 - First-time profile synchronization is awaited before reservation, preventing the prior fire-and-forget race with a new user's first chat request.
 
