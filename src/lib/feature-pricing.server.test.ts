@@ -10,6 +10,8 @@ import { featurePrice, seedAdminPricingDefaults } from "./feature-pricing.server
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The real adminSetDoc is async, so the stand-in must hand back a promise too.
+  mocks.set.mockResolvedValue(undefined);
 });
 
 describe("shared feature pricing", () => {
