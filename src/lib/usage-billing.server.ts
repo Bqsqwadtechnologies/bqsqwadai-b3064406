@@ -2,7 +2,7 @@
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
-import { isPlanFeatureIncluded, usageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
+import { isPlanFeatureIncluded, usageCredits, tokenUsageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
 import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
 import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, type ConnectionRates } from "@/lib/provider-rate-defaults";
 
@@ -46,11 +46,10 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
   // Bill from configured customer credit rates, never from provider USD costs.
   const uncachedInputTokens = Math.max(0, input.inputTokens - (input.cachedInputTokens ?? 0));
-  const inputCreditsPer1k = Number.isFinite(rule.inputCreditsPer1k) ? Math.max(0, rule.inputCreditsPer1k) : 0.03;
-  const cachedRate = Number(rule.cachedInputCreditsPer1k);
-  const cachedInputCreditsPer1k = Number.isFinite(cachedRate) ? Math.max(0, cachedRate) : 0.003;
-  const outputCreditsPer1k = Number.isFinite(rule.outputCreditsPer1k) ? Math.max(0, rule.outputCreditsPer1k) : 0.24;
-  const cachedInputTokens = Math.min(input.inputTokens, Math.max(0, input.cachedInputTokens ?? 0));
+  const cachedInputTokens = Math.max(0, input.cachedInputTokens ?? 0);
+  if (cachedInputTokens > input.inputTokens) {
+    throw new PricingUnavailableError("Cached input token usage exceeds total input tokens.");
+  }
   const inputUsdPerMillion = Number.isFinite(rule.inputUsdPerMillion)
     ? Math.max(0, Number(rule.inputUsdPerMillion))
     : Number.isFinite(rule.inputUsdPerToken) ? Math.max(0, Number(rule.inputUsdPerToken) * 1_000_000) : undefined;
@@ -69,7 +68,21 @@ export async function priceProviderTokens(input: { model: string; provider?: str
     : (uncachedInputTokens / 1_000_000) * inputUsdPerMillion +
       (cachedInputTokens / 1_000_000) * (cachedUsdPerMillion ?? inputUsdPerMillion) +
       (input.outputTokens / 1_000_000) * outputUsdPerMillion;
-  const credits = Number((uncachedInputTokens * inputCreditsPer1k / 1000 + cachedInputTokens * cachedInputCreditsPer1k / 1000 + input.outputTokens * outputCreditsPer1k / 1000).toFixed(7));
+  let credits: number;
+  try {
+    credits = tokenUsageCredits(
+      { inputTokens: input.inputTokens, cachedInputTokens, outputTokens: input.outputTokens },
+      {
+        inputCreditsPer1k: rule.inputCreditsPer1k,
+        cachedInputCreditsPer1k: rule.cachedInputCreditsPer1k as number,
+        outputCreditsPer1k: rule.outputCreditsPer1k,
+        minimumCredits: rule.minimumCredits,
+      },
+      7,
+    );
+  } catch (error) {
+    throw new PricingUnavailableError(error instanceof Error ? error.message : "Customer credit prices are incomplete.");
+  }
   return { credits, providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
 }
 
