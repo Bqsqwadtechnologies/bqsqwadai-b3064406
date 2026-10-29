@@ -1,13 +1,9 @@
 /**
  * Legal & Privacy document store (server side).
  *
- * Firestore layout
- *  - legalDocs/{slug}                   the published document users see
- *  - legalDrafts/{slug}                 administrator working copy (never public)
- *  - legalVersions/{slug}__{version}    immutable snapshot of every publish
- *
- * A document is seeded from `LEGAL_DEFAULTS` the first time it is read, so the
- * public pages always render even before an administrator has touched them.
+ * Firestore: legalDocs/{slug}, legalDrafts/{slug}, legalVersions/{slug}__{version}
+ * Seeded from LEGAL_DEFAULTS. Public responses are scrubbed of vendor/admin brands
+ * and always include Teams sections for privacy + terms.
  */
 import {
   defaultLegalDocument,
@@ -48,6 +44,111 @@ export function slugifyId(value: string): string {
     .slice(0, 48);
 }
 
+/** Remove vendor / internal product names from customer-facing legal text. */
+function scrubPublicBody(body: string): string {
+  let t = body;
+  const pairs: Array<[RegExp, string]> = [
+    [/\bOpenAI\b/gi, "our language models"],
+    [/\bGoogle Gemini\b/gi, "our long-form analysis models"],
+    [/\bGemini\b/gi, "our analysis models"],
+    [/\bChatGPT\b/gi, "our assistant"],
+    [/\bGPT-?[0-9][\w.-]*/gi, "our language models"],
+    [/\bClaude\b/gi, "our language models"],
+    [/\bAnthropic\b/gi, "our language models"],
+    [/\bLovable\b/gi, "our hosting platform"],
+    [/\bComposio\b/gi, "our connector service"],
+    [/\bHeyGen\b/gi, "our avatar video service"],
+    [/\bTavily\b/gi, "our web research service"],
+    [/\bAdmin Control Center\b/gi, "our internal operations tools"],
+    [/\bAPI keys?\b/gi, "service credentials"],
+    [/provider credentials/gi, "service credentials"],
+    [/AI providers we use as processors/gi, "specialised processing services we use"],
+    [/our cloud and AI providers/gi, "our cloud and processing partners"],
+  ];
+  for (const [re, rep] of pairs) t = t.replace(re, rep);
+  return t;
+}
+
+function scrubDocument(doc: LegalDocument): LegalDocument {
+  return {
+    ...doc,
+    sections: doc.sections.map((s) => ({
+      ...s,
+      heading: scrubPublicBody(s.heading),
+      body: scrubPublicBody(s.body),
+    })),
+  };
+}
+
+const TEAMS_PRIVACY: LegalSection = {
+  id: "teams",
+  heading: "Teams and shared workspaces",
+  body: `When you create or join a team on BQ Sqwad AI:
+
+- We store the team name, username, description, visibility (public or private), membership list, roles, and messages you send in team projects.
+- Public teams may appear in search results. Private teams are only reachable by people who know the team link or username, and joining may require approval by a team owner or team manager.
+- Messages and files you share in a team are visible to other active members of that team.
+- Optional: you may allow your personal credit balance to be used for AI assistance inside a specific team. That choice is stored with your membership and you can turn it off at any time. We record when credits are used so balances stay accurate.
+- Team credit balances belong to the team workspace, not to individual members, unless you have opted to contribute your own credits.
+- You can leave a team (except when you are the sole owner; ownership must be transferred first). After you leave, you no longer receive new team messages.
+- Notifications about invites, join requests, tasks, and system notices may be delivered in the product and, if you enable them, as device notifications.
+
+We process this information to provide the service you requested, keep accounts secure, and operate credit balances fairly.`,
+};
+
+const TEAMS_TERMS: LegalSection = {
+  id: "teams",
+  heading: "Teams",
+  body: `- You are responsible for content you post in a team and for who you invite.
+- Team owners and managers may approve or reject join requests for private teams and may remove members according to the product’s controls.
+- AI replies in a team are generated only when a member explicitly asks the assistant. Ordinary member-to-member messages do not consume credits.
+- Credit prices and product pricing are set by BQ Sqwad Technologies for the service as a whole. Individual teams cannot set or change platform prices.
+- Misuse of teams (spam, harassment, unlawful content) may result in suspension of the team or related accounts under these Terms.`,
+};
+
+function ensureTeamsSections(doc: LegalDocument): LegalDocument {
+  if (doc.slug === "privacy-policy" && !doc.sections.some((s) => s.id === "teams")) {
+    const idx = doc.sections.findIndex((s) => s.id === "how-we-use");
+    const sections = [...doc.sections];
+    sections.splice(idx >= 0 ? idx + 1 : sections.length, 0, TEAMS_PRIVACY);
+    return { ...doc, sections };
+  }
+  if (doc.slug === "terms" && !doc.sections.some((s) => s.id === "teams")) {
+    const idx = doc.sections.findIndex((s) => s.id === "your-content");
+    const sections = [...doc.sections];
+    sections.splice(idx >= 0 ? idx + 1 : sections.length, 0, TEAMS_TERMS);
+    return { ...doc, sections };
+  }
+  return doc;
+}
+
+/** Rewrite the old "AI processing and providers" heading for public readers. */
+function softenAiProcessing(doc: LegalDocument): LegalDocument {
+  return {
+    ...doc,
+    sections: doc.sections.map((s) => {
+      if (s.id === "ai-processing") {
+        return {
+          ...s,
+          heading: "How AI requests are processed",
+          body: scrubPublicBody(
+            s.body.includes("OpenAI") || s.body.includes("Gemini")
+              ? `To answer you, relevant prompt content and context are sent to specialised processing services that act only as processors for that request. They are contractually restricted to handling the request and may not use your content to train their own models.
+
+Different features (chat, long-form analysis, image or video generation, speech and transcription) may use different specialised services. Service credentials are held only on our servers and are never shipped inside the Android app.`
+              : s.body,
+          ),
+        };
+      }
+      return s;
+    }),
+  };
+}
+
+function preparePublic(doc: LegalDocument): LegalDocument {
+  return scrubDocument(softenAiProcessing(ensureTeamsSections(doc)));
+}
+
 function coerceDocument(slug: LegalSlug, row: Record<string, unknown> | null): LegalDocument {
   const base = defaultLegalDocument(slug);
   if (!row) return base;
@@ -67,7 +168,6 @@ function coerceDocument(slug: LegalSlug, row: Record<string, unknown> | null): L
   };
 }
 
-/** The document the public website and the Android app must render. */
 export async function getPublishedLegalDocument(slug: string): Promise<LegalDocument> {
   if (!isLegalSlug(slug)) throw new Error("Unknown legal document.");
   const admin = await import("./firebase-admin.server");
@@ -75,33 +175,32 @@ export async function getPublishedLegalDocument(slug: string): Promise<LegalDocu
   return coerceDocument(slug, (row as Record<string, unknown> | null) ?? null);
 }
 
-/**
- * What the PUBLIC may see. A document the admin has hidden keeps its title but
- * none of its content, so the page and API never leak unpublished wording.
- */
 export async function getPublicLegalDocument(slug: string): Promise<LegalDocument> {
   const doc = await getPublishedLegalDocument(slug);
-  if (doc.published) return doc;
-  return {
+  if (!doc.published) {
+    return {
+      ...doc,
+      description: "This document is currently unavailable.",
+      sections: [
+        {
+          id: "unavailable",
+          heading: "Currently unavailable",
+          body: "This document is not published right now. Please check back later or contact support.",
+        },
+      ],
+    } as LegalDocument;
+  }
+  return preparePublic({
     ...doc,
-    description: "This document is currently unavailable.",
-    sections: [
-      {
-        id: "unavailable",
-        heading: "Currently unavailable",
-        body: "This document is not published right now. Please check back later or contact support.",
-      },
-    ],
-  } as LegalDocument;
+    updated: doc.updated || "29 October 2026",
+  });
 }
 
-/** Public list — hidden documents are left out entirely. */
 export async function listPublishedLegalDocuments(): Promise<LegalDocument[]> {
   const docs = await Promise.all(LEGAL_SLUGS.map((slug) => getPublishedLegalDocument(slug)));
-  return docs.filter((d) => d.published);
+  return docs.filter((d) => d.published).map((d) => preparePublic(d));
 }
 
-/** The administrator working copy — falls back to the published document. */
 export async function getLegalDraft(slug: string): Promise<LegalDocument> {
   if (!isLegalSlug(slug)) throw new Error("Unknown legal document.");
   const admin = await import("./firebase-admin.server");
@@ -137,7 +236,6 @@ export async function saveLegalDraft(
   return next;
 }
 
-/** Publishes the draft: snapshots the live version, then replaces it. */
 export async function publishLegalDraft(slug: string, actor: string): Promise<LegalDocument> {
   if (!isLegalSlug(slug)) throw new Error("Unknown legal document.");
   const admin = await import("./firebase-admin.server");
@@ -163,7 +261,6 @@ export async function publishLegalDraft(slug: string, actor: string): Promise<Le
   return next;
 }
 
-/** Hides the document from the public pages without losing the content. */
 export async function setLegalPublished(
   slug: string,
   published: boolean,
@@ -206,7 +303,6 @@ export async function listLegalVersions(slug: string): Promise<LegalVersionSumma
     .sort((a, b) => b.version - a.version);
 }
 
-/** Loads an archived version into the draft so it can be previewed and published. */
 export async function restoreLegalVersion(
   slug: string,
   version: number,
