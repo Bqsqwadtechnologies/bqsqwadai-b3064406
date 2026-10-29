@@ -1,9 +1,8 @@
 /**
  * Administrator: token & generation cost rules.
  *
- * Provider USD rates feed measured chat/image billing, independently of the
- * markup policy. Fixed operations have their own prices; not all legacy media
- * paths have been migrated to measured provider-cost settlement yet.
+ * Customer-facing AI prices are configured in credits per token or operation.
+ * Provider cost data is optional internal telemetry and never sets customer charges.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Save, Trash2 } from "lucide-react";
@@ -19,11 +18,8 @@ import {
   adminListPricingRules,
   adminSaveGenerationRule,
   adminSaveTokenRule,
-  adminSaveUsageBillingPolicy,
 } from "@/lib/organization.functions";
 import type { GenerationRule, TokenRule } from "@/lib/token-pricing";
-import type { UsageBillingPolicy } from "@/lib/usage-billing";
-import { DEFAULT_USAGE_POLICY } from "@/lib/usage-billing-policy";
 
 const BLANK_TOKEN: TokenRule = {
   id: "",
@@ -66,7 +62,6 @@ export function AdminTokenPricing() {
   const [genDraft, setGenDraft] = useState<GenerationRule>(BLANK_GENERATION);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [policy, setPolicy] = useState<UsageBillingPolicy | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,7 +69,6 @@ export function AdminTokenPricing() {
       const result = await adminListPricingRules({ data: { idToken: await idToken() } });
       setTokenRules(result.tokenRules);
       setGenerationRules(result.generationRules);
-      setPolicy(result.usagePolicy);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load cost rules.");
     } finally {
@@ -108,17 +102,6 @@ export function AdminTokenPricing() {
       description="Private provider rates and usage markup for chat and images, plus separate fixed-operation prices. Voice and legacy media still use their existing billing paths."
     >
       <div className="space-y-6">
-        {policy ? <div className="panel space-y-4 p-5">
-          <h3 className="font-semibold">Private usage billing</h3>
-          <Button variant="outline" disabled={busy} onClick={() => setPolicy({ ...policy, ...DEFAULT_USAGE_POLICY, version: policy.version, usdPerCredit: policy.usdPerCredit ?? DEFAULT_USAGE_POLICY.usdPerCredit })}>Use 600% markup · no extra fee</Button>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs">Profit markup (%)<Input aria-label="Profit markup percentage" type="number" min={0} value={policy.markupPercent} onChange={(e) => setPolicy({ ...policy, markupPercent: Number(e.target.value) })} /></label>
-            <label className="text-xs">Additional fee (%)<Input aria-label="Additional fee percentage" type="number" min={0} value={policy.feePercent} onChange={(e) => setPolicy({ ...policy, feePercent: Number(e.target.value) })} /></label>
-            <label className="text-xs">Current USD value per credit<Input aria-label="USD value per credit" type="number" min={0} step="0.00001" value={policy.usdPerCredit ?? ""} onChange={(e) => setPolicy({ ...policy, usdPerCredit: e.target.value ? Number(e.target.value) : null })} /></label>
-          </div>
-          <p className="text-sm text-muted-foreground">Provider cost × {(1 + policy.markupPercent / 100).toFixed(2)} × {(1 + policy.feePercent / 100).toFixed(2)}. Provider rates are separate. Only explicitly plan-included features are exempt.</p>
-          <Button disabled={busy || !policy.usdPerCredit} onClick={() => { const usdPerCredit = policy.usdPerCredit; if (!usdPerCredit) return; void act(async () => adminSaveUsageBillingPolicy({ data: { idToken: await idToken(), policy: { markupPercent: policy.markupPercent, feePercent: policy.feePercent, usdPerCredit } } }), "Usage billing saved."); }}><Save className="mr-2 size-4" />Save usage billing</Button>
-        </div> : null}
         <div className="panel space-y-4 p-5">
           <h3 className="font-semibold">{tokenDraft.id ? "Edit token rate" : "New token rate"}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -137,19 +120,6 @@ export function AdminTokenPricing() {
             <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPer1k" value={String(tokenDraft.inputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
             <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 cached input tokens</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPer1k" value={String(tokenDraft.cachedInputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
             <label className="text-xs"><span className="text-muted-foreground">Customer credits / 1,000 output tokens</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPer1k" value={String(tokenDraft.outputCreditsPer1k ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? 0 : Number(e.target.value) }))} /></label>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {(["inputUsdPerMillion", "outputUsdPerMillion", "cachedInputUsdPerMillion", "inputImageUsdPerMillion", "outputImageUsdPerMillion"] as const).map((field) => <label key={field} className="text-xs"><span className="text-muted-foreground">Provider USD / million {field === "inputUsdPerMillion" ? "text input" : field === "outputUsdPerMillion" ? "text output" : field === "cachedInputUsdPerMillion" ? "cached input" : field === "inputImageUsdPerMillion" ? "image input" : "image output"} tokens</span><Input type="number" min={0} step="0.00001" aria-label={field} value={tokenDraft[field] ?? ""} onChange={(e) => {
-              const value = e.target.value === "" ? undefined : Number(e.target.value);
-              const perTokenField = ({
-                inputUsdPerMillion: "inputUsdPerToken",
-                outputUsdPerMillion: "outputUsdPerToken",
-                cachedInputUsdPerMillion: "cachedInputUsdPerToken",
-                inputImageUsdPerMillion: "inputImageUsdPerToken",
-                outputImageUsdPerMillion: "outputImageUsdPerToken",
-              } as const)[field];
-              setTokenDraft((previous) => ({ ...previous, [field]: value, [perTokenField]: value === undefined ? undefined : value / 1_000_000 }));
-            }} /></label>)}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -189,7 +159,7 @@ export function AdminTokenPricing() {
           <div className="flex gap-2">
             <Button
               className="gap-2"
-              disabled={busy || tokenDraft.model.trim().length === 0 || (tokenDraft.status === "active" && (tokenDraft.inputUsdPerMillion === undefined || tokenDraft.outputUsdPerMillion === undefined))}
+              disabled={busy || tokenDraft.model.trim().length === 0}
               onClick={() =>
                 void act(
                   async () =>
@@ -203,11 +173,6 @@ export function AdminTokenPricing() {
                           inputCreditsPer1k: Number(tokenDraft.inputCreditsPer1k),
                           cachedInputCreditsPer1k: Number(tokenDraft.cachedInputCreditsPer1k ?? 0),
                           outputCreditsPer1k: Number(tokenDraft.outputCreditsPer1k),
-                          inputUsdPerMillion: tokenDraft.inputUsdPerMillion,
-                          outputUsdPerMillion: tokenDraft.outputUsdPerMillion,
-                          cachedInputUsdPerMillion: tokenDraft.cachedInputUsdPerMillion,
-                          inputImageUsdPerMillion: tokenDraft.inputImageUsdPerMillion,
-                          outputImageUsdPerMillion: tokenDraft.outputImageUsdPerMillion,
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,
@@ -247,7 +212,7 @@ export function AdminTokenPricing() {
                   <span className="flex-1">
                     {rule.provider} · {rule.model}
                     <span className="block text-xs text-muted-foreground">
-                      USD / million tokens: input {rule.inputUsdPerMillion ?? "not set"} · output {rule.outputUsdPerMillion ?? "not set"} · cached {rule.cachedInputUsdPerMillion ?? "not set"} · v{rule.version}
+                      Customer credits / 1,000 tokens: input {rule.inputCreditsPer1k} · cached {rule.cachedInputCreditsPer1k ?? 0} · output {rule.outputCreditsPer1k} · v{rule.version}
                     </span>
                   </span>
                   <Badge variant={rule.status === "active" ? "default" : "secondary"}>{rule.status}</Badge>
