@@ -352,8 +352,9 @@ export function classifyRoutingTier(input: {
     return "extreme";
   }
 
-  // Vision/multimodal requires the extreme tier to ensure reliable processing.
-  if (input.hasFile === true || input.requirements?.includes("vision")) return "extreme";
+  // Attachments and vision use the stronger model, not the maximum-cost model.
+  // Reserve the maximum tier for explicit deep research or clearly exceptional tasks.
+  if (input.hasFile === true || input.requirements?.includes("vision")) return "complex";
 
   // Coding intent detection
   if (CODING_SIGNALS.test(text) && chars > 100) return "complex";
