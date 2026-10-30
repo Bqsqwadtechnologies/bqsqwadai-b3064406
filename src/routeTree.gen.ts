@@ -49,6 +49,8 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
+import { Route as TasksRouteImport } from './routes/tasks'
+import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TranslatorRouteImport } from './routes/translator'
 import { Route as TruthguardRouteImport } from './routes/truthguard'
@@ -65,6 +67,7 @@ import { Route as LearnSubjectRouteImport } from './routes/learn.$subject'
 import { Route as OrganizationStudioRouteImport } from './routes/organization_.studio'
 import { Route as RefCodeRouteImport } from './routes/ref.$code'
 import { Route as StudioDisplayOrgIdRouteImport } from './routes/studio-display.$orgId'
+import { Route as TUsernameRouteImport } from './routes/t.$username'
 import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
@@ -300,6 +303,16 @@ const SubscribeRoute = SubscribeRouteImport.update({
   path: '/subscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TasksRoute = TasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsRoute = TeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -378,6 +391,11 @@ const RefCodeRoute = RefCodeRouteImport.update({
 const StudioDisplayOrgIdRoute = StudioDisplayOrgIdRouteImport.update({
   id: '/studio-display/$orgId',
   path: '/studio-display/$orgId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TUsernameRoute = TUsernameRouteImport.update({
+  id: '/t/$username',
+  path: '/t/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WatchOrgIdRoute = WatchOrgIdRouteImport.update({
@@ -599,6 +617,8 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
   '/subscribe': typeof SubscribeRoute
+  '/tasks': typeof TasksRoute
+  '/teams': typeof TeamsRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
@@ -613,6 +633,7 @@ export interface FileRoutesByFullPath {
   '/organization/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
   '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
+  '/t/$username': typeof TUsernameRoute
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
@@ -690,6 +711,8 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
   '/subscribe': typeof SubscribeRoute
+  '/tasks': typeof TasksRoute
+  '/teams': typeof TeamsRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
@@ -704,6 +727,7 @@ export interface FileRoutesByTo {
   '/organization/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
   '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
+  '/t/$username': typeof TUsernameRoute
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation': typeof AnimationIndexRoute
   '/learn': typeof LearnIndexRoute
@@ -783,6 +807,8 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
   '/subscribe': typeof SubscribeRoute
+  '/tasks': typeof TasksRoute
+  '/teams': typeof TeamsRoute
   '/terms': typeof TermsRoute
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
@@ -797,6 +823,7 @@ export interface FileRoutesById {
   '/organization_/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
   '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
+  '/t/$username': typeof TUsernameRoute
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
@@ -877,6 +904,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/studio'
     | '/subscribe'
+    | '/tasks'
+    | '/teams'
     | '/terms'
     | '/translator'
     | '/truthguard'
@@ -891,6 +920,7 @@ export interface FileRouteTypes {
     | '/organization/studio'
     | '/ref/$code'
     | '/studio-display/$orgId'
+    | '/t/$username'
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
@@ -968,6 +998,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/studio'
     | '/subscribe'
+    | '/tasks'
+    | '/teams'
     | '/terms'
     | '/translator'
     | '/truthguard'
@@ -982,6 +1014,7 @@ export interface FileRouteTypes {
     | '/organization/studio'
     | '/ref/$code'
     | '/studio-display/$orgId'
+    | '/t/$username'
     | '/watch/$orgId'
     | '/animation'
     | '/learn'
@@ -1060,6 +1093,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/studio'
     | '/subscribe'
+    | '/tasks'
+    | '/teams'
     | '/terms'
     | '/translator'
     | '/truthguard'
@@ -1074,6 +1109,7 @@ export interface FileRouteTypes {
     | '/organization_/studio'
     | '/ref/$code'
     | '/studio-display/$orgId'
+    | '/t/$username'
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
@@ -1153,6 +1189,8 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StudioRoute: typeof StudioRoute
   SubscribeRoute: typeof SubscribeRoute
+  TasksRoute: typeof TasksRoute
+  TeamsRoute: typeof TeamsRoute
   TermsRoute: typeof TermsRoute
   TranslatorRoute: typeof TranslatorRoute
   TruthguardRoute: typeof TruthguardRoute
@@ -1165,6 +1203,7 @@ export interface RootRouteChildren {
   OrganizationStudioRoute: typeof OrganizationStudioRoute
   RefCodeRoute: typeof RefCodeRoute
   StudioDisplayOrgIdRoute: typeof StudioDisplayOrgIdRoute
+  TUsernameRoute: typeof TUsernameRoute
   WatchOrgIdRoute: typeof WatchOrgIdRoute
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
@@ -1484,6 +1523,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tasks': {
+      id: '/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof TasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams': {
+      id: '/teams'
+      path: '/teams'
+      fullPath: '/teams'
+      preLoaderRoute: typeof TeamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -1594,6 +1647,13 @@ declare module '@tanstack/react-router' {
       path: '/studio-display/$orgId'
       fullPath: '/studio-display/$orgId'
       preLoaderRoute: typeof StudioDisplayOrgIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/t/$username': {
+      id: '/t/$username'
+      path: '/t/$username'
+      fullPath: '/t/$username'
+      preLoaderRoute: typeof TUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/watch/$orgId': {
@@ -1902,6 +1962,8 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudioRoute: StudioRoute,
   SubscribeRoute: SubscribeRoute,
+  TasksRoute: TasksRoute,
+  TeamsRoute: TeamsRoute,
   TermsRoute: TermsRoute,
   TranslatorRoute: TranslatorRoute,
   TruthguardRoute: TruthguardRoute,
@@ -1914,6 +1976,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrganizationStudioRoute: OrganizationStudioRoute,
   RefCodeRoute: RefCodeRoute,
   StudioDisplayOrgIdRoute: StudioDisplayOrgIdRoute,
+  TUsernameRoute: TUsernameRoute,
   WatchOrgIdRoute: WatchOrgIdRoute,
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
