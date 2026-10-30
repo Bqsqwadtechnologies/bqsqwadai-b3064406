@@ -35,6 +35,7 @@ import { Route as HelpRouteImport } from './routes/help'
 import { Route as LearningRouteImport } from './routes/learning'
 import { Route as LifemattersRouteImport } from './routes/lifematters'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OrganizationRouteImport } from './routes/organization'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -55,6 +56,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TranslatorRouteImport } from './routes/translator'
 import { Route as TruthguardRouteImport } from './routes/truthguard'
 import { Route as VoiceRouteImport } from './routes/voice'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AnimationIndexRouteImport } from './routes/animation.index'
 import { Route as AnimationOfficialRouteImport } from './routes/animation.official'
@@ -233,6 +235,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrganizationRoute = OrganizationRouteImport.update({
   id: '/organization',
   path: '/organization',
@@ -333,6 +340,12 @@ const VoiceRoute = VoiceRouteImport.update({
   path: '/voice',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -603,6 +616,7 @@ export interface FileRoutesByFullPath {
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/organization': typeof OrganizationRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -623,6 +637,7 @@ export interface FileRoutesByFullPath {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/login': typeof AdminLoginRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
@@ -697,6 +712,7 @@ export interface FileRoutesByTo {
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/organization': typeof OrganizationRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -717,6 +733,7 @@ export interface FileRoutesByTo {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/login': typeof AdminLoginRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
@@ -793,6 +810,7 @@ export interface FileRoutesById {
   '/learning': typeof LearningRoute
   '/lifematters': typeof LifemattersRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/organization': typeof OrganizationRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -813,6 +831,7 @@ export interface FileRoutesById {
   '/translator': typeof TranslatorRoute
   '/truthguard': typeof TruthguardRoute
   '/voice': typeof VoiceRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/login': typeof AdminLoginRoute
   '/animation/official': typeof AnimationOfficialRoute
   '/api/chat': typeof ApiChatRoute
@@ -890,6 +909,7 @@ export interface FileRouteTypes {
     | '/learning'
     | '/lifematters'
     | '/login'
+    | '/mcp'
     | '/organization'
     | '/pricing'
     | '/privacy'
@@ -910,6 +930,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/.well-known/oauth-protected-resource'
     | '/admin/login'
     | '/animation/official'
     | '/api/chat'
@@ -984,6 +1005,7 @@ export interface FileRouteTypes {
     | '/learning'
     | '/lifematters'
     | '/login'
+    | '/mcp'
     | '/organization'
     | '/pricing'
     | '/privacy'
@@ -1004,6 +1026,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/.well-known/oauth-protected-resource'
     | '/admin/login'
     | '/animation/official'
     | '/api/chat'
@@ -1079,6 +1102,7 @@ export interface FileRouteTypes {
     | '/learning'
     | '/lifematters'
     | '/login'
+    | '/mcp'
     | '/organization'
     | '/pricing'
     | '/privacy'
@@ -1099,6 +1123,7 @@ export interface FileRouteTypes {
     | '/translator'
     | '/truthguard'
     | '/voice'
+    | '/.well-known/oauth-protected-resource'
     | '/admin/login'
     | '/animation/official'
     | '/api/chat'
@@ -1175,6 +1200,7 @@ export interface RootRouteChildren {
   LearningRoute: typeof LearningRoute
   LifemattersRoute: typeof LifemattersRoute
   LoginRoute: typeof LoginRoute
+  McpRoute: typeof McpRoute
   OrganizationRoute: typeof OrganizationRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1195,6 +1221,7 @@ export interface RootRouteChildren {
   TranslatorRoute: typeof TranslatorRoute
   TruthguardRoute: typeof TruthguardRoute
   VoiceRoute: typeof VoiceRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
@@ -1425,6 +1452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/organization': {
       id: '/organization'
       path: '/organization'
@@ -1563,6 +1597,13 @@ declare module '@tanstack/react-router' {
       path: '/voice'
       fullPath: '/voice'
       preLoaderRoute: typeof VoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/login': {
@@ -1948,6 +1989,7 @@ const rootRouteChildren: RootRouteChildren = {
   LearningRoute: LearningRoute,
   LifemattersRoute: LifemattersRoute,
   LoginRoute: LoginRoute,
+  McpRoute: McpRoute,
   OrganizationRoute: OrganizationRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
@@ -1968,6 +2010,8 @@ const rootRouteChildren: RootRouteChildren = {
   TranslatorRoute: TranslatorRoute,
   TruthguardRoute: TruthguardRoute,
   VoiceRoute: VoiceRoute,
+  Char91DotwellKnownChar93OauthProtectedResourceRoute:
+    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
