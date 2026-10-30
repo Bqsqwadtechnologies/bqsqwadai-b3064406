@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sdk_version": "3.3.1",
+  "path": "/mcp",
+  "auth": {
+    "type": "none"
+  },
+  "mcp": {
+    "server": {
+      "name": "bq-sqwad-ai",
+      "version": "0.1.0",
+      "title": "BQ Sqwad AI"
+    },
+    "tools": [
+      {
+        "name": "get_public_catalog",
+        "title": "Get public plans and prices",
+        "description": "Return BQ Sqwad AI's public plans, prices, credit pricing and channel availability.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "section": {
+              "default": "all",
+              "description": "Which part of the catalog to return.",
+              "type": "string",
+              "enum": [
+                "all",
+                "pricing",
+                "business",
+                "organizationPlans",
+                "paymentPlans",
+                "integrations"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
