@@ -99,6 +99,32 @@ export const getWorkspace = createServerFn({ method: "POST" })
     };
   });
 
+/** Read-only, account-scoped Business Studio entitlement and storage metrics. */
+export const getBusinessStudioMetrics = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const admin = await import("./firebase-admin.server");
+    const business = await import("./business.server");
+    const vault = await import("./business-vault.server");
+    const user = await admin.verifyIdToken(data.idToken);
+    // getAccess returns the actual subscription record, including an expired
+    // plan's real expiry timestamp, without granting access to protected data.
+    const [access, storage] = await Promise.all([
+      business.getAccess(user.uid),
+      vault.getBusinessStorage(user.uid),
+    ]);
+    return {
+      access: {
+        active: access.active,
+        status: access.status,
+        tierName: access.tierName,
+        expiresAt: access.expiresAt,
+      },
+      serverNowIso: new Date().toISOString(),
+      storage: vault.storageMeterView(storage, access.active),
+    };
+  });
+
 /* -------------------------------------------------------------------------- */
 /* Assistants                                                                  */
 /* -------------------------------------------------------------------------- */
