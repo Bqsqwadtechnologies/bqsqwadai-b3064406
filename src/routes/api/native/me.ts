@@ -1,5 +1,5 @@
 /**
- * Account summary (profile + live credit balance) for the BQ Sqwad AI Android
+ * Account summary (profile + live credit balance + plans) for the BQ Sqwad AI Android
  * app. Read-only, and it reuses the exact same balance logic the website uses,
  * so the app can never show a different number.
  */
@@ -23,6 +23,18 @@ export const Route = createFileRoute("/api/native/me")({
           await ensureChatProfile(idToken).catch(() => {});
           const { getBalance } = await import("@/lib/credits.server");
           const balance = await getBalance(user.uid);
+          const { listEntitlements } = await import("@/lib/entitlements.server");
+          const entitlements = await listEntitlements(user.uid).catch(() => ({
+            items: [] as Array<{
+              planId: string;
+              module: string;
+              state: string;
+              expiresAt: string | null;
+              includedFeatures: string[];
+            }>,
+            adminPlanTest: false,
+            updatedAt: null as string | null,
+          }));
 
           return Response.json({
             uid: user.uid,
@@ -31,6 +43,14 @@ export const Route = createFileRoute("/api/native/me")({
             photo: user.picture ?? "",
             isAdmin: !!user.isAdmin,
             credits: balance,
+            plans: entitlements.items.map((p) => ({
+              planId: p.planId,
+              module: p.module,
+              state: p.state,
+              expiresAt: p.expiresAt,
+              includedFeatures: p.includedFeatures,
+            })),
+            adminPlanTest: entitlements.adminPlanTest,
           });
         } catch {
           return Response.json({ error: "Sign in required." }, { status: 401 });
@@ -72,4 +92,3 @@ export const Route = createFileRoute("/api/native/me")({
     },
   },
 });
-
