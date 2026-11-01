@@ -21,3 +21,19 @@
 
 ## Entitlements / teams / notifications
 - See prior Prompt I/J docs; entitlements multi-plan; notifications under `notifications/{uid}/items/*`
+
+
+## Presence ping — implementation status
+- Worker route: authenticated `POST /presence/ping` with `{ platform }`.
+- Canonical record: `presence/{uid}` with platform, lastSeen, signedIn, updatedAt. Presence is active for 90 seconds.
+- Do not put chat content, OTP, BVN, NIN, passwords, or connector secrets in presence records.
+
+## Business client navigation
+- Android Business workspace now mounts Playbooks and Connect tools entries. Playbooks use `/api/native/business-playbooks`; tool handoff opens `/business/studio`.
+- Missing/empty plan tool IDs show the broad optional catalog; KYC/BVN/NIN are never mandatory.
+- Catalog visibility is not authorization. Server-side entitlement and connected-session checks remain mandatory for execution.
+
+## Outstanding parity
+- The Worker sharded `usageDaily` helper is not yet proven on every feature settlement path.
+- Free-credit notification delivery, teams v2 pooled billing, organization AI parity, live phase events, notifications inbox, encrypted vault persistence/hash chain, staff inbox pagination, and storage expiry/meter data require additional wiring and runtime tests.
+- Website Business Studio currently uses placeholder expiry/storage values; replace with authenticated server values before production release.
