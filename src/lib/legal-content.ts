@@ -140,10 +140,8 @@ You can withdraw permissions in your device or browser settings. The Android app
       },
       {
         id: "firebase",
-        heading: "Firebase and cloud infrastructure",
-        body: `We use Google Firebase for authentication (Firebase Authentication), the database (Cloud Firestore), file storage (Cloud Storage) and push notifications (Firebase Cloud Messaging). Data is encrypted in transit and at rest, and access is restricted by server-side security rules and administrator roles.
-
-Firebase acts as our processor for these functions and handles data under the Google Cloud and Firebase terms.`,
+        heading: "Account and cloud storage",
+        body: `We use secure account and cloud services for sign-in, saved conversations, uploaded files and notifications. Access is controlled by server-side security rules and role-based permissions. Information is encrypted in transit and at rest where supported by the relevant service. We use these services to operate the account and features you choose.`,
       },
       {
         id: "payments",
