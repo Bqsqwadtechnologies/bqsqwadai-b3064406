@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/public/models")({
               balance = typeof bal?.total === "number" ? bal.total : Number(bal) || 0;
               // hasPurchasedCredits: paid balance or active paid plan, never only free credit
               hasPurchasedCredits = Boolean(
-                (bal as { purchased?: number })?.purchased > 0 ||
+                ((bal as { purchased?: number })?.purchased ?? 0) > 0 ||
                   (bal as { hasPaidPlan?: boolean })?.hasPaidPlan,
               );
             } catch {

@@ -163,7 +163,7 @@ export async function resolveTokenRule(input: {
     if (rule.status !== "active") return false;
     if (
       ![rule.inputCreditsPer1k, rule.cachedInputCreditsPer1k, rule.outputCreditsPer1k].every(
-        (rate) => Number.isFinite(rate) && rate >= 0,
+        (rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0,
       )
     ) {
       return false;

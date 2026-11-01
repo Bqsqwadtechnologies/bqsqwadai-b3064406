@@ -262,7 +262,7 @@ export const Route = createFileRoute("/api/chat")({
               priceRule.inputCreditsPer1k,
               priceRule.cachedInputCreditsPer1k,
               priceRule.outputCreditsPer1k,
-            ].every((rate) => Number.isFinite(rate) && rate >= 0)) {
+            ].every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0)) {
               logTrace(ctx, "Chat blocked: customer credit prices are missing", { modelId: MODEL_ID });
               return new Response(
                 JSON.stringify({
@@ -572,7 +572,7 @@ export const Route = createFileRoute("/api/chat")({
                   ].join(" ");
                   connectorTools[toolName] = tool({
                     description: toolDescription,
-                    inputSchema: connectorInputSchema(connector.item.inputSchema),
+                    inputSchema: connectorInputSchema(connector.item.inputSchema) as z.ZodType<Record<string, unknown>>,
                     execute: async (arguments_: Record<string, unknown>) => {
                       try {
                         const response = await fetch(workerBase + "/connectors/call", {
