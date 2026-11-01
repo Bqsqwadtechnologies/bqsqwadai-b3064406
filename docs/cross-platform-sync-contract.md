@@ -34,6 +34,7 @@
 - Catalog visibility is not authorization. Server-side entitlement and connected-session checks remain mandatory for execution.
 
 ## Outstanding parity
+- Worker chat model keys map BQ-7-Star to `gpt-6-luna` by default and BQ-Codron to `gpt-5.6-luna` only when selected. Gemini fallback remains incomplete: the current provider helper attempts only the primary provider, and the separate orchestrator helper is not wired.
 - The Worker sharded `usageDaily` helper is not yet proven on every feature settlement path.
 - Free-credit notification delivery, teams v2 pooled billing, organization AI parity, live phase events, notifications inbox, encrypted vault persistence/hash chain, staff inbox pagination, and storage expiry/meter data require additional wiring and runtime tests.
 - Website Business Studio currently uses placeholder expiry/storage values; replace with authenticated server values before production release.
