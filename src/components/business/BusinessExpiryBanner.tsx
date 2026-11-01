@@ -7,13 +7,7 @@ export function BusinessExpiryBanner({
   expiresAtIso: string | null;
   serverNowIso?: string;
 }) {
-  if (!expiresAtIso || !Number.isFinite(Date.parse(expiresAtIso))) {
-    return (
-      <div className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground" role="status">
-        Plan expiry information is unavailable until the live business entitlement is connected.
-      </div>
-    );
-  }
+  const hasExpiry = Boolean(expiresAtIso && Number.isFinite(Date.parse(expiresAtIso)));
   const serverOffset =
     serverNowIso && Number.isFinite(Date.parse(serverNowIso))
       ? Date.parse(serverNowIso) - Date.now()
@@ -25,8 +19,14 @@ export function BusinessExpiryBanner({
     return () => clearInterval(t);
   }, [serverOffset]);
 
-  const end = Date.parse(expiresAtIso);
-  if (!Number.isFinite(end)) return null;
+  if (!hasExpiry) {
+    return (
+      <div className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground" role="status">
+        Plan expiry information is unavailable until the live business entitlement is connected.
+      </div>
+    );
+  }
+  const end = Date.parse(expiresAtIso!);
   const remaining = end - now;
   const abs = Math.max(0, remaining);
   const days = Math.floor(abs / 86_400_000);
