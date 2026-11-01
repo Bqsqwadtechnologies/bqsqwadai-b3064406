@@ -63,7 +63,7 @@ export const LEGAL_LABELS: Record<LegalSlug, string> = {
 };
 
 const CONTACT = "hello@bqsqwadai.com";
-const UPDATED = "22 September 2026";
+const UPDATED = "1 November 2026";
 
 /** Seed content. Accurate to what BQ Sqwad AI actually runs today. */
 export const LEGAL_DEFAULTS: Record<LegalSlug, LegalDocument> = {
@@ -73,7 +73,7 @@ export const LEGAL_DEFAULTS: Record<LegalSlug, LegalDocument> = {
     description:
       "How BQ Sqwad AI collects, uses, stores, shares and deletes information across the website and the Android app.",
     updated: UPDATED,
-    version: 1,
+    version: 2,
     published: true,
     sections: [
       {
@@ -114,14 +114,8 @@ We do not sell your personal data, and we do not use your content to train third
       },
       {
         id: "ai-processing",
-        heading: "AI processing and providers",
-        body: `To answer you, relevant prompt content and context are sent to the AI providers we use as processors. They are contractually restricted to processing the request and may not use your content to train their models.
-
-- Text, reasoning and assistant responses: OpenAI models.
-- Long-video analysis and certain device-command fallbacks: Google Gemini.
-- Image generation, speech synthesis, transcription, avatar and video rendering: the specialised providers configured for that feature.
-
-Which provider handles a request depends on the feature you use. Provider credentials are held server-side only and are never shipped inside the Android app.`,
+        heading: "How AI requests are processed",
+        body: `Some features send relevant prompts, text, images, audio, video or other content you choose to submit to external processing services so the requested feature can work. The service used depends on the feature you select. We limit the information sent to what is needed to complete your request and use services under applicable data-processing terms. Some services may process information in locations outside your country. Access credentials for these services are kept on our secure systems and are not included in the Android app.`,
       },
       {
         id: "ai-improvement",
@@ -133,14 +127,16 @@ You can change this at any time in Settings → Privacy.`,
       {
         id: "permissions",
         heading: "Microphone, camera and device permissions",
-        body: `Permissions are requested only when a feature needs them, and you can refuse any of them and keep using the rest of the app.
+        body: `Permissions are requested only when a feature needs them. You can refuse a permission and continue using features that do not require it.
 
-- **Microphone** — used for live voice and dictation. Audio is processed to produce a transcript and is not kept beyond the request unless you save it.
-- **Camera** — used for live vision and for photos or video you choose to send. Frames are processed for the answer and are not stored unless you save the result.
-- **Notifications** — used to deliver updates about your own requests, via Firebase Cloud Messaging.
-- **Device actions** — actions such as the flashlight, brightness, opening maps or starting a call only run when you clearly ask for them, and only on the device you asked from.
+- **Microphone** — used for voice input and live voice sessions. Audio is processed to provide the requested feature; saved transcripts or recordings remain subject to your account and deletion settings.
+- **Camera** — used for photos, video or live camera features that you choose to start.
+- **Screen capture** — Android asks for your approval each time a screen-capture session starts. Capture ends when you stop the session.
+- **Bluetooth and connected devices** — used only for supported nearby-device features when you grant the relevant Android permission.
+- **Notifications** — used for updates about your requests and account activity when enabled.
+- **Device actions** — supported actions run only after you request them and any required confirmation is completed.
 
-You can withdraw any permission at any time in your device or browser settings.`,
+You can withdraw permissions in your device or browser settings. The Android app does not request access to your contacts, SMS messages, call logs or precise background location.`,
       },
       {
         id: "firebase",
@@ -151,21 +147,20 @@ Firebase acts as our processor for these functions and handles data under the Go
       },
       {
         id: "payments",
-        heading: "Payments, subscriptions and Google Play",
-        body: `Purchases made on bqsqwadai.com and inside the Android app are processed by **Paystack**. Card numbers, CVV and PIN are entered in Paystack's own checkout and never reach our servers. We store only the transaction record and, where you authorised a recurring charge, the reference token Paystack needs to renew it.
-
-The Android app is distributed through Google Play. Where a purchase is ever made through Google Play's own billing system, Google processes that payment and Google Play's refund process applies to it. Today, BQ Sqwad AI subscriptions and credit packs are sold through Paystack rather than Google Play Billing.`,
+        heading: "Payments, subscriptions and app-store purchases",
+        body: `Payments depend on where you make the purchase. Website purchases are handled through Paystack checkout. Eligible purchases made in the Android app are handled through Google Play billing. Card and payment credentials are entered in the relevant secure checkout and are not stored on our application servers. We receive transaction references and limited purchase details needed to grant your plan or credits, provide support, prevent fraud and keep accounting records. The relevant checkout or app-store terms also apply.`,
       },
       {
         id: "retention",
         heading: "Data retention",
-        body: `- **Account data** — kept while your account exists.
-- **Conversations, uploads and generated content** — kept until you delete them or delete your account.
-- **Billing and transaction records** — kept for accounting, tax and anti-fraud obligations, typically up to 7 years.
-- **Security, audit and abuse logs** — kept in minimised form for up to 12 months.
-- **Aggregated or anonymised statistics** — kept, but can no longer be linked back to you.
+        body: `We keep information only for as long as it is reasonably needed for the purposes described in this policy, to provide the Services, protect accounts, resolve disputes and meet legal obligations.
 
-Deleted content is removed from live systems immediately and from backups on our standard backup rotation.`,
+- **Account information** — while your account remains active and for a limited period needed to complete account closure.
+- **Conversations, uploads and generated content** — until you delete them or request account deletion, subject to limited legal or security holds.
+- **Payment and transaction records** — for the period required by applicable accounting, tax and financial laws.
+- **Security and audit records** — for a limited period appropriate to security, abuse prevention and dispute handling.
+
+When information is deleted, it is removed from active systems and ages out of backups through the normal backup cycle, except where the law requires retention.`,
       },
       {
         id: "your-rights",
@@ -189,7 +184,7 @@ To delete your account, use the [Account & Data Deletion Request](/delete-accoun
       {
         id: "international",
         heading: "International transfers",
-        body: `Your information may be processed in countries other than your own, including by our cloud and AI providers. Where it is, we rely on appropriate safeguards such as standard contractual clauses.`,
+        body: `Some information may be processed or stored in countries other than the country where you live, including by cloud hosting and specialised processing services used to operate features you request. Where required, we use appropriate safeguards for cross-border transfers and take reasonable steps to protect the information.`,
       },
       {
         id: "changes",
@@ -249,7 +244,7 @@ You keep the rights you already hold in what you submit. Subject to these terms 
       {
         id: "your-content",
         heading: "Your content",
-        body: `You must have the right to upload what you upload. You grant us only the licence we need to store and process your content in order to run the features you use, to keep the Services secure and to comply with law. We do not use your content to train third-party models.`,
+        body: `You must have the rights and permissions needed to submit content. You give BQ Sqwad Technologies a limited permission to host, store, transmit and process that content only as needed to provide the features you choose, maintain security, support your account and comply with law. Some requested features may send relevant content to external processing services. We do not use your submitted content to train our own models. You can delete saved content using the controls available in your account, subject to legal retention requirements.`,
       },
       {
         id: "credits",
@@ -259,7 +254,7 @@ You keep the rights you already hold in what you submit. Subject to these terms 
       {
         id: "subscriptions",
         heading: "Subscriptions and billing",
-        body: `Paid plans renew automatically for the period you chose until you cancel. Cancelling stops future charges and access continues to the end of the period you have already paid for. Payments are processed by Paystack. Refunds are handled under our [Refund Policy](/refund-policy).`,
+        body: `The billing period, renewal and cancellation method depend on the plan and where you purchased it. Website purchases are processed through Paystack. Android app purchases are processed through Google Play billing. A recurring plan renews according to the billing period shown at checkout until you cancel it through the relevant purchase channel. After cancellation, paid access normally continues until the end of the period already paid for. Refund requests are handled under our [Refund Policy](/refund-policy) and any applicable app-store rules.`,
       },
       {
         id: "availability",
