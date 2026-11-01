@@ -4,9 +4,16 @@ export function BusinessExpiryBanner({
   expiresAtIso,
   serverNowIso,
 }: {
-  expiresAtIso: string;
+  expiresAtIso: string | null;
   serverNowIso?: string;
 }) {
+  if (!expiresAtIso || !Number.isFinite(Date.parse(expiresAtIso))) {
+    return (
+      <div className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground" role="status">
+        Plan expiry information is unavailable until the live business entitlement is connected.
+      </div>
+    );
+  }
   const serverOffset =
     serverNowIso && Number.isFinite(Date.parse(serverNowIso))
       ? Date.parse(serverNowIso) - Date.now()
