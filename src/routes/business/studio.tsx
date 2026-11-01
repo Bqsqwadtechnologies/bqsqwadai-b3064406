@@ -9,13 +9,12 @@ export const Route = createFileRoute("/business/studio")({
   component: () => (
     <RequireAuth>
       <div className="mx-auto flex max-w-6xl flex-col gap-8 p-6">
-        <BusinessExpiryBanner
-          expiresAtIso={new Date(Date.now() + 12 * 86400000).toISOString()}
-          serverNowIso={new Date().toISOString()}
-        />
+        {/* Never display invented business entitlement or storage figures.
+            These panels remain explicit about unavailable server records. */}
+        <BusinessExpiryBanner expiresAtIso={null} />
         <BusinessStorageMeter
-          usedBytes={2_400_000_000}
-          totalBytes={10_737_418_240}
+          usedBytes={null}
+          totalBytes={null}
           showAddonOffer={false}
           showRenewalOnly={false}
         />
