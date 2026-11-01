@@ -33,7 +33,7 @@ export function ModelSelector({
 }: {
   selectedKey: string;
   onSelect: (model: PublicModel) => void;
-  onBuyCredits?: () -> void;
+  onBuyCredits?: () => void;
   className?: string;
 }) {
   const [models, setModels] = useState<PublicModel[]>([]);
@@ -53,7 +53,6 @@ export function ModelSelector({
       const data = (await res.json()) as { models?: PublicModel[] };
       setModels((data.models ?? []).sort((a, b) => a.sortOrder - b.sortOrder));
     } catch {
-      // Seed fallback so the UI is never empty
       setModels([
         {
           modelKey: "bq-7-star",
@@ -137,7 +136,7 @@ export function ModelSelector({
                     onSelect(model);
                     setOpen(false);
                   }
-                }
+                }}
               >
                 <ModelIcon icon={model.icon} className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
