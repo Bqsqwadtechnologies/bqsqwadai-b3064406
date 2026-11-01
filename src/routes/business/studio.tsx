@@ -19,7 +19,12 @@ export const Route = createFileRoute("/business/studio")({
           showAddonOffer={false}
           showRenewalOnly={false}
         />
-        <BusinessToolStudio />
+        <BusinessToolStudio
+          onConnect={() => {
+            // The settings connector panel owns the authenticated Composio OAuth flow.
+            window.location.assign("/settings#connectors");
+          }}
+        />
         <BusinessPlaybookConsole />
       </div>
     </RequireAuth>
