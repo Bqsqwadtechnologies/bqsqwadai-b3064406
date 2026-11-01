@@ -5,6 +5,10 @@
  * (`tokenPricingRules/{id}`). There are intentionally no default rates and no
  * fallback prices here: when no rule matches an operation the backend refuses
  * to guess a charge rather than invent one.
+ *
+ * Admin UI presents prices as credits per individual token. Legacy persisted
+ * fields remain credits-per-1k for Worker compatibility (see cross-platform
+ * sync contract).
  */
 
 export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
@@ -12,11 +16,11 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   /** Model id the rule applies to, or "*" for every model of the provider. */
   model: string;
   provider: string;
-  /** Credits charged per 1,000 input tokens. */
+  /** Credits charged per 1,000 input tokens (legacy storage unit). */
   inputCreditsPer1k: number;
-  /** Credits charged per 1,000 cached input tokens. */
+  /** Credits charged per 1,000 cached input tokens (legacy storage unit). */
   cachedInputCreditsPer1k?: number;
-  /** Credits charged per 1,000 output tokens. */
+  /** Credits charged per 1,000 output tokens (legacy storage unit). */
   outputCreditsPer1k: number;
   /** Private provider USD rates; never altered by percentage policy saves. */
   inputUsdPerMillion?: number;
@@ -26,8 +30,6 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   outputImageUsdPerMillion?: number;
   /** Minimum credits charged for a single operation. */
   minimumCredits: number;
-  /** Read-time warning only; true when stored customer credit rates are incomplete. */
-  priceConfigurationError?: boolean;
   /** Read-time warning only; true when stored customer credit rates are incomplete. */
   priceConfigurationError?: boolean;
   status: "active" | "inactive";
