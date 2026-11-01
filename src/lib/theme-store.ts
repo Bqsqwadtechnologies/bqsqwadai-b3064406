@@ -17,7 +17,42 @@ export type AppTheme = {
   overlay: number;
 };
 
+/** White (System) — white surfaces, brand blue accent. Follows system when id is 'system'. */
 export const DEFAULT_THEME: AppTheme = {
+  id: 'system',
+  background: '#FFFFFF',
+  primary: '#3B82F6',
+  secondary: '#F1F5F9',
+  bubble: '#F1F5F9',
+  userBubble: '#3B82F6',
+  aiBubble: '#F1F5F9',
+  button: '#3B82F6',
+  wallpaper: null,
+  opacity: 1,
+  brightness: 1,
+  blur: 0,
+  overlay: 0.05,
+};
+
+/** Pure light theme (explicit, does not follow system). */
+export const LIGHT_THEME: AppTheme = {
+  id: 'light',
+  background: '#FFFFFF',
+  primary: '#3B82F6',
+  secondary: '#F1F5F9',
+  bubble: '#F1F5F9',
+  userBubble: '#3B82F6',
+  aiBubble: '#F1F5F9',
+  button: '#3B82F6',
+  wallpaper: null,
+  opacity: 1,
+  brightness: 1,
+  blur: 0,
+  overlay: 0.05,
+};
+
+/** Pure black dark theme. */
+export const DARK_THEME: AppTheme = {
   id: 'dark',
   background: '#000000',
   primary: '#3B82F6',
@@ -52,6 +87,7 @@ export const useThemeStore = create<ThemeState>()(
       storage: createJSONStorage(() => (typeof window !== 'undefined' ? localStorage : (null as any))),
       // Account isolation: The store is cleared on logout by AuthProvider
       // via localStorage.clear(), ensuring User A's theme doesn't leak to B.
+      // Existing users who already chose a theme keep their saved choice.
     }
   )
 );
