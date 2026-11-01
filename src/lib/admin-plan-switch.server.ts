@@ -173,14 +173,24 @@ export async function switchPlan(input: {
       reference,
       days: input.days,
     });
+    const { grantEntitlement } = await import("@/lib/entitlements.server");
+    await grantEntitlement(input.targetUid, {
+      planId: input.planId,
+      module: "credits",
+      state: "active",
+      source: "admin",
+      expiresAt,
+      includedFeatures: [],
+    }).catch(() => {});
   } else if (input.section === "business") {
     const { activateSubscription } = await import("@/lib/business.server");
-    // Replace, don't extend: clear the old expiry first.
     await adminSetDoc(`businessSubscriptions/${input.targetUid}`, { expiresAt: new Date().toISOString() });
     await activateSubscription({
       uid: input.targetUid, email, tierId: plan.id, tierName: plan.name, cycle: "monthly",
       amount: 0, currency: "NGN", reference, autoRenew: false, days: input.days,
     });
+    const { mirrorBusinessEntitlement } = await import("@/lib/business-ai.server");
+    await mirrorBusinessEntitlement(input.targetUid, plan.id, input.days, "admin").catch(() => {});
   } else if (input.section === "learning" || input.section === "companion") {
     await adminSetDoc(`${input.section === "learning" ? "learningSubs" : "companionSubs"}/${input.targetUid}`, {
       uid: input.targetUid, email, planId: plan.id, period: "monthly", status: "active",
@@ -188,11 +198,30 @@ export async function switchPlan(input: {
       amount: 0, currency: "NGN", reference, paymentFailed: false, adminTest: true,
       updatedAt: new Date().toISOString(),
     });
+    const { grantEntitlement } = await import("@/lib/entitlements.server");
+    await grantEntitlement(input.targetUid, {
+      planId: plan.id,
+      module: input.section,
+      state: "active",
+      source: "admin",
+      expiresAt,
+      includedFeatures: [],
+    }).catch(() => {});
   } else {
     const orgs = await ownedOrgs(input.targetUid);
     const org = orgs.find((o) => o.id === input.orgId) ?? orgs[0];
     if (!org) throw new Error("This account doesn't own an organization yet. Create one on the Organization page first.");
     await adminSetDoc(`organizations/${org.id}`, { planId: plan.id, planStatus: "active", planExpiresAt: expiresAt } as never);
+    const { grantEntitlement } = await import("@/lib/entitlements.server");
+    await grantEntitlement(input.targetUid, {
+      planId: plan.id,
+      module: "organization",
+      state: "active",
+      source: "admin",
+      expiresAt,
+      includedFeatures: [],
+      orgId: org.id,
+    }).catch(() => {});
   }
   await audit(input.actorUid, "admin.plan.switch", `${input.section}:${input.targetUid}`, { planId: plan.id, days: input.days, orgId: input.orgId ?? "" });
 }
