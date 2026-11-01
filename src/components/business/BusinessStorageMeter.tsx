@@ -4,7 +4,7 @@ export function BusinessStorageMeter(props: {
   showAddonOffer: boolean;
   showRenewalOnly: boolean;
 }) {
-  const hasLiveUsage = Number.isFinite(props.usedBytes) && Number.isFinite(props.totalBytes) && Number(props.totalBytes) > 0;
+  const hasLiveUsage = typeof props.usedBytes === "number" && Number.isFinite(props.usedBytes) && typeof props.totalBytes === "number" && Number.isFinite(props.totalBytes) && props.totalBytes > 0;
   const usedBytes = hasLiveUsage ? Math.max(0, Number(props.usedBytes)) : 0;
   const totalBytes = hasLiveUsage ? Math.max(0, Number(props.totalBytes)) : 0;
   const pct = hasLiveUsage ? Math.min(100, (usedBytes / totalBytes) * 100) : 0;
