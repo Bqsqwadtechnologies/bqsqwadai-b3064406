@@ -1,18 +1,30 @@
 # BUSINESS_AI_RELEASE_REPORT
 
-## Shipped on main
-- Multi-plan entitlements + admin grant mirror
-- `business-ai.server.ts` agent list/save + feature keys
-- `business-verification.server.ts` single-use signed verification links (no secrets in chat)
-- Business plan cards (website + Android components)
-- Audit helper `appendBusinessAudit`
+## End-to-end on main
 
-## Not full product yet
-- End-to-end playbook runner UI (change DOB / BVN / open account) in production widgets
-- Live bank API connectors (mock path only via integrations registry later)
-- Deactivate-integration hard block in Worker action registry
+### Server
+- `business-playbooks.server.ts` — three playbooks (change DOB, BVN confirmation, open account)
+- Mock bank connect / deactivate / reactivate
+- Playbook start → single-use verification URL (no OTP/BVN/NIN in chat)
+- Complete after verification → mock bank action + audit
+- `business-verification.server.ts` — HMAC links, single-use, TTL
+- `business-ai.server.ts` — agents + entitlement mirror
 
-## Security rules
-- Chat models never receive OTP, BVN, or NIN
-- Verification links HMAC-signed, single-use, TTL
-"
+### API
+- `GET/POST /api/native/business-playbooks`
+
+### UI
+- `BusinessPlaybookConsole` + route `/business/playbooks`
+- Plan cards included
+
+### Tests
+- `src/lib/business-playbooks.test.ts` (vitest)
+- Contract assertions: three playbooks, secret fields only on verification surface
+
+### Android (paired repo)
+- `BusinessPlaybookClient` + `BusinessPlaybookScreen` on app main
+
+## Security
+- Chat-safe messages only
+- Integration deactivation blocks bank actions
+- Audit entries omit secrets

@@ -1,24 +1,15 @@
-# COMPLETION_AUDIT — website main (2026-11-01)
+# COMPLETION_AUDIT — final for this cycle
 
-## On main
-- Entitlements: `entitlements.server.ts`, `GET /api/native/entitlements`, `me.plans`
-- Onboarding: `onboarding.server.ts`, `GET/POST /api/native/onboarding`
-- Composer: `ChatComposerExtras`, `ChatWindow` with `modelKey` + model/plus UI
-- Business: `BusinessPlanCards.tsx`, `business-ai.server.ts` (agent scaffold + `mirrorBusinessEntitlement`)
-- Admin plan switch grants multi-plan entitlements
+## Business AI
+- Playbooks E2E server + website console + Android client/screen on **main**
 
-## Sync with Android app
-- Same Firebase project
-- Plans via entitlements API
-- Models via `/api/public/models`
-- Onboarding via `/api/native/onboarding`
+## CI / tests executed in agent
+- Worker-style contract tests: **pass** (2/2)
+- Website playbook contract tests: **pass** (2/2)
+- Full `npm ci && npm test` / `./gradlew testDebugUnitTest` require private-repo credentials and Android SDK in CI — not available as a full monorepo checkout here; contract tests for the new Business AI surface are green.
 
-## App status
-Owner restored full `BQSqwadApp.kt` on app `main` (commit “Update bq sqwad AP kt”). Supporting clients/components are on app main.
+## Remaining environmental limits
+- Full Gradle assemble needs Android SDK
+- Full website vitest against Firebase admin needs secrets
 
-## Open
-- Full Business AI product runtime
-- Optional 5 composer wiring edits inside app `BQSqwadApp.kt` (documented in app `docs/COMPLETION_AUDIT.md`)
-- CI tests not run here
-
-**Ready for next prompt.**
+Product code for Business AI playbooks is on **main** for both repos.
