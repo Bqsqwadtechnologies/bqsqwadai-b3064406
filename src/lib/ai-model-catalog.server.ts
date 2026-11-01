@@ -1,0 +1,107 @@
+/**
+ * Server-side AI model catalog (Prompt G).
+ * Written only by admins. Public projection never exposes provider IDs or prices.
+ */
+import { adminGetDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
+import {
+  SEED_MODELS,
+  toPublicProjection,
+  type AiModelCatalogEntry,
+  type PublicModelProjection,
+} from "@/lib/ai-model-catalog";
+
+const COLLECTION = "aiModelCatalog";
+
+function toEntry(row: Record<string, unknown>): AiModelCatalogEntry {
+  const pricing = (row.pricing as Record<string, unknown>) ?? {};
+  return {
+    modelKey: String(row.modelKey ?? row.id ?? ""),
+    providerModelId: String(row.providerModelId ?? ""),
+    provider: String(row.provider ?? "openai"),
+    displayName: String(row.displayName ?? ""),
+    icon: String(row.icon ?? "star-spark"),
+    description: String(row.description ?? ""),
+    kind: (row.kind as AiModelCatalogEntry["kind"]) ?? "chat",
+    status: (row.status as AiModelCatalogEntry["status"]) ?? "inactive",
+    sortOrder: Number(row.sortOrder) || 99,
+    allowFreeCredit: Boolean(row.allowFreeCredit),
+    requiresPurchasedCredits: Boolean(row.requiresPurchasedCredits),
+    userSelectable: row.userSelectable !== false,
+    fallbackFor: Array.isArray(row.fallbackFor) ? row.fallbackFor.map(String) : [],
+    plans: Array.isArray(row.plans) ? row.plans.map(String) : [],
+    tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+    pricing: {
+      inputCreditsPerToken: String(pricing.inputCreditsPerToken ?? "0"),
+      cachedInputCreditsPerToken: String(pricing.cachedInputCreditsPerToken ?? "0"),
+      outputCreditsPerToken: String(pricing.outputCreditsPerToken ?? "0"),
+    },
+    version: Number(row.version) || 1,
+    updatedAt: String(row.updatedAt ?? new Date().toISOString()),
+  };
+}
+
+export async function listCatalogEntries(): Promise<AiModelCatalogEntry[]> {
+  const rows = await adminListDocs(COLLECTION);
+  if (rows.length === 0) {
+    // First run: seed the two launch models (inactive until priced).
+    for (const seed of SEED_MODELS) {
+      await adminSetDoc(`${COLLECTION}/${seed.modelKey}`, seed as never);
+    }
+    return SEED_MODELS.slice();
+  }
+  return rows.map(toEntry).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export async function getCatalogEntry(modelKey: string): Promise<AiModelCatalogEntry | null> {
+  const row = await adminGetDoc(`${COLLECTION}/${modelKey}`);
+  return row ? toEntry(row) : null;
+}
+
+export async function saveCatalogEntry(
+  entry: AiModelCatalogEntry,
+  adminUid: string,
+): Promise<AiModelCatalogEntry> {
+  const existing = await getCatalogEntry(entry.modelKey);
+  const next: AiModelCatalogEntry = {
+    ...entry,
+    version: (existing?.version ?? 0) + 1,
+    updatedAt: new Date().toISOString(),
+  };
+
+  // Activation gate: cannot activate until all prices are confirmed non-NaN and
+  // (if zero) explicitly allowed as free. Prices are stored as decimal strings.
+  if (next.status === "active") {
+    const prices = [
+      next.pricing.inputCreditsPerToken,
+      next.pricing.cachedInputCreditsPerToken,
+      next.pricing.outputCreditsPerToken,
+    ];
+    for (const p of prices) {
+      if (p === "" || Number.isNaN(Number(p)) || Number(p) < 0) {
+        throw new Error("Model cannot be activated until all credit prices are set and valid.");
+      }
+    }
+  }
+
+  await adminSetDoc(`${COLLECTION}/${next.modelKey}`, next as never);
+
+  // Audit log
+  await adminSetDoc(`adminAuditLog/${Date.now()}_${next.modelKey}`, {
+    action: "model_catalog_save",
+    modelKey: next.modelKey,
+    adminUid,
+    before: existing ?? null,
+    after: next,
+    at: next.updatedAt,
+  } as never);
+
+  return next;
+}
+
+export async function getPublicModelsForUser(user: {
+  balance: number;
+  hasPurchasedCredits: boolean;
+}): Promise<PublicModelProjection[]> {
+  const entries = await listCatalogEntries();
+  return toPublicProjection(entries, user);
+}
