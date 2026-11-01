@@ -14,13 +14,13 @@ async function auth(idToken: string) {
   return verifyIdToken(idToken);
 }
 
-export const teamCreate = createServerFn("POST", async (data: {
+export const teamCreate = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   name: string;
   username: string;
   visibility?: TeamVisibility;
   description?: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return teams.createTeam(user, {
     name: data.name,
@@ -30,15 +30,15 @@ export const teamCreate = createServerFn("POST", async (data: {
   });
 });
 
-export const teamSeedWhite = createServerFn("POST", async (data: { idToken: string }) => {
+export const teamSeedWhite = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return ensureWhiteTeam(user);
 });
 
-export const teamSearch = createServerFn("POST", async (data: {
+export const teamSearch = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken?: string;
   query: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   let uid: string | undefined;
   if (data.idToken) {
     try {
@@ -50,34 +50,34 @@ export const teamSearch = createServerFn("POST", async (data: {
   return teams.searchTeams(data.query ?? "", uid);
 });
 
-export const teamJoin = createServerFn("POST", async (data: {
+export const teamJoin = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return teams.joinTeam(user, data.teamId);
 });
 
-export const teamApproveMember = createServerFn("POST", async (data: {
+export const teamApproveMember = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
   targetUid: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   await teams.approveMember(user, data.teamId, data.targetUid);
   return { ok: true };
 });
 
-export const teamListMine = createServerFn("POST", async (data: { idToken: string }) => {
+export const teamListMine = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return teams.listMyTeams(user);
 });
 
-export const teamGet = createServerFn("POST", async (data: {
+export const teamGet = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId?: string;
   username?: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const team = data.teamId
     ? await teams.getTeam(data.teamId)
@@ -90,29 +90,29 @@ export const teamGet = createServerFn("POST", async (data: {
   return { team, member, balance };
 });
 
-export const teamListMembers = createServerFn("POST", async (data: {
+export const teamListMembers = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   await auth(data.idToken);
   return teams.listMembers(data.teamId);
 });
 
-export const teamListProjects = createServerFn("POST", async (data: {
+export const teamListProjects = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   await teams.requireTeamMember(user, data.teamId, "viewer");
   return teams.listProjects(data.teamId);
 });
 
-export const teamCreateProject = createServerFn("POST", async (data: {
+export const teamCreateProject = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
   name: string;
   description?: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return teams.createProject(user, data.teamId, {
     name: data.name,
@@ -120,24 +120,24 @@ export const teamCreateProject = createServerFn("POST", async (data: {
   });
 });
 
-export const teamListMessages = createServerFn("POST", async (data: {
+export const teamListMessages = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
   projectId: string;
   limit?: number;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   await teams.requireTeamMember(user, data.teamId, "viewer");
   return teams.listMessages(data.teamId, data.projectId, data.limit ?? 30);
 });
 
 /** Member-to-member message only. Never calls the model. */
-export const teamPostMessage = createServerFn("POST", async (data: {
+export const teamPostMessage = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
   projectId: string;
   text: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const text = data.text.trim();
   // If the user @mentioned the AI, escalate to an AI turn instead.
@@ -156,12 +156,12 @@ export const teamPostMessage = createServerFn("POST", async (data: {
 });
 
 /** Explicit Ask AI — always invokes the model and may charge team credits. */
-export const teamAskAi = createServerFn("POST", async (data: {
+export const teamAskAi = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
   projectId: string;
   text: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const result = await runTeamAiTurn({
     user,
@@ -177,21 +177,21 @@ export const teamAskAi = createServerFn("POST", async (data: {
   };
 });
 
-export const teamListMemory = createServerFn("POST", async (data: {
+export const teamListMemory = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   await teams.requireTeamMember(user, data.teamId, "viewer");
   return teams.listTeamMemory(data.teamId);
 });
 
-export const teamAddMemory = createServerFn("POST", async (data: {
+export const teamAddMemory = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
   title: string;
   text: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return teams.addTeamMemory(user, data.teamId, {
     title: data.title,
