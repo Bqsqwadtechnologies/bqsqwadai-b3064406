@@ -62,6 +62,8 @@ function scrubPublicBody(body: string): string {
     [/\bAdmin Control Center\b/gi, "our internal operations tools"],
     [/\bAPI keys?\b/gi, "service credentials"],
     [/provider credentials/gi, "service credentials"],
+    [/\\bproviders?\\b/gi, "external services"],
+    [/\\badmin dashboard\\b/gi, "account controls"],
     [/AI providers we use as processors/gi, "specialised processing services we use"],
     [/our cloud and AI providers/gi, "our cloud and processing partners"],
   ];
