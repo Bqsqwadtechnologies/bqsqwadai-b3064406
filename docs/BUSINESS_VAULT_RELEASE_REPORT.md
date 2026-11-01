@@ -3,13 +3,13 @@
 ## Website modules on main
 - `src/lib/business-vault.server.ts`: ingress gate, redaction, storage meter calculations, two-person export request/approval helpers.
 - `src/lib/composio-tools.server.ts`: plan catalog normalization and connection persistence helpers.
-- `BusinessToolStudio`, `BusinessPlaybookConsole`, `BusinessExpiryBanner`, `BusinessStorageMeter`, and `PlanToolsConnect` UI components exist.
+- `BusinessToolStudio`, `BusinessPlaybookConsole`, `BusinessExpiryBanner`, `BusinessStorageMeter`, and `PlanToolsConnect` UI components exist. Studio connect actions hand off to Settings > Connectors for the current authenticated Composio OAuth flow; the broad catalog is not yet fully mapped to every supported connector or per-plan state.
 - `/business/studio` and `/business/playbooks` routes exist.
 
 ## App / Worker modules on main
 - Worker vault, presence/usage, provider routing, Composio, and broad optional tool catalog modules exist.
 - Authenticated `POST /presence/ping` is now wired into Worker `index.js`.
-- Android Business workspace now mounts Playbooks and Connect tools navigation.
+- Android Business workspace now mounts Playbooks and Connect tools navigation; tool handoff opens Settings > Connectors.
 - Playbook screen uses the website native API. Tool connection handoff opens the website Business Tool Studio.
 
 ## Security boundaries
