@@ -8,38 +8,38 @@ async function auth(idToken: string) {
   return verifyIdToken(idToken);
 }
 
-export const tagsList = createServerFn("POST", async (data: { idToken: string }) => {
+export const tagsList = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string }) => data).handler(async ({ data }) => {
   await auth(data.idToken);
   return ops.listTags();
 });
 
-export const tagsCreate = createServerFn("POST", async (data: {
+export const tagsCreate = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   name: string;
   label?: string;
   description?: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   if (!user.isAdmin) throw new Error("Admin only.");
   return ops.createTag(data);
 });
 
-export const tagsAssign = createServerFn("POST", async (data: {
+export const tagsAssign = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   uid: string;
   tags: string[];
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   if (!user.isAdmin) throw new Error("Admin only.");
   return ops.assignUserTags(data.uid, data.tags);
 });
 
-export const tasksListMine = createServerFn("POST", async (data: { idToken: string }) => {
+export const tasksListMine = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return ops.listTasksForUser(user.uid, user.isAdmin);
 });
 
-export const tasksCreate = createServerFn("POST", async (data: {
+export const tasksCreate = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   type?: string;
   title: string;
@@ -47,39 +47,39 @@ export const tasksCreate = createServerFn("POST", async (data: {
   assignees?: string[];
   dueAt?: string;
   relatedUid?: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   if (!user.isAdmin) throw new Error("Admin only.");
   return ops.createTask(user, data);
 });
 
-export const tasksUpdateStatus = createServerFn("POST", async (data: {
+export const tasksUpdateStatus = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   taskId: string;
   status: TaskStatus;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return ops.updateTaskStatus(user, data.taskId, data.status);
 });
 
-export const salesSubmit = createServerFn("POST", async (data: {
+export const salesSubmit = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   company: string;
   needs: string;
   expectedUsage: string;
   contact: string;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return ops.submitSalesRequest(user, data);
 });
 
-export const salesList = createServerFn("POST", async (data: { idToken: string }) => {
+export const salesList = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   if (!user.isAdmin) throw new Error("Admin only.");
   return ops.listSalesRequests();
 });
 
-export const salesTransition = createServerFn("POST", async (data: {
+export const salesTransition = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   salesId: string;
   next: SalesStatus;
@@ -90,7 +90,7 @@ export const salesTransition = createServerFn("POST", async (data: {
   startsAt?: string;
   endsAt?: string;
   creditsGranted?: number;
-}) => {
+}) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return ops.transitionSales(user, data.salesId, data.next, {
     assigneeUid: data.assigneeUid,
@@ -103,7 +103,7 @@ export const salesTransition = createServerFn("POST", async (data: {
   });
 });
 
-export const salesExpirePlans = createServerFn("POST", async (data: { idToken: string }) => {
+export const salesExpirePlans = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   if (!user.isAdmin) throw new Error("Admin only.");
   return { expired: await ops.expireCustomPlans() };

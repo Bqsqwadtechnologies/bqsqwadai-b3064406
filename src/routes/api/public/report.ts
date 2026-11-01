@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/public/report")({
               userId: z.string().min(1),
               reason: z.string().min(1),
               content: z.string(),
-              metadata: z.record(z.unknown()).optional(),
+              metadata: z.record(z.string(), z.unknown()).optional(),
             })
             .parse(body);
 

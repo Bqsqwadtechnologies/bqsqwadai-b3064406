@@ -64,6 +64,8 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiVoiceTurnRouteImport } from './routes/api/voice-turn'
+import { Route as BusinessPlaybooksRouteImport } from './routes/business/playbooks'
+import { Route as BusinessStudioRouteImport } from './routes/business/studio'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as LearnSubjectRouteImport } from './routes/learn.$subject'
 import { Route as OrganizationStudioRouteImport } from './routes/organization_.studio'
@@ -74,12 +76,15 @@ import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
+import { Route as ApiNativeBusinessPlaybooksRouteImport } from './routes/api/native/business-playbooks'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
 import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
 import { Route as ApiNativeContactSalesNotifyRouteImport } from './routes/api/native/contact-sales-notify'
 import { Route as ApiNativeDeviceCommandRouteImport } from './routes/api/native/device-command'
+import { Route as ApiNativeEntitlementsRouteImport } from './routes/api/native/entitlements'
 import { Route as ApiNativeFilesRouteImport } from './routes/api/native/files'
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
+import { Route as ApiNativeOnboardingRouteImport } from './routes/api/native/onboarding'
 import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payments'
 import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
 import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
@@ -95,6 +100,7 @@ import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicHeygenWebhookRouteImport } from './routes/api/public/heygen-webhook'
 import { Route as ApiPublicLegalRouteImport } from './routes/api/public/legal'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
+import { Route as ApiPublicModelsRouteImport } from './routes/api/public/models'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
 import { Route as ApiPublicReportRouteImport } from './routes/api/public/report'
@@ -381,6 +387,16 @@ const ApiVoiceTurnRoute = ApiVoiceTurnRouteImport.update({
   path: '/api/voice-turn',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BusinessPlaybooksRoute = BusinessPlaybooksRouteImport.update({
+  id: '/playbooks',
+  path: '/playbooks',
+  getParentRoute: () => BusinessRoute,
+} as any)
+const BusinessStudioRoute = BusinessStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => BusinessRoute,
+} as any)
 const LearnIndexRoute = LearnIndexRouteImport.update({
   id: '/learn/',
   path: '/learn/',
@@ -431,6 +447,12 @@ const ApiNativeBusinessRoute = ApiNativeBusinessRouteImport.update({
   path: '/api/native/business',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeBusinessPlaybooksRoute =
+  ApiNativeBusinessPlaybooksRouteImport.update({
+    id: '/api/native/business-playbooks',
+    path: '/api/native/business-playbooks',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiNativeChatsRoute = ApiNativeChatsRouteImport.update({
   id: '/api/native/chats',
   path: '/api/native/chats',
@@ -452,6 +474,11 @@ const ApiNativeDeviceCommandRoute = ApiNativeDeviceCommandRouteImport.update({
   path: '/api/native/device-command',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeEntitlementsRoute = ApiNativeEntitlementsRouteImport.update({
+  id: '/api/native/entitlements',
+  path: '/api/native/entitlements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeFilesRoute = ApiNativeFilesRouteImport.update({
   id: '/api/native/files',
   path: '/api/native/files',
@@ -460,6 +487,11 @@ const ApiNativeFilesRoute = ApiNativeFilesRouteImport.update({
 const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
   id: '/api/native/me',
   path: '/api/native/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeOnboardingRoute = ApiNativeOnboardingRouteImport.update({
+  id: '/api/native/onboarding',
+  path: '/api/native/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNativePaymentsRoute = ApiNativePaymentsRouteImport.update({
@@ -538,6 +570,11 @@ const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
   path: '/api/public/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicModelsRoute = ApiPublicModelsRouteImport.update({
+  id: '/api/public/models',
+  path: '/api/public/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaystackWebhookRoute =
   ApiPublicPaystackWebhookRouteImport.update({
     id: '/api/public/paystack-webhook',
@@ -597,7 +634,7 @@ export interface FileRoutesByFullPath {
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/animation': typeof AnimationRouteWithChildren
-  '/business': typeof BusinessRoute
+  '/business': typeof BusinessRouteWithChildren
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
@@ -644,6 +681,8 @@ export interface FileRoutesByFullPath {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
+  '/business/playbooks': typeof BusinessPlaybooksRoute
+  '/business/studio': typeof BusinessStudioRoute
   '/learn/$subject': typeof LearnSubjectRoute
   '/organization/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
@@ -655,12 +694,15 @@ export interface FileRoutesByFullPath {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
+  '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
+  '/api/native/entitlements': typeof ApiNativeEntitlementsRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/onboarding': typeof ApiNativeOnboardingRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
@@ -676,6 +718,7 @@ export interface FileRoutesByFullPath {
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/legal': typeof ApiPublicLegalRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
+  '/api/public/models': typeof ApiPublicModelsRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
@@ -693,7 +736,7 @@ export interface FileRoutesByTo {
   '/ai-assistant': typeof AiAssistantRoute
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
-  '/business': typeof BusinessRoute
+  '/business': typeof BusinessRouteWithChildren
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
@@ -740,6 +783,8 @@ export interface FileRoutesByTo {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
+  '/business/playbooks': typeof BusinessPlaybooksRoute
+  '/business/studio': typeof BusinessStudioRoute
   '/learn/$subject': typeof LearnSubjectRoute
   '/organization/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
@@ -751,12 +796,15 @@ export interface FileRoutesByTo {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
+  '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
+  '/api/native/entitlements': typeof ApiNativeEntitlementsRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/onboarding': typeof ApiNativeOnboardingRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
@@ -772,6 +820,7 @@ export interface FileRoutesByTo {
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/legal': typeof ApiPublicLegalRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
+  '/api/public/models': typeof ApiPublicModelsRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
@@ -791,7 +840,7 @@ export interface FileRoutesById {
   '/ai-usage': typeof AiUsageRoute
   '/ai-video-generator': typeof AiVideoGeneratorRoute
   '/animation': typeof AnimationRouteWithChildren
-  '/business': typeof BusinessRoute
+  '/business': typeof BusinessRouteWithChildren
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
@@ -838,6 +887,8 @@ export interface FileRoutesById {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/voice-turn': typeof ApiVoiceTurnRoute
+  '/business/playbooks': typeof BusinessPlaybooksRoute
+  '/business/studio': typeof BusinessStudioRoute
   '/learn/$subject': typeof LearnSubjectRoute
   '/organization_/studio': typeof OrganizationStudioRoute
   '/ref/$code': typeof RefCodeRoute
@@ -849,12 +900,15 @@ export interface FileRoutesById {
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
+  '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
+  '/api/native/entitlements': typeof ApiNativeEntitlementsRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/onboarding': typeof ApiNativeOnboardingRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
@@ -870,6 +924,7 @@ export interface FileRoutesById {
   '/api/public/heygen-webhook': typeof ApiPublicHeygenWebhookRoute
   '/api/public/legal': typeof ApiPublicLegalRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
+  '/api/public/models': typeof ApiPublicModelsRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
@@ -937,6 +992,8 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
+    | '/business/playbooks'
+    | '/business/studio'
     | '/learn/$subject'
     | '/organization/studio'
     | '/ref/$code'
@@ -948,12 +1005,15 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
+    | '/api/native/business-playbooks'
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
+    | '/api/native/entitlements'
     | '/api/native/files'
     | '/api/native/me'
+    | '/api/native/onboarding'
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
@@ -969,6 +1029,7 @@ export interface FileRouteTypes {
     | '/api/public/heygen-webhook'
     | '/api/public/legal'
     | '/api/public/meta'
+    | '/api/public/models'
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
     | '/api/public/report'
@@ -1033,6 +1094,8 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
+    | '/business/playbooks'
+    | '/business/studio'
     | '/learn/$subject'
     | '/organization/studio'
     | '/ref/$code'
@@ -1044,12 +1107,15 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
+    | '/api/native/business-playbooks'
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
+    | '/api/native/entitlements'
     | '/api/native/files'
     | '/api/native/me'
+    | '/api/native/onboarding'
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
@@ -1065,6 +1131,7 @@ export interface FileRouteTypes {
     | '/api/public/heygen-webhook'
     | '/api/public/legal'
     | '/api/public/meta'
+    | '/api/public/models'
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
     | '/api/public/report'
@@ -1130,6 +1197,8 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/api/tts'
     | '/api/voice-turn'
+    | '/business/playbooks'
+    | '/business/studio'
     | '/learn/$subject'
     | '/organization_/studio'
     | '/ref/$code'
@@ -1141,12 +1210,15 @@ export interface FileRouteTypes {
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
+    | '/api/native/business-playbooks'
     | '/api/native/chats'
     | '/api/native/consent'
     | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
+    | '/api/native/entitlements'
     | '/api/native/files'
     | '/api/native/me'
+    | '/api/native/onboarding'
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
@@ -1162,6 +1234,7 @@ export interface FileRouteTypes {
     | '/api/public/heygen-webhook'
     | '/api/public/legal'
     | '/api/public/meta'
+    | '/api/public/models'
     | '/api/public/paystack-webhook'
     | '/api/public/referral-periods'
     | '/api/public/report'
@@ -1181,7 +1254,7 @@ export interface RootRouteChildren {
   AiUsageRoute: typeof AiUsageRoute
   AiVideoGeneratorRoute: typeof AiVideoGeneratorRoute
   AnimationRoute: typeof AnimationRouteWithChildren
-  BusinessRoute: typeof BusinessRoute
+  BusinessRoute: typeof BusinessRouteWithChildren
   CameraRoute: typeof CameraRoute
   ChatRoute: typeof ChatRoute
   CommunityGuidelinesRoute: typeof CommunityGuidelinesRoute
@@ -1236,12 +1309,15 @@ export interface RootRouteChildren {
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiNativeBillingRoute: typeof ApiNativeBillingRoute
   ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
+  ApiNativeBusinessPlaybooksRoute: typeof ApiNativeBusinessPlaybooksRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
   ApiNativeConsentRoute: typeof ApiNativeConsentRoute
   ApiNativeContactSalesNotifyRoute: typeof ApiNativeContactSalesNotifyRoute
   ApiNativeDeviceCommandRoute: typeof ApiNativeDeviceCommandRoute
+  ApiNativeEntitlementsRoute: typeof ApiNativeEntitlementsRoute
   ApiNativeFilesRoute: typeof ApiNativeFilesRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
+  ApiNativeOnboardingRoute: typeof ApiNativeOnboardingRoute
   ApiNativePaymentsRoute: typeof ApiNativePaymentsRoute
   ApiNativePricingRoute: typeof ApiNativePricingRoute
   ApiNativeReferralsRoute: typeof ApiNativeReferralsRoute
@@ -1257,6 +1333,7 @@ export interface RootRouteChildren {
   ApiPublicHeygenWebhookRoute: typeof ApiPublicHeygenWebhookRoute
   ApiPublicLegalRoute: typeof ApiPublicLegalRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
+  ApiPublicModelsRoute: typeof ApiPublicModelsRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   ApiPublicReferralPeriodsRoute: typeof ApiPublicReferralPeriodsRoute
   ApiPublicReportRoute: typeof ApiPublicReportRoute
@@ -1655,6 +1732,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceTurnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business/playbooks': {
+      id: '/business/playbooks'
+      path: '/playbooks'
+      fullPath: '/business/playbooks'
+      preLoaderRoute: typeof BusinessPlaybooksRouteImport
+      parentRoute: typeof BusinessRoute
+    }
+    '/business/studio': {
+      id: '/business/studio'
+      path: '/studio'
+      fullPath: '/business/studio'
+      preLoaderRoute: typeof BusinessStudioRouteImport
+      parentRoute: typeof BusinessRoute
+    }
     '/learn/': {
       id: '/learn/'
       path: '/learn'
@@ -1725,6 +1816,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeBusinessRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/business-playbooks': {
+      id: '/api/native/business-playbooks'
+      path: '/api/native/business-playbooks'
+      fullPath: '/api/native/business-playbooks'
+      preLoaderRoute: typeof ApiNativeBusinessPlaybooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/chats': {
       id: '/api/native/chats'
       path: '/api/native/chats'
@@ -1753,6 +1851,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeDeviceCommandRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/entitlements': {
+      id: '/api/native/entitlements'
+      path: '/api/native/entitlements'
+      fullPath: '/api/native/entitlements'
+      preLoaderRoute: typeof ApiNativeEntitlementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/files': {
       id: '/api/native/files'
       path: '/api/native/files'
@@ -1765,6 +1870,13 @@ declare module '@tanstack/react-router' {
       path: '/api/native/me'
       fullPath: '/api/native/me'
       preLoaderRoute: typeof ApiNativeMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/onboarding': {
+      id: '/api/native/onboarding'
+      path: '/api/native/onboarding'
+      fullPath: '/api/native/onboarding'
+      preLoaderRoute: typeof ApiNativeOnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/native/payments': {
@@ -1872,6 +1984,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/models': {
+      id: '/api/public/models'
+      path: '/api/public/models'
+      fullPath: '/api/public/models'
+      preLoaderRoute: typeof ApiPublicModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/paystack-webhook': {
       id: '/api/public/paystack-webhook'
       path: '/api/public/paystack-webhook'
@@ -1962,6 +2081,20 @@ const AnimationRouteWithChildren = AnimationRoute._addFileChildren(
   AnimationRouteChildren,
 )
 
+interface BusinessRouteChildren {
+  BusinessPlaybooksRoute: typeof BusinessPlaybooksRoute
+  BusinessStudioRoute: typeof BusinessStudioRoute
+}
+
+const BusinessRouteChildren: BusinessRouteChildren = {
+  BusinessPlaybooksRoute: BusinessPlaybooksRoute,
+  BusinessStudioRoute: BusinessStudioRoute,
+}
+
+const BusinessRouteWithChildren = BusinessRoute._addFileChildren(
+  BusinessRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -1970,7 +2103,7 @@ const rootRouteChildren: RootRouteChildren = {
   AiUsageRoute: AiUsageRoute,
   AiVideoGeneratorRoute: AiVideoGeneratorRoute,
   AnimationRoute: AnimationRouteWithChildren,
-  BusinessRoute: BusinessRoute,
+  BusinessRoute: BusinessRouteWithChildren,
   CameraRoute: CameraRoute,
   ChatRoute: ChatRoute,
   CommunityGuidelinesRoute: CommunityGuidelinesRoute,
@@ -2026,12 +2159,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiNativeBillingRoute: ApiNativeBillingRoute,
   ApiNativeBusinessRoute: ApiNativeBusinessRoute,
+  ApiNativeBusinessPlaybooksRoute: ApiNativeBusinessPlaybooksRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
   ApiNativeConsentRoute: ApiNativeConsentRoute,
   ApiNativeContactSalesNotifyRoute: ApiNativeContactSalesNotifyRoute,
   ApiNativeDeviceCommandRoute: ApiNativeDeviceCommandRoute,
+  ApiNativeEntitlementsRoute: ApiNativeEntitlementsRoute,
   ApiNativeFilesRoute: ApiNativeFilesRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,
+  ApiNativeOnboardingRoute: ApiNativeOnboardingRoute,
   ApiNativePaymentsRoute: ApiNativePaymentsRoute,
   ApiNativePricingRoute: ApiNativePricingRoute,
   ApiNativeReferralsRoute: ApiNativeReferralsRoute,
@@ -2047,6 +2183,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHeygenWebhookRoute: ApiPublicHeygenWebhookRoute,
   ApiPublicLegalRoute: ApiPublicLegalRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
+  ApiPublicModelsRoute: ApiPublicModelsRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   ApiPublicReferralPeriodsRoute: ApiPublicReferralPeriodsRoute,
   ApiPublicReportRoute: ApiPublicReportRoute,

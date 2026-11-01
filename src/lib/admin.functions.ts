@@ -167,7 +167,7 @@ export const getAdminAnalytics = createServerFn({ method: "POST" })
 
     const completedPurchases = (purchases as unknown as Array<Record<string, unknown>>)
       .filter((p) => String(p.status ?? "").toLowerCase() === "completed")
-      .map((p) => ({ ...p, _time: timeOf(p.completedAt ?? p.createdAt ?? p.updatedAt) }))
+      .map((p): Record<string, unknown> & { _time: number } => ({ ...p, _time: timeOf(p.completedAt ?? p.createdAt ?? p.updatedAt) }))
       .sort((a, b) => Number(b._time) - Number(a._time));
     const currencyCounts = new Map<string, number>();
     for (const purchase of completedPurchases) {
