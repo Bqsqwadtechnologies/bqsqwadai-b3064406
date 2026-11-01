@@ -10,8 +10,8 @@ Status: implementation baseline; runtime verification remains required.
 ## Shared chat records
 - Authoritative collection: Firestore `chats/{chatId}`, managed by the website server functions in `src/lib/chat.server.ts`.
 - Ownership: `uid` must equal the verified Firebase UID.
-- Shared fields: `id`, `uid`, `title`, `preview`, `messages` (JSON string using AI SDK message shape: `{id, role, parts}`), `messageCount`, `createdAt`, `updatedAt`, `pinned`, `archived`.
-- Android transport: `GET /api/native/chats`, `GET /api/native/chats?chatId={id}`, `POST /api/native/chats`, `PATCH /api/native/chats` (title/pinned/archived), `DELETE /api/native/chats?chatId={id}`. All require `Authorization: Bearer <Firebase ID token>`.
+- Shared fields: `id`, `uid`, `title`, `preview`, `messages` (JSON string using AI SDK message shape: `{id, role, parts}`), `messageCount`, `createdAt`, `updatedAt`, `pinned`, `archived`, `selectedModelKey` (per-conversation model choice).
+- Android transport: `GET /api/native/chats`, `GET /api/native/chats?chatId={id}`, `POST /api/native/chats`, `PATCH /api/native/chats` (title/pinned/archived/selectedModelKey), `DELETE /api/native/chats?chatId={id}`. All require `Authorization: Bearer <Firebase ID token>`.
 - Old Android-only records in Worker `chatHistory/{id}` are imported on authenticated list requests. Import is non-destructive; deletion of the shared record also attempts to remove its legacy copy.
 - The migration is best-effort and should be monitored before any legacy collection is retired.
 
@@ -62,16 +62,34 @@ Status: implementation baseline; runtime verification remains required.
 - Main chat enforces a maximum estimated input of 8,000 tokens and a maximum output of 512 tokens per model step. Existing stored settings above these limits are clamped by the server; the admin UI cannot raise the ceilings.
 - Never claim the production configuration is correct based on source code alone. The live Firebase rules, saved token-price records, provider health, and an authenticated end-to-end request still require runtime verification.
 
+### AI model catalog (Prompt G — 2026-11)
+- Authoritative collection: `aiModelCatalog/{modelKey}` (written only by admins through server handlers).
+- Fields: `modelKey`, `providerModelId` (admin-only), `provider`, `displayName`, `icon`, `description`, `kind`, `status` (`active`|`inactive`), `sortOrder`, `allowFreeCredit`, `requiresPurchasedCredits`, `userSelectable`, `fallbackFor`, `plans`, `tags`, `pricing` (`inputCreditsPerToken`, `cachedInputCreditsPerToken`, `outputCreditsPerToken` as decimal strings), `version`, `updatedAt`.
+- Launch seed: **BQ-7-Star** (`bq-7-star` → `gpt-6-luna`, allowFreeCredit=true) and **BQ-Codron** (`bq-codron` → `gpt-5.6-luna`, requiresPurchasedCredits=true). Both start `inactive` until the admin sets valid prices and activates them.
+- Public projection: `GET /api/public/models` (website) and Worker `/models/catalog` return only `modelKey`, `displayName`, `icon`, `description`, `sortOrder`, `locked`, `lockReason` for the current user. Never expose provider IDs or prices.
+- Eligibility (`canUseModel`) is enforced on the server: inactive → `model_unavailable`; requiresPurchasedCredits without paid balance/plan → `purchased_credits_required`; balance ≤ 0 → `out_of_credits`.
+- Free credit may only be consumed by models with `allowFreeCredit: true`. Purchased credit is drained first for restricted models.
+- Per-conversation model choice is stored as `selectedModelKey` on the chat record and a user default on the profile. The server never upgrades/downgrades the model on its own except for the admin-configured failure fallback (Gemini) when enabled and not more expensive.
+- File-card message type: assistant messages may include a `fileCard` part `{ name, mimeType, sizeBytes, storagePath, previewUrl?, actions: ["download","share","edit","regenerate"] }` for generated files (PDF, DOCX, XLSX, PPTX, TXT, MD, CSV, JSON, HTML, code). Charge comes from the admin-configured generation rule; files live under `users/{uid}/generated-files/**`.
+
 ### Shared settings and activity
 - Synced settings live on `users/{uid}`, preserving existing top-level `memoryEnabled`, voice fields and `theme`, and adding `featureSettings`: `web_search`, `memory`, `notifications`, `history`, `auto_save`, `streaming`, `voice_responses`, `save_files`, `personalization`, `camera_enhance`, `companion_memory`, `truthguard_sources`, and `text_scale`.
+- Default theme is **White (System)** (`id: "system"`). Existing users keep their saved choice.
 - Changes carry `updatedAt`; newest timestamp wins. Device-local permissions and live device state are excluded.
 - Both clients update `lastActiveAt` on open/foreground, throttled to at most hourly. First sync sets `createdAt` from Firebase Authentication creation time and never overwrites it.
 - `POST /api/native/me/activity` accepts a verified Firebase ID token, records activity and may register an Android token as `platform: "android"`.
+
+### Onboarding, memory, secret chat, feedback (Prompt H — 2026-11)
+- Onboarding answers: `users/{uid}/profile/onboarding` `{ age, purposes[], role, theme, completedAt, version }`. Mirrored as pinned memory items. Admin can version the question list.
+- Secret chats: client-side encrypted (PBKDF2-HMAC-SHA256 ≥ 600k iterations or Argon2id → AES-256-GCM). Server stores only ciphertext. Excluded from training, analytics, support tools and default memory. Biometric unlock wraps the data key with platform Keystore/WebAuthn.
+- Monthly feedback: `feedback/{id}` `{ uid, rating, text, month, platform, appVersion, createdAt }`. Admin can assign a receiver.
+- Monthly feature campaigns and notification payload shape are shared; see notification contract.
 
 ### Notifications
 - Android tokens receive birthday and comeback reminders from Android local alarms only. Website push re-engagement must skip users with Android tokens and serve web-only users only.
 - Activity age is based on `max(lastLogin, lastActiveAt)`; comeback threshold is two days. Respect notification preference, cooldowns, and 09:00–20:00 local quiet hours when timezone is known.
 - Birthday age/milestones derive from canonical `users/{uid}.createdAt`.
+- Shared payload: `{ type, title, body, preview, deepLink, conversationId?, createdAt }`. Android small icon is alpha silhouette of the BQ Sqwad AI logo with brand-blue accent color; no large icon on the right.
 
 ### API and file contracts
 - Native endpoints verify Firebase ID tokens and derive UID from the token; records are owner-scoped and responses contain no secrets.
@@ -128,13 +146,4 @@ Status: implementation baseline; runtime verification remains required.
 - Generated media message records must retain a durable storage path and stable media metadata (type, display name, MIME type, dimensions when known, timestamp and generation/edit metadata). The path—not a transient local URI—is the cross-platform reference for history restoration.
 - Server-facing error codes are distinct: `rate_limited`, `provider_capacity`, `provider_key_missing`, `provider_quota`, `model_price_missing`, `feature_price_missing`, `usage_unavailable`, `insufficient_credits`, and `internal_error`. A generic HTTP 5xx is not by itself evidence of provider capacity. When a server reference exists, clients should preserve it rather than replace it with a locally generated reference.
 - The admin-only Worker endpoint `GET /admin/pricing/audit` reports missing or invalid `creditCost` values in live `adminAdvancedOptions/capability_*` configuration and writes `adminAlerts/missingPrice_<feature>` documents. Both admin UIs still need to display these results before this is considered complete.
-- Connector state is shared through the authenticated Worker connector session and permission endpoints. Permission mode values are `read_only` and `full_access`; an OAuth connection does not itself grant full access. Clients must refresh connection and permission state after returning from OAuth.
-- Rules deployment workflow: `.github/workflows/deploy-firebase-rules.yml`; requires GitHub secret `FIREBASE_SERVICE_ACCOUNT`. Repository presence of the workflow does not prove the secret is configured or that production rules have deployed.
-
-### Credit-price enforcement and spend safety
-
-- The website admin dashboard owns the canonical customer price records: `tokenPricingRules/{id}` for token rates and `generationCostRules/{id}` for fixed/per-unit generation, live voice, live camera, and transcription prices.
-- All customer prices are denominated in credits. Provider USD rates in `config/providerConnections` and the private USD metadata on token rules are reporting-only telemetry and must never determine customer charges.
-- Token rates must explicitly define input, cached-input, and output credit prices. A missing or incomplete rule must block the provider request with a clear configuration error; no synthetic fallback price may be used.
-- Live voice, live camera, and transcription generation rules use operation IDs `live.voice`, `live.camera`, and `speech.transcribe`. Configure a base credit price and, where applicable, credits per minute or second in the website admin panel.
-- The Android app and Cloudflare Worker must consume these same canonical Firebase records; they must not create independent price tables. This repository change does not by itself verify or change the Android/Worker consumers.
+- Connector state is shared through the authenticated Worker connector session and permission endpoints. Permission mode values are `read_only` and `full_access`; an OAuth connection does not itself grant full access.
