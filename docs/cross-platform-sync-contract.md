@@ -1,34 +1,23 @@
-# Cross-platform sync contract (BQ Sqwad AI)
+# Cross-platform sync contract
 
-**Authority:** one Firebase project. Website and Android share users, credits, plans, catalog.
+## Presence
+- `POST /presence/ping` → `presence/{uid}` `{ platform, lastSeen, signedIn }`
+- Active = lastSeen within 90s
 
-## Entitlements
-- Path: `entitlements/{uid}/plans/{planId}` (+ legacy root `entitlements/{uid}`)
-- API: `GET /api/native/entitlements` (Bearer Firebase ID token)
-- Writers: `grantEntitlement` / `revokeEntitlement` only (`entitlements.server.ts`)
-- States: `active` | `trialing` | `grace` | `expired` | `cancelled`
-- Modules: `business`, `enterprise`, `learning`, `companion`, `organization`, `credits`, …
+## Usage analytics
+- `usageDaily/{yyyymmdd}/shards/{n}` feature counters (no message content)
 
-## Models
-- Catalog: admin `aiModelCatalog` → public `GET /api/public/models`
-- User-facing keys: `bq-7-star` (default), `bq-codron` (purchased credits)
-- Clients send `modelKey`; Worker/website map to provider models server-side
+## Free daily credit
+- Grant via `dailyFreeCreditGrant`; notify `notifications/{uid}/items/free_credit_*` + FCM
 
-## Onboarding
-- `users/{uid}/profile/onboarding`
-- API: `GET/POST /api/native/onboarding`
-- Mirrored into pinned `aiMemories`
+## Business vault
+- Storage paths server-only: `vault/...`
+- Index: `businessThreads`, `businessStorage`
+- Ingress: `businessIngressAllowed` on every agent message
 
-## Business AI
-- Agents: `businessWorkspaces/{id}/agents/*`
-- Verifications: single-use signed links; no OTP/BVN/NIN in chat
-- Audit: `businessWorkspaces/{id}/audit/*`
-- Entitlement features: `business.customer_care_agents`, `business.integrations`, `business.verification`, `enterprise.approvals`, `enterprise.audit`
+## Composio / plan tools
+- Tools from plan catalog; connections under `businessWorkspaces/{id}/composioConnections/*`
+- Not forced KYC fields
 
-## Credits
-- `users/{uid}` credit fields remain authoritative for balance
-- Plan-covered usage must not double-charge when entitlement covers the feature
-
-## Clients
-- Android: `EntitlementsClient`, `OnboardingApiClient`, `ChatApiClient.getPublicModels`, `modelKey` on send
-- Website: `/api/native/*`, ChatWindow `modelKey` + `ChatComposerExtras`
+## Entitlements / teams / notifications
+- See prior Prompt I/J docs; entitlements multi-plan; notifications under `notifications/{uid}/items/*`
