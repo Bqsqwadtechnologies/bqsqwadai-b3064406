@@ -1,3 +1,4 @@
+// NOT DEPLOYED from this repo. Firestore rules are owned by Bq-sqwad-AI-app- (firestore.rules).
 rules_version = '2';
 
 // BQ Sqwad AI — Firestore security rules.
