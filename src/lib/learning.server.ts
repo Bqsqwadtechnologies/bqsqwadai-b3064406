@@ -1029,7 +1029,7 @@ export async function issueCertificate(input: {
     curriculum: curriculumById(input.learner.curriculumId).name,
     level: input.learner.level,
     lessons: CERTIFICATE_LESSONS,
-    score: Math.round(score),
+    score: Math.round(input.score),
     issuedAt: new Date().toISOString(),
     revoked: false,
   };
