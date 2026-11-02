@@ -43,3 +43,11 @@
 - **DONE — test sources updated:** Root and `tests/` billing vectors use per-token fields; tests cover identical charges for canonical and legacy values and canonical persistence.
 - **Legacy `Per1k` references retained intentionally:** `token-pricing.ts` legacy type fields; `token-pricing.server.ts` legacy document conversion/mirrors; `organization.functions.ts` legacy request compatibility; `AdminTokenPricing.tsx` legacy in-memory edit fields while displaying/saving per-token values; `usage-billing.ts` and tests exercise legacy compatibility. Worker `orchestrator-native.js` `inputPer1k`/`outputPer1k` and `token-billing-native.js` USD-per-million conversions are provider-cost telemetry, not customer-credit prices. These are not unconverted customer billing calculations.
 - **NOT VERIFIED:** Website tests, lint, production build and Worker tests are still pending. The shared verification workflow cannot download website source because `BQ_WEBSITE_REPO_TOKEN` returns HTTP 403.
+
+## PDF Phase 7 — Missing website routes
+
+- **DONE — source implemented, not build-verified:** Added `src/routes/verify.$token.tsx`; the server validates HS256 JWT issuer/audience, allowed step, ten-minute expiry, one-use `jti`, and five-attempt cap. It renders only the signed step and redirects to the configured HTTPS provider; the page never collects or returns OTP, BVN, NIN, document images or face data.
+- **DONE — source implemented, not build-verified:** `business-services.server.ts` issues short-lived handoff tokens after service requests and persists only token-use status, attempt count, timestamp and SHA-256 hash. `business-services.functions.ts` exposes the server verifier; `BusinessServices.tsx` lets owners select one step per flow.
+- **CONFIGURATION REQUIRED:** Set `VERIFY_LINK_SECRET` to a random secret of at least 32 characters. Until configured, the existing official provider link remains the fallback.
+- **DONE — source implemented, not build-verified:** Added `src/routes/docs.business-ai.integration.tsx` with the Business AI capability groups and integration/security guidance; linked it from `src/routes/business/studio.tsx`. `src/routeTree.gen.ts` was not edited.
+- **NOT VERIFIED:** Website route generation, TypeScript build, lint and tests cannot run in the shared workflow while `BQ_WEBSITE_REPO_TOKEN` returns HTTP 403.
