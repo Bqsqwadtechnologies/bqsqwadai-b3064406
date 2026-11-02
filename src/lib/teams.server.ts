@@ -155,6 +155,26 @@ function toMemory(row: Row, teamId: string, id: string): TeamMemory {
 /* Access helpers                                                              */
 /* -------------------------------------------------------------------------- */
 
+export async function updateTeamBranding(
+  user: VerifiedUser,
+  teamId: string,
+  input: { logoUrl?: string; themeColor?: Team["themeColor"] },
+): Promise<Team> {
+  const { team } = await requireTeamMember(user, teamId, "admin");
+  const patch: Row = { updatedAt: now() };
+  if (input.logoUrl !== undefined) {
+    const value = String(input.logoUrl || "").trim();
+    if (value && !/^https:\/\//i.test(value)) throw new TeamAccessError("Team logo must use an HTTPS URL.");
+    patch.logoUrl = value.slice(0, 1000);
+  }
+  if (input.themeColor !== undefined) {
+    if (!["blue", "indigo", "violet", "cyan"].includes(input.themeColor)) throw new TeamAccessError("That team theme is not supported.");
+    patch.themeColor = input.themeColor;
+  }
+  await adminSetDoc("teams/" + teamId, patch as never, true);
+  return (await getTeam(teamId)) || team;
+}
+
 export async function getTeam(teamId: string): Promise<Team | null> {
   const doc = await adminGetDoc(`teams/${teamId}`);
   if (!doc) return null;
