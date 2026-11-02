@@ -13,6 +13,9 @@ describe("admin provider rates and separate search prices", () => {
     expect(saved.inputCreditsPer1k).toBe(0);
     expect(saved.cachedInputCreditsPer1k).toBe(0.0000001);
     expect(saved.outputCreditsPer1k).toBe(0);
+    expect(saved.inputCreditsPerToken).toBe(0);
+    expect(saved.cachedInputCreditsPerToken).toBe(0.0000000001);
+    expect(saved.outputCreditsPerToken).toBe(0);
     expect(mocks.set).toHaveBeenCalledTimes(1);
   });
   it("preserves explicitly entered provider costs", async () => {
