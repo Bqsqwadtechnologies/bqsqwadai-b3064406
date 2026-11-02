@@ -13,3 +13,53 @@
 - Full website vitest against Firebase admin needs secrets
 
 Product code for Business AI playbooks is on **main** for both repos.
+
+## Prompt M completion audit — 2026-11-02
+
+### Phase 1 — Composer and voice dictation
+- 1.1 Compact two-row composer and responsive width verification: DONE but not verified — `src/components/chat/ChatWindow.tsx` lines 105–138 now places the microphone and text field on the first row and attachments/model selector on the second; no 360/768/1280 browser QA was run.
+- 1.1 Attachment tray actions and floating AI Features control: NOT DONE — existing `ChatWindow.tsx` attachment action remains a placeholder.
+- 1.2 Explicit Cancel / Transcribe / Send recording controls: DONE but not verified — `src/components/chat/DictationBar.tsx` lines 42–75 and `src/components/chat/ChatWindow.tsx` lines 92–104.
+- 1.2 Session guard prevents late results after Cancel; 25-second timeout, AbortController, retry and discard: DONE but not verified — `src/hooks/use-dictation.ts` lines 150–220 and 280–420.
+- 1.2 Dictation unit tests: DONE but not verified — `src/lib/dictation-state.test.ts` covers active-session acceptance and stale-session rejection; Vitest has not yet been run.
+- 1.3 Browser SpeechRecognition fallback: NOT IMPLEMENTED — the dictation hook does not automatically restart browser recognition.
+- 1.4 Authenticated transcription proxy: DONE but not verified — `src/routes/api/transcribe.ts` lines 1–38 forwards authenticated WAV audio to the Worker instead of calling an external endpoint directly.
+- 1.4 Shared admin-selected transcription model and pricing: DONE but not verified — Worker uses `adminAdvancedOptions/dictation_pricing.config.transcriptionModel` and canonical dictation pricing; no live `wrangler tail` or production request was available.
+- 1.4 OpenAI project access, actual error code and production transcription reproduction: NOT DONE — requires a real authenticated test recording and live Worker logs.
+
+### Phase 2 — Teams
+- 2.1 Cached first paint and background refresh: DONE but not verified — `src/routes/teams.tsx` lines 35–83 reads/writes a per-user session cache and retains cached content while refreshing.
+- 2.1 Visible retry on refresh error: DONE but not verified — `src/routes/teams.tsx` line 198.
+- 2.2 Route-loader cache, skeleton timing, logo/unread summaries and under-1.5-second measurement: NOT DONE.
+- 2.3 Shared Worker membership index, paginated team reads and 200+ seat limits: NOT DONE — app Worker membership scan and fixed query limits remain.
+- 2.4 Create, join, request, approve, invite-link and leave end-to-end parity: NOT DONE — no full authenticated app/website round-trip test was run.
+
+### Phase 3 — Existing website modules
+- 3.1 Onboarding survey mounted once with mandatory age step and memory sync: NOT DONE.
+- 3.2 White (System) default, one-time theme picker and pre-paint script: NOT DONE.
+- 3.3 Secret chat crypto connected to a page: NOT DONE.
+- 3.4 Business Studio storage and expiry values sourced from authenticated server data: NOT DONE.
+- 3.5 BqStreamText/useElapsed connected across main/team/Organization AI: NOT DONE.
+- 3.6 Notification branding and click-through behavior: NOT DONE.
+
+### Phase 4 — Server integration
+- 4.1 Vault writes, encryption, index, client-deny rules and access test: NOT DONE.
+- 4.2 Plan expiry enforcement, storage metering and add-on visibility: NOT DONE.
+- 4.3 Two-person export workflow, staff inbox pagination and training redaction tests: NOT DONE.
+- 4.4 OpenAI-to-Gemini fallback, idempotent settlement and whole-repository model audit: NOT DONE.
+- 4.5 Seven-decimal token pricing and zero-price confirmation: NOT DONE.
+- 4.6 Shared active-plan entitlements endpoint verification: NOT DONE.
+
+### Phase 5 — Missing website features
+- 5.1 Complete three-dot chat menu actions: NOT DONE.
+- 5.2 PDF, Word, Markdown and text conversation export: NOT DONE.
+- 5.3 Generated-file cards and full-screen viewer: NOT DONE.
+- 5.4 Secret chat creation, WebAuthn/password unlock, auto-lock and ciphertext-only storage: NOT DONE.
+- 5.5 Monthly feedback survey and feature-news campaigns: NOT DONE.
+- 5.6 Server task events and reconnect-safe live work timer: NOT DONE.
+
+### Phase 6 — Verification
+- 6.1 `npm test` / `npm run build`: NOT RUN — no website build/test workflow was available in this repository's current Actions runs, and no local repository checkout was used.
+- 6.2 Browser QA at 360, 768 and 1280px, voice, Teams, onboarding, theme, secret chat, notifications and expiry: NOT DONE.
+
+Status note: Source changes are committed to `main`; they are not a claim of production deployment or runtime acceptance. Complete the listed verification before release.
