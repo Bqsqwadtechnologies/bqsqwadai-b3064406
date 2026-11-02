@@ -6,9 +6,8 @@
  * fallback prices here: when no rule matches an operation the backend refuses
  * to guess a charge rather than invent one.
  *
- * Admin UI presents prices as credits per individual token. Legacy persisted
- * fields remain credits-per-1k for Worker compatibility (see cross-platform
- * sync contract).
+ * Admin UI, canonical storage and settlement use credits per individual token.
+ * Optional per-1k fields are read-only compatibility mirrors for older Worker versions.
  */
 
 export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
@@ -19,7 +18,7 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   /** Canonical customer price in credits per ONE input token. */
   inputCreditsPerToken?: number;
   /** Legacy storage unit, retained for backwards compatibility. */
-  inputCreditsPer1k: number;
+  inputCreditsPer1k?: number;
   /** Canonical customer price in credits per ONE cached input token. */
   cachedInputCreditsPerToken?: number;
   /** Legacy storage unit, retained for backwards compatibility. */
@@ -27,7 +26,7 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   /** Canonical customer price in credits per ONE output token. */
   outputCreditsPerToken?: number;
   /** Legacy storage unit, retained for backwards compatibility. */
-  outputCreditsPer1k: number;
+  outputCreditsPer1k?: number;
   /** Private provider USD rates; never altered by percentage policy saves. */
   inputUsdPerMillion?: number;
   outputUsdPerMillion?: number;
