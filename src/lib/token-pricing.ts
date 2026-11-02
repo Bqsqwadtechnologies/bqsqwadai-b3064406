@@ -16,11 +16,17 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   /** Model id the rule applies to, or "*" for every model of the provider. */
   model: string;
   provider: string;
-  /** Credits charged per 1,000 input tokens (legacy storage unit). */
+  /** Canonical customer price in credits per ONE input token. */
+  inputCreditsPerToken?: number;
+  /** Legacy storage unit, retained for backwards compatibility. */
   inputCreditsPer1k: number;
-  /** Credits charged per 1,000 cached input tokens (legacy storage unit). */
+  /** Canonical customer price in credits per ONE cached input token. */
+  cachedInputCreditsPerToken?: number;
+  /** Legacy storage unit, retained for backwards compatibility. */
   cachedInputCreditsPer1k?: number;
-  /** Credits charged per 1,000 output tokens (legacy storage unit). */
+  /** Canonical customer price in credits per ONE output token. */
+  outputCreditsPerToken?: number;
+  /** Legacy storage unit, retained for backwards compatibility. */
   outputCreditsPer1k: number;
   /** Private provider USD rates; never altered by percentage policy saves. */
   inputUsdPerMillion?: number;
@@ -67,3 +73,29 @@ export type ChargeBreakdown = {
   model: string;
   provider: string;
 };
+
+
+/** Customer credit rates are normalized to one token; legacy per-1k docs remain readable. */
+export type TokenCreditRateSource = {
+  inputCreditsPerToken?: number;
+  inputCreditsPer1k?: number;
+  cachedInputCreditsPerToken?: number;
+  cachedInputCreditsPer1k?: number;
+  outputCreditsPerToken?: number;
+  outputCreditsPer1k?: number;
+};
+
+export function creditsPerToken(rule: TokenCreditRateSource): number {
+  if (typeof rule.inputCreditsPerToken === "number") return rule.inputCreditsPerToken;
+  return typeof rule.inputCreditsPer1k === "number" ? rule.inputCreditsPer1k / 1000 : Number.NaN;
+}
+
+export function cachedInputCreditsPerToken(rule: TokenCreditRateSource): number {
+  if (typeof rule.cachedInputCreditsPerToken === "number") return rule.cachedInputCreditsPerToken;
+  return typeof rule.cachedInputCreditsPer1k === "number" ? rule.cachedInputCreditsPer1k / 1000 : Number.NaN;
+}
+
+export function outputCreditsPerToken(rule: TokenCreditRateSource): number {
+  if (typeof rule.outputCreditsPerToken === "number") return rule.outputCreditsPerToken;
+  return typeof rule.outputCreditsPer1k === "number" ? rule.outputCreditsPer1k / 1000 : Number.NaN;
+}
