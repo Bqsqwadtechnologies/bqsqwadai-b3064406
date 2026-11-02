@@ -64,6 +64,7 @@ function toTeam(row: Row, id: string): Team {
     memberCount: num(row.memberCount),
     projectCount: num(row.projectCount),
     description: str(row.description),
+    memberMessagePriceCredits: num(row.memberMessagePriceCredits),
     createdAt: str(row.createdAt),
     updatedAt: str(row.updatedAt),
   };
@@ -468,6 +469,26 @@ export async function approveMember(
     memberCount: team.memberCount + 1,
     updatedAt: ts,
   } as never);
+}
+
+export async function setTeamMemberMessagePrice(
+  user: VerifiedUser,
+  teamId: string,
+  priceCredits: number,
+): Promise<number> {
+  const { team, member } = await requireTeamMember(user, teamId, "admin");
+  if (member.role !== "owner" && member.role !== "admin") {
+    throw new TeamAccessError("Only team owners and admins can change message pricing.");
+  }
+  if (!Number.isFinite(priceCredits) || priceCredits < 0 || priceCredits > 1000000) {
+    throw new TeamAccessError("Enter a valid message price of zero or more credits.");
+  }
+  const price = Math.round(priceCredits * 10000000) / 10000000;
+  await adminSetDoc(`teams/${teamId}`, {
+    memberMessagePriceCredits: price,
+    updatedAt: now(),
+  } as never);
+  return price;
 }
 
 export async function listMembers(teamId: string, limit = 100): Promise<TeamMember[]> {
