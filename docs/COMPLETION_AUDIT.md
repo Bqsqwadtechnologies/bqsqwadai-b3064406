@@ -51,7 +51,8 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 4.5 Seven-decimal token pricing and zero-price confirmation: NOT DONE.
 - 4.6 Canonical Paystack entitlement write after verified recurring charge/renewal: DONE but not verified — `src/lib/subscriptions.server.ts` now calls `grantEntitlement` in `src/lib/entitlements.server.ts` after successful credit, business, education and companion fulfilment; no Paystack test-mode purchase was executed.
 - 4.6 Paystack renewal failure now marks the canonical plan `grace` only through the already-paid `currentPeriodEnd`; if that period has ended it revokes the plan. `src/lib/subscriptions.server.ts` — DONE but not verified; no live Paystack webhook test was run.
-- 4.6 Subscription cancellation remains paid-through and expires by canonical `expiresAt`; refunds, one-time purchases, Contact Sales and super-admin backfill: NOT DONE.
+- 4.6 Subscription cancellation remains paid-through and expires by canonical `expiresAt`; DONE but not verified. Refunds, one-time purchases and Contact Sales entitlement wiring: NOT DONE.
+- 4.6 Super-admin-only paginated backfill callable added in `src/lib/subscriptions.functions.ts`, backed by `backfillActivePaystackEntitlements` in `src/lib/subscriptions.server.ts`; DONE but not run — admin passcode/session credentials are not available in this session, so converted/skipped/failed counts are not yet known.
 - 4.6 Admin plan-switch entitlement write failures are no longer swallowed in `src/lib/admin-plan-switch.server.ts`; DONE but not verified.
 - 4.6 Shared active-plan entitlements endpoint verification: NOT DONE — no app purchase/refresh round-trip or Play purchase round-trip was tested.
 - 4.7 General website AI gateway fallback pool no longer contains gpt-5.6 model IDs; src/lib/ai-gateway.server.ts — DONE but not verified by a production provider request.
