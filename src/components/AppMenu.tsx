@@ -90,7 +90,7 @@ ${new Date().toLocaleString()}
 
 ${body}
 `;
-    const name = conversation.title.replace(/[^\\w-]+/g, "-").slice(0, 50) || "conversation";
+    const name = conversation.title.replace(/[^\w-]+/g, "-").slice(0, 50) || "conversation";
     saveBlob(`${name}.md`, new Blob([branded], { type: "text/markdown;charset=utf-8" }));
     toast.success("Markdown conversation exported.");
   };
@@ -107,7 +107,7 @@ ${new Date().toLocaleString()}
 
 ${body}
 `;
-    const name = conversation.title.replace(/[^\\w-]+/g, "-").slice(0, 50) || "conversation";
+    const name = conversation.title.replace(/[^\w-]+/g, "-").slice(0, 50) || "conversation";
     saveBlob(`${name}.txt`, new Blob([branded], { type: "text/plain;charset=utf-8" }));
     toast.success("Text conversation exported.");
   };
@@ -118,10 +118,10 @@ ${body}
     const escapeRtf = (value: string) => {
       let result = "";
       for (const char of value) {
-        if (char === "\\\\") result += "\\\\\\\\";
-        else if (char === "{") result += "\\\\{";
-        else if (char === "}") result += "\\\\}";
-        else if (char === "\\n") result += "\\\\par ";
+        if (char === "\\") result += "\\\\";
+        else if (char === "{") result += "\\{";
+        else if (char === "}") result += "\\}";
+        else if (char === "\n") result += "\\par ";
         else {
           const point = char.codePointAt(0) ?? 0;
           if (point <= 127) result += char;
@@ -129,24 +129,23 @@ ${body}
             const units = point > 0xffff
               ? [0xd800 + ((point - 0x10000) >> 10), 0xdc00 + ((point - 0x10000) & 0x3ff)]
               : [point];
-            result += units.map((unit) => `\\\\u${unit > 32767 ? unit - 65536 : unit}?`).join("");
+            result += units.map((unit) => `\\u${unit > 32767 ? unit - 65536 : unit}?`).join("");
           }
         }
       }
       return result;
     };
-    const rtf = `{\\\\rtf1\\\\ansi\\\\deff0{\\\\fonttbl{\\\\f0 Aptos;}}\\\\f0\\\\fs24
-\\\\b BQ SQWAD TECHNOLOGIES\\\\b0\\\\par
-\\\\b BQ Sqwad AI\\\\b0\\\\par
-\\\\b ${escapeRtf(conversation.title)}\\\\b0\\\\par
-${escapeRtf(new Date().toLocaleString())}\\\\par\\\\par
+    const rtf = String.raw`{\rtf1\ansi\deff0{\fonttbl{\f0 Aptos;}}\f0\fs24
+\b BQ SQWAD TECHNOLOGIES\b0\par
+\b BQ Sqwad AI\b0\par
+\b ${escapeRtf(conversation.title)}\b0\par
+${escapeRtf(new Date().toLocaleString())}\par\par
 ${escapeRtf(body)}
 }`;
-    const name = conversation.title.replace(/[^\\w-]+/g, "-").slice(0, 50) || "conversation";
+    const name = conversation.title.replace(/[^\w-]+/g, "-").slice(0, 50) || "conversation";
     saveBlob(`${name}.rtf`, new Blob([rtf], { type: "application/rtf" }));
     toast.success("Word-compatible document exported.");
   };
-
   const exportPdf = () => {
     const body = exportBody();
     if (!body || !conversation) return;
