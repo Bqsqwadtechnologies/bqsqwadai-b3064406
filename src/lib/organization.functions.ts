@@ -673,9 +673,12 @@ export const adminSaveTokenRule = createServerFn({ method: "POST" })
           id: z.string().max(64),
           model: z.string().trim().min(1).max(160),
           provider: z.string().trim().min(1).max(80),
-          inputCreditsPer1k: z.number().finite().min(0).max(100_000),
-          cachedInputCreditsPer1k: z.number().finite().min(0).max(100_000),
-          outputCreditsPer1k: z.number().finite().min(0).max(100_000),
+          inputCreditsPerToken: z.number().finite().min(0).max(100).optional(),
+          cachedInputCreditsPerToken: z.number().finite().min(0).max(100).optional(),
+          outputCreditsPerToken: z.number().finite().min(0).max(100).optional(),
+          inputCreditsPer1k: z.number().finite().min(0).max(100_000).optional(),
+          cachedInputCreditsPer1k: z.number().finite().min(0).max(100_000).optional(),
+          outputCreditsPer1k: z.number().finite().min(0).max(100_000).optional(),
           inputUsdPerMillion: z.number().finite().min(0).optional(),
           outputUsdPerMillion: z.number().finite().min(0).optional(),
           cachedInputUsdPerMillion: z.number().finite().min(0).optional(),
@@ -687,14 +690,30 @@ export const adminSaveTokenRule = createServerFn({ method: "POST" })
           plans: z.array(z.string().max(64)).max(64),
           features: z.array(z.string().max(80)).max(64),
           version: z.number().int().min(1).max(100_000),
-        }),
+        }).refine((rule) =>
+          [
+            rule.inputCreditsPerToken ?? (typeof rule.inputCreditsPer1k === "number" ? rule.inputCreditsPer1k / 1000 : undefined),
+            rule.cachedInputCreditsPerToken ?? (typeof rule.cachedInputCreditsPer1k === "number" ? rule.cachedInputCreditsPer1k / 1000 : undefined),
+            rule.outputCreditsPerToken ?? (typeof rule.outputCreditsPer1k === "number" ? rule.outputCreditsPer1k / 1000 : undefined),
+          ].every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0),
+        "All three per-token customer credit rates are required."),
       })
       .parse(data),
   )
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken, "pricing.manage");
     const pricing = await import("@/lib/token-pricing.server");
-    return pricing.saveTokenRule({ ...data.rule, updatedAt: new Date().toISOString() });
+    const rule = data.rule;
+    return pricing.saveTokenRule({
+      ...rule,
+      inputCreditsPerToken: rule.inputCreditsPerToken ?? Number(rule.inputCreditsPer1k) / 1000,
+      cachedInputCreditsPerToken: rule.cachedInputCreditsPerToken ?? Number(rule.cachedInputCreditsPer1k) / 1000,
+      outputCreditsPerToken: rule.outputCreditsPerToken ?? Number(rule.outputCreditsPer1k) / 1000,
+      inputCreditsPer1k: rule.inputCreditsPer1k ?? Number(rule.inputCreditsPerToken) * 1000,
+      cachedInputCreditsPer1k: rule.cachedInputCreditsPer1k ?? Number(rule.cachedInputCreditsPerToken) * 1000,
+      outputCreditsPer1k: rule.outputCreditsPer1k ?? Number(rule.outputCreditsPerToken) * 1000,
+      updatedAt: new Date().toISOString(),
+    });
   });
 
 export const adminDeleteTokenRule = createServerFn({ method: "POST" })
