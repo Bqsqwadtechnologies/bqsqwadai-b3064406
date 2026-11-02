@@ -691,7 +691,7 @@ export async function completeTask(input: {
   if (task.verification !== "self-declared") {
     return { ok: false, message: "This task requires verification before it can be completed.", points: 0 };
   }
-  if (task.rewardType !== "none" && task.rewardAmount > 0) {
+  if (task.rewardType !== "none" || task.rewardAmount > 0) {
     return { ok: false, message: "This task reward requires administrator verification. No reward has been issued.", points: 0 };
   }
   const now = new Date().toISOString();
@@ -731,17 +731,6 @@ export async function completeTask(input: {
     detail: task.name,
     key: `task_${id}`,
   });
-  if (task.rewardType !== "none" && task.rewardAmount > 0) {
-    await issueReward({
-      uid: input.uid,
-      type: task.rewardType,
-      amount: task.rewardAmount,
-      currency: "USD",
-      reason: `Task reward — ${task.name}`,
-      source: "task",
-      key: `task_reward_${id}`,
-    });
-  }
   return {
     ok: true,
     message: awarded ? `Task completed — ${task.points} points added.` : "Task recorded.",
