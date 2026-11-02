@@ -30,6 +30,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [input, setInput] = useState("");
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
 
   const transport = useMemo(
@@ -50,8 +51,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       .map((part) => (part as { text: string }).text)
       .join(" ")
       .trim();
-    return text ? text.slice(0, 72) : "New chat";
-  }, [messages]);
+    return titleOverride || (text ? text.slice(0, 72) : "New chat");
+  }, [messages, titleOverride]);
 
   const removeConversation = useCallback(async (startNew: boolean) => {
     if (!user) { promptSignIn(); return; }
@@ -71,6 +72,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       toast.error(error instanceof Error ? error.message : "Could not update this conversation.");
     }
   }, [chatId, navigate, setMessages, user]);
+  const renameConversation = useCallback(async (nextTitle: string) => {
+    if (!user) { promptSignIn(); return; }
+    try {
+      const token = await idToken();
+      const response = await fetch("/api/native/chats", {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ chatId, title: nextTitle }),
+      });
+      const body = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(body.error || "Could not rename this conversation.");
+      setTitleOverride(nextTitle);
+      toast.success("Conversation renamed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not rename this conversation.");
+    }
+  }, [chatId, user]);
   const appendTranscript = useCallback((text: string) => {
     setInput((current) => [current.trim(), text.trim()].filter(Boolean).join(current.trim() ? " " : ""));
     setDictationError(null);
@@ -113,6 +131,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             modelLabel: selectedModelKey,
             onClear: () => void removeConversation(false),
             onDelete: () => void removeConversation(true),
+            onRename: (nextTitle) => void renameConversation(nextTitle),
           }}
         />
       </header>
