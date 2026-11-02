@@ -113,7 +113,13 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
   }
   return {
     geminiChatModel: text(raw.geminiChatModel, DEFAULT_AI_MODELS.geminiChatModel),
-    gatewayChatModel: text(raw.gatewayChatModel, DEFAULT_AI_MODELS.gatewayChatModel),
+    gatewayChatModel: (() => {
+      const configured = text(raw.gatewayChatModel, DEFAULT_AI_MODELS.gatewayChatModel);
+      // gpt-5.6-luna is reserved for the explicit BQ-Codron model selection.
+      return /^openai\/gpt-5\.6(?:-|$)/i.test(configured)
+        ? DEFAULT_AI_MODELS.gatewayChatModel
+        : configured;
+    })(),
     // Enforce the current project allowlist for chat model routing. Stored legacy
     // Terra/Sol values are blocked in the OpenAI project and must not be selected.
     openaiDefaultModel: "gpt-6-luna",
