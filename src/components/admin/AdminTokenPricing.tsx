@@ -25,9 +25,9 @@ const BLANK_TOKEN: TokenRule = {
   id: "",
   model: "",
   provider: "openai",
-  inputCreditsPer1k: 0,
-  cachedInputCreditsPer1k: 0,
-  outputCreditsPer1k: 0,
+  inputCreditsPerToken: 0,
+  cachedInputCreditsPerToken: 0,
+  outputCreditsPerToken: 0,
   minimumCredits: 0,
   status: "active",
   effectiveFrom: "",
@@ -117,9 +117,9 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -159,9 +159,9 @@ export function AdminTokenPricing() {
           <div className="flex gap-2">
             <Button
               className="gap-2"
-              disabled={busy || tokenDraft.model.trim().length === 0 || ![tokenDraft.inputCreditsPer1k, tokenDraft.cachedInputCreditsPer1k, tokenDraft.outputCreditsPer1k].every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0)}
+              disabled={busy || tokenDraft.model.trim().length === 0 || ![tokenDraft.inputCreditsPerToken, tokenDraft.cachedInputCreditsPerToken, tokenDraft.outputCreditsPerToken].every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0)}
               onClick={() => {
-                const rates = [tokenDraft.inputCreditsPer1k, tokenDraft.cachedInputCreditsPer1k, tokenDraft.outputCreditsPer1k];
+                const rates = [tokenDraft.inputCreditsPerToken, tokenDraft.cachedInputCreditsPerToken, tokenDraft.outputCreditsPerToken];
                 if (rates.some((rate) => rate === 0) &&
                     !window.confirm("One or more token rates are zero. Confirm that this model rate is intentionally Free?")) return;
                 void act(
