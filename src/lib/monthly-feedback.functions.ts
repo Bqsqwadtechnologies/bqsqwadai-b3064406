@@ -78,16 +78,29 @@ export const submitMonthlyFeedback = createServerFn({ method: "POST" })
       throw new Error("Feedback record ownership conflict.");
     }
 
+    // Keep delivery bound to the recipient captured on the immutable
+    // submission, even if an administrator changes the campaign recipient
+    // before a failed notification write is retried.
+    const committed = existing || await admin.adminGetDoc("monthlyFeedback/" + id);
+    if (!committed || committed.uid !== user.uid) {
+      throw new Error("Feedback submission could not be confirmed.");
+    }
+    const deliveryReceiverUid = String(committed.receiverUid || receiverUid);
+    const deliveryReceiver = await admin.adminGetDoc("users/" + deliveryReceiverUid);
+    if (deliveryReceiver?.isAdmin !== true) {
+      throw new Error("The assigned feedback receiver is no longer an administrator.");
+    }
+
     // Deterministic notification ID makes delivery safely retryable if the
     // first notification write failed after the feedback record committed.
     const notificationId = "monthly_feedback_" + id;
-    await admin.adminSetDoc("notifications/" + receiverUid + "/items/" + notificationId, {
+    await admin.adminSetDoc("notifications/" + deliveryReceiverUid + "/items/" + notificationId, {
       id: notificationId,
       type: "monthly_feedback",
       title: "New monthly product feedback",
-      body: "A user submitted a " + data.rating + "/5 rating for " + data.category + ".",
+      body: "A user submitted a " + committed.rating + "/5 rating for " + committed.category + ".",
       read: false,
-      createdAt: existing?.createdAt || now,
+      createdAt: committed.createdAt || now,
       deepLink: "/admin",
     });
     return { ok: true, period };
