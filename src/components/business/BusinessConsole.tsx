@@ -889,6 +889,17 @@ function AssistantsTab(props: {
                   }`}
                 >
                   {m.text}
+                  {m.imageUrl && /^https:\/\//i.test(m.imageUrl) && (
+                    <a href={m.imageUrl} target="_blank" rel="noreferrer" className="mt-2 block">
+                      <img
+                        src={m.imageUrl}
+                        alt="Customer attachment"
+                        loading="lazy"
+                        className="max-h-64 max-w-full rounded-lg border border-border/50 object-contain"
+                      />
+                      <span className="mt-1 block text-xs text-muted-foreground">Open attachment</span>
+                    </a>
+                  )}
                 </div>
               ))
             )}
@@ -1141,7 +1152,7 @@ function InboxTab(props: {
     }
   };
   const [messages, setMessages] = useState<
-    Array<{ id: string; role: "user" | "assistant"; text: string; createdAt: string }>
+    Array<{ id: string; role: "user" | "assistant"; text: string; createdAt: string; imageUrl?: string; kind?: string }>
   >([]);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
