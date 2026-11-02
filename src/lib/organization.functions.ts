@@ -66,7 +66,8 @@ export const getOrganizationWorkspace = createServerFn({ method: "POST" })
     const membership = await org.requireMembership(user, data.orgId, "org.read");
     const planState = await org.planStateFor(membership.org);
 
-    const [memberRows, departmentRows, teamRows, workspaceRows, projectRows, taskRows, knowledgeRows, activity] =
+    const { adminQuery } = await import("@/lib/firebase-admin.server");
+    const [memberRows, departmentRows, teamRows, workspaceRows, projectRows, taskRows, knowledgeRows, activity, projectChatRows] =
       await Promise.all([
         org.members.list(data.orgId),
         org.departments.list(data.orgId),
@@ -76,6 +77,11 @@ export const getOrganizationWorkspace = createServerFn({ method: "POST" })
         org.tasks.list(data.orgId),
         org.knowledge.list(data.orgId),
         org.listActivity(data.orgId),
+        adminQuery({
+          from: [{ collectionId: "organizationProjectChats" }],
+          where: { fieldFilter: { field: { fieldPath: "orgId" }, op: "EQUAL", value: { stringValue: data.orgId } } },
+          limit: 200,
+        }).catch(() => []),
       ]);
 
     return {
@@ -93,6 +99,13 @@ export const getOrganizationWorkspace = createServerFn({ method: "POST" })
       tasks: taskRows,
       knowledge: knowledgeRows,
       activity,
+      projectChats: projectChatRows.map((row) => ({
+        id: String(row.id || row.__id || ""),
+        projectId: String(row.projectId || ""),
+        chatId: String(row.chatId || ""),
+        title: String(row.title || "Conversation"),
+        attachedAt: String(row.createdAt || ""),
+      })),
     };
   });
 
