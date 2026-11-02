@@ -2,7 +2,8 @@
  * Full-screen first-run onboarding survey (Prompt H).
  * One question per screen, progress indicator, cannot be skipped (except age gate block).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,6 +16,7 @@ import {
   type OnboardingProfile,
   type OnboardingPurpose,
   type OnboardingRole,
+  type OnboardingProfile,
 } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 
@@ -211,6 +213,82 @@ export function OnboardingSurvey({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+
+/** Mount once for each authenticated account; Android uses the same native endpoint. */
+export function OnboardingGate() {
+  const { user } = useAuth();
+  const [required, setRequired] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setRequired(false);
+    setError(null);
+    if (!user || user.isAnonymous) return () => { active = false; };
+
+    void (async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch("/api/native/onboarding", {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("onboarding_status_unavailable");
+        const data = await response.json() as { needsOnboarding?: boolean };
+        if (active) setRequired(data.needsOnboarding === true);
+      } catch {
+        // A transient status failure must not lock an existing account out.
+      }
+    })();
+
+    return () => { active = false; };
+  }, [user?.uid]);
+
+  if (!required || !user) return null;
+
+  const complete = async (profile: OnboardingProfile) => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/native/onboarding", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(profile),
+      });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not save onboarding.");
+      setRequired(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save onboarding. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100]">
+      <OnboardingSurvey onComplete={(profile) => void complete(profile)} />
+      {error && (
+        <div role="alert" className="absolute bottom-4 left-4 right-4 mx-auto max-w-lg rounded-xl border border-destructive/30 bg-background p-3 text-sm text-destructive shadow-xl">
+          {error}
+        </div>
+      )}
+      {saving && (
+        <div className="absolute inset-0 z-[101] flex items-center justify-center bg-background/70 text-sm font-medium" aria-live="polite">
+          Saving your preferences…
+        </div>
+      )}
     </div>
   );
 }
