@@ -31,14 +31,23 @@ async function handle(request: Request): Promise<Response> {
   try {
     const { runRenewals, runTrialReminders, retryPendingRefunds } =
       await import("@/lib/billing.server");
-    // Remind first, then charge, then clean up any outstanding trial refunds.
+    const { expireCustomPlans } = await import("@/lib/admin-tags-tasks.server");
+    const { runDailyAlerts } = await import("@/lib/alerts.server");
+    // The existing authenticated scheduler is also the canonical lifecycle
+    // runner for Contact Sales plans and account expiry/usage notifications.
+    // Reminders run before renewals; expiry runs before daily alert delivery.
     const reminders = await runTrialReminders();
     const result = await runRenewals();
+    const expiredCustomPlans = await expireCustomPlans();
+    const alerts = await runDailyAlerts();
     const refunds = await retryPendingRefunds();
     return Response.json({
       ok: true,
       ...result,
       reminded: reminders.sent,
+      expiredCustomPlans,
+      expiryAlerts: alerts.expiry,
+      usageAlerts: alerts.usage,
       refunded: refunds.refunded,
     });
   } catch (error) {
