@@ -79,8 +79,8 @@ export function AdminMonthlyFeedback() {
           </label>
           <div className="space-y-1">
             <label className="text-sm font-medium" htmlFor="feedback-receiver">Receiver UID</label>
-            <Input id="feedback-receiver" value={receiverUid} onChange={(event) => setReceiverUid(event.target.value)} placeholder="Firebase UID of active admin/staff" />
-            <p className="text-xs text-muted-foreground">The server verifies that the selected UID belongs to an administrator or active staff member before saving.</p>
+            <Input id="feedback-receiver" value={receiverUid} onChange={(event) => setReceiverUid(event.target.value)} placeholder="Firebase UID of an administrator" />
+            <p className="text-xs text-muted-foreground">The server verifies that the selected UID belongs to a verified administrator before saving.</p>
           </div>
 
           <div className="space-y-1">
