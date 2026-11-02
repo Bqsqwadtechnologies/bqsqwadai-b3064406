@@ -2,6 +2,7 @@
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import type { OnboardingProfile } from "@/lib/onboarding";
 import { ONBOARDING_VERSION } from "@/lib/onboarding";
+import { saveMemory } from "@/lib/memory.server";
 
 export async function getOnboarding(uid: string): Promise<OnboardingProfile | null> {
   const doc = await adminGetDoc(`users/${uid}/profile/onboarding`);
@@ -28,17 +29,27 @@ export async function saveOnboarding(uid: string, profile: OnboardingProfile): P
   };
   await adminSetDoc(`users/${uid}/profile/onboarding`, payload as unknown as Record<string, unknown>);
 
-  // Mirror as pinned memory facts (never from secret chats).
-  const facts: string[] = [];
-  if (profile.age != null) facts.push(`User age: ${profile.age}`);
-  if (profile.role) facts.push(`User role: ${profile.role}${profile.roleOther ? ` (${profile.roleOther})` : ""}`);
-  if (profile.purposes?.length) facts.push(`Uses BQ Sqwad AI for: ${profile.purposes.join(", ")}`);
-  for (const [i, text] of facts.entries()) {
-    await adminSetDoc(`users/${uid}/aiMemories/onboarding_${i}`, {
-      text,
+  // Mirror onboarding choices into the canonical, owner-scoped memory collection.
+  // The chat context loader reads aiMemories/{id} rows with ownerUid, not a nested profile path.
+  if (profile.age != null) {
+    await saveMemory(uid, { category: "personal", key: "Age", value: String(profile.age), source: "user", pinned: true });
+  }
+  if (profile.role) {
+    await saveMemory(uid, {
+      category: "work",
+      key: "Role",
+      value: `${profile.role}${profile.roleOther ? ` (${profile.roleOther})` : ""}`,
+      source: "user",
       pinned: true,
-      source: "onboarding",
-      createdAt: now,
+    });
+  }
+  if (profile.purposes?.length) {
+    await saveMemory(uid, {
+      category: "preferences",
+      key: "BQ Sqwad AI use",
+      value: profile.purposes.join(", "),
+      source: "user",
+      pinned: true,
     });
   }
 
