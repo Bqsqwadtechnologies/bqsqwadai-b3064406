@@ -150,6 +150,10 @@ export async function sendPushToUser(
   uid: string,
   message: { title: string; body: string; data?: Record<string, string>; link?: string },
 ): Promise<PushDelivery> {
+  const preferences = await adminGetDoc(`notificationPreferences/${uid}`).catch(() => null);
+  if (preferences?.pushEnabled === false) {
+    return { attempted: 0, delivered: 0, note: "Push notifications are disabled in account preferences." };
+  }
   const tokens = await userPushTokens(uid);
   return sendPush(tokens, message);
 }
