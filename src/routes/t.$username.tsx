@@ -10,6 +10,7 @@ import { Loader2, LogOut, Send, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BqLoader } from "@/components/BqLoader";
+import { useElapsed } from "@/hooks/useElapsed";
 import { CreditReloadBanner } from "@/components/CreditReloadBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,8 @@ function TeamWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiStartedAt, setAiStartedAt] = useState<number | null>(null);
+  const aiElapsed = useElapsed(aiStartedAt ?? Date.now(), aiBusy ? undefined : (aiStartedAt ?? Date.now()));
   const [contribute, setContribute] = useState(false);
   const [minCredits, setMinCredits] = useState("");
   const [maxPerDay, setMaxPerDay] = useState("");
@@ -303,6 +306,7 @@ function TeamWorkspace() {
   const askAi = async () => {
     if (!team || !projectId || !text.trim()) return;
     setAiBusy(true);
+    setAiStartedAt(Date.now());
     try {
       const token = await idToken();
       const result = await teamAskAi({
@@ -318,6 +322,7 @@ function TeamWorkspace() {
       if (team && projectId) await refreshMessages(team.id, projectId).catch(() => undefined);
     } finally {
       setAiBusy(false);
+      setAiStartedAt(null);
     }
   };
 
@@ -559,6 +564,7 @@ function TeamWorkspace() {
               {aiBusy && (
                 <div className="flex items-center gap-2 px-1">
                   <BqLoader size={22} label="AI is working…" />
+                  <span className="text-xs text-muted-foreground">Elapsed {aiElapsed}</span>
                 </div>
               )}
             </div>
