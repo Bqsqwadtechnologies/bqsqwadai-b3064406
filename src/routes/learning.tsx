@@ -604,8 +604,9 @@ function LearnerPanel({
           lessonId: lesson.id,
           subjectId: lesson.subjectId,
           minutes: lesson.minutes,
-          score,
-          quizCount: total,
+          answers: lesson.quiz.map((_, index) =>
+            Number.isInteger(answers[index]) ? answers[index]! : -1,
+          ),
         },
       });
       completedRef.current = true;
