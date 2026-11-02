@@ -38,10 +38,12 @@ export async function postTeamMemberMessage(
   teamId: string,
   projectId: string,
   text: string,
+  creditsCharged = 0,
 ) {
   await requireTeamMember(user, teamId, "member");
-  // Pure group chat — no provider call, no credit debit.
-  return postMessage(user, teamId, projectId, { text });
+  // Member chat never invokes AI. Its platform-configured message price is
+  // recorded separately from team-pool AI usage.
+  return postMessage(user, teamId, projectId, { text, creditsCharged });
 }
 
 /**
