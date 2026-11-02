@@ -133,7 +133,12 @@ export const savePricingConfig = createServerFn({ method: "POST" })
     const { savePricing, getPricing } = await import("./credits.server");
     const current = await getPricing(true);
     const { DEFAULT_PRICING } = await import("./pricing");
-    const merged = { ...DEFAULT_PRICING, ...current, ...(data.pricing as object), updatedAt: new Date().toISOString() };
+    const merged = { ...DEFAULT_PRICING, ...current, ...(data.pricing as object), updatedAt: new Date().toISOString() } as typeof DEFAULT_PRICING;
+    const featureRows = Array.isArray(merged.features) ? [...merged.features] : [];
+    if (!featureRows.some((feature) => feature.id === "team-member-message")) {
+      featureRows.push({ id: "team-member-message", label: "Team member-to-member message", credits: 0, enabled: true, category: "assistant", unit: "per message" });
+    }
+    merged.features = featureRows;
     await savePricing(merged as typeof DEFAULT_PRICING);
     const teamMessageFeature = Array.isArray((merged as any).features)
       ? (merged as any).features.find((feature: any) => feature?.id === "team-member-message")
