@@ -5,6 +5,8 @@ import { getFirebaseAuth } from "@/lib/firebase";
 
 const WORKER = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
 
+type StorageSnapshot = { assetCount: number; uploadedCount: number; pendingCount: number; totalBytes: number; workspaceCount: number; consentedUsers: number; contributionRecords: number; typeCounts: Record<string, number>; truncated: boolean; updatedAt: string };
+
 type Candidate = {
   id: string;
   reviewStatus: "pending" | "approved" | "rejected";
@@ -13,6 +15,13 @@ type Candidate = {
   createdAt: string;
   language: string;
 };
+
+function formatStorageBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  return (bytes / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 2) + " " + units[index];
+}
 
 async function adminToken() {
   const user = getFirebaseAuth().currentUser;
@@ -43,12 +52,17 @@ export function AdminTrainingStorage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [storage, setStorage] = useState<StorageSnapshot | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const body = await workerRequest("/admin/training-candidates?status=" + status + "&limit=100");
+      const [body, storageBody] = await Promise.all([
+        workerRequest("/admin/training-candidates?status=" + status + "&limit=100"),
+        workerRequest("/admin/training-storage"),
+      ]);
       setItems(Array.isArray(body.items) ? body.items : []);
+      setStorage(storageBody as StorageSnapshot);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load training candidates.");
     } finally {
@@ -114,6 +128,29 @@ export function AdminTrainingStorage() {
           review data only; it does not train or publish a model.
         </p>
       </div>
+      {storage && (
+        <div className="space-y-3 rounded-2xl border border-border/70 p-4">
+          <h3 className="font-semibold">Business training asset storage</h3>
+          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["Assets", storage.assetCount],
+              ["Uploaded", storage.uploadedCount],
+              ["Pending uploads", storage.pendingCount],
+              ["Stored size", formatStorageBytes(storage.totalBytes)],
+              ["Workspaces", storage.workspaceCount],
+              ["Users with consent", storage.consentedUsers],
+              ["Eligible contribution records", storage.contributionRecords],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="rounded-xl border border-border/60 p-3">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {storage.truncated && <p className="text-xs text-muted-foreground">Metrics are capped at the latest 500 assets.</p>}
+          <p className="text-xs text-muted-foreground">Updated {storage.updatedAt || "unknown"}</p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void build()} disabled={busy || loading}>{busy ? "Working…" : "Prepare eligible candidates"}</Button>
         <Button variant="outline" onClick={() => void exportApproved()} disabled={busy || loading}>Export approved JSONL</Button>
