@@ -887,9 +887,45 @@ export async function completeLesson(input: {
   lessonId: string;
   subjectId: string;
   minutes: number;
-  score: number;
-  quizCount: number;
+  answers: number[];
 }): Promise<{ progress: Progress; certificate?: Certificate }> {
+  // The caller may only complete a lesson generated for this exact learner
+  // and owner. Never create/overwrite a document merely because its ID was
+  // supplied by a signed-in user.
+  const lesson = await adminGetDoc(`learningLessons/${input.lessonId}`);
+  if (
+    !lesson ||
+    String(lesson.learnerId ?? "") !== input.learner.id ||
+    String(lesson.ownerUid ?? "") !== input.learner.ownerUid
+  ) {
+    throw new LearningError("That lesson was not found on this account.", "not_found");
+  }
+  if (
+    String(lesson.subjectId ?? "") !== input.subjectId ||
+    Number(lesson.minutes) !== input.minutes
+  ) {
+    throw new LearningError("The lesson details do not match the saved lesson.", "invalid");
+  }
+
+  const quiz = Array.isArray(lesson.quiz) ? lesson.quiz as Array<{ answerIndex?: unknown; options?: unknown[] }> : [];
+  if (input.answers.length !== quiz.length) {
+    throw new LearningError("Please answer every question before completing the lesson.", "invalid");
+  }
+  let correct = 0;
+  for (let index = 0; index < quiz.length; index += 1) {
+    const answer = input.answers[index]!;
+    const options = Array.isArray(quiz[index]?.options) ? quiz[index]!.options! : [];
+    const answerIndex = Number(quiz[index]?.answerIndex);
+    if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) {
+      throw new LearningError("One or more quiz answers are invalid.", "invalid");
+    }
+    if (answer === answerIndex) correct += 1;
+  }
+  const score = quiz.length > 0 ? Math.round((correct / quiz.length) * 100) : 100;
+
+  // A replay cannot increase progress or issue another certificate.
+  if (lesson.completedAt) return { progress: await getProgress(input.learner.id) };
+
   const progress = await getProgress(input.learner.id);
   const today = dayKey();
   const yesterday = dayKey(new Date(Date.now() - 86_400_000));
@@ -905,7 +941,7 @@ export async function completeLesson(input: {
   // If average score is < 40%, suggest prerequisite focus.
   let suggestedDifficulty = input.learner.level;
   if (progress.lessonsCompleted >= 5) {
-    if (input.score > 90 && progress.averageScore > 85) {
+    if (score > 90 && progress.averageScore > 85) {
       const levels = curriculumById(input.learner.curriculumId).levels;
       const currentIndex = levels.indexOf(input.learner.level);
       if (currentIndex !== -1 && currentIndex < levels.length - 1) {
@@ -914,11 +950,11 @@ export async function completeLesson(input: {
     }
   }
 
-  const quizzesTaken = progress.quizzesTaken + (input.quizCount > 0 ? 1 : 0);
+  const quizzesTaken = progress.quizzesTaken + (quiz.length > 0 ? 1 : 0);
   const averageScore =
     input.quizCount > 0
       ? Math.round(
-          ((progress.averageScore * progress.quizzesTaken + input.score) / quizzesTaken) * 10,
+          ((progress.averageScore * progress.quizzesTaken + score) / quizzesTaken) * 10,
         ) / 10
       : progress.averageScore;
 
@@ -944,7 +980,7 @@ export async function completeLesson(input: {
   } as never);
   await adminSetDoc(`learningLessons/${input.lessonId}`, {
     completedAt: new Date().toISOString(),
-    score: input.score,
+    score: score,
   });
 
   let certificate: Certificate | undefined;
@@ -993,7 +1029,7 @@ export async function issueCertificate(input: {
     curriculum: curriculumById(input.learner.curriculumId).name,
     level: input.learner.level,
     lessons: CERTIFICATE_LESSONS,
-    score: Math.round(input.score),
+    score: Math.round(score),
     issuedAt: new Date().toISOString(),
     revoked: false,
   };
