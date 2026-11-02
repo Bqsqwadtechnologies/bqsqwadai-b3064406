@@ -35,6 +35,7 @@ export const DEFAULT_FEATURES: FeaturePrice[] = [
   },
   { id: "image-hd", label: "HD Image Generation", credits: 40, enabled: true, category: "image" },
   { id: "image-4k", label: "4K Image Generation", credits: 80, enabled: true, category: "image" },
+  { id: "team-member-message", label: "Team member-to-member message", credits: 0, enabled: true, category: "assistant", unit: "per message" },
   { id: "music", label: "AI Music Generation", credits: 80, enabled: true, category: "media" },
   {
     id: "video-hd",
