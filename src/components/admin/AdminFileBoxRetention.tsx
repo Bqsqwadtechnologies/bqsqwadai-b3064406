@@ -57,7 +57,7 @@ export function AdminFileBoxRetention() {
       const response = await fetch(`${WORKER}/admin/file-box-retention`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${await token()}`,
+          Authorization: `Bearer ${await adminToken()}`,
           "Content-Type": "application/json",
           Accept: "application/json",
         },
