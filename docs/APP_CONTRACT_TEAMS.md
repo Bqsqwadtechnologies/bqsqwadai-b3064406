@@ -37,7 +37,7 @@ teamInvites/{token}
 
 ## AI behaviour (critical)
 
-1. **Member-to-member messages never call the model and never charge credits.**
+1. **Member-to-member messages never call the model; the sender pays the platform-configured per-message price from their personal balance.**
 2. The AI runs only when explicitly asked:
    - UI **Ask AI** action, or
    - message text matches invoke patterns (`@ai`, `@bq`, `AI:`, etc.).
