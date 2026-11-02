@@ -46,3 +46,20 @@
 - Worker team public-join, approval and leave use Firestore update-time compare-and-set writes; duplicate concurrent transitions must not increment/decrement memberCount more than once.
 - Worker leave retains a `status: left` membership record and removes the active membership index; public rejoin can reactivate the membership.
 - Member listing remains request-paginated/limited. A per-page limit is not a team capacity limit. Run cross-client concurrency and 500-member load verification before release.
+
+
+
+## Shared account notifications
+- Website and Android use `notificationPreferences/{uid}` as the shared preference record: `inAppEnabled`, `pushEnabled`, and `mutedKinds`.
+- Website Notification Center loads/saves the record. Android Settings loads/saves the same record; the Android master toggle currently applies the same value to both in-app and push delivery.
+- Server push dispatch and Worker admin broadcasts must skip accounts with `pushEnabled: false`; website in-app history must skip accounts with `inAppEnabled: false`.
+
+## My Tasks cross-client contract
+- Canonical task records remain `adminTasks/{taskId}` and assignees are stored as UID strings.
+- Android reads `GET /tasks/my`; the Worker filters by authenticated UID. Android status updates use `PATCH /tasks/my/status`; the Worker verifies assignment and only accepts `open`, `in_progress`, `blocked`, or `done`.
+- Website task dashboard continues to use authenticated server functions; clients cannot supply another user's UID to read or mutate a task.
+
+## Training-data privacy contract
+- Candidate preparation requires explicit current consent and a server-owned adult-only verification gate. Parental consent alone is not an adult gate.
+- Exclude all minors, Business/Organization/Team workspace content, private/secret chats and any chat/message with attachments or media. Sanitize direct identifiers and credentials before review.
+- Training candidate preparation remains disabled by the server feature flag unless explicitly enabled by the platform owner; candidate preparation does not train or publish a model.
