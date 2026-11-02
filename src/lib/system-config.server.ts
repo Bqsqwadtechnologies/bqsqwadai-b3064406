@@ -16,6 +16,7 @@
  *   config/animation  → Animation Studio mode/enabled/rate
  */
 import { getPricing, savePricing } from "@/lib/credits.server";
+import { adminSetDoc } from "@/lib/firebase-admin.server";
 import {
   normaliseGenerationPricing,
   DEFAULT_GENERATION_PRICING,
@@ -247,6 +248,27 @@ export async function updateGenerationPricing(input: {
   }
 
   await savePricing({ ...pricing, generation: next });
+
+  // Mirror fixed-operation prices into the Worker charge gate. This keeps the
+  // website calculators, Android app and server deductions on one live admin value.
+  const workerPrices: Record<string, number> = {
+    image_generation: next.image.standard,
+    image_edit: next.image.standard,
+    video_generation: next.video.rates.standard,
+    video_edit: next.videoEdit.rates.standard,
+    animation_generation: next.animation.creditsPerSecond,
+    music_generation: next.music.standard,
+    live_camera: next.camera.standard,
+  };
+  await Promise.all(Object.entries(workerPrices).map(([feature, creditCost]) =>
+    adminSetDoc("adminAdvancedOptions/capability_" + feature, {
+      name: feature,
+      creditCost,
+      enabled: true,
+      updatedAt: new Date().toISOString(),
+      updatedBy: input.actor.uid,
+    } as never),
+  ));
 
   // Confirm the write actually landed before anyone reports "Saved".
   const confirmed = await getGenerationPricing(true);
