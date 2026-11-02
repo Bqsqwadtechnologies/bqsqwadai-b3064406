@@ -30,14 +30,20 @@ export function ModelSelector({
   onSelect,
   onBuyCredits,
   className,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   selectedKey: string;
   onSelect: (model: PublicModel) => void;
   onBuyCredits?: () => void;
   className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [models, setModels] = useState<PublicModel[]>([]);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
