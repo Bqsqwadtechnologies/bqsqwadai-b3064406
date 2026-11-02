@@ -740,3 +740,40 @@ export const adminDeleteGenerationRule = createServerFn({ method: "POST" })
     await pricing.deleteGenerationRule(data.ruleId);
     return { ok: true as const };
   });
+
+
+/** Attach an owned shared conversation to an organization project by reference. */
+export const attachChatToProject = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    idToken: token,
+    orgId: id,
+    projectId: id,
+    chatId: z.string().trim().min(1).max(120).regex(/^[A-Za-z0-9_-]+$/),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const user = await caller(data.idToken);
+    const org = await engine();
+    const membership = await org.requireMembership(user, data.orgId, "projects.manage");
+    const projects = await org.projects.list(data.orgId);
+    const project = projects.find((item) => item.id === data.projectId);
+    if (!project) throw new Error("Project not found.");
+    const { readChat } = await import("@/lib/chat.server");
+    const chat = await readChat(user.uid, data.chatId);
+    if (!chat) throw new Error("Conversation not found or not owned by this account.");
+    const { adminSetDoc } = await import("@/lib/firebase-admin.server");
+    const linkId = [data.orgId, data.projectId, data.chatId].join("__");
+    const now = new Date().toISOString();
+    await adminSetDoc("organizationProjectChats/" + linkId, {
+      orgId: data.orgId,
+      projectId: data.projectId,
+      chatId: data.chatId,
+      title: chat.title,
+      ownerUid: user.uid,
+      attachedByUid: user.uid,
+      attachedByEmail: membership.member.email || "",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await org.logActivity(data.orgId, "project.chat_attached", project.name + ": " + chat.title, membership.member.email);
+    return { ok: true as const, projectName: project.name, title: chat.title };
+  });
