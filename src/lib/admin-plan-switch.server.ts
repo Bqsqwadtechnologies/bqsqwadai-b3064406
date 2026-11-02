@@ -181,7 +181,7 @@ export async function switchPlan(input: {
       source: "admin",
       expiresAt,
       includedFeatures: [],
-    }).catch(() => {});
+    });
   } else if (input.section === "business") {
     const { activateSubscription } = await import("@/lib/business.server");
     await adminSetDoc(`businessSubscriptions/${input.targetUid}`, { expiresAt: new Date().toISOString() });
@@ -190,7 +190,7 @@ export async function switchPlan(input: {
       amount: 0, currency: "NGN", reference, autoRenew: false, days: input.days,
     });
     const { mirrorBusinessEntitlement } = await import("@/lib/business-ai.server");
-    await mirrorBusinessEntitlement(input.targetUid, plan.id, input.days, "admin").catch(() => {});
+    await mirrorBusinessEntitlement(input.targetUid, plan.id, input.days, "admin");
   } else if (input.section === "learning" || input.section === "companion") {
     await adminSetDoc(`${input.section === "learning" ? "learningSubs" : "companionSubs"}/${input.targetUid}`, {
       uid: input.targetUid, email, planId: plan.id, period: "monthly", status: "active",
