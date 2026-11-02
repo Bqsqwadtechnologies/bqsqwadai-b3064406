@@ -1,7 +1,8 @@
 /**
  * BQ Sqwad AI — Admin Control Center.
  */
-import { lazy, useMemo, useState } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Bot,
@@ -31,6 +32,8 @@ import { Section } from "@/components/sections/Section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RequireAuth } from "@/components/RequireAuth";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { verifyAdminRouteAccess } from "@/lib/admin-route.functions";
 import { LazyPanel } from "@/components/LazyPanel";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSupportInbox } from "@/components/admin/AdminSupportInbox";
@@ -449,12 +452,38 @@ function AdminPage() {
       <RequireAuth requireAdmin>
         <div className="flex min-h-dvh flex-col overflow-y-auto">
           <AdminPasscodeGate>
-            <AdminControlCenter />
+            <AdminRouteGate />
           </AdminPasscodeGate>
         </div>
       </RequireAuth>
     </Layout>
   );
+}
+
+function AdminRouteGate() {
+  const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(getFirebaseAuth(), (user) => {
+      if (!user) {
+        setAuthorized(false);
+        setChecking(false);
+        return;
+      }
+      setChecking(true);
+      void user.getIdToken()
+        .then((idToken) => verifyAdminRouteAccess({ data: { idToken } }))
+        .then(() => setAuthorized(true))
+        .catch(() => setAuthorized(false))
+        .finally(() => setChecking(false));
+    });
+    return unsubscribe;
+  }, []);
+
+  if (checking) return <div className="mx-auto max-w-xl p-8 text-sm text-muted-foreground">Verifying administrator access…</div>;
+  if (!authorized) return <div className="mx-auto max-w-xl p-8"><h2 className="text-lg font-semibold">Admin access could not be verified</h2><p className="mt-2 text-sm text-muted-foreground">Sign in again or contact the platform owner if your role should include administrator access.</p></div>;
+  return <AdminControlCenter />;
 }
 
 function AdminControlCenter() {
