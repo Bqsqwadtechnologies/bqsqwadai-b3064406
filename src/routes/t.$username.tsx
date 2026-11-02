@@ -348,12 +348,16 @@ function TeamWorkspace() {
 
   const isActive = member?.status === "active";
   const canLeave = isActive && member?.role !== "owner";
+  const teamThemeClass = team.themeColor === "indigo" ? "border-indigo-500/30 bg-indigo-500/5" : team.themeColor === "violet" ? "border-violet-500/30 bg-violet-500/5" : team.themeColor === "cyan" ? "border-cyan-500/30 bg-cyan-500/5" : "border-blue-500/30 bg-blue-500/5";
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 md:flex-row">
       <aside className="w-full shrink-0 space-y-4 md:w-64">
-        <div className="rounded-2xl border border-border/60 p-4">
-          <h1 className="text-lg font-semibold">{team.name}</h1>
+        <div className={`rounded-2xl border p-4 ${teamThemeClass}`}>
+          <div className="mb-3 flex items-center gap-3">
+            {team.logoUrl?.startsWith("https://") ? <img src={team.logoUrl} alt="" className="size-12 rounded-xl border border-border/60 object-cover" /> : <div className="flex size-12 items-center justify-center rounded-xl border border-border/60 bg-background text-lg font-bold">{team.name.slice(0, 1).toUpperCase()}</div>}
+            <div className="min-w-0"><h1 className="truncate text-lg font-semibold">{team.name}</h1><p className="text-xs text-muted-foreground">@{team.username}</p></div>
+          </div>
           <p className="text-xs text-muted-foreground">@{team.username}</p>
           <p className="mt-2 text-sm">{team.description}</p>
           <p className="mt-3 text-xs text-muted-foreground">
