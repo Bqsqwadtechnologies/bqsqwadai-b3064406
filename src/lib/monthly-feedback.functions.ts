@@ -93,7 +93,7 @@ export const getMonthlyFeedbackAdminConfig = createServerFn({ method: "POST" })
       campaignTitle: String(config.campaignTitle || "Monthly feedback"),
       campaignMessage: String(config.campaignMessage || "Tell us how BQ Sqwad AI worked for you this month."),
       receivers: staff.filter((item) => item.active === true).map((item) => ({
-        uid: String(item.uid || item.__name?.split("/").pop() || ""),
+        uid: String(item.uid || item.id || ""),
         role: String(item.role || "staff"),
       })),
     };
