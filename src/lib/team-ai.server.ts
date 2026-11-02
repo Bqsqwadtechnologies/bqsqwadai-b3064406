@@ -33,6 +33,16 @@ export function messageInvokesAi(text: string): boolean {
   return false;
 }
 
+export async function deleteTeamMemberMessage(
+  user: VerifiedUser,
+  teamId: string,
+  projectId: string,
+  messageId: string,
+) {
+  await requireTeamMember(user, teamId, "member");
+  await adminDeleteDoc(`teams/${teamId}/projects/${projectId}/messages/${messageId}`);
+}
+
 export async function postTeamMemberMessage(
   user: VerifiedUser,
   teamId: string,
