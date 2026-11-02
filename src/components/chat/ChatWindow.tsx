@@ -50,9 +50,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName, selectedModelKey],
   );
 
-  const { messages, sendMessage, status, setMessages } = useChat({ id: chatId, transport });
+  const { messages, sendMessage, status, setMessages } = useChat({
+    id: chatId,
+    transport,
+    onData: (part: any) => {
+      if (part?.type === "data-taskStarted" && typeof part.data?.startedAt === "number") {
+        setTaskStartedAt(part.data.startedAt);
+        setTaskPhase("Preparing response");
+      } else if (part?.type === "data-phase" && typeof part.data?.label === "string") {
+        setTaskPhase(part.data.label);
+      } else if (part?.type === "data-taskEnded") {
+        setTaskStartedAt(null);
+        setTaskPhase("Preparing response");
+      }
+    },
+  });
   const isBusy = status === "submitted" || status === "streaming";
   const [taskStartedAt, setTaskStartedAt] = useState<number | null>(null);
+  const [taskPhase, setTaskPhase] = useState("Preparing response");
   const elapsed = useElapsed(taskStartedAt ?? Date.now(), isBusy ? undefined : (taskStartedAt ?? Date.now()));
   useEffect(() => {
     if (isBusy) setTaskStartedAt((current) => current ?? Date.now());
@@ -182,7 +197,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <Message key={m.id} from={m.role}>
                 <MessageContent>
                   {text && (m.role === "assistant" ? (
-                    <BqStreamText text={text} streaming={isLiveAssistant} phase="Preparing your response">
+                    <BqStreamText text={text} streaming={isLiveAssistant} phase={`${taskPhase}${isBusy ? ` · ${elapsed}` : ""}`}>
                       <MessageResponse>{text}</MessageResponse>
                     </BqStreamText>
                   ) : (
