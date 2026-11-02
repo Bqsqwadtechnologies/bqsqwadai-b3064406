@@ -85,6 +85,7 @@ export type TeamMessage = {
     outputTokens: number;
   };
   credits?: number;
+  creditsCharged?: number;
   sources?: Array<{ title: string; url: string; domain?: string }>;
 };
 
