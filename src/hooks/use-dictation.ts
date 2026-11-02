@@ -17,7 +17,7 @@ export function canApplyDictationResult(state: DictationState, activeSession: nu
 
 const TARGET_SAMPLE_RATE = 16000;
 const SILENCE_MS = 480; // auto-stop after this much continuous silence following speech (fast response)
-const MAX_DURATION_MS = 120_000; // hard cap
+const MAX_DURATION_MS = 25_000; // single-session hard stop; no auto-restart
 const SPEECH_RMS_THRESHOLD = 0.015; // above this = considered speech
 const MIN_WAV_BYTES = 2048;
 
