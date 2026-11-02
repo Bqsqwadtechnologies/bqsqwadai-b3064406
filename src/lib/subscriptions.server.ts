@@ -23,6 +23,7 @@ import {
   adminGetDoc,
   adminSetDoc,
   adminQuery,
+  adminListDocsPage,
 } from "./firebase-admin.server";
 import {
   BQ_PLANS,
@@ -275,6 +276,59 @@ function periodFor(interval: PaystackInterval): { period: SubscriptionPeriod; da
   if (interval === "annually") return { period: "yearly", days: INTERVAL_DAYS.annually };
   if (interval === "quarterly") return { period: "monthly", days: INTERVAL_DAYS.quarterly };
   return { period: interval, days: INTERVAL_DAYS[interval] };
+}
+
+/** Super-admin migration: mirror existing paid-through Paystack subscriptions. */
+export async function backfillActivePaystackEntitlements(): Promise<{
+  scanned: number;
+  converted: number;
+  skipped: number;
+  failed: number;
+}> {
+  const totals = { scanned: 0, converted: 0, skipped: 0, failed: 0 };
+  const { grantEntitlement: grantCanonical } = await import("./entitlements.server");
+  let pageToken: string | null = null;
+  do {
+    const page = await adminListDocsPage("subscriptions", 200, pageToken);
+    pageToken = page.nextPageToken;
+    for (const row of page.rows) {
+      totals.scanned += 1;
+      const uid = String(row.uid ?? "");
+      const planId = String(row.planId ?? "");
+      const periodStart = String(row.currentPeriodStart ?? row.createdAt ?? "");
+      const periodEnd = String(row.currentPeriodEnd ?? "");
+      const status = String(row.status ?? "").toLowerCase();
+      const plan = planById(planId);
+      if (!uid || !plan || !periodEnd || !Number.isFinite(Date.parse(periodEnd)) ||
+          Date.parse(periodEnd) <= Date.now() ||
+          !["active", "past_due", "cancelled"].includes(status)) {
+        totals.skipped += 1;
+        continue;
+      }
+      try {
+        await grantCanonical(uid, {
+          planId: plan.planId,
+          module: plan.module,
+          state: status === "past_due" ? "grace" : "active",
+          source: "paystack",
+          startsAt: periodStart && Number.isFinite(Date.parse(periodStart))
+            ? new Date(periodStart).toISOString()
+            : new Date().toISOString(),
+          expiresAt: new Date(periodEnd).toISOString(),
+          includedFeatures: [],
+        });
+        totals.converted += 1;
+      } catch {
+        totals.failed += 1;
+      }
+    }
+  } while (pageToken);
+  await adminSetDoc("systemMigrations/paystack_entitlements_v1", {
+    ...totals,
+    status: totals.failed === 0 ? "completed" : "partial",
+    completedAt: new Date().toISOString(),
+  });
+  return totals;
 }
 
 async function writeCanonicalPaystackEntitlement(
