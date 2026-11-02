@@ -23,6 +23,7 @@ import { ThemeManager } from "../components/theme/ThemeManager";
 import { CookieConsentBanner, ConsentGate } from "../components/privacy/ConsentCenter";
 import { BlockingBroadcastGate } from "../components/BlockingBroadcastGate";
 import { OnboardingGate } from "../components/onboarding/OnboardingSurvey";
+import { MonthlyFeedbackPrompt } from "../components/feedback/MonthlyFeedbackPrompt";
 
 const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("bq-theme")||"system";var dark=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=dark?"dark":"light";document.documentElement.style.colorScheme=dark?"dark":"light";if(dark)document.documentElement.classList.add("dark");else document.documentElement.classList.remove("dark");var c=localStorage.getItem("bq-theme-tokens");if(c){var o=JSON.parse(c);for(var k in o)document.documentElement.style.setProperty(k,o[k]);}}catch(e){}})();`;
 
@@ -279,6 +280,7 @@ function RootComponent() {
                   <>
                     <BlockingBroadcastGate />
                     <OnboardingGate />
+                    <MonthlyFeedbackPrompt />
                     <InstallAppPrompt />
                     <AndroidShell />
                     <CookieConsentBanner />
