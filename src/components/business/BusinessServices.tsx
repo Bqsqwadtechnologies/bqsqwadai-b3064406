@@ -33,6 +33,17 @@ export function BusinessServices({ idToken }: { idToken: () => Promise<string> }
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+        <div className="space-y-2">
+          <h3 className="font-semibold">KYC provider directory</h3>
+          <p className="text-sm text-muted-foreground">Create a hosted verification journey in the provider dashboard, then paste its HTTPS link into a service below. Customers finish on the provider’s own page. This connector does not store private API keys or identity records.</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <a className="text-primary underline" href="https://support.dojah.io/articles/what-integration-options-does-dojah-provide" target="_blank" rel="noreferrer">Dojah setup ↗</a>
+            <a className="text-primary underline" href="https://docs.usesmileid.com/" target="_blank" rel="noreferrer">Smile ID docs ↗</a>
+            <a className="text-primary underline" href="https://youverify.co" target="_blank" rel="noreferrer">Youverify ↗</a>
+            <a className="text-primary underline" href="https://prembly.com" target="_blank" rel="noreferrer">Prembly ↗</a>
+            <a className="text-primary underline" href="https://www.ninja.ng/pricing/" target="_blank" rel="noreferrer">Ninja hosted KYC ↗</a>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <h3 className="flex-1 text-lg font-semibold">Guided services</h3>
           <label className="flex items-center gap-2 text-sm"><Switch checked={cfg.enabled} onCheckedChange={(v) => setCfg({ ...cfg, enabled: v })} />Show menu to customers</label>
