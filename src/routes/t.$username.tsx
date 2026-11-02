@@ -358,7 +358,6 @@ function TeamWorkspace() {
             {team.logoUrl?.startsWith("https://") ? <img src={team.logoUrl} alt="" className="size-12 rounded-xl border border-border/60 object-cover" /> : <div className="flex size-12 items-center justify-center rounded-xl border border-border/60 bg-background text-lg font-bold">{team.name.slice(0, 1).toUpperCase()}</div>}
             <div className="min-w-0"><h1 className="truncate text-lg font-semibold">{team.name}</h1><p className="text-xs text-muted-foreground">@{team.username}</p></div>
           </div>
-          <p className="text-xs text-muted-foreground">@{team.username}</p>
           <p className="mt-2 text-sm">{team.description}</p>
           <p className="mt-3 text-xs text-muted-foreground">
             Team credits: <span className="font-medium text-foreground">{balance.toFixed(2)}</span>
