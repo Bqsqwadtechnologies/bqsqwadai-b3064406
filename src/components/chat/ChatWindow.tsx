@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Mic } from "lucide-react";
+import { toast } from "sonner";
+import { AppMenu } from "@/components/AppMenu";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useAuth } from "@/lib/auth-context";
@@ -39,8 +41,36 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName, selectedModelKey],
   );
 
-  const { messages, sendMessage, status } = useChat({ id: chatId, transport });
+  const { messages, sendMessage, status, setMessages } = useChat({ id: chatId, transport });
   const isBusy = status === "submitted" || status === "streaming";
+  const conversationTitle = useMemo(() => {
+    const firstUserMessage = messages.find((message) => message.role === "user");
+    const text = firstUserMessage?.parts
+      ?.filter((part) => part.type === "text")
+      .map((part) => (part as { text: string }).text)
+      .join(" ")
+      .trim();
+    return text ? text.slice(0, 72) : "New chat";
+  }, [messages]);
+
+  const removeConversation = useCallback(async (startNew: boolean) => {
+    if (!user) { promptSignIn(); return; }
+    try {
+      const token = await idToken();
+      const response = await fetch(`/api/native/chats?chatId=${encodeURIComponent(chatId)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Could not delete this conversation.");
+      setMessages([]);
+      if (startNew) {
+        await navigate({ to: "/chat", search: { c: crypto.randomUUID() } });
+      }
+      toast.success(startNew ? "Conversation deleted." : "Conversation cleared.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update this conversation.");
+    }
+  }, [chatId, navigate, setMessages, user]);
   const appendTranscript = useCallback((text: string) => {
     setInput((current) => [current.trim(), text.trim()].filter(Boolean).join(current.trim() ? " " : ""));
     setDictationError(null);
@@ -76,6 +106,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           <p className="truncate text-sm font-semibold">BQ Sqwad AI</p>
           <p className="truncate text-xs text-muted-foreground">Main chat</p>
         </div>
+        <AppMenu
+          conversation={{
+            messages,
+            title: conversationTitle,
+            modelLabel: selectedModelKey,
+            onClear: () => void removeConversation(false),
+            onDelete: () => void removeConversation(true),
+          }}
+        />
       </header>
 
       <Conversation className="flex-1">
