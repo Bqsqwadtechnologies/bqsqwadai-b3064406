@@ -100,6 +100,11 @@ export async function userHasTag(uid: string, tag: string): Promise<boolean> {
 export type TaskStatus = "open" | "in_progress" | "blocked" | "done";
 export type TaskType = "general" | "contact_sales" | string;
 
+const TASK_STATUSES = new Set<TaskStatus>(["open", "in_progress", "blocked", "done"]);
+export function isTaskStatus(value: unknown): value is TaskStatus {
+  return typeof value === "string" && TASK_STATUSES.has(value as TaskStatus);
+}
+
 export type AdminTask = {
   id: string;
   type: TaskType;
@@ -183,6 +188,8 @@ export async function updateTaskStatus(
   taskId: string,
   status: TaskStatus,
 ): Promise<AdminTask> {
+  if (!isTaskStatus(status)) throw new AdminOpsError("Choose a valid task status.");
+  if (!taskId || taskId.length > 160) throw new AdminOpsError("Invalid task reference.");
   const doc = await adminGetDoc(`adminTasks/${taskId}`);
   if (!doc) throw new AdminOpsError("Task not found.");
   const assignees = list(doc.assignees);
