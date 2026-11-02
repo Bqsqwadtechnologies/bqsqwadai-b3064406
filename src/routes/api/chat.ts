@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, stepCountIs, tool, type UIMessage } from "ai";
 import { z } from "zod";
 import { BQ_SYSTEM_PROMPT } from "@/lib/ai-gateway.server";
@@ -290,11 +291,11 @@ export const Route = createFileRoute("/api/chat")({
               feature: "chat",
               planId: balance.plan,
             });
-            if (!priceRule || ![
-              priceRule.inputCreditsPer1k,
-              priceRule.cachedInputCreditsPer1k,
-              priceRule.outputCreditsPer1k,
-            ].every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0)) {
+            if (!priceRule || [
+              creditsPerToken(priceRule),
+              cachedInputCreditsPerToken(priceRule),
+              outputCreditsPerToken(priceRule),
+            ].some((rate) => !Number.isFinite(rate) || rate < 0)) {
               logTrace(ctx, "Chat blocked: customer credit prices are missing", { modelId: MODEL_ID });
               return new Response(
                 JSON.stringify({
