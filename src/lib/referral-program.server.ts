@@ -684,6 +684,16 @@ export async function completeTask(input: {
   const doc = await adminGetDoc(`referralTasks/${input.taskId}`).catch(() => null);
   if (!doc) return { ok: false, message: "That task no longer exists.", points: 0 };
   const task = mapTask({ ...doc, id: input.taskId });
+  // Only genuinely self-declared, points-only tasks may be completed directly.
+  // Reward-bearing and externally verified tasks need a separate trusted
+  // verification/approval flow; never mint credits or other rewards from a
+  // client assertion.
+  if (task.verification !== "self-declared") {
+    return { ok: false, message: "This task requires verification before it can be completed.", points: 0 };
+  }
+  if (task.rewardType !== "none" && task.rewardAmount > 0) {
+    return { ok: false, message: "This task reward requires administrator verification. No reward has been issued.", points: 0 };
+  }
   const now = new Date().toISOString();
   if (!task.active) return { ok: false, message: "That task is not active.", points: 0 };
   if (task.startsAt && task.startsAt > now) return { ok: false, message: "That task has not started yet.", points: 0 };
