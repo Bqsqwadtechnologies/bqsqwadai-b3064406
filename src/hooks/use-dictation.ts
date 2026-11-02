@@ -247,14 +247,10 @@ export function useDictation({
         return;
       }
 
-      if (manual && !autoTranscribe && !sendAfter) {
-        // Hold the clip: the user decides when to convert it to text.
-        pendingWavRef.current = wav;
-        setDictationState("recorded");
-        stoppingRef.current = false;
-        return;
-      }
-
+      // The visible Transcribe action must transcribe this same recording immediately.
+      // Do not park the clip in an intermediate "recorded" state: that state has
+      // no active recording controls and previously made the first Transcribe tap
+      // appear to do nothing.
       pendingWavRef.current = wav;
       try {
         await transcribeWav(wav, sendAfter);
