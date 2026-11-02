@@ -108,7 +108,13 @@ function reference(planId: string, uid: string): string {
 function safeOrigin(origin: string): string {
   try {
     const url = new URL(origin);
-    if (url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("bad protocol");
+    const localDevelopment =
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+      (url.protocol === "http:" || url.protocol === "https:");
+    const firstParty =
+      url.protocol === "https:" &&
+      (url.hostname === "bqsqwadai.com" || url.hostname === "www.bqsqwadai.com");
+    if (!localDevelopment && !firstParty) return "";
     return url.origin;
   } catch {
     return "";
