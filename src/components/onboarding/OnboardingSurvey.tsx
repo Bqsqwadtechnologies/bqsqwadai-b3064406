@@ -16,7 +16,6 @@ import {
   type OnboardingProfile,
   type OnboardingPurpose,
   type OnboardingRole,
-  type OnboardingProfile,
 } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 
