@@ -773,6 +773,7 @@ export interface FileRoutesByTo {
   '/referrals': typeof ReferralsRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/settings': typeof SettingsRoute
+  '/secret-chats': typeof SecretChatsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
@@ -877,6 +878,7 @@ export interface FileRoutesById {
   '/referrals': typeof ReferralsRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/settings': typeof SettingsRoute
+  '/secret-chats': typeof SecretChatsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
@@ -1085,6 +1087,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/refund-policy'
     | '/settings'
+    | '/secret-chats'
     | '/signup'
     | '/sitemap.xml'
     | '/studio'
@@ -1188,6 +1191,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/refund-policy'
     | '/settings'
+    | '/secret-chats'
     | '/signup'
     | '/sitemap.xml'
     | '/studio'
@@ -1613,6 +1617,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/secret-chats': {
+      id: '/secret-chats'
+      path: '/secret-chats'
+      fullPath: '/secret-chats'
+      preLoaderRoute: typeof SecretChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
