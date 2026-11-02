@@ -8,7 +8,8 @@ export function ThemeManager() {
 
   // Sync profile theme to store on login
   useEffect(() => {
-    if (profile?.theme) {
+    // Only accept a theme object; a stray string would corrupt the store.
+    if (profile?.theme && typeof profile.theme === 'object') {
       setTheme(profile.theme);
     }
   }, [profile?.uid, profile?.theme, setTheme]);
@@ -29,14 +30,19 @@ export function ThemeManager() {
     root.style.setProperty('--ai-bubble', theme.aiBubble.startsWith('#') ? hexToOklch(theme.aiBubble) : theme.aiBubble);
     root.style.setProperty('--radius', theme.id === 'custom' ? '1rem' : '0.75rem');
     
-    // Manage theme class for shadcn/Tailwind dark mode
-    if (theme.id === 'light') {
-      root.classList.remove('dark');
-      root.style.colorScheme = 'light';
-    } else {
-      root.classList.add('dark');
-      root.style.colorScheme = 'dark';
-    }
+    // Resolve the actual appearance before first paint and on every theme change.
+    const prefersDark =
+      typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark =
+      theme.id === 'dark' ? true
+      : theme.id === 'system' ? prefersDark
+      : theme.id === 'custom' ? isDarkHex(theme.background)
+      : false; // 'light' and anything unknown = White
+    root.classList.toggle('dark', isDark);
+    root.dataset.theme = isDark ? 'dark' : 'light';
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDark ? '#000000' : '#ffffff');
 
 
     // Wallpaper logic
@@ -70,4 +76,14 @@ function hexToOklch(hex: string): string {
   // but if a user picks a hex, we'll wrap it or just use it as is if CSS allows.
   // Tailwind v4 uses oklch by default, but standard hex still works in vars.
   return hex;
+}
+
+
+function isDarkHex(color: string): boolean {
+  const m = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) +
+    0.0722 * (n & 255)) / 255;
+  return lum < 0.5;
 }
