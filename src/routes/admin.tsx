@@ -166,6 +166,9 @@ const AdminFileBoxRetention = lazy(() =>
 const AdminTrainingStorage = lazy(() =>
   import("@/components/admin/AdminTrainingStorage").then((m) => ({ default: m.AdminTrainingStorage })),
 );
+const AdminMonthlyFeedback = lazy(() =>
+  import("@/components/admin/AdminMonthlyFeedback").then((m) => ({ default: m.AdminMonthlyFeedback })),
+);
 export const Route = createFileRoute("/admin")({
   beforeLoad: async () => {},
   head: () => ({
@@ -416,6 +419,13 @@ const CATEGORIES: Category[] = [
     icon: GraduationCap,
     keywords: ["training", "consent", "adult eligibility", "candidate review", "jsonl"],
     render: () => <AdminTrainingStorage />,
+  },
+  {
+    id: "feedback-campaign",
+    label: "Monthly feedback campaign",
+    icon: MessageSquareText,
+    keywords: ["feedback", "survey", "monthly", "receiver", "campaign"],
+    render: () => <AdminMonthlyFeedback />,
   },
   {
     id: "file-retention",
