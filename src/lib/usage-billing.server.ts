@@ -3,6 +3,7 @@ import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
 import { isPlanFeatureIncluded, tokenUsageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
+import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
 import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
 import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, type ConnectionRates } from "@/lib/provider-rate-defaults";
 
@@ -73,9 +74,9 @@ export async function priceProviderTokens(input: { model: string; provider?: str
     credits = tokenUsageCredits(
       { inputTokens: input.inputTokens, cachedInputTokens, outputTokens: input.outputTokens },
       {
-        inputCreditsPer1k: rule.inputCreditsPer1k,
-        cachedInputCreditsPer1k: rule.cachedInputCreditsPer1k as number,
-        outputCreditsPer1k: rule.outputCreditsPer1k,
+        inputCreditsPerToken: creditsPerToken(rule),
+        cachedInputCreditsPerToken: cachedInputCreditsPerToken(rule),
+        outputCreditsPerToken: outputCreditsPerToken(rule),
         minimumCredits: rule.minimumCredits,
       },
       7,
