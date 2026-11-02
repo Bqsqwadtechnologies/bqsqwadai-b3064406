@@ -916,6 +916,17 @@ function Projects({
                 </li>
               ))}
           </ul>
+          {(snapshot.projectChats ?? []).filter((link) => link.projectId === project.id).length > 0 && (
+            <div className="mt-4 space-y-2 border-t border-border/50 pt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Attached conversations</p>
+              {(snapshot.projectChats ?? []).filter((link) => link.projectId === project.id).map((link) => (
+                <div key={link.id || link.chatId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate">{link.title}</span>
+                  <span className="text-xs text-muted-foreground">Chat reference · {link.chatId.slice(0, 12)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ))}
 
