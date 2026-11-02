@@ -20,6 +20,7 @@ export function MonthlyFeedbackPrompt() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setVisible(false);
     if (!user || user.isAnonymous) {
       setVisible(false);
       return;
