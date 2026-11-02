@@ -53,6 +53,8 @@ function TeamsPage() {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [themeColor, setThemeColor] = useState<"blue" | "indigo" | "violet" | "cyan">("blue");
 
   const load = useCallback(async () => {
     if (!hasCached.current) setLoading(true);
@@ -118,7 +120,7 @@ function TeamsPage() {
     try {
       const token = await idToken();
       const team = await teamCreate({
-        data: { idToken: token, name, username, visibility },
+        data: { idToken: token, name, username, visibility, logoUrl, themeColor },
       });
       toast.success("Team created.");
       setShowCreate(false);
@@ -249,6 +251,10 @@ function TeamsPage() {
               onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
               placeholder="Unique username (link: /t/username)"
             />
+            <Input value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="Team logo HTTPS URL (optional)" />
+            <select value={themeColor} onChange={(e) => setThemeColor(e.target.value as typeof themeColor)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm">
+              <option value="blue">Blue team theme</option><option value="indigo">Indigo team theme</option><option value="violet">Violet team theme</option><option value="cyan">Cyan team theme</option>
+            </select>
             <select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as "public" | "private")}
