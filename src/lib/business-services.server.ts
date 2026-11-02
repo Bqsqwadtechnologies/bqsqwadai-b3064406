@@ -287,7 +287,7 @@ export async function servicePrompt(ownerUid: string, contactId: string, message
   const cfg = await getServiceConfig(ownerUid);
   const flows = cfg.flows.filter((f) => f.enabled);
   const parts: string[] = [
-    "SECURITY: Never ask for or accept passwords, PINs, OTPs, card numbers, CVVs or login codes. If a customer offers one, tell them not to share it in chat and send them to the official link instead. Never claim you have verified someone's identity or account yourself.",
+    "SECURITY: Never ask for or accept passwords, PINs, OTPs, BVN, NIN, card numbers, CVVs, login codes, identity-document images or face data. If a customer offers one, tell them not to share it in chat and send them to the official provider page instead. Never claim identity or account verification was performed in chat.",
   ];
   if (cfg.enabled && flows.length) {
     parts.push(
@@ -318,6 +318,10 @@ export async function handleFileRequest(input: {
     const cfg = await getServiceConfig(input.ownerUid);
     const flow = cfg.flows.find((f) => f.enabled && f.id === parsed.flowId);
     if (!flow) return { reply: stripped, request: null };
+    const sensitiveField = /(otp|one.?time|bvn|nin|password|passcode|pin|cvv|cvc|card.?number|biometric|face.?data|identity.?document)/i;
+    if (flow.fields.some((field) => sensitiveField.test(field.key + " " + field.label))) {
+      return { reply: "For your protection, identity details must be entered directly on the business official verification page. I cannot collect them in chat.", request: null };
+    }
     const missing = flow.fields.filter((f) => f.required && !parsed.data?.[f.key]);
     if (missing.length) return { reply: `${stripped}\n\nI still need: ${missing.map((f) => f.label).join(", ")}.`, request: null };
     const request = await createServiceRequest({ ...input, flow, data: parsed.data ?? {} });
