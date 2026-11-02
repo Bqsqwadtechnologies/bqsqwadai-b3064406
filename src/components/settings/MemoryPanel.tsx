@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Pin, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pin, Plus, Trash2, Pencil, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +46,7 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
   const [value, setValue] = useState("");
   const [filter, setFilter] = useState("");
   const [selectedEntries, setSelectedEntries] = useState<Set<string>>(new Set());
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -76,6 +77,38 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save that memory.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveEdit(entry: Entry) {
+    if (!user || !key.trim() || !value.trim()) return;
+    setBusy(true);
+    try {
+      const idToken = await user.getIdToken();
+      await saveMemory({ data: { idToken, id: entry.id, category, key: key.trim(), value: value.trim(), pinned: entry.pinned } });
+      setEditingId(null);
+      setKey("");
+      setValue("");
+      toast.success("Memory updated.");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update that memory.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function togglePinned(entry: Entry) {
+    if (!user) return;
+    setBusy(true);
+    try {
+      const idToken = await user.getIdToken();
+      await saveMemory({ data: { idToken, id: entry.id, category: entry.category, key: entry.key, value: entry.value, pinned: !entry.pinned } });
+      await load();
+    } catch {
+      toast.error("Could not update the pinned memory.");
     } finally {
       setBusy(false);
     }
@@ -261,22 +294,35 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
                     />
 
                     <div className="min-w-0">
-                      <p className="truncate text-lg font-bold">
-                        {entry.pinned && (
-                          <Pin className="mr-1 inline h-3 w-3 shrink-0 text-neon" aria-hidden />
-                        )}
-                        {entry.key}
-                      </p>
-                      <p className="truncate text-base text-muted-foreground">{entry.value}</p>
+                      {editingId === entry.id ? (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <Input aria-label="Edit memory label" value={key} onChange={(event) => setKey(event.target.value)} />
+                          <Input aria-label="Edit memory detail" value={value} onChange={(event) => setValue(event.target.value)} />
+                        </div>
+                      ) : (
+                        <>
+                          <p className="truncate text-lg font-bold">
+                            {entry.pinned && <Pin className="mr-1 inline h-3 w-3 shrink-0 text-neon" aria-hidden />}
+                            {entry.key}
+                          </p>
+                          <p className="truncate text-base text-muted-foreground">{entry.value}</p>
+                        </>
+                      )}
                     </div>
-                    <Button
-                      variant="ghost" size="lg" className="h-10 w-10 p-0"
-
-                      aria-label={`Forget ${entry.key}`}
-                      onClick={() => void remove(entry.id)}
-                    >
-                      <Trash2 className="h-5 w-5" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      {editingId === entry.id ? (
+                        <>
+                          <Button variant="ghost" size="icon" aria-label="Save memory" disabled={busy || !key.trim() || !value.trim()} onClick={() => void saveEdit(entry)}><Save className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" aria-label="Cancel editing" disabled={busy} onClick={() => { setEditingId(null); setKey(""); setValue(""); }}><X className="h-4 w-4" /></Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button variant="ghost" size="icon" aria-label={entry.pinned ? `Unpin ${entry.key}` : `Pin ${entry.key}`} disabled={busy} onClick={() => void togglePinned(entry)}><Pin className={`h-4 w-4 ${entry.pinned ? "text-primary" : ""}`} /></Button>
+                          <Button variant="ghost" size="icon" aria-label={`Edit ${entry.key}`} disabled={busy} onClick={() => { setEditingId(entry.id); setCategory(entry.category); setKey(entry.key); setValue(entry.value); }}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" aria-label={`Forget ${entry.key}`} disabled={busy} onClick={() => void remove(entry.id)}><Trash2 className="h-4 w-4" /></Button>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
