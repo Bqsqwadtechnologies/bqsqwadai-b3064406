@@ -163,6 +163,9 @@ const AdminTokenPricing = lazy(() =>
 const AdminFileBoxRetention = lazy(() =>
   import("@/components/admin/AdminFileBoxRetention").then((m) => ({ default: m.AdminFileBoxRetention })),
 );
+const AdminTrainingStorage = lazy(() =>
+  import("@/components/admin/AdminTrainingStorage").then((m) => ({ default: m.AdminTrainingStorage })),
+);
 export const Route = createFileRoute("/admin")({
   beforeLoad: async () => {},
   head: () => ({
@@ -406,6 +409,13 @@ const CATEGORIES: Category[] = [
     icon: Coins,
     keywords: ["tokens", "token pricing", "generation cost"],
     render: () => <AdminTokenPricing />,
+  },
+  {
+    id: "training-storage",
+    label: "Training Storage",
+    icon: GraduationCap,
+    keywords: ["training", "consent", "adult eligibility", "candidate review", "jsonl"],
+    render: () => <AdminTrainingStorage />,
   },
   {
     id: "file-retention",
