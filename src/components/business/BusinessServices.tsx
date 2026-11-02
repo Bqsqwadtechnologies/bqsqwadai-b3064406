@@ -11,6 +11,7 @@ import { getBusinessServices, saveBusinessServices, updateBusinessRequest } from
 type Data = Awaited<ReturnType<typeof getBusinessServices>>;
 type Flow = Data["config"]["flows"][number];
 const STATUSES = ["submitted", "in_review", "awaiting_customer", "completed", "rejected"] as const;
+const KYC_PROVIDERS = [{ id: "custom", name: "Custom provider" }, { id: "dojah", name: "Dojah" }, { id: "smile_id", name: "Smile ID" }, { id: "youverify", name: "Youverify" }, { id: "prembly", name: "Prembly / Identitypass" }, { id: "ninja", name: "Ninja hosted verification" }] as const;
 const label = (s: string) => s.replace(/_/g, " ");
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || `f${Date.now()}`;
 
@@ -46,7 +47,9 @@ export function BusinessServices({ idToken }: { idToken: () => Promise<string> }
               <Button size="icon" variant="ghost" aria-label="Remove service" onClick={() => setCfg({ ...cfg, flows: cfg.flows.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></Button>
             </div>
             <Input placeholder="Short description" value={f.description} onChange={(e) => setFlow(i, { description: e.target.value })} />
-            <Input placeholder="Official verification link (https://…)" value={f.officialLink} onChange={(e) => setFlow(i, { officialLink: e.target.value })} />
+            <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Verification provider</span><select className="rounded-md border bg-background px-3 py-2" value={f.provider ?? "custom"} onChange={(e) => setFlow(i, { provider: e.target.value as Flow["provider"] })}>{KYC_PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <Input placeholder="Provider hosted verification URL (https://…)" value={f.officialLink} onChange={(e) => setFlow(i, { officialLink: e.target.value })} />
+            <p className="text-xs text-muted-foreground">Create a hosted verification journey in the provider dashboard and paste its HTTPS link. Customers complete the process on the provider’s page. Do not paste private keys into this URL field.</p>
             <label className="grid max-w-sm gap-1 text-sm"><span className="text-muted-foreground">Single verification step shown to customers</span><select className="rounded-md border bg-background px-3 py-2" value={f.verificationStep ?? "document"} onChange={(e) => setFlow(i, { verificationStep: e.target.value as Flow["verificationStep"] })}><option value="phone_ownership">Phone ownership</option><option value="bvn_nin">BVN / NIN</option><option value="document">Identity document</option><option value="face">Face verification</option></select></label>
             <div className="space-y-2">
               <p className="text-sm font-medium">Details to collect</p>
@@ -62,7 +65,7 @@ export function BusinessServices({ idToken }: { idToken: () => Promise<string> }
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setCfg({ ...cfg, flows: [...cfg.flows, { id: "", name: "", description: "", fields: [], officialLink: "", verificationStep: "document", enabled: true }] })}><Plus className="mr-1 size-4" />Add service</Button>
+          <Button variant="outline" onClick={() => setCfg({ ...cfg, flows: [...cfg.flows, { id: "", name: "", provider: "custom", description: "", fields: [], officialLink: "", verificationStep: "document", enabled: true }] })}><Plus className="mr-1 size-4" />Add service</Button>
           <Button variant="hero" disabled={saving} onClick={async () => {
             setSaving(true);
             try {
