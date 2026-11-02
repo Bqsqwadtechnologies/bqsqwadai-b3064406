@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, stepCountIs, tool, type UIMessage } from "ai";
+import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, stepCountIs, tool, type UIMessage } from "ai";
 import { z } from "zod";
 import { BQ_SYSTEM_PROMPT } from "@/lib/ai-gateway.server";
 import { createTraceContext, logTrace, logError } from "@/lib/tracing.server";
@@ -823,6 +823,9 @@ export const Route = createFileRoute("/api/chat")({
           try {
             logTrace(ctx, "Starting streamText", { modelId: MODEL_ID });
 
+            const taskId = crypto.randomUUID();
+            const taskStartedAt = Date.now();
+            let taskWriter: { write: (part: any) => void } | null = null;
             const result = streamText({
               model: model as any,
               system: `${BQ_SYSTEM_PROMPT}${personalContext}${persistentMemoryPrompt}${rollingSummaryPrompt}
@@ -839,6 +842,10 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
               maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
 
+              onStepStart: ({ toolCalls }) => {
+                const label = Array.isArray(toolCalls) && toolCalls.length > 0 ? "Using connected tools" : "Generating response";
+                taskWriter?.write({ type: "data-phase", data: { taskId, label, at: Date.now() } });
+              },
               stopWhen: stepCountIs(3),
               maxRetries: 1,
 
@@ -923,8 +930,15 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
             // The chat UI uses the AI SDK UI-message transport, so the reply must
             // be sent as a UI message stream (a plain text stream is silently
             // dropped by the client, which is what killed every "Thinking" turn).
-            const response = result.toUIMessageStreamResponse({
-              originalMessages: uiMessages,
+            const messageStream = createUIMessageStream({
+              execute: ({ writer }) => {
+                taskWriter = writer;
+                writer.write({ type: "data-taskStarted", data: { taskId, startedAt: taskStartedAt } });
+                writer.write({ type: "data-phase", data: { taskId, label: "Preparing response", at: Date.now() } });
+                writer.merge(result.toUIMessageStream({ originalMessages: uiMessages }));
+              },
+              onFinish: async ({ messages }) => {
+                taskWriter?.write({ type: "data-taskEnded", data: { taskId, status: "completed", endedAt: Date.now() } });
               // Persist the EXACT messages the UI ended up with. This is the
               // only place the complete accumulated assistant message exists.
               onFinish: async ({ messages }) => {
@@ -1023,12 +1037,14 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                 }
               },
               onError: (error) => {
+                taskWriter?.write({ type: "data-taskEnded", data: { taskId, status: "failed", endedAt: Date.now() } });
                 logError(ctx, "UI stream error", error);
                 return error instanceof Error
                   ? error.message
                   : "Something went wrong. Please try again.";
               },
             });
+            const response = createUIMessageStreamResponse({ stream: messageStream });
 
             response.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
             response.headers.set('X-Content-Type-Options', 'nosniff');
