@@ -42,3 +42,11 @@
 
 ## Metrics wiring correction — 2026-11-02
 - The earlier note that Business Studio still displays placeholder expiry/storage values is stale. `getBusinessStudioMetrics` reads the authenticated user's real Business entitlement expiry and `businessStorage/{uid}` record; `BusinessStudioMetrics` loads that server response and is mounted by `src/routes/business/studio.tsx`. This is implemented in source, but actual Firestore values and browser behavior remain unverified.
+
+
+
+## Inbox and Training Storage implementation update — 2026-11-02
+- Business Inbox page loading is now connected end-to-end in website source: authenticated owner-scoped Firestore page query, server function and Load More UI. HTTPS customer image attachments display in thread history. Commits: `59281c40`, `d0e68e6d`, `9ffc05bd`, `d8349bf8`.
+- Website Admin now mounts Training Storage review UI using existing super-admin Worker candidate/build/status/export routes. Candidate metadata is shown; message content is not exposed in the review list. Commits: `c748efd7`, `59592752`.
+- Worker training selection requires explicit consent, age gate and new adult-only gate; excludes business/organization/team and private/secret chats, attachments/media, and sanitizes additional identifier patterns. Commits: `3a7436af`, `8564e2d3`, `544454fd`, `71c4686e`, `c3fe1503`. Existing consent records need to be refreshed through the adult-verified consent flow to populate the new gate field.
+- The two-person vault export helper remains unconnected to a complete admin review UI and secure export generation/download service. No end-to-end export is claimed. No tests/build/deploy were run.
