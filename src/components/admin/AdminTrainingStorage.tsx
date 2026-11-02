@@ -5,7 +5,7 @@ import { getFirebaseAuth } from "@/lib/firebase";
 
 const WORKER = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
 
-type StorageSnapshot = { assetCount: number; uploadedCount: number; pendingCount: number; totalBytes: number; workspaceCount: number; consentedUsers: number; contributionRecords: number; typeCounts: Record<string, number>; truncated: boolean; updatedAt: string };
+type StorageSnapshot = { assetCount: number; uploadedCount: number; pendingCount: number; totalBytes: number; workspaceCount: number; consentedUsers: number; contributionRecords: number; candidateCount: number; typeCounts: Record<string, number>; truncated: boolean; updatedAt: string };
 
 type Candidate = {
   id: string;
@@ -140,6 +140,7 @@ export function AdminTrainingStorage() {
               ["Workspaces", storage.workspaceCount],
               ["Users with consent", storage.consentedUsers],
               ["Eligible contribution records", storage.contributionRecords],
+              ["Prepared training candidates", storage.candidateCount],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-xl border border-border/60 p-3">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -147,7 +148,7 @@ export function AdminTrainingStorage() {
               </div>
             ))}
           </dl>
-          {storage.truncated && <p className="text-xs text-muted-foreground">Metrics are capped at the latest 500 assets.</p>}
+          {storage.truncated && <p className="text-xs text-muted-foreground">Metrics are capped at the latest 500 records per source.</p>}
           <p className="text-xs text-muted-foreground">Updated {storage.updatedAt || "unknown"}</p>
         </div>
       )}
