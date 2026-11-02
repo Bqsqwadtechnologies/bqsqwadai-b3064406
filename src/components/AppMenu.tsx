@@ -25,6 +25,10 @@ export type ConversationActions = {
   onClear: () => void;
   onDelete: () => void;
   onRename?: (title: string) => void;
+  /** Optional: move / link this conversation into a project workspace. */
+  onAddToProject?: () => void;
+  /** Optional: convert or copy into a secret (ciphertext-only) chat. */
+  onAddToSecretChat?: () => void;
 };
 
 export function transcript(messages: UIMessage[]): string {
@@ -150,7 +154,7 @@ ${escapeRtf(body)}
     const body = exportBody();
     if (!body || !conversation) return;
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      "&": "&", "<": "<", ">": ">", '"': """, "'": "&#39;",
     })[char] ?? char);
     const printWindow = window.open("", "_blank");
     if (!printWindow) return toast.error("Allow pop-ups to print or save this conversation as PDF.");
@@ -182,6 +186,25 @@ ${escapeRtf(body)}
     } catch {
       /* dismissed */
     }
+  };
+
+  const handleAddToProject = () => {
+    if (conversation?.onAddToProject) {
+      conversation.onAddToProject();
+      return;
+    }
+    // Honest fallback: projects live under Organization / Studio; do not fake success.
+    toast.message("Open Organization AI or Workspace / Studio to add this conversation to a project.");
+    void navigate({ to: "/organization" as any });
+  };
+
+  const handleAddToSecretChat = () => {
+    if (conversation?.onAddToSecretChat) {
+      conversation.onAddToSecretChat();
+      return;
+    }
+    // Crypto helpers exist (secret-chat-crypto.ts); full unlock / recovery UI is not yet mounted.
+    toast.message("Secret chat uses client-side encryption. Full create / unlock flow is still being connected.");
   };
 
   return (
@@ -228,6 +251,12 @@ ${escapeRtf(body)}
                 if (next) conversation.onRename?.(next.slice(0, 120));
               }}>
                 Rename conversation
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={handleAddToProject}>
+                Add to project
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={handleAddToSecretChat}>
+                Add to secret chat
               </DropdownMenuItem>
               <DropdownMenuItem disabled={emptyConversation} onSelect={conversation.onClear}>
                 Clear conversation
