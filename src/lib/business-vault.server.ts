@@ -2,7 +2,7 @@
  * Prompt K — Conversation vault (server-only). Clients forbidden.
  */
 import { randomUUID } from "node:crypto";
-import { adminGetDoc, adminSetDoc, type VerifiedUser } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminSetDoc, adminUpdateAtomic, type VerifiedUser } from "@/lib/firebase-admin.server";
 
 export function redactForVault(text: string): string {
   let t = String(text || "");
@@ -118,22 +118,26 @@ export async function approveVaultExport(input: {
 }) {
   if (!input.actor.isAdmin) throw new Error("Admin only.");
   if (!/^export_[a-f0-9-]{36}$/i.test(input.exportId)) throw new Error("Invalid export request.");
-  const request = await adminGetDoc(`vaultExports/${input.exportId}`);
-  if (!request) throw new Error("Export request not found.");
-  const decision = canApproveVaultExport(request, input.actor.uid);
-  if (!decision.allowed) {
-    if (decision.reason === "second_admin_required") {
-      throw new Error("A second admin must approve; the requester cannot approve their own export.");
-    }
-    if (decision.reason === "expired") throw new Error("Export approval window has expired. Submit a new request.");
-    throw new Error("This export request is no longer pending approval.");
-  }
-
   const approvedAt = new Date().toISOString();
-  await adminSetDoc(`vaultExports/${input.exportId}`, {
-    status: "approved",
-    approverUid: input.actor.uid,
-    approvedAt,
+  const approval = await adminUpdateAtomic(`vaultExports/${input.exportId}`, (request) => {
+    if (!request) throw new Error("Export request not found.");
+    const decision = canApproveVaultExport(request, input.actor.uid);
+    if (!decision.allowed) {
+      if (decision.reason === "second_admin_required") {
+        throw new Error("A second admin must approve; the requester cannot approve their own export.");
+      }
+      if (decision.reason === "expired") throw new Error("Export approval window has expired. Submit a new request.");
+      throw new Error("This export request is no longer pending approval.");
+    }
+    return {
+      patch: {
+        status: "approved",
+        approverUid: input.actor.uid,
+        approvedAt,
+      },
+      result: true,
+    };
   });
+  if (!approval) throw new Error("This export request is no longer pending approval.");
   return { ok: true as const, exportId: input.exportId, approvedAt };
 }
