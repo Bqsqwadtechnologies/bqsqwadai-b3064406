@@ -107,13 +107,6 @@ export function NotificationCenter() {
     return () => clearInterval(id);
   }, [load]);
 
-  useEffect(() => {
-    if (open) {
-      void load();
-      void loadPreferences();
-    }
-  }, [open, load, loadPreferences]);
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return rows;
@@ -139,6 +132,13 @@ export function NotificationCenter() {
       /* keep safe defaults while offline */
     }
   }, [token]);
+
+  useEffect(() => {
+    if (open) {
+      void load();
+      void loadPreferences();
+    }
+  }, [open, load, loadPreferences]);
 
   const savePreference = async (patch: Partial<typeof preferences>) => {
     const idToken = await token();
