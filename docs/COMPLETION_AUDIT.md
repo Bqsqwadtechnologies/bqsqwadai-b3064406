@@ -20,6 +20,7 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 1.1 Compact two-row composer and responsive width verification: DONE but not verified — `src/components/chat/ChatWindow.tsx` lines 105–138 now places the microphone and text field on the first row and attachments/model selector on the second; no 360/768/1280 browser QA was run.
 - 1.1 Attachment tray actions and floating AI Features control: NOT DONE — existing `ChatWindow.tsx` attachment action remains a placeholder.
 - 1.2 Explicit Cancel / Transcribe / Send recording controls: DONE but not verified — `src/components/chat/DictationBar.tsx` lines 42–75 and `src/components/chat/ChatWindow.tsx` lines 92–104.
+- 1.2 One-tap Transcribe behavior: DONE but not verified — `src/hooks/use-dictation.ts` now sends the same recording directly into transcription instead of parking it in an intermediate `recorded` state; commit `10229e8c925da90d4fd48c31b035ed2711a7a254`.
 - 1.2 Session guard prevents late results after Cancel; 25-second timeout, AbortController, retry and discard: DONE but not verified — `src/hooks/use-dictation.ts` lines 150–220 and 280–420.
 - 1.2 Dictation unit tests: DONE but not verified — `src/lib/dictation-state.test.ts` covers active-session acceptance and stale-session rejection; Vitest has not yet been run.
 - 1.3 Browser SpeechRecognition fallback: NOT IMPLEMENTED — the dictation hook does not automatically restart browser recognition.
@@ -59,7 +60,7 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 5.6 Server task events and reconnect-safe live work timer: NOT DONE.
 
 ### Phase 6 — Verification
-- 6.1 `npm test` / `npm run build`: NOT RUN — no website build/test workflow was available in this repository's current Actions runs, and no local repository checkout was used.
+- 6.1 `npm test` / `npm run build`: NOT RUN — repository scripts confirm `vitest run` and `vite build`, but no website build/test workflow was run; the Android full-system verification skipped website source download, Vitest, lint and build.
 - 6.2 Browser QA at 360, 768 and 1280px, voice, Teams, onboarding, theme, secret chat, notifications and expiry: NOT DONE.
 
 Status note: Source changes are committed to `main`; they are not a claim of production deployment or runtime acceptance. Complete the listed verification before release.
