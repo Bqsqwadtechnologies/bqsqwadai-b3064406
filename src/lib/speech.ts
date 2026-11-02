@@ -1,4 +1,5 @@
 import { DEFAULT_VOICE_ID } from "./voices";
+import { getFirebaseAuth } from "./firebase";
 
 /**
  * Browser speech helpers shared by the Live Camera and Live Voice assistants.
@@ -336,9 +337,15 @@ async function fetchVoiceClip(
   lang?: string,
   signal?: AbortSignal,
 ): Promise<Blob | null> {
-  const body: Record<string, unknown> = { text, voiceId, lang };
+  const user = getFirebaseAuth().currentUser;
+  if (!user) return null; // Anonymous visitors use the on-device voice only.
+  const body: Record<string, unknown> = {
+    text,
+    voiceId,
+    lang,
+    idToken: await user.getIdToken(),
+  };
   if (voiceId.startsWith("custom:") && brandVoiceAuth) {
-    body.idToken = brandVoiceAuth.idToken;
     body.assistantId = brandVoiceAuth.assistantId;
   }
   const response = await fetch("/api/tts", {
