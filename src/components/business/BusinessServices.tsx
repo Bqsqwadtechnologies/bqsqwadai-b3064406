@@ -47,6 +47,7 @@ export function BusinessServices({ idToken }: { idToken: () => Promise<string> }
             </div>
             <Input placeholder="Short description" value={f.description} onChange={(e) => setFlow(i, { description: e.target.value })} />
             <Input placeholder="Official verification link (https://…)" value={f.officialLink} onChange={(e) => setFlow(i, { officialLink: e.target.value })} />
+            <label className="grid max-w-sm gap-1 text-sm"><span className="text-muted-foreground">Single verification step shown to customers</span><select className="rounded-md border bg-background px-3 py-2" value={f.verificationStep ?? "document"} onChange={(e) => setFlow(i, { verificationStep: e.target.value as Flow["verificationStep"] })}><option value="phone_ownership">Phone ownership</option><option value="bvn_nin">BVN / NIN</option><option value="document">Identity document</option><option value="face">Face verification</option></select></label>
             <div className="space-y-2">
               <p className="text-sm font-medium">Details to collect</p>
               {f.fields.map((fl, k) => (
@@ -61,7 +62,7 @@ export function BusinessServices({ idToken }: { idToken: () => Promise<string> }
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setCfg({ ...cfg, flows: [...cfg.flows, { id: "", name: "", description: "", fields: [], officialLink: "", enabled: true }] })}><Plus className="mr-1 size-4" />Add service</Button>
+          <Button variant="outline" onClick={() => setCfg({ ...cfg, flows: [...cfg.flows, { id: "", name: "", description: "", fields: [], officialLink: "", verificationStep: "document", enabled: true }] })}><Plus className="mr-1 size-4" />Add service</Button>
           <Button variant="hero" disabled={saving} onClick={async () => {
             setSaving(true);
             try {
