@@ -29,3 +29,9 @@
 - **DONE — source aligned:** WEB `firestore.rules` begins with a NOT DEPLOYED ownership comment pointing to APP `firestore.rules`.
 - **DONE — source aligned:** WEB `storage.rules` now includes the APP `/vault/**` and `/vaultIndex/**` explicit deny blocks and retains the final catch-all deny.
 - **NOT VERIFIED:** Firebase Storage rules deployment and runtime/simulator checks are pending.
+
+## PDF Phase 5 — Live task timer events
+
+- **DONE — source implemented, build pending:** Website `/api/chat` emits `data-taskStarted`, `data-phase`, and `data-taskEnded` UI-message data parts; step labels are emitted from actual model/tool step starts.
+- **DONE — source implemented, build pending:** `ChatWindow.tsx` consumes task data parts, uses the server start timestamp, and shows the current phase with the elapsed timer while a response is active.
+- **NOT VERIFIED:** Website TypeScript build and tests are pending; the current website repository has no build/test workflow, and the shared verification workflow may skip website checks if its repository token is unavailable.
