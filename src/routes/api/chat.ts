@@ -938,11 +938,10 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                 writer.write({ type: "data-phase", data: { taskId, label: "Preparing response", at: Date.now() } });
                 writer.merge(result.toUIMessageStream({ originalMessages: uiMessages }));
               },
-              onFinish: async ({ messages }) => {
-                taskWriter?.write({ type: "data-taskEnded", data: { taskId, status: "completed", endedAt: Date.now() } });
-              // Persist the EXACT messages the UI ended up with. This is the
+              // Persist the exact messages the UI ended up with. This is the
               // only place the complete accumulated assistant message exists.
               onFinish: async ({ messages }) => {
+                taskWriter?.write({ type: "data-taskEnded", data: { taskId, status: "completed", endedAt: Date.now() } });
                 if (uid === "GUEST") return;
                 try {
                   const { writeChat } = await import("@/lib/chat.server");
