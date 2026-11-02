@@ -57,6 +57,7 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 4.6 Shared active-plan entitlements endpoint verification: NOT DONE — no app purchase/refresh round-trip or Play purchase round-trip was tested.
 - 4.7 General website AI gateway fallback pool no longer contains gpt-5.6 model IDs; src/lib/ai-gateway.server.ts — DONE but not verified by a production provider request.
 - 4.7 Website /api/chat now accepts the existing modelKey selection, checks the active server catalog through canUseModel before streamText, routes BQ-Codron only to gpt-5.6-luna, disables model substitution/fallback for BQ-Codron, and reserves from purchased/subscription buckets only; src/routes/api/chat.ts, src/lib/main-chat.server.ts and src/lib/credits.server.ts — DONE but not verified by a website build or authenticated chat request.
+- 4.7 Website public model selector now determines purchased eligibility from permanent + active subscription balances, excluding daily free credit; src/routes/api/public/models.ts — DONE but not verified by a website build or signed-in browser test.
 - 4.7 Model eligibility unit cases added to existing src/lib/ai-models.server.test.ts; DONE but not run because the website repo has no runnable build/test workflow available in this session.
 
 ### Phase 5 — Missing website features
