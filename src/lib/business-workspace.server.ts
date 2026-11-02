@@ -580,6 +580,37 @@ export async function listConversations(ownerUid: string, limit = 200): Promise<
   return rows.map(mapConversation).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/** Server-paginated inbox listing; ownerUid is enforced in the Firestore query. */
+export async function listConversationsPage(
+  ownerUid: string,
+  offset = 0,
+  limit = 50,
+): Promise<{ conversations: Conversation[]; hasMore: boolean; nextOffset: number }> {
+  const safeOffset = Math.max(0, Math.min(10000, Math.floor(Number(offset) || 0)));
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(Number(limit) || 50)));
+  const rows = await adminQuery({
+    from: [{ collectionId: "businessConversations" }],
+    where: {
+      fieldFilter: {
+        field: { fieldPath: "ownerUid" },
+        op: "EQUAL",
+        value: { stringValue: ownerUid },
+      },
+    },
+    orderBy: [{ field: { fieldPath: "updatedAt" }, direction: "DESCENDING" }],
+    offset: safeOffset,
+    limit: safeLimit + 1,
+  } as never);
+  const owned = rows.filter((row) => str(row.ownerUid) === ownerUid);
+  const hasMore = owned.length > safeLimit;
+  const page = owned.slice(0, safeLimit).map(mapConversation);
+  return {
+    conversations: page,
+    hasMore,
+    nextOffset: safeOffset + page.length,
+  };
+}
+
 export type BusinessMessage = {
   id: string;
   role: "user" | "assistant";
