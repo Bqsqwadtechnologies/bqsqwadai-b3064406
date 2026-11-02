@@ -249,6 +249,25 @@ export function NotificationCenter() {
                 onChange={(event) => void savePreference({ pushEnabled: event.target.checked })}
               />
             </label>
+            <div className="space-y-1 border-t border-border/50 pt-2">
+              <p className="text-xs font-medium">Mute notification categories</p>
+              {(["chat", "image", "video", "video-edit", "file", "training", "system", "team_invite", "team_join", "team_message", "task", "sales", "plan", "credits"] as const).map((kind) => (
+                <label key={kind} className="flex items-center justify-between gap-3 text-xs">
+                  <span>{KIND_LABEL[kind] ?? kind}</span>
+                  <input
+                    type="checkbox"
+                    checked={preferences.mutedKinds.includes(kind)}
+                    disabled={preferencesBusy}
+                    onChange={(event) => {
+                      const mutedKinds = event.target.checked
+                        ? [...preferences.mutedKinds, kind]
+                        : preferences.mutedKinds.filter((item) => item !== kind);
+                      void savePreference({ mutedKinds });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
             {preferencesBusy && <p className="text-xs text-muted-foreground">Saving preferences…</p>}
           </div>
         )}
