@@ -12,6 +12,7 @@ async function owner(idToken: string, route: string) {
 const flowSchema = z.object({
   id: z.string().trim().min(1).max(60),
   name: z.string().trim().min(2).max(80),
+  provider: z.enum(["custom", "dojah", "smile_id", "youverify", "prembly", "ninja"]).default("custom"),
   description: z.string().trim().max(300).default(""),
   fields: z.array(z.object({
     key: z.string().trim().min(1).max(40).regex(/^[a-z0-9_]+$/i),
