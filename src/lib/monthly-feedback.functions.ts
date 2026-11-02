@@ -14,10 +14,12 @@ export const getMonthlyFeedbackState = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { admin, user } = await verified(data.idToken);
     const config = await admin.adminGetDoc("adminAdvancedOptions/monthlyFeedback");
+    const receiverUid = String(config?.receiverUid || "");
+    const receiver = receiverUid ? await admin.adminGetDoc("users/" + receiverUid) : null;
     const period = periodKey();
     const existing = await admin.adminGetDoc("monthlyFeedback/" + period + "_" + user.uid);
     return {
-      available: config?.enabled === true && Boolean(config?.receiverUid),
+      available: config?.enabled === true && receiver?.isAdmin === true,
       submitted: Boolean(existing),
       period,
       title: String(config?.campaignTitle || "Monthly feedback"),
