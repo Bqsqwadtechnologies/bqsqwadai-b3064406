@@ -12,6 +12,7 @@ type ChatRequestBody = {
   userName?: unknown;
   persona?: unknown;
   deep?: unknown;
+  modelKey?: unknown;
   /** Optional active feature/mode, e.g. "business" or "learning". */
   mode?: unknown;
 
@@ -174,8 +175,16 @@ export const Route = createFileRoute("/api/chat")({
             history: uiMessages.slice(-5).map(m => (m as any).content || "").join("\n"),
           });
 
-          // 2. Get Isolated Model
-          const initialMainChat = getMainChatModel(tier);
+          // 2. Resolve only the two published BQ chat models. Model eligibility
+          // is checked against the server catalog before any provider request.
+          const modelKey = String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
+          if (modelKey !== "bq-7-star" && modelKey !== "bq-codron") {
+            return new Response(JSON.stringify({ error: "model_unavailable" }), {
+              status: 403, headers: { "Content-Type": "application/json" },
+            });
+          }
+          const requestedModelId = modelKey === "bq-codron" ? "gpt-5.6-luna" : "gpt-6-luna";
+          const initialMainChat = getMainChatModel(tier, { modelId: requestedModelId });
           const MODEL_ID = initialMainChat.modelId;
           let model = initialMainChat.model;
           let getUsageTarget = initialMainChat.getUsageTarget;
@@ -246,12 +255,35 @@ export const Route = createFileRoute("/api/chat")({
           // This is checked before streamText so missing prices cannot become
           // unpriced API spend followed by a silently released reservation.
           try {
-            const [{ resolveTokenRule }, { getBalance }, { getGeminiApiKey }] = await Promise.all([
+            const [{ resolveTokenRule }, { getBalance }, { getGeminiApiKey }, { getCatalogEntry }, { canUseModel }] = await Promise.all([
               import("@/lib/token-pricing.server"),
               import("@/lib/credits.server"),
               import("@/lib/ai-gateway.server"),
+              import("@/lib/ai-model-catalog.server"),
+              import("@/lib/ai-model-catalog"),
             ]);
-            const balance = await getBalance(uid);
+            const [balance, catalogModel] = await Promise.all([
+              getBalance(uid),
+              getCatalogEntry(modelKey),
+            ]);
+            if (!catalogModel || catalogModel.status !== "active" ||
+                catalogModel.userSelectable !== true ||
+                catalogModel.provider !== "openai" ||
+                catalogModel.providerModelId !== MODEL_ID) {
+              return new Response(JSON.stringify({ error: "model_unavailable" }), {
+                status: 403, headers: { "Content-Type": "application/json" },
+              });
+            }
+            const modelAccess = canUseModel({
+              balance: balance.total,
+              hasPurchasedCredits: balance.permanent + balance.subscription > 0,
+            }, catalogModel);
+            if (!modelAccess.ok) {
+              return new Response(JSON.stringify({ error: modelAccess.reason }), {
+                status: modelAccess.reason === "model_unavailable" ? 403 : 402,
+                headers: { "Content-Type": "application/json" },
+              });
+            }
             const priceRule = await resolveTokenRule({
               model: MODEL_ID,
               provider: "openai",
@@ -276,7 +308,7 @@ export const Route = createFileRoute("/api/chat")({
             // Gemini is a temporary fallback only when its own customer credit
             // rule is active. Otherwise OpenAI remains primary without risking
             // an unpriced fallback request.
-            const geminiKey = getGeminiApiKey();
+            const geminiKey = modelKey === "bq-codron" ? undefined : getGeminiApiKey();
             const candidateGeminiModel = String(aiModelConfig.geminiChatModel || "").trim();
             if (geminiKey && candidateGeminiModel) {
               const geminiRule = await resolveTokenRule({
@@ -304,8 +336,8 @@ export const Route = createFileRoute("/api/chat")({
             );
           }
 
-          if (geminiFallbackModelId) {
-            const fallbackReady = getMainChatModel(tier, { geminiFallbackModelId });
+          if (modelKey !== "bq-codron" && geminiFallbackModelId) {
+            const fallbackReady = getMainChatModel(tier, { geminiFallbackModelId, modelId: MODEL_ID });
             model = fallbackReady.model;
             getUsageTarget = fallbackReady.getUsageTarget;
             logTrace(ctx, "Gemini emergency fallback armed", { modelId: geminiFallbackModelId });
@@ -362,6 +394,7 @@ export const Route = createFileRoute("/api/chat")({
               estimatedCost,
               requestId: ctx.requestId,
               modelId: MODEL_ID,
+              purchasedOnly: modelKey === "bq-codron",
             });
 
             if (!reservation.reservationId) {
