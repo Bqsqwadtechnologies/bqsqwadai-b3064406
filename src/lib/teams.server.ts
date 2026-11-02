@@ -503,6 +503,29 @@ export async function approveMember(
   });
 }
 
+export async function setTeamMemberSpendLimit(
+  actor: VerifiedUser,
+  teamId: string,
+  targetUid: string,
+  limitCredits: number | null,
+): Promise<void> {
+  await requireTeamMember(actor, teamId, "admin");
+  if (!targetUid || targetUid.length > 160) throw new TeamAccessError("Invalid member reference.");
+  if (limitCredits !== null && (!Number.isFinite(limitCredits) || limitCredits < 0 || limitCredits > 1000000000)) {
+    throw new TeamAccessError("Enter a valid monthly spend limit.");
+  }
+  const target = await getMember(teamId, targetUid);
+  if (!target || target.status !== "active") throw new TeamAccessError("Active team member not found.");
+  if (target.role === "owner" && actor.uid !== targetUid) {
+    throw new TeamAccessError("The team owner's spend limit cannot be changed by another member.");
+  }
+  await adminSetDoc(`teams/${teamId}/members/${targetUid}`, {
+    spendLimitCredits: limitCredits,
+    spendLimitUpdatedAt: now(),
+    spendLimitUpdatedBy: actor.uid,
+  } as never);
+}
+
 export async function setTeamMemberMessagePrice(
   user: VerifiedUser,
   teamId: string,
@@ -707,37 +730,63 @@ export async function debitTeamCredits(
   meta: { uid: string; requestId: string },
 ): Promise<number> {
   if (!(amount > 0)) return await getTeamCreditBalance(teamId);
+  if (!Number.isFinite(amount) || amount < 0) throw new TeamAccessError("Invalid team usage amount.");
   const team = await getTeam(teamId);
   if (!team) throw new TeamAccessError("That team does not exist.");
 
-  const result = await adminUpdateAtomic(`teamCreditPools/${team.creditPoolId}`, (current) => {
-    const balance = num(current?.balance);
-    if (balance < amount) {
-      throw new TeamAccessError(
-        "This team has no credits. Ask an admin to add credits, or continue in your personal chat.",
-      );
+  const member = await getMember(teamId, meta.uid);
+  if (!member || member.status !== "active") throw new TeamAccessError("Active team membership is required.");
+  const limit = member.spendLimitCredits;
+  const ym = new Date().toISOString().slice(0, 7).replace("-", "");
+  const usagePath = `teams/${teamId}/usage/${ym}_${meta.uid}`;
+  const ts = now();
+
+  // Reserve the member's monthly allowance atomically before touching the
+  // shared team wallet, so concurrent requests cannot exceed their limit.
+  await adminUpdateAtomic(usagePath, (current) => {
+    const spent = num(current?.credits);
+    if (limit !== null && spent + amount > limit + 1e-9) {
+      throw new TeamAccessError("Your monthly team spending limit has been reached. Ask a team admin to adjust it.");
     }
     return {
       patch: {
-        balance: Number((balance - amount).toFixed(7)),
-        lifetimeSpent: num(current?.lifetimeSpent) + amount,
-        updatedAt: now(),
+        credits: Number((spent + amount).toFixed(7)),
+        tokens: num(current?.tokens),
+        updatedAt: ts,
       },
-      result: Number((balance - amount).toFixed(7)),
+      result: true,
     };
   });
 
-  // Per-member monthly usage rollup.
-  const ym = new Date().toISOString().slice(0, 7).replace("-", "");
-  const usagePath = `teams/${teamId}/usage/${ym}_${meta.uid}`;
-  const usage = await adminGetDoc(usagePath);
-  await adminSetDoc(usagePath, {
-    credits: num(usage?.credits) + amount,
-    tokens: num(usage?.tokens),
-    updatedAt: now(),
-  } as never);
-
-  return result;
+  try {
+    return await adminUpdateAtomic(`teamCreditPools/${team.creditPoolId}`, (current) => {
+      const balance = num(current?.balance);
+      if (balance < amount) {
+        throw new TeamAccessError(
+          "This team has no credits. Ask an admin to add credits, or continue in your personal chat.",
+        );
+      }
+      return {
+        patch: {
+          balance: Number((balance - amount).toFixed(7)),
+          lifetimeSpent: num(current?.lifetimeSpent) + amount,
+          updatedAt: ts,
+        },
+        result: Number((balance - amount).toFixed(7)),
+      };
+    });
+  } catch (error) {
+    // Restore the allowance reservation if the team wallet debit failed.
+    await adminUpdateAtomic(usagePath, (current) => ({
+      patch: {
+        credits: Math.max(0, Number((num(current?.credits) - amount).toFixed(7))),
+        tokens: num(current?.tokens),
+        updatedAt: now(),
+      },
+      result: true,
+    })).catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function listMyTeams(user: VerifiedUser): Promise<TeamSummary[]> {
