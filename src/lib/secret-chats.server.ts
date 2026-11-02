@@ -1,0 +1,100 @@
+import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
+
+const COLLECTION = "secretChats";
+const MAX_BLOB = 900_000;
+
+export type SecretBlob = {
+  salt: string;
+  iv: string;
+  ciphertext: string;
+};
+
+function docId(uid: string, chatId: string): string {
+  return `${uid}_${chatId}`;
+}
+
+function assertBlob(value: unknown, label: string): SecretBlob {
+  if (!value || typeof value !== "object") throw new Error(`${label} is required.`);
+  const blob = value as Record<string, unknown>;
+  for (const key of ["salt", "iv", "ciphertext"] as const) {
+    const field = blob[key];
+    if (typeof field !== "string" || field.length < 8 || field.length > MAX_BLOB) {
+      throw new Error(`${label}.${key} is invalid.`);
+    }
+    if (!/^[A-Za-z0-9+/=]+$/.test(field)) throw new Error(`${label}.${key} must be base64.`);
+  }
+  return { salt: blob.salt as string, iv: blob.iv as string, ciphertext: blob.ciphertext as string };
+}
+
+/** Reject any body that tries to persist readable conversation text. */
+export function assertCiphertextOnly(body: Record<string, unknown>): {
+  chatId: string;
+  primary: SecretBlob;
+  recovery: SecretBlob;
+} {
+  for (const banned of ["messages", "plaintext", "text", "transcript", "title", "parts"]) {
+    if (banned in body) throw new Error("Secret chats accept ciphertext only.");
+  }
+  const chatId = typeof body.chatId === "string" ? body.chatId.trim() : "";
+  if (!/^[A-Za-z0-9_-]{1,120}$/.test(chatId)) throw new Error("A conversation id is required.");
+  return {
+    chatId,
+    primary: assertBlob(body.primary, "primary"),
+    recovery: assertBlob(body.recovery, "recovery"),
+  };
+}
+
+export async function saveSecretChat(
+  uid: string,
+  input: { chatId: string; primary: SecretBlob; recovery: SecretBlob },
+): Promise<{ id: string; updatedAt: string }> {
+  const now = new Date().toISOString();
+  const id = docId(uid, input.chatId);
+  await adminSetDoc(`${COLLECTION}/${id}`, {
+    uid,
+    chatId: input.chatId,
+    kind: "secret",
+    // Fixed label only. Conversation content stays inside the ciphertext.
+    label: "Secret chat",
+    primary: input.primary,
+    recovery: input.recovery,
+    updatedAt: now,
+    createdAt: now,
+  });
+  return { id: input.chatId, updatedAt: now };
+}
+
+export async function listSecretChats(uid: string): Promise<Array<{ id: string; updatedAt: string }>> {
+  const rows = await adminQuery({
+    from: [{ collectionId: COLLECTION }],
+    where: {
+      fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } },
+    },
+    select: { fields: [{ fieldPath: "chatId" }, { fieldPath: "updatedAt" }, { fieldPath: "label" }] },
+    limit: 100,
+  });
+  return rows.map((row) => ({
+    id: String(row.chatId ?? row.id ?? ""),
+    updatedAt: String(row.updatedAt ?? ""),
+  })).filter((row) => row.id);
+}
+
+export async function readSecretChat(uid: string, chatId: string): Promise<{
+  primary: SecretBlob;
+  recovery: SecretBlob;
+  updatedAt: string;
+} | null> {
+  const row = await adminGetDoc(`${COLLECTION}/${docId(uid, chatId)}`);
+  if (!row || row.uid !== uid) return null;
+  return {
+    primary: assertBlob(row.primary, "primary"),
+    recovery: assertBlob(row.recovery, "recovery"),
+    updatedAt: String(row.updatedAt ?? ""),
+  };
+}
+
+export async function removeSecretChat(uid: string, chatId: string): Promise<void> {
+  const existing = await adminGetDoc(`${COLLECTION}/${docId(uid, chatId)}`);
+  if (!existing || existing.uid !== uid) throw new Error("Secret chat not found.");
+  await adminDeleteDoc(`${COLLECTION}/${docId(uid, chatId)}`);
+}
