@@ -204,7 +204,8 @@ ${escapeRtf(body)}
       return;
     }
     // Crypto helpers exist (secret-chat-crypto.ts); full unlock / recovery UI is not yet mounted.
-    toast.message("Secret chat uses client-side encryption. Full create / unlock flow is still being connected.");
+    toast.message("Save a conversation as a secret chat, then unlock it from Secret Chats.");
+    void navigate({ to: "/secret-chats" as any });
   };
 
   return (
@@ -305,6 +306,14 @@ ${escapeRtf(body)}
           >
             <Link to="/settings" className="flex items-center gap-2">
               Settings
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            asChild
+            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
+          >
+            <Link to="/secret-chats" className="flex items-center gap-2">
+              Secret Chats
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
