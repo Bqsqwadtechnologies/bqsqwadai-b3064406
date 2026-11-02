@@ -30,12 +30,16 @@ export function ChatComposerExtras({
   onBuyCredits,
   onPlusAction,
   className,
+  modelPickerOpen,
+  onModelPickerOpenChange,
 }: {
   selectedModelKey: string;
   onModelSelect: (model: PublicModel) => void;
   onBuyCredits?: () => void;
   onPlusAction?: (action: PlusAction) => void;
   className?: string;
+  modelPickerOpen?: boolean;
+  onModelPickerOpenChange?: (open: boolean) => void;
 }) {
   return (
     <div className={className ?? "flex items-center gap-2 px-1 pt-1"}>
@@ -44,6 +48,8 @@ export function ChatComposerExtras({
         selectedKey={selectedModelKey}
         onSelect={onModelSelect}
         onBuyCredits={onBuyCredits}
+        open={modelPickerOpen}
+        onOpenChange={onModelPickerOpenChange}
       />
     </div>
   );
