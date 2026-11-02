@@ -25,7 +25,7 @@ import { BlockingBroadcastGate } from "../components/BlockingBroadcastGate";
 import { OnboardingGate } from "../components/onboarding/OnboardingSurvey";
 import { MonthlyFeedbackPrompt } from "../components/feedback/MonthlyFeedbackPrompt";
 
-const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("bq-theme")||"system";var dark=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=dark?"dark":"light";document.documentElement.style.colorScheme=dark?"dark":"light";if(dark)document.documentElement.classList.add("dark");else document.documentElement.classList.remove("dark");var c=localStorage.getItem("bq-theme-tokens");if(c){var o=JSON.parse(c);for(var k in o)document.documentElement.style.setProperty(k,o[k]);}}catch(e){}})();`;
+const THEME_BOOT_SCRIPT = `(function(){try{var id="light";var raw=localStorage.getItem("bq-theme-storage");if(raw){var s=JSON.parse(raw);var t=s&&s.state&&s.state.theme&&s.state.theme.id;if(t)id=t;}var dark=id==="dark"||(id==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.dataset.theme=dark?"dark":"light";r.style.colorScheme=dark?"dark":"light";if(dark)r.classList.add("dark");else r.classList.remove("dark");var c=localStorage.getItem("bq-theme-tokens");if(c){var o=JSON.parse(c);for(var k in o)r.style.setProperty(k,o[k]);}}catch(e){}})();`;
 
 function NotFoundComponent() {
   return (
@@ -119,11 +119,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "BQ Sqwad AI — the AI that grows with you. Live voice, live camera vision and an assistant that remembers.",
       },
       { name: "twitter:image", content: "https://bqsqwadai.com/icon-512.png" },
-      { name: "theme-color", content: "#000000" },
+      { name: "theme-color", content: "#ffffff" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "application-name", content: "BQ Sqwad AI" },
-      { name: "msapplication-TileColor", content: "#000000" },
+      { name: "msapplication-TileColor", content: "#ffffff" },
       { name: "msapplication-TileImage", content: "/icon-192.png" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "BQ Sqwad AI" },
