@@ -37,6 +37,16 @@ export const teamCreate = createServerFn({ method: "POST" }).inputValidator((dat
   });
 });
 
+export const teamUpdateBranding = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  logoUrl?: string;
+  themeColor?: "blue" | "indigo" | "violet" | "cyan";
+}) => data).handler(async ({ data }) => {
+  const user = await auth(data.idToken);
+  return teams.updateTeamBranding(user, data.teamId, { logoUrl: data.logoUrl, themeColor: data.themeColor });
+});
+
 export const teamSeedWhite = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return ensureWhiteTeam(user);
