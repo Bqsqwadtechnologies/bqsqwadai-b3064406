@@ -13,7 +13,7 @@ import { withFallback } from "./ai-fallback.server";
  */
 export function getMainChatModel(
   _tier: RoutingTier = "normal",
-  options: { geminiFallbackModelId?: string } = {},
+  options: { geminiFallbackModelId?: string; modelId?: string } = {},
 ): {
   model: LanguageModel;
   modelId: string;
@@ -24,7 +24,7 @@ export function getMainChatModel(
     throw new Error("OpenAI is not configured for main chat. Check the server-side OpenAI API key.");
   }
 
-  const modelId = "gpt-6-luna";
+  const modelId = options.modelId === "gpt-5.6-luna" ? "gpt-5.6-luna" : "gpt-6-luna";
   const primary = createOpenAI({ apiKey: key }).responses(modelId);
   let active: { provider: "openai" | "google-gemini"; modelId: string } = {
     provider: "openai",
