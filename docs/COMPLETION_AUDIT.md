@@ -82,3 +82,5 @@
 - **DONE — source changed, rebuild pending:** Removed the 18 listed Android `ui/Admin*.kt` screen files after confirming they had no active `BQSqwadApp.kt` entry points. Kept the core `Admin*Client.kt` and configuration-reading code. No `.github/` workflow files were changed.
 - **DONE — source changed, not build-verified:** `src/routes/admin.tsx` now gates the dashboard through `AdminRouteGate` → `verifyAdminRouteAccess` → server-side `requirePermission()`. `src/routes/admin.login.tsx` remains public as the login route; privileged actions continue to require their own server permissions.
 - **NOT VERIFIED:** Rebuild and unit tests after deleting the Android screens are queued in GitHub Actions. Website build remains blocked because `BQ_WEBSITE_REPO_TOKEN` receives HTTP 403.
+
+- **Security hardening:** `business-services.functions.ts` rejects configured request fields whose keys or labels imply OTP, BVN, NIN, passwords, PINs, card data, biometrics or identity documents. `handleFileRequest` rechecks existing saved flows server-side and refuses to persist those fields; the assistant prompt directs identity data to the official provider page.
