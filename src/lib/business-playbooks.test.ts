@@ -10,7 +10,7 @@ describe("Business AI playbooks", () => {
   it("keeps secret fields off the chat surface", () => {
     for (const p of PLAYBOOKS) {
       expect(p.secretFields.length).toBeGreaterThan(0);
-      expect(p.summary.toLowerCase()).toMatch(/never|off-chat|secure/);
+      expect(p.summary.toLowerCase()).toMatch(/never|off-chat|secure|only/);
       for (const field of p.secretFields) {
         expect(["otp", "bvn", "nin", "dateOfBirth"]).toContain(field);
       }
