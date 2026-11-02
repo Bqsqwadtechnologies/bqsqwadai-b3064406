@@ -1,4 +1,7 @@
 /** Client-safe policy shape; provider rates and calculations stay server-side. */
+import type { TokenCreditRateSource } from "@/lib/token-pricing";
+import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
+
 export type UsageBillingPolicy = {
   markupPercent: number;
   feePercent: number;
@@ -22,8 +25,6 @@ export function usageCredits(providerCostUsd: number, policy: UsageBillingPolicy
 }
 
 /** Customer-set credit prices per ONE token. Legacy per-1k fields remain readable. */
-import type { TokenCreditRateSource } from "@/lib/token-pricing";
-import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
 export type CustomerTokenCreditRates = TokenCreditRateSource & { minimumCredits?: number };
 
 export function tokenUsageCredits(
