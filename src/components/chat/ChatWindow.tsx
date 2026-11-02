@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Mic } from "lucide-react";
 import { toast } from "sonner";
 import { AppMenu } from "@/components/AppMenu";
@@ -16,6 +16,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
+import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
 
 async function idToken(): Promise<string> {
@@ -31,6 +32,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [titleOverride, setTitleOverride] = useState<string | null>(null);
+  const [secretOpen, setSecretOpen] = useState(false);
+  const [showCodronHint, setShowCodronHint] = useState(false);
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
 
   const transport = useMemo(
@@ -53,6 +56,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       .trim();
     return titleOverride || (text ? text.slice(0, 72) : "New chat");
   }, [messages, titleOverride]);
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const key = `bq-codron-hint:${chatId}`;
+    try {
+      if (sessionStorage.getItem(key) === "1") return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* private mode */
+    }
+    setShowCodronHint(true);
+  }, [chatId, messages.length]);
 
   const removeConversation = useCallback(async (startNew: boolean) => {
     if (!user) { promptSignIn(); return; }
@@ -132,9 +147,22 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             onClear: () => void removeConversation(false),
             onDelete: () => void removeConversation(true),
             onRename: (nextTitle) => void renameConversation(nextTitle),
+            onAddToProject: () => {
+              void navigator.clipboard?.writeText(chatId).catch(() => undefined);
+              toast.message("Conversation id copied. Attach it from Organization AI.");
+              void navigate({ to: "/organization" as any });
+            },
+            onAddToSecretChat: () => setSecretOpen(true),
           }}
         />
       </header>
+
+      {showCodronHint && (
+        <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+          For more efficient code, try BQ-Codron.
+          <button type="button" className="ml-2 underline" onClick={() => setShowCodronHint(false)}>Dismiss</button>
+        </p>
+      )}
 
       <Conversation className="flex-1">
         <ConversationContent className="space-y-4 p-4">
@@ -197,6 +225,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           )}
         </div>
       </div>
+      <SecretChatSaveDialog
+        open={secretOpen}
+        chatId={chatId}
+        title={conversationTitle}
+        messages={messages}
+        onOpenChange={setSecretOpen}
+        onSaved={() => {
+          setMessages([]);
+          void navigate({ to: "/chat", search: { c: crypto.randomUUID() } });
+        }}
+      />
     </div>
   );
 }
