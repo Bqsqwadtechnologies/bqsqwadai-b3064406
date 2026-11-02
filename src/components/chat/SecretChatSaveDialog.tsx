@@ -63,10 +63,15 @@ export function SecretChatSaveDialog({ open, chatId, title, messages, onOpenChan
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       });
       if (!deleted.ok) {
-        toast.error("Encrypted copy saved, but the ordinary conversation could not be removed.");
-      } else {
-        toast.success("Secret chat saved. The ordinary copy was removed.");
+        // Do not leave a duplicate plaintext conversation in ordinary history.
+        // Roll back the encrypted record so the user can retry after the delete issue is fixed.
+        await fetch(`/api/native/secret-chats?chatId=${encodeURIComponent(chatId)}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+        }).catch(() => undefined);
+        throw new Error("The ordinary conversation could not be removed. The secret-chat move was rolled back; please retry.");
       }
+      toast.success("Secret chat saved. The ordinary copy was removed.");
       reset();
       onOpenChange(false);
       onSaved();
