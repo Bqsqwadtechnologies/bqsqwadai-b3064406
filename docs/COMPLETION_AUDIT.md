@@ -21,3 +21,11 @@
 - **DONE — not build-verified:** `src/routes/__root.tsx` reads the actual Zustand key `bq-theme-storage` before first paint and defaults to Light; browser theme-color and tile-color metadata are White.
 - **DONE — not build-verified:** `src/styles.css` has a White body fallback, scopes dark design tokens to `:root.dark`, and declares explicit White base tokens before JavaScript.
 - **NOT RUN:** website install, test, lint and production build; dark-mode device hard-refresh/no-flash QA.
+
+
+## PDF Phase 3 — Firebase rules ownership and storage alignment
+
+- **DONE — source aligned:** APP `firestore.rules` is the single deployed Firestore rules source for the shared Firebase project. WEB `firebase.json` still deploys only Storage rules.
+- **DONE — source aligned:** WEB `firestore.rules` begins with a NOT DEPLOYED ownership comment pointing to APP `firestore.rules`.
+- **DONE — source aligned:** WEB `storage.rules` now includes the APP `/vault/**` and `/vaultIndex/**` explicit deny blocks and retains the final catch-all deny.
+- **NOT VERIFIED:** Firebase Storage rules deployment and runtime/simulator checks are pending.
