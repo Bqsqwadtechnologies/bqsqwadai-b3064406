@@ -219,10 +219,11 @@ export function GeneratedImage({ status, url, prompt, error, messageId, chatId }
   const listen = () =>
     run("listen", async () => {
       const text = currentPrompt?.trim() || "A generated image from BQ Sqwad AI.";
+      const token = await idToken();
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: `This image shows: ${text}` }),
+        body: JSON.stringify({ text: `This image shows: ${text}`, idToken: token }),
       });
       if (!res.ok) throw new Error("Voice playback is unavailable right now.");
       const blob = await res.blob();
