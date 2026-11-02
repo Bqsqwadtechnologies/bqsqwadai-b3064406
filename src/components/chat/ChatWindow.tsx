@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
+import { useElapsed } from "@/hooks/useElapsed";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -51,6 +52,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   const { messages, sendMessage, status, setMessages } = useChat({ id: chatId, transport });
   const isBusy = status === "submitted" || status === "streaming";
+  const [taskStartedAt, setTaskStartedAt] = useState<number | null>(null);
+  const elapsed = useElapsed(taskStartedAt ?? Date.now(), isBusy ? undefined : (taskStartedAt ?? Date.now()));
+  useEffect(() => {
+    if (isBusy) setTaskStartedAt((current) => current ?? Date.now());
+    else setTaskStartedAt(null);
+  }, [isBusy]);
   const conversationTitle = useMemo(() => {
     const firstUserMessage = messages.find((message) => message.role === "user");
     const text = firstUserMessage?.parts
@@ -188,6 +195,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
+          {isBusy && <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground"><span>Working · {elapsed}</span></div>}
           {status === "submitted" && <BqLoader size={22} label="Understanding your request" />}
         </ConversationContent>
       </Conversation>
