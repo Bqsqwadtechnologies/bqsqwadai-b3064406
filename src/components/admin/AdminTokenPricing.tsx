@@ -19,7 +19,7 @@ import {
   adminSaveGenerationRule,
   adminSaveTokenRule,
 } from "@/lib/organization.functions";
-import type { GenerationRule, TokenRule } from "@/lib/token-pricing";
+import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken, type GenerationRule, type TokenRule } from "@/lib/token-pricing";
 
 const BLANK_TOKEN: TokenRule = {
   id: "",
@@ -117,9 +117,9 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(tokenDraft.inputCreditsPer1k) ? String(tokenDraft.inputCreditsPer1k / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(tokenDraft.cachedInputCreditsPer1k) ? String((tokenDraft.cachedInputCreditsPer1k ?? 0) / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(tokenDraft.outputCreditsPer1k) ? String(tokenDraft.outputCreditsPer1k / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -221,7 +221,7 @@ export function AdminTokenPricing() {
                   <span className="flex-1">
                     {rule.provider} · {rule.model}
                     <span className="block text-xs text-muted-foreground">
-                      Customer credits per token: input {Number.isFinite(rule.inputCreditsPer1k) ? rule.inputCreditsPer1k / 1000 : "not set"} · cached {Number.isFinite(rule.cachedInputCreditsPer1k) ? (rule.cachedInputCreditsPer1k ?? 0) / 1000 : "not set"} · output {Number.isFinite(rule.outputCreditsPer1k) ? rule.outputCreditsPer1k / 1000 : "not set"} · v{rule.version}
+                      Customer credits per token: input {Number.isFinite(creditsPerToken(rule)) ? creditsPerToken(rule) : "not set"} · cached {Number.isFinite(cachedInputCreditsPerToken(rule)) ? cachedInputCreditsPerToken(rule) : "not set"} · output {Number.isFinite(outputCreditsPerToken(rule)) ? outputCreditsPerToken(rule) : "not set"} · v{rule.version}
                     </span>
                   </span>
                   <Badge variant={rule.priceConfigurationError ? "destructive" : rule.status === "active" ? "default" : "secondary"}>{rule.priceConfigurationError ? "missing prices" : rule.status}</Badge>
