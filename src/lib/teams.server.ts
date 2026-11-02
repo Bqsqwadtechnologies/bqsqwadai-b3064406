@@ -387,6 +387,7 @@ export async function searchTeams(
       name: str(r.name),
       username: str(r.username),
       logoUrl: r.logoUrl ? str(r.logoUrl) : null,
+      themeColor: (["blue", "indigo", "violet", "cyan"].includes(str(r.themeColor)) ? str(r.themeColor) : "blue") as Team["themeColor"],
       visibility: "public" as const,
       memberCount: num(r.memberCount),
       projectCount: num(r.projectCount),
