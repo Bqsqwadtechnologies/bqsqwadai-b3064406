@@ -113,6 +113,7 @@ export type TeamSummary = Pick<
   Team,
   "id" | "name" | "username" | "logoUrl" | "visibility" | "memberCount" | "projectCount" | "description"
 > & {
+  themeColor?: Team["themeColor"];
   myRole?: TeamMemberRole;
   myStatus?: TeamMemberStatus;
 };
