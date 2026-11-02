@@ -128,6 +128,7 @@ function toMessage(row: Row, teamId: string, projectId: string, id: string): Tea
         }
       : undefined,
     credits: row.credits !== undefined ? num(row.credits) : undefined,
+    creditsCharged: row.creditsCharged !== undefined ? num(row.creditsCharged) : undefined,
     sources: Array.isArray(row.sources)
       ? (row.sources as Array<Record<string, unknown>>).map((s) => ({
           title: str(s.title),
