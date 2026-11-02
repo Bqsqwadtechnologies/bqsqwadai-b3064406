@@ -26,6 +26,7 @@ export type Team = {
   /** Unique handle; one team only. Used in /t/{username}. */
   username: string;
   logoUrl: string | null;
+  themeColor: "blue" | "indigo" | "violet" | "cyan";
   visibility: TeamVisibility;
   ownerUid: string;
   /** Points at the shared credit pool document used for team AI spend. */
