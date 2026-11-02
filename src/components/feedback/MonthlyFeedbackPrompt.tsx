@@ -34,7 +34,7 @@ export function MonthlyFeedbackPrompt() {
         setPeriod(state.period);
         setTitle(state.title);
         setMessage(state.message);
-        const dismissed = localStorage.getItem("bq-monthly-feedback-dismissed:" + state.period) === "1";
+        const dismissed = (() => { try { return localStorage.getItem("bq-monthly-feedback-dismissed:" + state.period) === "1"; } catch { return false; } })();
         setVisible(state.available && !state.submitted && !dismissed);
       } catch {
         // Survey availability is optional and must never block the app shell.
@@ -44,7 +44,7 @@ export function MonthlyFeedbackPrompt() {
   }, [user?.uid, user?.isAnonymous]);
 
   const dismiss = () => {
-    if (period) localStorage.setItem("bq-monthly-feedback-dismissed:" + period, "1");
+    if (period) { try { localStorage.setItem("bq-monthly-feedback-dismissed:" + period, "1"); } catch { /* storage may be disabled */ } }
     setVisible(false);
   };
 
