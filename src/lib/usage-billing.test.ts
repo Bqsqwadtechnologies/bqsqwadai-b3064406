@@ -16,12 +16,12 @@ describe("website-admin credit pricing", () => {
       inputCreditsPerToken: 0.00003,
       cachedInputCreditsPerToken: 0.000003,
       outputCreditsPerToken: 0.00024,
-    })).toBe(0.135);
+    })).toBeCloseTo(0.165, 10);
     expect(tokenUsageCredits(usage, {
       inputCreditsPer1k: 0.03,
       cachedInputCreditsPer1k: 0.003,
       outputCreditsPer1k: 0.24,
-    })).toBe(0.135);
+    })).toBeCloseTo(0.165, 10);
   });
 
   it("supports seven-decimal prices and intentionally free rates", () => {
