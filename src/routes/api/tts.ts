@@ -2,9 +2,8 @@
  * Voice output endpoint shared by Live Voice, Live Camera narration, the Audio
  * Translator and the Business assistant preview.
  *
- * Open to every signed-in-or-not visitor because voice selection is a standard
- * platform feature (never credit-gated), but a business custom brand voice is
- * only usable by its owner, so that path verifies the caller's token.
+ * Every request requires a valid BQ account because speech synthesis uses a
+ * paid provider. Custom brand voices are additionally scoped to their owner.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
@@ -31,22 +30,22 @@ export const Route = createFileRoute("/api/tts")({
 
         // TTS uses a paid provider, so every request must belong to a real
         // BQ account. Never let an anonymous visitor spend provider capacity.
-        let user: Awaited<ReturnType<typeof import("@/lib/firebase-admin.server")["verifyIdToken"]>>;
-        let profile: Record<string, unknown> | null;
+        let uid: string;
         try {
           const admin = await import("@/lib/firebase-admin.server");
-          user = await admin.verifyIdToken(parsed.idToken);
-          profile = await admin.adminGetDoc(`users/${user.uid}`);
+          const user = await admin.verifyIdToken(parsed.idToken);
+          const profile = await admin.adminGetDoc(`users/${user.uid}`);
           if (!profile || profile.suspended === true || profile.disabled === true) {
             return Response.json({ error: "This BQ account is unavailable." }, { status: 403 });
           }
+          uid = user.uid;
         } catch {
           return Response.json({ error: "Please sign in to use voice output." }, { status: 401 });
         }
 
         // Apply a per-account limit so rotating IP addresses cannot bypass it.
         const { rateLimit } = await import("@/lib/guard.server");
-        const limit = await rateLimit("tts", user.uid, 90, 60_000);
+        const limit = await rateLimit("tts", uid, 90, 60_000);
         if (!limit.allowed) {
           return Response.json(
             { error: "Too many speech requests. Please wait a moment." },
@@ -60,7 +59,7 @@ export const Route = createFileRoute("/api/tts")({
           if (parsed.voiceId?.startsWith("custom:") && parsed.assistantId) {
             const voices = await import("@/lib/business-voice.server");
             customVoiceId =
-              (await voices.resolveCustomVoiceForOwner(user.uid, parsed.voiceId)) ?? undefined;
+              (await voices.resolveCustomVoiceForOwner(uid, parsed.voiceId)) ?? undefined;
             if (!customVoiceId) {
               return Response.json({ error: "That custom voice is not available to this account." }, { status: 403 });
             }
