@@ -219,3 +219,14 @@ export const teamAddMemory = createServerFn({ method: "POST" }).inputValidator((
     text: data.text,
   });
 });
+
+export const teamSetMemberSpendLimit = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  targetUid: string;
+  limitCredits: number | null;
+}) => data).handler(async ({ data }) => {
+  const user = await auth(data.idToken);
+  await teams.setTeamMemberSpendLimit(user, data.teamId, data.targetUid, data.limitCredits);
+  return { ok: true };
+});
