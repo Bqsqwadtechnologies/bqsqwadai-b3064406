@@ -277,18 +277,25 @@ function periodFor(interval: PaystackInterval): { period: SubscriptionPeriod; da
   return { period: interval, days: INTERVAL_DAYS[interval] };
 }
 
-async function writeCanonicalPaystackEntitlement(resolved: Resolved): Promise<void> {
+async function writeCanonicalPaystackEntitlement(
+  resolved: Resolved,
+  state: "active" | "grace" = "active",
+  period?: { startsAt?: string; expiresAt?: string },
+): Promise<void> {
   const { grantEntitlement: grantCanonical } = await import("./entitlements.server");
   const { plan } = resolved;
   const days = periodFor(plan.billingInterval).days;
-  const startsAt = new Date();
+  const startsAt = period?.startsAt ? new Date(period.startsAt) : new Date();
+  const expiresAt = period?.expiresAt
+    ? new Date(period.expiresAt)
+    : new Date(startsAt.getTime() + days * 86_400_000);
   await grantCanonical(resolved.uid, {
     planId: plan.planId,
     module: plan.module,
-    state: "active",
+    state,
     source: "paystack",
     startsAt: startsAt.toISOString(),
-    expiresAt: new Date(startsAt.getTime() + days * 86_400_000).toISOString(),
+    expiresAt: expiresAt.toISOString(),
     includedFeatures: [],
   });
 }
@@ -576,6 +583,20 @@ export async function handleInvoiceFailed(input: {
   const existing = await adminGetDoc(`subscriptions/${id}`).catch(() => null);
   const failures = Number(existing?.["failedPayments"] ?? 0) + 1;
   await upsertSubscription(resolved, { status: "past_due", failedPayments: failures });
+
+  // A failed renewal moves the canonical plan to grace only through the
+  // already-paid period. It must never extend access by starting a new period.
+  const periodStart = String(existing?.["currentPeriodStart"] ?? "");
+  const periodEnd = String(existing?.["currentPeriodEnd"] ?? "");
+  if (periodEnd && Date.parse(periodEnd) > Date.now()) {
+    await writeCanonicalPaystackEntitlement(resolved, "grace", {
+      ...(periodStart ? { startsAt: periodStart } : {}),
+      expiresAt: periodEnd,
+    });
+  } else {
+    const { revokeEntitlement: revokeCanonical } = await import("./entitlements.server");
+    await revokeCanonical(resolved.uid, resolved.plan.planId);
+  }
 
   try {
     const { recordIncident } = await import("./monitoring.server");
