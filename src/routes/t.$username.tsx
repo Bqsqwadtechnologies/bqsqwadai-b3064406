@@ -1,6 +1,6 @@
 /**
  * Team workspace at /t/{username}.
- * Members message freely (no AI, no credits).
+ * Member messages use the admin-configured personal-balance price; Ask AI is billed separately.
  * Ask AI / @ai only invokes the model.
  * Team admins cannot set prices — only members opt in to personal credits.
  */
@@ -50,6 +50,7 @@ function TeamWorkspace() {
   const [team, setTeam] = useState<Team | null>(null);
   const [member, setMember] = useState<TeamMember | null>(null);
   const [balance, setBalance] = useState(0);
+  const [memberMessagePrice, setMemberMessagePrice] = useState(0);
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [projects, setProjects] = useState<TeamProject[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -70,6 +71,7 @@ function TeamWorkspace() {
       setTeam(res.team);
       setMember(res.member);
       setBalance(res.balance);
+      setMemberMessagePrice(res.memberMessagePriceCredits);
 
       if (res.member?.status === "active") {
         const [mems, projs, contrib] = await Promise.all([
@@ -293,6 +295,12 @@ function TeamWorkspace() {
 
         {isActive && (
           <>
+            <div className="rounded-2xl border border-border/60 p-4">
+              <h2 className="mb-1 text-sm font-semibold">Member messages</h2>
+              <p className="text-xs text-muted-foreground">
+                Each message you send costs {memberMessagePrice.toLocaleString("en-US", { maximumFractionDigits: 10 })} credits from your personal balance. The AI team chat uses the team credit pool separately.
+              </p>
+            </div>
             <div className="rounded-2xl border border-border/60 p-4">
               <h2 className="mb-2 text-sm font-semibold">My credit contribution</h2>
               <p className="mb-2 text-[11px] text-muted-foreground">
