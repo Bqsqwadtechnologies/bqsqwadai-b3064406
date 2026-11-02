@@ -126,7 +126,7 @@ export function canUseModel(
   if (model.status !== "active") {
     return { ok: false, reason: "model_unavailable" };
   }
-  if (model.requiresPurchasedCredits && !user.hasPurchasedCredits) {
+  if ((model.requiresPurchasedCredits || !model.allowFreeCredit) && !user.hasPurchasedCredits) {
     return { ok: false, reason: "purchased_credits_required" };
   }
   if (user.balance <= 0) {
