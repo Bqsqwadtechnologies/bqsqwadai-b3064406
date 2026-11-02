@@ -523,13 +523,14 @@ export async function setTeamMemberMessagePrice(
   return price;
 }
 
-export async function listMembers(teamId: string, limit = 100): Promise<TeamMember[]> {
+export async function listMembers(teamId: string, limit = 500): Promise<TeamMember[]> {
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 500)));
   const rows = await adminListDocs(`teams/${teamId}/members`);
   return rows
     .map((r) => toMember(r, teamId, str(r.id)))
     .filter((m) => m.status === "active" || m.status === "pending")
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
-    .slice(0, limit);
+    .slice(0, safeLimit);
 }
 
 /* -------------------------------------------------------------------------- */
