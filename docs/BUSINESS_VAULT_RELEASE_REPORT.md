@@ -31,3 +31,10 @@
 - Training storage exclusions and redaction are not fully covered by tests.
 - Website Business Studio currently passes placeholder storage and expiry values; replace with authenticated server-side data.
 - No website build/test or Worker npm test was run in this hosted editing environment.
+
+
+## Source hardening update — 2026-11-02
+- Export request/approval helper now enforces admin caller objects, distinct requester/approver identities, pending-only approval, a 24-hour approval deadline, collision-resistant IDs, and request-bound approval. Storage metering now clamps malformed and negative values and only offers add-ons when an active plan has a non-zero quota. See `src/lib/business-vault.server.ts` and `src/lib/business-vault.test.ts`.
+- The helpers are still not mounted behind a complete authorized admin request/review UI or an export generation/download service. The two-person export workflow remains incomplete until those paths and audit logging are connected and verified.
+- `getBusinessStudioMetrics` in `src/lib/business-workspace.functions.ts` already reads actual account-scoped plan expiry and `businessStorage/{uid}` values. This endpoint exists in source; UI consumption and runtime data accuracy still need verification.
+- No tests/builds/deployments were run for this update.
