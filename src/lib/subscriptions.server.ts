@@ -277,6 +277,22 @@ function periodFor(interval: PaystackInterval): { period: SubscriptionPeriod; da
   return { period: interval, days: INTERVAL_DAYS[interval] };
 }
 
+async function writeCanonicalPaystackEntitlement(resolved: Resolved): Promise<void> {
+  const { grantEntitlement: grantCanonical } = await import("./entitlements.server");
+  const { plan } = resolved;
+  const days = periodFor(plan.billingInterval).days;
+  const startsAt = new Date();
+  await grantCanonical(resolved.uid, {
+    planId: plan.planId,
+    module: plan.module,
+    state: "active",
+    source: "paystack",
+    startsAt: startsAt.toISOString(),
+    expiresAt: new Date(startsAt.getTime() + days * 86_400_000).toISOString(),
+    includedFeatures: [],
+  });
+}
+
 /** Grants whatever the plan unlocks. Called once per verified payment. */
 async function grantEntitlement(
   resolved: Resolved,
@@ -298,6 +314,7 @@ async function grantEntitlement(
       currency: plan.currency,
       reference: ref,
     });
+    await writeCanonicalPaystackEntitlement(resolved);
     return;
   }
 
@@ -319,6 +336,7 @@ async function grantEntitlement(
       reference: ref,
       autoRenew: true,
     });
+    await writeCanonicalPaystackEntitlement(resolved);
     return;
   }
 
@@ -334,6 +352,7 @@ async function grantEntitlement(
       reference: ref,
       autoRenew: true,
     });
+    await writeCanonicalPaystackEntitlement(resolved);
     return;
   }
 
@@ -347,6 +366,7 @@ async function grantEntitlement(
     reference: ref,
     autoRenew: true,
   });
+  await writeCanonicalPaystackEntitlement(resolved);
 }
 
 async function upsertSubscription(
