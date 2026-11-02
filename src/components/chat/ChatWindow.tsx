@@ -72,8 +72,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     if (messages.length === 0) return;
     const key = `bq-codron-hint:${chatId}`;
     try {
-      if (sessionStorage.getItem(key) === "1") return;
-      sessionStorage.setItem(key, "1");
+      if (localStorage.getItem(key) === "1") return;
+      localStorage.setItem(key, "1");
     } catch {
       /* private mode */
     }
