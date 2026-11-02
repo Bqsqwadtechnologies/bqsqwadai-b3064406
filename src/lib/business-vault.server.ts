@@ -1,7 +1,8 @@
 /**
  * Prompt K — Conversation vault (server-only). Clients forbidden.
  */
-import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { randomUUID } from "node:crypto";
+import { adminGetDoc, adminSetDoc, type VerifiedUser } from "@/lib/firebase-admin.server";
 
 export function redactForVault(text: string): string {
   let t = String(text || "");
@@ -18,25 +19,34 @@ export function businessIngressAllowed(
   if (!entitlement) return { allowed: false, reason: "no_entitlement" };
   const state = String(entitlement.state || entitlement.status || "");
   if (!["active", "trialing", "grace"].includes(state)) return { allowed: false, reason: "inactive" };
-  if (entitlement.expiresAt && Date.parse(entitlement.expiresAt) <= now) {
-    return { allowed: false, reason: "expired" };
+  if (entitlement.expiresAt) {
+    const expiry = Date.parse(entitlement.expiresAt);
+    if (!Number.isFinite(expiry) || expiry <= now) return { allowed: false, reason: "expired" };
   }
   return { allowed: true };
 }
+
+const nonNegativeFinite = (value: unknown): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
+};
 
 export function storageMeterView(
   storage: { planQuotaBytes?: number; addOnBytes?: number; usedBytes?: number; addonOfferThresholdPct?: number },
   planActive: boolean,
 ) {
-  const total = Number(storage.planQuotaBytes || 0) + Number(storage.addOnBytes || 0);
-  const used = Number(storage.usedBytes || 0);
+  const total = nonNegativeFinite(storage.planQuotaBytes) + nonNegativeFinite(storage.addOnBytes);
+  const used = nonNegativeFinite(storage.usedBytes);
   const percent = total > 0 ? Math.min(100, (used / total) * 100) : 0;
-  const threshold = Number(storage.addonOfferThresholdPct ?? 90);
+  const requestedThreshold = Number(storage.addonOfferThresholdPct ?? 90);
+  const threshold = Number.isFinite(requestedThreshold)
+    ? Math.min(100, Math.max(1, requestedThreshold))
+    : 90;
   return {
     usedBytes: used,
     totalBytes: total,
     percent,
-    showAddonOffer: planActive && percent >= threshold,
+    showAddonOffer: planActive && total > 0 && percent >= threshold,
     showRenewalOnly: !planActive,
   };
 }
@@ -44,46 +54,86 @@ export function storageMeterView(
 export async function getBusinessStorage(businessId: string) {
   const doc = await adminGetDoc(`businessStorage/${businessId}`);
   return {
-    planQuotaBytes: Number(doc?.planQuotaBytes || 0),
-    addOnBytes: Number(doc?.addOnBytes || 0),
-    usedBytes: Number(doc?.usedBytes || 0),
-    addonOfferThresholdPct: Number(doc?.addonOfferThresholdPct ?? 90),
+    planQuotaBytes: nonNegativeFinite(doc?.planQuotaBytes),
+    addOnBytes: nonNegativeFinite(doc?.addOnBytes),
+    usedBytes: nonNegativeFinite(doc?.usedBytes),
+    addonOfferThresholdPct: nonNegativeFinite(doc?.addonOfferThresholdPct ?? 90) || 90,
     updatedAt: typeof doc?.updatedAt === "string" ? doc.updatedAt : null,
   };
 }
 
-/** Two-person vault export request (admin only). */
-export async function requestVaultExport(input: {
-  requesterUid: string;
-  businessId: string;
-  threadId?: string;
-  reasonType: "court_order" | "legal_request" | "data_subject";
-  referenceNumber: string;
-  requesterIdentity: string;
-}) {
-  const id = `export_${Date.now()}`;
-  await adminSetDoc(`vaultExports/${id}`, {
-    ...input,
-    id,
-    status: "pending_approval",
-    approverUid: null,
-    createdAt: new Date().toISOString(),
-  });
-  return { id, status: "pending_approval" };
+export type VaultExportReason = "court_order" | "legal_request" | "data_subject";
+
+export function canApproveVaultExport(
+  request: { status?: string; requesterUid?: string; expiresAt?: string },
+  approverUid: string,
+  now = Date.now(),
+): { allowed: boolean; reason?: string } {
+  if (request.status !== "pending_approval") return { allowed: false, reason: "not_pending" };
+  if (!request.requesterUid || !approverUid || request.requesterUid === approverUid) {
+    return { allowed: false, reason: "second_admin_required" };
+  }
+  const expiry = request.expiresAt ? Date.parse(request.expiresAt) : NaN;
+  if (!Number.isFinite(expiry) || expiry <= now) return { allowed: false, reason: "expired" };
+  return { allowed: true };
 }
 
-export async function approveVaultExport(input: {
-  exportId: string;
-  approverUid: string;
-  requesterUid: string;
+/** Two-person vault export request. Both participants must be distinct admins. */
+export async function requestVaultExport(input: {
+  requester: VerifiedUser;
+  businessId: string;
+  threadId?: string;
+  reasonType: VaultExportReason;
+  referenceNumber: string;
 }) {
-  if (input.approverUid === input.requesterUid) {
-    throw new Error("Second admin required; requester cannot approve own export.");
+  if (!input.requester.isAdmin) throw new Error("Admin only.");
+  const businessId = input.businessId.trim();
+  const referenceNumber = input.referenceNumber.trim();
+  if (!businessId || businessId.length > 160) throw new Error("A valid business is required.");
+  if (!referenceNumber || referenceNumber.length > 120) throw new Error("A valid legal or case reference is required.");
+  if (input.threadId && input.threadId.length > 160) throw new Error("Invalid thread reference.");
+
+  const id = `export_${randomUUID()}`;
+  const createdAt = new Date();
+  const expiresAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  await adminSetDoc(`vaultExports/${id}`, {
+    id,
+    requesterUid: input.requester.uid,
+    businessId,
+    threadId: input.threadId ?? null,
+    reasonType: input.reasonType,
+    referenceNumber,
+    status: "pending_approval",
+    approverUid: null,
+    createdAt: createdAt.toISOString(),
+    expiresAt,
+  }, false);
+  return { id, status: "pending_approval" as const, expiresAt };
+}
+
+/** Approval is bound to the stored request; caller cannot choose the requester UID. */
+export async function approveVaultExport(input: {
+  actor: VerifiedUser;
+  exportId: string;
+}) {
+  if (!input.actor.isAdmin) throw new Error("Admin only.");
+  if (!/^export_[a-f0-9-]{36}$/i.test(input.exportId)) throw new Error("Invalid export request.");
+  const request = await adminGetDoc(`vaultExports/${input.exportId}`);
+  if (!request) throw new Error("Export request not found.");
+  const decision = canApproveVaultExport(request, input.actor.uid);
+  if (!decision.allowed) {
+    if (decision.reason === "second_admin_required") {
+      throw new Error("A second admin must approve; the requester cannot approve their own export.");
+    }
+    if (decision.reason === "expired") throw new Error("Export approval window has expired. Submit a new request.");
+    throw new Error("This export request is no longer pending approval.");
   }
+
+  const approvedAt = new Date().toISOString();
   await adminSetDoc(`vaultExports/${input.exportId}`, {
     status: "approved",
-    approverUid: input.approverUid,
-    approvedAt: new Date().toISOString(),
+    approverUid: input.actor.uid,
+    approvedAt,
   });
-  return { ok: true };
+  return { ok: true as const, exportId: input.exportId, approvedAt };
 }
