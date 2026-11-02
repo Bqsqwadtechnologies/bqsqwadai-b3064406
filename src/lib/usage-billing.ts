@@ -21,13 +21,10 @@ export function usageCredits(providerCostUsd: number, policy: UsageBillingPolicy
   return Math.round(customerUsageUsd(providerCostUsd, policy) / policy.usdPerCredit * 10_000_000) / 10_000_000;
 }
 
-/** Customer-set credit prices per 1,000 tokens. USD provider rates never determine this charge. */
-export type CustomerTokenCreditRates = {
-  inputCreditsPer1k: number;
-  cachedInputCreditsPer1k: number;
-  outputCreditsPer1k: number;
-  minimumCredits?: number;
-};
+/** Customer-set credit prices per ONE token. Legacy per-1k fields remain readable. */
+import type { TokenCreditRateSource } from "@/lib/token-pricing";
+import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
+export type CustomerTokenCreditRates = TokenCreditRateSource & { minimumCredits?: number };
 
 export function tokenUsageCredits(
   usage: { inputTokens: number; outputTokens: number; cachedInputTokens?: number },
@@ -37,16 +34,17 @@ export function tokenUsageCredits(
   const input = usage.inputTokens;
   const output = usage.outputTokens;
   const cached = usage.cachedInputTokens ?? 0;
-  const prices = [rates.inputCreditsPer1k, rates.cachedInputCreditsPer1k, rates.outputCreditsPer1k, rates.minimumCredits ?? 0];
+  const inputRate = creditsPerToken(rates);
+  const cachedRate = cachedInputCreditsPerToken(rates);
+  const outputRate = outputCreditsPerToken(rates);
+  const prices = [inputRate, cachedRate, outputRate, rates.minimumCredits ?? 0];
   if (![input, output, cached].every((n) => Number.isSafeInteger(n) && n >= 0) ||
       !prices.every((n) => Number.isFinite(n) && n >= 0) ||
       cached > input) {
     throw new Error("Customer credit prices or provider token usage are invalid or incomplete.");
   }
   const uncached = input - cached;
-  const charge = uncached * rates.inputCreditsPer1k / 1000
-    + cached * rates.cachedInputCreditsPer1k / 1000
-    + output * rates.outputCreditsPer1k / 1000;
+  const charge = uncached * inputRate + cached * cachedRate + output * outputRate;
   const minimum = rates.minimumCredits ?? 0;
   const places = Math.min(7, Math.max(0, Math.round(precision)));
   const factor = 10 ** places;
