@@ -214,7 +214,8 @@ function TeamsPage() {
         </div>
         <ul className="divide-y divide-border/50 rounded-xl border border-border/60">
           {results.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <li key={t.id} className={`flex flex-wrap items-center gap-3 border-l-2 px-4 py-3 ${t.themeColor === "indigo" ? "border-l-indigo-500" : t.themeColor === "violet" ? "border-l-violet-500" : t.themeColor === "cyan" ? "border-l-cyan-500" : "border-l-blue-500"}`}>
+              {t.logoUrl?.startsWith("https://") ? <img src={t.logoUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-10 rounded-lg border border-border/60 object-cover" /> : <div className="flex size-10 items-center justify-center rounded-lg border border-border/60 bg-muted font-semibold">{t.name.slice(0, 1).toUpperCase()}</div>}
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{t.name}</p>
                 <p className="text-xs text-muted-foreground">
