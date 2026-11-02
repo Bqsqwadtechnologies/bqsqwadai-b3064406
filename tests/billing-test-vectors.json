@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "pricingUnit": "Customer-configured credits; token rates are credits per 1,000 tokens and duration rates are credits per minute.",
+  "pricingUnit": "Customer-configured credits per ONE input, cached-input, or output token; duration rates are credits per minute.",
   "rounding": "Up to 7 decimal places.",
   "cases": [
     {
@@ -10,9 +10,9 @@
       "cachedInputTokens": 0,
       "outputTokens": 500,
       "rates": {
-        "inputCreditsPer1k": 0.03,
-        "cachedInputCreditsPer1k": 0.003,
-        "outputCreditsPer1k": 0.24
+        "inputCreditsPerToken": 0.000029999999999999997,
+        "cachedInputCreditsPerToken": 0.000003,
+        "outputCreditsPerToken": 0.00023999999999999998
       },
       "expectedCredits": 0.15
     },
@@ -23,9 +23,9 @@
       "cachedInputTokens": 0,
       "outputTokens": 1500,
       "rates": {
-        "inputCreditsPer1k": 0.03,
-        "cachedInputCreditsPer1k": 0.003,
-        "outputCreditsPer1k": 0.24
+        "inputCreditsPerToken": 0.000029999999999999997,
+        "cachedInputCreditsPerToken": 0.000003,
+        "outputCreditsPerToken": 0.00023999999999999998
       },
       "expectedCredits": 0.6
     },
@@ -36,9 +36,9 @@
       "cachedInputTokens": 1000,
       "outputTokens": 300,
       "rates": {
-        "inputCreditsPer1k": 0.03,
-        "cachedInputCreditsPer1k": 0.003,
-        "outputCreditsPer1k": 0.24
+        "inputCreditsPerToken": 0.000029999999999999997,
+        "cachedInputCreditsPerToken": 0.000003,
+        "outputCreditsPerToken": 0.00023999999999999998
       },
       "expectedCredits": 0.135
     },
@@ -49,9 +49,9 @@
       "cachedInputTokens": 500,
       "outputTokens": 250,
       "rates": {
-        "inputCreditsPer1k": 0.03,
-        "cachedInputCreditsPer1k": 0.003,
-        "outputCreditsPer1k": 0.24
+        "inputCreditsPerToken": 0.000029999999999999997,
+        "cachedInputCreditsPerToken": 0.000003,
+        "outputCreditsPerToken": 0.00023999999999999998
       },
       "expectedCredits": 0.1065
     },
@@ -62,9 +62,9 @@
       "cachedInputTokens": 0,
       "outputTokens": 0,
       "rates": {
-        "inputCreditsPer1k": 1e-7,
-        "cachedInputCreditsPer1k": 0,
-        "outputCreditsPer1k": 0
+        "inputCreditsPerToken": 9.999999999999999e-11,
+        "cachedInputCreditsPerToken": 0,
+        "outputCreditsPerToken": 0
       },
       "expectedCredits": 1e-7
     },
@@ -75,9 +75,9 @@
       "cachedInputTokens": 1000,
       "outputTokens": 2000,
       "rates": {
-        "inputCreditsPer1k": 0,
-        "cachedInputCreditsPer1k": 0,
-        "outputCreditsPer1k": 0
+        "inputCreditsPerToken": 0,
+        "cachedInputCreditsPerToken": 0,
+        "outputCreditsPerToken": 0
       },
       "expectedCredits": 0
     },
