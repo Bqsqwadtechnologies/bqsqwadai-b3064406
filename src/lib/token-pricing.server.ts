@@ -116,8 +116,11 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
     ...rule,
     ...rates,
     inputCreditsPerToken: creditsPerToken(rule),
+    inputCreditsPer1k: creditsPerToken(rule) * 1000,
     cachedInputCreditsPerToken: cachedInputCreditsPerToken(rule),
+    cachedInputCreditsPer1k: cachedInputCreditsPerToken(rule) * 1000,
     outputCreditsPerToken: outputCreditsPerToken(rule),
+    outputCreditsPer1k: outputCreditsPerToken(rule) * 1000,
     id,
     version: Math.max(1, rule.version) + (rule.id ? 1 : 0),
     effectiveFrom: rule.effectiveFrom || now(),
@@ -137,9 +140,9 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
       await adminSetDoc(catalogPath, {
         ...catalog,
         pricing: {
-          inputCreditsPerToken: String(record.inputCreditsPer1k / 1000),
-          cachedInputCreditsPerToken: String(record.cachedInputCreditsPer1k / 1000),
-          outputCreditsPerToken: String(record.outputCreditsPer1k / 1000),
+          inputCreditsPerToken: String(record.inputCreditsPerToken),
+          cachedInputCreditsPerToken: String(record.cachedInputCreditsPerToken),
+          outputCreditsPerToken: String(record.outputCreditsPerToken),
         },
         updatedAt: new Date().toISOString(),
       } as never);
