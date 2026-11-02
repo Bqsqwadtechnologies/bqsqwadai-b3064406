@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { SmartHighlight } from "@/components/organization/SmartHighlight";
+import { BqLoader, BqStreamText } from "@/components/BqLoader";
+import { useElapsed } from "@/hooks/useElapsed";
 import { askOrganizationAssistant } from "@/lib/organization.functions";
 
 type Turn = {
@@ -39,6 +41,8 @@ export function OrgAssistant({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [taskStartedAt, setTaskStartedAt] = useState<number | null>(null);
+  const elapsed = useElapsed(taskStartedAt ?? Date.now(), busy ? undefined : taskStartedAt ? Date.now() : undefined);
   const endRef = useRef<HTMLDivElement>(null);
 
   async function send() {
@@ -47,6 +51,7 @@ export function OrgAssistant({
     setDraft("");
     setTurns((prev) => [...prev, { role: "user", content: question }]);
     setBusy(true);
+    setTaskStartedAt(Date.now());
     try {
       const history = turns.slice(-16).map((t) => ({ role: t.role, content: t.content }));
       const result = await askOrganizationAssistant({
@@ -83,6 +88,7 @@ export function OrgAssistant({
       ]);
     } finally {
       setBusy(false);
+      setTaskStartedAt(null);
     }
   }
 
@@ -113,7 +119,7 @@ export function OrgAssistant({
               }
             >
               {turn.role === "assistant" ? (
-                <SmartHighlight text={turn.content} enabled={turn.highlight === true} />
+                <BqStreamText text={turn.content} streaming={false}><SmartHighlight text={turn.content} enabled={turn.highlight === true} /></BqStreamText>
               ) : (
                 <span className="whitespace-pre-wrap">{turn.content}</span>
               )}
@@ -134,6 +140,7 @@ export function OrgAssistant({
             ) : null}
           </div>
         ))}
+        {busy && <div className="flex items-center gap-2 text-xs text-muted-foreground"><BqLoader size={20} label="Working with organization knowledge" /><span>Elapsed {elapsed}</span></div>}
         <div ref={endRef} />
       </div>
 
