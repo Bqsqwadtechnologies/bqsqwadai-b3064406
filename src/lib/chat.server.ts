@@ -22,6 +22,7 @@ export type ChatSummary = {
 
 export type ChatRecord = ChatSummary & {
   messagesJson: string;
+  rollingSummary: string;
 };
 
 const COLLECTION = "chats";
@@ -148,7 +149,7 @@ export async function readChat(uid: string, chatId: string): Promise<ChatRecord 
   const row = await adminGetDoc(`${COLLECTION}/${chatId}`);
   if (!row || row.uid !== uid) return null;
   const messagesJson = typeof row.messages === "string" ? row.messages : "[]";
-  return { ...toSummary(chatId, row), messagesJson };
+  return { ...toSummary(chatId, row), messagesJson, rollingSummary: typeof row.rollingSummary === "string" ? row.rollingSummary : "" };
 }
 
 function firstText(messages: unknown[]): string {
@@ -288,10 +289,29 @@ async function writeChatInner(
   if (existing && existing.uid !== uid) throw new Error("Chat not found");
   const now = new Date().toISOString();
   const preview = lastText(messages).slice(0, 160);
+  // Retain a compact extractive summary of older turns alongside the full
+  // transcript. The chat endpoint can prepend it when a client sends only
+  // the latest window of messages.
+  const olderTurns = messages.slice(0, Math.max(0, messages.length - 12));
+  const summaryLines = olderTurns.map((raw) => {
+    if (!raw || typeof raw !== "object") return "";
+    const message = raw as { role?: unknown; parts?: Array<{ type?: unknown; text?: unknown }> };
+    const text = (message.parts ?? [])
+      .filter((part) => part?.type === "text" && typeof part.text === "string")
+      .map((part) => String(part.text))
+      .join(" ")
+      .replace(/\\s+/g, " ")
+      .trim();
+    if (!text) return "";
+    const role = message.role === "user" ? "User" : message.role === "assistant" ? "BQ" : "";
+    return role ? `${role}: ${text.slice(0, 700)}` : "";
+  }).filter(Boolean);
+  const rollingSummary = summaryLines.join("\n").slice(-5_000);
   const record = {
     uid,
     title: title || (existing?.title as string) || deriveTitle(messages),
     preview,
+    rollingSummary,
     messages: compactMessages(messages),
     messageCount: messages.length,
     createdAt: (existing?.createdAt as string) || now,
