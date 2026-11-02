@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getFirebaseAuth } from "@/lib/firebase";
 
 /**
  * Advanced ChatGPT-style dictation: captures raw PCM via the Web Audio API,
@@ -165,12 +166,20 @@ export function useDictation({
         const formData = new FormData();
         formData.append("file", wav, "recording.wav");
         if (language !== "auto") formData.append("language", language);
+        const currentUser = getFirebaseAuth().currentUser;
+        if (!currentUser) throw new Error("auth_required: Sign in to transcribe this recording.");
+        const token = await currentUser.getIdToken();
+        const header = new DataView(await wav.slice(0, 44).arrayBuffer());
+        const byteRate = header.getUint32(28, true) || 32_000;
+        const dataBytes = header.getUint32(40, true);
+        const durationSeconds = Math.max(1, Math.min(120, Math.ceil(dataBytes / byteRate)));
         const res = await fetch("/api/transcribe", {
           method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "X-BQ-Audio-Duration-Seconds": String(durationSeconds) },
           body: formData,
           signal: controller.signal,
         });
-        const data = await res.json().catch(() => ({ error: "transcription_response_invalid" }));
+        const data = await res.json().catch(() => ({ code: "transcription_response_invalid", error: "Transcription failed." }));
         if (!res.ok) {
           const code = typeof data?.code === "string" ? data.code : "transcription_failed";
           throw new Error(code + ": " + (data?.error || "Transcription failed. Please try again."));
