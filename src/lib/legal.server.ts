@@ -103,7 +103,7 @@ const TEAMS_TERMS: LegalSection = {
   heading: "Teams",
   body: `- You are responsible for content you post in a team and for who you invite.
 - Team owners and managers may approve or reject join requests for private teams and may remove members according to the product’s controls.
-- AI replies in a team are generated only when a member explicitly asks the assistant. Ordinary member-to-member messages do not consume credits.
+- AI replies in a team are generated only when a member explicitly asks the assistant. Ordinary member-to-member messages do not call AI; the sender pays the platform-configured per-message credit price from their personal balance.
 - Credit prices and product pricing are set by BQ Sqwad Technologies for the service as a whole. Individual teams cannot set or change platform prices.
 - Misuse of teams (spam, harassment, unlawful content) may result in suspension of the team or related accounts under these Terms.`,
 };
