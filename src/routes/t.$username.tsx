@@ -28,6 +28,7 @@ import {
   teamAddMemory,
   teamUpdateMemory,
   teamDeleteMemory,
+  teamUpdateBranding,
 } from "@/lib/teams.functions";
 import {
   teamGetContribute,
@@ -71,6 +72,9 @@ function TeamWorkspace() {
   const [contribute, setContribute] = useState(false);
   const [minCredits, setMinCredits] = useState("");
   const [maxPerDay, setMaxPerDay] = useState("");
+  const [logoDraft, setLogoDraft] = useState("");
+  const [themeDraft, setThemeDraft] = useState<"blue" | "indigo" | "violet" | "cyan">("blue");
+  const [brandingBusy, setBrandingBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,6 +82,8 @@ function TeamWorkspace() {
       const token = await idToken();
       const res = await teamGet({ data: { idToken: token, username } });
       setTeam(res.team);
+      setLogoDraft(res.team.logoUrl || "");
+      setThemeDraft(res.team.themeColor || "blue");
       setMember(res.member);
       setBalance(res.balance);
       setMemberMessagePrice(res.memberMessagePriceCredits);
@@ -140,6 +146,21 @@ function TeamWorkspace() {
       setBalance(res.balance);
     } catch {
       /* ignore poll errors */
+    }
+  };
+
+  const saveBranding = async () => {
+    if (!team) return;
+    setBrandingBusy(true);
+    try {
+      const token = await idToken();
+      const updated = await teamUpdateBranding({ data: { idToken: token, teamId: team.id, logoUrl: logoDraft, themeColor: themeDraft } });
+      setTeam(updated);
+      toast.success("Team branding updated.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update team branding.");
+    } finally {
+      setBrandingBusy(false);
     }
   };
 
@@ -359,6 +380,16 @@ function TeamWorkspace() {
             <div className="min-w-0"><h1 className="truncate text-lg font-semibold">{team.name}</h1><p className="text-xs text-muted-foreground">@{team.username}</p></div>
           </div>
           <p className="mt-2 text-sm">{team.description}</p>
+          {(member?.role === "owner" || member?.role === "admin") && (
+            <div className="mt-3 space-y-2 rounded-xl border border-border/60 bg-background/60 p-3">
+              <p className="text-xs font-semibold">Team branding</p>
+              <Input value={logoDraft} onChange={(event) => setLogoDraft(event.target.value)} placeholder="HTTPS logo URL (optional)" aria-label="Team logo HTTPS URL" />
+              <select value={themeDraft} onChange={(event) => setThemeDraft(event.target.value as typeof themeDraft)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm" aria-label="Team theme">
+                <option value="blue">Blue</option><option value="indigo">Indigo</option><option value="violet">Violet</option><option value="cyan">Cyan</option>
+              </select>
+              <Button size="sm" variant="secondary" className="w-full" disabled={brandingBusy} onClick={() => void saveBranding()}>{brandingBusy ? "Saving…" : "Save team branding"}</Button>
+            </div>
+          )}
           <p className="mt-3 text-xs text-muted-foreground">
             Team credits: <span className="font-medium text-foreground">{balance.toFixed(2)}</span>
           </p>
