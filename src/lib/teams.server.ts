@@ -560,6 +560,7 @@ export async function postMessage(
   input: {
     text: string;
     attachments?: TeamMessage["attachments"];
+    creditsCharged?: number;
   },
 ): Promise<TeamMessage> {
   const { member } = await requireTeamMember(user, teamId, "member");
@@ -571,12 +572,17 @@ export async function postMessage(
     text: input.text.slice(0, 20_000),
     attachments: input.attachments ?? [],
     createdAt: ts,
+    creditsCharged: Math.max(0, Number(input.creditsCharged) || 0),
   };
   await adminSetDoc(`teams/${teamId}/projects/${projectId}/messages/${id}`, record as never, false);
   await adminSetDoc(`teams/${teamId}/projects/${projectId}`, {
     lastMessageAt: ts,
   } as never);
   return toMessage(record, teamId, projectId, id);
+}
+
+export async function deleteTeamMessage(teamId: string, projectId: string, messageId: string): Promise<void> {
+  await adminDeleteDoc(`teams/${teamId}/projects/${projectId}/messages/${messageId}`);
 }
 
 export async function postAiMessage(
