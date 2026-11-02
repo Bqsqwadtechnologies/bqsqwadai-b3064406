@@ -3,7 +3,7 @@
  * Public teams appear in search; private teams are reachable by exact username.
  * On first visit we recommend the White team when it exists.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Loader2, Plus, Search, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -35,10 +35,19 @@ async function idToken() {
 
 function TeamsPage() {
   const navigate = useNavigate();
-  const [mine, setMine] = useState<TeamSummary[]>([]);
-  const [results, setResults] = useState<TeamSummary[]>([]);
+  const [cached] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const uid = getFirebaseAuth().currentUser?.uid;
+    if (!uid) return null;
+    try { const raw = window.sessionStorage.getItem("bq.teams." + uid); return raw ? JSON.parse(raw) as { mine: TeamSummary[]; results: TeamSummary[] } : null; }
+    catch { return null; }
+  });
+  const hasCached = useRef(Boolean(cached));
+  const [mine, setMine] = useState<TeamSummary[]>(cached?.mine ?? []);
+  const [results, setResults] = useState<TeamSummary[]>(cached?.results ?? []);
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
@@ -46,7 +55,8 @@ function TeamsPage() {
   const [visibility, setVisibility] = useState<"public" | "private">("public");
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!hasCached.current) setLoading(true);
+    setLoadError(null);
     try {
       const token = await idToken();
       const [myList, discover] = await Promise.all([
@@ -55,8 +65,13 @@ function TeamsPage() {
       ]);
       setMine(myList);
       setResults(discover);
+      hasCached.current = true;
+      const uid = getFirebaseAuth().currentUser?.uid;
+      if (uid) { try { window.sessionStorage.setItem("bq.teams." + uid, JSON.stringify({ mine: myList, results: discover })); } catch { /* optional cache */ } }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not load teams.");
+      const message = e instanceof Error ? e.message : "Could not load teams.";
+      setLoadError(message);
+      if (!hasCached.current) toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -149,7 +164,7 @@ function TeamsPage() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">Your teams</h2>
+        <h2 className="text-sm font-semibold">My teams</h2>
         {loading ? (
           <div className="flex h-24 items-center justify-center text-muted-foreground">
             <Loader2 className="size-5 animate-spin" />
@@ -179,6 +194,8 @@ function TeamsPage() {
           </ul>
         )}
       </section>
+
+      {loadError && <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm"><span className="text-muted-foreground">{loadError}</span><Button size="sm" variant="secondary" onClick={() => void load()}>Retry</Button></div>}
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Discover</h2>
