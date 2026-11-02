@@ -45,6 +45,7 @@ import {
   connectTelegram,
   disconnectChannel,
   getWorkspace,
+  getConversationPage,
   inviteTeamMember,
   readConversation,
   replyToConversation,
@@ -1107,7 +1108,38 @@ function InboxTab(props: {
   onResolve: (id: string, resolved: boolean) => Promise<void>;
 }) {
   const { ws } = props;
+  const [conversations, setConversations] = useState(ws.conversations);
+  const [hasMore, setHasMore] = useState(ws.conversations.length >= 100);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selected, setSelected] = useState<string>("");
+
+  useEffect(() => {
+    setConversations((previous) => {
+      const merged = new Map(previous.map((row) => [row.id, row]));
+      for (const row of ws.conversations) merged.set(row.id, row);
+      return [...merged.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    });
+  }, [ws.conversations]);
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await getConversationPage({
+        data: { idToken: await props.idToken(), offset: conversations.length, limit: 50 },
+      });
+      setConversations((previous) => {
+        const merged = new Map(previous.map((row) => [row.id, row]));
+        for (const row of page.conversations) merged.set(row.id, row);
+        return [...merged.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      });
+      setHasMore(page.hasMore);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load more conversations.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
   const [messages, setMessages] = useState<
     Array<{ id: string; role: "user" | "assistant"; text: string; createdAt: string }>
   >([]);
@@ -1135,7 +1167,7 @@ function InboxTab(props: {
       });
       setMessages(result.messages);
       setReply("");
-      const channel = ws.conversations.find((c) => c.id === selected)?.channel;
+      const channel = conversations.find((c) => c.id === selected)?.channel;
       toast.success(
         result.delivered
           ? "Reply sent to the customer."
@@ -1156,13 +1188,13 @@ function InboxTab(props: {
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Inbox className="size-4" /> Conversations
         </h3>
-        {ws.conversations.length === 0 ? (
+        {conversations.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Live customer conversations appear here as soon as your widget or channels receive
             messages.
           </p>
         ) : (
-          ws.conversations.map((c) => (
+          conversations.map((c) => (
             <button
               key={c.id}
               type="button"
@@ -1181,6 +1213,17 @@ function InboxTab(props: {
             </button>
           ))
         )}
+        {conversations.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full"
+            disabled={!hasMore || loadingMore}
+            onClick={() => void loadMore()}
+          >
+            {loadingMore ? "Loading…" : hasMore ? "Load more conversations" : "All conversations loaded"}
+          </Button>
+        )}
       </div>
       <div className="rounded-2xl border border-border/50 bg-card/40 p-5">
         {!selected ? (
@@ -1194,7 +1237,7 @@ function InboxTab(props: {
                 onClick={() =>
                   void props.onResolve(
                     selected,
-                    !ws.conversations.find((c) => c.id === selected)?.resolved,
+                    !conversations.find((c) => c.id === selected)?.resolved,
                   )
                 }
               >
