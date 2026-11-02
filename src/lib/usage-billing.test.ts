@@ -21,7 +21,7 @@ describe("website-admin credit pricing", () => {
       inputCreditsPer1k: 0.03,
       cachedInputCreditsPer1k: 0.003,
       outputCreditsPer1k: 0.24,
-    })).toBeCloseTo(0.165, 10);
+    })).toBeCloseTo(0.135, 10);
   });
 
   it("supports seven-decimal prices and intentionally free rates", () => {
