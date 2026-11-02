@@ -16,6 +16,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { LogoMark } from "@/components/Logo";
 import { BqLoader, BqStreamText } from "@/components/BqLoader";
 import { GeneratedFileCard } from "@/components/chat/GeneratedFileCard";
+import { AddToProjectDialog } from "@/components/chat/AddToProjectDialog";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
@@ -35,6 +36,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const [secretOpen, setSecretOpen] = useState(false);
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [showCodronHint, setShowCodronHint] = useState(false);
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
 
@@ -149,11 +151,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             onClear: () => void removeConversation(false),
             onDelete: () => void removeConversation(true),
             onRename: (nextTitle) => void renameConversation(nextTitle),
-            onAddToProject: () => {
-              void navigator.clipboard?.writeText(chatId).catch(() => undefined);
-              toast.message("Conversation id copied. Attach it from Organization AI.");
-              void navigate({ to: "/organization" as any });
-            },
+            onAddToProject: () => setProjectDialogOpen(true),
             onAddToSecretChat: () => setSecretOpen(true),
           }}
         />
@@ -243,6 +241,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           )}
         </div>
       </div>
+      <AddToProjectDialog
+        chatId={chatId}
+        open={projectDialogOpen}
+        onClose={() => setProjectDialogOpen(false)}
+      />
       <SecretChatSaveDialog
         open={secretOpen}
         chatId={chatId}
