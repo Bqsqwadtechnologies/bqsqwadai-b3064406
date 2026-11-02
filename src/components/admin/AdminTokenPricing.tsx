@@ -160,7 +160,10 @@ export function AdminTokenPricing() {
             <Button
               className="gap-2"
               disabled={busy || tokenDraft.model.trim().length === 0 || ![tokenDraft.inputCreditsPer1k, tokenDraft.cachedInputCreditsPer1k, tokenDraft.outputCreditsPer1k].every((rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0)}
-              onClick={() =>
+              onClick={() => {
+                const rates = [tokenDraft.inputCreditsPer1k, tokenDraft.cachedInputCreditsPer1k, tokenDraft.outputCreditsPer1k];
+                if (rates.some((rate) => rate === 0) &&
+                    !window.confirm("One or more token rates are zero. Confirm that this model rate is intentionally Free?")) return;
                 void act(
                   async () =>
                     adminSaveTokenRule({
@@ -189,8 +192,8 @@ export function AdminTokenPricing() {
                       },
                     }),
                   "Token rate saved.",
-                ).then((saved) => { if (saved) setTokenDraft(BLANK_TOKEN); })
-              }
+                ).then((saved) => { if (saved) setTokenDraft(BLANK_TOKEN); });
+              }}
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
               Save rate
