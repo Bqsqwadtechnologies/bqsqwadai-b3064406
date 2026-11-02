@@ -14,6 +14,7 @@ import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/component
 import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { LogoMark } from "@/components/Logo";
+import { BqLoader, BqStreamText } from "@/components/BqLoader";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
@@ -168,11 +169,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <ConversationContent className="space-y-4 p-4">
           {messages.length === 0 ? (
             <ConversationEmptyState title="Start a conversation" description="Choose a model under the box, then ask anything." />
-          ) : messages.map((m) => (
-            <Message key={m.id} from={m.role}>
-              <MessageContent><MessageResponse>{(m.parts as any[] | undefined)?.filter((p) => p.type === "text").map((p) => p.text).join("") || (m as any).content || ""}</MessageResponse></MessageContent>
-            </Message>
-          ))}
+          ) : messages.map((m) => {
+            const text = (m.parts as any[] | undefined)?.filter((part) => part.type === "text").map((part) => part.text).join("") || (m as any).content || "";
+            const isLiveAssistant = status === "streaming" && m.role === "assistant" && m.id === [...messages].reverse().find((item) => item.role === "assistant")?.id;
+            return (
+              <Message key={m.id} from={m.role}>
+                <MessageContent>
+                  {m.role === "assistant" ? (
+                    <BqStreamText text={text} streaming={isLiveAssistant} phase="Preparing your response">
+                      <MessageResponse>{text}</MessageResponse>
+                    </BqStreamText>
+                  ) : (
+                    <MessageResponse>{text}</MessageResponse>
+                  )}
+                </MessageContent>
+              </Message>
+            );
+          })}
+          {status === "submitted" && <BqLoader size={22} label="Understanding your request" />}
         </ConversationContent>
       </Conversation>
 
