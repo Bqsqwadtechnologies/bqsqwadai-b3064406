@@ -61,18 +61,112 @@ export function AppMenu({
 
   const emptyConversation = (conversation?.messages.length ?? 0) === 0;
 
-  const exportConversation = () => {
-    if (!conversation) return;
+  const exportBody = () => {
+    if (!conversation) return "";
     const body = transcript(conversation.messages);
-    if (!body) return toast.error("This conversation is empty.");
-    const blob = new Blob([`# ${conversation.title}\n\n${body}\n`], { type: "text/markdown" });
+    if (!body) toast.error("This conversation is empty.");
+    return body;
+  };
+
+  const saveBlob = (name: string, blob: Blob) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${conversation.title.replace(/[^\w-]+/g, "-").slice(0, 50) || "conversation"}.md`;
+    link.download = name;
     link.click();
-    URL.revokeObjectURL(url);
-    toast.success("Conversation exported.");
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const exportMarkdown = () => {
+    const body = exportBody();
+    if (!body || !conversation) return;
+    const branded = `# BQ SQWAD TECHNOLOGIES
+## BQ Sqwad AI
+### ${conversation.title}
+
+${new Date().toLocaleString()}
+
+---
+
+${body}
+`;
+    const name = conversation.title.replace(/[^\\w-]+/g, "-").slice(0, 50) || "conversation";
+    saveBlob(`${name}.md`, new Blob([branded], { type: "text/markdown;charset=utf-8" }));
+    toast.success("Markdown conversation exported.");
+  };
+
+  const exportText = () => {
+    const body = exportBody();
+    if (!body || !conversation) return;
+    const branded = `BQ SQWAD TECHNOLOGIES
+BQ Sqwad AI
+${conversation.title}
+${new Date().toLocaleString()}
+
+========================================
+
+${body}
+`;
+    const name = conversation.title.replace(/[^\\w-]+/g, "-").slice(0, 50) || "conversation";
+    saveBlob(`${name}.txt`, new Blob([branded], { type: "text/plain;charset=utf-8" }));
+    toast.success("Text conversation exported.");
+  };
+
+  const exportWord = () => {
+    const body = exportBody();
+    if (!body || !conversation) return;
+    const escapeRtf = (value: string) => {
+      let result = "";
+      for (const char of value) {
+        if (char === "\\\\") result += "\\\\\\\\";
+        else if (char === "{") result += "\\\\{";
+        else if (char === "}") result += "\\\\}";
+        else if (char === "\\n") result += "\\\\par ";
+        else {
+          const point = char.codePointAt(0) ?? 0;
+          if (point <= 127) result += char;
+          else {
+            const units = point > 0xffff
+              ? [0xd800 + ((point - 0x10000) >> 10), 0xdc00 + ((point - 0x10000) & 0x3ff)]
+              : [point];
+            result += units.map((unit) => `\\\\u${unit > 32767 ? unit - 65536 : unit}?`).join("");
+          }
+        }
+      }
+      return result;
+    };
+    const rtf = `{\\\\rtf1\\\\ansi\\\\deff0{\\\\fonttbl{\\\\f0 Aptos;}}\\\\f0\\\\fs24
+\\\\b BQ SQWAD TECHNOLOGIES\\\\b0\\\\par
+\\\\b BQ Sqwad AI\\\\b0\\\\par
+\\\\b ${escapeRtf(conversation.title)}\\\\b0\\\\par
+${escapeRtf(new Date().toLocaleString())}\\\\par\\\\par
+${escapeRtf(body)}
+}`;
+    const name = conversation.title.replace(/[^\\w-]+/g, "-").slice(0, 50) || "conversation";
+    saveBlob(`${name}.rtf`, new Blob([rtf], { type: "application/rtf" }));
+    toast.success("Word-compatible document exported.");
+  };
+
+  const exportPdf = () => {
+    const body = exportBody();
+    if (!body || !conversation) return;
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[char] ?? char);
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return toast.error("Allow pop-ups to print or save this conversation as PDF.");
+    printWindow.document.write(`<!doctype html><html><head><title>${escapeHtml(conversation.title)}</title><style>
+      body{font:14px/1.65 Arial,sans-serif;color:#172033;margin:40px}
+      header{border-bottom:2px solid #246bce;padding-bottom:18px;margin-bottom:24px}
+      .brand{font-size:11px;letter-spacing:2px;color:#246bce;font-weight:700}
+      h1{font-size:24px;margin:8px 0} .date{color:#667085;font-size:12px}
+      main{white-space:pre-wrap;overflow-wrap:anywhere}
+      footer{margin-top:32px;border-top:1px solid #d0d5dd;padding-top:12px;color:#667085;font-size:11px}
+      @media print{body{margin:18mm}}
+    </style></head><body><header><div class="brand">BQ SQWAD TECHNOLOGIES</div><h1>BQ Sqwad AI</h1><strong>${escapeHtml(conversation.title)}</strong><div class="date">${escapeHtml(new Date().toLocaleString())}</div></header><main>${escapeHtml(body)}</main><footer>Exported from BQ Sqwad AI</footer></body></html>`);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
   };
 
   const shareConversation = async () => {
@@ -112,8 +206,17 @@ export function AppMenu({
             <>
               <DropdownMenuLabel>Conversation</DropdownMenuLabel>
               <DropdownMenuItem disabled>Model · {conversation.modelLabel}</DropdownMenuItem>
-              <DropdownMenuItem disabled={emptyConversation} onSelect={exportConversation}>
-                Export conversation
+              <DropdownMenuItem disabled={emptyConversation} onSelect={exportMarkdown}>
+                Download Markdown
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={exportText}>
+                Download text
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={exportWord}>
+                Download Word-compatible document
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation} onSelect={exportPdf}>
+                Print / Save as PDF
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={emptyConversation}
