@@ -35,3 +35,11 @@
 - **DONE — source implemented, build pending:** Website `/api/chat` emits `data-taskStarted`, `data-phase`, and `data-taskEnded` UI-message data parts; step labels are emitted from actual model/tool step starts.
 - **DONE — source implemented, build pending:** `ChatWindow.tsx` consumes task data parts, uses the server start timestamp, and shows the current phase with the elapsed timer while a response is active.
 - **NOT VERIFIED:** Website TypeScript build and tests are pending; the current website repository has no build/test workflow, and the shared verification workflow may skip website checks if its repository token is unavailable.
+
+## PDF Phase 6 — Single-token pricing
+
+- **DONE — source implemented, build pending:** Shared helpers `creditsPerToken`, `cachedInputCreditsPerToken`, and `outputCreditsPerToken` define the canonical per-one-token unit and normalize legacy per-1k records.
+- **DONE — source implemented, build pending:** Admin pricing UI displays and submits per-token rates; `organization.functions.ts` accepts canonical rates and legacy inputs; `token-pricing.server.ts` normalizes reads/writes; `usage-billing.ts`, server settlement and chat preflight use the helpers.
+- **DONE — test sources updated:** Root and `tests/` billing vectors use per-token fields; tests cover identical charges for canonical and legacy values and canonical persistence.
+- **Legacy `Per1k` references retained intentionally:** `token-pricing.ts` legacy type fields; `token-pricing.server.ts` legacy document conversion/mirrors; `organization.functions.ts` legacy request compatibility; `AdminTokenPricing.tsx` legacy in-memory edit fields while displaying/saving per-token values; `usage-billing.ts` and tests exercise legacy compatibility. Worker `orchestrator-native.js` `inputPer1k`/`outputPer1k` and `token-billing-native.js` USD-per-million conversions are provider-cost telemetry, not customer-credit prices. These are not unconverted customer billing calculations.
+- **NOT VERIFIED:** Website tests, lint, production build and Worker tests are still pending. The shared verification workflow cannot download website source because `BQ_WEBSITE_REPO_TOKEN` returns HTTP 403.
