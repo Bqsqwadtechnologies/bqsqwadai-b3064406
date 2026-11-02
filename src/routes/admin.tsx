@@ -7,6 +7,7 @@ import {
   Bot,
   Building2,
   Coins,
+  Database,
   FlaskConical,
   CheckCircle2,
   BellRing,
@@ -158,6 +159,9 @@ const AdminGuidedSupport = lazy(() =>
 );
 const AdminTokenPricing = lazy(() =>
   import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
+);
+const AdminFileBoxRetention = lazy(() =>
+  import("@/components/admin/AdminFileBoxRetention").then((m) => ({ default: m.AdminFileBoxRetention })),
 );
 export const Route = createFileRoute("/admin")({
   beforeLoad: async () => {},
@@ -402,6 +406,13 @@ const CATEGORIES: Category[] = [
     icon: Coins,
     keywords: ["tokens", "token pricing", "generation cost"],
     render: () => <AdminTokenPricing />,
+  },
+  {
+    id: "file-retention",
+    label: "Storage & retention",
+    icon: Database,
+    keywords: ["file box", "storage", "retention", "expiry", "expired files"],
+    render: () => <AdminFileBoxRetention />,
   },
   {
     id: "system",
