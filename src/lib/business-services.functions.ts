@@ -17,7 +17,7 @@ const flowSchema = z.object({
     key: z.string().trim().min(1).max(40).regex(/^[a-z0-9_]+$/i),
     label: z.string().trim().min(1).max(80),
     required: z.boolean(),
-  })).max(20),
+  }).refine((field) => !/(otp|one.?time|bvn|nin|password|passcode|pin|cvv|cvc|card.?number|biometric|face.?data|identity.?document)/i.test(field.key + " " + field.label), "Sensitive identity details must be entered on the official verification provider, not collected in chat.")).max(20),
   officialLink: z.string().trim().max(400).default(""),
   verificationStep: z.enum(["phone_ownership", "bvn_nin", "document", "face"]).default("document"),
   enabled: z.boolean(),
