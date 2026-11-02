@@ -58,6 +58,7 @@ function toTeam(row: Row, id: string): Team {
     name: str(row.name),
     username: str(row.username),
     logoUrl: row.logoUrl ? str(row.logoUrl) : null,
+    themeColor: (["blue", "indigo", "violet", "cyan"].includes(str(row.themeColor)) ? str(row.themeColor) : "blue") as Team["themeColor"],
     visibility: (str(row.visibility, "private") as TeamVisibility) || "private",
     ownerUid: str(row.ownerUid),
     creditPoolId: str(row.creditPoolId, id),
@@ -209,6 +210,7 @@ export async function createTeam(
     visibility?: TeamVisibility;
     description?: string;
     logoUrl?: string | null;
+    themeColor?: Team["themeColor"];
   },
 ): Promise<Team> {
   const name = input.name.trim().slice(0, 80);
@@ -242,7 +244,8 @@ export async function createTeam(
   const teamRecord = {
     name,
     username,
-    logoUrl: input.logoUrl ?? "",
+    logoUrl: /^https:\/\//i.test(String(input.logoUrl || "")) ? String(input.logoUrl).slice(0, 1000) : "",
+    themeColor: (["blue", "indigo", "violet", "cyan"].includes(String(input.themeColor)) ? input.themeColor : "blue"),
     visibility: input.visibility === "public" ? "public" : "private",
     ownerUid: user.uid,
     creditPoolId,
