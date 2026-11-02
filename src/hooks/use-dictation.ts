@@ -188,11 +188,11 @@ export function useDictation({
         if (!text) throw new Error("no_speech_detected: Could not hear any speech. Please try again.");
         if (session !== sessionRef.current || stateRef.current !== "transcribing") return;
         onTranscribed(text);
-        if (sendAfter) await onSend?.(text);
         if (session === sessionRef.current) {
           pendingWavRef.current = null;
           setDictationState("idle");
         }
+        if (sendAfter) await onSend?.(text);
       } catch (error) {
         if (session !== sessionRef.current || stateRef.current !== "transcribing") return;
         const timedOut = controller.signal.aborted;
@@ -258,7 +258,7 @@ export function useDictation({
         stoppingRef.current = false;
       }
     },
-    [cleanupAudio, manual, onError, transcribeWav, setDictationState],
+    [cleanupAudio, manual, autoTranscribe, onError, transcribeWav, setDictationState],
   );
 
   /** Manual mode: turn the held recording into editable text. */
