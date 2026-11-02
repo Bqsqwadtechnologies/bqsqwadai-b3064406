@@ -37,6 +37,10 @@ export const saveMemory = createServerFn({ method: "POST" })
     const memory = await import("./memory.server");
     const { idToken, ...rest } = data;
     const user = await admin.verifyIdToken(idToken);
+    const profile = await admin.adminGetDoc(`users/${user.uid}`);
+    if (profile?.memoryEnabled !== true) {
+      throw new Error("Turn on Assistant Memory in Settings before adding or editing memories.");
+    }
     return memory.saveMemory(user.uid, { ...rest, source: "user" });
   });
 
