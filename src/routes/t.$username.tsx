@@ -23,13 +23,17 @@ import {
   teamListProjects,
   teamPostMessage,
   teamSetMemberSpendLimit,
+  teamListMemory,
+  teamAddMemory,
+  teamUpdateMemory,
+  teamDeleteMemory,
 } from "@/lib/teams.functions";
 import {
   teamGetContribute,
   teamLeave,
   teamSetContribute,
 } from "@/lib/team-settings.functions";
-import type { Team, TeamMember, TeamMessage, TeamProject } from "@/lib/teams";
+import type { Team, TeamMember, TeamMemory, TeamMessage, TeamProject } from "@/lib/teams";
 
 export const Route = createFileRoute("/t/$username")({
   component: () => (
@@ -53,6 +57,7 @@ function TeamWorkspace() {
   const [balance, setBalance] = useState(0);
   const [memberMessagePrice, setMemberMessagePrice] = useState(0);
   const [members, setMembers] = useState<TeamMember[]>([]);
+  const [memories, setMemories] = useState<TeamMemory[]>([]);
   const [projects, setProjects] = useState<TeamProject[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [messages, setMessages] = useState<TeamMessage[]>([]);
@@ -75,13 +80,15 @@ function TeamWorkspace() {
       setMemberMessagePrice(res.memberMessagePriceCredits);
 
       if (res.member?.status === "active") {
-        const [mems, projs, contrib] = await Promise.all([
+        const [mems, projs, contrib, sharedMemory] = await Promise.all([
           teamListMembers({ data: { idToken: token, teamId: res.team.id } }),
           teamListProjects({ data: { idToken: token, teamId: res.team.id } }),
           teamGetContribute({ data: { idToken: token, teamId: res.team.id } }),
+          teamListMemory({ data: { idToken: token, teamId: res.team.id } }),
         ]);
         setMembers(mems);
         setProjects(projs);
+        setMemories(sharedMemory);
         setContribute(contrib.contributeCredits);
         setMinCredits(
           contrib.contributeMinCredits != null ? String(contrib.contributeMinCredits) : "",
@@ -160,6 +167,60 @@ function TeamWorkspace() {
       void navigate({ to: "/teams" });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not leave.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addSharedMemory = async () => {
+    if (!team || !member || !["owner", "admin"].includes(member.role)) return;
+    const title = window.prompt("Shared memory title");
+    if (!title?.trim()) return;
+    const text = window.prompt("Information to remember for this team");
+    if (!text?.trim()) return;
+    setBusy(true);
+    try {
+      const token = await idToken();
+      await teamAddMemory({ data: { idToken: token, teamId: team.id, title: title.trim(), text: text.trim() } });
+      toast.success("Shared team memory saved.");
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save team memory.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const editSharedMemory = async (memory: TeamMemory) => {
+    if (!team || !member || !["owner", "admin"].includes(member.role)) return;
+    const title = window.prompt("Edit shared memory title", memory.title);
+    if (!title?.trim()) return;
+    const text = window.prompt("Edit shared memory content", memory.text);
+    if (!text?.trim()) return;
+    setBusy(true);
+    try {
+      const token = await idToken();
+      await teamUpdateMemory({ data: { idToken: token, teamId: team.id, memoryId: memory.id, title: title.trim(), text: text.trim() } });
+      toast.success("Shared team memory updated.");
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not update team memory.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeSharedMemory = async (memory: TeamMemory) => {
+    if (!team || !member || !["owner", "admin"].includes(member.role)) return;
+    if (!window.confirm(`Delete shared memory “${memory.title}”?`)) return;
+    setBusy(true);
+    try {
+      const token = await idToken();
+      await teamDeleteMemory({ data: { idToken: token, teamId: team.id, memoryId: memory.id } });
+      toast.success("Shared team memory deleted.");
+      setMemories((rows) => rows.filter((row) => row.id !== memory.id));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not delete team memory.");
     } finally {
       setBusy(false);
     }
@@ -398,6 +459,35 @@ function TeamWorkspace() {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            <div className="rounded-2xl border border-border/60 p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">Shared team memory</h2>
+                {member && ["owner", "admin"].includes(member.role) && (
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void addSharedMemory()}>
+                    Add memory
+                  </Button>
+                )}
+              </div>
+              {memories.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No shared memory saved yet.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {memories.map((memory) => (
+                    <li key={memory.id} className="rounded-lg bg-muted/40 p-2">
+                      <p className="text-xs font-medium">{memory.title}</p>
+                      <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{memory.text}</p>
+                      {member && ["owner", "admin"].includes(member.role) && (
+                        <div className="mt-2 flex gap-3">
+                          <button type="button" className="text-xs text-primary hover:underline" disabled={busy} onClick={() => void editSharedMemory(memory)}>Edit</button>
+                          <button type="button" className="text-xs text-destructive hover:underline" disabled={busy} onClick={() => void removeSharedMemory(memory)}>Delete</button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="rounded-2xl border border-border/60 p-4">
