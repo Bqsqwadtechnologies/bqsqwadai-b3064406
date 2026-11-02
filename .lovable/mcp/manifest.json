@@ -3,7 +3,12 @@
   "sdk_version": "3.3.1",
   "path": "/mcp",
   "auth": {
-    "type": "none"
+    "type": "oauth",
+    "issuer": "https://securetoken.google.com/bqsqwadai",
+    "resource": "https://bqsqwadai.com/mcp",
+    "accepted_audiences": "bqsqwadai",
+    "jwks_uri": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+    "require_oauth_client_claim": false
   },
   "mcp": {
     "server": {
