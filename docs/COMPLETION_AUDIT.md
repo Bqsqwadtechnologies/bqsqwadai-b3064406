@@ -144,3 +144,9 @@ Status note: Source changes are committed to `main`; they are not a claim of pro
 ## Audit corrections — current source status, 2026-11-02
 - Earlier Phase 2.3 wording that described a 200-member active-seat ceiling is superseded. Current website and Worker source no longer enforce a fixed 200-seat cap. Website and Worker membership state transitions now use atomic guards to prevent duplicate concurrent count changes. A 500-member load test and cross-client pagination QA remain NOT RUN.
 - Earlier Phase 3.4 / Business Studio placeholder wording is superseded for the website: authenticated `getBusinessStudioMetrics` reads the actual entitlement expiry and `businessStorage/{uid}` values, and `BusinessStudioMetrics` is mounted in `/business/studio`. Runtime data accuracy and browser QA remain NOT VERIFIED; the dedicated Training Storage dashboard remains NOT DONE.
+
+
+## Additional Phase 5–6 input and approval hardening — 2026-11-02
+- Vault export approval now uses an atomic Firestore update so two concurrent admin approvals cannot overwrite each other's approver record; caller identity is taken from the verified admin object, not a caller-supplied UID. Commit: `1e50fae0cfce602d43597cfe479e13af77581516`.
+- Contact Sales task status updates now validate the lifecycle value on the server (`open | in_progress | blocked | done`) and reject malformed task IDs. Added `src/lib/admin-tags-tasks.test.ts` regression coverage. Commits: `593722891459face6b895c16b886ed1065a2bcdd`, `19097ed3882a090bf22ad2c7136a416d4e0e0a0e`.
+- Tests were added but not executed, as requested. The export workflow still has no complete UI/API wiring or secure export delivery pipeline; no claim of completion is made.
