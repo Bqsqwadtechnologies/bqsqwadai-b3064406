@@ -703,6 +703,40 @@ export async function addTeamMemory(
   return toMemory(record, teamId, id);
 }
 
+export async function updateTeamMemory(
+  user: VerifiedUser,
+  teamId: string,
+  memoryId: string,
+  input: { title: string; text: string },
+): Promise<TeamMemory> {
+  await requireTeamMember(user, teamId, "admin");
+  if (!memoryId || memoryId.length > 160) throw new TeamAccessError("Invalid memory reference.");
+  const path = `teams/${teamId}/memory/${memoryId}`;
+  const existing = await adminGetDoc(path);
+  if (!existing) throw new TeamAccessError("Team memory not found.");
+  const record = {
+    title: input.title.trim().slice(0, 120),
+    text: input.text.trim().slice(0, 10_000),
+    createdBy: str(existing.createdBy, user.uid),
+    createdAt: str(existing.createdAt, now()),
+    updatedAt: now(),
+    updatedBy: user.uid,
+  };
+  if (!record.title || !record.text) throw new TeamAccessError("Memory title and content are required.");
+  await adminSetDoc(path, record as never);
+  return toMemory(record, teamId, memoryId);
+}
+
+export async function deleteTeamMemory(
+  user: VerifiedUser,
+  teamId: string,
+  memoryId: string,
+): Promise<void> {
+  await requireTeamMember(user, teamId, "admin");
+  if (!memoryId || memoryId.length > 160) throw new TeamAccessError("Invalid memory reference.");
+  await adminDeleteDoc(`teams/${teamId}/memory/${memoryId}`);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Team credit pool                                                            */
 /* -------------------------------------------------------------------------- */
