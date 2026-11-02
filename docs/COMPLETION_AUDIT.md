@@ -54,6 +54,8 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 4.6 Subscription cancellation remains paid-through and expires by canonical `expiresAt`; refunds, one-time purchases, Contact Sales and super-admin backfill: NOT DONE.
 - 4.6 Admin plan-switch entitlement write failures are no longer swallowed in `src/lib/admin-plan-switch.server.ts`; DONE but not verified.
 - 4.6 Shared active-plan entitlements endpoint verification: NOT DONE — no app purchase/refresh round-trip or Play purchase round-trip was tested.
+- 4.7 General website AI gateway fallback pool no longer contains gpt-5.6 model IDs; src/lib/ai-gateway.server.ts — DONE but not verified by a production provider request.
+- 4.7 Website /api/chat remains on the BQ-7-Star gpt-6-luna route; website BQ-Codron selection and purchased-credit gate are NOT DONE.
 
 ### Phase 5 — Missing website features
 - 5.1 Complete three-dot chat menu actions: NOT DONE.
