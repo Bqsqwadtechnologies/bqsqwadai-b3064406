@@ -87,9 +87,9 @@ export const getMonthlyFeedbackAdminConfig = createServerFn({ method: "POST" })
     const submissions = await admin.adminQuery({
       from: [{ collectionId: "monthlyFeedback" }],
       where: { fieldFilter: { field: { fieldPath: "receiverUid" }, op: "EQUAL", value: { stringValue: user.uid } } },
-      orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
       limit: 100,
     });
+    submissions.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     return {
       enabled: config.enabled === true,
       receiverUid: String(config.receiverUid || ""),
