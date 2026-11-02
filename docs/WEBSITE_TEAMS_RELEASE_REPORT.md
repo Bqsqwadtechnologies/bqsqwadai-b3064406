@@ -6,7 +6,7 @@ Repo: `Bqsqwadtechnologies/bqsqwadai-b3064406`
 
 ## Team AI rule (confirmed in code)
 
-- **Member ↔ member chat:** stored only. No model call. No credit charge.
+- **Member ↔ member chat:** stored only. No model call. The sender pays the platform-configured per-message price from their personal balance.
 - **Ask AI** button or `@ai` / `@bq` mention: model runs, reply posted, **team credit pool** debited from measured tokens.
 - Zero team balance → explicit message; personal credits are never used.
 
