@@ -12,3 +12,12 @@
 
 ## Prior long-form audit
 - Full body history on `main` includes `a4f083f77466728417340d36af33f0eff19c0663` and parents.
+
+
+## Phase 2 — Website white theme
+
+- **DONE — not build-verified:** `src/lib/theme-store.ts` defaults to explicit Light and migrates pre-v2 persisted System defaults to `LIGHT_THEME` without overwriting existing explicit Dark/custom selections.
+- **DONE — not build-verified:** `src/components/theme/ThemeManager.tsx` only syncs object-shaped profile themes; resolves Dark/System/Custom/Light/unknown modes correctly; sets `data-theme`, color scheme and theme-color meta; custom hex brightness is resolved with luminance.
+- **DONE — not build-verified:** `src/routes/__root.tsx` reads the actual Zustand key `bq-theme-storage` before first paint and defaults to Light; browser theme-color and tile-color metadata are White.
+- **DONE — not build-verified:** `src/styles.css` has a White body fallback, scopes dark design tokens to `:root.dark`, and declares explicit White base tokens before JavaScript.
+- **NOT RUN:** website install, test, lint and production build; dark-mode device hard-refresh/no-flash QA.
