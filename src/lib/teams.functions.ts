@@ -230,3 +230,27 @@ export const teamSetMemberSpendLimit = createServerFn({ method: "POST" }).inputV
   await teams.setTeamMemberSpendLimit(user, data.teamId, data.targetUid, data.limitCredits);
   return { ok: true };
 });
+
+export const teamUpdateMemory = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  memoryId: string;
+  title: string;
+  text: string;
+}) => data).handler(async ({ data }) => {
+  const user = await auth(data.idToken);
+  return teams.updateTeamMemory(user, data.teamId, data.memoryId, {
+    title: data.title,
+    text: data.text,
+  });
+});
+
+export const teamDeleteMemory = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  memoryId: string;
+}) => data).handler(async ({ data }) => {
+  const user = await auth(data.idToken);
+  await teams.deleteTeamMemory(user, data.teamId, data.memoryId);
+  return { ok: true };
+});
