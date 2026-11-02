@@ -357,6 +357,16 @@ export async function transitionSales(
   await adminSetDoc(`salesRequests/${salesId}`, update as never);
 
   const uid = str(doc.uid);
+  // Cancellation must revoke the canonical app entitlement as well as the
+  // Contact Sales ledger record. Expiry is handled by expireCustomPlans below.
+  if (next === "cancelled" && doc.customPlanId) {
+    const { revokeEntitlement } = await import("@/lib/entitlements.server");
+    await revokeEntitlement(uid, str(doc.customPlanId));
+    await adminSetDoc(`customPlans/${str(doc.customPlanId)}`, {
+      status: "cancelled",
+      updatedAt: ts,
+    } as never);
+  }
   void notifyTaskComplete({
     uid,
     kind: "system",
@@ -389,6 +399,18 @@ export async function transitionSales(
       } as never,
       false,
     );
+    // Contact Sales is a first-class entitlement source, not just a private
+    // customPlans ledger row. This is the same canonical record read by the app.
+    const { grantEntitlement } = await import("@/lib/entitlements.server");
+    await grantEntitlement(uid, {
+      planId,
+      module: "business",
+      state: "active",
+      source: "contact_sales",
+      startsAt,
+      expiresAt: endsAt,
+      includedFeatures: ["custom_sales_plan"],
+    });
     await adminSetDoc(`salesRequests/${salesId}`, {
       customPlanId: planId,
       startsAt,
@@ -421,6 +443,8 @@ export async function expireCustomPlans(nowIso = now()): Promise<number> {
       updatedAt: nowIso,
     } as never);
     if (row.ownerUid) {
+      const { revokeEntitlement } = await import("@/lib/entitlements.server");
+      await revokeEntitlement(str(row.ownerUid), str(row.id));
       void notifyTaskComplete({
         uid: str(row.ownerUid),
         kind: "system",
