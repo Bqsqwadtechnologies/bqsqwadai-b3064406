@@ -15,6 +15,7 @@ import { Conversation, ConversationContent, ConversationEmptyState } from "@/com
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { LogoMark } from "@/components/Logo";
 import { BqLoader, BqStreamText } from "@/components/BqLoader";
+import { GeneratedFileCard } from "@/components/chat/GeneratedFileCard";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
@@ -175,13 +176,16 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             return (
               <Message key={m.id} from={m.role}>
                 <MessageContent>
-                  {m.role === "assistant" ? (
+                  {text && (m.role === "assistant" ? (
                     <BqStreamText text={text} streaming={isLiveAssistant} phase="Preparing your response">
                       <MessageResponse>{text}</MessageResponse>
                     </BqStreamText>
                   ) : (
                     <MessageResponse>{text}</MessageResponse>
-                  )}
+                  ))}
+                  {(m.parts as any[] | undefined)?.filter((part) => part.type === "file").map((part, index) => (
+                    <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
+                  ))}
                 </MessageContent>
               </Message>
             );
