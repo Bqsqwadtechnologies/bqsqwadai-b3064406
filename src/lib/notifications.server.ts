@@ -41,6 +41,52 @@ export type AppNotification = {
 
 const MAX_ROWS = 60;
 
+const NOTIFICATION_KINDS: NotificationKind[] = [
+  "chat", "image", "video", "video-edit", "file", "training", "system",
+  "team_invite", "team_join", "team_message", "task", "sales", "plan", "credits",
+];
+
+export type NotificationPreferences = {
+  inAppEnabled: boolean;
+  pushEnabled: boolean;
+  mutedKinds: NotificationKind[];
+};
+
+export async function getNotificationPreferences(uid: string): Promise<NotificationPreferences> {
+  const row = await adminGetDoc("notificationPreferences/" + uid).catch(() => null);
+  const muted = Array.isArray(row?.mutedKinds)
+    ? row.mutedKinds.filter((kind): kind is NotificationKind =>
+        typeof kind === "string" && NOTIFICATION_KINDS.includes(kind as NotificationKind),
+      )
+    : [];
+  return {
+    inAppEnabled: row?.inAppEnabled !== false,
+    pushEnabled: row?.pushEnabled !== false,
+    mutedKinds: [...new Set(muted)],
+  };
+}
+
+export async function saveNotificationPreferences(
+  uid: string,
+  input: Partial<NotificationPreferences>,
+): Promise<NotificationPreferences> {
+  if (!uid || uid === "GUEST") throw new Error("Sign in is required.");
+  const current = await getNotificationPreferences(uid);
+  const mutedKinds = input.mutedKinds === undefined
+    ? current.mutedKinds
+    : [...new Set(input.mutedKinds.filter((kind): kind is NotificationKind =>
+        typeof kind === "string" && NOTIFICATION_KINDS.includes(kind as NotificationKind),
+      ))];
+  const next: NotificationPreferences = {
+    inAppEnabled: input.inAppEnabled === undefined ? current.inAppEnabled : input.inAppEnabled === true,
+    pushEnabled: input.pushEnabled === undefined ? current.pushEnabled : input.pushEnabled === true,
+    mutedKinds,
+  };
+  await adminSetDoc("notificationPreferences/" + uid, { ...next, updatedAt: new Date().toISOString() });
+  return next;
+}
+
+
 function clean(value: string, max: number): string {
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
@@ -53,6 +99,8 @@ export async function notifyTaskComplete(input: {
   link?: string;
 }): Promise<{ stored: boolean; pushed: number; note?: string }> {
   if (!input.uid || input.uid === "GUEST") return { stored: false, pushed: 0 };
+  const preferences = await getNotificationPreferences(input.uid);
+  if (preferences.mutedKinds.includes(input.kind)) return { stored: false, pushed: 0 };
   const id = `n_${newId().slice(0, 14)}`;
   const row: AppNotification = {
     id,
@@ -65,17 +113,19 @@ export async function notifyTaskComplete(input: {
   };
 
   let stored = false;
-  try {
-    await adminSetDoc(`notifications/${input.uid}/items/${id}`, { ...row });
-    stored = true;
-    void pruneNotifications(input.uid).catch(() => undefined);
-  } catch (error) {
-    console.error("notification store failed", error);
+  if (preferences.inAppEnabled) {
+    try {
+      await adminSetDoc(`notifications/${input.uid}/items/${id}`, { ...row });
+      stored = true;
+      void pruneNotifications(input.uid).catch(() => undefined);
+    } catch (error) {
+      console.error("notification store failed", error);
+    }
   }
 
   let pushed = 0;
   let note: string | undefined;
-  try {
+  if (preferences.pushEnabled) try {
     const delivery = await sendPushToUser(input.uid, {
       title: row.title,
       body: row.body,
