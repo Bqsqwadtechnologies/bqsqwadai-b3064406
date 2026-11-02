@@ -21,7 +21,7 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 1.1 Attachment tray actions and floating AI Features control: NOT DONE — existing `ChatWindow.tsx` attachment action remains a placeholder.
 - 1.2 Explicit Cancel / Transcribe / Send recording controls: DONE but not verified — `src/components/chat/DictationBar.tsx` lines 42–75 and `src/components/chat/ChatWindow.tsx` lines 92–104.
 - 1.2 One-tap Transcribe behavior: DONE but not verified — `src/hooks/use-dictation.ts` now sends the same recording directly into transcription instead of parking it in an intermediate `recorded` state; commit `10229e8c925da90d4fd48c31b035ed2711a7a254`.
-- 1.2 Session guard prevents late results after Cancel; 25-second timeout, AbortController, retry and discard: DONE but not verified — `src/hooks/use-dictation.ts` lines 150–220 and 280–420.
+- 1.2 Session guard prevents late results after Cancel; 25-second transcription timeout, AbortController, retry and discard: DONE but not verified — `src/hooks/use-dictation.ts`; the recording hard cap is now also 25 seconds.
 - 1.2 Dictation unit tests: DONE but not verified — `src/lib/dictation-state.test.ts` covers active-session acceptance and stale-session rejection; Vitest has not yet been run.
 - 1.3 Browser SpeechRecognition fallback: NOT IMPLEMENTED — the dictation hook does not automatically restart browser recognition.
 - 1.4 Authenticated transcription proxy: DONE but not verified — `src/routes/api/transcribe.ts` lines 1–38 forwards authenticated WAV audio to the Worker instead of calling an external endpoint directly.
@@ -32,7 +32,7 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 2.1 Cached first paint and background refresh: DONE but not verified — `src/routes/teams.tsx` lines 35–83 reads/writes a per-user session cache and retains cached content while refreshing.
 - 2.1 Visible retry on refresh error: DONE but not verified — `src/routes/teams.tsx` line 198.
 - 2.2 Route-loader cache, skeleton timing, logo/unread summaries and under-1.5-second measurement: NOT DONE.
-- 2.3 Shared Worker membership index, paginated team reads and 200+ seat limits: NOT DONE — app Worker membership scan and fixed query limits remain.
+- 2.3 Teams v2 Worker membership index and 200-member capacity: DONE in source, NOT TESTED — `teams-sqwad-native.js` now reads `userTeams/{uid}/items` with a valid Firestore parent query, indexes owners/public joins/approved members, and enforces a 200 active-member ceiling. No migration/backfill or authenticated end-to-end test has run.
 - 2.4 Create, join, request, approve, invite-link and leave end-to-end parity: NOT DONE — no full authenticated app/website round-trip test was run.
 
 ### Phase 3 — Existing website modules
@@ -73,3 +73,6 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 6.2 Browser QA at 360, 768 and 1280px, voice, Teams, onboarding, theme, secret chat, notifications and expiry: NOT DONE.
 
 Status note: Source changes are committed to `main`; they are not a claim of production deployment or runtime acceptance. Complete the listed verification before release.
+### Phase 1 continuation — implementation checkpoint (2026-11-02)
+- Main Chat dictation recording is capped at 25 seconds; transcription already has a 25-second AbortController timeout, retry and discard. `src/hooks/use-dictation.ts` — DONE in source, NOT TESTED.
+- Existing ChatWindow already renders microphone + text input on the first composer row and the Plus menu + model selector on the second; `src/components/chat/ChatWindow.tsx` — DONE in source, NOT browser-tested at 360/768/1280px.
