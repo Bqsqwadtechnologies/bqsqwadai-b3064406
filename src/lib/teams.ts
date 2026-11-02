@@ -33,6 +33,7 @@ export type Team = {
   memberCount: number;
   projectCount: number;
   description: string;
+  memberMessagePriceCredits: number;
   createdAt: string;
   updatedAt: string;
 };
