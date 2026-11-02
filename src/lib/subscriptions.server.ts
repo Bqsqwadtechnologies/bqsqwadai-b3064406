@@ -301,7 +301,7 @@ export async function backfillActivePaystackEntitlements(): Promise<{
       const plan = planById(planId);
       if (!uid || !plan || !periodEnd || !Number.isFinite(Date.parse(periodEnd)) ||
           Date.parse(periodEnd) <= Date.now() ||
-          !["active", "past_due", "cancelled"].includes(status)) {
+          !["active", "past_due"].includes(status)) {
         totals.skipped += 1;
         continue;
       }
