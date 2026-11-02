@@ -2,7 +2,7 @@
  * Transparent-logo loaders for chat, team chat, and organization AI.
  * No background box; respects prefers-reduced-motion.
  */
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 const LOGO_SRC = "/bq-logo-transparent.png";
 
@@ -51,6 +51,7 @@ type StreamProps = {
   streaming?: boolean;
   phase?: string;
   className?: string;
+  children?: ReactNode;
 };
 
 /**
@@ -58,7 +59,7 @@ type StreamProps = {
  * When text arrives: logo sits at the end of the streamed words.
  * On finish: logo fades; caller shows action bar.
  */
-export function BqStreamText({ text, streaming = false, phase, className = "" }: StreamProps) {
+export function BqStreamText({ text, streaming = false, phase, className = "", children }: StreamProps) {
   const [showLogo, setShowLogo] = useState(true);
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export function BqStreamText({ text, streaming = false, phase, className = "" }:
     return () => window.clearTimeout(t);
   }, [streaming, text]);
 
-  if (streaming && !text) {
+  if (streaming && !text && !children) {
     return (
       <div className={`flex items-center gap-2 ${className}`}>
         <BqLoader size={22} />
@@ -94,7 +95,7 @@ export function BqStreamText({ text, streaming = false, phase, className = "" }:
   return (
     <div className={className}>
       <span className="whitespace-pre-wrap text-sm leading-relaxed">
-        {text}
+        {children ?? text}
         {streaming && (
           <img
             src={LOGO_SRC}
