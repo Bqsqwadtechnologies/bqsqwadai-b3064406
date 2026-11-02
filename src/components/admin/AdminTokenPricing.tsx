@@ -117,9 +117,9 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPerToken" value={Number.isFinite(tokenDraft.inputCreditsPer1k) ? String(tokenDraft.inputCreditsPer1k / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(tokenDraft.cachedInputCreditsPer1k) ? String((tokenDraft.cachedInputCreditsPer1k ?? 0) / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPerToken" value={Number.isFinite(tokenDraft.outputCreditsPer1k) ? String(tokenDraft.outputCreditsPer1k / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(tokenDraft.inputCreditsPer1k) ? String(tokenDraft.inputCreditsPer1k / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(tokenDraft.cachedInputCreditsPer1k) ? String((tokenDraft.cachedInputCreditsPer1k ?? 0) / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(tokenDraft.outputCreditsPer1k) ? String(tokenDraft.outputCreditsPer1k / 1000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPer1k: e.target.value === "" ? Number.NaN : Number(e.target.value) * 1000 }))} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -289,7 +289,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0000001"
+                step="0.0000000001"
                 value={String(genDraft.credits)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, credits: Number(e.target.value) }))}
                 className="mt-1"
@@ -300,7 +300,7 @@ export function AdminTokenPricing() {
               <Input
                 type="number"
                 min={0}
-                step="0.0000001"
+                step="0.0000000001"
                 value={String(genDraft.creditsPerUnit)}
                 onChange={(e) => setGenDraft((p) => ({ ...p, creditsPerUnit: Number(e.target.value) }))}
                 className="mt-1"
