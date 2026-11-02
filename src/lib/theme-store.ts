@@ -19,7 +19,7 @@ export type AppTheme = {
 
 /** White (System) — white surfaces, brand blue accent. Follows system when id is 'system'. */
 export const DEFAULT_THEME: AppTheme = {
-  id: 'system',
+  id: 'light',
   background: '#FFFFFF',
   primary: '#3B82F6',
   secondary: '#F1F5F9',
@@ -85,6 +85,14 @@ export const useThemeStore = create<ThemeState>()(
     {
       name: 'bq-theme-storage',
       storage: createJSONStorage(() => (typeof window !== 'undefined' ? localStorage : (null as any))),
+      version: 2,
+      migrate: (persisted: any, version: number) => {
+        // v1 default was 'system', which rendered dark. Move those users to White.
+        if (version < 2 && persisted?.theme?.id === 'system') {
+          return { ...persisted, theme: { ...LIGHT_THEME } };
+        }
+        return persisted;
+      },
       // Account isolation: The store is cleared on logout by AuthProvider
       // via localStorage.clear(), ensuring User A's theme doesn't leak to B.
       // Existing users who already chose a theme keep their saved choice.
