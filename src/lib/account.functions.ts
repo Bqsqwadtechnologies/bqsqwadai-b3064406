@@ -178,6 +178,12 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.theme !== undefined) patch.theme = data.theme;
 
     await admin.adminSetDoc(`users/${user.uid}`, patch);
+    // Apply the account-wide memory switch immediately to every chat request
+    // served by this isolate; do not leave a stale enabled cache after opt-out.
+    if (data.memoryEnabled !== undefined) {
+      const { invalidateChatContext } = await import("./chat-context.server");
+      invalidateChatContext(user.uid);
+    }
 
     return { ok: true };
   });
