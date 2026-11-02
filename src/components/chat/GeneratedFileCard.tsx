@@ -12,7 +12,7 @@ type FilePart = {
 
 function safeUrl(value: unknown): string {
   if (typeof value !== "string") return "";
-  if (value.startsWith("data:")) return value;
+  if (/^data:(image\\/[a-z0-9.+-]+|application\\/pdf);base64,/i.test(value)) return value;
   try {
     const parsed = new URL(value, window.location.origin);
     return parsed.protocol === "https:" || parsed.origin === window.location.origin ? parsed.href : "";
