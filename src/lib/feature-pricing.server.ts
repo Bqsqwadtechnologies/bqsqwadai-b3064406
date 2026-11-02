@@ -4,6 +4,7 @@ const ADMIN_SEED_DEFAULTS = {
   image_generation: 1.5,
   image_edit: 1.5,
   chat_background_upload: 2,
+  team_member_message: 0,
 } as const;
 
 let seedPromise: Promise<void> | null = null;
