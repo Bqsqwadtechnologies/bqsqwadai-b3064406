@@ -23,6 +23,8 @@ export const teamCreate = createServerFn({ method: "POST" }).inputValidator((dat
   username: string;
   visibility?: TeamVisibility;
   description?: string;
+  logoUrl?: string;
+  themeColor?: "blue" | "indigo" | "violet" | "cyan";
 }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   return teams.createTeam(user, {
@@ -30,6 +32,8 @@ export const teamCreate = createServerFn({ method: "POST" }).inputValidator((dat
     username: data.username,
     visibility: data.visibility,
     description: data.description,
+    logoUrl: data.logoUrl,
+    themeColor: data.themeColor,
   });
 });
 
