@@ -11,6 +11,10 @@ import { getFirebaseAuth } from "@/lib/firebase";
 
 export type DictationState = "idle" | "recording" | "recorded" | "transcribing" | "error";
 
+export function canApplyDictationResult(state: DictationState, activeSession: number, resultSession: number): boolean {
+  return state === "transcribing" && activeSession === resultSession;
+}
+
 const TARGET_SAMPLE_RATE = 16000;
 const SILENCE_MS = 480; // auto-stop after this much continuous silence following speech (fast response)
 const MAX_DURATION_MS = 120_000; // hard cap
@@ -186,15 +190,15 @@ export function useDictation({
         }
         const text = typeof data?.text === "string" ? data.text.trim() : "";
         if (!text) throw new Error("no_speech_detected: Could not hear any speech. Please try again.");
-        if (session !== sessionRef.current || stateRef.current !== "transcribing") return;
+        if (!canApplyDictationResult(stateRef.current, sessionRef.current, session)) return;
         onTranscribed(text);
-        if (session === sessionRef.current) {
+        if (canApplyDictationResult(stateRef.current, sessionRef.current, session)) {
           pendingWavRef.current = null;
           setDictationState("idle");
         }
         if (sendAfter) await onSend?.(text);
       } catch (error) {
-        if (session !== sessionRef.current || stateRef.current !== "transcribing") return;
+        if (!canApplyDictationResult(stateRef.current, sessionRef.current, session)) return;
         const timedOut = controller.signal.aborted;
         const message = timedOut
           ? "transcription_timeout: Transcription took too long (25 seconds). Retry or discard the recording."
