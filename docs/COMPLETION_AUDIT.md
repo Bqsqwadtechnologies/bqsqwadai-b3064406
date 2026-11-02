@@ -76,3 +76,9 @@ Status note: Source changes are committed to `main`; they are not a claim of pro
 ### Phase 1 continuation — implementation checkpoint (2026-11-02)
 - Main Chat dictation recording is capped at 25 seconds; transcription already has a 25-second AbortController timeout, retry and discard. `src/hooks/use-dictation.ts` — DONE in source, NOT TESTED.
 - Existing ChatWindow already renders microphone + text input on the first composer row and the Plus menu + model selector on the second; `src/components/chat/ChatWindow.tsx` — DONE in source, NOT browser-tested at 360/768/1280px.
+
+### Phase 1 follow-through — 2026-11-02
+- Team member-to-member messages now charge the sender's personal balance using the platform-controlled `team_member_message` price; team AI remains a separate team-pool charge; `src/lib/teams.functions.ts`, `src/lib/team-ai.server.ts`, `src/lib/teams.server.ts` — DONE in source, NOT tested against live balances.
+- Website Team workspace displays the platform-set per-message price; team admins cannot change it; `src/routes/t.$username.tsx`, `src/lib/teams.functions.ts` — DONE in source, NOT browser-tested.
+- Admin Credit Control includes the team-message price and syncs it to Worker capability pricing; Admin Token Pricing and Generation Pricing allow ten-decimal UI steps; generation prices mirror to Worker fixed-operation pricing; `src/lib/pricing.ts`, `src/lib/admin-credits.functions.ts`, `src/components/admin/AdminTokenPricing.tsx`, `src/components/admin/AdminGenerationPricing.tsx`, `src/lib/system-config.server.ts` — DONE in source, NOT verified by website build or live app request.
+- Existing Paystack entitlement backfill is Super Admin-only and excludes cancelled subscriptions; `src/lib/subscriptions.functions.ts`, `src/lib/subscriptions.server.ts` — DONE in source, NOT RUN; no conversion count available.
