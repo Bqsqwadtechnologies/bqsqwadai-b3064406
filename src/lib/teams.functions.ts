@@ -1,3 +1,6 @@
+import { spendCredits } from "./credits.server";
+import { featurePrice } from "./feature-pricing.server";
+import { newId } from "./business.server";
 /**
  * Team workspace — TanStack server functions (authenticated).
  * Member chat never invokes the model. Ask AI is a separate explicit call.
@@ -151,8 +154,27 @@ export const teamPostMessage = createServerFn({ method: "POST" }).inputValidator
     });
     return { kind: "ai" as const, userText: text, ai: result.aiMsg, creditsCharged: result.creditsCharged };
   }
-  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text);
-  return { kind: "member" as const, message: msg };
+  const price = await featurePrice("team_member_message");
+  const requestId = newId();
+  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text, {
+    creditsCharged: price,
+  });
+  try {
+    if (price > 0) {
+      await spendCredits({
+        uid: user.uid,
+        feature: "team_member_message",
+        credits: price,
+        note: `Team member message (${data.teamId})`,
+        requestId,
+      });
+    }
+  } catch (error) {
+    const teams = await import("./teams.server");
+    await teams.deleteTeamMessage(data.teamId, data.projectId, msg.id).catch(() => {});
+    throw error;
+  }
+  return { kind: "member" as const, message: msg, creditsCharged: price };
 });
 
 /** Explicit Ask AI — always invokes the model and may charge team credits. */
