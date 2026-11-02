@@ -24,13 +24,23 @@ function script(key: string, endpoint: string, name: string, greeting: string, a
    +".bqw-send{border:0;border-radius:10px;padding:0 12px;background:"+ACCENT+";color:#fff;cursor:pointer}"
    +".bqw-foot{padding:6px 12px;font-size:11px;opacity:.55;text-align:center}";
   document.head.appendChild(css);
+  // Build the widget with DOM APIs. NAME and GREETING are customer-controlled
+  // values, so they must never be concatenated into innerHTML or markup.
   var root=document.createElement("div");root.className="bqw";
-  root.innerHTML='<button class="bqw-btn" aria-label="Chat with '+NAME+'">&#128172;</button>'
-   +'<div class="bqw-panel" role="dialog" aria-label="'+NAME+'"><div class="bqw-head">'+NAME+'</div>'
-   +'<div class="bqw-log"></div><form class="bqw-form"><input class="bqw-in" placeholder="Type a message..." autocomplete="off" /><button class="bqw-send" type="submit">Send</button></form>'
-   +'<div class="bqw-foot">Powered by BQ Sqwad AI</div></div>';
-  document.body.appendChild(root);
-  var btn=root.querySelector(".bqw-btn"),panel=root.querySelector(".bqw-panel"),log=root.querySelector(".bqw-log"),form=root.querySelector(".bqw-form"),input=root.querySelector(".bqw-in");
+  var btn=document.createElement("button");btn.className="bqw-btn";btn.type="button";
+  btn.setAttribute("aria-label","Chat with "+NAME);btn.textContent="\u{1F4AC}";
+  var panel=document.createElement("div");panel.className="bqw-panel";
+  panel.setAttribute("role","dialog");panel.setAttribute("aria-label",NAME);
+  var head=document.createElement("div");head.className="bqw-head";head.textContent=NAME;
+  var log=document.createElement("div");log.className="bqw-log";
+  var form=document.createElement("form");form.className="bqw-form";
+  var input=document.createElement("input");input.className="bqw-in";input.type="text";
+  input.placeholder="Type a message...";input.autocomplete="off";
+  var send=document.createElement("button");send.className="bqw-send";send.type="submit";send.textContent="Send";
+  var foot=document.createElement("div");foot.className="bqw-foot";foot.textContent="Powered by BQ Sqwad AI";
+  form.appendChild(input);form.appendChild(send);
+  panel.appendChild(head);panel.appendChild(log);panel.appendChild(form);panel.appendChild(foot);
+  root.appendChild(btn);root.appendChild(panel);document.body.appendChild(root);
   function add(text,who){var el=document.createElement("div");el.className="bqw-msg bqw-"+who;el.textContent=text;log.appendChild(el);log.scrollTop=log.scrollHeight;}
   var greeted=false;
   btn.addEventListener("click",function(){panel.classList.toggle("open");if(!greeted){greeted=true;add(GREETING,"a");}});
