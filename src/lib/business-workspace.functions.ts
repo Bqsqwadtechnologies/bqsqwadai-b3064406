@@ -402,6 +402,20 @@ export const disconnectChannel = createServerFn({ method: "POST" })
 /* Inbox                                                                       */
 /* -------------------------------------------------------------------------- */
 
+export const getConversationPage = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({
+      idToken: token,
+      offset: z.number().int().min(0).max(10000).default(0),
+      limit: z.number().int().min(1).max(100).default(50),
+    }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { user, access, workspace, ip } = await ctx(data.idToken, "/business/inbox");
+    await workspace.requireFeature(user, access, "inbox", "/business/inbox", ip);
+    return workspace.listConversationsPage(user.uid, data.offset, data.limit);
+  });
+
 export const readConversation = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({ idToken: token, id: z.string().trim().min(1).max(120) }).parse(data),
