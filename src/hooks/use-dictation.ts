@@ -242,6 +242,7 @@ export function useDictation({
         return;
       }
 
+      pendingWavRef.current = wav;
       try {
         await transcribeWav(wav, sendAfter);
       } finally {
