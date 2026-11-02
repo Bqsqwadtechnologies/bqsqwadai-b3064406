@@ -22,6 +22,7 @@ import {
   teamListMessages,
   teamListProjects,
   teamPostMessage,
+  teamSetMemberSpendLimit,
 } from "@/lib/teams.functions";
 import {
   teamGetContribute,
@@ -159,6 +160,34 @@ function TeamWorkspace() {
       void navigate({ to: "/teams" });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not leave.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const editMemberSpendLimit = async (target: TeamMember) => {
+    if (!team || !member || !["owner", "admin"].includes(member.role)) return;
+    const current = target.spendLimitCredits == null ? "" : String(target.spendLimitCredits);
+    const raw = window.prompt(
+      `Monthly team AI spending limit for ${target.displayName} (credits). Leave blank for no limit.`,
+      current,
+    );
+    if (raw === null) return;
+    const limitCredits = raw.trim() === "" ? null : Number(raw);
+    if (limitCredits !== null && (!Number.isFinite(limitCredits) || limitCredits < 0)) {
+      toast.error("Enter a valid non-negative credit limit.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const token = await idToken();
+      await teamSetMemberSpendLimit({
+        data: { idToken: token, teamId: team.id, targetUid: target.uid, limitCredits },
+      });
+      toast.success("Member spending limit updated.");
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not update the spending limit.");
     } finally {
       setBusy(false);
     }
@@ -355,6 +384,17 @@ function TeamWorkspace() {
                     )}
                     <span className="min-w-0 flex-1 truncate">{m.displayName}</span>
                     <span className="text-[10px] uppercase text-muted-foreground">{m.role}</span>
+                    {member && ["owner", "admin"].includes(member.role) && (
+                      <button
+                        type="button"
+                        className="text-[10px] text-primary hover:underline disabled:opacity-50"
+                        disabled={busy}
+                        onClick={() => void editMemberSpendLimit(m)}
+                        title="Set a monthly team AI spending cap"
+                      >
+                        {m.spendLimitCredits == null ? "Set cap" : `Cap ${m.spendLimitCredits}`}
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
