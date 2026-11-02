@@ -49,7 +49,9 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 4.3 Two-person export workflow, staff inbox pagination and training redaction tests: NOT DONE.
 - 4.4 OpenAI-to-Gemini fallback, idempotent settlement and whole-repository model audit: NOT DONE.
 - 4.5 Seven-decimal token pricing and zero-price confirmation: NOT DONE.
-- 4.6 Shared active-plan entitlements endpoint verification: NOT DONE.
+- 4.6 Canonical Paystack entitlement write after verified recurring charge/renewal: DONE but not verified — `src/lib/subscriptions.server.ts` now calls `grantEntitlement` in `src/lib/entitlements.server.ts` after successful credit, business, education and companion fulfilment; no Paystack test-mode purchase was executed.
+- 4.6 Subscription cancellation, failed-payment grace/revocation, refunds, one-time purchases, Contact Sales and super-admin backfill: NOT DONE.
+- 4.6 Shared active-plan entitlements endpoint verification: NOT DONE — no app purchase/refresh round-trip or Play purchase round-trip was tested.
 
 ### Phase 5 — Missing website features
 - 5.1 Complete three-dot chat menu actions: NOT DONE.
