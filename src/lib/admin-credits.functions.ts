@@ -135,7 +135,20 @@ export const savePricingConfig = createServerFn({ method: "POST" })
     const { DEFAULT_PRICING } = await import("./pricing");
     const merged = { ...DEFAULT_PRICING, ...current, ...(data.pricing as object), updatedAt: new Date().toISOString() };
     await savePricing(merged as typeof DEFAULT_PRICING);
-    
+    const teamMessageFeature = Array.isArray((merged as any).features)
+      ? (merged as any).features.find((feature: any) => feature?.id === "team-member-message")
+      : null;
+    if (teamMessageFeature && Number.isFinite(Number(teamMessageFeature.credits)) && Number(teamMessageFeature.credits) >= 0) {
+      const firebaseAdmin = await import("./firebase-admin.server");
+      await firebaseAdmin.adminSetDoc("adminAdvancedOptions/capability_team_member_message", {
+        name: "team_member_message",
+        creditCost: Number(teamMessageFeature.credits),
+        enabled: teamMessageFeature.enabled !== false,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor.uid,
+      } as never);
+    }
+
     const { logAudit } = await import("./audit.server");
     await logAudit({
       actorUid: actor.uid,
