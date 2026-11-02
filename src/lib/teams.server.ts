@@ -408,26 +408,44 @@ export async function joinTeam(
   const email = (user.email ?? "").toLowerCase();
 
   if (team.visibility === "public") {
-    await adminSetDoc(
+    // Claim the member transition atomically. Concurrent join requests for the
+    // same UID must not inflate memberCount more than once.
+    const activation = await adminUpdateAtomic(
       `teams/${teamId}/members/${user.uid}`,
-      {
-        role: "member",
-        displayName,
-        photoUrl,
-        email,
-        status: "active",
-        tags: [],
-        joinedAt: ts,
-        spendLimitCredits: null,
-      } as never,
-      false,
+      (current) => {
+        if (current?.status === "active") return { patch: {}, result: false };
+        return {
+          patch: {
+            role: "member",
+            displayName,
+            photoUrl,
+            email,
+            status: "active",
+            tags: [],
+            joinedAt: ts,
+            spendLimitCredits: null,
+          },
+          result: true,
+        };
+      },
     );
-    await adminSetDoc(`teams/${teamId}`, {
-      memberCount: team.memberCount + 1,
-      updatedAt: ts,
-    } as never);
-    const member = await getMember(teamId, user.uid);
-    return { team, member: member!, pending: false };
+    if (activation) {
+      await adminUpdateAtomic(`teams/${teamId}`, (current) => {
+        if (!current) throw new TeamAccessError("That team does not exist.");
+        return {
+          patch: {
+            memberCount: num(current.memberCount) + 1,
+            updatedAt: ts,
+          },
+          result: true,
+        };
+      });
+    }
+    const [member, refreshedTeam] = await Promise.all([
+      getMember(teamId, user.uid),
+      getTeam(teamId),
+    ]);
+    return { team: refreshedTeam ?? team, member: member!, pending: false };
   }
 
   // Private: request approval.
@@ -455,21 +473,34 @@ export async function approveMember(
   targetUid: string,
 ): Promise<void> {
   await requireTeamMember(actor, teamId, "admin");
-  const target = await getMember(teamId, targetUid);
-  if (!target || target.status !== "pending") {
+  const ts = now();
+  // The status transition is the idempotency gate: only one concurrent
+  // approval can move pending -> active and increment the team count.
+  const activation = await adminUpdateAtomic(
+    `teams/${teamId}/members/${targetUid}`,
+    (current) => {
+      if (!current || current.status !== "pending") {
+        return { patch: {}, result: false };
+      }
+      return {
+        patch: { status: "active", joinedAt: ts },
+        result: true,
+      };
+    },
+  );
+  if (!activation) {
     throw new TeamAccessError("No pending join request for that member.");
   }
-  const team = await getTeam(teamId);
-  if (!team) throw new TeamAccessError("That team does not exist.");
-  const ts = now();
-  await adminSetDoc(`teams/${teamId}/members/${targetUid}`, {
-    status: "active",
-    joinedAt: ts,
-  } as never);
-  await adminSetDoc(`teams/${teamId}`, {
-    memberCount: team.memberCount + 1,
-    updatedAt: ts,
-  } as never);
+  await adminUpdateAtomic(`teams/${teamId}`, (current) => {
+    if (!current) throw new TeamAccessError("That team does not exist.");
+    return {
+      patch: {
+        memberCount: num(current.memberCount) + 1,
+        updatedAt: ts,
+      },
+      result: true,
+    };
+  });
 }
 
 export async function setTeamMemberMessagePrice(
