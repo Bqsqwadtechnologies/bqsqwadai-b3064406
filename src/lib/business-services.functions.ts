@@ -19,6 +19,7 @@ const flowSchema = z.object({
     required: z.boolean(),
   })).max(20),
   officialLink: z.string().trim().max(400).default(""),
+  verificationStep: z.enum(["phone_ownership", "bvn_nin", "document", "face"]).default("document"),
   enabled: z.boolean(),
 });
 
@@ -55,4 +56,17 @@ export const updateBusinessRequest = createServerFn({ method: "POST" })
     const user = await owner(data.idToken, "/business/services/request");
     const s = await import("./business-services.server");
     return s.updateServiceRequest(user.uid, data.id, data.status, data.note, user.email ?? user.uid);
+  });
+
+
+/** Public one-use handoff verifier. It returns only the allowed step and the configured official URL. */
+export const verifyBusinessVerificationLink = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ token: z.string().min(20).max(4096) }).parse(d))
+  .handler(async ({ data }) => {
+    const s = await import("./business-services.server");
+    try {
+      return await s.verifyBusinessVerificationToken(data.token);
+    } catch {
+      throw new Error("This verification link is invalid, expired, or already used. Request a new link from the business.");
+    }
   });
