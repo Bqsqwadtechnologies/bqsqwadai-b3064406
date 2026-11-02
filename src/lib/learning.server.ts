@@ -952,7 +952,7 @@ export async function completeLesson(input: {
 
   const quizzesTaken = progress.quizzesTaken + (quiz.length > 0 ? 1 : 0);
   const averageScore =
-    input.quizCount > 0
+    quiz.length > 0
       ? Math.round(
           ((progress.averageScore * progress.quizzesTaken + score) / quizzesTaken) * 10,
         ) / 10
