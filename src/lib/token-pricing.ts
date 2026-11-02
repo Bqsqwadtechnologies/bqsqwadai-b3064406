@@ -77,12 +77,12 @@ export type ChargeBreakdown = {
 
 /** Customer credit rates are normalized to one token; legacy per-1k docs remain readable. */
 export type TokenCreditRateSource = {
-  inputCreditsPerToken?: number;
-  inputCreditsPer1k?: number;
-  cachedInputCreditsPerToken?: number;
-  cachedInputCreditsPer1k?: number;
-  outputCreditsPerToken?: number;
-  outputCreditsPer1k?: number;
+  inputCreditsPerToken?: unknown;
+  inputCreditsPer1k?: unknown;
+  cachedInputCreditsPerToken?: unknown;
+  cachedInputCreditsPer1k?: unknown;
+  outputCreditsPerToken?: unknown;
+  outputCreditsPer1k?: unknown;
 };
 
 export function creditsPerToken(rule: TokenCreditRateSource): number {
