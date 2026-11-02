@@ -312,7 +312,7 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
                     <div className="flex items-center gap-1">
                       {editingId === entry.id ? (
                         <>
-                          <Button variant="ghost" size="icon" aria-label="Save memory" disabled={busy || !key.trim() || !value.trim()} onClick={() => void saveEdit(entry)}><Save className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" aria-label="Save memory" disabled={!enabled || busy || !key.trim() || !value.trim()} onClick={() => void saveEdit(entry)}><Save className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="icon" aria-label="Cancel editing" disabled={busy} onClick={() => { setEditingId(null); setKey(""); setValue(""); }}><X className="h-4 w-4" /></Button>
                         </>
                       ) : (
