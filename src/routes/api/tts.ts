@@ -14,7 +14,7 @@ const bodySchema = z.object({
   voiceId: z.string().trim().max(60).optional(),
   lang: z.string().trim().max(20).optional(),
   /** Present only for a business's own cloned brand voice. */
-  idToken: z.string().min(20).optional(),
+  idToken: z.string().min(20),
   assistantId: z.string().trim().max(80).optional(),
 });
 
@@ -29,13 +29,24 @@ export const Route = createFileRoute("/api/tts")({
           return Response.json({ error: "Invalid speech request." }, { status: 400 });
         }
 
-        // Abuse guard: speech synthesis is metered per caller (IP or account).
-        const caller =
-          request.headers.get("cf-connecting-ip") ??
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-          "anonymous";
+        // TTS uses a paid provider, so every request must belong to a real
+        // BQ account. Never let an anonymous visitor spend provider capacity.
+        let user: Awaited<ReturnType<typeof import("@/lib/firebase-admin.server")["verifyIdToken"]>>;
+        let profile: Record<string, unknown> | null;
+        try {
+          const admin = await import("@/lib/firebase-admin.server");
+          user = await admin.verifyIdToken(parsed.idToken);
+          profile = await admin.adminGetDoc(`users/${user.uid}`);
+          if (!profile || profile.suspended === true || profile.disabled === true) {
+            return Response.json({ error: "This BQ account is unavailable." }, { status: 403 });
+          }
+        } catch {
+          return Response.json({ error: "Please sign in to use voice output." }, { status: 401 });
+        }
+
+        // Apply a per-account limit so rotating IP addresses cannot bypass it.
         const { rateLimit } = await import("@/lib/guard.server");
-        const limit = await rateLimit("tts", caller, 90, 60_000);
+        const limit = await rateLimit("tts", user.uid, 90, 60_000);
         if (!limit.allowed) {
           return Response.json(
             { error: "Too many speech requests. Please wait a moment." },
@@ -46,12 +57,13 @@ export const Route = createFileRoute("/api/tts")({
         try {
           let customVoiceId: string | undefined;
           // §5 — a cloned brand voice is scoped to the business that owns it.
-          if (parsed.voiceId?.startsWith("custom:") && parsed.idToken && parsed.assistantId) {
-            const admin = await import("@/lib/firebase-admin.server");
+          if (parsed.voiceId?.startsWith("custom:") && parsed.assistantId) {
             const voices = await import("@/lib/business-voice.server");
-            const user = await admin.verifyIdToken(parsed.idToken);
             customVoiceId =
               (await voices.resolveCustomVoiceForOwner(user.uid, parsed.voiceId)) ?? undefined;
+            if (!customVoiceId) {
+              return Response.json({ error: "That custom voice is not available to this account." }, { status: 403 });
+            }
           }
 
           const { synthesizeSpeech } = await import("@/lib/tts.server");
