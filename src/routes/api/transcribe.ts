@@ -1,128 +1,39 @@
-/**
- * Speech-to-text for the AI chat's dictation mic. Accepts a single complete
- * audio recording (WAV, encoded client-side) and forwards it to the Lovable
- * AI Gateway's Whisper-compatible transcription endpoint. Never streams
- * partial audio — the client always uploads one finished recording.
- */
+/** Authenticated proxy: the Worker owns model selection, pricing, settlement and credentials. */
 import { createFileRoute } from "@tanstack/react-router";
-import { getOpenAiApiKey } from "@/lib/ai-gateway.server";
-import { createTraceContext, logTrace, logError } from "@/lib/tracing.server";
 
-const MAX_BYTES = 20 * 1024 * 1024; // 20MB cap
-const MIN_BYTES = 2048; // reject near-empty recordings
-const TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions";
-const MODEL = "whisper-1";
-
-const ALLOWED_MIME_PREFIXES = ["audio/", "video/webm", "application/octet-stream"];
+const WORKER = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
+const MAX_BYTES = 4_000_000;
+const MIN_BYTES = 2_048;
 
 export const Route = createFileRoute("/api/transcribe")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const ctx = createTraceContext(request.headers.get("x-request-id") || undefined);
-        logTrace(ctx, "Transcription request received");
-        const contentType = request.headers.get("content-type") ?? "";
-        if (!contentType.toLowerCase().includes("multipart/form-data")) {
-          return Response.json(
-            { error: "Expected multipart/form-data with an audio file." },
-            { status: 400 },
-          );
+        const authorization = request.headers.get("authorization") || "";
+        if (!authorization.startsWith("Bearer ") || authorization.length < 30) {
+          return Response.json({ code: "auth_required", error: "Sign in to transcribe this recording." }, { status: 401 });
         }
-
-        const apiKey = getOpenAiApiKey();
-        if (!apiKey) {
-          return Response.json(
-            { error: "OpenAI Transcription is not configured on the server." },
-            { status: 500 },
-          );
+        if (!(request.headers.get("content-type") || "").toLowerCase().includes("multipart/form-data")) {
+          return Response.json({ code: "invalid_upload", error: "An audio recording is required." }, { status: 400 });
         }
-
         let form: FormData;
-        try {
-          form = await request.formData();
-        } catch {
-          return Response.json({ error: "Could not read the uploaded audio." }, { status: 400 });
-        }
-
+        try { form = await request.formData(); }
+        catch { return Response.json({ code: "invalid_upload", error: "The audio upload could not be read." }, { status: 400 }); }
         const file = form.get("file");
-        if (!(file instanceof File)) {
-          return Response.json({ error: "No audio file was provided." }, { status: 400 });
-        }
-        if (file.size === 0) {
-          return Response.json({ error: "That recording was empty." }, { status: 400 });
-        }
-        if (file.size < MIN_BYTES) {
-          return Response.json(
-            { error: "That recording was empty. Please try speaking again." },
-            { status: 400 },
-          );
-        }
-        if (file.size > MAX_BYTES) {
-          return Response.json(
-            { error: "That recording is too large (max 20MB)." },
-            { status: 413 },
-          );
-        }
-        const mime = (file.type || "").toLowerCase();
-        if (mime && !ALLOWED_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix))) {
-          return Response.json({ error: "Only audio recordings are accepted." }, { status: 400 });
-        }
-
-        const rawLanguage = form.get("language");
-        const language =
-          typeof rawLanguage === "string" && /^[a-z]{2}$/i.test(rawLanguage.trim())
-            ? rawLanguage.trim().toLowerCase()
-            : undefined;
-
-        const upstreamForm = new FormData();
-        upstreamForm.append("file", file, "recording.wav");
-        upstreamForm.append("model", MODEL);
-        if (language) upstreamForm.append("language", language);
-
-        let upstream: Response;
+        if (!(file instanceof File)) return Response.json({ code: "audio_missing", error: "No audio recording was provided." }, { status: 400 });
+        if (file.size < MIN_BYTES) return Response.json({ code: "audio_empty", error: "That recording was empty. Please try again." }, { status: 400 });
+        if (file.size > MAX_BYTES) return Response.json({ code: "audio_too_large", error: "The recording is too large. Record a shorter message." }, { status: 413 });
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const header = String.fromCharCode(...bytes.slice(0, 12));
+        if (!header.startsWith("RIFF") || !header.includes("WAVE")) return Response.json({ code: "audio_format_invalid", error: "The recording format is not supported." }, { status: 400 });
+        const duration = Math.max(1, Math.min(120, Number(request.headers.get("x-bq-audio-duration-seconds") || 0) || Math.ceil((bytes.byteLength - 44) / 32_000)));
         try {
-          upstream = await fetch(TRANSCRIBE_URL, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${apiKey}` },
-            body: upstreamForm,
-          });
+          const upstream = await fetch(WORKER + "/ai/transcribe", { method: "POST", headers: { Authorization: authorization, "Content-Type": "audio/wav", "X-BQ-Audio-Duration-Seconds": String(duration) }, body: bytes, signal: request.signal });
+          const payload = await upstream.json().catch(() => ({ code: "transcription_response_invalid", error: "The transcription service returned an invalid response." }));
+          return Response.json(payload, { status: upstream.status });
         } catch {
-          return Response.json(
-            { error: "Could not reach the transcription service. Please try again." },
-            { status: 502 },
-          );
+          return Response.json({ code: "transcription_service_unreachable", error: "The transcription service could not be reached. Please retry." }, { status: 502 });
         }
-
-        if (!upstream.ok) {
-          let message = "Transcription failed. Please try again.";
-          try {
-            const body = await upstream.json();
-            message =
-              (typeof body?.error === "string" && body.error) || body?.error?.message || message;
-          } catch {
-            /* ignore parse errors, use default message */
-          }
-          const status = upstream.status;
-          if (status === 402) {
-            message = "Out of AI credits for transcription. Please add credits and try again.";
-          } else if (status === 429) {
-            message = "Transcription is rate-limited right now. Please try again shortly.";
-          }
-          return Response.json({ error: message }, { status });
-        }
-
-        let data: { text?: string };
-        try {
-          data = await upstream.json();
-        } catch {
-          return Response.json(
-            { error: "The transcription service returned an unexpected response." },
-            { status: 502 },
-          );
-        }
-
-        const text = typeof data?.text === "string" ? data.text.trim() : "";
-        return Response.json({ text });
       },
     },
   },
