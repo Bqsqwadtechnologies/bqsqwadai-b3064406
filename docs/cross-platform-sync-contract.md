@@ -38,3 +38,11 @@
 - The Worker sharded `usageDaily` helper is not yet proven on every feature settlement path.
 - Free-credit notification delivery, teams v2 pooled billing, organization AI parity, live phase events, notifications inbox, encrypted vault persistence/hash chain, staff inbox pagination, and storage expiry/meter data require additional wiring and runtime tests.
 - Website Business Studio currently uses placeholder expiry/storage values; replace with authenticated server values before production release.
+
+
+## Team membership consistency
+- Team creation starts with one active owner; do not impose a fixed 200-member ceiling.
+- Website team public-join and private-request approval use atomic membership state transitions plus atomic team-count updates.
+- Worker team public-join, approval and leave use Firestore update-time compare-and-set writes; duplicate concurrent transitions must not increment/decrement memberCount more than once.
+- Worker leave retains a `status: left` membership record and removes the active membership index; public rejoin can reactivate the membership.
+- Member listing remains request-paginated/limited. A per-page limit is not a team capacity limit. Run cross-client concurrency and 500-member load verification before release.
