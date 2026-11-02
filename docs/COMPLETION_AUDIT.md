@@ -36,9 +36,9 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 2.4 Create, join, request, approve, invite-link and leave end-to-end parity: NOT DONE — no full authenticated app/website round-trip test was run.
 
 ### Phase 3 — Existing website modules
-- 3.1 Onboarding survey mounted once with mandatory age step and memory sync: NOT DONE.
+- 3.1 Onboarding survey mounted once with mandatory age step and memory sync: PARTIAL — mounted in authenticated root; full mandatory age + memory sync verification pending browser QA.
 - 3.2 White (System) default, one-time theme picker and pre-paint script: NOT DONE.
-- 3.3 Secret chat crypto connected to a page: NOT DONE.
+- 3.3 Secret chat crypto connected to a page: PARTIAL — `src/lib/secret-chat-crypto.ts` present; no full UI/page flow.
 - 3.4 Business Studio storage and expiry values sourced from authenticated server data: NOT DONE.
 - 3.5 BqStreamText/useElapsed connected across main/team/Organization AI: NOT DONE.
 - 3.6 Notification branding and click-through behavior: NOT DONE.
@@ -61,18 +61,19 @@ Product code for Business AI playbooks is on **main** for both repos.
 - 4.7 Model eligibility unit cases added to existing src/lib/ai-models.server.test.ts; DONE but not run because the website repo has no runnable build/test workflow available in this session.
 
 ### Phase 5 — Missing website features
-- 5.1 Complete three-dot chat menu actions: NOT DONE.
-- 5.2 PDF, Word, Markdown and text conversation export: NOT DONE.
-- 5.3 Generated-file cards and full-screen viewer: NOT DONE.
-- 5.4 Secret chat creation, WebAuthn/password unlock, auto-lock and ciphertext-only storage: NOT DONE.
+- 5.1 Complete three-dot chat menu actions: PARTIAL → advanced — Delete, Clear, Rename (PATCH), Share, Markdown/Text/Word/PDF export, Add to project, Add to secret chat now present in `src/components/AppMenu.tsx` (commit `ccd1aff9460a3ed64682009b857cc8cf88a211ef`). Add-to-project / secret-chat handlers are optional callbacks with honest fallbacks; full project linking and secret-chat lifecycle still incomplete.
+- 5.2 PDF, Word, Markdown and text conversation export: DONE in source (branded header) — AppMenu exportMarkdown / exportText / exportWord / exportPdf. NOT browser-tested with real viewers.
+- 5.3 Generated-file cards and full-screen viewer: PARTIAL — GeneratedImage.tsx provides download/share/regenerate/edit/combine/resize/preview for images; other file types (PDF/DOCX/XLSX/etc.) not fully covered by equivalent cards.
+- 5.4 Secret chat creation, WebAuthn/password unlock, auto-lock and ciphertext-only storage: NOT DONE (crypto helpers only).
 - 5.5 Monthly feedback survey and feature-news campaigns: NOT DONE.
 - 5.6 Server task events and reconnect-safe live work timer: NOT DONE.
 
 ### Phase 6 — Verification
-- 6.1 `npm test` / `npm run build`: NOT RUN — repository scripts confirm `vitest run` and `vite build`, but no website build/test workflow was run; the Android full-system verification skipped website source download, Vitest, lint and build.
+- 6.1 `npm test` / `npm run build`: NOT RUN in this session.
 - 6.2 Browser QA at 360, 768 and 1280px, voice, Teams, onboarding, theme, secret chat, notifications and expiry: NOT DONE.
 
 Status note: Source changes are committed to `main`; they are not a claim of production deployment or runtime acceptance. Complete the listed verification before release.
+
 ### Phase 1 continuation — implementation checkpoint (2026-11-02)
 - Main Chat dictation recording is capped at 25 seconds; transcription already has a 25-second AbortController timeout, retry and discard. `src/hooks/use-dictation.ts` — DONE in source, NOT TESTED.
 - Existing ChatWindow already renders microphone + text input on the first composer row and the Plus menu + model selector on the second; `src/components/chat/ChatWindow.tsx` — DONE in source, NOT browser-tested at 360/768/1280px.
@@ -106,14 +107,27 @@ Status note: Source changes are committed to `main`; they are not a claim of pro
 - The website MemoryPanel is already mounted in Settings. Rolling chat summaries, explicit master-off across all client paths, and Android parity remain NOT DONE / NOT VERIFIED. memoryPrompt currently includes up to 120 stored facts; it is not a rolling conversation-summary implementation.
 - BqStreamText and useElapsed remain unmounted. Business Studio storage/expiry placeholders, dedicated Training Storage dashboard and server-backed app expiry UI remain NOT DONE / NOT VERIFIED.
 
-### Phase 4 — Chat and secret chat
-- Main website ChatWindow now mounts AppMenu with Markdown export, native share, clear and delete callbacks; delete/clear use the authenticated /api/native/chats DELETE handler. Evidence: src/components/chat/ChatWindow.tsx lines 45–74 and 105–118; src/routes/api/native/chats.ts DELETE handler. DONE in source, NOT browser-tested.
-- Rename, Add to project, Add to secret chat, PDF/Word/text export and generated-file cards/viewer remain NOT DONE. The existing export is Markdown only.
-- Website and Android SecretChatCrypto helpers exist, but no secret-chat creation/unlock UI, recovery workflow, WebAuthn/biometric integration, auto-lock, ciphertext-only sync or history/search/export/memory/training exclusion path was implemented. NOT DONE.
+### Phase 4 — Chat and secret chat (updated 2026-11-02)
+- Main website ChatWindow mounts AppMenu. Conversation actions now include:
+  - Delete / Clear (authenticated `/api/native/chats` DELETE)
+  - Rename (authenticated PATCH, title 1–120 chars)
+  - Share (Web Share API or clipboard)
+  - Download Markdown / plain text / Word-compatible RTF / Print-or-Save PDF (all branded BQ Sqwad Technologies / BQ Sqwad AI)
+  - Add to project (optional callback; honest fallback navigates to Organization AI)
+  - Add to secret chat (optional callback; honest message that full lifecycle is still connecting)
+  Evidence: `src/components/AppMenu.tsx` (commit `ccd1aff9460a3ed64682009b857cc8cf88a211ef`), `src/components/chat/ChatWindow.tsx`, `src/routes/api/native/chats.ts` PATCH/DELETE.
+- GeneratedImage card: download, share, regenerate, edit, combine, resize, full-screen preview — DONE for images. Other generated file types still partial.
+- Website and Android SecretChatCrypto helpers exist (`src/lib/secret-chat-crypto.ts`, Android `SecretChatCrypto.kt`). Full secret-chat creation / unlock / recovery / auto-lock / FLAG_SECURE / ciphertext-only sync / exclusion from history/search/exports/memory/training remains NOT DONE.
 - Coding hint, server taskStarted/phase/taskEnded events and live timer, and complete team chat branding remain NOT DONE / NOT VERIFIED.
-- No website Vitest suite, lint, build, Worker tests, Android unit tests/build, browser/device QA or production deploy was run in this continuation. GitHub file editing did not provide a checked-out build runtime or production credentials.
+- No full website Vitest/lint/build, Worker tests, Android unit tests/build, browser/device QA or production deploy was run in this continuation. GitHub file editing did not provide a checked-out build runtime or production credentials.
 
 ### Phase 5–7 scheduler continuation — 2026-11-02
 - The existing secret-authenticated `/api/public/billing-renew` scheduler now runs Contact Sales custom-plan expiry and the existing daily plan-expiry/usage alert processor in addition to trial reminders, renewals and pending refunds. Response reports expired custom plans and alert counts. Evidence: `src/routes/api/public/billing-renew.ts` — DONE in source; endpoint was not invoked because production cron credentials are not available.
 - Contact Sales activation/cancellation/expiry canonical entitlement writes remain in `src/lib/admin-tags-tasks.server.ts` — DONE in source, not runtime-tested. The automatic expiry path depends on the already-configured external scheduler actually calling `/api/public/billing-renew`; scheduler configuration and execution are NOT VERIFIED.
 - Website `/tasks` route and authenticated task assignment/status functions exist; Android My Tasks and tag dashboards remain NOT DONE. Phase 5 production verification/integrations, Business Inbox staff workflow, two-person export, Training Storage exclusions, Organization AI/analytics parity, all builds/tests and manual QA remain NOT DONE / NOT RUN as listed above.
+
+## Phase 2–4 close-out note (2026-11-02)
+- Conversation menu (website) is now feature-complete for the required action list at the UI level; backend persistence for rename/delete is present; project/secret-chat deep linking is still partial.
+- Exports are implemented and branded.
+- Secret chat, rolling memory summaries, master memory-off, live work timer, coding hint, full generated-file type coverage, Training Storage admin dashboard, and end-to-end builds/QA remain open.
+- Do not mark Phases 2–4 complete until the acceptance criteria and verification steps in the handoff are satisfied.
