@@ -35,3 +35,34 @@ export const markAllNotificationsSeen = createServerFn({ method: "POST" })
     const { markAllNotificationsRead } = await import("@/lib/notifications.server");
     return { changed: await markAllNotificationsRead(user.uid) };
   });
+
+const preferenceInput = auth.extend({
+  inAppEnabled: z.boolean().optional(),
+  pushEnabled: z.boolean().optional(),
+  mutedKinds: z.array(z.enum([
+    "chat", "image", "video", "video-edit", "file", "training", "system",
+    "team_invite", "team_join", "team_message", "task", "sales", "plan", "credits",
+  ])).max(14).optional(),
+});
+
+export const getMyNotificationPreferences = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => auth.parse(data))
+  .handler(async ({ data }) => {
+    const { verifyIdToken } = await import("@/lib/firebase-admin.server");
+    const user = await verifyIdToken(data.idToken);
+    const { getNotificationPreferences } = await import("@/lib/notifications.server");
+    return getNotificationPreferences(user.uid);
+  });
+
+export const saveMyNotificationPreferences = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => preferenceInput.parse(data))
+  .handler(async ({ data }) => {
+    const { verifyIdToken } = await import("@/lib/firebase-admin.server");
+    const user = await verifyIdToken(data.idToken);
+    const { saveNotificationPreferences } = await import("@/lib/notifications.server");
+    return saveNotificationPreferences(user.uid, {
+      ...(data.inAppEnabled === undefined ? {} : { inAppEnabled: data.inAppEnabled }),
+      ...(data.pushEnabled === undefined ? {} : { pushEnabled: data.pushEnabled }),
+      ...(data.mutedKinds === undefined ? {} : { mutedKinds: data.mutedKinds }),
+    });
+  });
