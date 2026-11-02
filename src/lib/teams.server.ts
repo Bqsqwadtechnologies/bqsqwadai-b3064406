@@ -523,8 +523,12 @@ export async function setTeamMemberMessagePrice(
   return price;
 }
 
+export function clampTeamMemberLimit(limit = 500): number {
+  return Math.max(1, Math.min(500, Math.floor(Number(limit) || 500)));
+}
+
 export async function listMembers(teamId: string, limit = 500): Promise<TeamMember[]> {
-  const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 500)));
+  const safeLimit = clampTeamMemberLimit(limit);
   const rows = await adminListDocs(`teams/${teamId}/members`);
   return rows
     .map((r) => toMember(r, teamId, str(r.id)))
