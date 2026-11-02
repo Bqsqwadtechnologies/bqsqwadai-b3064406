@@ -253,6 +253,9 @@ function ReferralDashboard() {
               data.tasks.map((task) => {
                 const done = claimCount.get(task.id) ?? 0;
                 const maxed = task.maxCompletions > 0 && done >= task.maxCompletions;
+                const requiresReview =
+                  task.verification !== "self-declared" ||
+                  (task.rewardType !== "none" && task.rewardAmount > 0);
                 return (
                   <article key={task.id} className="panel flex flex-wrap items-center gap-3 p-4">
                     <div className="min-w-[220px] flex-1">
@@ -275,13 +278,13 @@ function ReferralDashboard() {
                     <Button
                       size="sm"
                       variant="hero"
-                      disabled={maxed || claiming === task.id}
+                      disabled={maxed || requiresReview || claiming === task.id}
                       onClick={() => void claim(task.id)}
                     >
                       {claiming === task.id ? (
                         <Loader2 className="mr-2 size-4 animate-spin" />
                       ) : null}
-                      {maxed ? "Completed" : "Mark complete"}
+                      {requiresReview ? "Requires verification" : maxed ? "Completed" : "Mark complete"}
                     </Button>
                   </article>
                 );
