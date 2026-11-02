@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { Mic } from "lucide-react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useAuth } from "@/lib/auth-context";
@@ -11,6 +12,9 @@ import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/component
 import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { LogoMark } from "@/components/Logo";
+import { Button } from "@/components/ui/button";
+import { DictationBar } from "@/components/chat/DictationBar";
+import { useDictation } from "@/hooks/use-dictation";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -18,33 +22,51 @@ async function idToken(): Promise<string> {
   return current.getIdToken();
 }
 
-/**
- * Chat shell with model selector + plus menu (Prompt G).
- * Restored after an accidental empty-file commit; history/attachments can be
- * re-layered from the previous ChatWindow revision when needed.
- */
 export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
+  const [dictationError, setDictationError] = useState<string | null>(null);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
 
   const transport = useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: "/api/chat",
-        headers: async () => ({ Authorization: `Bearer ${await idToken()}` }),
-        body: async () => ({
-          chatId,
-          userName: profile?.fullName ?? "",
-          modelKey: selectedModelKey,
-        }),
-      }),
+    () => new DefaultChatTransport({
+      api: "/api/chat",
+      headers: async () => ({ Authorization: `Bearer ${await idToken()}` }),
+      body: async () => ({ chatId, userName: profile?.fullName ?? "", modelKey: selectedModelKey }),
+    }),
     [chatId, profile?.fullName, selectedModelKey],
   );
 
   const { messages, sendMessage, status } = useChat({ id: chatId, transport });
   const isBusy = status === "submitted" || status === "streaming";
+  const appendTranscript = useCallback((text: string) => {
+    setInput((current) => [current.trim(), text.trim()].filter(Boolean).join(current.trim() ? " " : ""));
+    setDictationError(null);
+  }, []);
+  const sendTranscript = useCallback(async (text: string) => {
+    if (!user) { promptSignIn(); return; }
+    const combined = [input.trim(), text.trim()].filter(Boolean).join(" ");
+    if (!combined || isBusy) return;
+    setInput("");
+    await sendMessage({ text: combined } as any);
+  }, [input, isBusy, sendMessage, user]);
+  const dictation = useDictation({
+    manual: true,
+    autoTranscribe: false,
+    onTranscribed: appendTranscript,
+    onSend: sendTranscript,
+    onError: setDictationError,
+  });
+
+  const submit = async () => {
+    const text = input.trim();
+    if (!text || isBusy) return;
+    if (!user) { promptSignIn(); return; }
+    setInput("");
+    await sendMessage({ text } as any);
+  };
 
   return (
     <div className="relative isolate flex h-dvh flex-col bg-background">
@@ -59,57 +81,63 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <Conversation className="flex-1">
         <ConversationContent className="space-y-4 p-4">
           {messages.length === 0 ? (
-            <ConversationEmptyState
-              title="Start a conversation"
-              description="Choose a model under the box, then ask anything."
-            />
-          ) : (
-            messages.map((m) => (
-              <Message key={m.id} from={m.role}>
-                <MessageContent>
-                  <MessageResponse>
-                    {(m.parts as any[] | undefined)
-                      ?.filter((p) => p.type === "text")
-                      .map((p) => p.text)
-                      .join("") || (m as any).content || ""}
-                  </MessageResponse>
-                </MessageContent>
-              </Message>
-            ))
-          )}
+            <ConversationEmptyState title="Start a conversation" description="Choose a model under the box, then ask anything." />
+          ) : messages.map((m) => (
+            <Message key={m.id} from={m.role}>
+              <MessageContent><MessageResponse>{(m.parts as any[] | undefined)?.filter((p) => p.type === "text").map((p) => p.text).join("") || (m as any).content || ""}</MessageResponse></MessageContent>
+            </Message>
+          ))}
         </ConversationContent>
       </Conversation>
 
-      <div id="chat-composer-container" className="border-t bg-background p-3">
-        <ChatComposerExtras
-          selectedModelKey={selectedModelKey}
-          onModelSelect={setSelectedModel}
-          onBuyCredits={() => navigate({ to: "/plans" as any })}
-          onPlusAction={(_action: PlusAction) => {
-            /* attachment tray can be reconnected without blocking chat */
-          }}
-        />
-        <PromptInput
-          className="mt-2"
-          onSubmit={async () => {
-            const text = input.trim();
-            if (!text || isBusy) return;
-            if (!user) {
-              promptSignIn();
-              return;
-            }
-            setInput("");
-            await sendMessage({ text } as any);
-          }}
-        >
-          <PromptInputTextarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Message BQ Sqwad AI…"
-            disabled={isBusy}
-          />
-          <PromptInputSubmit disabled={isBusy || !input.trim()} />
-        </PromptInput>
+      <div id="chat-composer-container" className="border-t border-transparent bg-transparent px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2">
+        <div className="rounded-[24px] border border-border/70 bg-background p-2 shadow-sm">
+          {dictation.state !== "idle" ? (
+            <DictationBar
+              state={dictation.state}
+              level={dictation.level}
+              seconds={dictation.seconds}
+              language={dictation.language}
+              onLanguageChange={dictation.setLanguage}
+              onStop={dictation.stop}
+              onTranscribe={() => dictation.finishAndTranscribe(false)}
+              onSend={() => dictation.finishAndTranscribe(true)}
+              onDiscard={dictation.cancel}
+              onRetry={dictation.retry}
+              errorMessage={dictationError}
+            />
+          ) : (
+            <>
+              <PromptInput className="flex w-full flex-row items-center gap-2" onSubmit={submit}>
+                <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 shrink-0 rounded-full">
+                  <Mic className="size-5" />
+                </Button>
+                <PromptInputTextarea
+                  value={input}
+                  onChange={(e) => {
+                    if (!input.trim() && e.target.value === "/") { setModelPickerOpen(true); return; }
+                    setInput(e.target.value);
+                  }}
+                  placeholder="Message BQ Sqwad AI…"
+                  disabled={isBusy}
+                  className="min-h-10 max-h-36 min-w-0 flex-1 resize-none px-1 py-2"
+                />
+                <PromptInputSubmit disabled={isBusy || !input.trim()} />
+              </PromptInput>
+              <div className="mt-1 flex min-h-8 items-center gap-2 pl-1">
+                <ChatComposerExtras
+                  selectedModelKey={selectedModelKey}
+                  onModelSelect={setSelectedModel}
+                  onBuyCredits={() => navigate({ to: "/plans" as any })}
+                  onPlusAction={(_action: PlusAction) => { /* attachment handlers are connected in the attachment phase */ }}
+                  modelPickerOpen={modelPickerOpen}
+                  onModelPickerOpenChange={setModelPickerOpen}
+                  className="flex items-center gap-2"
+                />
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
