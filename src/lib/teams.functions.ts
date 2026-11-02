@@ -90,7 +90,8 @@ export const teamGet = createServerFn({ method: "POST" }).inputValidator((data: 
   if (!team) throw new Error("Team not found.");
   const member = await teams.getMember(team.id, user.uid);
   const balance = await teams.getTeamCreditBalance(team.id);
-  return { team, member, balance };
+  const memberMessagePriceCredits = await featurePrice("team_member_message");
+  return { team, member, balance, memberMessagePriceCredits };
 });
 
 export const teamListMembers = createServerFn({ method: "POST" }).inputValidator((data: {
