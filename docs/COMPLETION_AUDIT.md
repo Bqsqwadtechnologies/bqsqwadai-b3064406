@@ -131,3 +131,11 @@ Status note: Source changes are committed to `main`; they are not a claim of pro
 - Exports are implemented and branded.
 - Secret chat, rolling memory summaries, master memory-off, live work timer, coding hint, full generated-file type coverage, Training Storage admin dashboard, and end-to-end builds/QA remain open.
 - Do not mark Phases 2–4 complete until the acceptance criteria and verification steps in the handoff are satisfied.
+
+
+## Additional source hardening — 2026-11-02
+- Business vault export approval helpers now require an authenticated admin object for both request and approval, generate collision-resistant request IDs, bind approval to the stored requester, reject self-approval, require pending status and a 24-hour approval window, and reject malformed/expired requests. Storage meter inputs are normalized to finite non-negative values and add-on offers require a real quota plus an active plan. Source: `src/lib/business-vault.server.ts`; commit `45077c971d3345fbfe52e5a4436503ab86ae8663`.
+- Added regression cases for invalid/expired entitlements, malformed storage values, quota threshold behavior, and distinct-admin export approval. Source: `src/lib/business-vault.test.ts`; commit `a55efc13de9eee8b33b481caed7319c9a61d752d`.
+- Website Teams public-join and private-request approval now use atomic membership state transitions and atomic team-count increments, preventing concurrent duplicate join/approval requests from inflating the active member count. Source: `src/lib/teams.server.ts`; commit `b3978d8ca88739f96598003d21a3d67011fe632e`.
+- Worker Teams join/approve/leave now use Firestore update-time compare-and-set transitions and atomic count updates; leaving marks the membership as left rather than racing deletes/decrements. Source: `cloudflare-worker/src/teams-sqwad-native.js`; commit `ddcbf3205f67703a4e6e26b00f421399543b0c01`.
+- These are source changes only. No website tests/build, Worker tests/check, Android tests/build, browser/device QA, production deployment, or live concurrency test was run. The export request/approval helpers still require wiring to an authorized admin UI/API and a real export generation + secure delivery pipeline; do not treat the helper hardening as a completed export workflow.
