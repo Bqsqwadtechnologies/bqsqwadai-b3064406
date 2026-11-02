@@ -156,9 +156,7 @@ export const teamPostMessage = createServerFn({ method: "POST" }).inputValidator
   }
   const price = await featurePrice("team_member_message");
   const requestId = newId();
-  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text, {
-    creditsCharged: price,
-  });
+  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text, price);
   try {
     if (price > 0) {
       await spendCredits({
