@@ -113,3 +113,15 @@ export const adminSyncPlanCatalog = createServerFn({ method: "POST" })
     const { syncPlanCatalog } = await import("./subscriptions.server");
     return syncPlanCatalog();
   });
+
+/** One-time migration. Only a Super Admin with an unlocked admin session may run it. */
+export const adminBackfillPaystackEntitlements = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
+  .handler(async ({ data }) => {
+    const access = await import("@/lib/admin-access.server");
+    const guard = await import("@/lib/learning-guard.server");
+    const identity = await access.requirePermission(data.idToken, "pricing.manage", await guard.callerIp());
+    if (identity.role !== "super_admin") throw new Error("Forbidden: Super Admin access required.");
+    const { backfillActivePaystackEntitlements } = await import("./subscriptions.server");
+    return backfillActivePaystackEntitlements();
+  });
