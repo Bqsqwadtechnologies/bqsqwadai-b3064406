@@ -24,6 +24,7 @@ export type ConversationActions = {
   modelLabel: string;
   onClear: () => void;
   onDelete: () => void;
+  onRename?: (title: string) => void;
 };
 
 export function transcript(messages: UIMessage[]): string {
@@ -119,6 +120,12 @@ export function AppMenu({
                 onSelect={() => void shareConversation()}
               >
                 Share conversation
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={emptyConversation || !conversation.onRename} onSelect={() => {
+                const next = window.prompt("Rename conversation", conversation.title)?.trim();
+                if (next) conversation.onRename?.(next.slice(0, 120));
+              }}>
+                Rename conversation
               </DropdownMenuItem>
               <DropdownMenuItem disabled={emptyConversation} onSelect={conversation.onClear}>
                 Clear conversation
