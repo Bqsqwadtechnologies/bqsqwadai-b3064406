@@ -1,4 +1,4 @@
-import { ExternalLink, Plug, ShieldCheck, X } from "lucide-react";
+import { Copy, ExternalLink, Plug, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { extractComposioRedirect, validateComposioRedirect } from "@/lib/composio-link";
@@ -61,6 +61,36 @@ export function ConnectorsPanel() {
   const [accessModeByToolkit, setAccessModeByToolkit] = useState<Record<string, "read_only" | "full_access">>({});
   const [savingAccessToolkit, setSavingAccessToolkit] = useState<string | null>(null);
   const [accessSaveError, setAccessSaveError] = useState<string | null>(null);
+  const [mcpToken, setMcpToken] = useState<string | null>(null);
+  const [mcpTokenBusy, setMcpTokenBusy] = useState(false);
+
+  const generateMcpToken = async () => {
+    const user = getFirebaseAuth().currentUser;
+    if (!user) {
+      setConnectionError("Sign in to BQ Sqwad AI before creating an agent connection.");
+      return;
+    }
+    setMcpTokenBusy(true);
+    setConnectionError(null);
+    try {
+      // Firebase ID tokens are short-lived (about one hour). The MCP server
+      // verifies their signature, issuer and project audience before dispatch.
+      setMcpToken(await user.getIdToken(true));
+    } catch {
+      setConnectionError("Could not create a connection token. Please sign in again.");
+    } finally {
+      setMcpTokenBusy(false);
+    }
+  };
+
+  const copyMcpToken = async () => {
+    if (!mcpToken) return;
+    try {
+      await navigator.clipboard.writeText(mcpToken);
+    } catch {
+      setConnectionError("Clipboard access failed. Generate a new token and try again.");
+    }
+  };
 
   const refreshConnector = useCallback(async (connector: Connector) => {
     const user = getFirebaseAuth().currentUser;
@@ -235,6 +265,31 @@ export function ConnectorsPanel() {
             Connect your approved services through BQ Sqwad AI's secure Cloudflare backend. Composio provides the hosted authorization screen for this connection flow; seeing Composio during sign-in is expected and does not replace BQ Sqwad AI. Your Composio API key stays on the server, and each service is authorized separately.
           </p>
         </div>
+      </div>
+      <div className="space-y-3 rounded-2xl border border-border/70 bg-background/70 p-4">
+        <div>
+          <h3 className="font-semibold text-foreground">Connect a BQ account to an AI agent</h3>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+            MCP endpoint: <code>https://bqsqwadai.com/mcp</code>. Generate a temporary Firebase sign-in token and configure your MCP client to send it as a Bearer token. It expires in about one hour; create a fresh one when needed. Never share it publicly.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Account authentication is enforced. The current MCP tool provides the public BQ catalog only; private chats, credits and business records are not exposed.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={mcpTokenBusy} onClick={() => void generateMcpToken()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+            {mcpTokenBusy ? "Generating…" : "Generate temporary connection token"}
+          </button>
+          {mcpToken && (
+            <button type="button" onClick={() => void copyMcpToken()} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground">
+              <Copy className="size-4" /> Copy token
+            </button>
+          )}
+        </div>
+        {mcpToken && (
+          <textarea readOnly value={mcpToken} rows={3} aria-label="Temporary MCP connection token" className="w-full rounded-xl border border-border bg-muted/30 p-3 font-mono text-xs text-foreground" />
+        )}
+        {connectionError && <p role="alert" className="text-sm text-destructive">{connectionError}</p>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {CONNECTORS.map((connector) => (
