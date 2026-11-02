@@ -154,7 +154,7 @@ ${escapeRtf(body)}
     const body = exportBody();
     if (!body || !conversation) return;
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
-      "&": "&", "<": "<", ">": ">", '"': """, "'": "&#39;",
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[char] ?? char);
     const printWindow = window.open("", "_blank");
     if (!printWindow) return toast.error("Allow pop-ups to print or save this conversation as PDF.");
