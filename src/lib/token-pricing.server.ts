@@ -8,7 +8,7 @@
  */
 import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
-import type { ChargeBreakdown, GenerationRule, TokenRule } from "@/lib/token-pricing";
+import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken, type ChargeBreakdown, type GenerationRule, type TokenRule } from "@/lib/token-pricing";
 import { DEFAULT_SEARCH_CREDITS } from "@/lib/usage-billing-policy";
 import { tokenRates } from "@/lib/provider-rate-defaults";
 
@@ -26,26 +26,20 @@ export class PricingUnavailableError extends Error {
 }
 
 function toTokenRule(row: Row): TokenRule {
-  const ratesOk = [row.inputCreditsPer1k, row.cachedInputCreditsPer1k, row.outputCreditsPer1k].every(
-    (rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0,
+  const ratesOk = [creditsPerToken(row), cachedInputCreditsPerToken(row), outputCreditsPerToken(row)].every(
+    (rate) => Number.isFinite(rate) && rate >= 0,
   );
   return {
     ...tokenRates(row),
     id: str(row.id),
     model: str(row.model, "*"),
     provider: str(row.provider),
-    inputCreditsPer1k:
-      typeof row.inputCreditsPer1k === "number" && Number.isFinite(row.inputCreditsPer1k)
-        ? row.inputCreditsPer1k
-        : Number.NaN,
-    cachedInputCreditsPer1k:
-      typeof row.cachedInputCreditsPer1k === "number" && Number.isFinite(row.cachedInputCreditsPer1k)
-        ? row.cachedInputCreditsPer1k
-        : Number.NaN,
-    outputCreditsPer1k:
-      typeof row.outputCreditsPer1k === "number" && Number.isFinite(row.outputCreditsPer1k)
-        ? row.outputCreditsPer1k
-        : Number.NaN,
+    inputCreditsPerToken: creditsPerToken(row),
+    inputCreditsPer1k: creditsPerToken(row) * 1000,
+    cachedInputCreditsPerToken: cachedInputCreditsPerToken(row),
+    cachedInputCreditsPer1k: cachedInputCreditsPerToken(row) * 1000,
+    outputCreditsPerToken: outputCreditsPerToken(row),
+    outputCreditsPer1k: outputCreditsPerToken(row) * 1000,
     priceConfigurationError: !ratesOk,
     inputUsdPerMillion: typeof row.inputUsdPerMillion === "number" ? row.inputUsdPerMillion : undefined,
     outputUsdPerMillion: typeof row.outputUsdPerMillion === "number" ? row.outputUsdPerMillion : undefined,
@@ -121,6 +115,9 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
   const record: TokenRule = {
     ...rule,
     ...rates,
+    inputCreditsPerToken: creditsPerToken(rule),
+    cachedInputCreditsPerToken: cachedInputCreditsPerToken(rule),
+    outputCreditsPerToken: outputCreditsPerToken(rule),
     id,
     version: Math.max(1, rule.version) + (rule.id ? 1 : 0),
     effectiveFrom: rule.effectiveFrom || now(),
@@ -183,8 +180,8 @@ export async function resolveTokenRule(input: {
   const rules = (await listTokenRules()).filter((rule) => {
     if (rule.status !== "active") return false;
     if (
-      ![rule.inputCreditsPer1k, rule.cachedInputCreditsPer1k, rule.outputCreditsPer1k].every(
-        (rate) => typeof rate === "number" && Number.isFinite(rate) && rate >= 0,
+      ![creditsPerToken(rule), cachedInputCreditsPerToken(rule), outputCreditsPerToken(rule)].every(
+        (rate) => Number.isFinite(rate) && rate >= 0,
       )
     ) {
       return false;
