@@ -11,7 +11,9 @@
  * link, which the business configures here. Sensitive data typed by a customer
  * is redacted before it is stored or sent to the AI.
  */
-import { adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
+import { SignJWT, jwtVerify } from "jose";
+import { createHash } from "node:crypto";
+import { adminGetDoc, adminQuery, adminSetDoc, adminUpdateAtomic } from "@/lib/firebase-admin.server";
 
 export type ServiceField = { key: string; label: string; required: boolean };
 export type ServiceFlow = {
@@ -21,6 +23,7 @@ export type ServiceFlow = {
   fields: ServiceField[];
   /** Official page where the customer finishes verification themselves. */
   officialLink: string;
+  verificationStep?: "phone_ownership" | "bvn_nin" | "document" | "face";
   enabled: boolean;
 };
 export type ServiceConfig = {
@@ -48,6 +51,51 @@ export type ServiceRequest = {
 };
 
 export const REQUEST_STATUSES: RequestStatus[] = ["submitted", "in_review", "awaiting_customer", "completed", "rejected"];
+const VERIFICATION_STEPS = ["phone_ownership", "bvn_nin", "document", "face"] as const;
+type VerificationStep = typeof VERIFICATION_STEPS[number];
+
+function verificationSecret(): Uint8Array {
+  const secret = process.env.VERIFY_LINK_SECRET;
+  if (!secret || secret.length < 32) throw new Error("Business verification links are not configured.");
+  return new TextEncoder().encode(secret);
+}
+
+export async function createBusinessVerificationToken(input: { ownerUid: string; flowId: string; step: VerificationStep }): Promise<string> {
+  if (!VERIFICATION_STEPS.includes(input.step)) throw new Error("Unsupported verification step.");
+  const cfg = await getServiceConfig(input.ownerUid);
+  const flow = cfg.flows.find((item) => item.enabled && item.id === input.flowId);
+  if (!flow?.officialLink || !/^https:\/\//i.test(flow.officialLink)) throw new Error("An official HTTPS verification link is required.");
+  return new SignJWT({ ownerUid: input.ownerUid, flowId: input.flowId, step: input.step })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuer("bq-sqwad-ai")
+    .setAudience("business-verification")
+    .setJti(crypto.randomUUID())
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(verificationSecret());
+}
+
+export async function verifyBusinessVerificationToken(token: string): Promise<{ step: VerificationStep; businessName: string; officialLink: string }> {
+  const { payload } = await jwtVerify(token, verificationSecret(), { issuer: "bq-sqwad-ai", audience: "business-verification", algorithms: ["HS256"] });
+  const ownerUid = typeof payload.ownerUid === "string" ? payload.ownerUid : "";
+  const flowId = typeof payload.flowId === "string" ? payload.flowId : "";
+  const step = typeof payload.step === "string" && VERIFICATION_STEPS.includes(payload.step as VerificationStep) ? payload.step as VerificationStep : null;
+  const jti = typeof payload.jti === "string" ? payload.jti : "";
+  if (!ownerUid || !flowId || !step || !jti) throw new Error("This verification link is invalid.");
+  const cfg = await getServiceConfig(ownerUid);
+  const flow = cfg.flows.find((item) => item.enabled && item.id === flowId && item.verificationStep === step);
+  if (!flow?.officialLink || !/^https:\/\//i.test(flow.officialLink)) throw new Error("This verification link is no longer available.");
+  const url = new URL(flow.officialLink);
+  if (url.username || url.password) throw new Error("The configured verification link is invalid.");
+  const hash = createHash("sha256").update(token).digest("hex");
+  await adminUpdateAtomic("businessVerificationTokens/" + jti, (current) => {
+    const attempts = Number(current?.attempts ?? 0);
+    if (current?.status === "consumed") throw new Error("This verification link has already been used.");
+    if (attempts >= 5) throw new Error("Too many verification attempts. Request a new link.");
+    return { patch: { status: "consumed", attempts: attempts + 1, timestamp: new Date().toISOString(), hash }, result: true };
+  });
+  return { step, businessName: flow.name, officialLink: url.toString() };
+}
 
 const EMPTY: ServiceConfig = { enabled: false, menuIntro: "", flows: [] };
 
@@ -273,7 +321,16 @@ export async function handleFileRequest(input: {
     const missing = flow.fields.filter((f) => f.required && !parsed.data?.[f.key]);
     if (missing.length) return { reply: `${stripped}\n\nI still need: ${missing.map((f) => f.label).join(", ")}.`, request: null };
     const request = await createServiceRequest({ ...input, flow, data: parsed.data ?? {} });
-    const link = flow.officialLink ? `\nTo finish, verify yourself securely on the official page: ${flow.officialLink}\nNever share your password, PIN or OTP with anyone, including me.` : "";
+    let verificationUrl = flow.officialLink;
+    if (flow.officialLink && flow.verificationStep) {
+      try {
+        const token = await createBusinessVerificationToken({ ownerUid: input.ownerUid, flowId: flow.id, step: flow.verificationStep });
+        verificationUrl = "https://bqsqwadai.com/verify/" + token;
+      } catch {
+        // Retain the configured official handoff if the dedicated signing secret is absent.
+      }
+    }
+    const link = verificationUrl ? `\nTo finish, verify yourself securely on the official page: ${verificationUrl}\nNever share your password, PIN or OTP with anyone, including me.` : "";
     return { reply: `${stripped}\n\nYour ${flow.name} request is filed. Reference: ${request.reference}. Send this reference any time to check its status.${link}`.trim(), request };
   } catch {
     return { reply: stripped, request: null };
