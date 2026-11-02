@@ -127,6 +127,27 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
     updatedAt: now(),
   };
   await adminSetDoc(`tokenPricingRules/${id}`, record as never);
+
+  // Keep the canonical BQ model catalogue's customer rates in sync with the
+  // same live rule used by website and Worker token settlement.
+  const normalizedModel = String(record.model || "").trim().toLowerCase();
+  const modelKey = normalizedModel === "gpt-6-luna" ? "bq-7-star"
+    : normalizedModel === "gpt-5.6-luna" ? "bq-codron" : "";
+  if (modelKey && record.provider.toLowerCase() === "openai") {
+    const catalogPath = `aiModelCatalog/${modelKey}`;
+    const catalog = await adminGetDoc(catalogPath);
+    if (catalog) {
+      await adminSetDoc(catalogPath, {
+        ...catalog,
+        pricing: {
+          inputCreditsPerToken: String(record.inputCreditsPer1k / 1000),
+          cachedInputCreditsPerToken: String(record.cachedInputCreditsPer1k / 1000),
+          outputCreditsPerToken: String(record.outputCreditsPer1k / 1000),
+        },
+        updatedAt: new Date().toISOString(),
+      } as never);
+    }
+  }
   return record;
 }
 
