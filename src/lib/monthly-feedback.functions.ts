@@ -46,25 +46,40 @@ export const submitMonthlyFeedback = createServerFn({ method: "POST" })
     const period = periodKey();
     const id = period + "_" + user.uid;
     const now = new Date().toISOString();
-    await admin.adminUpdateAtomic("monthlyFeedback/" + id, (existing) => {
-      if (existing) throw new Error("You have already submitted this month's feedback.");
-      return {
-        patch: {
-          id,
-          period,
-          uid: user.uid,
-          email: user.email || "",
-          receiverUid,
-          rating: data.rating,
-          category: data.category,
-          comment: data.comment.slice(0, 1200),
-          status: "new",
-          createdAt: now,
-          updatedAt: now,
-        },
-        result: true,
-      };
-    });
+    const existing = await admin.adminGetDoc("monthlyFeedback/" + id);
+    if (!existing) {
+      try {
+        await admin.adminUpdateAtomic("monthlyFeedback/" + id, (current) => {
+          if (current) throw new Error("duplicate_monthly_feedback");
+          return {
+            patch: {
+              id,
+              period,
+              uid: user.uid,
+              email: user.email || "",
+              receiverUid,
+              rating: data.rating,
+              category: data.category,
+              comment: data.comment.slice(0, 1200),
+              status: "new",
+              createdAt: now,
+              updatedAt: now,
+            },
+            result: true,
+          };
+        });
+      } catch (error) {
+        // A concurrent retry may have committed the unique monthly record.
+        // Re-read it and finish notification delivery idempotently.
+        const committed = await admin.adminGetDoc("monthlyFeedback/" + id);
+        if (!committed || committed.uid !== user.uid) throw error;
+      }
+    } else if (existing.uid !== user.uid) {
+      throw new Error("Feedback record ownership conflict.");
+    }
+
+    // Deterministic notification ID makes delivery safely retryable if the
+    // first notification write failed after the feedback record committed.
     const notificationId = "monthly_feedback_" + id;
     await admin.adminSetDoc("notifications/" + receiverUid + "/items/" + notificationId, {
       id: notificationId,
@@ -72,7 +87,7 @@ export const submitMonthlyFeedback = createServerFn({ method: "POST" })
       title: "New monthly product feedback",
       body: "A user submitted a " + data.rating + "/5 rating for " + data.category + ".",
       read: false,
-      createdAt: now,
+      createdAt: existing?.createdAt || now,
       deepLink: "/admin",
     });
     return { ok: true, period };
