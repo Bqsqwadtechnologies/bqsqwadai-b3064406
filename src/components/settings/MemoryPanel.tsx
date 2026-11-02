@@ -261,7 +261,7 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
           </div>
         </div>
       </div>
-      <Button size="xl" onClick={add} disabled={busy || !key.trim() || !value.trim()} className="h-12 px-8">
+      <Button size="xl" onClick={add} disabled={!enabled || busy || !key.trim() || !value.trim()} className="h-12 px-8">
         {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
         Add memory
       </Button>
@@ -270,7 +270,7 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
         <div className="h-16 animate-pulse rounded-xl bg-muted/30" />
       ) : grouped.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nothing remembered yet. Add something above, or tell the assistant in chat.
+          Nothing remembered yet. Enable Assistant Memory to add facts or tell the assistant to remember them.
         </p>
 
       ) : (
@@ -317,8 +317,8 @@ export function MemoryPanel({ enabled }: { enabled: boolean }) {
                         </>
                       ) : (
                         <>
-                          <Button variant="ghost" size="icon" aria-label={entry.pinned ? `Unpin ${entry.key}` : `Pin ${entry.key}`} disabled={busy} onClick={() => void togglePinned(entry)}><Pin className={`h-4 w-4 ${entry.pinned ? "text-primary" : ""}`} /></Button>
-                          <Button variant="ghost" size="icon" aria-label={`Edit ${entry.key}`} disabled={busy} onClick={() => { setEditingId(entry.id); setCategory(entry.category); setKey(entry.key); setValue(entry.value); }}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" aria-label={entry.pinned ? `Unpin ${entry.key}` : `Pin ${entry.key}`} disabled={!enabled || busy} onClick={() => void togglePinned(entry)}><Pin className={`h-4 w-4 ${entry.pinned ? "text-primary" : ""}`} /></Button>
+                          <Button variant="ghost" size="icon" aria-label={`Edit ${entry.key}`} disabled={!enabled || busy} onClick={() => { setEditingId(entry.id); setCategory(entry.category); setKey(entry.key); setValue(entry.value); }}><Pencil className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="icon" aria-label={`Forget ${entry.key}`} disabled={busy} onClick={() => void remove(entry.id)}><Trash2 className="h-4 w-4" /></Button>
                         </>
                       )}
