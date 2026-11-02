@@ -4,6 +4,11 @@ import { Button } from "@/components/ui/button";
 import { getFirebaseAuth } from "@/lib/firebase";
 
 const WORKER = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
+async function adminToken() {
+  const user = getFirebaseAuth().currentUser;
+  if (!user) throw new Error("Sign in as an administrator first.");
+  return user.getIdToken();
+}
 type Snapshot = {
   defaultRetentionDays: number;
   scannedAccounts: number;
@@ -19,17 +24,11 @@ export function AdminFileBoxRetention() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const token = async () => {
-    const user = getFirebaseAuth().currentUser;
-    if (!user) throw new Error("Sign in as an administrator first.");
-    return user.getIdToken();
-  };
-
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const response = await fetch(`${WORKER}/admin/file-box-retention`, {
-        headers: { Authorization: `Bearer ${await token()}`, Accept: "application/json" },
+        headers: { Authorization: `Bearer ${await adminToken()}`, Accept: "application/json" },
         cache: "no-store",
       });
       const body = await response.json().catch(() => ({})) as Partial<Snapshot> & { error?: string };
