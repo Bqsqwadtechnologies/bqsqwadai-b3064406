@@ -38,3 +38,7 @@
 - The helpers are still not mounted behind a complete authorized admin request/review UI or an export generation/download service. The two-person export workflow remains incomplete until those paths and audit logging are connected and verified.
 - `getBusinessStudioMetrics` in `src/lib/business-workspace.functions.ts` already reads actual account-scoped plan expiry and `businessStorage/{uid}` values. This endpoint exists in source; UI consumption and runtime data accuracy still need verification.
 - No tests/builds/deployments were run for this update.
+
+
+## Metrics wiring correction — 2026-11-02
+- The earlier note that Business Studio still displays placeholder expiry/storage values is stale. `getBusinessStudioMetrics` reads the authenticated user's real Business entitlement expiry and `businessStorage/{uid}` record; `BusinessStudioMetrics` loads that server response and is mounted by `src/routes/business/studio.tsx`. This is implemented in source, but actual Firestore values and browser behavior remain unverified.
