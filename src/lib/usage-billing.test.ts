@@ -10,6 +10,20 @@ describe("website-admin credit pricing", () => {
     )).toBe(0.135);
   });
 
+  it("accepts canonical credits-per-token rates and legacy per-1k rates identically", () => {
+    const usage = { inputTokens: 3000, cachedInputTokens: 1000, outputTokens: 300 };
+    expect(tokenUsageCredits(usage, {
+      inputCreditsPerToken: 0.00003,
+      cachedInputCreditsPerToken: 0.000003,
+      outputCreditsPerToken: 0.00024,
+    })).toBe(0.135);
+    expect(tokenUsageCredits(usage, {
+      inputCreditsPer1k: 0.03,
+      cachedInputCreditsPer1k: 0.003,
+      outputCreditsPer1k: 0.24,
+    })).toBe(0.135);
+  });
+
   it("supports seven-decimal prices and intentionally free rates", () => {
     expect(tokenUsageCredits(
       { inputTokens: 1000, outputTokens: 0 },
