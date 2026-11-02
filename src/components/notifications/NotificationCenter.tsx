@@ -2,13 +2,15 @@
  * Notification bell + history + search.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, BellRing, Check, Loader2, Search } from "lucide-react";
+import { Bell, BellRing, Check, Loader2, Search, Settings2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   listMyNotifications,
   markAllNotificationsSeen,
   markNotificationSeen,
+  getMyNotificationPreferences,
+  saveMyNotificationPreferences,
 } from "@/lib/notifications.functions";
 import { enableBackgroundPush, pushConfigured, pushSupported, loadPushKey } from "@/lib/push-client";
 import { Button } from "@/components/ui/button";
@@ -70,6 +72,9 @@ export function NotificationCenter() {
   const [loading, setLoading] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNote, setPushNote] = useState<string | null>(null);
+  const [showPreferences, setShowPreferences] = useState(false);
+  const [preferences, setPreferences] = useState({ inAppEnabled: true, pushEnabled: true, mutedKinds: [] as string[] });
+  const [preferencesBusy, setPreferencesBusy] = useState(false);
   const [pushOn, setPushOn] = useState(
     typeof window !== "undefined" && "Notification" in window
       ? Notification.permission === "granted"
@@ -103,8 +108,11 @@ export function NotificationCenter() {
   }, [load]);
 
   useEffect(() => {
-    if (open) void load();
-  }, [open, load]);
+    if (open) {
+      void load();
+      void loadPreferences();
+    }
+  }, [open, load, loadPreferences]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -116,6 +124,43 @@ export function NotificationCenter() {
         (KIND_LABEL[r.kind] ?? r.kind).toLowerCase().includes(q),
     );
   }, [rows, query]);
+
+  const loadPreferences = useCallback(async () => {
+    const idToken = await token();
+    if (!idToken) return;
+    try {
+      const saved = await getMyNotificationPreferences({ data: { idToken } });
+      setPreferences({
+        inAppEnabled: saved.inAppEnabled !== false,
+        pushEnabled: saved.pushEnabled !== false,
+        mutedKinds: Array.isArray(saved.mutedKinds) ? saved.mutedKinds : [],
+      });
+    } catch {
+      /* keep safe defaults while offline */
+    }
+  }, [token]);
+
+  const savePreference = async (patch: Partial<typeof preferences>) => {
+    const idToken = await token();
+    if (!idToken) return;
+    const previous = preferences;
+    const next = { ...preferences, ...patch };
+    setPreferences(next);
+    setPreferencesBusy(true);
+    try {
+      const saved = await saveMyNotificationPreferences({ data: { idToken, ...next } });
+      setPreferences({
+        inAppEnabled: saved.inAppEnabled,
+        pushEnabled: saved.pushEnabled,
+        mutedKinds: saved.mutedKinds,
+      });
+    } catch {
+      setPreferences(previous);
+      setPushNote("Could not save notification preferences. Please try again.");
+    } finally {
+      setPreferencesBusy(false);
+    }
+  };
 
   const enablePush = async () => {
     const idToken = await token();
@@ -167,12 +212,46 @@ export function NotificationCenter() {
       <PopoverContent align="end" className="w-80 p-0">
         <div className="flex items-center justify-between border-b border-border/60 px-3 py-2">
           <span className="text-sm font-semibold">Notifications</span>
-          {unread > 0 && (
+          <div className="flex items-center gap-3">
+            <button
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:underline"
+              onClick={() => setShowPreferences((value) => !value)}
+              aria-expanded={showPreferences}
+            >
+              <Settings2 className="size-3" /> Preferences
+            </button>
+            {unread > 0 && (
             <button className="text-xs text-muted-foreground hover:underline" onClick={markAll}>
               Mark all read
             </button>
-          )}
+            )}
+          </div>
         </div>
+
+        {showPreferences && (
+          <div className="space-y-3 border-b border-border/60 px-3 py-3">
+            <p className="text-xs text-muted-foreground">Choose where BQ Sqwad AI can send account notifications.</p>
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span>In-app notification history</span>
+              <input
+                type="checkbox"
+                checked={preferences.inAppEnabled}
+                disabled={preferencesBusy}
+                onChange={(event) => void savePreference({ inAppEnabled: event.target.checked })}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span>Push notifications</span>
+              <input
+                type="checkbox"
+                checked={preferences.pushEnabled}
+                disabled={preferencesBusy}
+                onChange={(event) => void savePreference({ pushEnabled: event.target.checked })}
+              />
+            </label>
+            {preferencesBusy && <p className="text-xs text-muted-foreground">Saving preferences…</p>}
+          </div>
+        )}
 
         <div className="border-b border-border/60 px-3 py-2">
           <div className="relative">
