@@ -155,9 +155,7 @@ function geminiQuotaAvailable(): boolean {
  * Pool of gateway models for fallback rotation.
  */
 export type GatewayModelId =
-  | "openai/gpt-5.6-luna"
-  | "openai/gpt-5.6-terra"
-  | "openai/gpt-5.6-sol"
+  | "openai/gpt-6-luna"
   | "google/gemini-3.6-flash"
   | "google/gemini-exp-1206"
   | "anthropic/claude-3-5-sonnet"
@@ -166,9 +164,7 @@ export type GatewayModelId =
   | "openai/o1-preview";
 
 const GATEWAY_POOL: GatewayModelId[] = [
-  "openai/gpt-5.6-luna",
-  "openai/gpt-5.6-terra",
-  "openai/gpt-5.6-sol",
+  "openai/gpt-6-luna",
   "google/gemini-3.6-flash",
   "google/gemini-exp-1206",
   "anthropic/claude-3-5-sonnet",
