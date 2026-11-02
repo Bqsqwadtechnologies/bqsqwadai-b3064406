@@ -6,7 +6,7 @@
  * Provider USD costs are optional internal telemetry and never determine
  * customer credits. Missing customer rates must fail closed.
  */
-import { adminDeleteDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, adminGetDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken, type ChargeBreakdown, type GenerationRule, type TokenRule } from "@/lib/token-pricing";
 import { DEFAULT_SEARCH_CREDITS } from "@/lib/usage-billing-policy";
