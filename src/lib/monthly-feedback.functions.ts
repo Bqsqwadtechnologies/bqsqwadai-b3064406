@@ -38,9 +38,8 @@ export const submitMonthlyFeedback = createServerFn({ method: "POST" })
     const receiverUid = String(config?.receiverUid || "");
     if (config?.enabled !== true || !receiverUid) throw new Error("Monthly feedback is not open right now.");
     const receiver = await admin.adminGetDoc("users/" + receiverUid);
-    const staff = await admin.adminGetDoc("adminStaff/" + receiverUid);
     if (receiver?.isAdmin !== true) {
-      throw new Error("The configured feedback receiver is not an active administrator or staff member.");
+      throw new Error("The configured feedback receiver is not an administrator.");
     }
     const period = periodKey();
     const id = period + "_" + user.uid;
@@ -121,9 +120,8 @@ export const saveMonthlyFeedbackAdminConfig = createServerFn({ method: "POST" })
     if (data.enabled && !data.receiverUid) throw new Error("Choose an admin feedback receiver.");
     if (data.receiverUid) {
       const receiver = await admin.adminGetDoc("users/" + data.receiverUid);
-      const staff = await admin.adminGetDoc("adminStaff/" + data.receiverUid);
-      if (receiver?.isAdmin !== true && !(staff?.active === true)) {
-        throw new Error("The selected receiver is not an active administrator or staff member.");
+      if (receiver?.isAdmin !== true) {
+        throw new Error("The selected receiver must be an administrator.");
       }
     }
     await admin.adminSetDoc("adminAdvancedOptions/monthlyFeedback", {
