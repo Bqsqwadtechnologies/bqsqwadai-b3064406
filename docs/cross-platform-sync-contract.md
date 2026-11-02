@@ -63,3 +63,8 @@
 - Candidate preparation requires explicit current consent and a server-owned adult-only verification gate. Parental consent alone is not an adult gate.
 - Exclude all minors, Business/Organization/Team workspace content, private/secret chats and any chat/message with attachments or media. Sanitize direct identifiers and credentials before review.
 - Training candidate preparation remains disabled by the server feature flag unless explicitly enabled by the platform owner; candidate preparation does not train or publish a model.
+
+
+## Token pricing unit contract
+
+Customer token prices are canonical **credits per one token**: `inputCreditsPerToken`, `cachedInputCreditsPerToken`, and `outputCreditsPerToken`. Admin writes and the shared settlement calculation use these per-token values. Existing Firestore documents containing `inputCreditsPer1k`, `cachedInputCreditsPer1k`, or `outputCreditsPer1k` remain readable through the shared conversion helpers and are normalized to per-token values; legacy mirrors remain only for compatibility. Provider USD telemetry (`*UsdPerToken`, `*UsdPerMillion`, or USD-per-1k fields) is a separate internal cost measure and must never be confused with customer credit prices.
