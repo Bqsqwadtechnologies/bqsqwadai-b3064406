@@ -16,8 +16,10 @@ import { createHash } from "node:crypto";
 import { adminGetDoc, adminQuery, adminSetDoc, adminUpdateAtomic } from "@/lib/firebase-admin.server";
 
 export type ServiceField = { key: string; label: string; required: boolean };
+export type KycProvider = "custom" | "dojah" | "smile_id" | "youverify" | "prembly" | "ninja";
 export type ServiceFlow = {
   id: string;
+  provider?: KycProvider;
   name: string;
   description: string;
   fields: ServiceField[];
