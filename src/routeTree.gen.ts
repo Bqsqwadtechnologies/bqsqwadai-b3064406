@@ -46,6 +46,7 @@ import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SecretChatsRouteImport } from './routes/secret-chats'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudioRouteImport } from './routes/studio'
@@ -294,6 +295,11 @@ const RefundPolicyRoute = RefundPolicyRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecretChatsRoute = SecretChatsRouteImport.update({
+  id: '/secret-chats',
+  path: '/secret-chats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -664,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/referrals': typeof ReferralsRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/settings': typeof SettingsRoute
+  '/secret-chats': typeof SecretChatsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
@@ -975,6 +982,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/refund-policy'
     | '/settings'
+    | '/secret-chats'
     | '/signup'
     | '/sitemap.xml'
     | '/studio'
@@ -1284,6 +1292,7 @@ export interface RootRouteChildren {
   ReferralsRoute: typeof ReferralsRoute
   RefundPolicyRoute: typeof RefundPolicyRoute
   SettingsRoute: typeof SettingsRoute
+  SecretChatsRoute: typeof SecretChatsRoute
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StudioRoute: typeof StudioRoute
@@ -2133,6 +2142,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReferralsRoute: ReferralsRoute,
   RefundPolicyRoute: RefundPolicyRoute,
   SettingsRoute: SettingsRoute,
+  SecretChatsRoute: SecretChatsRoute,
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudioRoute: StudioRoute,
