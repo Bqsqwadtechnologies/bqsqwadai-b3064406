@@ -15,7 +15,7 @@ body {
   padding-bottom: var(--safe-bottom);
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
-  background-color: #000000;
+  background-color: var(--background, #ffffff);
   overscroll-behavior-y: auto;
   min-height: 100dvh;
   width: 100vw;
@@ -92,7 +92,7 @@ body {
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
+:root.dark {
   --radius: 1rem;
   --background: oklch(0 0 0);
   --foreground: oklch(0.99 0.005 255); /* Brighter for contrast */
@@ -299,6 +299,11 @@ span[class*="lovable"],
    Dark theme values above remain untouched.
    ============================================================ */
 html:not(.dark) {
+  --background: oklch(1 0 0);
+  --card: oklch(1 0 0);
+  --popover: oklch(1 0 0);
+  --secondary: oklch(0.965 0.004 255);
+  --primary: oklch(0.62 0.19 258);
   --foreground: oklch(0.21 0.02 265);
   --card-foreground: oklch(0.21 0.02 265);
   --popover-foreground: oklch(0.21 0.02 265);
