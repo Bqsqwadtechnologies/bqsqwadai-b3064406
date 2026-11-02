@@ -43,8 +43,9 @@ const completeInput = z.object({
   lessonId: z.string().trim().min(1).max(128),
   subjectId: z.string().trim().min(1).max(40),
   minutes: z.number().int().min(1).max(120),
-  score: z.number().min(0).max(100),
-  quizCount: z.number().int().min(0).max(20),
+  // Answers are checked against the answer key stored with the owned lesson.
+  // -1 represents an unanswered question and is rejected by the server.
+  answers: z.array(z.number().int().min(-1).max(20)).max(20),
 });
 
 /** Catalogue + the caller's own learners, entitlement and progress. */
@@ -257,8 +258,7 @@ export const finishLesson = createServerFn({ method: "POST" })
       lessonId: data.lessonId,
       subjectId: data.subjectId,
       minutes: data.minutes,
-      score: data.score,
-      quizCount: data.quizCount,
+      answers: data.answers,
     });
   });
 
