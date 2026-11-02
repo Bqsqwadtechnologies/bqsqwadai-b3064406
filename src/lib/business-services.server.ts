@@ -292,7 +292,7 @@ export async function servicePrompt(ownerUid: string, contactId: string, message
   if (cfg.enabled && flows.length) {
     parts.push(
       `--- SELF-SERVICE MENU ---\nWhen the customer greets you or asks what you can do, list these services as a numbered menu${cfg.menuIntro ? ` (intro: "${cfg.menuIntro}")` : ""}:\n` +
-        flows.map((f, i) => `${i + 1}. ${f.name}${f.description ? ` — ${f.description}` : ""} [id=${f.id}]\n   Ask one at a time for: ${f.fields.map((x) => `${x.label}${x.required ? "" : " (optional)"} [key=${x.key}]`).join(", ") || "nothing"}${f.officialLink ? `\n   Verification link: ${f.officialLink}` : ""}`).join("\n") +
+        flows.map((f, i) => `${i + 1}. ${f.name}${f.description ? ` — ${f.description}` : ""} [id=${f.id}]\n   Ask one at a time for: ${f.fields.map((x) => `${x.label}${x.required ? "" : " (optional)"} [key=${x.key}]`).join(", ") || "nothing"}${f.officialLink ? "\n   The system will provide a short-lived single-use verification handoff after the request is filed." : ""}`).join("\n") +
         `\nGuide the customer step by step. When every required field is collected, read the details back and ask them to confirm. Only after they confirm, end your reply with exactly one line: [[file_request: {"flowId":"<id>","data":{"<key>":"<value>"}}]]. The system will add the reference number and the verification link — do not invent either. Customers can check progress by sending their REQ- reference.`,
     );
   }
