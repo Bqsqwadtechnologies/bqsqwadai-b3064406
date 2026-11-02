@@ -1426,14 +1426,16 @@ export async function getChatReservation(id: string): Promise<ChatReservation | 
  * Returns { reservationId, freeEligible, cost, balance }.
  */
 export async function reserveChatCredits(input: {
-  uid: string; estimatedCost: number; requestId: string; modelId?: string;
+  uid: string; estimatedCost: number; requestId: string; modelId?: string; purchasedOnly?: boolean;
 }): Promise<{ reservationId: string; freeEligible: boolean; cost: number; balance: CreditBalance; admin: boolean; freeRemaining: number }> {
   await ensureSharedAllowances(input.uid);
   const { adminBypass } = await import("@/lib/admin-plan-switch.server");
   const { planIncludesUsage } = await import("@/lib/usage-billing.server");
   const profile = await adminGetDoc(`users/${input.uid}`);
   const admin = await adminBypass({ uid: input.uid, isAdmin: isAdminProfile(profile) });
-  const planIncluded = await planIncludesUsage(input.uid, "chat");
+  // BQ-Codron must be paid from purchased/subscription buckets; an included
+  // feature allowance or the daily free credit cannot pay for this model.
+  const planIncluded = input.purchasedOnly ? false : await planIncludesUsage(input.uid, "chat");
   const id = safeKeyPath(`${input.uid}:${input.requestId}`);
   const userPath = `users/${input.uid}`, path = `chatReservations/${id}`, ledger = `creditTransactions/${id}:reserve`;
   const cost = admin || planIncluded ? 0 : Math.max(0, roundCredits(input.estimatedCost));
@@ -1442,8 +1444,9 @@ export async function reserveChatCredits(input: {
     if (!current || current.suspended === true) throw new Error("Account unavailable.");
     if (docs[path]) throw Object.assign(new Error("This chat request was already received. Wait for it to finish; do not resend it."), { status: 409 });
     const balance = readBalance({ ...current, isAdmin: false, role: "user", email: "", uid: "" });
-    if (!admin && balance.total < cost) throw Object.assign(new Error(INSUFFICIENT_CREDITS_MESSAGE), { status: 402 });
-    const daily = Math.min(balance.daily, cost);
+    const spendable = input.purchasedOnly ? balance.subscription + balance.permanent : balance.total;
+    if (!admin && spendable < cost) throw Object.assign(new Error(input.purchasedOnly ? "out_of_credits" : INSUFFICIENT_CREDITS_MESSAGE), { status: 402, safeError: input.purchasedOnly ? "out_of_credits" : undefined });
+    const daily = input.purchasedOnly ? 0 : Math.min(balance.daily, cost);
     const subscription = Math.min(balance.subscription, cost - daily);
     const permanent = roundCredits(cost - daily - subscription);
     const now = new Date().toISOString();
