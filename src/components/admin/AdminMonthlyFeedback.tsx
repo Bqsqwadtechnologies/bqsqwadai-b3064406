@@ -9,14 +9,14 @@ import {
   saveMonthlyFeedbackAdminConfig,
 } from "@/lib/monthly-feedback.functions";
 
-type Receiver = { uid: string; role: string };
+type Submission = { id: string; period: string; email: string; rating: number; category: string; comment: string; status: string; createdAt: string };
 
 export function AdminMonthlyFeedback() {
   const [enabled, setEnabled] = useState(false);
   const [receiverUid, setReceiverUid] = useState("");
   const [campaignTitle, setCampaignTitle] = useState("Monthly feedback");
   const [campaignMessage, setCampaignMessage] = useState("Tell us how BQ Sqwad AI worked for you this month.");
-  const [receivers, setReceivers] = useState<Receiver[]>([]);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -34,7 +34,7 @@ export function AdminMonthlyFeedback() {
       setReceiverUid(result.receiverUid);
       setCampaignTitle(result.campaignTitle);
       setCampaignMessage(result.campaignMessage);
-      setReceivers(result.receivers);
+      setSubmissions(result.submissions);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load feedback campaign settings.");
     } finally {
@@ -82,12 +82,7 @@ export function AdminMonthlyFeedback() {
             <Input id="feedback-receiver" value={receiverUid} onChange={(event) => setReceiverUid(event.target.value)} placeholder="Firebase UID of active admin/staff" />
             <p className="text-xs text-muted-foreground">The server verifies that the selected UID belongs to an administrator or active staff member before saving.</p>
           </div>
-          {receivers.length > 0 && (
-            <div className="rounded-xl border border-border/60 p-3">
-              <p className="mb-2 text-xs font-semibold text-muted-foreground">Active staff receivers</p>
-              <ul className="space-y-1 text-xs">{receivers.map((item) => <li key={item.uid} className="flex justify-between gap-3"><span className="break-all">{item.uid}</span><span>{item.role}</span></li>)}</ul>
-            </div>
-          )}
+
           <div className="space-y-1">
             <label className="text-sm font-medium" htmlFor="feedback-title">Survey title</label>
             <Input id="feedback-title" value={campaignTitle} onChange={(event) => setCampaignTitle(event.target.value)} maxLength={100} />
@@ -98,6 +93,26 @@ export function AdminMonthlyFeedback() {
           </div>
         </>
       )}
+      <div className="space-y-3">
+        <div>
+          <h3 className="font-semibold">Feedback received by this administrator</h3>
+          <p className="text-xs text-muted-foreground">Latest 100 submissions routed to the signed-in administrator.</p>
+        </div>
+        {submissions.length === 0 ? <p className="rounded-xl border border-dashed border-border/70 p-4 text-sm text-muted-foreground">No monthly feedback has been received yet.</p> : (
+          <div className="space-y-2">
+            {submissions.map((item) => (
+              <article key={item.id} className="space-y-1 rounded-xl border border-border/60 p-3">
+                <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{item.period} · {item.category} · {item.rating}/5</span>
+                  <span>{item.email || "Account user"}</span>
+                </div>
+                {item.comment ? <p className="whitespace-pre-wrap text-sm">{item.comment}</p> : <p className="text-sm text-muted-foreground">No written comment.</p>}
+                <p className="text-[11px] text-muted-foreground">{item.createdAt}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="flex gap-2">
         <Button onClick={() => void save()} disabled={loading || saving || (enabled && !receiverUid.trim())}>{saving ? "Saving…" : "Save campaign"}</Button>
         <Button variant="outline" onClick={() => void refresh()} disabled={loading || saving}>Refresh</Button>
