@@ -169,8 +169,8 @@ export const teamPostMessage = createServerFn({ method: "POST" }).inputValidator
       });
     }
   } catch (error) {
-    const teams = await import("./teams.server");
-    await teams.deleteTeamMessage(data.teamId, data.projectId, msg.id).catch(() => {});
+    const { deleteTeamMemberMessage } = await import("./team-ai.server");
+    await deleteTeamMemberMessage(user, data.teamId, data.projectId, msg.id).catch(() => {});
     throw error;
   }
   return { kind: "member" as const, message: msg, creditsCharged: price };
