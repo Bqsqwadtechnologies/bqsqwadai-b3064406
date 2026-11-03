@@ -166,6 +166,16 @@ const GENERATION_CAPABILITY_ALIASES: Record<string, string> = {
   "team.member_message": "team_member_message",
   "video.generate": "video_generation",
   "file.pdf": "file_pdf",
+  "file.docx": "file_docx",
+  "file.xlsx": "file_xlsx",
+  "file.csv": "file_csv",
+  "file.txt": "file_txt",
+  "file.md": "file_md",
+  "file.html": "file_html",
+  "file.json": "file_json",
+  "file.code": "file_code",
+  "file.xml": "file_xml",
+  "file.yaml": "file_yaml",
 };
 
 export async function saveGenerationRule(rule: GenerationRule): Promise<GenerationRule> {
