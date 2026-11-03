@@ -127,7 +127,7 @@ function TeamsPage() {
       try {
         const token = await idToken();
         const result = await teamCheckUsername({ data: { idToken: token, username } });
-        if (!cancelled) setUsernameCheck(result);
+        if (!cancelled) { setUsernameCheck(result); if (!usernameEdited && !result.available && result.suggestions[0]) setUsername(result.suggestions[0]); }
       } catch {
         if (!cancelled) setUsernameCheck({ available: false, suggestions: [] });
       } finally {
@@ -135,7 +135,7 @@ function TeamsPage() {
       }
     }, 350);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [showCreate, username]);
+  }, [showCreate, username, usernameEdited]);
 
   const updateTeamName = (value: string) => {
     setName(value);
