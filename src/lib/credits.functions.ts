@@ -88,20 +88,22 @@ export const quoteFeature = createServerFn({ method: "POST" })
     if (data.featureId === "video") {
       // Video generation is priced ONLY by the central video pricing config:
       // quality rate × exact duration in seconds.
-      const {
-        videoGenerationCost,
-        videoQualityRate,
-        formatVideoDuration,
-        VIDEO_QUALITY_TIER_LABEL,
-      } = await import("./video-pricing");
+      const { formatVideoDuration, VIDEO_QUALITY_TIER_LABEL } = await import("./video-pricing");
       const { getGenerationPricing } = await import("./system-config.server");
       const liveVideo = (await getGenerationPricing()).video;
       const seconds = Math.min(data.videoSeconds ?? 5, liveVideo.maxSeconds);
       const quality = "hd" as const;
-      const cost = videoGenerationCost(quality, seconds, liveVideo.rates) * data.quantity;
+      const rule = (await (await import("./token-pricing.server")).listGenerationRules())
+        .find((row) => row.operation === "video.generate" && row.status === "active");
+      if (!rule || !["second", "minute"].includes(rule.unit)) {
+        throw new Error("Configure video.generate as a per-second or per-minute rule in Admin Live Credit Pricing.");
+      }
+      const perSecond = rule.unit === "second" ? rule.creditsPerUnit : rule.creditsPerUnit / 60;
+      const units = rule.unit === "minute" ? seconds / 60 : seconds;
+      const cost = Number((rule.credits + rule.creditsPerUnit * units).toFixed(7)) * data.quantity;
       return {
         featureId: "video",
-        label: `AI Video Generation (${VIDEO_QUALITY_TIER_LABEL[quality]}, ${formatVideoDuration(seconds)} × ${videoQualityRate(quality, liveVideo.rates)} credits/sec)`,
+        label: `AI Video Generation (${VIDEO_QUALITY_TIER_LABEL[quality]}, ${formatVideoDuration(seconds)} × ${perSecond} credits/sec)`,
         cost,
         enabled: true,
         balance,
