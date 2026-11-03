@@ -55,4 +55,22 @@ describe("shared feature pricing", () => {
       expect.objectContaining({ creditCost: 2.75, pricingRuleId: "image", pricingRuleVersion: 4 }),
     );
   });
+
+  it("maps Word and CSV generation to their canonical Admin Live Credit Pricing operations", async () => {
+    mocks.list.mockResolvedValue([
+      { id: "word", operation: "file.docx", status: "active", unit: "none", credits: 3, version: 2 },
+      { id: "csv", operation: "file.csv", status: "active", unit: "none", credits: 1, version: 1 },
+    ]);
+    await expect(featurePrice("file_generation_docx")).resolves.toBe(3);
+    await expect(featurePrice("file_generation_csv")).resolves.toBe(1);
+  });
+
+  it("calculates per-second and per-minute generation charges from the live rule", async () => {
+    mocks.list.mockResolvedValue([
+      { id: "video", operation: "video.generate", status: "active", unit: "second", credits: 0, creditsPerUnit: 0.1, version: 3 },
+      { id: "music", operation: "music.render", status: "active", unit: "minute", credits: 0, creditsPerUnit: 6, version: 1 },
+    ]);
+    await expect(featurePrice("video_generation", 30)).resolves.toBe(3);
+    await expect(featurePrice("music_render", 30)).resolves.toBe(3);
+  });
 });
