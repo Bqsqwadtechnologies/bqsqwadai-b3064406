@@ -255,12 +255,13 @@ export async function chargeFeature(input: {
   note: string;
   requestId?: string;
   units?: number;
+  modelId?: string;
 }): Promise<number> {
   const { featurePrice } = await import("@/lib/feature-pricing.server");
   const sharedFeature = input.featureId.startsWith("image-")
     ? "image_generation"
     : input.featureId;
-  const credits = await featurePrice(sharedFeature, Number(input.units || 0));
+  const credits = await featurePrice(sharedFeature, Number(input.units || 0), input.modelId);
   const { enforceRateLimit } = await import("@/lib/guard.server");
   // Rate limit generations: 20 per minute for images, 10 per minute for video/music/other.
   const limit = input.featureId.startsWith("image") ? 20 : 10;
@@ -280,9 +281,9 @@ export async function chargeFeature(input: {
 /* Text generation helper                                                     */
 /* -------------------------------------------------------------------------- */
 
-export async function writeCopy(system: string, prompt: string): Promise<string> {
+export async function writeCopy(system: string, prompt: string, modelKey: "bq-7-star" | "bq-codron" = "bq-codron"): Promise<string> {
   const { runAssistant } = await import("@/lib/assistant.server");
-  const { text } = await runAssistant({ feature: "studio-copy", system, prompt });
+  const { text } = await runAssistant({ feature: "studio-copy", system, prompt, modelKey });
   return text.trim();
 }
 
