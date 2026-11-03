@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Upload, RefreshCcw } from "lucide-react";
 import { useAppConfig } from "./useAppConfig";
-import { getBucket, firebaseAuthErrorMessage } from "@/lib/firebase";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { adminBrandingLogoUpload } from "@/lib/alerts.functions";
 
 export function AdminBranding() {
   const { config, update, isLoading } = useAppConfig();
@@ -25,11 +25,21 @@ export function AdminBranding() {
     setUploading(true);
     try {
       if (file.size <= 0 || file.size > 5 * 1024 * 1024) throw new Error("Choose an image up to 5 MB.");
-      const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-      const objectPath = `branding/notification-logo/${Date.now()}-${crypto.randomUUID()}.${extension}`;
-      const objectRef = ref(getBucket(), objectPath);
-      await uploadBytes(objectRef, file, { contentType: file.type, cacheControl: "public,max-age=3600", customMetadata: { purpose: "bq-sqwad-ai-branding-logo" } });
-      const logoUrl = await getDownloadURL(objectRef);
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Please sign in again.");
+      const slot = await adminBrandingLogoUpload({
+        data: { idToken: await user.getIdToken(), contentType: file.type as "image/png" | "image/jpeg" | "image/webp", size: file.size },
+      });
+      const response = await fetch(slot.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      });
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(detail.slice(0, 240) || `Upload failed (${response.status}).`);
+      }
+      const logoUrl = slot.fileUrl;
       update({ logoUrl, notificationLogoUrl: logoUrl }, {
         onSuccess: () => toast.success("Logo saved. Website and Android push notifications will use the latest uploaded logo."),
         onError: (error) => toast.error(firebaseAuthErrorMessage(error)),
