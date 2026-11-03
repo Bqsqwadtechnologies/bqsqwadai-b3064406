@@ -68,3 +68,13 @@
 ## Token pricing unit contract
 
 Customer token prices are canonical **credits per one token**: `inputCreditsPerToken`, `cachedInputCreditsPerToken`, and `outputCreditsPerToken`. Admin writes and the shared settlement calculation use these per-token values. Existing Firestore documents containing `inputCreditsPer1k`, `cachedInputCreditsPer1k`, or `outputCreditsPer1k` remain readable through the shared conversion helpers and are normalized to per-token values; legacy mirrors remain only for compatibility. Provider USD telemetry (`*UsdPerToken`, `*UsdPerMillion`, or USD-per-1k fields) is a separate internal cost measure and must never be confused with customer credit prices.
+
+
+## BQ chat model identity contract
+
+- BQ-7-Star is the user-facing catalogue name for the exact OpenAI provider model ID `gpt-6-luna`.
+- BQ-Codron is the user-facing catalogue name for the exact OpenAI provider model ID `gpt-5.6-luna`.
+- Website, Android, and Cloudflare Worker requests, provider validation, usage attribution, and token-pricing rule matching must use those exact provider model IDs. Never send the BQ display name to OpenAI.
+- Public client model projections expose only BQ display names and catalogue keys; provider model IDs and provider USD costs remain server/admin-only.
+- GPT-6 Luna remains the default. BQ-Codron is available only when explicitly selected. Both IDs are allowed for the Worker `text-chat` feature.
+- Customer credit rates are configured separately for each exact model ID in `tokenPricingRules`, with provider `openai` and feature `chat` (Worker also accepts the `text-chat` alias). Provider USD-per-million rates are internal telemetry, not customer credit prices.
