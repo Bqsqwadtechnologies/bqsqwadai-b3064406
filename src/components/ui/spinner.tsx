@@ -1,18 +1,15 @@
-import type { ComponentProps } from "react";
-import logo from "@/assets/bq-logo.png";
-
 import { cn } from "@/lib/utils";
+import { TransparentLogo } from "@/components/TransparentLogo";
 
-function Spinner({ className, ...props }: ComponentProps<"img">) {
+function Spinner({ className, alt = "Loading BQ Sqwad AI", style }: {
+  className?: string;
+  alt?: string;
+  style?: React.CSSProperties;
+}) {
   return (
-    <img
-      src={logo}
-      alt="Loading BQ Sqwad AI"
-      role="status"
-      aria-label="Loading BQ Sqwad AI"
-      className={cn("size-6 shrink-0 animate-pulse object-contain", className)}
-      {...props}
-    />
+    <span role="status" aria-label={alt} className="inline-flex shrink-0">
+      <TransparentLogo width={24} height={24} alt="" className={cn("size-6 shrink-0 animate-pulse object-contain", className)} style={style} />
+    </span>
   );
 }
 
