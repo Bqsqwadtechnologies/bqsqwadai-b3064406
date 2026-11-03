@@ -256,17 +256,24 @@ const CATEGORIES: Category[] = [
     render: () => <AdminTestCenter />,
   },
   {
-    id: "monetization",
-    label: "Monetization",
+    id: "live-credit-pricing",
+    label: "Admin Live Credit Pricing",
     icon: Coins,
-    keywords: ["credits", "pricing", "plans"],
+    keywords: ["credits", "pricing", "plans", "tokens", "generation", "free credits", "input", "output", "cached"],
     render: () => (
       <>
-        <AdminGenerationPricing />
-        <AdminCreditControl />
         <AdminCredits />
+        <AdminGenerationPricing />
+        <AdminTokenPricing />
       </>
     ),
+  },
+  {
+    id: "credit-management",
+    label: "Credit management & controls",
+    icon: ShieldCheck,
+    keywords: ["adjust balance", "credit ledger", "test mode", "camera quality", "manual grant"],
+    render: () => <AdminCreditControl />,
   },
   {
     id: "video",
@@ -279,13 +286,6 @@ const CATEGORIES: Category[] = [
         <AdminHeygenVideo />
       </>
     ),
-  },
-  {
-    id: "animation",
-    label: "Animation",
-    icon: Sparkles,
-    keywords: ["animation", "cartoon"],
-    render: () => <AdminGenerationPricing />,
   },
   {
     id: "ai",
@@ -408,13 +408,6 @@ const CATEGORIES: Category[] = [
     icon: Clapperboard,
     keywords: ["sign in", "login", "video"],
     render: () => <AdminAuthMedia />,
-  },
-  {
-    id: "tokens",
-    label: "Token & generation costs",
-    icon: Coins,
-    keywords: ["tokens", "token pricing", "generation cost"],
-    render: () => <AdminTokenPricing />,
   },
   {
     id: "training-storage",
