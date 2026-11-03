@@ -86,6 +86,54 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     },
   });
   const isBusy = status === "submitted" || status === "streaming";
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const [savedChats, setSavedChats] = useState<Array<{ id: string; title: string; updatedAt?: string }>>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  // Restore the selected conversation from the authenticated, UID-scoped
+  // history endpoint. File parts remain intact across refresh and reopening.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    setHistoryLoading(true);
+    const restore = async () => {
+      const token = await idToken();
+      const [listResponse, detailResponse] = await Promise.all([
+        fetch("/api/native/chats?limit=40", {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+        }),
+        fetch(`/api/native/chats?chatId=${encodeURIComponent(chatId)}`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+        }),
+      ]);
+      if (listResponse.ok) {
+        const payload = await listResponse.json().catch(() => ({})) as { chats?: Array<{ id?: string; title?: string; updatedAt?: string }> };
+        if (!cancelled) setSavedChats((payload.chats ?? []).filter((chat) => typeof chat.id === "string").map((chat) => ({
+          id: chat.id!,
+          title: chat.title || "New chat",
+          updatedAt: chat.updatedAt,
+        })));
+      }
+      if (detailResponse.ok) {
+        const payload = await detailResponse.json().catch(() => ({})) as { chat?: { messagesJson?: string; title?: string } };
+        let restored: unknown = [];
+        try { restored = typeof payload.chat?.messagesJson === "string" ? JSON.parse(payload.chat.messagesJson) : []; } catch { restored = []; }
+        if (!cancelled && messagesRef.current.length === 0 && Array.isArray(restored)) {
+          setMessages(restored as typeof messages);
+          if (payload.chat?.title && payload.chat.title !== "New chat") setTitleOverride(payload.chat.title);
+        }
+      } else if (detailResponse.status !== 404 && !cancelled) {
+        toast.error("Could not restore this conversation. Your saved history is still available.");
+      }
+    };
+    void restore().catch((error) => {
+      if (!cancelled) toast.error(error instanceof Error ? error.message : "Could not load chat history.");
+    }).finally(() => {
+      if (!cancelled) setHistoryLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [chatId, user?.uid, setMessages]);
   const [taskStartedAt, setTaskStartedAt] = useState<number | null>(null);
   const [taskPhase, setTaskPhase] = useState("Preparing response");
   const elapsed = useElapsed(taskStartedAt ?? Date.now(), isBusy ? undefined : (taskStartedAt ?? Date.now()));
@@ -226,6 +274,23 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <nav className="mt-3 flex-1 space-y-1 overflow-y-auto text-sm">{[
               ["/chat", "Main chat"], ["/tasks", "My tasks"], ["/teams", "Teams"], ["/studio", "Workspace / Studio"], ["/organization", "Organization AI"], ["/secret-chats", "Secret Chats"], ["/connectors", "Connectors"], ["/credits", "Balance & Credits"], ["/settings", "Settings"], ["/profile", "Account"],
             ].map(([to, label]) => <button key={to} type="button" className="flex h-10 w-full items-center rounded-lg px-3 text-left text-foreground/90 transition hover:bg-muted" onClick={() => { setDrawerOpen(false); void navigate({ to: to as any }); }}>{label}</button>)}</nav>
+            <div className="mt-3 border-t border-border/60 pt-3">
+              <div className="mb-2 flex items-center justify-between px-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent chats</span>
+                {historyLoading && <span className="text-[10px] text-muted-foreground">Loading…</span>}
+              </div>
+              <div className="max-h-56 space-y-1 overflow-y-auto">
+                {savedChats.length === 0 && !historyLoading ? (
+                  <p className="px-2 py-2 text-xs text-muted-foreground">No saved conversations yet.</p>
+                ) : savedChats.map((chat) => (
+                  <button key={chat.id} type="button"
+                    className={`flex h-9 w-full items-center truncate rounded-lg px-2 text-left text-xs transition hover:bg-muted ${chat.id === chatId ? "bg-muted font-medium" : "text-foreground/80"}`}
+                    onClick={() => { setDrawerOpen(false); void navigate({ to: "/chat", search: { c: chat.id } }); }}>
+                    <span className="truncate">{chat.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="border-t border-border/60 px-2 pt-3 text-xs text-muted-foreground">BQ Sqwad Technologies</div>
           </aside>
         </>
