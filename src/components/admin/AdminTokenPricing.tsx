@@ -39,6 +39,8 @@ const BLANK_TOKEN: TokenRule = {
   outputImageCreditsPerToken: 0,
   inputAudioUsdPerMillion: undefined,
   outputAudioUsdPerMillion: undefined,
+  inputImageUsdPerMillion: undefined,
+  outputImageUsdPerMillion: undefined,
   status: "active",
   effectiveFrom: "",
   plans: [],
@@ -175,6 +177,14 @@ export function AdminTokenPricing() {
               <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputAudioUsdPerMillion) ? String(tokenDraft.outputAudioUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
             </label>
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs"><span className="text-muted-foreground">Provider input image USD per 1M tokens</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputImageUsdPerMillion) ? String(tokenDraft.inputImageUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            </label>
+            <label className="block text-xs"><span className="text-muted-foreground">Provider output image USD per 1M tokens</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputImageUsdPerMillion) ? String(tokenDraft.outputImageUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            </label>
+          </div>
           <p className="text-xs text-muted-foreground">Provider USD rates are internal cost telemetry. Customer deductions use the three customer-credit rates above, converted to per-token rates for exact usage settlement.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -241,6 +251,8 @@ export function AdminTokenPricing() {
                           outputImageCreditsPerToken: Number(tokenDraft.outputImageCreditsPerToken || 0),
                           ...(typeof tokenDraft.inputAudioUsdPerMillion === "number" ? { inputAudioUsdPerMillion: tokenDraft.inputAudioUsdPerMillion } : {}),
                           ...(typeof tokenDraft.outputAudioUsdPerMillion === "number" ? { outputAudioUsdPerMillion: tokenDraft.outputAudioUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.inputImageUsdPerMillion === "number" ? { inputImageUsdPerMillion: tokenDraft.inputImageUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.outputImageUsdPerMillion === "number" ? { outputImageUsdPerMillion: tokenDraft.outputImageUsdPerMillion } : {}),
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,
