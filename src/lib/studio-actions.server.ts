@@ -77,12 +77,12 @@ export async function runImageGeneration(input: {
   }
 
   const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const { featurePrice } = await import("@/lib/feature-pricing.server");
+  const { getGenerationPricing } = await import("@/lib/system-config.server");
   const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
   if (feature?.enabled === false) throw new Error("This feature is disabled.");
   await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
   const included = await planIncludesUsage(uid, tier.featureId);
-  const fixedPrice = await featurePrice("image_generation");
+  const fixedPrice = (await getGenerationPricing()).image[input.quality];
   const requestId = newId();
   let reserved = 0;
   let credits = 0;
