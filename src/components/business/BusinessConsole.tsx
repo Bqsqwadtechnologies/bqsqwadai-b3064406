@@ -577,7 +577,7 @@ function AssistantsTab(props: {
   const [knowledgeText, setKnowledgeText] = useState("");
   const [url, setUrl] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-  const [chat, setChat] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
+  const [chat, setChat] = useState<Array<{ role: "user" | "assistant"; text: string; imageUrl?: string }>>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [brandVoices, setBrandVoices] = useState<BrandVoice[]>([]);

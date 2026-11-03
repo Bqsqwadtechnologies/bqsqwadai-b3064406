@@ -4,7 +4,7 @@ import catalogTool from "./tools/catalog";
 const FIREBASE_PROJECT_ID = "bqsqwadai";
 const MCP_RESOURCE = "https://bqsqwadai.com/mcp";
 
-export default defineMcp({
+export default defineMcp<{ uid: string }>({
   name: "bq-sqwad-ai",
   title: "BQ Sqwad AI",
   version: "0.1.0",

@@ -843,8 +843,8 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
               maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
 
-              onStepStart: ({ toolCalls }) => {
-                const label = Array.isArray(toolCalls) && toolCalls.length > 0 ? "Using connected tools" : "Generating response";
+              onStepStart: (event) => {
+                const label = ((event as { stepNumber?: number }).stepNumber ?? 0) > 0 ? "Using connected tools" : "Generating response";
                 taskWriter?.write({ type: "data-phase", data: { taskId, label, at: Date.now() } });
               },
               stopWhen: stepCountIs(3),

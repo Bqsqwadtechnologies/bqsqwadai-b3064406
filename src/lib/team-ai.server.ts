@@ -7,7 +7,7 @@
  * Credits are taken only from the team pool for actual AI work.
  */
 import { generateText } from "ai";
-import type { VerifiedUser } from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, type VerifiedUser } from "@/lib/firebase-admin.server";
 import { getMainChatModel } from "@/lib/main-chat.server";
 import {
   debitTeamCredits,
