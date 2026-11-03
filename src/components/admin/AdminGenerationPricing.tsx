@@ -54,7 +54,7 @@ function RateRow({
             <Input
               type="number"
               min={0}
-              step={0.0000000001}
+              step={0.0000001}
               value={rates[key] ?? 0}
               onChange={(e) => onChange(key, Number(e.target.value))}
             />
@@ -189,7 +189,7 @@ export function AdminGenerationPricing() {
               <Input
                 type="number"
                 min={0.01}
-                step={1}
+                step={0.0000001}
                 value={draft.animation.creditsPerSecond}
                 onChange={(e) =>
                   setDraft({
