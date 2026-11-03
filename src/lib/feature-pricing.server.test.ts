@@ -41,4 +41,16 @@ describe("shared feature pricing", () => {
     await expect(featurePrice("image_generation")).resolves.toBe(1.25);
     await expect(featurePrice("image_generation")).resolves.toBe(4.5);
   });
+
+  it("uses the Admin Live Credit Pricing generation rule before the legacy capability value", async () => {
+    mocks.list.mockResolvedValue([
+      { id: "image", operation: "image.generate", status: "active", unit: "none", credits: 2.75, version: 4 },
+    ]);
+    mocks.get.mockResolvedValue({ creditCost: 1.5 });
+    await expect(featurePrice("image_generation")).resolves.toBe(2.75);
+    expect(mocks.set).toHaveBeenCalledWith(
+      "adminAdvancedOptions/capability_image_generation",
+      expect.objectContaining({ creditCost: 2.75, pricingRuleId: "image", pricingRuleVersion: 4 }),
+    );
+  });
 });
