@@ -103,6 +103,7 @@ export interface UseDictationOptions {
 export function useDictation({ 
   onTranscribed, 
   onError, 
+  onSend,
   manual = false,
   autoTranscribe = true,
   silenceThresholdMs = SILENCE_MS 
