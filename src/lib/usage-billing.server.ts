@@ -85,9 +85,9 @@ export async function priceProviderTokens(input: { model: string; provider?: str
     outputAudioTokens * Number(rule.outputAudioCreditsPerToken || 0) +
     inputImageTokens * Number(rule.inputImageCreditsPerToken || 0) +
     outputImageTokens * Number(rule.outputImageCreditsPerToken || 0);
-  const minimumCredits = Math.max(0, Number(rule.minimumCredits || 0));
+  // No minimum deduction: bill only the measured usage at the configured customer rates.
   const credits = rawCredits > 0
-    ? Math.max(minimumCredits, Math.round((rawCredits + Number.EPSILON) * 10_000_000) / 10_000_000)
+    ? Math.round((rawCredits + Number.EPSILON) * 10_000_000) / 10_000_000
     : 0;
   const providerCostUsd = inputUsdPerMillion === undefined || outputUsdPerMillion === undefined
     ? 0
