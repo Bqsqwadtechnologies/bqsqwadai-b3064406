@@ -9,6 +9,32 @@ export const OPENAI_TOKEN_DEFAULTS = {
   outputImageUsdPerToken: 0.000015,
   imageTextInputUsdPerToken: 0.0000025,
 } as const;
+
+/** Exact OpenAI text-model provider prices, USD per 1M tokens. */
+export const OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION = {
+  "gpt-6-luna": {
+    inputUsdPerMillion: 0.1,
+    cachedInputUsdPerMillion: 0.01,
+    outputUsdPerMillion: 0.5,
+  },
+  "gpt-5.6-luna": {
+    inputUsdPerMillion: 0.2,
+    cachedInputUsdPerMillion: 0.02,
+    outputUsdPerMillion: 1.2,
+  },
+} as const;
+
+/** Model-specific provider rates in USD per individual token. */
+export function openAiTokenRatesForModel(modelId: string): PerTokenRates | undefined {
+  const rates = OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION[String(modelId || "").trim().toLowerCase() as keyof typeof OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION];
+  if (!rates) return undefined;
+  return {
+    inputUsdPerToken: rates.inputUsdPerMillion / 1_000_000,
+    cachedInputUsdPerToken: rates.cachedInputUsdPerMillion / 1_000_000,
+    outputUsdPerToken: rates.outputUsdPerMillion / 1_000_000,
+  };
+}
+
 export const CONNECTION_DEFAULTS = {
   liveVoiceUsdPerMinute: 0.05,
   liveCameraUsdPerMinute: 0.05,
