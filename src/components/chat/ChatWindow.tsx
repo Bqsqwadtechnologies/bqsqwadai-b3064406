@@ -165,6 +165,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           <p className="truncate text-sm font-semibold">BQ Sqwad AI</p>
           <p className="truncate text-xs text-muted-foreground">Main chat</p>
         </div>
+        <Button type="button" variant="ghost" size="icon" aria-label="New chat" onClick={() => void navigate({ to: "/chat", search: { c: crypto.randomUUID() } })} className="size-10 shrink-0 rounded-xl">
+          <Plus className="size-5" />
+        </Button>
         <AppMenu
           conversation={{
             messages,
