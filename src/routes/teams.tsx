@@ -279,6 +279,9 @@ function TeamsPage() {
               onChange={(e) => { setUsernameEdited(true); setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "")); }}
               placeholder="Unique username (link: /t/username)"
             />
+            <div className="space-y-2 text-xs">
+              {checkingUsername ? <p className="text-muted-foreground">Checking username availability…</p> : username.length >= 3 && usernameCheck?.available ? <p className="text-emerald-600">@{username} is available</p> : username.length >= 3 && usernameCheck ? <><p className="text-destructive">@{username} is unavailable. Choose a suggestion:</p><div className="flex flex-wrap gap-2">{usernameCheck.suggestions.map((suggestion) => <Button key={suggestion} type="button" size="sm" variant="outline" onClick={() => { setUsername(suggestion); setUsernameEdited(true); }}>{suggestion}</Button>)}</div></> : null}
+            </div>
             <Input value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="Team logo HTTPS URL (optional)" />
             <select value={themeColor} onChange={(e) => setThemeColor(e.target.value as typeof themeColor)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm">
               <option value="blue">Blue team theme</option><option value="indigo">Indigo team theme</option><option value="violet">Violet team theme</option><option value="cyan">Cyan team theme</option>
