@@ -19,6 +19,7 @@ const FEATURE_OPERATION_ALIASES: Record<string, string> = {
   file_generation_yaml: "file.yaml",
   video_generation: "video.generate",
   music: "music.generate",
+  music_render: "music.render",
   resume: "resume.generate",
 };
 
