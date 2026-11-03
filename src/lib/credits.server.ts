@@ -655,17 +655,21 @@ export async function spendCredits(input: {
   profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   balance = readBalance(profile);
-  if (balance.total < cost) {
-    throw new Error(`Not enough credits. This costs ${cost} credits and you have ${balance.total}. Visit the Credit Store to top up.`);
+  // Daily website free credits are reserved exclusively for BQ-7-Star chat.
+  // All fixed-price website features must be funded by paid buckets.
+  const paidSpendable = balance.permanent + balance.subscription;
+  if (paidSpendable < cost) {
+    throw new Error(`Not enough paid credits. Daily free credits can only be used for BQ-7-Star chat. This costs ${cost} credits and you have ${paidSpendable} paid credits. Visit the Credit Store to top up.`);
   }
 
   const after = await adminUpdateAtomic(`users/${input.uid}`, (current) => {
     if (!current) throw new Error("Account not found.");
     if (current.suspended === true) throw new Error("Your account is suspended.");
     const liveBalance = readBalance(current);
-    if (liveBalance.total < cost) throw new Error(`Not enough credits. This costs ${cost} credits and you have ${liveBalance.total}. Visit the Credit Store to top up.`);
-    const fromDaily = Math.min(liveBalance.daily, cost);
-    const afterDaily = cost - fromDaily;
+    const paidLiveSpendable = liveBalance.permanent + liveBalance.subscription;
+    if (paidLiveSpendable < cost) throw new Error(`Not enough paid credits. Daily free credits can only be used for BQ-7-Star chat. This costs ${cost} credits and you have ${paidLiveSpendable} paid credits. Visit the Credit Store to top up.`);
+    const fromDaily = 0;
+    const afterDaily = cost;
     const fromTrial = Math.min(liveBalance.trial, afterDaily);
     const afterTrial = afterDaily - fromTrial;
     const fromSub = Math.min(liveBalance.subscription, afterTrial);
