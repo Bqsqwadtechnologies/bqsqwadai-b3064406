@@ -45,8 +45,8 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SecretChatsRouteImport } from './routes/secret-chats'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudioRouteImport } from './routes/studio'
@@ -73,6 +73,7 @@ import { Route as OrganizationStudioRouteImport } from './routes/organization_.s
 import { Route as RefCodeRouteImport } from './routes/ref.$code'
 import { Route as StudioDisplayOrgIdRouteImport } from './routes/studio-display.$orgId'
 import { Route as TUsernameRouteImport } from './routes/t.$username'
+import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
 import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
@@ -89,6 +90,7 @@ import { Route as ApiNativeOnboardingRouteImport } from './routes/api/native/onb
 import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payments'
 import { Route as ApiNativePricingRouteImport } from './routes/api/native/pricing'
 import { Route as ApiNativeReferralsRouteImport } from './routes/api/native/referrals'
+import { Route as ApiNativeSecretChatsRouteImport } from './routes/api/native/secret-chats'
 import { Route as ApiNativeSettingsRouteImport } from './routes/api/native/settings'
 import { Route as ApiNativeStudioPaygRouteImport } from './routes/api/native/studio-payg'
 import { Route as ApiPublicAppConfigRouteImport } from './routes/api/public/app-config'
@@ -110,6 +112,7 @@ import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/teleg
 import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/public/video-training-worker'
 import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
+import { Route as DocsBusinessAiIntegrationRouteImport } from './routes/docs.business-ai.integration'
 import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
 
 const IndexRoute = IndexRouteImport.update({
@@ -292,14 +295,14 @@ const RefundPolicyRoute = RefundPolicyRouteImport.update({
   path: '/refund-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SecretChatsRoute = SecretChatsRouteImport.update({
   id: '/secret-chats',
   path: '/secret-chats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -433,6 +436,11 @@ const TUsernameRoute = TUsernameRouteImport.update({
   path: '/t/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VerifyTokenRoute = VerifyTokenRouteImport.update({
+  id: '/verify/$token',
+  path: '/verify/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WatchOrgIdRoute = WatchOrgIdRouteImport.update({
   id: '/watch/$orgId',
   path: '/watch/$orgId',
@@ -513,6 +521,11 @@ const ApiNativePricingRoute = ApiNativePricingRouteImport.update({
 const ApiNativeReferralsRoute = ApiNativeReferralsRouteImport.update({
   id: '/api/native/referrals',
   path: '/api/native/referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeSecretChatsRoute = ApiNativeSecretChatsRouteImport.update({
+  id: '/api/native/secret-chats',
+  path: '/api/native/secret-chats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNativeSettingsRoute = ApiNativeSettingsRouteImport.update({
@@ -625,6 +638,12 @@ const ApiPublicWidgetRoute = ApiPublicWidgetRouteImport.update({
   path: '/api/public/widget',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsBusinessAiIntegrationRoute =
+  DocsBusinessAiIntegrationRouteImport.update({
+    id: '/docs/business-ai/integration',
+    path: '/docs/business-ai/integration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicYoutubeCallbackRoute =
   ApiPublicYoutubeCallbackRouteImport.update({
     id: '/api/public/youtube/callback',
@@ -669,8 +688,8 @@ export interface FileRoutesByFullPath {
   '/receipts': typeof ReceiptsRoute
   '/referrals': typeof ReferralsRoute
   '/refund-policy': typeof RefundPolicyRoute
-  '/settings': typeof SettingsRoute
   '/secret-chats': typeof SecretChatsRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
@@ -695,6 +714,7 @@ export interface FileRoutesByFullPath {
   '/ref/$code': typeof RefCodeRoute
   '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
   '/t/$username': typeof TUsernameRoute
+  '/verify/$token': typeof VerifyTokenRoute
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
@@ -713,6 +733,7 @@ export interface FileRoutesByFullPath {
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
+  '/api/native/secret-chats': typeof ApiNativeSecretChatsRoute
   '/api/native/settings': typeof ApiNativeSettingsRoute
   '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
   '/api/public/app-config': typeof ApiPublicAppConfigRoute
@@ -734,6 +755,7 @@ export interface FileRoutesByFullPath {
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
+  '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRoutesByTo {
@@ -772,8 +794,8 @@ export interface FileRoutesByTo {
   '/receipts': typeof ReceiptsRoute
   '/referrals': typeof ReferralsRoute
   '/refund-policy': typeof RefundPolicyRoute
-  '/settings': typeof SettingsRoute
   '/secret-chats': typeof SecretChatsRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
@@ -798,6 +820,7 @@ export interface FileRoutesByTo {
   '/ref/$code': typeof RefCodeRoute
   '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
   '/t/$username': typeof TUsernameRoute
+  '/verify/$token': typeof VerifyTokenRoute
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation': typeof AnimationIndexRoute
   '/learn': typeof LearnIndexRoute
@@ -816,6 +839,7 @@ export interface FileRoutesByTo {
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
+  '/api/native/secret-chats': typeof ApiNativeSecretChatsRoute
   '/api/native/settings': typeof ApiNativeSettingsRoute
   '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
   '/api/public/app-config': typeof ApiPublicAppConfigRoute
@@ -837,6 +861,7 @@ export interface FileRoutesByTo {
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
+  '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRoutesById {
@@ -877,8 +902,8 @@ export interface FileRoutesById {
   '/receipts': typeof ReceiptsRoute
   '/referrals': typeof ReferralsRoute
   '/refund-policy': typeof RefundPolicyRoute
-  '/settings': typeof SettingsRoute
   '/secret-chats': typeof SecretChatsRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
@@ -903,6 +928,7 @@ export interface FileRoutesById {
   '/ref/$code': typeof RefCodeRoute
   '/studio-display/$orgId': typeof StudioDisplayOrgIdRoute
   '/t/$username': typeof TUsernameRoute
+  '/verify/$token': typeof VerifyTokenRoute
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
@@ -921,6 +947,7 @@ export interface FileRoutesById {
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/pricing': typeof ApiNativePricingRoute
   '/api/native/referrals': typeof ApiNativeReferralsRoute
+  '/api/native/secret-chats': typeof ApiNativeSecretChatsRoute
   '/api/native/settings': typeof ApiNativeSettingsRoute
   '/api/native/studio-payg': typeof ApiNativeStudioPaygRoute
   '/api/public/app-config': typeof ApiPublicAppConfigRoute
@@ -942,6 +969,7 @@ export interface FileRoutesById {
   '/api/public/video-training-worker': typeof ApiPublicVideoTrainingWorkerRoute
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
+  '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRouteTypes {
@@ -983,8 +1011,8 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/referrals'
     | '/refund-policy'
-    | '/settings'
     | '/secret-chats'
+    | '/settings'
     | '/signup'
     | '/sitemap.xml'
     | '/studio'
@@ -1009,6 +1037,7 @@ export interface FileRouteTypes {
     | '/ref/$code'
     | '/studio-display/$orgId'
     | '/t/$username'
+    | '/verify/$token'
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
@@ -1027,6 +1056,7 @@ export interface FileRouteTypes {
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
+    | '/api/native/secret-chats'
     | '/api/native/settings'
     | '/api/native/studio-payg'
     | '/api/public/app-config'
@@ -1048,6 +1078,7 @@ export interface FileRouteTypes {
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
+    | '/docs/business-ai/integration'
     | '/api/public/youtube/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1086,8 +1117,8 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/referrals'
     | '/refund-policy'
-    | '/settings'
     | '/secret-chats'
+    | '/settings'
     | '/signup'
     | '/sitemap.xml'
     | '/studio'
@@ -1112,6 +1143,7 @@ export interface FileRouteTypes {
     | '/ref/$code'
     | '/studio-display/$orgId'
     | '/t/$username'
+    | '/verify/$token'
     | '/watch/$orgId'
     | '/animation'
     | '/learn'
@@ -1130,6 +1162,7 @@ export interface FileRouteTypes {
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
+    | '/api/native/secret-chats'
     | '/api/native/settings'
     | '/api/native/studio-payg'
     | '/api/public/app-config'
@@ -1151,6 +1184,7 @@ export interface FileRouteTypes {
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
+    | '/docs/business-ai/integration'
     | '/api/public/youtube/callback'
   id:
     | '__root__'
@@ -1190,8 +1224,8 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/referrals'
     | '/refund-policy'
-    | '/settings'
     | '/secret-chats'
+    | '/settings'
     | '/signup'
     | '/sitemap.xml'
     | '/studio'
@@ -1216,6 +1250,7 @@ export interface FileRouteTypes {
     | '/ref/$code'
     | '/studio-display/$orgId'
     | '/t/$username'
+    | '/verify/$token'
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
@@ -1234,6 +1269,7 @@ export interface FileRouteTypes {
     | '/api/native/payments'
     | '/api/native/pricing'
     | '/api/native/referrals'
+    | '/api/native/secret-chats'
     | '/api/native/settings'
     | '/api/native/studio-payg'
     | '/api/public/app-config'
@@ -1255,6 +1291,7 @@ export interface FileRouteTypes {
     | '/api/public/video-training-worker'
     | '/api/public/webhook'
     | '/api/public/widget'
+    | '/docs/business-ai/integration'
     | '/api/public/youtube/callback'
   fileRoutesById: FileRoutesById
 }
@@ -1295,8 +1332,8 @@ export interface RootRouteChildren {
   ReceiptsRoute: typeof ReceiptsRoute
   ReferralsRoute: typeof ReferralsRoute
   RefundPolicyRoute: typeof RefundPolicyRoute
-  SettingsRoute: typeof SettingsRoute
   SecretChatsRoute: typeof SecretChatsRoute
+  SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StudioRoute: typeof StudioRoute
@@ -1317,6 +1354,7 @@ export interface RootRouteChildren {
   RefCodeRoute: typeof RefCodeRoute
   StudioDisplayOrgIdRoute: typeof StudioDisplayOrgIdRoute
   TUsernameRoute: typeof TUsernameRoute
+  VerifyTokenRoute: typeof VerifyTokenRoute
   WatchOrgIdRoute: typeof WatchOrgIdRoute
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
@@ -1334,6 +1372,7 @@ export interface RootRouteChildren {
   ApiNativePaymentsRoute: typeof ApiNativePaymentsRoute
   ApiNativePricingRoute: typeof ApiNativePricingRoute
   ApiNativeReferralsRoute: typeof ApiNativeReferralsRoute
+  ApiNativeSecretChatsRoute: typeof ApiNativeSecretChatsRoute
   ApiNativeSettingsRoute: typeof ApiNativeSettingsRoute
   ApiNativeStudioPaygRoute: typeof ApiNativeStudioPaygRoute
   ApiPublicAppConfigRoute: typeof ApiPublicAppConfigRoute
@@ -1355,6 +1394,7 @@ export interface RootRouteChildren {
   ApiPublicVideoTrainingWorkerRoute: typeof ApiPublicVideoTrainingWorkerRoute
   ApiPublicWebhookRoute: typeof ApiPublicWebhookRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
+  DocsBusinessAiIntegrationRoute: typeof DocsBusinessAiIntegrationRoute
   ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
 }
 
@@ -1612,18 +1652,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RefundPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/secret-chats': {
       id: '/secret-chats'
       path: '/secret-chats'
       fullPath: '/secret-chats'
       preLoaderRoute: typeof SecretChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -1808,6 +1848,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/verify/$token': {
+      id: '/verify/$token'
+      path: '/verify/$token'
+      fullPath: '/verify/$token'
+      preLoaderRoute: typeof VerifyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/watch/$orgId': {
       id: '/watch/$orgId'
       path: '/watch/$orgId'
@@ -1918,6 +1965,13 @@ declare module '@tanstack/react-router' {
       path: '/api/native/referrals'
       fullPath: '/api/native/referrals'
       preLoaderRoute: typeof ApiNativeReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/secret-chats': {
+      id: '/api/native/secret-chats'
+      path: '/api/native/secret-chats'
+      fullPath: '/api/native/secret-chats'
+      preLoaderRoute: typeof ApiNativeSecretChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/native/settings': {
@@ -2067,6 +2121,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWidgetRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/business-ai/integration': {
+      id: '/docs/business-ai/integration'
+      path: '/docs/business-ai/integration'
+      fullPath: '/docs/business-ai/integration'
+      preLoaderRoute: typeof DocsBusinessAiIntegrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/youtube/callback': {
       id: '/api/public/youtube/callback'
       path: '/api/public/youtube/callback'
@@ -2152,8 +2213,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReceiptsRoute: ReceiptsRoute,
   ReferralsRoute: ReferralsRoute,
   RefundPolicyRoute: RefundPolicyRoute,
-  SettingsRoute: SettingsRoute,
   SecretChatsRoute: SecretChatsRoute,
+  SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudioRoute: StudioRoute,
@@ -2175,6 +2236,7 @@ const rootRouteChildren: RootRouteChildren = {
   RefCodeRoute: RefCodeRoute,
   StudioDisplayOrgIdRoute: StudioDisplayOrgIdRoute,
   TUsernameRoute: TUsernameRoute,
+  VerifyTokenRoute: VerifyTokenRoute,
   WatchOrgIdRoute: WatchOrgIdRoute,
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
@@ -2192,6 +2254,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativePaymentsRoute: ApiNativePaymentsRoute,
   ApiNativePricingRoute: ApiNativePricingRoute,
   ApiNativeReferralsRoute: ApiNativeReferralsRoute,
+  ApiNativeSecretChatsRoute: ApiNativeSecretChatsRoute,
   ApiNativeSettingsRoute: ApiNativeSettingsRoute,
   ApiNativeStudioPaygRoute: ApiNativeStudioPaygRoute,
   ApiPublicAppConfigRoute: ApiPublicAppConfigRoute,
@@ -2213,6 +2276,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicVideoTrainingWorkerRoute: ApiPublicVideoTrainingWorkerRoute,
   ApiPublicWebhookRoute: ApiPublicWebhookRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
+  DocsBusinessAiIntegrationRoute: DocsBusinessAiIntegrationRoute,
   ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
 }
 export const routeTree = rootRouteImport
