@@ -90,10 +90,11 @@ export async function selectAssistant(input: {
     reqs.push("vision");
   }
 
+  const featureModel = resolveFeatureOpenAiModel();
   return {
     // Dedicated feature calls must never inherit Main Chat's selectable model or
     // complex-tier model. Pin them to GPT-6 Luna and do not add fallback providers.
-    chain: resolveFeatureOpenAiModel() ? [resolveFeatureOpenAiModel()!] : [],
+    chain: featureModel ? [featureModel] : [],
     tier,
     sizeClass: classifyAssistantSize(text.length, tier),
     expensive: text.length > EXPENSIVE_INPUT_CHARS,
