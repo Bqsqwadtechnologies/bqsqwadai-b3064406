@@ -151,7 +151,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   const submit = async () => {
     const text = input.trim();
-    if (!text || isBusy) return;
+    if ((!text && attachments.attachments.length === 0) || isBusy) return;
     if (!user) { promptSignIn(); return; }
     setInput("");
     await sendMessage({ text } as any);
@@ -247,7 +247,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   disabled={isBusy}
                   className="min-h-10 max-h-36 min-w-0 flex-1 resize-none px-1 py-2"
                 />
-                <PromptInputSubmit disabled={isBusy || !input.trim()} />
+                <PromptInputSubmit disabled={isBusy || (!input.trim() && attachments.attachments.length === 0) || attachments.uploading || attachments.failed} />
               </PromptInput>
               <div className="mt-1 flex min-h-8 items-center gap-2 pl-1">
                 <ChatComposerExtras
