@@ -1465,7 +1465,12 @@ export async function reserveChatCredits(input: {
   let websiteIpClaimPath: string | null = null;
   const { callerIp } = await import("@/lib/guard.server");
   const ip = await callerIp();
-  const dateKey = (await getBalance(input.uid)).dailyDate;
+  // Use the single website-wide allowance timezone, not a per-account
+  // preference, so two accounts on the same network share the same daily key.
+  const dailyConfig = await adminGetDoc("adminAdvancedOptions/daily_free_credits_config");
+  const sharedZone = String(dailyConfig?.timeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
+  const sharedRenewal = String(dailyConfig?.renewalTime || "00:00");
+  const dateKey = dailyCreditDateKey(new Date(), sharedZone, sharedRenewal);
   if (ip && dateKey && isFreeModel && !input.purchasedOnly) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${dateKey}:${ip.trim()}`));
     const fingerprint = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
