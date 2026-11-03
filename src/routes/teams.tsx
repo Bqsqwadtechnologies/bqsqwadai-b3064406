@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   teamCreate,
+  teamCheckUsername,
   teamJoin,
   teamListMine,
   teamSearch,
@@ -52,6 +53,9 @@ function TeamsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
+  const [usernameCheck, setUsernameCheck] = useState<{ available: boolean; suggestions: string[] } | null>(null);
+  const [checkingUsername, setCheckingUsername] = useState(false);
+  const [usernameEdited, setUsernameEdited] = useState(false);
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [logoUrl, setLogoUrl] = useState("");
   const [themeColor, setThemeColor] = useState<"blue" | "indigo" | "violet" | "cyan">("blue");
@@ -115,6 +119,29 @@ function TeamsPage() {
     }
   };
 
+  useEffect(() => {
+    if (!showCreate || username.length < 3) { setUsernameCheck(null); return; }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setCheckingUsername(true);
+      try {
+        const token = await idToken();
+        const result = await teamCheckUsername({ data: { idToken: token, username } });
+        if (!cancelled) setUsernameCheck(result);
+      } catch {
+        if (!cancelled) setUsernameCheck({ available: false, suggestions: [] });
+      } finally {
+        if (!cancelled) setCheckingUsername(false);
+      }
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [showCreate, username]);
+
+  const updateTeamName = (value: string) => {
+    setName(value);
+    if (!usernameEdited) setUsername(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 26));
+  };
+
   const create = async () => {
     setBusy(true);
     try {
@@ -146,7 +173,7 @@ function TeamsPage() {
             Plan together with AI that recognizes every member. Usage is billed to the team credit pool.
           </p>
         </div>
-        <Button className="gap-2" onClick={() => setShowCreate(true)}>
+        <Button className="gap-2" onClick={() => { setShowCreate(true); setUsernameEdited(false); setName(""); setUsername(""); setUsernameCheck(null); }}>
           <Plus className="size-4" /> Create team
         </Button>
       </header>
@@ -244,12 +271,12 @@ function TeamsPage() {
             <h2 className="text-lg font-semibold">Create a team</h2>
             <Input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => updateTeamName(e.target.value)}
               placeholder="Team name"
             />
             <Input
               value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+              onChange={(e) => { setUsernameEdited(true); setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "")); }}
               placeholder="Unique username (link: /t/username)"
             />
             <Input value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="Team logo HTTPS URL (optional)" />
@@ -268,7 +295,7 @@ function TeamsPage() {
               <Button variant="ghost" onClick={() => setShowCreate(false)}>
                 Cancel
               </Button>
-              <Button disabled={busy || name.length < 2 || username.length < 3} onClick={() => void create()}>
+              <Button disabled={busy || checkingUsername || name.length < 2 || username.length < 3 || !usernameCheck?.available} onClick={() => void create()}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : "Create"}
               </Button>
             </div>
