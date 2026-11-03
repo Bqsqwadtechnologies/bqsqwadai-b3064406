@@ -593,8 +593,6 @@ export async function runVideoGenerate(input: {
   const {
     assertSelectableVideoDuration,
     normaliseVideoQualityTier,
-    videoGenerationCost,
-    videoQualityRate,
     VIDEO_QUALITY_TIER_LABEL,
     formatVideoDuration,
   } = await import("@/lib/video-pricing");
