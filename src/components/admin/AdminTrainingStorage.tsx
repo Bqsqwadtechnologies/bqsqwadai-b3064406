@@ -137,6 +137,25 @@ export function AdminTrainingStorage() {
     }
   };
 
+  const exportEncryptedVault = async () => {
+    setBusy(true);
+    try {
+      const body = await workerRequest("/admin/business-vault/export", "POST", {});
+      const blob = new Blob([String(body.jsonl || "")], { type: "application/x-ndjson;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "bq-sqwad-encrypted-business-vault-" + new Date().toISOString().slice(0, 10) + ".jsonl";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setNotice("Exported " + Number(body.manifest?.count || 0) + " encrypted-vault message(s) from " + Number(body.manifest?.threadCount || 0) + " indexed thread(s). Direct identifiers are redacted." + (body.manifest?.truncated ? " Thread export reached its 500-thread cap." : ""));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Encrypted Business AI vault export failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="space-y-5 rounded-3xl border border-border/70 bg-card/75 p-5 shadow-sm sm:p-7">
       <div>
@@ -175,6 +194,7 @@ export function AdminTrainingStorage() {
         <Button onClick={() => void build()} disabled={busy || loading}>{busy ? "Working…" : "Prepare eligible candidates"}</Button>
         <Button variant="outline" onClick={() => void exportApproved()} disabled={busy || loading}>Export approved JSONL</Button>
         <Button variant="outline" onClick={() => void exportBusinessConversations()} disabled={busy || loading}>Export Business AI conversations</Button>
+        <Button variant="outline" onClick={() => void exportEncryptedVault()} disabled={busy || loading}>Export encrypted Business AI vault</Button>
         <Button variant="outline" onClick={() => void refresh()} disabled={busy || loading}>Refresh</Button>
       </div>
       {notice && <p className="rounded-xl border border-border/60 p-3 text-sm text-muted-foreground">{notice}</p>}
