@@ -1472,7 +1472,7 @@ export async function reserveChatCredits(input: {
     const paidCredits = balance.subscription + balance.permanent;
     const paidEligible = paidCredits > 0 || Boolean(balance.subscriptionExpiresAt) || planIncluded;
     const existingIpClaim = websiteIpClaimPath ? docs[websiteIpClaimPath] : null;
-    const ipAllowed = !websiteIpClaimPath || !existingIpClaim || String(existingIpClaim.uid || "") === input.uid;
+    const ipAllowed = Boolean(websiteIpClaimPath) && (!existingIpClaim || String(existingIpClaim.uid || "") === input.uid);
     const dailyAllowed = isFreeModel && !input.purchasedOnly && !paidEligible && ipAllowed;
     const dailyAvailable = dailyAllowed ? balance.daily : 0;
     const spendable = input.purchasedOnly ? paidCredits : paidCredits + dailyAvailable;
