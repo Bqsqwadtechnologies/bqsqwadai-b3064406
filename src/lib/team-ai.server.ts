@@ -21,6 +21,7 @@ import {
 } from "@/lib/teams.server";
 import { notifyTeamLowCredits } from "@/lib/team-notify.server";
 import { newId } from "@/lib/business.server";
+import { spendCredits } from "@/lib/credits.server";
 
 /** True when the text is clearly directed at the AI. */
 export function messageInvokesAi(text: string): boolean {
@@ -67,11 +68,12 @@ export async function runTeamAiTurn(input: {
   text: string;
   /** When true, also store the user message first. */
   storeUserMessage?: boolean;
+  billingSource?: "team" | "personal";
 }) {
   const { user, teamId, projectId, text } = input;
   const { team, member } = await requireTeamMember(user, teamId, "member");
 
-  try {
+  if ((input.billingSource ?? "team") === "team") try {
     await ensureTeamHasCredits(teamId);
   } catch (error) {
     if (input.storeUserMessage !== false) {
@@ -162,10 +164,17 @@ export async function runTeamAiTurn(input: {
 
   const requestId = newId();
   if (creditsCharged > 0) {
-    await debitTeamCredits(teamId, creditsCharged, {
-      uid: user.uid,
-      requestId,
-    });
+    if (input.billingSource === "personal") {
+      await spendCredits({
+        uid: user.uid,
+        feature: "team_chat",
+        credits: creditsCharged,
+        note: `Team AI request (${teamId})`,
+        requestId,
+      });
+    } else {
+      await debitTeamCredits(teamId, creditsCharged, { uid: user.uid, requestId });
+    }
   }
 
   const aiMsg = await postAiMessage(teamId, projectId, {
