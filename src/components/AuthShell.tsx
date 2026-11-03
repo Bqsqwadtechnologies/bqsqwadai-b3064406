@@ -29,7 +29,7 @@ export function AuthShell({
     };
   }, []);
 
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const show =
     !!media?.enabled &&
@@ -69,10 +69,16 @@ export function AuthShell({
     else { v.pause(); setPaused(true); }
   };
 
+  const overlay = Math.min(90, Math.max(0, Number(media?.overlay ?? 55))) / 100;
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const visible = show && !mediaFailed;
+
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-14">
-      {show && media ? (
-        <div className="pointer-events-none fixed inset-0" aria-hidden>
+    <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-14">
+      {/* Always-on branded fallback; media layers on top once (and only if) it loads. */}
+      <div className="pointer-events-none fixed inset-0 -z-20 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_30%,transparent),transparent)]" aria-hidden />
+      {visible && media ? (
+        <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden>
           {media.videoUrl ? (
             <video
               ref={videoRef}
@@ -81,36 +87,43 @@ export function AuthShell({
               poster={media.posterUrl || undefined}
               loop
               autoPlay
+              muted
               playsInline
+              preload="metadata"
+              onError={() => setMediaFailed(true)}
             />
           ) : (
-            <img src={media.posterUrl} alt="" className="h-full w-full object-cover" />
+            <img src={media.posterUrl} alt="" className="h-full w-full object-cover" onError={() => setMediaFailed(true)} />
           )}
-          
+          <div className="absolute inset-0 bg-background" style={{ opacity: overlay }} />
         </div>
-      ) : (
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_30%,transparent),transparent)]" />
-      )}
-      {intro ? (
+      ) : null}
+      {intro && !mediaFailed ? (
         <div className="fixed right-4 top-4 z-20 flex gap-2">
-          <Button variant="outline" size="sm" onClick={togglePlay} className="gap-2" aria-label={paused ? "Play video" : "Pause video"}>
+          <Button variant="outline" size="sm" onClick={togglePlay} className="gap-2 bg-background/60 backdrop-blur" aria-label={paused ? "Play background video" : "Pause background video"}>
             {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
             {paused ? "Play" : "Pause"}
           </Button>
-          <Button variant="outline" size="sm" onClick={toggleSound} className="gap-2">
+          <Button variant="outline" size="sm" onClick={toggleSound} className="gap-2 bg-background/60 backdrop-blur" aria-label={muted ? "Turn video sound on" : "Mute video"} aria-pressed={!muted}>
             {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
             {muted ? "Tap for sound" : "Mute"}
           </Button>
         </div>
       ) : null}
-      <div className="relative flex w-full max-w-md flex-col items-center">
-        {show && media?.headline ? (
-          <div className="mb-6 text-center">
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center">
+        {visible && media?.headline ? (
+          <div className="mb-6 text-center [text-shadow:0_1px_6px_rgb(0_0_0/0.8)]">
             <p className="text-2xl font-bold text-foreground">{media.headline}</p>
             {media.subline ? <p className="mt-2 text-sm text-muted-foreground">{media.subline}</p> : null}
           </div>
         ) : null}
-        <div className={intro ? "animate-rise relative w-full p-8 sm:p-10 [text-shadow:0_1px_6px_rgb(0_0_0/0.8)]" : "animate-rise panel relative w-full p-8 sm:p-10"}>
+        <div
+          className={
+            visible
+              ? "animate-rise relative w-full rounded-2xl border border-border/40 bg-transparent p-8 sm:p-10 [text-shadow:0_1px_6px_rgb(0_0_0/0.8)] [&_input]:bg-background/45 [&_input]:backdrop-blur-sm [&_input]:[text-shadow:none] [&_textarea]:bg-background/45"
+              : "animate-rise panel relative w-full p-8 sm:p-10"
+          }
+        >
           <Link to="/" className="mx-auto block w-fit">
             <LogoMark size="md" className="mx-auto" />
           </Link>
