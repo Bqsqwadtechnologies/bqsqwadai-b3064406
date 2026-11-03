@@ -7,6 +7,19 @@ const FEATURE_OPERATION_ALIASES: Record<string, string> = {
   team_member_message: "team.member_message",
   video_generation: "video.generate",
   file_pdf: "file.pdf",
+  file_generation_docx: "file.docx",
+  file_generation_xlsx: "file.xlsx",
+  file_generation_csv: "file.csv",
+  file_generation_txt: "file.txt",
+  file_generation_md: "file.md",
+  file_generation_html: "file.html",
+  file_generation_json: "file.json",
+  file_generation_code: "file.code",
+  file_generation_xml: "file.xml",
+  file_generation_yaml: "file.yaml",
+  video_generation: "video.generate",
+  music: "music.generate",
+  resume: "resume.generate",
 };
 
 const operationForFeature = (feature: string) =>
@@ -42,7 +55,7 @@ export async function seedAdminPricingDefaults(): Promise<void> {
  * Shared fixed-output price lookup. The Worker and both clients use the same
  * adminAdvancedOptions/capability_<feature> document; missing prices fail closed.
  */
-export async function featurePrice(name: string): Promise<number> {
+export async function featurePrice(name: string, units = 0): Promise<number> {
   await seedAdminPricingDefaults();
   const feature = String(name || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
   if (!feature) throw new Error("price_not_configured");
@@ -54,14 +67,21 @@ export async function featurePrice(name: string): Promise<number> {
   const generationRule = generationRules.find((row) =>
     String(row.operation || "") === operation && String(row.status || "inactive") === "active",
   );
-  if (generationRule && String(generationRule.unit || "none") === "none") {
-    const generationCredits = Number(generationRule.credits);
+  if (generationRule) {
+    const unit = String(generationRule.unit || "none");
+    const count = Number(units);
+    if (unit !== "none" && (!Number.isFinite(count) || count <= 0)) {
+      throw new Error("pricing_units_required");
+    }
+    const generationCredits = Number(generationRule.credits) + Number(generationRule.creditsPerUnit || 0) * (unit === "none" ? 0 : count);
     if (Number.isFinite(generationCredits) && generationCredits >= 0) {
       await adminSetDoc(`adminAdvancedOptions/capability_${feature}`, {
         name: feature,
         creditCost: generationCredits,
         pricingRuleId: String(generationRule.id || ""),
         pricingRuleVersion: Number(generationRule.version || 1),
+        pricingUnits: unit === "none" ? 0 : count,
+        pricingUnit: unit,
         updatedAt: new Date().toISOString(),
       });
       return generationCredits;
