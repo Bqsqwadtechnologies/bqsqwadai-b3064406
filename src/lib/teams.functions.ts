@@ -17,6 +17,14 @@ async function auth(idToken: string) {
   return verifyIdToken(idToken);
 }
 
+export const teamCheckUsername = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  username: string;
+}) => data).handler(async ({ data }) => {
+  await auth(data.idToken);
+  return teams.checkTeamUsername(data.username);
+});
+
 export const teamCreate = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   name: string;
