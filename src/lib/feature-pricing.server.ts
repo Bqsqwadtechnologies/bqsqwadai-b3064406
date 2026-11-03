@@ -57,7 +57,7 @@ export async function seedAdminPricingDefaults(): Promise<void> {
  * Shared fixed-output price lookup. The Worker and both clients use the same
  * adminAdvancedOptions/capability_<feature> document; missing prices fail closed.
  */
-export async function featurePrice(name: string, units = 0): Promise<number> {
+export async function featurePrice(name: string, units = 0, modelId?: string): Promise<number> {
   await seedAdminPricingDefaults();
   const feature = String(name || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
   if (!feature) throw new Error("price_not_configured");
@@ -70,6 +70,7 @@ export async function featurePrice(name: string, units = 0): Promise<number> {
     .filter((row) =>
       String(row.operation || "") === operation &&
       String(row.status || "inactive") === "active" &&
+      (modelId ? String(row.model || "") === modelId : (!row.model || String(row.model) === "*")) &&
       (!row.effectiveFrom || new Date(row.effectiveFrom).getTime() <= Date.now()),
     )
     .sort((a, b) => Number(b.version || 0) - Number(a.version || 0))[0];
@@ -82,7 +83,7 @@ export async function featurePrice(name: string, units = 0): Promise<number> {
     const normalizedUnits = unit === "minute" && (operation === "video.generate" || operation === "music.render") ? count / 60 : count;
     const generationCredits = Number(generationRule.credits) + Number(generationRule.creditsPerUnit || 0) * (unit === "none" ? 0 : normalizedUnits);
     if (Number.isFinite(generationCredits) && generationCredits >= 0) {
-      if (unit === "none") {
+      if (unit === "none" && !modelId) {
         await adminSetDoc(`adminAdvancedOptions/capability_${feature}`, {
           name: feature,
           creditCost: generationCredits,
@@ -93,6 +94,14 @@ export async function featurePrice(name: string, units = 0): Promise<number> {
       }
       return generationCredits;
     }
+  }
+  if (modelId) {
+    await adminSetDoc(`adminAlerts/missingModelPrice_${feature}_${modelId.replace(/[^a-z0-9_-]/gi, "_")}`, {
+      type: "missing_model_generation_price", feature, modelId,
+      message: "No active model-specific generation price is configured for this model and feature.",
+      detectedAt: new Date().toISOString(), status: "open",
+    }).catch(() => {});
+    throw new Error("model_price_not_configured");
   }
   const doc = await adminGetDoc(`adminAdvancedOptions/capability_${feature}`).catch(() => null);
   const value = Number(doc?.creditCost);
