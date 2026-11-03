@@ -279,6 +279,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             />
           ) : (
             <>
+              <div className="mb-2 flex items-center gap-2 overflow-x-auto px-1 pb-1" aria-label="More AI features">
+                <span className="shrink-0 text-[11px] font-medium text-muted-foreground">More features</span>
+                {[
+                  ["/frontier", "Frontier Lab"],
+                  ["/truthguard", "TruthGuard"],
+                  ["/companion", "Companion"],
+                  ["/learning", "Learning"],
+                ].map(([to, label]) => (
+                  <button
+                    key={to}
+                    type="button"
+                    onClick={() => void navigate({ to: to as any })}
+                    className="shrink-0 rounded-full border border-border/70 bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground/90 transition hover:bg-muted"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               {attachments.attachments.length > 0 && <div className="mb-2 flex flex-wrap gap-2 px-1">{attachments.attachments.map((item) => <div key={item.id} className="flex max-w-full items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-2 py-1.5 text-xs">{item.previewUrl ? <img src={item.previewUrl} alt="" className="size-8 rounded-md object-cover" /> : <File className="size-4 shrink-0" />}<span className="max-w-40 truncate">{item.name}</span><span className="text-muted-foreground">{item.status === "ready" ? "Ready" : item.status === "error" ? "Failed" : `${item.progress}%`}</span><button type="button" aria-label={`Remove ${item.name}`} onClick={() => attachments.remove(item.id)} className="rounded p-1 hover:bg-background"><Trash2 className="size-3.5" /></button></div>)}</div>}
               <PromptInput className="flex w-full flex-row items-center gap-2" onSubmit={submit}>
                 <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 shrink-0 rounded-full">
