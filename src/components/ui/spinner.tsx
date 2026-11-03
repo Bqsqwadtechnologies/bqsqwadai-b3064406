@@ -1,10 +1,11 @@
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { TransparentLogo } from "@/components/TransparentLogo";
 
 function Spinner({ className, alt = "Loading BQ Sqwad AI", style }: {
   className?: string;
   alt?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
 }) {
   return (
     <span role="status" aria-label={alt} className="inline-flex shrink-0">
