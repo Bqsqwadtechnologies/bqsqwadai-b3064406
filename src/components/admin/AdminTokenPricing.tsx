@@ -346,6 +346,14 @@ export function AdminTokenPricing() {
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "chat.background_upload", label: "Chat background upload", credits: 2 })}>Price background upload</Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "team.member_message", label: "Team member message", credits: 0 })}>Price team message</Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.pdf", label: "PDF generation" })}>Price PDF generation</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.docx", label: "Word document generation" })}>Price Word (DOCX)</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.xlsx", label: "Excel workbook generation" })}>Price Excel (XLSX)</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.csv", label: "CSV spreadsheet generation" })}>Price CSV</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.txt", label: "Text file generation" })}>Price TXT</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.md", label: "Markdown file generation" })}>Price Markdown</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.html", label: "HTML file generation" })}>Price HTML</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.json", label: "JSON file generation" })}>Price JSON</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.code", label: "Code file generation" })}>Price code files</Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "video.generate", label: "Video generation" })}>Price video generation</Button>
           </div>
           <p className="text-xs text-muted-foreground">
