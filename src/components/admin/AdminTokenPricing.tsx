@@ -30,6 +30,9 @@ const BLANK_TOKEN: TokenRule = {
   cachedInputCreditsPerToken: 0,
   outputCreditsPerToken: 0,
   minimumCredits: 0,
+  inputUsdPerMillion: undefined,
+  cachedInputUsdPerMillion: undefined,
+  outputUsdPerMillion: undefined,
   status: "active",
   effectiveFrom: "",
   plans: [],
@@ -126,10 +129,25 @@ export function AdminTokenPricing() {
                 <option value="paid">Paid customers (purchased credits or active subscription)</option>
               </select>
             </label>
-            <label className="text-xs"><span className="text-muted-foreground">Credits per input token</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Credits per cached input token</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Credits per output token</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per 1M input tokens</span><Input type="number" min={0} step="0.0001" aria-label="inputCreditsPerMillion" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft) * 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) / 1_000_000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per 1M cached input tokens</span><Input type="number" min={0} step="0.0001" aria-label="cachedInputCreditsPerMillion" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft) * 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) / 1_000_000 }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per 1M output tokens</span><Input type="number" min={0} step="0.0001" aria-label="outputCreditsPerMillion" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft) * 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) / 1_000_000 }))} /></label>
           </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block text-xs">
+              <span className="text-muted-foreground">Provider cost USD per 1M input tokens</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputUsdPerMillion) ? String(tokenDraft.inputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            </label>
+            <label className="block text-xs">
+              <span className="text-muted-foreground">Provider cost USD per 1M cached input tokens</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.cachedInputUsdPerMillion) ? String(tokenDraft.cachedInputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            </label>
+            <label className="block text-xs">
+              <span className="text-muted-foreground">Provider cost USD per 1M output tokens</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputUsdPerMillion) ? String(tokenDraft.outputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            </label>
+          </div>
+          <p className="text-xs text-muted-foreground">Provider USD rates are internal cost telemetry. Customer deductions use the three customer-credit rates above, converted to per-token rates for exact usage settlement.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
               <span className="text-muted-foreground">Status</span>
@@ -186,6 +204,9 @@ export function AdminTokenPricing() {
                           inputCreditsPerToken: creditsPerToken(tokenDraft),
                           cachedInputCreditsPerToken: cachedInputCreditsPerToken(tokenDraft),
                           outputCreditsPerToken: outputCreditsPerToken(tokenDraft),
+                          ...(typeof tokenDraft.inputUsdPerMillion === "number" ? { inputUsdPerMillion: tokenDraft.inputUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.cachedInputUsdPerMillion === "number" ? { cachedInputUsdPerMillion: tokenDraft.cachedInputUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.outputUsdPerMillion === "number" ? { outputUsdPerMillion: tokenDraft.outputUsdPerMillion } : {}),
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,
@@ -225,7 +246,7 @@ export function AdminTokenPricing() {
                   <span className="flex-1">
                     {rule.provider} · {rule.model} · {rule.customerClass ?? "all"}
                     <span className="block text-xs text-muted-foreground">
-                      Customer credits per token: input {Number.isFinite(creditsPerToken(rule)) ? creditsPerToken(rule) : "not set"} · cached {Number.isFinite(cachedInputCreditsPerToken(rule)) ? cachedInputCreditsPerToken(rule) : "not set"} · output {Number.isFinite(outputCreditsPerToken(rule)) ? outputCreditsPerToken(rule) : "not set"} · v{rule.version}
+                      Customer credits per 1M tokens: input {Number.isFinite(creditsPerToken(rule)) ? creditsPerToken(rule) * 1_000_000 : "not set"} · cached {Number.isFinite(cachedInputCreditsPerToken(rule)) ? cachedInputCreditsPerToken(rule) * 1_000_000 : "not set"} · output {Number.isFinite(outputCreditsPerToken(rule)) ? outputCreditsPerToken(rule) * 1_000_000 : "not set"} · v{rule.version}
                     </span>
                   </span>
                   <Badge variant={rule.priceConfigurationError ? "destructive" : rule.status === "active" ? "default" : "secondary"}>{rule.priceConfigurationError ? "missing prices" : rule.status}</Badge>
