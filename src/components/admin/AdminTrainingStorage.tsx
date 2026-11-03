@@ -129,7 +129,7 @@ export function AdminTrainingStorage() {
       anchor.download = "bq-sqwad-business-conversations-" + new Date().toISOString().slice(0, 10) + ".jsonl";
       anchor.click();
       URL.revokeObjectURL(url);
-      setNotice("Exported " + Number(body.manifest?.count || 0) + " Business AI message(s). Direct identifiers are redacted." + (body.manifest?.truncated ? " Export is capped; run another export after older records are paginated." : ""));
+      setNotice("Exported " + Number(body.manifest?.count || 0) + " Business AI message(s). Direct identifiers are redacted." + (body.manifest?.truncated ? " Export reached the 500-message cap; older records need pagination before they can be included." : ""));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Business conversation export failed.");
     } finally {
