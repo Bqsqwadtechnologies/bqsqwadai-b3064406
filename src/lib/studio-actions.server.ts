@@ -77,12 +77,12 @@ export async function runImageGeneration(input: {
   }
 
   const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const { getGenerationPricing } = await import("@/lib/system-config.server");
   const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
   if (feature?.enabled === false) throw new Error("This feature is disabled.");
   await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
   const included = await planIncludesUsage(uid, tier.featureId);
-  const fixedPrice = (await getGenerationPricing()).image[input.quality];
+  const { featurePrice } = await import("@/lib/feature-pricing.server");
+  const fixedPrice = await featurePrice("image_generation");
   const requestId = newId();
   let reserved = 0;
   let credits = 0;
@@ -94,7 +94,7 @@ export async function runImageGeneration(input: {
   try {
     const generated = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
     bytes = generated.bytes;
-    const measured = await priceProviderTokens({ model: "gpt-image-1", provider: "openai", feature: tier.featureId, planId: balance.plan, ...generated.usage });
+    const measured = await priceProviderTokens({ model: "gpt-image-1", provider: "openai", feature: tier.featureId, planId: balance.plan, ...generated.usage }).catch(() => ({ providerCostUsd: 0 }));
     credits = included || balance.plan === "admin" ? 0 : fixedPrice;
     reserved = 0;
     await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens, outputTokens: generated.usage.outputImageTokens, cachedInputTokens: 0, model: "gpt-image-1", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
@@ -321,6 +321,7 @@ export async function runResumeGeneration(input: {
     featureId: "resume",
     note: "Resume generation",
   });
+  try {
   const source = await readAttachments(
     input.attachments,
     "Extract the work history, education, skills and contact details from these files.",
@@ -350,6 +351,10 @@ export async function runResumeGeneration(input: {
     credits,
     option: input.polish ? "AI polished" : "As entered",
   });
+  } catch (error) {
+    await refundCredits({ uid, credits, feature: "resume", reference: newId(), note: "Resume generation failed before a downloadable result was delivered." }).catch(() => {});
+    throw error;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -378,6 +383,7 @@ export async function runDocumentGeneration(input: {
     featureId: input.format === "pdf" ? "pdf" : `file_generation_${input.format}`,
     note: `Document generation (${spec.label})`,
   });
+  try {
   const source = await readAttachments(input.attachments);
   const brief = [input.content, source && `Attached source files:\n${source}`]
     .filter(Boolean)
@@ -408,6 +414,10 @@ export async function runDocumentGeneration(input: {
     credits,
     option: spec.label,
   });
+  } catch (error) {
+    await refundCredits({ uid, credits, feature: input.format === "pdf" ? "pdf" : `file_generation_${input.format}`, reference: newId(), note: "Document generation failed before a downloadable result was delivered." }).catch(() => {});
+    throw error;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -481,8 +491,8 @@ export async function runImageEdit(input: {
     throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
   }
 
-  const { getGenerationPricing } = await import("@/lib/system-config.server");
-  const credits = (await getGenerationPricing()).image[input.quality];
+  const { featurePrice } = await import("@/lib/feature-pricing.server");
+  const credits = await featurePrice("image_edit");
   await spendCredits({
     uid,
     feature: `image-edit-${input.quality}`,
@@ -571,8 +581,14 @@ export async function runVideoGenerate(input: {
   const liveVideo = (await getGenerationPricing()).video;
   const quality = normaliseVideoQualityTier(input.quality);
   const seconds = assertSelectableVideoDuration(input.seconds, liveVideo.maxSeconds);
-  const rate = videoQualityRate(quality, liveVideo.rates);
-  const credits = videoGenerationCost(quality, seconds, liveVideo.rates);
+  const { listGenerationRules } = await import("@/lib/token-pricing.server");
+  const videoRule = (await listGenerationRules()).find((row) => row.operation === "video.generate" && row.status === "active");
+  if (!videoRule || !["second", "minute"].includes(videoRule.unit)) {
+    throw new Error("Configure video.generate as a per-second or per-minute rule in Admin Live Credit Pricing.");
+  }
+  const rate = videoRule.unit === "second" ? videoRule.creditsPerUnit : videoRule.creditsPerUnit / 60;
+  const { featurePrice } = await import("@/lib/feature-pricing.server");
+  const credits = await featurePrice("video_generation", seconds);
 
   const balance = await getBalance(uid);
   const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
@@ -609,7 +625,7 @@ export async function runVideoGenerate(input: {
     feature: `video-gen-${quality}`,
     credits,
     note: `Video generation (${VIDEO_QUALITY_TIER_LABEL[quality]}, ${formatVideoDuration(seconds)} × ${rate} credits/second) — job ${jobId}`,
-    metadata: { jobId, quality, seconds, rate, credits },
+    metadata: { jobId, quality, seconds, rate, credits, pricingSource: "Admin Live Credit Pricing", pricingRuleId: videoRule.id, pricingRuleVersion: videoRule.version },
   });
 
   let segments;
@@ -830,16 +846,21 @@ export async function runMusicStudio(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
-  const { getGenerationPricing } = await import("@/lib/system-config.server");
-  const generation = await getGenerationPricing();
-  const credits = timedCost(generation.music[input.quality], input.seconds);
+  const { listGenerationRules } = await import("@/lib/token-pricing.server");
+  const musicRule = (await listGenerationRules()).find((row) => row.operation === "music.render" && row.status === "active");
+  if (!musicRule || !["second", "minute"].includes(musicRule.unit)) {
+    throw new Error("Configure music.render as a per-second or per-minute rule in Admin Live Credit Pricing.");
+  }
+  const { featurePrice } = await import("@/lib/feature-pricing.server");
+  const credits = await featurePrice("music_render", input.seconds);
   // Server-side abuse guard: music renders are expensive, so cap bursts per user.
   await enforceRateLimit("studio-music", uid, 12, 5 * 60_000);
   await spendCredits({
     uid,
     feature: `music-${input.quality}`,
     credits,
-    note: `Music studio (${input.mode})`,
+    note: `Music studio (${input.mode}) — Admin Live Credit Pricing ${musicRule.id}:v${musicRule.version}`,
+    metadata: { pricingSource: "Admin Live Credit Pricing", pricingRuleId: musicRule.id, pricingRuleVersion: musicRule.version, seconds: input.seconds },
   });
   try {
     const source = await readAttachments(
