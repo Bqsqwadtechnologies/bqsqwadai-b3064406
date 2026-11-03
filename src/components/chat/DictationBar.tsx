@@ -50,7 +50,7 @@ export function DictationBar({
     <div className="mx-auto flex min-h-11 w-full max-w-[400px] flex-nowrap items-center justify-between gap-1 px-1">
       <div className="flex items-center gap-1"><span className="text-xs tabular-nums text-muted-foreground">{formatTime(seconds)}</span><span className="text-sm">Voice note ready</span></div>
       <div className="flex items-center gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onDiscard}><Trash2 className="mr-1 size-4" />Discard</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onDiscard}><X className="mr-1 size-4" />Cancel</Button>
         <Button type="button" size="sm" onClick={onTranscribe}><Check className="mr-1 size-4" />Transcribe</Button>
         <Button type="button" size="sm" onClick={onSend}><Send className="mr-1 size-4" />Send</Button>
       </div>
@@ -61,7 +61,7 @@ export function DictationBar({
     <div className="mx-auto flex min-h-11 w-full max-w-[400px] flex-nowrap items-center gap-1.5 px-1">
       <span className="min-w-0 flex-1 text-sm text-destructive">{errorMessage || "Transcription failed."}</span>
       <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>
-      <Button type="button" size="sm" variant="ghost" onClick={onDiscard}>Discard</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={onDiscard}>Cancel</Button>
     </div>
   );
 
