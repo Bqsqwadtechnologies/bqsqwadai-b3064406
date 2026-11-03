@@ -63,6 +63,7 @@ function toGenerationRule(row: Row): GenerationRule {
   return {
     id: str(row.id),
     operation: str(row.operation),
+    model: str(row.model, "*"),
     label: str(row.label),
     credits: num(row.credits),
     creditsPerUnit: num(row.creditsPerUnit),
@@ -192,7 +193,7 @@ export async function saveGenerationRule(rule: GenerationRule): Promise<Generati
   // handlers) synchronized with the canonical Admin Live Credit Pricing rule.
   // Only fixed-price rules are mirrored; unit-priced live services use their
   // measured duration settlement path instead.
-  if (record.unit === "none") {
+  if (record.unit === "none" && (!record.model || record.model === "*")) {
     const mapped = GENERATION_CAPABILITY_ALIASES[record.operation] ||
       (record.operation.startsWith("feature.") ? record.operation.slice("feature.".length) : "");
     const capability = String(mapped || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
@@ -270,9 +271,10 @@ export async function chargeForTokens(input: {
 export async function chargeForGeneration(
   operation: string,
   units = 0,
+  model = "*",
 ): Promise<{ credits: number; ruleVersion: string }> {
   const rules = await listGenerationRules();
-  const rule = rules.find((r) => r.operation === operation && r.status === "active");
+  const rule = rules.find((r) => r.operation === operation && r.status === "active" && (model === "*" ? (!r.model || r.model === "*") : r.model === model));
   if (!rule) {
     throw new PricingUnavailableError(
       `No active cost is configured for "${operation}", so it cannot be charged. Configure it in Admin Live Credit Pricing.`,
