@@ -433,48 +433,8 @@ export async function joinTeam(
   const photoUrl = user.picture ?? "";
   const email = (user.email ?? "").toLowerCase();
 
-  if (team.visibility === "public") {
-    // Claim the member transition atomically. Concurrent join requests for the
-    // same UID must not inflate memberCount more than once.
-    const activation = await adminUpdateAtomic(
-      `teams/${teamId}/members/${user.uid}`,
-      (current) => {
-        if (current?.status === "active") return { patch: {}, result: false };
-        return {
-          patch: {
-            role: "member",
-            displayName,
-            photoUrl,
-            email,
-            status: "active",
-            tags: [],
-            joinedAt: ts,
-            spendLimitCredits: null,
-          },
-          result: true,
-        };
-      },
-    );
-    if (activation) {
-      await adminUpdateAtomic(`teams/${teamId}`, (current) => {
-        if (!current) throw new TeamAccessError("That team does not exist.");
-        return {
-          patch: {
-            memberCount: num(current.memberCount) + 1,
-            updatedAt: ts,
-          },
-          result: true,
-        };
-      });
-    }
-    const [member, refreshedTeam] = await Promise.all([
-      getMember(teamId, user.uid),
-      getTeam(teamId),
-    ]);
-    return { team: refreshedTeam ?? team, member: member!, pending: false };
-  }
 
-  // Private: request approval.
+  // All join requests require owner/admin approval, regardless of team visibility.
   await adminSetDoc(
     `teams/${teamId}/members/${user.uid}`,
     {
