@@ -539,6 +539,7 @@ export async function runImageEdit(input: {
     });
     throw error;
   }
+  try {
   const fileName = `${slugify(input.operation)}-${input.quality}.png`;
   const { url } = await uploadGeneratedFile({ uid, fileName, contentType: "image/png", bytes });
   return recordGeneration(uid, {
@@ -552,6 +553,10 @@ export async function runImageEdit(input: {
     credits,
     option: `${QUALITY_LABEL[input.quality]} · edit`,
   });
+  } catch (error) {
+    await refundCredits({ uid, credits, feature: `image-edit-${input.quality}`, reference: newId(), note: "Image edit could not be saved; charge refunded." }).catch(() => {});
+    throw error;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
