@@ -372,7 +372,7 @@ function TeamWorkspace() {
   const teamThemeClass = team.themeColor === "indigo" ? "border-indigo-500/30 bg-indigo-500/5" : team.themeColor === "violet" ? "border-violet-500/30 bg-violet-500/5" : team.themeColor === "cyan" ? "border-cyan-500/30 bg-cyan-500/5" : "border-blue-500/30 bg-blue-500/5";
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 md:flex-row">
+    <div className="mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-none flex-col gap-3 px-2 py-3 md:flex-row md:px-4">
       <aside className="w-full shrink-0 space-y-4 md:w-64">
         <div className={`rounded-2xl border p-4 ${teamThemeClass}`}>
           <div className="mb-3 flex items-center gap-3">
@@ -553,7 +553,7 @@ function TeamWorkspace() {
         )}
       </aside>
 
-      <main className="flex min-h-[60vh] flex-1 flex-col rounded-2xl border border-border/60">
+      <main className="flex min-h-[calc(100dvh-5rem)] min-w-0 flex-1 flex-col rounded-2xl border border-border/60">
         {!isActive ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <p className="text-sm text-muted-foreground">
