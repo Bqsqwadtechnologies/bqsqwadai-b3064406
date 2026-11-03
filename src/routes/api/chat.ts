@@ -178,8 +178,9 @@ export const Route = createFileRoute("/api/chat")({
 
           // 2. Resolve only the two published BQ chat models. Model eligibility
           // is checked against the server catalog before any provider request.
-          const dedicatedFeatureModes = new Set(["learning", "companion", "truthguard", "frontier", "lifematters", "studio"]);
-          const isDedicatedFeatureMode = typeof mode === "string" && dedicatedFeatureModes.has(mode.trim().toLowerCase());
+          const dedicatedFeatureModes = new Set(["learning", "companion", "truthguard", "frontier", "lifematters", "studio", "live-voice", "live-camera"]);
+          const requestedFeatureMode = String(mode ?? body.persona ?? "").trim().toLowerCase();
+          const isDedicatedFeatureMode = dedicatedFeatureModes.has(requestedFeatureMode);
           const modelKey = isDedicatedFeatureMode
             ? "bq-7-star"
             : String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
