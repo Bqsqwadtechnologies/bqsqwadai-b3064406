@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   teamAskAi,
+  teamApproveMember,
   teamGet,
   teamJoin,
   teamListMembers,
@@ -278,6 +279,21 @@ function TeamWorkspace() {
     }
   };
 
+  const approvePendingMember = async (target: TeamMember) => {
+    if (!team || !member || !["owner", "admin"].includes(member.role) || target.status !== "pending") return;
+    setBusy(true);
+    try {
+      const token = await idToken();
+      await teamApproveMember({ data: { idToken: token, teamId: team.id, targetUid: target.uid } });
+      toast.success(`${target.displayName} approved.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not approve member.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveContribute = async () => {
     if (!team) return;
     setBusy(true);
@@ -483,7 +499,8 @@ function TeamWorkspace() {
                       </span>
                     )}
                     <span className="min-w-0 flex-1 truncate">{m.displayName}</span>
-                    <span className="text-[10px] uppercase text-muted-foreground">{m.role}</span>
+                    <span className="text-[10px] uppercase text-muted-foreground">{m.status === "pending" ? "Pending" : m.role}</span>
+                    {m.status === "pending" && member && ["owner", "admin"].includes(member.role) && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void approvePendingMember(m)}>Approve</Button>}
                     {member && ["owner", "admin"].includes(member.role) && (
                       <button
                         type="button"
