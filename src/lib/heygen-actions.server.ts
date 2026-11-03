@@ -170,7 +170,12 @@ export async function runHeygenStart(input: {
   // Effective quality: never promise a tier the provider cannot deliver, and
   // never charge for one either — the delivered tier sets the rate.
   const resolved = resolveHeygenQuality(type, input.quality);
-  const rate = settings.rates[resolved.quality] ?? DEFAULT_HEYGEN_RATES[resolved.quality];
+  const { listGenerationRules } = await import("@/lib/token-pricing.server");
+  const videoRule = (await listGenerationRules()).find((row) => row.operation === "video.generate" && row.status === "active");
+  if (!videoRule || !["second", "minute"].includes(videoRule.unit)) {
+    throw new Error("Configure video.generate as a per-second or per-minute rule in Admin Live Credit Pricing.");
+  }
+  const rate = videoRule.unit === "second" ? videoRule.creditsPerUnit : videoRule.creditsPerUnit / 60;
   const aspect: HeygenAspect = type.aspects.includes(input.aspect) ? input.aspect : type.aspects[0]!;
 
   // A requested duration is honoured by writing enough spoken script for it, so
@@ -186,7 +191,7 @@ export async function runHeygenStart(input: {
     type.mode === "script" || type.mode === "scenes"
       ? Math.min(type.maxSeconds, Math.max(3, scriptSeconds, requested))
       : Math.min(type.maxSeconds, Math.max(4, requested || 10));
-  const estimatedCredits = heygenCreditCost(rate, estimatedSeconds);
+  const estimatedCredits = Number((rate * estimatedSeconds).toFixed(7));
 
   const balance = await getBalance(uid);
   if (balance.total < estimatedCredits) {
