@@ -420,7 +420,7 @@ function TeamWorkspace() {
           >
             Copy link
           </Button>
-          {!isActive && (
+          {!isActive && member?.status !== "pending" && (
             <Button className="mt-2 w-full" disabled={busy} onClick={() => void join()}>
               {team.visibility === "private" ? "Request to join" : "Join team"}
             </Button>
