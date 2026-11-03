@@ -111,7 +111,7 @@ export function AdminTokenPricing() {
     <Section
       eyebrow="Monetization"
       title="Admin Live Credit Pricing"
-      description="One live pricing control for customer token rates and generation operations. Enter the actual credit charge per input, cached-input and output token; no automatic markup is added to these configured rates. Saved rules are enforced by the shared billing backend."
+      description="One live pricing control for customer text, cached-text, audio and image token rates, plus every generation operation. Enter the actual customer credit charge per token or generated unit. Saved rules are enforced by the shared billing backend."
     >
       <div className="space-y-6">
         <div className="panel space-y-4 p-5">
@@ -357,7 +357,7 @@ export function AdminTokenPricing() {
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "video.generate", label: "Video generation" })}>Price video generation</Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Set every customer price directly in credits. Use live.voice, live.camera and speech.transcribe per minute/second; image.generate, image.edit, chat.background_upload, team.member_message, file.pdf and video.generate cover common fixed features. For other capabilities use feature.<capability>. Zero is a valid free price.
+            Set every customer price directly in credits. Use live.voice, live.camera and speech.transcribe per minute/second; file.pdf, file.docx, file.xlsx, file.csv, file.txt, file.md and file.html price each output format; video.generate and music.render can be priced per second. Zero is a valid free price.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
