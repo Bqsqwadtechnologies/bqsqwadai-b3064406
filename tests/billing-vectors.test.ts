@@ -69,5 +69,5 @@ it("preserves partial website chat output after a stream interruption", async ()
   expect(source).toContain('onChunk: ({ chunk })');
   expect(source).toContain('partialResponseText += chunk.text');
   expect(source).toContain('Partial response persistence failed');
-  expect(source).toContain('The response generated so far has been preserved');
+  expect(source).toContain('The text generated so far has been preserved');
 });
