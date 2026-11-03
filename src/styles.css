@@ -440,7 +440,7 @@ html:not(:has(#chat-composer-container)) :is(
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
   textarea,
   select
-) {
+):not([data-force-dark]):not([data-force-dark] *) {
   min-height: 46px;
   border: 1px solid var(--color-border);
   border-radius: var(--bq-control-radius);
@@ -451,7 +451,7 @@ html:not(:has(#chat-composer-container)) :is(
   transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
-html:not(:has(#chat-composer-container)) textarea {
+html:not(:has(#chat-composer-container)) textarea:not([data-force-dark]):not([data-force-dark] *) {
   min-height: 112px;
   padding-block: 0.85rem;
   resize: vertical;
@@ -461,7 +461,7 @@ html:not(:has(#chat-composer-container)) :is(
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
   textarea,
   select
-):focus-visible {
+):not([data-force-dark]):not([data-force-dark] *):focus-visible {
   outline: none;
   border-color: var(--color-ring);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-ring) 18%, transparent);
@@ -473,7 +473,7 @@ html:not(:has(#chat-composer-container)) input[type="range"] {
   accent-color: var(--color-primary);
 }
 
-html:not(:has(#chat-composer-container)) [data-slot="button"] {
+html:not(:has(#chat-composer-container)) [data-slot="button"]:not([data-force-dark]):not([data-force-dark] *) {
   min-height: 40px;
   border-radius: var(--bq-control-radius);
   font-weight: 600;
@@ -490,7 +490,7 @@ html:not(:has(#chat-composer-container)) [data-slot="button"][data-size="icon-sm
   border-radius: 9999px;
 }
 
-html:not(:has(#chat-composer-container)) .panel {
+html:not(:has(#chat-composer-container)) .panel:not([data-force-dark]):not([data-force-dark] *) {
   border: 1px solid var(--color-border);
   border-radius: 22px;
   background: linear-gradient(
@@ -518,7 +518,7 @@ html:not(:has(#chat-composer-container)) :is(
   label,
   .text-white,
   [class*="text-white/"]
-) {
+):not([data-force-dark]):not([data-force-dark] *) {
   color: var(--color-foreground);
 }
 
