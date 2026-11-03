@@ -40,6 +40,36 @@ function toEntry(row: Record<string, unknown>): AiModelCatalogEntry {
   };
 }
 
+async function activateUntouchedLaunchSeeds(entries: AiModelCatalogEntry[]): Promise<AiModelCatalogEntry[]> {
+  const seeds = new Map(SEED_MODELS.map((seed) => [seed.modelKey, seed]));
+  return Promise.all(entries.map(async (entry) => {
+    const seed = seeds.get(entry.modelKey);
+    // Migrate only the original, untouched inactive seed documents. A later
+    // admin save increments version, so an intentional admin deactivation is
+    // never silently reversed.
+    if (
+      !seed ||
+      entry.version !== 1 ||
+      entry.status !== "inactive" ||
+      entry.providerModelId !== seed.providerModelId
+    ) return entry;
+    const activated: AiModelCatalogEntry = {
+      ...entry,
+      status: "active",
+      version: 2,
+      updatedAt: new Date().toISOString(),
+    };
+    await adminSetDoc(`${COLLECTION}/${entry.modelKey}`, activated as never);
+    await adminSetDoc(`adminAuditLog/seed_activation_${entry.modelKey}`, {
+      action: "model_catalog_seed_activation",
+      modelKey: entry.modelKey,
+      reason: "Activate the untouched built-in launch model; token pricing and plan checks remain enforced by chat.",
+      at: activated.updatedAt,
+    } as never).catch(() => undefined);
+    return activated;
+  }));
+}
+
 export async function listCatalogEntries(): Promise<AiModelCatalogEntry[]> {
   const rows = await adminListDocs(COLLECTION);
   if (rows.length === 0) {
@@ -49,12 +79,14 @@ export async function listCatalogEntries(): Promise<AiModelCatalogEntry[]> {
     }
     return SEED_MODELS.slice();
   }
-  return rows.map(toEntry).sort((a, b) => a.sortOrder - b.sortOrder);
+  return (await activateUntouchedLaunchSeeds(rows.map(toEntry))).sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 export async function getCatalogEntry(modelKey: string): Promise<AiModelCatalogEntry | null> {
   const row = await adminGetDoc(`${COLLECTION}/${modelKey}`);
-  return row ? toEntry(row) : null;
+  if (!row) return null;
+  const entry = toEntry(row);
+  return (await activateUntouchedLaunchSeeds([entry]))[0] ?? null;
 }
 
 export async function saveCatalogEntry(
