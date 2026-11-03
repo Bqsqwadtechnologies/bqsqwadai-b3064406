@@ -179,7 +179,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   return (
     <div className="relative isolate flex h-dvh flex-col bg-background">
-      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-1.5 sm:px-3">
+      {dictation.state === "idle" && <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-1.5 sm:px-3">
         <Button type="button" variant="ghost" size="icon" aria-label={drawerOpen ? "Close navigation" : "Open navigation"} onClick={() => setDrawerOpen((open) => !open)} className="size-10 shrink-0 rounded-xl">{drawerOpen ? <X className="size-5" /> : <Menu className="size-5" />}</Button>
         <LogoMark className="size-6" />
         <div className="min-w-0 flex-1">
@@ -201,9 +201,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             onAddToSecretChat: () => setSecretOpen(true),
           }}
         />
-      </header>
+      </header>}
 
-      {drawerOpen && (
+      {dictation.state === "idle" && drawerOpen && (
         <>
           <button type="button" aria-label="Close navigation overlay" className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" onClick={() => setDrawerOpen(false)} />
           <aside className="fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col border-r border-border/70 bg-background/95 p-3 shadow-2xl backdrop-blur-2xl">
@@ -224,7 +224,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         </p>
       )}
 
-      <Conversation className="flex-1">
+      {dictation.state === "idle" && <Conversation className="flex-1">
         <ConversationContent className="space-y-4 p-4">
           {messages.length === 0 ? (
             <ConversationEmptyState title="Start a conversation" description="Choose a model under the box, then ask anything." />
@@ -251,9 +251,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           {isBusy && <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground"><span>Working · {elapsed}</span></div>}
           {status === "submitted" && <BqLoader size={22} label="Understanding your request" />}
         </ConversationContent>
-      </Conversation>
+      </Conversation>}
 
-      <div id="chat-composer-container" className="border-t border-transparent bg-transparent px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2">
+      <div id="chat-composer-container" className={`border-t border-transparent bg-transparent px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 ${dictation.state !== "idle" ? "mx-auto w-full max-w-[420px]" : "w-full"}`}>
         <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
