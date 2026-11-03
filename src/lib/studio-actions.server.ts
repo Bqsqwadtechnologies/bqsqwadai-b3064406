@@ -200,6 +200,7 @@ export async function runMusicGeneration(input: {
     featureId: "music",
     note: "Music generation",
   });
+  try {
   const source = await readAttachments(
     input.attachments,
     "Describe the musical style, mood, tempo and instruments suggested by these files.",
@@ -225,6 +226,10 @@ export async function runMusicGeneration(input: {
     credits,
     option: `${Math.round(spec.tempo || 96)} BPM${spec.mood ? ` · ${spec.mood}` : ""}`,
   });
+  } catch (error) {
+    await refundCredits({ uid, credits, feature: "music", reference: newId(), note: "Music generation failed before a downloadable result was delivered." }).catch(() => {});
+    throw error;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
