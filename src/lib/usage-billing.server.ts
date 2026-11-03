@@ -2,7 +2,7 @@
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
-import { isPlanFeatureIncluded, tokenUsageCredits } from "@/lib/usage-billing";
+import { isPlanFeatureIncluded } from "@/lib/usage-billing";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
 import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, openAiTokenRatesForModel, type ConnectionRates } from "@/lib/provider-rate-defaults";
 
@@ -53,29 +53,52 @@ export async function priceProviderTokens(input: { model: string; provider?: str
       : modelProviderDefaults?.cachedInputUsdPerToken !== undefined
         ? modelProviderDefaults.cachedInputUsdPerToken * 1_000_000
         : inputUsdPerMillion;
-  // Customer credits use the admin-entered credit rates above. Provider USD
-  // rates are calculated separately for private spend/profit reporting.
-  const providerCostUsd = inputUsdPerMillion === undefined || outputUsdPerMillion === undefined
-    ? 0
-    : (uncachedInputTokens / 1_000_000) * inputUsdPerMillion +
-      (cachedInputTokens / 1_000_000) * (cachedUsdPerMillion ?? inputUsdPerMillion) +
-      (input.outputTokens / 1_000_000) * outputUsdPerMillion;
-  let credits: number;
-  try {
-    credits = tokenUsageCredits(
-      { inputTokens: input.inputTokens, cachedInputTokens, outputTokens: input.outputTokens },
-      {
-        inputCreditsPerToken: creditsPerToken(rule),
-        cachedInputCreditsPerToken: cachedInputCreditsPerToken(rule),
-        outputCreditsPerToken: outputCreditsPerToken(rule),
-        minimumCredits: rule.minimumCredits,
-      },
-      7,
-    );
-  } catch (error) {
-    throw new PricingUnavailableError(error instanceof Error ? error.message : "Customer credit prices are incomplete.");
+  // Provider-reported modality tokens are removed from the generic totals
+  // before applying text rates, so audio/image tokens are never double-billed.
+  const inputAudioTokens = Math.max(0, Number(input.audioInputTokens || 0));
+  const outputAudioTokens = Math.max(0, Number(input.audioOutputTokens || 0));
+  const inputImageTokens = Math.max(0, Number(input.inputImageTokens || 0));
+  const outputImageTokens = Math.max(0, Number(input.outputImageTokens || 0));
+  if (inputAudioTokens + inputImageTokens > input.inputTokens ||
+      outputAudioTokens + outputImageTokens > input.outputTokens) {
+    throw new PricingUnavailableError("Provider modality usage exceeds the reported token totals.");
   }
-  return { credits, providerCostUsd, ruleVersion: `${rule.id}:v${rule.version}`, provider };
+  const textInputTokens = input.inputTokens - inputAudioTokens - inputImageTokens;
+  const textOutputTokens = input.outputTokens - outputAudioTokens - outputImageTokens;
+  const modalityRates = [
+    ["input audio", inputAudioTokens, rule.inputAudioCreditsPerToken],
+    ["output audio", outputAudioTokens, rule.outputAudioCreditsPerToken],
+    ["input image", inputImageTokens, rule.inputImageCreditsPerToken],
+    ["output image", outputImageTokens, rule.outputImageCreditsPerToken],
+  ] as const;
+  for (const [label, count, rate] of modalityRates) {
+    if (count > 0 && (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0)) {
+      throw new PricingUnavailableError(`No customer credit rate is configured for ${label} tokens.`);
+    }
+  }
+  const rawCredits =
+    textInputTokens * creditsPerToken(rule) +
+    Math.max(0, textInputTokens - cachedInputTokens) * 0 +
+    cachedInputTokens * cachedInputCreditsPerToken(rule) +
+    textOutputTokens * outputCreditsPerToken(rule) +
+    inputAudioTokens * Number(rule.inputAudioCreditsPerToken || 0) +
+    outputAudioTokens * Number(rule.outputAudioCreditsPerToken || 0) +
+    inputImageTokens * Number(rule.inputImageCreditsPerToken || 0) +
+    outputImageTokens * Number(rule.outputImageCreditsPerToken || 0);
+  const minimumCredits = Math.max(0, Number(rule.minimumCredits || 0));
+  const credits = rawCredits > 0
+    ? Math.max(minimumCredits, Math.round((rawCredits + Number.EPSILON) * 10_000_000) / 10_000_000)
+    : 0;
+  const audioInputUsd = Number.isFinite(rule.inputAudioUsdPerMillion)
+    ? inputAudioTokens / 1_000_000 * Number(rule.inputAudioUsdPerMillion) : 0;
+  const audioOutputUsd = Number.isFinite(rule.outputAudioUsdPerMillion)
+    ? outputAudioTokens / 1_000_000 * Number(rule.outputAudioUsdPerMillion) : 0;
+  const imageInputUsd = Number.isFinite(rule.inputImageUsdPerMillion)
+    ? inputImageTokens / 1_000_000 * Number(rule.inputImageUsdPerMillion) : 0;
+  const imageOutputUsd = Number.isFinite(rule.outputImageUsdPerMillion)
+    ? outputImageTokens / 1_000_000 * Number(rule.outputImageUsdPerMillion) : 0;
+  const totalProviderCostUsd = providerCostUsd + audioInputUsd + audioOutputUsd + imageInputUsd + imageOutputUsd;
+  return { credits, providerCostUsd: totalProviderCostUsd, ruleVersion: `${rule.id}:v${rule.version}`, provider };
 }
 
 export async function getConnectionRates(): Promise<ConnectionRates> {
