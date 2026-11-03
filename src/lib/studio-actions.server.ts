@@ -102,6 +102,7 @@ export async function runImageGeneration(input: {
     if (reserved > 0) await refundCredits({ uid, credits: reserved, feature: tier.featureId, reference: requestId, note: "Image failed; reservation returned" });
     throw error;
   }
+  try {
   const fileName = `${slugify(input.prompt)}-${input.quality}.png`;
   const { url } = await uploadGeneratedFile({
     uid,
@@ -120,6 +121,10 @@ export async function runImageGeneration(input: {
     credits,
     option: tier.label,
   });
+  } catch (error) {
+    if (credits > 0) await refundCredits({ uid, credits, feature: tier.featureId, reference: requestId, note: "Image upload failed; generation charge refunded." }).catch(() => {});
+    throw error;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
