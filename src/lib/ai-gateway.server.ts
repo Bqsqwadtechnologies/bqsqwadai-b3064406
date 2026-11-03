@@ -195,7 +195,7 @@ function directGeminiModel() {
   };
 }
 
-function openAiModel(tier: RoutingTier = "normal") {
+function openAiModel(tier: RoutingTier = "normal", modelOverride?: string) {
   const key = getOpenAiApiKey();
   if (!key) return null;
 
@@ -204,13 +204,18 @@ function openAiModel(tier: RoutingTier = "normal") {
   });
 
   const config = aiModelConfigSync();
-  const modelId = openAiModelForTier(tier, config);
+  const modelId = modelOverride || openAiModelForTier(tier, config);
 
   return {
     model: provider(modelId),
     modelId,
     provider: "openai" as const,
   };
+}
+
+/** Dedicated non-main-chat features are pinned to GPT-6 Luna with no provider fallback. */
+export function resolveFeatureOpenAiModel(): NonNullable<ReturnType<typeof openAiModel>> | null {
+  return openAiModel("normal", "gpt-6-luna");
 }
 
 
