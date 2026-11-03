@@ -213,9 +213,10 @@ function openAiModel(tier: RoutingTier = "normal", modelOverride?: string) {
   };
 }
 
-/** Dedicated non-main-chat features are pinned to GPT-6 Luna with no provider fallback. */
-export function resolveFeatureOpenAiModel(): NonNullable<ReturnType<typeof openAiModel>> | null {
-  return openAiModel("normal", "gpt-6-luna");
+/** Dedicated text tasks use the requested BQ model with no cross-model fallback. */
+export function resolveFeatureOpenAiModel(modelKey: "bq-7-star" | "bq-codron" = "bq-7-star"): NonNullable<ReturnType<typeof openAiModel>> | null {
+  const modelId = modelKey === "bq-codron" ? "gpt-5.6-luna" : "gpt-6-luna";
+  return openAiModel("normal", modelId);
 }
 
 
