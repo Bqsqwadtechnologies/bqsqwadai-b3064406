@@ -58,9 +58,15 @@ export const Route = createFileRoute("/api/file/$")({
           return new Response("Not authorised", { status: 403 });
         }
 
-        const upstream = await fetch(storage.storageObjectUrl(path), {
-          headers: await storage.storageAuthHeaders(path),
-        });
+        let upstream: Response;
+        try {
+          upstream = await fetch(storage.storageObjectUrl(path), {
+            headers: await storage.storageAuthHeaders(path),
+          });
+        } catch (error) {
+          console.error("file storage unreachable", error);
+          return new Response("File storage is temporarily unavailable.", { status: 503, headers: { "retry-after": "60" } });
+        }
         if (!upstream.ok || !upstream.body) {
           return new Response("That file is no longer available.", { status: upstream.status });
         }
