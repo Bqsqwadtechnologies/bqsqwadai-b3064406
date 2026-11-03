@@ -18,8 +18,7 @@
  */
 import type { LanguageModel } from "ai";
 import {
-  primeChatModels,
-  resolveChatProviders,
+  resolveFeatureOpenAiModel,
   noteProviderFailure,
   noteProviderSuccess,
   type ResolvedChatModel,
@@ -74,7 +73,6 @@ export async function selectAssistant(input: {
   /** Explicit capability requirements (e.g. ['vision', 'streaming']). */
   requirements?: ProviderCapability[];
 }): Promise<AssistantSelection> {
-  await primeChatModels();
   const text = input.text ?? "";
   const tier =
     input.tier ??
@@ -93,7 +91,9 @@ export async function selectAssistant(input: {
   }
 
   return {
-    chain: resolveChatProviders({ tier, requirement: reqs[0] }), // Use first requirement for resolution
+    // Dedicated feature calls must never inherit Main Chat's selectable model or
+    // complex-tier model. Pin them to GPT-6 Luna and do not add fallback providers.
+    chain: resolveFeatureOpenAiModel() ? [resolveFeatureOpenAiModel()!] : [],
     tier,
     sizeClass: classifyAssistantSize(text.length, tier),
     expensive: text.length > EXPENSIVE_INPUT_CHARS,
