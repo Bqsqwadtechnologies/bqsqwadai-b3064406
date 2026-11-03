@@ -178,7 +178,11 @@ export const Route = createFileRoute("/api/chat")({
 
           // 2. Resolve only the two published BQ chat models. Model eligibility
           // is checked against the server catalog before any provider request.
-          const modelKey = String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
+          const dedicatedFeatureModes = new Set(["learning", "companion", "truthguard", "frontier", "lifematters", "studio"]);
+          const isDedicatedFeatureMode = typeof mode === "string" && dedicatedFeatureModes.has(mode.trim().toLowerCase());
+          const modelKey = isDedicatedFeatureMode
+            ? "bq-7-star"
+            : String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
           if (modelKey !== "bq-7-star" && modelKey !== "bq-codron") {
             return new Response(JSON.stringify({ error: "model_unavailable" }), {
               status: 403, headers: { "Content-Type": "application/json" },
