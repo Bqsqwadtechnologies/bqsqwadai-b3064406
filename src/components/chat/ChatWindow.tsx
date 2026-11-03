@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Mic, Menu, X, Plus, File, Trash2 } from "lucide-react";
+import { Mic, Menu, X, Plus, File, Trash2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { AppMenu } from "@/components/AppMenu";
 import { useChat } from "@ai-sdk/react";
@@ -9,6 +9,8 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { promptSignIn } from "@/lib/sign-in-prompt";
 import { useNavigate } from "@tanstack/react-router";
 import { ChatComposerExtras, useSelectedModelKey } from "@/components/chat/ChatComposerExtras";
+import { FeatureMenu } from "@/components/chat/FeatureMenu";
+import type { AiMode } from "@/lib/modes";
 import type { PlusAction } from "@/components/chat/PlusAttachmentMenu";
 import { PlusAttachmentMenu } from "@/components/chat/PlusAttachmentMenu";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
@@ -37,6 +39,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [input, setInput] = useState("");
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [activeMode, setActiveMode] = useState<AiMode>("general");
   const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const [secretOpen, setSecretOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
@@ -52,9 +56,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     () => new DefaultChatTransport({
       api: "/api/chat",
       headers: async () => ({ Authorization: `Bearer ${await idToken()}` }),
-      body: async () => ({ chatId, userName: profile?.fullName ?? "", modelKey: selectedModelKey }),
+      body: async () => ({ chatId, userName: profile?.fullName ?? "", modelKey: selectedModelKey, mode: activeMode }),
     }),
-    [chatId, profile?.fullName, selectedModelKey],
+    [chatId, profile?.fullName, selectedModelKey, activeMode],
   );
 
   const { messages, sendMessage, status, setMessages } = useChat({
@@ -263,6 +267,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <div className="rounded-[24px] border border-border/70 bg-background p-2 shadow-sm">
+          <div className="mb-2 flex items-center">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setFeaturesOpen(true)} className="h-8 gap-2 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground" aria-label="Open more AI features">
+              <Sparkles className="size-4" /> More AI features
+            </Button>
+          </div>
           {dictation.state !== "idle" ? (
             <DictationBar
               state={dictation.state}
@@ -329,6 +338,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           )}
         </div>
       </div>
+      <FeatureMenu
+        open={featuresOpen}
+        onOpenChange={setFeaturesOpen}
+        activeMode={activeMode}
+        onSelectMode={setActiveMode}
+      />
       <AddToProjectDialog
         chatId={chatId}
         open={projectDialogOpen}
