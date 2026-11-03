@@ -255,6 +255,7 @@ export async function runPdfGeneration(input: {
     uid,
     featureId: "pdf",
     note: `PDF generation (${input.template})`,
+    modelId: "gpt-5.6-luna",
   });
   try {
     const source = await readAttachments(input.attachments);
@@ -330,6 +331,7 @@ export async function runResumeGeneration(input: {
     uid,
     featureId: "resume",
     note: "Resume generation",
+    modelId: "gpt-5.6-luna",
   });
   try {
   const source = await readAttachments(
@@ -392,6 +394,7 @@ export async function runDocumentGeneration(input: {
     uid,
     featureId: input.format === "pdf" ? "pdf" : `file_generation_${input.format}`,
     note: `Document generation (${spec.label})`,
+    modelId: "gpt-5.6-luna",
   });
   try {
   const source = await readAttachments(input.attachments);
