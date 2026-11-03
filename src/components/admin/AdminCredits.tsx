@@ -243,7 +243,8 @@ export function AdminCredits() {
                 <span className="flex-1 truncate text-sm">{f.label}</span>
                 <Input
                   value={String(f.credits)}
-                  inputMode="numeric"
+                  inputMode="decimal"
+                  step="0.0000001"
                   aria-label={`${f.label} credits`}
                   className="h-8 w-20"
                   onChange={(e) => {
@@ -417,7 +418,7 @@ export function AdminCredits() {
                 </label>
                 <label className="text-xs text-muted-foreground">
                   Credits per day (0–10,000)
-                  <Input type="number" min="0" max="10000" step="0.01" value={String(dailyConfig.credits)} className="mt-1 h-8" onChange={(e) => setDailyConfig((current) => ({ ...current, credits: Number(e.target.value) }))} />
+                  <Input type="number" min="0" max="10000" step="0.0000001" value={String(dailyConfig.credits)} className="mt-1 h-8" onChange={(e) => setDailyConfig((current) => ({ ...current, credits: Number(e.target.value) }))} />
                 </label>
                 <label className="text-xs text-muted-foreground">
                   Time zone
