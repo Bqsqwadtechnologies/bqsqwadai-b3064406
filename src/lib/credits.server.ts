@@ -1435,29 +1435,57 @@ export async function reserveChatCredits(input: {
   const { planIncludesUsage } = await import("@/lib/usage-billing.server");
   const profile = await adminGetDoc(`users/${input.uid}`);
   const admin = await adminBypass({ uid: input.uid, isAdmin: isAdminProfile(profile) });
-  // BQ-Codron must be paid from purchased/subscription buckets; an included
-  // feature allowance or the daily free credit cannot pay for this model.
   const planIncluded = input.purchasedOnly ? false : await planIncludesUsage(input.uid, "chat");
+  const modelId = String(input.modelId || "").trim().toLowerCase();
+  const isFreeModel = modelId === "gpt-6-luna";
   const id = safeKeyPath(`${input.uid}:${input.requestId}`);
   const userPath = `users/${input.uid}`, path = `chatReservations/${id}`, ledger = `creditTransactions/${id}:reserve`;
   const cost = admin || planIncluded ? 0 : Math.max(0, roundCredits(input.estimatedCost));
-  await adminAtomicDocuments([userPath, path, ledger], docs => {
+
+  // Website-only daily IP claim. Android/Worker allowance logic is deliberately
+  // untouched. No raw IP is persisted and no additional secret is required.
+  let websiteIpClaimPath: string | null = null;
+  const { callerIp } = await import("@/lib/guard.server");
+  const ip = await callerIp();
+  const dateKey = (await getBalance(input.uid)).dailyDate;
+  if (ip && dateKey && isFreeModel && !input.purchasedOnly) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${dateKey}:${ip.trim()}`));
+    const fingerprint = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    websiteIpClaimPath = `websiteDailyIpClaims/${dateKey}_${fingerprint}`;
+  }
+
+  await adminAtomicDocuments([userPath, path, ledger, ...(websiteIpClaimPath ? [websiteIpClaimPath] : [])], docs => {
     const current = docs[userPath];
     if (!current || current.suspended === true) throw new Error("Account unavailable.");
     if (docs[path]) throw Object.assign(new Error("This chat request was already received. Wait for it to finish; do not resend it."), { status: 409 });
     const balance = readBalance({ ...current, isAdmin: false, role: "user", email: "", uid: "" });
-    const spendable = input.purchasedOnly ? balance.subscription + balance.permanent : balance.total;
-    if (!admin && spendable < cost) throw Object.assign(new Error(input.purchasedOnly ? "out_of_credits" : INSUFFICIENT_CREDITS_MESSAGE), { status: 402, safeError: input.purchasedOnly ? "out_of_credits" : undefined });
-    const daily = input.purchasedOnly ? 0 : Math.min(balance.daily, cost);
+    const paidCredits = balance.subscription + balance.permanent;
+    const paidEligible = paidCredits > 0;
+    const existingIpClaim = websiteIpClaimPath ? docs[websiteIpClaimPath] : null;
+    const ipAllowed = !websiteIpClaimPath || !existingIpClaim || String(existingIpClaim.uid || "") === input.uid;
+    const dailyAllowed = isFreeModel && !input.purchasedOnly && !paidEligible && ipAllowed;
+    const dailyAvailable = dailyAllowed ? balance.daily : 0;
+    const spendable = input.purchasedOnly ? paidCredits : paidCredits + dailyAvailable;
+    if (!admin && spendable < cost) {
+      const reason = !isFreeModel && !paidEligible ? "BQ-Codron requires purchased or active subscription credits. Daily free credits are available only for BQ-7-Star." :
+        (!ipAllowed && !paidEligible ? "The daily website free credit for this network has already been claimed today." :
+        (input.purchasedOnly ? "out_of_credits" : INSUFFICIENT_CREDITS_MESSAGE));
+      throw Object.assign(new Error(reason), { status: 402, safeError: input.purchasedOnly ? "out_of_credits" : undefined });
+    }
+    const daily = Math.min(dailyAvailable, cost);
     const subscription = Math.min(balance.subscription, cost - daily);
     const permanent = roundCredits(cost - daily - subscription);
     const now = new Date().toISOString();
-    return { patches: {
+    const patches: Record<string, unknown> = {
       [userPath]: { dailyFreeCredits: roundCredits(balance.daily - daily), subCredits: roundCredits(balance.subscription - subscription), credits: roundCredits(balance.permanent - permanent) },
       [path]: { uid: input.uid, requestId: input.requestId, estimatedCost: cost, finalCost: null, status: "reserved", freeEligible: false, freeConsumed: 0, admin, planIncluded, modelId: input.modelId ?? "", balanceBefore: balance.total, createdAt: now,
-        buckets: { daily, subscription, permanent }, dailyDate: balance.dailyDate, subExpiresAt: balance.subscriptionExpiresAt },
+        paidEligible, websiteIpClaimed: daily > 0, buckets: { daily, subscription, permanent }, dailyDate: balance.dailyDate, subExpiresAt: balance.subscriptionExpiresAt },
       [ledger]: { uid: input.uid, type: "usage", feature: "chat-reserve", credits: -cost, balanceAfter: roundCredits(balance.total - cost), requestId: input.requestId, source: "web", platform: "web", createdAt: now },
-    }, result: true };
+    };
+    if (websiteIpClaimPath && daily > 0 && !existingIpClaim) {
+      patches[websiteIpClaimPath] = { uid: input.uid, date: balance.dailyDate, claimedAt: now, source: "website_daily_free_credit" };
+    }
+    return { patches, result: true };
   });
   return { reservationId: id, freeEligible: false, cost, balance: await getBalance(input.uid), admin, freeRemaining: 0 };
 }
