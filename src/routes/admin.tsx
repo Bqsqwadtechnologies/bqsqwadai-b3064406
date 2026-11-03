@@ -257,16 +257,10 @@ const CATEGORIES: Category[] = [
   },
   {
     id: "live-credit-pricing",
-    label: "Admin Live Credit Pricing",
+    label: "BQ Live Credit Pricing",
     icon: Coins,
-    keywords: ["credits", "pricing", "plans", "tokens", "generation", "free credits", "input", "output", "cached"],
-    render: () => (
-      <>
-        <AdminCredits />
-        <AdminGenerationPricing />
-        <AdminTokenPricing />
-      </>
-    ),
+    keywords: ["credits", "pricing", "tokens", "generation", "models", "features", "billing"],
+    render: () => <BqLiveCreditPricing />,
   },
   {
     id: "credit-management",
