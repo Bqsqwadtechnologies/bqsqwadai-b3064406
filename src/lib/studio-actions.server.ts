@@ -431,26 +431,43 @@ export async function runHistory(input: { idToken: string }): Promise<Generation
 
 export async function runPrices(): Promise<Record<string, number>> {
   const { featurePrice } = await import("@/lib/feature-pricing.server");
+  const { listGenerationRules } = await import("@/lib/token-pricing.server");
   const entries: Array<[string, string]> = [
     ["image-basic", "image_generation"],
     ["image-hd", "image_generation"],
     ["image-4k", "image_generation"],
-    ["video-hd", "video_generation"],
-    ["video-4k", "video_generation"],
     ["music", "music"],
     ["pdf", "pdf"],
     ["resume", "resume"],
     ["social-post", "file_generation"],
     ["logo", "file_generation_logo"],
     ["banner", "file_generation_banner"],
+    ["docx", "file_generation_docx"],
+    ["csv", "file_generation_csv"],
+    ["txt", "file_generation_txt"],
+    ["md", "file_generation_md"],
+    ["html", "file_generation_html"],
   ];
   const out: Record<string, number> = {};
   for (const [id, feature] of entries) {
     try {
       out[id] = await featurePrice(feature);
     } catch (error) {
-      if (!(error instanceof Error) || error.message !== "price_not_configured") throw error;
+      if (!(error instanceof Error) || !["price_not_configured", "pricing_units_required"].includes(error.message)) throw error;
     }
+  }
+  const rules = await listGenerationRules();
+  const video = rules.filter((rule) => rule.operation === "video.generate" && rule.status === "active")
+    .sort((a, b) => b.version - a.version)[0];
+  if (video && ["second", "minute"].includes(video.unit)) {
+    const perSecond = video.unit === "second" ? video.creditsPerUnit : video.creditsPerUnit / 60;
+    out["video-hd"] = perSecond;
+    out["video-4k"] = perSecond;
+  }
+  const musicRender = rules.filter((rule) => rule.operation === "music.render" && rule.status === "active")
+    .sort((a, b) => b.version - a.version)[0];
+  if (musicRender && ["second", "minute"].includes(musicRender.unit)) {
+    out["music-render-per-second"] = musicRender.unit === "second" ? musicRender.creditsPerUnit : musicRender.creditsPerUnit / 60;
   }
   return out;
 }
