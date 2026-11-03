@@ -85,4 +85,34 @@ describe("customer-configured token credit pricing", () => {
     await expect(priceProviderTokens({ model: "unknown", feature: "chat", inputTokens: 10, outputTokens: 10 })).rejects.toThrow("not configured");
   });
 
+  it("settles audio and image tokens at separate configured customer rates without double charging", async () => {
+    mocks.resolve.mockResolvedValue({
+      id: "multimodal-rate", version: 2,
+      inputCreditsPer1k: 0.03, cachedInputCreditsPer1k: 0.003, outputCreditsPer1k: 0.24,
+      inputImageCreditsPerToken: 0.0005, outputImageCreditsPerToken: 0,
+      inputAudioCreditsPerToken: 0, outputAudioCreditsPerToken: 0.0008,
+      inputUsdPerMillion: 0.05, outputUsdPerMillion: 0.25, cachedInputUsdPerMillion: 0.005,
+      inputImageUsdPerMillion: 1, outputAudioUsdPerMillion: 0.5, minimumCredits: 0,
+    });
+    const result = await priceProviderTokens({
+      model: "gpt-reference", feature: "live-camera",
+      inputTokens: 1_000, cachedInputTokens: 100, outputTokens: 500,
+      inputImageTokens: 200, audioOutputTokens: 50,
+    });
+    expect(result.credits).toBeCloseTo(0.2693, 7);
+    expect(result.providerCostUsd).toBeCloseTo(0.000373, 9);
+  });
+
+  it("fails closed when a provider reports a modality with no customer credit rate", async () => {
+    mocks.resolve.mockResolvedValue({
+      id: "text-only", version: 1,
+      inputCreditsPer1k: 0.03, cachedInputCreditsPer1k: 0.003, outputCreditsPer1k: 0.24,
+      minimumCredits: 0,
+    });
+    await expect(priceProviderTokens({
+      model: "gpt-reference", feature: "live-camera",
+      inputTokens: 100, outputTokens: 20, inputImageTokens: 40,
+    })).rejects.toThrow("input image tokens");
+  });
+
 });
