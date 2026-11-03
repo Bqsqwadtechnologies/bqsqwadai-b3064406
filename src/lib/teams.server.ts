@@ -447,7 +447,7 @@ export async function joinTeam(
       joinedAt: ts,
       spendLimitCredits: null,
     } as never,
-    false,
+    true,
   );
   const member = await getMember(teamId, user.uid);
   return { team, member: member!, pending: true };
