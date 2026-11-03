@@ -813,6 +813,8 @@ export type HeygenJob = {
   charged: number;
   /** Rate used to settle the final bill. */
   rate: number;
+  /** One-time base credits from the current generation rule. */
+  baseCredits?: number;
   estimatedSeconds: number;
   title: string;
   createdAt: string;
@@ -838,6 +840,7 @@ export async function readHeygenJob(uid: string, id: string): Promise<HeygenJob 
     reserved: Number(doc.reserved ?? 0),
     charged: Number(doc.charged ?? 0),
     rate: Number(doc.rate ?? 0),
+    baseCredits: Number(doc.baseCredits ?? 0),
     estimatedSeconds: Number(doc.estimatedSeconds ?? 0),
     title: String(doc.title ?? ""),
     createdAt: String(doc.createdAt ?? ""),
