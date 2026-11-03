@@ -71,3 +71,12 @@ it("preserves partial website chat output after a stream interruption", async ()
   expect(source).toContain('Partial response persistence failed');
   expect(source).toContain('The text generated so far has been preserved');
 });
+
+it("routes website image, music and live-camera charges through Admin Live Credit Pricing", async () => {
+  const studio = await readFile(resolve(process.cwd(), "src/lib/studio-actions.server.ts"), "utf8");
+  const camera = await readFile(resolve(process.cwd(), "src/lib/credits.functions.ts"), "utf8");
+  expect(studio).toContain('(await getGenerationPricing()).image[input.quality]');
+  expect(studio).toContain('timedCost(generation.music[input.quality], input.seconds)');
+  expect(camera).toContain('const perSecond = generation.camera[quality]');
+  expect(camera).toContain('rates: generation.camera');
+});
