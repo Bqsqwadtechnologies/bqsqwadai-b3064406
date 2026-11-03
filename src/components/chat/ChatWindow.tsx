@@ -9,7 +9,7 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { promptSignIn } from "@/lib/sign-in-prompt";
 import { useNavigate } from "@tanstack/react-router";
 import { ChatComposerExtras, useSelectedModelKey } from "@/components/chat/ChatComposerExtras";
-import { FeatureMenu } from "@/components/chat/FeatureMenu";
+import { FeatureMenu, AI_FEATURES } from "@/components/chat/FeatureMenu";
 import type { AiMode } from "@/lib/modes";
 import type { PlusAction } from "@/components/chat/PlusAttachmentMenu";
 import { PlusAttachmentMenu } from "@/components/chat/PlusAttachmentMenu";
@@ -40,6 +40,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [advertisedFeatureIndex, setAdvertisedFeatureIndex] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setAdvertisedFeatureIndex((index) => (index + 1) % AI_FEATURES.length), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [activeMode, setActiveMode] = useState<AiMode>("general");
   const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const [secretOpen, setSecretOpen] = useState(false);
@@ -235,6 +240,33 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
       <Conversation className="flex-1">
         <ConversationContent className="space-y-4 p-4">
+          {(() => {
+            const feature = AI_FEATURES[advertisedFeatureIndex] ?? AI_FEATURES[0];
+            const FeatureIcon = feature.icon;
+            return (
+              <section className="mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-2xl px-3 py-3 text-center" aria-label="Featured AI capability">
+                <LogoMark className="size-12" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (feature.mode) setActiveMode(feature.mode);
+                    else if (feature.to) void navigate({ to: feature.to as any });
+                  }}
+                  className="group flex w-full flex-col items-center gap-1 rounded-xl px-3 py-2 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Try ${feature.label}`}
+                >
+                  <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary transition group-hover:bg-primary/15">
+                    <FeatureIcon className="size-5" />
+                  </span>
+                  <span className="text-sm font-semibold">{feature.label}</span>
+                  <span className="text-[11px] text-muted-foreground">Try this feature</span>
+                </button>
+                <button type="button" onClick={() => setFeaturesOpen(true)} className="text-xs font-medium text-primary underline-offset-4 hover:underline">
+                  All features
+                </button>
+              </section>
+            );
+          })()}
           {messages.length === 0 ? (
             <ConversationEmptyState title="Start a conversation" description="Choose a model under the box, then ask anything." />
           ) : messages.map((m) => {
@@ -267,9 +299,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <div className="rounded-[24px] border border-border/70 bg-background p-2 shadow-sm">
-          <div className="mb-2 flex items-center">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setFeaturesOpen(true)} className="h-8 gap-2 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground" aria-label="Open more AI features">
-              <Sparkles className="size-4" /> More AI features
+          <div className="mb-2 flex items-center justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setFeaturesOpen(true)} className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground">
+              All features
+            </Button>
+            <Button type="button" variant="secondary" size="icon" onClick={() => setFeaturesOpen(true)} className="size-11 shrink-0 rounded-full shadow-sm" aria-label="Open more features">
+              <Plus className="size-6" />
             </Button>
           </div>
           {dictation.state !== "idle" ? (
@@ -288,24 +323,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             />
           ) : (
             <>
-              <div className="mb-2 flex items-center gap-2 overflow-x-auto px-1 pb-1" aria-label="More AI features">
-                <span className="shrink-0 text-[11px] font-medium text-muted-foreground">More features</span>
-                {[
-                  ["/frontier", "Frontier Lab"],
-                  ["/truthguard", "TruthGuard"],
-                  ["/companion", "Companion"],
-                  ["/learning", "Learning"],
-                ].map(([to, label]) => (
-                  <button
-                    key={to}
-                    type="button"
-                    onClick={() => void navigate({ to: to as any })}
-                    className="shrink-0 rounded-full border border-border/70 bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground/90 transition hover:bg-muted"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
               {attachments.attachments.length > 0 && <div className="mb-2 flex flex-wrap gap-2 px-1">{attachments.attachments.map((item) => <div key={item.id} className="flex max-w-full items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-2 py-1.5 text-xs">{item.previewUrl ? <img src={item.previewUrl} alt="" className="size-8 rounded-md object-cover" /> : <File className="size-4 shrink-0" />}<span className="max-w-40 truncate">{item.name}</span><span className="text-muted-foreground">{item.status === "ready" ? "Ready" : item.status === "error" ? "Failed" : `${item.progress}%`}</span><button type="button" aria-label={`Remove ${item.name}`} onClick={() => attachments.remove(item.id)} className="rounded p-1 hover:bg-background"><Trash2 className="size-3.5" /></button></div>)}</div>}
               <PromptInput className="flex w-full flex-row items-center gap-2" onSubmit={submit}>
                 <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 shrink-0 rounded-full">
