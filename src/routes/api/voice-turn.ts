@@ -146,6 +146,24 @@ export const Route = createFileRoute("/api/voice-turn")({
 
         const started = Date.now();
         const primary = providers[0]!;
+        const billingFeature = parsed.imageDataUrl ? "live-camera" : "live-voice";
+        const billingRequestId = crypto.randomUUID();
+        const { canonicalProvider, planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
+        const { resolveTokenRule } = await import("@/lib/token-pricing.server");
+        const providerId = canonicalProvider(String(primary.provider || ""), String(primary.modelId || ""));
+        const tokenRule = await resolveTokenRule({
+          model: String(primary.modelId || ""),
+          provider: providerId,
+          feature: billingFeature,
+          planId: String(profile?.plan || "") || undefined,
+          customerClass: profile?.customerClass === "free" ? "free" : "paid",
+        });
+        if (!tokenRule) {
+          return Response.json({ error: "Live AI token pricing is not configured. Please contact support." }, { status: 503 });
+        }
+        if (parsed.imageDataUrl && (typeof tokenRule.inputImageCreditsPerToken !== "number" || !Number.isFinite(tokenRule.inputImageCreditsPerToken) || tokenRule.inputImageCreditsPerToken < 0)) {
+          return Response.json({ error: "Live Camera image-token pricing is not configured in Admin Live Credit Pricing." }, { status: 503 });
+        }
         try {
           const { withFallback } = await import("@/lib/ai-fallback.server");
           const result = (streamText as any)({
@@ -195,16 +213,66 @@ export const Route = createFileRoute("/api/voice-turn")({
             abortSignal: request.signal,
             onFinish: async ({ usage }: any) => {
               try {
+                const inputDetails = usage?.inputTokenDetails || {};
+                const outputDetails = usage?.outputTokenDetails || {};
+                const inputTokens = Math.max(0, Number(usage?.inputTokens ?? 0));
+                const outputTokens = Math.max(0, Number(usage?.outputTokens ?? 0));
+                const cachedInputTokens = Math.max(0, Number(inputDetails.cacheReadTokens ?? inputDetails.cachedTokens ?? 0));
+                const audioInputTokens = Math.max(0, Number(inputDetails.audioTokens ?? usage?.inputAudioTokens ?? 0));
+                const audioOutputTokens = Math.max(0, Number(outputDetails.audioTokens ?? usage?.outputAudioTokens ?? 0));
+                const inputImageTokens = Math.max(0, Number(inputDetails.imageTokens ?? usage?.inputImageTokens ?? 0));
+                const outputImageTokens = Math.max(0, Number(outputDetails.imageTokens ?? usage?.outputImageTokens ?? 0));
+                const measured = await priceProviderTokens({
+                  model: String(primary.modelId || ""),
+                  provider: providerId,
+                  feature: billingFeature,
+                  planId: String(profile?.plan || "") || undefined,
+                  customerClass: profile?.customerClass === "free" ? "free" : "paid",
+                  inputTokens,
+                  outputTokens,
+                  cachedInputTokens,
+                  audioInputTokens,
+                  audioOutputTokens,
+                  inputImageTokens,
+                  outputImageTokens,
+                });
+                const included = await planIncludesUsage(uid, billingFeature);
+                if (!included && measured.credits > 0) {
+                  const { spendCredits } = await import("@/lib/credits.server");
+                  await spendCredits({
+                    uid,
+                    feature: billingFeature,
+                    credits: measured.credits,
+                    type: "usage",
+                    requestId: billingRequestId,
+                    note: `Live token usage · ${providerId}/${primary.modelId} · ${measured.ruleVersion}`,
+                    metadata: {
+                      provider: providerId,
+                      model: primary.modelId,
+                      ruleVersion: measured.ruleVersion,
+                      inputTokens,
+                      outputTokens,
+                      cachedInputTokens,
+                      audioInputTokens,
+                      audioOutputTokens,
+                      inputImageTokens,
+                      outputImageTokens,
+                      providerCostUsd: measured.providerCostUsd,
+                    },
+                  });
+                }
                 const { logUsage } = await import("@/lib/analytics.server");
                 await logUsage({
                   uid,
-                  feature: parsed.imageDataUrl ? "live-camera" : "live-voice",
+                  feature: billingFeature,
                   model: primary.modelId,
-                  inputTokens: usage?.inputTokens ?? 0,
-                  outputTokens: usage?.outputTokens ?? 0,
+                  inputTokens,
+                  outputTokens,
+                  creditsCharged: included ? 0 : measured.credits,
+                  providerCostUsd: measured.providerCostUsd,
                 });
               } catch (error) {
-                console.error("voice-turn usage log failed", error);
+                console.error("voice-turn usage settlement failed", error);
               }
               noteProviderSuccess(primary.provider, Date.now() - started);
             },
