@@ -32,7 +32,6 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   const rule = await resolveTokenRule({ ...input, provider });
   if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
   // Bill from configured customer credit rates, never from provider USD costs.
-  const uncachedInputTokens = Math.max(0, input.inputTokens - (input.cachedInputTokens ?? 0));
   const cachedInputTokens = Math.max(0, input.cachedInputTokens ?? 0);
   if (cachedInputTokens > input.inputTokens) {
     throw new PricingUnavailableError("Cached input token usage exceeds total input tokens.");
@@ -76,10 +75,11 @@ export async function priceProviderTokens(input: { model: string; provider?: str
       throw new PricingUnavailableError(`No customer credit rate is configured for ${label} tokens.`);
     }
   }
+  const textCachedInputTokens = Math.min(textInputTokens, cachedInputTokens);
+  const textUncachedInputTokens = Math.max(0, textInputTokens - textCachedInputTokens);
   const rawCredits =
-    textInputTokens * creditsPerToken(rule) +
-    Math.max(0, textInputTokens - cachedInputTokens) * 0 +
-    cachedInputTokens * cachedInputCreditsPerToken(rule) +
+    textUncachedInputTokens * creditsPerToken(rule) +
+    textCachedInputTokens * cachedInputCreditsPerToken(rule) +
     textOutputTokens * outputCreditsPerToken(rule) +
     inputAudioTokens * Number(rule.inputAudioCreditsPerToken || 0) +
     outputAudioTokens * Number(rule.outputAudioCreditsPerToken || 0) +
@@ -89,6 +89,11 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   const credits = rawCredits > 0
     ? Math.max(minimumCredits, Math.round((rawCredits + Number.EPSILON) * 10_000_000) / 10_000_000)
     : 0;
+  const providerCostUsd = inputUsdPerMillion === undefined || outputUsdPerMillion === undefined
+    ? 0
+    : (textUncachedInputTokens / 1_000_000) * inputUsdPerMillion +
+      (textCachedInputTokens / 1_000_000) * (cachedUsdPerMillion ?? inputUsdPerMillion) +
+      (textOutputTokens / 1_000_000) * outputUsdPerMillion;
   const audioInputUsd = Number.isFinite(rule.inputAudioUsdPerMillion)
     ? inputAudioTokens / 1_000_000 * Number(rule.inputAudioUsdPerMillion) : 0;
   const audioOutputUsd = Number.isFinite(rule.outputAudioUsdPerMillion)
