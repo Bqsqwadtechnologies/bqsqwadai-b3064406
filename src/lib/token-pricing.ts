@@ -35,6 +35,13 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   cachedInputUsdPerMillion?: number;
   inputImageUsdPerMillion?: number;
   outputImageUsdPerMillion?: number;
+  /** Customer credits per modality token, independent of text token rates. */
+  inputAudioCreditsPerToken?: number;
+  outputAudioCreditsPerToken?: number;
+  inputImageCreditsPerToken?: number;
+  outputImageCreditsPerToken?: number;
+  inputAudioUsdPerMillion?: number;
+  outputAudioUsdPerMillion?: number;
   /** Minimum credits charged for a single operation. */
   minimumCredits: number;
   /** Read-time warning only; true when stored customer credit rates are incomplete. */
