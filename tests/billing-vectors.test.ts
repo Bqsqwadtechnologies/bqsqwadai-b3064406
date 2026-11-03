@@ -61,6 +61,9 @@ it("classifies website token rates by paid balances and persists admin customer 
   expect(tokenSource).toContain('customerClass: (str(row.customerClass, "all")');
   expect(creditSource).toContain('customerClass: reservation.paidEligible ? "paid" : "free"');
   expect(creditSource).toContain('balance.permanent > 0 || balance.subscription > 0');
+  expect(creditSource).toContain('websiteDailyIpClaims/');
+  expect(creditSource).toContain('dailyCreditDateKey(new Date(), sharedZone, sharedRenewal)');
+  expect(creditSource).toContain('modelId === "gpt-6-luna"');
   expect(adminSource).toContain('customerClass: z.enum(["all", "free", "paid"]).default("all")');
 });
 
