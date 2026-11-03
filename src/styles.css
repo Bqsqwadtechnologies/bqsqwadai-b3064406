@@ -425,3 +425,112 @@ html:not(.dark) textarea::placeholder {
   font-size: 0.8125rem;
   line-height: 1.35rem;
 }
+
+
+/* ---------------------------------------------------------------------------
+ * BQ mobile-app visual language for the rest of the website.
+ * The main chat composer is explicitly excluded so its approved layout remains
+ * pixel-for-pixel untouched.
+ * ------------------------------------------------------------------------- */
+html:not(:has(#chat-composer-container)) {
+  --bq-control-radius: 14px;
+}
+
+html:not(:has(#chat-composer-container)) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  textarea,
+  select
+) {
+  min-height: 46px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--bq-control-radius);
+  background: color-mix(in oklab, var(--color-card) 82%, var(--color-background));
+  color: var(--color-foreground);
+  padding: 0.7rem 0.9rem;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-foreground) 4%, transparent);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+html:not(:has(#chat-composer-container)) textarea {
+  min-height: 112px;
+  padding-block: 0.85rem;
+  resize: vertical;
+}
+
+html:not(:has(#chat-composer-container)) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  textarea,
+  select
+):focus-visible {
+  outline: none;
+  border-color: var(--color-ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-ring) 18%, transparent);
+}
+
+html:not(:has(#chat-composer-container)) input[type="checkbox"],
+html:not(:has(#chat-composer-container)) input[type="radio"],
+html:not(:has(#chat-composer-container)) input[type="range"] {
+  accent-color: var(--color-primary);
+}
+
+html:not(:has(#chat-composer-container)) [data-slot="button"] {
+  min-height: 40px;
+  border-radius: var(--bq-control-radius);
+  font-weight: 600;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+html:not(:has(#chat-composer-container)) [data-slot="button"]:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+html:not(:has(#chat-composer-container)) [data-slot="button"][data-size="icon"],
+html:not(:has(#chat-composer-container)) [data-slot="button"][data-size="icon-sm"] {
+  min-height: 2.5rem;
+  border-radius: 9999px;
+}
+
+html:not(:has(#chat-composer-container)) .panel {
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  background: linear-gradient(
+    155deg,
+    color-mix(in oklab, var(--color-card) 94%, var(--color-background)),
+    color-mix(in oklab, var(--color-background) 96%, var(--color-card))
+  );
+  box-shadow: 0 10px 30px -24px color-mix(in oklab, var(--color-foreground) 24%, transparent);
+}
+
+html:not(:has(#chat-composer-container)) :is(
+  [role="menu"],
+  [role="listbox"],
+  [role="dialog"],
+  [data-radix-popper-content-wrapper] > *
+) {
+  border-color: var(--color-border);
+  border-radius: 18px;
+  background-color: var(--color-popover);
+  color: var(--color-popover-foreground);
+  box-shadow: 0 18px 48px -24px color-mix(in oklab, var(--color-foreground) 28%, transparent);
+}
+
+html:not(:has(#chat-composer-container)) :is(
+  label,
+  .text-white,
+  [class*="text-white/"]
+) {
+  color: var(--color-foreground);
+}
+
+html:not(:has(#chat-composer-container)) :is(
+  .bg-black,
+  [class*="bg-black/"]
+):not([data-force-dark]):not([data-force-dark] *) {
+  background-color: var(--color-card);
+}
+
+@media (max-width: 640px) {
+  html:not(:has(#chat-composer-container)) :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
