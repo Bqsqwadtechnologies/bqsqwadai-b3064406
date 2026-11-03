@@ -198,7 +198,8 @@ export async function runHeygenStart(input: {
     type.mode === "script" || type.mode === "scenes"
       ? Math.min(type.maxSeconds, Math.max(3, scriptSeconds, requested))
       : Math.min(type.maxSeconds, Math.max(4, requested || 10));
-  const estimatedCredits = Number((rate * estimatedSeconds).toFixed(7));
+  const baseCredits = Math.max(0, Number(videoRule.credits || 0));
+  const estimatedCredits = Number((baseCredits + rate * estimatedSeconds).toFixed(7));
 
   const balance = await getBalance(uid);
   if (balance.total < estimatedCredits) {
@@ -270,6 +271,7 @@ export async function runHeygenStart(input: {
     reserved: estimatedCredits,
     charged,
     rate,
+    baseCredits,
     estimatedSeconds,
     title,
     createdAt: new Date().toISOString(),
@@ -406,7 +408,7 @@ export async function settleHeygenJob(
 
   // Ready — bill the real duration, then store the MP4 in the user's library.
   const seconds = Math.max(1, Math.round(state.seconds));
-  const finalCredits = heygenCreditCost(job.rate, seconds);
+  const finalCredits = Number((Math.max(0, Number(job.baseCredits || 0)) + heygenCreditCost(job.rate, seconds)).toFixed(7));
   let credits = job.charged;
 
   // Download and verify the file BEFORE settling credits: an unplayable file is
