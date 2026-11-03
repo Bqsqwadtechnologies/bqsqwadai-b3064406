@@ -1399,6 +1399,8 @@ export type ChatReservation = {
   freeEligible: boolean;
   /** How many free requests were consumed (0 if paid). */
   freeConsumed: number;
+  /** Whether purchased credits or an active paid subscription existed at reservation time. */
+  paidEligible: boolean;
   /** Administrator requests are never charged. */
   admin: boolean;
   /** Balance before the reservation was taken (for the usage dashboard). */
@@ -1421,6 +1423,7 @@ export async function getChatReservation(id: string): Promise<ChatReservation | 
     requestId: String(doc.requestId ?? ""),
     freeEligible: doc.freeEligible === true,
     freeConsumed: Number(doc.freeConsumed) || 0,
+    paidEligible: doc.paidEligible === true,
     admin: doc.admin === true,
     balanceBefore: Number(doc.balanceBefore) || 0,
     modelId: String(doc.modelId ?? ""),
@@ -1804,6 +1807,7 @@ export async function listChatReservations(limit = 400): Promise<ChatReservation
       requestId: String(r.requestId ?? ""),
       freeEligible: r.freeEligible === true,
       freeConsumed: Number(r.freeConsumed) || 0,
+      paidEligible: r.paidEligible === true,
       admin: r.admin === true,
       planIncluded: r.planIncluded === true,
       balanceBefore: Number(r.balanceBefore) || 0,
