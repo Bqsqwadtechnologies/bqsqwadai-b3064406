@@ -157,9 +157,9 @@ export const startLiveCameraSession = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./guard.server");
     await enforceRateLimit("camera-session-start", user.uid, 20, 60_000);
     const credits = await import("./credits.server");
-    const { cameraRate } = await import("./quality-pricing");
     const { QUALITY_ORDER } = await import("./camera-quality");
     const pricing = await credits.getPricing();
+    const generation = await (await import("./system-config.server")).getGenerationPricing();
     if (!pricing.camera.enabled) throw new Error("Live Camera is temporarily disabled.");
     const policy = await credits.getCameraQualityPolicy();
 
@@ -172,7 +172,7 @@ export const startLiveCameraSession = createServerFn({ method: "POST" })
       ] ?? "standard";
 
     const balance = await credits.getBalance(user.uid);
-    const perSecond = cameraRate(pricing.quality, quality);
+    const perSecond = generation.camera[quality];
     if (balance.total < perSecond) {
       throw new Error("You need credits to start Live Camera. Visit the Credit Store to top up.");
     }
@@ -185,7 +185,7 @@ export const startLiveCameraSession = createServerFn({ method: "POST" })
       balance,
       maxSessionMinutes: pricing.camera.maxSessionMinutes,
       policy,
-      rates: pricing.quality.camera,
+      rates: generation.camera,
     };
   });
 
@@ -211,15 +211,15 @@ export const tickLiveCameraSession = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./guard.server");
     await enforceRateLimit("camera-session-tick", user.uid, 120, 60_000);
     const credits = await import("./credits.server");
-    const { cameraRate, timedCost, normaliseQuality } = await import("./quality-pricing");
-    const pricing = await credits.getPricing();
+    const { timedCost, normaliseQuality } = await import("./quality-pricing");
+    const generation = await (await import("./system-config.server")).getGenerationPricing();
 
     const session = await credits.getCameraSession(data.sessionId);
     if (!session) throw new Error("That camera session no longer exists.");
     if (session.uid !== user.uid) throw new Error("That camera session belongs to another user.");
 
     const quality = normaliseQuality(session.quality);
-    const perSecond = cameraRate(pricing.quality, quality);
+    const perSecond = generation.camera[quality];
 
     const since = Date.parse(session.lastTickAt ?? session.startedAt);
     const elapsed = Number.isFinite(since)
@@ -285,9 +285,8 @@ export const setLiveCameraQuality = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./guard.server");
     await enforceRateLimit("camera-quality", user.uid, 30, 60_000);
     const credits = await import("./credits.server");
-    const { cameraRate } = await import("./quality-pricing");
     const { QUALITY_ORDER, qualityFromHeight } = await import("./camera-quality");
-    const pricing = await credits.getPricing();
+    const generation = await (await import("./system-config.server")).getGenerationPricing();
     const policy = await credits.getCameraQualityPolicy();
 
     const session = await credits.getCameraSession(data.sessionId);
@@ -302,7 +301,7 @@ export const setLiveCameraQuality = createServerFn({ method: "POST" })
       index = Math.min(index, QUALITY_ORDER.indexOf(qualityFromHeight(data.achievedHeight)));
     }
     const quality = QUALITY_ORDER[Math.max(0, index)] ?? "standard";
-    const perSecond = cameraRate(pricing.quality, quality);
+    const perSecond = generation.camera[quality];
 
     const balance = await credits.getBalance(user.uid);
     if (balance.total < perSecond) {
@@ -326,10 +325,13 @@ export const getCameraQualitySettings = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireUser(data.idToken);
     const credits = await import("./credits.server");
-    const pricing = await credits.getPricing();
+    const [pricing, generation] = await Promise.all([
+      credits.getPricing(),
+      (await import("./system-config.server")).getGenerationPricing(),
+    ]);
     return {
       policy: await credits.getCameraQualityPolicy(),
-      rates: pricing.quality.camera,
+      rates: generation.camera,
       maxSessionMinutes: pricing.camera.maxSessionMinutes,
     };
   });
