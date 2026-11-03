@@ -26,6 +26,7 @@ const BLANK_TOKEN: TokenRule = {
   id: "",
   model: "",
   provider: "openai",
+  customerClass: "all",
   inputCreditsPerToken: 0,
   cachedInputCreditsPerToken: 0,
   outputCreditsPerToken: 0,
@@ -130,7 +131,14 @@ export function AdminTokenPricing() {
               placeholder="Provider (openai, lovable-gateway, google-gemini…)"
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <label className="block text-xs"><span className="text-muted-foreground">Customer type</span>
+              <select value={tokenDraft.customerClass ?? "all"} onChange={(e) => setTokenDraft((p) => ({ ...p, customerClass: e.target.value as TokenRule["customerClass"] }))} className="mt-1 h-9 w-full rounded-lg border border-border bg-card px-3 text-sm">
+                <option value="all">All customers (legacy/shared)</option>
+                <option value="free">Free customers (no paid credits/subscription)</option>
+                <option value="paid">Paid customers (purchased credits or active subscription)</option>
+              </select>
+            </label>
             <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
             <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
             <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
@@ -196,6 +204,7 @@ export function AdminTokenPricing() {
                           id: tokenDraft.id,
                           model: tokenDraft.model,
                           provider: tokenDraft.provider,
+                          customerClass: tokenDraft.customerClass ?? "all",
                           inputCreditsPerToken: creditsPerToken(tokenDraft),
                           cachedInputCreditsPerToken: cachedInputCreditsPerToken(tokenDraft),
                           outputCreditsPerToken: outputCreditsPerToken(tokenDraft),
@@ -242,7 +251,7 @@ export function AdminTokenPricing() {
               {tokenRules.map((rule) => (
                 <li key={rule.id} className="flex flex-wrap items-center gap-3 py-3">
                   <span className="flex-1">
-                    {rule.provider} · {rule.model}
+                    {rule.provider} · {rule.model} · {rule.customerClass ?? "all"}
                     <span className="block text-xs text-muted-foreground">
                       Customer credits per token: input {Number.isFinite(creditsPerToken(rule)) ? creditsPerToken(rule) : "not set"} · cached {Number.isFinite(cachedInputCreditsPerToken(rule)) ? cachedInputCreditsPerToken(rule) : "not set"} · output {Number.isFinite(outputCreditsPerToken(rule)) ? outputCreditsPerToken(rule) : "not set"} · v{rule.version}
                     </span>
