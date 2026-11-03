@@ -89,7 +89,7 @@ export function BusinessToolStudio({ planToolIds, connectedIds = [], onConnect }
           </div>
         ))}
         {!groups.length ? (
-          <p className="text-sm text-muted-foreground">No tools match that search.</p>
+          <p className="text-sm text-muted-foreground">No integrations are listed for this plan yet. Check your plan details or contact the workspace administrator.</p>
         ) : null}
       </div>
     </section>
