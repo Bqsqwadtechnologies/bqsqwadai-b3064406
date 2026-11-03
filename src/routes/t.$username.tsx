@@ -68,6 +68,7 @@ function TeamWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiBillingSource, setAiBillingSource] = useState<"team" | "personal">("team");
   const [aiStartedAt, setAiStartedAt] = useState<number | null>(null);
   const aiElapsed = useElapsed(aiStartedAt ?? Date.now(), aiBusy ? undefined : (aiStartedAt ?? Date.now()));
   const [contribute, setContribute] = useState(false);
@@ -347,7 +348,7 @@ function TeamWorkspace() {
     try {
       const token = await idToken();
       const result = await teamAskAi({
-        data: { idToken: token, teamId: team.id, projectId, text: text.trim() },
+        data: { idToken: token, teamId: team.id, projectId, text: text.trim(), billingSource: aiBillingSource },
       });
       setText("");
       await refreshMessages(team.id, projectId);
@@ -621,6 +622,13 @@ function TeamWorkspace() {
             </div>
             <div className="border-t border-border/60 p-3">
               <CreditReloadBanner totalCredits={balance} className="mb-2" />
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <label className="text-xs text-muted-foreground" htmlFor="team-ai-billing">Charge AI to</label>
+                <select id="team-ai-billing" value={aiBillingSource} onChange={(e) => setAiBillingSource(e.target.value as "team" | "personal")} className="h-9 rounded-lg border border-border bg-card px-3 text-sm" disabled={aiBusy}>
+                  <option value="team">Team credits</option>
+                  <option value="personal">My personal credits</option>
+                </select>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Input
                   value={text}
@@ -649,7 +657,7 @@ function TeamWorkspace() {
                 </Button>
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Send is free. Ask AI uses team credits (or your personal credits if you opted in).
+                Member messages use the configured message price. Ask AI is charged to the account selected above.
               </p>
             </div>
           </>
