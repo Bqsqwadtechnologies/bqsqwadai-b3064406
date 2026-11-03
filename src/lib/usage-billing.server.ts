@@ -2,23 +2,9 @@
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
-import { isPlanFeatureIncluded, tokenUsageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
+import { isPlanFeatureIncluded, tokenUsageCredits } from "@/lib/usage-billing";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
-import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
 import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, openAiTokenRatesForModel, type ConnectionRates } from "@/lib/provider-rate-defaults";
-
-export async function getUsageBillingPolicy(): Promise<UsageBillingPolicy> {
-  const row = await adminGetDoc("config/usageBilling");
-  return normaliseUsagePolicy(row);
-}
-
-export async function saveUsageBillingPolicy(input: Omit<UsageBillingPolicy, "version">): Promise<UsageBillingPolicy> {
-  if (!Number.isFinite(input.markupPercent) || input.markupPercent < 0 || !Number.isFinite(input.feePercent) || input.feePercent < 0 || input.usdPerCredit === null || !Number.isFinite(input.usdPerCredit) || input.usdPerCredit <= 0) throw new Error("Enter valid percentages and a positive USD value per credit.");
-  const current = await getUsageBillingPolicy();
-  const next = { ...input, version: current.version + 1 };
-  await adminSetDoc("config/usageBilling", { ...next, schemaVersion: USAGE_POLICY_SCHEMA, customized: true, updatedAt: new Date().toISOString() });
-  return next;
-}
 
 export async function planIncludesUsage(uid: string, feature: string): Promise<boolean> {
   const [balance, pricing] = await Promise.all([getBalance(uid), getPricing()]);
@@ -43,7 +29,7 @@ export function canonicalProvider(provider: string, model: string): string {
 
 export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; customerClass?: "free" | "paid"; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number; audioInputTokens?: number; audioOutputTokens?: number; imageTextInput?: boolean }) {
   const provider = canonicalProvider(input.provider ?? "", input.model);
-  const [rule, policy] = await Promise.all([resolveTokenRule({ ...input, provider }), getUsageBillingPolicy()]);
+  const rule = await resolveTokenRule({ ...input, provider });
   if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
   // Bill from configured customer credit rates, never from provider USD costs.
   const uncachedInputTokens = Math.max(0, input.inputTokens - (input.cachedInputTokens ?? 0));
@@ -89,7 +75,7 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   } catch (error) {
     throw new PricingUnavailableError(error instanceof Error ? error.message : "Customer credit prices are incomplete.");
   }
-  return { credits, providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}`, provider };
+  return { credits, providerCostUsd, ruleVersion: `${rule.id}:v${rule.version}`, provider };
 }
 
 export async function getConnectionRates(): Promise<ConnectionRates> {
@@ -111,10 +97,9 @@ export async function priceProviderDuration(kind: keyof ConnectionRates, seconds
     transcriptionUsdPerMinute: "speech.transcribe",
   };
   const operation = operationByKind[kind];
-  const [{ listGenerationRules }, rates, policy] = await Promise.all([
+  const [{ listGenerationRules }, rates] = await Promise.all([
     import("@/lib/token-pricing.server"),
     getConnectionRates(),
-    getUsageBillingPolicy(),
   ]);
   const rule = (await listGenerationRules()).find((candidate) =>
     candidate.operation === operation && candidate.status === "active",
@@ -132,5 +117,5 @@ export async function priceProviderDuration(kind: keyof ConnectionRates, seconds
   // USD is retained only as private provider-spend telemetry; it never sets
   // the customer credit charge.
   const providerCostUsd = durationCost(seconds, rates[kind]);
-  return { credits, providerCostUsd, policy, ruleVersion: `${rule.id}:v${rule.version}` };
+  return { credits, providerCostUsd, ruleVersion: `${rule.id}:v${rule.version}` };
 }

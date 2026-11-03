@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), resolve: vi.fn(), 
 vi.mock("@/lib/firebase-admin.server", () => ({ adminGetDoc: mocks.get, adminSetDoc: mocks.set, adminListDocs: mocks.list }));
 vi.mock("@/lib/credits.server", () => ({ getBalance: vi.fn(), getPricing: vi.fn() }));
 vi.mock("@/lib/token-pricing.server", () => ({ resolveTokenRule: mocks.resolve, PricingUnavailableError: class extends Error {} }));
-import { priceProviderTokens, saveUsageBillingPolicy } from "./usage-billing.server";
+import { priceProviderTokens } from "./usage-billing.server";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,10 +85,4 @@ describe("customer-configured token credit pricing", () => {
     await expect(priceProviderTokens({ model: "unknown", feature: "chat", inputTokens: 10, outputTokens: 10 })).rejects.toThrow("not configured");
   });
 
-  it("percentage policy saves cannot rewrite token credit rates", async () => {
-    await saveUsageBillingPolicy({ markupPercent: 600, feePercent: 0, usdPerCredit: 0.1199 });
-    expect(mocks.set).toHaveBeenCalledTimes(1);
-    expect(mocks.set.mock.calls[0][0]).toBe("config/usageBilling");
-    expect(mocks.resolve).not.toHaveBeenCalled();
-  });
 });

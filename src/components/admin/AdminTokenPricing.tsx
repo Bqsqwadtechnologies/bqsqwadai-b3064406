@@ -20,7 +20,6 @@ import {
   adminSaveTokenRule,
 } from "@/lib/organization.functions";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken, type GenerationRule, type TokenRule } from "@/lib/token-pricing";
-import { OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION } from "@/lib/provider-rate-defaults";
 
 const BLANK_TOKEN: TokenRule = {
   id: "",
@@ -34,7 +33,7 @@ const BLANK_TOKEN: TokenRule = {
   status: "active",
   effectiveFrom: "",
   plans: [],
-  features: ["chat"],
+  features: [],
   version: 1,
   updatedAt: "",
 };
@@ -110,25 +109,12 @@ export function AdminTokenPricing() {
             <Input
               aria-label="Original provider model ID"
               value={tokenDraft.model}
-              onChange={(e) => {
-                const model = e.target.value.trim().toLowerCase();
-                const defaults = tokenDraft.provider.toLowerCase() === "openai"
-                  ? OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION[model as keyof typeof OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION]
-                  : undefined;
-                setTokenDraft((p) => ({
-                  ...p,
-                  model: e.target.value,
-                  inputUsdPerMillion: defaults?.inputUsdPerMillion,
-                  cachedInputUsdPerMillion: defaults?.cachedInputUsdPerMillion,
-                  outputUsdPerMillion: defaults?.outputUsdPerMillion,
-                }));
-              }}
+              onChange={(e) => setTokenDraft((p) => ({ ...p, model: e.target.value }))}
               placeholder="Original model ID: gpt-6-luna or gpt-5.6-luna"
-            />
             <Input
               value={tokenDraft.provider}
               onChange={(e) => setTokenDraft((p) => ({ ...p, provider: e.target.value }))}
-              placeholder="Provider (openai, lovable-gateway, google-gemini…)"
+              placeholder="Provider ID for routing only (no API keys or provider setup)"
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-4">
@@ -139,18 +125,9 @@ export function AdminTokenPricing() {
                 <option value="paid">Paid customers (purchased credits or active subscription)</option>
               </select>
             </label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-          </div>
-          <div className="space-y-2 rounded-lg border border-border p-3">
-            <div className="text-xs font-semibold">OpenAI provider cost (USD per 1 million tokens)</div>
-            <p className="text-xs text-muted-foreground">Internal spend reporting only. These values do not set customer credit charges. Selecting either BQ model fills its published reference rates; you can edit them here.</p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="text-xs"><span className="text-muted-foreground">Provider input USD / 1M</span><Input type="number" min={0} step="0.000001" aria-label="inputUsdPerMillion" value={typeof tokenDraft.inputUsdPerMillion === "number" ? String(tokenDraft.inputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} /></label>
-              <label className="text-xs"><span className="text-muted-foreground">Provider cached input USD / 1M</span><Input type="number" min={0} step="0.000001" aria-label="cachedInputUsdPerMillion" value={typeof tokenDraft.cachedInputUsdPerMillion === "number" ? String(tokenDraft.cachedInputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} /></label>
-              <label className="text-xs"><span className="text-muted-foreground">Provider output USD / 1M</span><Input type="number" min={0} step="0.000001" aria-label="outputUsdPerMillion" value={typeof tokenDraft.outputUsdPerMillion === "number" ? String(tokenDraft.outputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} /></label>
-            </div>
+            <label className="text-xs"><span className="text-muted-foreground">Credits per input token</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Credits per cached input token</span><Input type="number" min={0} step="0.0000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Credits per output token</span><Input type="number" min={0} step="0.0000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -208,12 +185,6 @@ export function AdminTokenPricing() {
                           inputCreditsPerToken: creditsPerToken(tokenDraft),
                           cachedInputCreditsPerToken: cachedInputCreditsPerToken(tokenDraft),
                           outputCreditsPerToken: outputCreditsPerToken(tokenDraft),
-                          // Keep existing private provider-cost telemetry on edit, but do not expose it as a customer price.
-                          ...(typeof tokenDraft.inputUsdPerMillion === "number" ? { inputUsdPerMillion: tokenDraft.inputUsdPerMillion } : {}),
-                          ...(typeof tokenDraft.cachedInputUsdPerMillion === "number" ? { cachedInputUsdPerMillion: tokenDraft.cachedInputUsdPerMillion } : {}),
-                          ...(typeof tokenDraft.outputUsdPerMillion === "number" ? { outputUsdPerMillion: tokenDraft.outputUsdPerMillion } : {}),
-                          ...(typeof tokenDraft.inputImageUsdPerMillion === "number" ? { inputImageUsdPerMillion: tokenDraft.inputImageUsdPerMillion } : {}),
-                          ...(typeof tokenDraft.outputImageUsdPerMillion === "number" ? { outputImageUsdPerMillion: tokenDraft.outputImageUsdPerMillion } : {}),
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,
@@ -239,7 +210,7 @@ export function AdminTokenPricing() {
         </div>
 
         <div className="panel p-5">
-          <h3 className="font-semibold">Token rates</h3>
+          <h3 className="font-semibold">Model token rates</h3>
           {loading ? (
             <div className="mt-4 h-20 animate-pulse rounded-xl bg-card/40" />
           ) : tokenRules.length === 0 ? (

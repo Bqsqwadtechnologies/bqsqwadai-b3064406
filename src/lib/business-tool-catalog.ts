@@ -72,7 +72,7 @@ export const BUSINESS_TOOL_CATALOG: CatalogTool[] = [
 ];
 
 export function toolsForPlanOrAll(planToolIds: string[] | null | undefined): CatalogTool[] {
-  if (!planToolIds || planToolIds.length === 0) return [];
+  if (!planToolIds || planToolIds.length === 0) return BUSINESS_TOOL_CATALOG;
   const allow = new Set(planToolIds);
   const filtered = BUSINESS_TOOL_CATALOG.filter((t) => allow.has(t.id));
   return filtered.length ? filtered : BUSINESS_TOOL_CATALOG;
