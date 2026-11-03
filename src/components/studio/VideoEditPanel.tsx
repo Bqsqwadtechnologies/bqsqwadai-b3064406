@@ -168,7 +168,14 @@ function uploadWithProgress(
         onProgress(100);
         resolve();
       } else {
-        reject(new Error(`Upload failed (${request.status}). Please try again.`));
+        let message = `Upload failed (${request.status}). Please try again.`;
+        try {
+          const payload = JSON.parse(request.responseText) as { error?: string };
+          if (payload.error) message = payload.error;
+        } catch {
+          if (request.responseText?.trim()) message = request.responseText.slice(0, 240);
+        }
+        reject(new Error(message));
       }
     };
     request.onerror = () => reject(new Error("Upload failed. Please check your connection."));
