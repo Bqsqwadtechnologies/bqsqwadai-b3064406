@@ -167,7 +167,7 @@ const resumeInput = auth.extend({
 const documentInput = auth.extend({
   title: z.string().trim().min(2).max(140),
   content: z.string().trim().max(20_000).default(""),
-  format: z.enum(["pdf", "docx", "txt", "md", "html", "csv"]).default("pdf"),
+  format: z.enum(["pdf", "docx", "xlsx", "txt", "md", "html", "csv"]).default("pdf"),
   instructions: z.string().trim().max(1200).optional(),
   expand: z.boolean().default(true),
   attachments,
