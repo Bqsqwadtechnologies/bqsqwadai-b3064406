@@ -1319,15 +1319,18 @@ export type ChatTierResult = {
  * will serve it) into credits using the admin-configured metering rates.
  */
 export async function estimateChatCost(input: {
+  uid: string;
   inputTokens: number;
   modelId?: string;
   expectedOutputTokens?: number;
 }): Promise<{ credits: number; maxRequestTokens: number; minimumBalance: number }> {
   const { getAiModelConfig } = await import("@/lib/ai-models.server");
   const { priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const config = await getAiModelConfig();
+  const [config, balance] = await Promise.all([getAiModelConfig(), getBalance(input.uid)]);
+  const customerClass = balance.permanent > 0 || balance.subscription > 0 || Boolean(balance.subscriptionExpiresAt) ? "paid" : "free";
   const quote = await priceProviderTokens({
     model: input.modelId ?? config.openaiDefaultModel,
+    customerClass,
     feature: "chat",
     inputTokens: Math.ceil(input.inputTokens),
     outputTokens: input.expectedOutputTokens ?? 2000,
