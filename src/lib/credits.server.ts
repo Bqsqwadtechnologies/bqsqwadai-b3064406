@@ -1460,7 +1460,7 @@ export async function reserveChatCredits(input: {
     if (docs[path]) throw Object.assign(new Error("This chat request was already received. Wait for it to finish; do not resend it."), { status: 409 });
     const balance = readBalance({ ...current, isAdmin: false, role: "user", email: "", uid: "" });
     const paidCredits = balance.subscription + balance.permanent;
-    const paidEligible = paidCredits > 0;
+    const paidEligible = paidCredits > 0 || Boolean(balance.subscriptionExpiresAt) || planIncluded;
     const existingIpClaim = websiteIpClaimPath ? docs[websiteIpClaimPath] : null;
     const ipAllowed = !websiteIpClaimPath || !existingIpClaim || String(existingIpClaim.uid || "") === input.uid;
     const dailyAllowed = isFreeModel && !input.purchasedOnly && !paidEligible && ipAllowed;
@@ -1553,6 +1553,7 @@ export async function settleChatReservation(id: string, _actualCost: number, usa
         inputTokens: usage.inputTokens ?? 0,
         outputTokens: usage.outputTokens ?? 0,
         cachedInputTokens: usage.cachedInputTokens ?? 0,
+        customerClass: reservation.paidEligible ? "paid" : "free",
       });
     } catch (error) {
       // Admin-bypassed requests still need a usage record even if a price rule
