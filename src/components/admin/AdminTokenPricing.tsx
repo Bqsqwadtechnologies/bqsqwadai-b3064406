@@ -99,8 +99,8 @@ export function AdminTokenPricing() {
   return (
     <Section
       eyebrow="Monetization"
-      title="Token & generation costs"
-      description="Set customer charges in credits per individual input token, cached-input token, and output token, plus credit prices for fixed operations. Provider costs are internal reporting only; they never set customer prices."
+      title="Admin Live Credit Pricing"
+      description="One live pricing control for customer token rates and generation operations. Enter the actual credit charge per input, cached-input and output token; no automatic markup is added to these configured rates. Saved rules are enforced by the shared billing backend."
     >
       <div className="space-y-6">
         <div className="panel space-y-4 p-5">
@@ -131,7 +131,7 @@ export function AdminTokenPricing() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
             <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
             <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
           </div>
