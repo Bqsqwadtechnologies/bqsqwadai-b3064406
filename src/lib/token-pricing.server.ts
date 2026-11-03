@@ -274,7 +274,21 @@ export async function chargeForGeneration(
   model = "*",
 ): Promise<{ credits: number; ruleVersion: string }> {
   const rules = await listGenerationRules();
-  const rule = rules.find((r) => r.operation === operation && r.status === "active" && (model === "*" ? (!r.model || r.model === "*") : r.model === model));
+  const requestedModel = String(model || "*").trim().toLowerCase();
+  const candidates = rules.filter((r) =>
+    String(r.operation || "").trim().toLowerCase() === String(operation || "").trim().toLowerCase() &&
+    r.status === "active" &&
+    (requestedModel === "*"
+      ? (!r.model || String(r.model).trim() === "*")
+      : (!r.model || String(r.model).trim() === "*" || String(r.model).trim().toLowerCase() === requestedModel))
+  );
+  // Exact BQ model pricing always wins over the shared fallback, regardless
+  // of Firestore/list ordering. Version breaks ties between rules of equal specificity.
+  const rule = candidates.sort((a, b) => {
+    const aExact = requestedModel !== "*" && String(a.model || "*").trim().toLowerCase() === requestedModel ? 1 : 0;
+    const bExact = requestedModel !== "*" && String(b.model || "*").trim().toLowerCase() === requestedModel ? 1 : 0;
+    return (bExact - aExact) || (Number(b.version || 0) - Number(a.version || 0));
+  })[0];
   if (!rule) {
     throw new PricingUnavailableError(
       `No active cost is configured for "${operation}", so it cannot be charged. Configure it in Admin Live Credit Pricing.`,
