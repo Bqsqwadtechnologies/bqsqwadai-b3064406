@@ -9,7 +9,6 @@
 import { adminDeleteDoc, adminGetDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken, type ChargeBreakdown, type GenerationRule, type TokenRule } from "@/lib/token-pricing";
-import { DEFAULT_SEARCH_CREDITS } from "@/lib/usage-billing-policy";
 import { tokenRates } from "@/lib/provider-rate-defaults";
 
 type Row = Record<string, unknown>;
@@ -234,14 +233,8 @@ export async function chargeForGeneration(
   const rules = await listGenerationRules();
   const rule = rules.find((r) => r.operation === operation && r.status === "active");
   if (!rule) {
-    if (
-      !rules.some((r) => r.operation === operation) &&
-      (operation === "web.search" || operation === "web.research")
-    ) {
-      return { credits: DEFAULT_SEARCH_CREDITS[operation], ruleVersion: "search-default:v2" };
-    }
     throw new PricingUnavailableError(
-      `No active cost is configured for "${operation}", so it cannot be charged.`,
+      `No active cost is configured for "${operation}", so it cannot be charged. Configure it in Admin Live Credit Pricing.`,
     );
   }
   const credits = Number((rule.credits + rule.creditsPerUnit * Math.max(0, units)).toFixed(7));
