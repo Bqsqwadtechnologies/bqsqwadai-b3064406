@@ -30,7 +30,10 @@ export function AdminAuthMedia() {
     try {
       const slot = await adminAuthMediaUpload({ data: { idToken: await tok(), kind, contentType: file.type, size: file.size } });
       const res = await fetch(slot.uploadUrl, { method: "PUT", headers: { "content-type": file.type }, body: file });
-      if (!res.ok) throw new Error(`Upload failed (${res.status}).`);
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null) as { error?: string } | null;
+        throw new Error(payload?.error || `Upload failed (${res.status}).`);
+      }
       setM((cur) => cur && { ...cur, [kind === "video" ? "videoUrl" : "posterUrl"]: slot.fileUrl });
       toast.success("Uploaded — press Save to publish it.");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Upload failed"); } finally { setBusy(null); }
