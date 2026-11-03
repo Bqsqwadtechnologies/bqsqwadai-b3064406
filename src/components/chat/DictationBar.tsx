@@ -40,15 +40,15 @@ export function DictationBar({
   );
 
   if (state === "transcribing") return (
-    <div className="flex min-h-12 w-full items-center gap-2">
-      <Button type="button" variant="ghost" size="sm" onClick={onDiscard} className="h-9 shrink-0 gap-1 px-2"><X className="size-4" /> Cancel</Button>
+    <div className="mx-auto flex min-h-11 w-full max-w-[400px] items-center gap-1.5 px-1">
+      <Button type="button" variant="ghost" size="sm" onClick={onDiscard} className="h-8 shrink-0 gap-1 px-2 text-xs"><X className="size-4" /> Cancel</Button>
       <div className="flex min-w-0 flex-1 items-center justify-center gap-2 text-sm font-medium"><Spinner className="size-4 animate-spin" /><span>Transcribing…</span></div>
     </div>
   );
 
   if (state === "recorded") return (
-    <div className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 px-2">
-      <div className="flex items-center gap-2"><span className="text-xs tabular-nums text-muted-foreground">{formatTime(seconds)}</span><span className="text-sm">Voice note ready</span></div>
+    <div className="mx-auto flex min-h-11 w-full max-w-[400px] flex-nowrap items-center justify-between gap-1 px-1">
+      <div className="flex items-center gap-1"><span className="text-xs tabular-nums text-muted-foreground">{formatTime(seconds)}</span><span className="text-sm">Voice note ready</span></div>
       <div className="flex items-center gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onDiscard}><Trash2 className="mr-1 size-4" />Discard</Button>
         <Button type="button" size="sm" onClick={onTranscribe}><Check className="mr-1 size-4" />Transcribe</Button>
@@ -58,7 +58,7 @@ export function DictationBar({
   );
 
   if (state === "error") return (
-    <div className="flex min-h-12 w-full flex-wrap items-center gap-2">
+    <div className="mx-auto flex min-h-11 w-full max-w-[400px] flex-nowrap items-center gap-1.5 px-1">
       <span className="min-w-0 flex-1 text-sm text-destructive">{errorMessage || "Transcription failed."}</span>
       <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>
       <Button type="button" size="sm" variant="ghost" onClick={onDiscard}>Discard</Button>
@@ -67,9 +67,9 @@ export function DictationBar({
 
   return (
     <div className="flex min-h-12 w-full items-center gap-2">
-      <Button type="button" variant="ghost" size="sm" onClick={onDiscard} className="h-9 shrink-0 gap-1 px-2"><X className="size-4" />Cancel</Button>
-      <div className="flex min-w-0 flex-1 items-center gap-2"><VoiceVisualizer level={level} active={state === "recording"} className="h-8 min-w-0 flex-1" /><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatTime(seconds)}</span></div>
-      <Button type="button" size="sm" onClick={onTranscribe} className="h-9 shrink-0 gap-1 px-2"><Check className="size-4" />Transcribe</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={onDiscard} className="h-8 shrink-0 gap-1 px-2 text-xs"><X className="size-4" />Cancel</Button>
+      <div className="flex min-w-0 flex-1 items-center gap-1"><VoiceVisualizer level={level} active={state === "recording"} className="h-8 min-w-0 flex-1" /><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatTime(seconds)}</span></div>
+      <Button type="button" size="sm" onClick={onTranscribe} className="h-8 shrink-0 gap-1 px-2 text-xs"><Check className="size-4" />Transcribe</Button>
       <Button type="button" size="sm" onClick={onSend} className="h-9 shrink-0 gap-1 px-2"><Send className="size-4" />Send</Button>
     </div>
   );
