@@ -9,14 +9,18 @@ export function TransparentLogo({
   className,
   alt = "BQ Sqwad AI logo",
   style,
+  src,
 }: {
   width?: number;
   height?: number;
   className?: string;
   alt?: string;
   style?: CSSProperties;
+  src?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const imageSource = src || logo;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -86,12 +90,12 @@ export function TransparentLogo({
       }
       context.putImageData(frame, 0, 0);
     };
-    image.src = logo;
+    image.src = imageSource;
     return () => {
       cancelled = true;
       image.onload = null;
     };
-  }, [width, height]);
+  }, [width, height, imageSource]);
 
   return <canvas ref={canvasRef} width={width} height={height} role={alt ? "img" : undefined}
     aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={className}
