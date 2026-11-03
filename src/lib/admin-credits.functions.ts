@@ -137,7 +137,7 @@ export const saveDailyFreeCreditsConfig = createServerFn({ method: "POST" })
     enabled: z.boolean(),
     credits: z.number().finite().min(0).max(10000),
     timeZone: z.string().trim().min(1).max(80),
-    renewalTime: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
+    renewalTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   }).parse(data))
   .handler(async ({ data }) => {
     const actor = await requireAdmin(data.idToken, "billing.manage");
