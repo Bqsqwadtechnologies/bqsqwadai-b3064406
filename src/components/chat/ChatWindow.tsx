@@ -10,6 +10,7 @@ import { promptSignIn } from "@/lib/sign-in-prompt";
 import { useNavigate } from "@tanstack/react-router";
 import { ChatComposerExtras, useSelectedModelKey } from "@/components/chat/ChatComposerExtras";
 import type { PlusAction } from "@/components/chat/PlusAttachmentMenu";
+import { PlusAttachmentMenu } from "@/components/chat/PlusAttachmentMenu";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
@@ -150,8 +151,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     attachments.clear();
   }, [input, isBusy, sendMessage, user, attachments]);
   const dictation = useDictation({
-    manual: true,
-    autoTranscribe: false,
+    manual: false,
+    autoTranscribe: true,
     onTranscribed: appendTranscript,
     onSend: sendTranscript,
     onError: setDictationError,
@@ -279,6 +280,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 shrink-0 rounded-full">
                   <Mic className="size-5" />
                 </Button>
+                <PlusAttachmentMenu onAction={handlePlusAction} disabled={isBusy || attachments.uploading} />
                 <PromptInputTextarea
                   value={input}
                   onChange={(e) => {
@@ -296,7 +298,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   selectedModelKey={selectedModelKey}
                   onModelSelect={setSelectedModel}
                   onBuyCredits={() => navigate({ to: "/plans" as any })}
-                  onPlusAction={handlePlusAction}
                   modelPickerOpen={modelPickerOpen}
                   onModelPickerOpenChange={setModelPickerOpen}
                   className="flex items-center gap-2"
