@@ -23,8 +23,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { adminListDocs, adminSetDoc, adminGetDoc } from "./firebase-admin.server";
 import { getTraining } from "./training.server";
-import { getOpenAiApiKey, getGeminiApiKey, createGeminiProvider } from "./ai-gateway.server";
-import { aiModelConfigSync, openAiModelForTier } from "./ai-models.server";
+import { getOpenAiApiKey } from "./ai-gateway.server";
 
 export const AGENT_MATERIALS = "agentMaterials";
 export const AGENT_MEMORY = "agentMemory";
@@ -51,8 +50,7 @@ export function resolveAgentRuntime(): {
 } {
   const openAiKey = getOpenAiApiKey();
   if (openAiKey) {
-    const config = aiModelConfigSync();
-    const modelId = openAiModelForTier("agent", config);
+    const modelId = "gpt-6-luna";
     return {
       info: {
         id: "openai-responses",
@@ -65,22 +63,6 @@ export function resolveAgentRuntime(): {
     };
   }
 
-  // Fallback runtime: Gemini. Used only when OpenAI is unavailable.
-  const geminiKey = getGeminiApiKey();
-  if (geminiKey) {
-    const modelId = aiModelConfigSync().geminiChatModel;
-    return {
-      info: {
-        id: "gemini",
-        label: "Agent runtime · Gemini (fallback)",
-        modelId,
-        responsesApi: false,
-        available: true,
-      },
-      build: () => createGeminiProvider(geminiKey)(modelId),
-    };
-  }
-
   return {
     info: {
       id: "none",
@@ -88,8 +70,7 @@ export function resolveAgentRuntime(): {
       modelId: "",
       responsesApi: false,
       available: false,
-      reason:
-        "No OpenAI or Gemini credential is configured on the server, so the BQ Sqwad AI Agent has no generation runtime.",
+      reason: "The GPT-6 Luna OpenAI credential is not configured on the server, so the BQ Sqwad AI Agent cannot run.",
     },
     build: null,
   };
