@@ -204,6 +204,7 @@ export const teamAskAi = createServerFn({ method: "POST" }).inputValidator((data
   teamId: string;
   projectId: string;
   text: string;
+  billingSource?: "team" | "personal";
 }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const result = await runTeamAiTurn({
@@ -212,6 +213,7 @@ export const teamAskAi = createServerFn({ method: "POST" }).inputValidator((data
     projectId: data.projectId,
     text: data.text.trim(),
     storeUserMessage: true,
+    billingSource: data.billingSource === "personal" ? "personal" : "team",
   });
   return {
     kind: "ai" as const,
