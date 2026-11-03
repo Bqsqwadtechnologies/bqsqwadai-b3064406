@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Mic } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Menu, X, Plus, File, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppMenu } from "@/components/AppMenu";
 import { useChat } from "@ai-sdk/react";
@@ -22,6 +22,7 @@ import { DictationBar } from "@/components/chat/DictationBar";
 import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
 import { useElapsed } from "@/hooks/useElapsed";
+import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -39,6 +40,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [secretOpen, setSecretOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [showCodronHint, setShowCodronHint] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const attachments = useComposerAttachments();
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
 
   const transport = useMemo(
@@ -137,10 +143,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const sendTranscript = useCallback(async (text: string) => {
     if (!user) { promptSignIn(); return; }
     const combined = [input.trim(), text.trim()].filter(Boolean).join(" ");
-    if (!combined || isBusy) return;
+    if (!combined || isBusy || attachments.uploading || attachments.failed) return;
     setInput("");
-    await sendMessage({ text: combined } as any);
-  }, [input, isBusy, sendMessage, user]);
+    const files = attachments.readyParts().map((file) => ({ type: "file" as const, url: file.url, mediaType: file.contentType, filename: file.name }));
+    await sendMessage({ text: combined, files } as any);
+    attachments.clear();
+  }, [input, isBusy, sendMessage, user, attachments]);
   const dictation = useDictation({
     manual: true,
     autoTranscribe: false,
@@ -153,14 +161,27 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     const text = input.trim();
     if ((!text && attachments.attachments.length === 0) || isBusy) return;
     if (!user) { promptSignIn(); return; }
+    if (attachments.uploading || attachments.failed) { toast.error("Wait for attachments to finish or remove the failed file."); return; }
     setInput("");
-    await sendMessage({ text } as any);
+    const files = attachments.readyParts().map((file) => ({ type: "file" as const, url: file.url, mediaType: file.contentType, filename: file.name }));
+    await sendMessage({ text, files } as any);
+    attachments.clear();
+  };
+
+  const handlePlusAction = (action: PlusAction) => {
+    if (action === "camera") cameraInputRef.current?.click();
+    else if (action === "photos") photoInputRef.current?.click();
+    else if (action === "files") fileInputRef.current?.click();
+    else if (action === "connectors") void navigate({ to: "/connectors" as any });
+    else if (action === "create_image") setInput((value) => `${value}${value ? "\\n" : ""}Create an image: `);
+    else if (action === "create_file") setInput((value) => `${value}${value ? "\\n" : ""}Create a file: `);
   };
 
   return (
     <div className="relative isolate flex h-dvh flex-col bg-background">
-      <header className="flex items-center gap-2 border-b px-4 py-3">
-        <LogoMark className="size-8" />
+      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-1.5 sm:px-3">
+        <Button type="button" variant="ghost" size="icon" aria-label={drawerOpen ? "Close navigation" : "Open navigation"} onClick={() => setDrawerOpen((open) => !open)} className="size-10 shrink-0 rounded-xl">{drawerOpen ? <X className="size-5" /> : <Menu className="size-5" />}</Button>
+        <LogoMark className="size-6" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">BQ Sqwad AI</p>
           <p className="truncate text-xs text-muted-foreground">Main chat</p>
@@ -181,6 +202,20 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           }}
         />
       </header>
+
+      {drawerOpen && (
+        <>
+          <button type="button" aria-label="Close navigation overlay" className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" onClick={() => setDrawerOpen(false)} />
+          <aside className="fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col border-r border-border/70 bg-background/95 p-3 shadow-2xl backdrop-blur-2xl">
+            <div className="flex h-11 items-center justify-between border-b border-border/60 px-1 pb-2"><div className="flex items-center gap-2"><LogoMark className="size-6" /><span className="text-sm font-semibold">BQ Sqwad AI</span></div><Button type="button" variant="ghost" size="icon" aria-label="Close menu" onClick={() => setDrawerOpen(false)} className="size-9 rounded-lg"><X className="size-5" /></Button></div>
+            <Button type="button" className="mt-3 h-11 w-full justify-start gap-2 rounded-xl" onClick={() => { setDrawerOpen(false); void navigate({ to: "/chat", search: { c: crypto.randomUUID() } }); }}><Plus className="size-4" /> New chat</Button>
+            <nav className="mt-3 flex-1 space-y-1 overflow-y-auto text-sm">{[
+              ["/chat", "Main chat"], ["/tasks", "My tasks"], ["/teams", "Teams"], ["/studio", "Workspace / Studio"], ["/organization", "Organization AI"], ["/secret-chats", "Secret Chats"], ["/connectors", "Connectors"], ["/credits", "Balance & Credits"], ["/settings", "Settings"], ["/profile", "Account"],
+            ].map(([to, label]) => <button key={to} type="button" className="flex h-10 w-full items-center rounded-lg px-3 text-left text-foreground/90 transition hover:bg-muted" onClick={() => { setDrawerOpen(false); void navigate({ to: to as any }); }}>{label}</button>)}</nav>
+            <div className="border-t border-border/60 px-2 pt-3 text-xs text-muted-foreground">BQ Sqwad Technologies</div>
+          </aside>
+        </>
+      )}
 
       {showCodronHint && (
         <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
@@ -219,6 +254,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       </Conversation>
 
       <div id="chat-composer-container" className="border-t border-transparent bg-transparent px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2">
+        <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
+        <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
+        <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <div className="rounded-[24px] border border-border/70 bg-background p-2 shadow-sm">
           {dictation.state !== "idle" ? (
             <DictationBar
@@ -236,6 +274,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             />
           ) : (
             <>
+              {attachments.attachments.length > 0 && <div className="mb-2 flex flex-wrap gap-2 px-1">{attachments.attachments.map((item) => <div key={item.id} className="flex max-w-full items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-2 py-1.5 text-xs">{item.previewUrl ? <img src={item.previewUrl} alt="" className="size-8 rounded-md object-cover" /> : <File className="size-4 shrink-0" />}<span className="max-w-40 truncate">{item.name}</span><span className="text-muted-foreground">{item.status === "ready" ? "Ready" : item.status === "error" ? "Failed" : `${item.progress}%`}</span><button type="button" aria-label={`Remove ${item.name}`} onClick={() => attachments.remove(item.id)} className="rounded p-1 hover:bg-background"><Trash2 className="size-3.5" /></button></div>)}</div>}
               <PromptInput className="flex w-full flex-row items-center gap-2" onSubmit={submit}>
                 <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 shrink-0 rounded-full">
                   <Mic className="size-5" />
@@ -257,7 +296,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   selectedModelKey={selectedModelKey}
                   onModelSelect={setSelectedModel}
                   onBuyCredits={() => navigate({ to: "/plans" as any })}
-                  onPlusAction={(_action: PlusAction) => { /* attachment handlers are connected in the attachment phase */ }}
+                  onPlusAction={handlePlusAction}
                   modelPickerOpen={modelPickerOpen}
                   onModelPickerOpenChange={setModelPickerOpen}
                   className="flex items-center gap-2"
