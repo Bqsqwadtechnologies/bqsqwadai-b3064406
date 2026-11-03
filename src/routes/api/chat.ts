@@ -829,6 +829,7 @@ export const Route = createFileRoute("/api/chat")({
             const taskId = crypto.randomUUID();
             const taskStartedAt = Date.now();
             let taskWriter: { write: (part: any) => void } | null = null;
+            let partialResponseText = "";
             const result = streamText({
               model: model as any,
               system: `${BQ_SYSTEM_PROMPT}${personalContext}${persistentMemoryPrompt}${rollingSummaryPrompt}
@@ -848,6 +849,11 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
               onStepStart: (event) => {
                 const label = ((event as { stepNumber?: number }).stepNumber ?? 0) > 0 ? "Using connected tools" : "Generating response";
                 taskWriter?.write({ type: "data-phase", data: { taskId, label, at: Date.now() } });
+              },
+              onChunk: ({ chunk }) => {
+                if (chunk.type === "text-delta" && typeof chunk.text === "string") {
+                  partialResponseText += chunk.text;
+                }
               },
               stopWhen: stepCountIs(3),
               maxRetries: 1,
@@ -1039,11 +1045,41 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                 }
               },
               onError: (error) => {
-                taskWriter?.write({ type: "data-taskEnded", data: { taskId, status: "failed", endedAt: Date.now() } });
+                const partial = partialResponseText.trim();
+                taskWriter?.write({
+                  type: "data-taskEnded",
+                  data: { taskId, status: partial ? "partial" : "failed", endedAt: Date.now() },
+                });
                 logError(ctx, "UI stream error", error);
-                return error instanceof Error
-                  ? error.message
-                  : "Something went wrong. Please try again.";
+                // The UI stream has already emitted these text deltas. Persist
+                // them too, so an interrupted response is not lost on refresh.
+                if (partial && uid !== "GUEST") {
+                  void (async () => {
+                    try {
+                      const { writeChat } = await import("@/lib/chat.server");
+                      const partialMessage = {
+                        id: crypto.randomUUID(),
+                        role: "assistant",
+                        parts: [{ type: "text", text: partial }],
+                        metadata: { partial: true, interruption: "stream_error" },
+                      };
+                      await writeChat(uid, (chatId as string) || "default", [...uiMessages, partialMessage]);
+                    } catch (persistError) {
+                      logError(ctx, "Partial response persistence failed", persistError);
+                    }
+                  })();
+                }
+                const errorText = error instanceof Error ? error.message : "";
+                if (/credit|quota|insufficient|payment required/i.test(errorText)) {
+                  return partial
+                    ? "Your credits ran out. The response generated so far has been preserved. Please purchase credits to continue."
+                    : "Your credits are exhausted. Please purchase credits to continue.";
+                }
+                return partial
+                  ? "The response was interrupted. The text generated so far has been preserved."
+                  : error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again.";
               },
             });
             const response = createUIMessageStreamResponse({ stream: messageStream });
