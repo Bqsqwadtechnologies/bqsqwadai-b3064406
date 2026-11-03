@@ -393,6 +393,7 @@ export const Route = createFileRoute("/api/chat")({
             // Plan Test Mode is enabled; in test mode the real preflight estimate
             // must still prevent an unaffordable provider request.
             const primaryCost = await estimateChatCost({
+              uid,
               inputTokens: estimatedInputTokens,
               modelId: MODEL_ID,
               expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
@@ -400,6 +401,7 @@ export const Route = createFileRoute("/api/chat")({
             let estimatedCost = primaryCost.credits;
             if (geminiFallbackModelId) {
               const fallbackCost = await estimateChatCost({
+                uid,
                 inputTokens: estimatedInputTokens,
                 modelId: geminiFallbackModelId,
                 expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
