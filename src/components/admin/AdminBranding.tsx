@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Upload, RefreshCcw } from "lucide-react";
 import { useAppConfig } from "./useAppConfig";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { getFirebaseAuth, firebaseAuthErrorMessage } from "@/lib/firebase";
 import { adminBrandingLogoUpload } from "@/lib/alerts.functions";
 
 export function AdminBranding() {
@@ -36,8 +36,8 @@ export function AdminBranding() {
         body: file,
       });
       if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(detail.slice(0, 240) || `Upload failed (${response.status}).`);
+        const payload = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(payload?.error || `Upload failed (${response.status}).`);
       }
       const logoUrl = slot.fileUrl;
       update({ logoUrl, notificationLogoUrl: logoUrl }, {
