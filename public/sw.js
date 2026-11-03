@@ -1,7 +1,7 @@
 // BQ Sqwad AI Service Worker
 // Version: 2.4.4 — restore original site logo artwork; install remains fail-safe.
 
-const CACHE_VERSION = "2.4.4";
+const CACHE_VERSION = "2.4.5";
 const CACHE_STATIC = `bq-sqwad-ai-static-${CACHE_VERSION}`;
 const CACHE_OFFLINE = `bq-sqwad-ai-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
