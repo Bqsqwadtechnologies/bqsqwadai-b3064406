@@ -10,6 +10,7 @@ export function TransparentLogo({
   alt = "BQ Sqwad AI logo",
   style,
   src,
+  onReady,
 }: {
   width?: number;
   height?: number;
@@ -17,6 +18,7 @@ export function TransparentLogo({
   alt?: string;
   style?: CSSProperties;
   src?: string;
+  onReady?: (dataUrl: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -38,7 +40,13 @@ export function TransparentLogo({
       if (!context) return;
       context.clearRect(0, 0, w, h);
       context.drawImage(image, 0, 0, w, h);
-      const frame = context.getImageData(0, 0, w, h);
+      let frame: ImageData;
+      try {
+        frame = context.getImageData(0, 0, w, h);
+      } catch {
+        // Cross-origin uploads without canvas permission still render normally.
+        return;
+      }
       const pixels = frame.data;
       const visited = new Uint8Array(w * h);
       const stack = new Int32Array(w * h);
@@ -89,13 +97,14 @@ export function TransparentLogo({
         }
       }
       context.putImageData(frame, 0, 0);
+      onReady?.(canvas.toDataURL("image/png"));
     };
     image.src = imageSource;
     return () => {
       cancelled = true;
       image.onload = null;
     };
-  }, [width, height, imageSource]);
+  }, [width, height, imageSource, onReady]);
 
   return <canvas ref={canvasRef} width={width} height={height} role={alt ? "img" : undefined}
     aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={className}
