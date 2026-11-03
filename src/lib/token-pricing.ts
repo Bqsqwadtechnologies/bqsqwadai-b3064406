@@ -62,6 +62,8 @@ export type GenerationRule = {
   id: string;
   /** Operation id, e.g. "image.generate", "video.render", "speech.transcribe". */
   operation: string;
+  /** Exact provider model ID, or * for a shared legacy/default rule. */
+  model?: string;
   label: string;
   credits: number;
   /** Optional per-unit rate, e.g. credits per second of video or audio. */
