@@ -60,6 +60,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const { messages, sendMessage, status, setMessages } = useChat({
     id: chatId,
     transport,
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : "The AI request failed. Please try again.";
+      toast.error(message.slice(0, 240));
+    },
     onData: (part: any) => {
       if (part?.type === "data-taskStarted" && typeof part.data?.startedAt === "number") {
         setTaskStartedAt(part.data.startedAt);
@@ -180,7 +184,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   return (
     <div className="relative isolate flex h-dvh flex-col bg-background">
-      {dictation.state === "idle" && <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-1.5 sm:px-3">
+      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-1.5 sm:px-3">
         <Button type="button" variant="ghost" size="icon" aria-label={drawerOpen ? "Close navigation" : "Open navigation"} onClick={() => setDrawerOpen((open) => !open)} className="size-10 shrink-0 rounded-xl">{drawerOpen ? <X className="size-5" /> : <Menu className="size-5" />}</Button>
         <LogoMark className="size-6" />
         <div className="min-w-0 flex-1">
@@ -202,7 +206,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             onAddToSecretChat: () => setSecretOpen(true),
           }}
         />
-      </header>}
+      </header>
 
       {dictation.state === "idle" && drawerOpen && (
         <>
@@ -225,7 +229,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         </p>
       )}
 
-      {dictation.state === "idle" && <Conversation className="flex-1">
+      <Conversation className="flex-1">
         <ConversationContent className="space-y-4 p-4">
           {messages.length === 0 ? (
             <ConversationEmptyState title="Start a conversation" description="Choose a model under the box, then ask anything." />
@@ -252,7 +256,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           {isBusy && <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground"><span>Working · {elapsed}</span></div>}
           {status === "submitted" && <BqLoader size={22} label="Understanding your request" />}
         </ConversationContent>
-      </Conversation>}
+      </Conversation>
 
       <div id="chat-composer-container" className={`border-t border-transparent bg-transparent px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 ${dictation.state !== "idle" ? "mx-auto w-full max-w-[420px]" : "w-full"}`}>
         <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
