@@ -56,7 +56,7 @@ export type PublicModelProjection = {
   lockReason: "model_unavailable" | "purchased_credits_required" | "out_of_credits" | null;
 };
 
-/** Seed entries. Prices start at zero; admin must set and activate. */
+/** Seed launch models as active; chat still enforces its separately configured token-price rule and plan entitlements. Admins may deactivate either model explicitly. */
 export const SEED_MODELS: AiModelCatalogEntry[] = [
   {
     modelKey: "bq-7-star",
@@ -66,7 +66,7 @@ export const SEED_MODELS: AiModelCatalogEntry[] = [
     icon: "star-spark",
     description: "Fast everyday intelligence",
     kind: "chat",
-    status: "inactive",
+    status: "active",
     sortOrder: 1,
     allowFreeCredit: true,
     requiresPurchasedCredits: false,
@@ -90,7 +90,7 @@ export const SEED_MODELS: AiModelCatalogEntry[] = [
     icon: "code-circuit",
     description: "Coding advice · Intelligence · Ultra fast",
     kind: "chat",
-    status: "inactive",
+    status: "active",
     sortOrder: 2,
     allowFreeCredit: false,
     requiresPurchasedCredits: true,
