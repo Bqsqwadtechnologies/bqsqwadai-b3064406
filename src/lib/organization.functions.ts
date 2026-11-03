@@ -739,6 +739,7 @@ export const adminSaveGenerationRule = createServerFn({ method: "POST" })
         rule: z.object({
           id: z.string().max(64),
           operation: z.string().trim().min(2).max(80),
+          model: z.string().trim().min(1).max(160).default("*"),
           label: z.string().trim().min(2).max(160),
           credits: z.number().min(0).max(1_000_000),
           creditsPerUnit: z.number().min(0).max(1_000_000),
