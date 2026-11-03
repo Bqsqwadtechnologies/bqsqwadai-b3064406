@@ -27,6 +27,21 @@ describe("admin provider rates and separate search prices", () => {
     expect((await resolveTokenRule({ model: "specific-model", provider: "openai", customerClass: "free" }))?.id).toBe("free");
     expect((await resolveTokenRule({ model: "specific-model", provider: "openai", customerClass: "paid" }))?.id).toBe("paid");
   });
+  it("persists the selected free or paid customer class", async () => {
+    const saved = await saveTokenRule({
+      ...rate,
+      id: "",
+      customerClass: "paid",
+      inputCreditsPerToken: 0.000001,
+      cachedInputCreditsPerToken: 0.0000001,
+      outputCreditsPerToken: 0.000002,
+    });
+    expect(saved.customerClass).toBe("paid");
+    expect(mocks.set).toHaveBeenCalledWith(
+      expect.stringMatching(/^tokenPricingRules\//),
+      expect.objectContaining({ customerClass: "paid" }),
+    );
+  });
   it("preserves explicitly entered provider costs", async () => {
     const saved = await saveTokenRule({ ...rate, inputUsdPerMillion: 0.05, outputUsdPerMillion: 0.25, cachedInputUsdPerMillion: 0.005 });
     expect(saved.inputUsdPerMillion).toBe(0.05);
