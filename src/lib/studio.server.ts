@@ -254,12 +254,13 @@ export async function chargeFeature(input: {
   featureId: string;
   note: string;
   requestId?: string;
+  units?: number;
 }): Promise<number> {
   const { featurePrice } = await import("@/lib/feature-pricing.server");
   const sharedFeature = input.featureId.startsWith("image-")
     ? "image_generation"
     : input.featureId;
-  const credits = await featurePrice(sharedFeature);
+  const credits = await featurePrice(sharedFeature, Number(input.units || 0));
   const { enforceRateLimit } = await import("@/lib/guard.server");
   // Rate limit generations: 20 per minute for images, 10 per minute for video/music/other.
   const limit = input.featureId.startsWith("image") ? 20 : 10;
