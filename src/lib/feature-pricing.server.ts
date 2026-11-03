@@ -1,4 +1,16 @@
-import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminSetDoc, adminListDocs } from "@/lib/firebase-admin.server";
+
+const FEATURE_OPERATION_ALIASES: Record<string, string> = {
+  image_generation: "image.generate",
+  image_edit: "image.edit",
+  chat_background_upload: "chat.background_upload",
+  team_member_message: "team.member_message",
+  video_generation: "video.generate",
+  file_pdf: "file.pdf",
+};
+
+const operationForFeature = (feature: string) =>
+  FEATURE_OPERATION_ALIASES[feature] || `feature.${feature}`;
 
 const ADMIN_SEED_DEFAULTS = {
   image_generation: 1.5,
@@ -34,6 +46,27 @@ export async function featurePrice(name: string): Promise<number> {
   await seedAdminPricingDefaults();
   const feature = String(name || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
   if (!feature) throw new Error("price_not_configured");
+  // The Admin Live Credit Pricing generation rule is the primary source.
+  // Mirror its fixed credit price into the legacy capability document so the
+  // Cloudflare Worker and older Android handlers observe the same live value.
+  const operation = operationForFeature(feature);
+  const generationRules = await adminListDocs("generationCostRules").catch(() => []);
+  const generationRule = generationRules.find((row) =>
+    String(row.operation || "") === operation && String(row.status || "inactive") === "active",
+  );
+  if (generationRule && String(generationRule.unit || "none") === "none") {
+    const generationCredits = Number(generationRule.credits);
+    if (Number.isFinite(generationCredits) && generationCredits >= 0) {
+      await adminSetDoc(`adminAdvancedOptions/capability_${feature}`, {
+        name: feature,
+        creditCost: generationCredits,
+        pricingRuleId: String(generationRule.id || ""),
+        pricingRuleVersion: Number(generationRule.version || 1),
+        updatedAt: new Date().toISOString(),
+      });
+      return generationCredits;
+    }
+  }
   const doc = await adminGetDoc(`adminAdvancedOptions/capability_${feature}`).catch(() => null);
   const value = Number(doc?.creditCost);
   if (doc?.creditCost !== undefined && doc?.creditCost !== null && Number.isFinite(value) && value >= 0) {
