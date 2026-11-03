@@ -3,7 +3,6 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, BellRing, Check, Loader2, Search, Settings2 } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
   listMyNotifications,
@@ -60,7 +59,6 @@ function when(iso: string): string {
 }
 
 export function NotificationCenter() {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [, setPushKeyTick] = useState(0);
   useEffect(() => {
