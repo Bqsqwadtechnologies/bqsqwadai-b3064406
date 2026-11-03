@@ -200,7 +200,10 @@ export async function resolveTokenRule(input: {
     if (rule.effectiveFrom && new Date(rule.effectiveFrom).getTime() > Date.now()) return false;
     return true;
   });
-  const matched = rules.sort((a, b) => (a.model === "*" ? 1 : 0) - (b.model === "*" ? 1 : 0))[0];
+  const matched = rules.sort((a, b) =>
+    ((a.model === "*" ? 1 : 0) - (b.model === "*" ? 1 : 0)) ||
+    ((a.customerClass === "all" || !a.customerClass ? 1 : 0) - (b.customerClass === "all" || !b.customerClass ? 1 : 0))
+  )[0];
   if (matched) return matched;
   return null;
 }
