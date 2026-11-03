@@ -111,8 +111,31 @@ export const adminSaveAuthMedia = createServerFn({ method: "POST" })
     const ok = (u: string) => !u || u.startsWith("/api/file/") || u.startsWith("https://");
     if (!ok(m.videoUrl) || !ok(m.posterUrl)) throw new Error("Media links must be uploaded files or https:// links.");
     const fb = await import("./firebase-admin.server");
+    const updatedAt = new Date().toISOString();
     const before = await fb.adminGetDoc("config/authMedia").catch(() => null);
-    await fb.adminSetDoc("config/authMedia", { ...m, updatedAt: new Date().toISOString() } as never, false);
+    const previousAppConfig = await fb.adminGetDoc("publicAppConfig/app").catch(() => null);
+
+    // Keep the website's richer auth-media settings and the Android app's
+    // existing publicAppConfig contract in sync in one Firestore commit.
+    // Android consumes an absolute HTTPS URL, so resolve same-origin file
+    // proxy links before publishing them to the Worker-facing config.
+    const publicVideoUrl = m.videoUrl
+      ? (m.videoUrl.startsWith("/") ? `https://bqsqwadai.com${m.videoUrl}` : m.videoUrl)
+      : null;
+    await fb.adminAtomicDocuments(
+      ["config/authMedia", "publicAppConfig/app"],
+      () => ({
+        patches: {
+          "config/authMedia": { ...m, updatedAt },
+          "publicAppConfig/app": {
+            authBackgroundVideoEnabled: m.enabled && !!publicVideoUrl,
+            authBackgroundVideoUrl: m.enabled ? publicVideoUrl : null,
+            authBackgroundVideoUpdatedAt: updatedAt,
+          },
+        },
+        result: undefined,
+      }),
+    );
     const access = await import("./admin-access.server");
     await access.auditLog({ actorUid: who.uid, actorEmail: who.email, role: who.role, action: "branding.auth_media.saved", target: "config/authMedia", summary: "Updated sign-in / sign-up screen media", before, after: m });
     return { ok: true as const };
