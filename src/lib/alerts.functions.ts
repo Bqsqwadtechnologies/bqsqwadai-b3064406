@@ -113,7 +113,6 @@ export const adminSaveAuthMedia = createServerFn({ method: "POST" })
     const fb = await import("./firebase-admin.server");
     const updatedAt = new Date().toISOString();
     const before = await fb.adminGetDoc("config/authMedia").catch(() => null);
-    const previousAppConfig = await fb.adminGetDoc("publicAppConfig/app").catch(() => null);
 
     // Keep the website's richer auth-media settings and the Android app's
     // existing publicAppConfig contract in sync in one Firestore commit.
