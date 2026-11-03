@@ -20,10 +20,23 @@ function BusinessStudioPage() {
         const token = await user.getIdToken();
         const snapshot = await getWorkspace({ data: { idToken: token } });
         const tier = snapshot.tier as unknown as { tools?: unknown; connectors?: unknown } | null;
-        const listed = tier?.tools ?? tier?.connectors ?? [];
+        const listed = tier?.tools ?? tier?.connectors;
+        const planFeatures = Array.isArray(snapshot.features) ? snapshot.features.map(String) : [];
+        const featureTools: Record<string, string[]> = {
+          knowledge: ["google_drive", "dropbox"],
+          inbox: ["intercom", "zendesk", "freshdesk"],
+          channel_telegram: ["telegram"],
+          channel_whatsapp: ["whatsapp"],
+          channel_instagram: ["instagram"],
+          crm: ["hubspot", "salesforce", "zoho"],
+          booking: ["google_calendar"],
+          workflows: ["zapier", "slack"],
+          documents: ["google_drive", "dropbox"],
+          api_access: ["custom_api"],
+        };
         const ids = Array.isArray(listed)
           ? listed.map((item) => typeof item === "string" ? item : String((item as Record<string, unknown>)?.id ?? (item as Record<string, unknown>)?.slug ?? "")).filter(Boolean)
-          : [];
+          : [...new Set(planFeatures.flatMap((feature) => featureTools[feature] ?? []))];
         if (active) setPlanToolIds(ids);
       } catch {
         if (active) setPlanToolIds([]);
