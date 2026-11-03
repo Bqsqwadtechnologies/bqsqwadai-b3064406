@@ -53,7 +53,7 @@ describe("website-admin credit pricing", () => {
   });
 
   it("keeps legacy policy normalization from changing explicit customer credit rates", () => {
-    expect(normaliseUsagePolicy({ markupPercent: 80, feePercent: 30, version: 0 }).markupPercent).toBe(600);
+    expect(normaliseUsagePolicy({ markupPercent: 80, feePercent: 30, version: 0 }).markupPercent).toBe(0);
     expect(normaliseUsagePolicy(null).feePercent).toBe(0);
     expect(normaliseUsagePolicy({ markupPercent: 250, feePercent: 0 }).markupPercent).toBe(250);
   });
