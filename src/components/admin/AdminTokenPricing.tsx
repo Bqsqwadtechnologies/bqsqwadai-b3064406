@@ -52,6 +52,7 @@ const BLANK_TOKEN: TokenRule = {
 const BLANK_GENERATION: GenerationRule = {
   id: "",
   operation: "",
+  model: "*",
   label: "",
   credits: 0,
   creditsPerUnit: 0,
@@ -359,12 +360,13 @@ export function AdminTokenPricing() {
           <p className="text-xs text-muted-foreground">
             Set every customer price directly in credits. Use live.voice, live.camera and speech.transcribe per minute/second; file.pdf, file.docx, file.xlsx, file.csv, file.txt, file.md and file.html price each output format; video.generate and music.render can be priced per second. Zero is a valid free price.
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <Input
               value={genDraft.operation}
               onChange={(e) => setGenDraft((p) => ({ ...p, operation: e.target.value }))}
               placeholder="Operation ID (or feature.<capability> for other fixed features)"
             />
+            <select value={genDraft.model || "*"} onChange={(e) => setGenDraft((p) => ({ ...p, model: e.target.value }))} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm" aria-label="Model-specific generation price"><option value="*">Shared / all models</option><option value="gpt-6-luna">BQ-7-Star</option><option value="gpt-5.6-luna">BQ-Codron</option></select>
             <Input
               value={genDraft.label}
               onChange={(e) => setGenDraft((p) => ({ ...p, label: e.target.value }))}
@@ -436,6 +438,7 @@ export function AdminTokenPricing() {
                       rule: {
                         id: genDraft.id,
                         operation: genDraft.operation,
+                        model: genDraft.model || "*",
                         label: genDraft.label || genDraft.operation,
                         credits: Number(genDraft.credits),
                         creditsPerUnit: Number(genDraft.creditsPerUnit),
@@ -464,7 +467,7 @@ export function AdminTokenPricing() {
                   <span className="flex-1">
                     {rule.label}
                     <span className="block text-xs text-muted-foreground">
-                      {rule.operation} · {rule.credits} credits
+                      {rule.operation} · {rule.model === "gpt-5.6-luna" ? "BQ-Codron" : rule.model === "gpt-6-luna" ? "BQ-7-Star" : "Shared"} · {rule.credits} credits
                       {rule.creditsPerUnit ? ` + ${rule.creditsPerUnit} per ${rule.unit}` : ""} · v
                       {rule.version}
                     </span>
