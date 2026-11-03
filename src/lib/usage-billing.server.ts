@@ -5,7 +5,7 @@ import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.s
 import { isPlanFeatureIncluded, tokenUsageCredits, type UsageBillingPolicy } from "@/lib/usage-billing";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
 import { normaliseUsagePolicy, USAGE_POLICY_SCHEMA } from "@/lib/usage-billing-policy";
-import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, type ConnectionRates } from "@/lib/provider-rate-defaults";
+import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, openAiTokenRatesForModel, type ConnectionRates } from "@/lib/provider-rate-defaults";
 
 export async function getUsageBillingPolicy(): Promise<UsageBillingPolicy> {
   const row = await adminGetDoc("config/usageBilling");
@@ -51,17 +51,22 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   if (cachedInputTokens > input.inputTokens) {
     throw new PricingUnavailableError("Cached input token usage exceeds total input tokens.");
   }
+  const modelProviderDefaults = provider === "openai" ? openAiTokenRatesForModel(input.model) : undefined;
   const inputUsdPerMillion = Number.isFinite(rule.inputUsdPerMillion)
     ? Math.max(0, Number(rule.inputUsdPerMillion))
-    : Number.isFinite(rule.inputUsdPerToken) ? Math.max(0, Number(rule.inputUsdPerToken) * 1_000_000) : undefined;
+    : Number.isFinite(rule.inputUsdPerToken) ? Math.max(0, Number(rule.inputUsdPerToken) * 1_000_000)
+      : modelProviderDefaults?.inputUsdPerToken !== undefined ? modelProviderDefaults.inputUsdPerToken * 1_000_000 : undefined;
   const outputUsdPerMillion = Number.isFinite(rule.outputUsdPerMillion)
     ? Math.max(0, Number(rule.outputUsdPerMillion))
-    : Number.isFinite(rule.outputUsdPerToken) ? Math.max(0, Number(rule.outputUsdPerToken) * 1_000_000) : undefined;
+    : Number.isFinite(rule.outputUsdPerToken) ? Math.max(0, Number(rule.outputUsdPerToken) * 1_000_000)
+      : modelProviderDefaults?.outputUsdPerToken !== undefined ? modelProviderDefaults.outputUsdPerToken * 1_000_000 : undefined;
   const cachedUsdPerMillion = Number.isFinite(rule.cachedInputUsdPerMillion)
     ? Math.max(0, Number(rule.cachedInputUsdPerMillion))
     : Number.isFinite(rule.cachedInputUsdPerToken)
       ? Math.max(0, Number(rule.cachedInputUsdPerToken) * 1_000_000)
-      : inputUsdPerMillion;
+      : modelProviderDefaults?.cachedInputUsdPerToken !== undefined
+        ? modelProviderDefaults.cachedInputUsdPerToken * 1_000_000
+        : inputUsdPerMillion;
   // Customer credits use the admin-entered credit rates above. Provider USD
   // rates are calculated separately for private spend/profit reporting.
   const providerCostUsd = inputUsdPerMillion === undefined || outputUsdPerMillion === undefined
