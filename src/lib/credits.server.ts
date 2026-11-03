@@ -267,7 +267,9 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
     if (!current) throw new Error("Account not found.");
     const reset = String(current.dailyFreeCreditsDate || "") !== today;
     // A timezone edit alone must never replenish a spent allowance.
-    const daily = enabled ? (reset ? 1 : Math.min(1, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
+    const configuredCredits = Number(config?.credits ?? 1);
+    const grantAmount = Number.isFinite(configuredCredits) ? Math.min(10000, Math.max(0, configuredCredits)) : 1;
+    const daily = enabled ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
     return { patch: { dailyFreeCredits: daily, dailyFreeCreditsDate: today,
       dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
       ...(reset && enabled ? { dailyFreeCreditsGrantedAt: now.toISOString() } : {}) }, result: true };
