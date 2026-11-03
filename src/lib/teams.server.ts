@@ -222,6 +222,24 @@ export async function requireTeamMember(
 /* Create + username uniqueness                                                */
 /* -------------------------------------------------------------------------- */
 
+export async function checkTeamUsername(raw: string): Promise<{ username: string; available: boolean; suggestions: string[] }> {
+  const username = normalizeUsername(raw);
+  if (username.length < 3) return { username, available: false, suggestions: [] };
+  const reserved = RESERVED_TEAM_USERNAMES.has(username);
+  const current = reserved ? null : await adminGetDoc(`teamUsernames/${username}`);
+  const available = !reserved && !current?.teamId;
+  const base = username.slice(0, 26) || "team";
+  const candidates = [`${base}_team`, `${base}_2`, `${base}_3`, `${base}_hq`, `${base}_${newId().slice(0, 4).toLowerCase()}`];
+  const suggestions: string[] = [];
+  for (const candidate of candidates) {
+    if (suggestions.length >= 4) break;
+    if (candidate.length < 3 || RESERVED_TEAM_USERNAMES.has(candidate)) continue;
+    const doc = await adminGetDoc(`teamUsernames/${candidate}`);
+    if (!doc?.teamId) suggestions.push(candidate);
+  }
+  return { username, available, suggestions };
+}
+
 export async function createTeam(
   user: VerifiedUser,
   input: {
