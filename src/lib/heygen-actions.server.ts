@@ -19,7 +19,6 @@ import {
   type GenerationRecord,
 } from "@/lib/studio.server";
 import {
-  DEFAULT_HEYGEN_RATES,
   HEYGEN_ASPECT_LABEL,
   HEYGEN_QUALITIES,
   HEYGEN_QUALITY_LABEL,
