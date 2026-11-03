@@ -72,6 +72,7 @@ export async function selectAssistant(input: {
   history?: string;
   /** Explicit capability requirements (e.g. ['vision', 'streaming']). */
   requirements?: ProviderCapability[];
+  modelKey?: "bq-7-star" | "bq-codron";
 }): Promise<AssistantSelection> {
   const text = input.text ?? "";
   const tier =
@@ -90,7 +91,7 @@ export async function selectAssistant(input: {
     reqs.push("vision");
   }
 
-  const featureModel = resolveFeatureOpenAiModel();
+  const featureModel = resolveFeatureOpenAiModel(input.modelKey ?? "bq-7-star");
   return {
     // Dedicated feature calls must never inherit Main Chat's selectable model or
     // complex-tier model. Pin them to GPT-6 Luna and do not add fallback providers.
@@ -130,6 +131,8 @@ export type AssistantRunOptions = {
   /** Set false for internal helper calls that should not appear in usage analytics. */
 
   analytics?: boolean;
+  /** Explicit BQ model selection for dedicated text-generation tasks. */
+  modelKey?: "bq-7-star" | "bq-codron";
 };
 
 export type AssistantRunResult = {
@@ -158,6 +161,7 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     ...(options.hasFile === undefined ? {} : { hasFile: options.hasFile }),
     ...(options.tier === undefined ? {} : { tier: options.tier }),
     requirements: options.requirements,
+    modelKey: options.modelKey,
     ...(options.messages
       ? { history: (options.messages as any[]).map((m) => m.content).join("\n") }
       : {}),
