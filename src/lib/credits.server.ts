@@ -1329,9 +1329,18 @@ export async function estimateChatCost(input: {
   expectedOutputTokens?: number;
 }): Promise<{ credits: number; maxRequestTokens: number; minimumBalance: number }> {
   const { getAiModelConfig } = await import("@/lib/ai-models.server");
-  const { priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const [config, balance] = await Promise.all([getAiModelConfig(), getBalance(input.uid)]);
-  const customerClass = balance.permanent > 0 || balance.subscription > 0 || Boolean(balance.subscriptionExpiresAt) ? "paid" : "free";
+  const { priceProviderTokens, planIncludesUsage } = await import("@/lib/usage-billing.server");
+  const [config, balance, planIncluded] = await Promise.all([
+    getAiModelConfig(),
+    getBalance(input.uid),
+    planIncludesUsage(input.uid, "chat"),
+  ]);
+  // A plan with active included chat access is a paid customer even if its
+  // current subscription-credit bucket happens to be empty.
+  const customerClass =
+    balance.permanent > 0 || balance.subscription > 0 || Boolean(balance.subscriptionExpiresAt) || planIncluded
+      ? "paid"
+      : "free";
   const quote = await priceProviderTokens({
     model: input.modelId ?? config.openaiDefaultModel,
     customerClass,
@@ -1340,15 +1349,14 @@ export async function estimateChatCost(input: {
     outputTokens: input.expectedOutputTokens ?? 2000,
   });
   return {
-    // Reserve a 25% safety margin for tokenizer differences and provider-added
-    // framing. Settlement still charges only the provider-reported usage.
+    // Reserve the full configured output budget plus a 25% safety margin
+    // before streaming. This prevents a response from consuming credits
+    // beyond the amount that was secured before the provider was called.
     credits: quote.credits * 1.25,
     maxRequestTokens: config.metering.maxRequestTokens,
     minimumBalance: config.metering.minimumBalance,
   };
 }
-
-/** Exact wording used whenever a request cannot be afforded. */
 export const INSUFFICIENT_CREDITS_MESSAGE =
   "This request is larger than your available credit balance. Please purchase more credits to continue.";
 
