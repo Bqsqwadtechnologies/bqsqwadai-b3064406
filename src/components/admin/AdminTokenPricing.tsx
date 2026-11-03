@@ -277,8 +277,8 @@ export function AdminTokenPricing() {
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "image.edit", label: "Image editing", credits: 1.5 })}>Price image editing</Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "chat.background_upload", label: "Chat background upload", credits: 2 })}>Price background upload</Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "team.member_message", label: "Team member message", credits: 0 })}>Price team message</Button>
-            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.pdf", label: "PDF generation", unit: "page" })}>Price PDF per page</Button>
-            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "video.generate", label: "Video generation", unit: "second" })}>Price video per second</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.pdf", label: "PDF generation" })}>Price PDF generation</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "video.generate", label: "Video generation" })}>Price video generation</Button>
           </div>
           <p className="text-xs text-muted-foreground">
             Set every customer price directly in credits. Use live.voice, live.camera and speech.transcribe per minute/second; image.generate, image.edit, chat.background_upload, team.member_message, file.pdf and video.generate cover common fixed features. For other capabilities use feature.<capability>. Zero is a valid free price.
