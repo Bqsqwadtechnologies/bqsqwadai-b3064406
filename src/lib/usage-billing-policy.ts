@@ -3,7 +3,7 @@ import type { UsageBillingPolicy } from "./usage-billing";
 /** Defaults are versioned separately from provider costs and fixed prices. */
 export const USAGE_POLICY_SCHEMA = 3;
 export const DEFAULT_USAGE_POLICY: UsageBillingPolicy = {
-  markupPercent: 600,
+  markupPercent: 0,
   feePercent: 0,
   usdPerCredit: 0.1199,
   version: 0,
@@ -18,7 +18,7 @@ export function normaliseUsagePolicy(row: Record<string, unknown> | null): Usage
     (row?.markupPercent === undefined || row.markupPercent === 80) &&
     (row?.feePercent === undefined || row.feePercent === 30);
   return {
-    markupPercent: legacyDefault ? 600 : percent(row?.markupPercent, 600),
+    markupPercent: legacyDefault ? 0 : percent(row?.markupPercent, 0),
     feePercent: legacyDefault ? 0 : percent(row?.feePercent, 0),
     usdPerCredit: typeof row?.usdPerCredit === "number" && Number.isFinite(row.usdPerCredit) && row.usdPerCredit > 0 ? row.usdPerCredit : DEFAULT_USAGE_POLICY.usdPerCredit,
     version: typeof row?.version === "number" ? row.version : 0,
