@@ -1,4 +1,4 @@
-import { Check, Send, Trash2, X } from "lucide-react";
+import { Check, Send, X } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
