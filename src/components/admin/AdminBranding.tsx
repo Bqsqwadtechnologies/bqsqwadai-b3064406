@@ -9,6 +9,7 @@ import { Upload, RefreshCcw } from "lucide-react";
 import { useAppConfig } from "./useAppConfig";
 import { getFirebaseAuth, firebaseAuthErrorMessage } from "@/lib/firebase";
 import { adminBrandingLogoUpload } from "@/lib/alerts.functions";
+import { TransparentLogo } from "@/components/TransparentLogo";
 
 export function AdminBranding() {
   const { config, update, isLoading } = useAppConfig();
@@ -66,7 +67,7 @@ export function AdminBranding() {
             <div className="space-y-2">
               <Label className="text-base font-bold text-foreground">App & Push Notification Logo</Label>
               <div className="h-40 w-full bg-background/70 border border-border rounded-xl flex items-center justify-center p-4">
-                {config?.logoUrl ? <img src={config.logoUrl} alt="BQ Sqwad AI notification logo" className="max-h-full max-w-full object-contain bg-transparent" /> : <div className="text-muted-foreground text-sm flex flex-col items-center gap-2"><Bot className="size-12 opacity-20" /><span>Default Logo Active</span></div>}
+                {config?.logoUrl ? <TransparentLogo src={config.logoUrl} width={512} height={512} alt="BQ Sqwad AI notification logo" className="max-h-full max-w-full object-contain" /> : <div className="text-muted-foreground text-sm flex flex-col items-center gap-2"><Bot className="size-12 opacity-20" /><span>Default Logo Active</span></div>}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -83,7 +84,7 @@ export function AdminBranding() {
               <h4 className="text-sm font-semibold mb-2">Visual Preview</h4>
               <div className="space-y-3">
                 <div className="flex items-center gap-2 p-2 rounded-xl bg-background border border-border">
-                  <div className="size-6 bg-primary/10 rounded-lg flex items-center justify-center">{config?.logoUrl ? <img src={config.logoUrl} className="size-4 object-contain bg-transparent" alt="" /> : <Bot className="size-4" />}</div>
+                  <div className="size-6 bg-primary/10 rounded-lg flex items-center justify-center">{config?.logoUrl ? <TransparentLogo src={config.logoUrl} width={16} height={16} alt="" className="size-4 object-contain" /> : <Bot className="size-4" />}</div>
                   <span className="text-xs font-bold">{config?.name || "BQ Sqwad AI"}</span>
                 </div>
                 <div className="text-xs text-muted-foreground italic">Example of logo in navigation bar</div>
