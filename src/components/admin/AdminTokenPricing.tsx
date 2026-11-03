@@ -33,7 +33,7 @@ const BLANK_TOKEN: TokenRule = {
   status: "active",
   effectiveFrom: "",
   plans: [],
-  features: [],
+  features: ["chat"],
   version: 1,
   updatedAt: "",
 };
