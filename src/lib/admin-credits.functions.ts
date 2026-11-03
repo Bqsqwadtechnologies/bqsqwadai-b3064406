@@ -42,6 +42,7 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
   .handler(
     async ({ data }): Promise<{
       pricing: PricingConfig;
+      dailyFreeCredits: { enabled: boolean; credits: number; timeZone: string; renewalTime: string };
       transactions: LedgerEntry[];
       purchases: PurchaseRecord[];
       testMode: { enabled: boolean; updatedAt: string | null; updatedBy: string | null };
@@ -64,11 +65,13 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
     }> => {
       await requireAdmin(data.idToken, "billing.read");
     const credits = await import("./credits.server");
-    const [pricing, transactions, purchases, sessions] = await Promise.all([
+    const firebaseAdmin = await import("./firebase-admin.server");
+    const [pricing, transactions, purchases, sessions, dailyConfig] = await Promise.all([
       credits.getPricing(true),
       credits.listAllTransactions(400),
       credits.listPurchases(undefined, 200),
       credits.listCameraSessions(200),
+      firebaseAdmin.adminGetDoc("adminAdvancedOptions/daily_free_credits_config"),
     ]);
 
     const typedTransactions = transactions as LedgerEntry[];
@@ -97,6 +100,12 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
 
     return {
       pricing,
+      dailyFreeCredits: {
+        enabled: dailyConfig == null ? true : dailyConfig.enabled === true,
+        credits: Number.isFinite(Number(dailyConfig?.credits)) ? Math.min(10000, Math.max(0, Number(dailyConfig.credits))) : 1,
+        timeZone: String(dailyConfig?.timeZone || "Africa/Lagos"),
+        renewalTime: String(dailyConfig?.renewalTime || "00:00"),
+      },
       transactions: typedTransactions.slice(0, 100),
       purchases: typedPurchases.slice(0, 100),
       testMode,
@@ -119,6 +128,38 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
         recent: typedSessions.slice(0, 20),
       },
     };
+  });
+
+/** Save the shared daily free-credit allowance; only billing administrators may change it. */
+export const saveDailyFreeCreditsConfig = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    idToken: z.string().min(20),
+    enabled: z.boolean(),
+    credits: z.number().finite().min(0).max(10000),
+    timeZone: z.string().trim().min(1).max(80),
+    renewalTime: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const actor = await requireAdmin(data.idToken, "billing.manage");
+    const firebaseAdmin = await import("./firebase-admin.server");
+    const config = {
+      enabled: data.enabled,
+      credits: data.credits,
+      timeZone: data.timeZone,
+      renewalTime: data.renewalTime,
+      updatedAt: new Date().toISOString(),
+      updatedBy: actor.uid,
+    };
+    await firebaseAdmin.adminSetDoc("adminAdvancedOptions/daily_free_credits_config", config as never);
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUid: actor.uid,
+      actorEmail: actor.email ?? null,
+      action: "admin.daily_free_credits_update",
+      target: "adminAdvancedOptions/daily_free_credits_config",
+      metadata: { enabled: config.enabled, credits: config.credits, timeZone: config.timeZone, renewalTime: config.renewalTime },
+    });
+    return config;
   });
 
 /** Replace the whole pricing document (features, video, packages, promos...). */
