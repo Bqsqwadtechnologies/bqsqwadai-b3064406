@@ -63,6 +63,7 @@ async function toDataUrl(url: string): Promise<string> {
  */
 export function GeneratedImage({ status, url, prompt, error, messageId, chatId }: Props) {
   const [loaded, setLoaded] = useState(false);
+  const [transparentLogoData, setTransparentLogoData] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [current, setCurrent] = useState<string | undefined>(url);
   const [currentPrompt, setCurrentPrompt] = useState<string | undefined>(prompt);
@@ -288,8 +289,16 @@ export function GeneratedImage({ status, url, prompt, error, messageId, chatId }
               width={40}
               height={40}
               alt=""
-              className="absolute left-1/2 top-1/2 size-10 -translate-x-1/2 -translate-y-1/2 animate-spin"
+              style={{ display: "none" }}
+              onReady={setTransparentLogoData}
             />
+            {transparentLogoData && (
+              <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <image href={transparentLogoData} x="-10" y="-10" width="20" height="20" preserveAspectRatio="xMidYMid meet">
+                  <animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" path="M 10 10 H 90 V 90 H 10 Z" />
+                </image>
+              </svg>
+            )}
           </div>
         )}
         {showImage && loaded && (
