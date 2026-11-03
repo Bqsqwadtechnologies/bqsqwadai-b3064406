@@ -33,6 +33,12 @@ const BLANK_TOKEN: TokenRule = {
   inputUsdPerMillion: undefined,
   cachedInputUsdPerMillion: undefined,
   outputUsdPerMillion: undefined,
+  inputAudioCreditsPerToken: 0,
+  outputAudioCreditsPerToken: 0,
+  inputImageCreditsPerToken: 0,
+  outputImageCreditsPerToken: 0,
+  inputAudioUsdPerMillion: undefined,
+  outputAudioUsdPerMillion: undefined,
   status: "active",
   effectiveFrom: "",
   plans: [],
@@ -147,6 +153,28 @@ export function AdminTokenPricing() {
               <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputUsdPerMillion) ? String(tokenDraft.outputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
             </label>
           </div>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <label className="block text-xs"><span className="text-muted-foreground">Credits per 1M input audio tokens</span>
+              <Input type="number" min={0} step="0.0001" value={Number(tokenDraft.inputAudioCreditsPerToken || 0) * 1_000_000} onChange={(e) => setTokenDraft((p) => ({ ...p, inputAudioCreditsPerToken: e.target.value === "" ? 0 : Number(e.target.value) / 1_000_000 }))} />
+            </label>
+            <label className="block text-xs"><span className="text-muted-foreground">Credits per 1M output audio tokens</span>
+              <Input type="number" min={0} step="0.0001" value={Number(tokenDraft.outputAudioCreditsPerToken || 0) * 1_000_000} onChange={(e) => setTokenDraft((p) => ({ ...p, outputAudioCreditsPerToken: e.target.value === "" ? 0 : Number(e.target.value) / 1_000_000 }))} />
+            </label>
+            <label className="block text-xs"><span className="text-muted-foreground">Credits per 1M input image tokens</span>
+              <Input type="number" min={0} step="0.0001" value={Number(tokenDraft.inputImageCreditsPerToken || 0) * 1_000_000} onChange={(e) => setTokenDraft((p) => ({ ...p, inputImageCreditsPerToken: e.target.value === "" ? 0 : Number(e.target.value) / 1_000_000 }))} />
+            </label>
+            <label className="block text-xs"><span className="text-muted-foreground">Credits per 1M output image tokens</span>
+              <Input type="number" min={0} step="0.0001" value={Number(tokenDraft.outputImageCreditsPerToken || 0) * 1_000_000} onChange={(e) => setTokenDraft((p) => ({ ...p, outputImageCreditsPerToken: e.target.value === "" ? 0 : Number(e.target.value) / 1_000_000 }))} />
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs"><span className="text-muted-foreground">Provider input audio USD per 1M tokens</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputAudioUsdPerMillion) ? String(tokenDraft.inputAudioUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            </label>
+            <label className="block text-xs"><span className="text-muted-foreground">Provider output audio USD per 1M tokens</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputAudioUsdPerMillion) ? String(tokenDraft.outputAudioUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            </label>
+          </div>
           <p className="text-xs text-muted-foreground">Provider USD rates are internal cost telemetry. Customer deductions use the three customer-credit rates above, converted to per-token rates for exact usage settlement.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
@@ -207,6 +235,12 @@ export function AdminTokenPricing() {
                           ...(typeof tokenDraft.inputUsdPerMillion === "number" ? { inputUsdPerMillion: tokenDraft.inputUsdPerMillion } : {}),
                           ...(typeof tokenDraft.cachedInputUsdPerMillion === "number" ? { cachedInputUsdPerMillion: tokenDraft.cachedInputUsdPerMillion } : {}),
                           ...(typeof tokenDraft.outputUsdPerMillion === "number" ? { outputUsdPerMillion: tokenDraft.outputUsdPerMillion } : {}),
+                          inputAudioCreditsPerToken: Number(tokenDraft.inputAudioCreditsPerToken || 0),
+                          outputAudioCreditsPerToken: Number(tokenDraft.outputAudioCreditsPerToken || 0),
+                          inputImageCreditsPerToken: Number(tokenDraft.inputImageCreditsPerToken || 0),
+                          outputImageCreditsPerToken: Number(tokenDraft.outputImageCreditsPerToken || 0),
+                          ...(typeof tokenDraft.inputAudioUsdPerMillion === "number" ? { inputAudioUsdPerMillion: tokenDraft.inputAudioUsdPerMillion } : {}),
+                          ...(typeof tokenDraft.outputAudioUsdPerMillion === "number" ? { outputAudioUsdPerMillion: tokenDraft.outputAudioUsdPerMillion } : {}),
                           minimumCredits: Number(tokenDraft.minimumCredits),
                           status: tokenDraft.status,
                           effectiveFrom: tokenDraft.effectiveFrom,
