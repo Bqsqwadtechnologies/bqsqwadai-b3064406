@@ -186,7 +186,20 @@ export function NotificationCenter() {
       setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, read: true } : r)));
       setUnread((n) => Math.max(0, n - 1));
     }
-    void navigate({ to: row.link || "/chat" });
+    // Admin-entered notification destinations can be external URLs.
+    // Typed SPA navigation treats those as local routes; open a validated URL
+    // through the browser so the configured destination is actually reached.
+    const target = row.link || "/chat";
+    try {
+      const destination = new URL(target, window.location.origin);
+      if (destination.protocol === "https:" || destination.origin === window.location.origin) {
+        window.location.assign(destination.href);
+      } else {
+        window.location.assign("/chat");
+      }
+    } catch {
+      window.location.assign("/chat");
+    }
   };
 
   const markAll = async () => {
