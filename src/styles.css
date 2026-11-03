@@ -522,12 +522,6 @@ html:not(:has(#chat-composer-container)) :is(
   color: var(--color-foreground);
 }
 
-html:not(:has(#chat-composer-container)) :is(
-  .bg-black,
-  [class*="bg-black/"]
-):not([data-force-dark]):not([data-force-dark] *) {
-  background-color: var(--color-card);
-}
 
 @media (max-width: 640px) {
   html:not(:has(#chat-composer-container)) :is(input, textarea, select) {
