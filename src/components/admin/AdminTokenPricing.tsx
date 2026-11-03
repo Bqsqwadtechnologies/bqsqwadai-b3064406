@@ -253,7 +253,7 @@ export function AdminTokenPricing() {
 
         <div className="panel space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold">Generation prices (credits)</h3>
+            <h3 className="font-semibold">Feature and generation prices (credits)</h3>
             <Button
               size="sm"
               variant="outline"
@@ -273,15 +273,21 @@ export function AdminTokenPricing() {
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "live.voice", label: "Live voice", unit: "minute" })}>Price live voice</Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "live.camera", label: "Live camera", unit: "minute" })}>Price live camera</Button>
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "speech.transcribe", label: "Transcription", unit: "minute" })}>Price transcription</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "image.generate", label: "Image generation", credits: 1.5 })}>Price image generation</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "image.edit", label: "Image editing", credits: 1.5 })}>Price image editing</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "chat.background_upload", label: "Chat background upload", credits: 2 })}>Price background upload</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "team.member_message", label: "Team member message", credits: 0 })}>Price team message</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "file.pdf", label: "PDF generation", unit: "page" })}>Price PDF per page</Button>
+            <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "video.generate", label: "Video generation", unit: "second" })}>Price video per second</Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Set every customer price in credits. For live voice/camera/transcription use operation IDs live.voice, live.camera and speech.transcribe with unit Per minute (or Per second). Values support seven decimals; 0 makes an operation free.
+            Set every customer price directly in credits. Use live.voice, live.camera and speech.transcribe per minute/second; image.generate, image.edit, chat.background_upload, team.member_message, file.pdf and video.generate cover common fixed features. For other capabilities use feature.<capability>. Zero is a valid free price.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               value={genDraft.operation}
               onChange={(e) => setGenDraft((p) => ({ ...p, operation: e.target.value }))}
-              placeholder="Operation id (live.voice, live.camera, speech.transcribe…)"
+              placeholder="Operation ID (or feature.<capability> for other fixed features)"
             />
             <Input
               value={genDraft.label}
