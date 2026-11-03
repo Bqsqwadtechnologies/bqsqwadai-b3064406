@@ -481,8 +481,8 @@ export async function runImageEdit(input: {
     throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
   }
 
-  const { featurePrice } = await import("@/lib/feature-pricing.server");
-  const credits = await featurePrice("image_edit");
+  const { getGenerationPricing } = await import("@/lib/system-config.server");
+  const credits = (await getGenerationPricing()).image[input.quality];
   await spendCredits({
     uid,
     feature: `image-edit-${input.quality}`,
@@ -830,8 +830,9 @@ export async function runMusicStudio(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
-  const pricing = await getPricing();
-  const credits = timedCost(musicRate(pricing.quality, input.quality), input.seconds);
+  const { getGenerationPricing } = await import("@/lib/system-config.server");
+  const generation = await getGenerationPricing();
+  const credits = timedCost(generation.music[input.quality], input.seconds);
   // Server-side abuse guard: music renders are expensive, so cap bursts per user.
   await enforceRateLimit("studio-music", uid, 12, 5 * 60_000);
   await spendCredits({
