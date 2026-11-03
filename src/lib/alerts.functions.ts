@@ -140,6 +140,26 @@ export const adminSaveAuthMedia = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+/** Admin-only signed upload slot for the shared website / Android logo. */
+export const adminBrandingLogoUpload = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: z.string().min(20),
+    contentType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+    size: z.number().int().positive().max(5 * 1024 * 1024),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await adminGate(data.idToken);
+    const extension = data.contentType === "image/jpeg" ? "jpg" : data.contentType.split("/")[1];
+    const path = `firebase/branding/notification-logo/${who.uid}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+    const up = await import("./storage-upload.server");
+    const studio = await import("./studio.server");
+    const relativeUrl = await studio.fileLink(path, `bq-sqwad-ai-logo.${extension}`);
+    return {
+      uploadUrl: await up.createSignedUploadUrl(path),
+      fileUrl: new URL(relativeUrl, "https://bqsqwadai.com").toString(),
+    };
+  });
+
 /** Signed upload slot for a sign-in screen video or poster image. */
 export const adminAuthMediaUpload = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
