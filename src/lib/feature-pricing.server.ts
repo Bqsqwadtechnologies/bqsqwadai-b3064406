@@ -66,9 +66,13 @@ export async function featurePrice(name: string, units = 0): Promise<number> {
   // Cloudflare Worker and older Android handlers observe the same live value.
   const operation = operationForFeature(feature);
   const generationRules = await adminListDocs("generationCostRules").catch(() => []);
-  const generationRule = generationRules.find((row) =>
-    String(row.operation || "") === operation && String(row.status || "inactive") === "active",
-  );
+  const generationRule = generationRules
+    .filter((row) =>
+      String(row.operation || "") === operation &&
+      String(row.status || "inactive") === "active" &&
+      (!row.effectiveFrom || new Date(row.effectiveFrom).getTime() <= Date.now()),
+    )
+    .sort((a, b) => Number(b.version || 0) - Number(a.version || 0))[0];
   if (generationRule) {
     const unit = String(generationRule.unit || "none");
     const count = Number(units);
