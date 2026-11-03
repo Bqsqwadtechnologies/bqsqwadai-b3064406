@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), list: vi.fn() }));
 vi.mock("@/lib/firebase-admin.server", () => ({
   adminGetDoc: mocks.get,
   adminSetDoc: mocks.set,
+  adminListDocs: mocks.list,
 }));
 
 import { featurePrice, seedAdminPricingDefaults } from "./feature-pricing.server";
@@ -12,6 +13,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // The real adminSetDoc is async, so the stand-in must hand back a promise too.
   mocks.set.mockResolvedValue(undefined);
+  mocks.list.mockResolvedValue([]);
 });
 
 describe("shared feature pricing", () => {
