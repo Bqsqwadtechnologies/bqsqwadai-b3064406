@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AdminPermission } from "./admin-roles";
 
-export const supportId = z.string().trim().regex(/^[A-Za-z0-9_-]{1,128}$/);
+export const supportId = z.string().trim().min(1).max(128).refine((value) => !/[\\/\\?#]/.test(value), "Invalid account ID.");
 export const supportActionSchema = z.object({
   idToken: z.string().min(20), uid: supportId,
   action: z.enum(["note", "reply", "suspend", "reactivate", "grant", "remove"]),
