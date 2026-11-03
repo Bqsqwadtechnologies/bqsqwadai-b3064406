@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn() }));
 vi.mock("@/lib/firebase-admin.server", () => ({ adminListDocs: mocks.list, adminSetDoc: mocks.set, adminDeleteDoc: vi.fn() }));
 vi.mock("@/lib/business.server", () => ({ newId: () => "new-rate" }));
-import { chargeForGeneration, saveTokenRule } from "./token-pricing.server";
+import { chargeForGeneration, saveTokenRule, resolveTokenRule } from "./token-pricing.server";
 import type { TokenRule } from "./token-pricing";
 
 const rate: TokenRule = { id: "", model: "specific-model", provider: "openai", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, status: "active", effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
@@ -17,6 +17,15 @@ describe("admin provider rates and separate search prices", () => {
     expect(saved.cachedInputCreditsPerToken).toBeCloseTo(0.0000000001, 15);
     expect(saved.outputCreditsPerToken).toBe(0);
     expect(mocks.set).toHaveBeenCalledTimes(1);
+  });
+  it("selects separate free and paid rules for the same model", async () => {
+    mocks.list.mockResolvedValue([
+      { id: "legacy", model: "specific-model", provider: "openai", status: "active", inputCreditsPerToken: 0.0001, cachedInputCreditsPerToken: 0.00001, outputCreditsPerToken: 0.0002, minimumCredits: 0, version: 1 },
+      { id: "free", model: "specific-model", provider: "openai", customerClass: "free", status: "active", inputCreditsPerToken: 0, cachedInputCreditsPerToken: 0, outputCreditsPerToken: 0, minimumCredits: 0, version: 1 },
+      { id: "paid", model: "specific-model", provider: "openai", customerClass: "paid", status: "active", inputCreditsPerToken: 0.0003, cachedInputCreditsPerToken: 0.00003, outputCreditsPerToken: 0.0006, minimumCredits: 0, version: 1 },
+    ]);
+    expect((await resolveTokenRule({ model: "specific-model", provider: "openai", customerClass: "free" }))?.id).toBe("free");
+    expect((await resolveTokenRule({ model: "specific-model", provider: "openai", customerClass: "paid" }))?.id).toBe("paid");
   });
   it("preserves explicitly entered provider costs", async () => {
     const saved = await saveTokenRule({ ...rate, inputUsdPerMillion: 0.05, outputUsdPerMillion: 0.25, cachedInputUsdPerMillion: 0.005 });
