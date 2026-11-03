@@ -171,19 +171,19 @@ export function AdminTokenPricing() {
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs"><span className="text-muted-foreground">Provider input audio USD per 1M tokens</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputAudioUsdPerMillion) ? String(tokenDraft.inputAudioUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            <label className="block text-xs"><span className="text-muted-foreground">Provider input audio USD per token</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputAudioUsdPerMillion) ? String(Number(tokenDraft.inputAudioUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
             </label>
-            <label className="block text-xs"><span className="text-muted-foreground">Provider output audio USD per 1M tokens</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputAudioUsdPerMillion) ? String(tokenDraft.outputAudioUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            <label className="block text-xs"><span className="text-muted-foreground">Provider output audio USD per token</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputAudioUsdPerMillion) ? String(Number(tokenDraft.outputAudioUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs"><span className="text-muted-foreground">Provider input image USD per 1M tokens</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputImageUsdPerMillion) ? String(tokenDraft.inputImageUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            <label className="block text-xs"><span className="text-muted-foreground">Provider input image USD per token</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputImageUsdPerMillion) ? String(Number(tokenDraft.inputImageUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
             </label>
-            <label className="block text-xs"><span className="text-muted-foreground">Provider output image USD per 1M tokens</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputImageUsdPerMillion) ? String(tokenDraft.outputImageUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+            <label className="block text-xs"><span className="text-muted-foreground">Provider output image USD per token</span>
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputImageUsdPerMillion) ? String(Number(tokenDraft.outputImageUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
             </label>
           </div>
           <p className="text-xs text-muted-foreground">Provider USD rates are internal cost telemetry. Customer deductions use the three customer-credit rates above, converted to per-token rates for exact usage settlement.</p>
@@ -358,7 +358,7 @@ export function AdminTokenPricing() {
             <Button size="sm" variant="outline" onClick={() => setGenDraft({ ...BLANK_GENERATION, operation: "video.generate", label: "Video generation" })}>Price video generation</Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Set every customer price directly in credits. Token fields are entered per token. Live voice, live camera, transcription and real-time sessions are configured per second. File formats can be priced per file or page; video and music can be priced per second. Choose BQ-7-Star or BQ-Codron separately so each model has independent rates. Zero is a valid free price., live.camera and speech.transcribe per minute/second; file.pdf, file.docx, file.xlsx, file.csv, file.txt, file.md and file.html price each output format; video.generate and music.render can be priced per second. Zero is a valid free price.
+            Set every customer price directly in credits. Token fields are entered per token. Live voice, live camera, transcription and real-time sessions are configured per second. File formats can be priced per file or page; video and music can be priced per second. Choose BQ-7-Star or BQ-Codron separately so each model has independent rates. Zero is a valid free price.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Input
