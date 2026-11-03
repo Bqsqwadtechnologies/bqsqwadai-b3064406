@@ -52,3 +52,22 @@ it("does not invent a default token-price rule when the admin has not configured
   expect(source).not.toContain("token-reference");
   expect(source).not.toContain("inputCreditsPer1k: 0.03");
 });
+
+it("classifies website token rates by paid balances and persists admin customer class", async () => {
+  const tokenSource = await readFile(resolve(process.cwd(), "src/lib/token-pricing.server.ts"), "utf8");
+  const creditSource = await readFile(resolve(process.cwd(), "src/lib/credits.server.ts"), "utf8");
+  const adminSource = await readFile(resolve(process.cwd(), "src/lib/organization.functions.ts"), "utf8");
+  expect(tokenSource).toContain('customerClass !== "all"');
+  expect(tokenSource).toContain('customerClass: (str(row.customerClass, "all")');
+  expect(creditSource).toContain('customerClass: reservation.paidEligible ? "paid" : "free"');
+  expect(creditSource).toContain('balance.permanent > 0 || balance.subscription > 0');
+  expect(adminSource).toContain('customerClass: z.enum(["all", "free", "paid"]).default("all")');
+});
+
+it("preserves partial website chat output after a stream interruption", async () => {
+  const source = await readFile(resolve(process.cwd(), "src/routes/api/chat.ts"), "utf8");
+  expect(source).toContain('onChunk: ({ chunk })');
+  expect(source).toContain('partialResponseText += chunk.text');
+  expect(source).toContain('Partial response persistence failed');
+  expect(source).toContain('The response generated so far has been preserved');
+});
