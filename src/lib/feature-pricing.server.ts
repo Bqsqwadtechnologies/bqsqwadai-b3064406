@@ -74,14 +74,15 @@ export async function featurePrice(name: string, units = 0): Promise<number> {
     if (unit !== "none" && (!Number.isFinite(count) || count <= 0)) {
       throw new Error("pricing_units_required");
     }
-    const generationCredits = Number(generationRule.credits) + Number(generationRule.creditsPerUnit || 0) * (unit === "none" ? 0 : count);
+    const normalizedUnits = unit === "minute" && (operation === "video.generate" || operation === "music.render") ? count / 60 : count;
+    const generationCredits = Number(generationRule.credits) + Number(generationRule.creditsPerUnit || 0) * (unit === "none" ? 0 : normalizedUnits);
     if (Number.isFinite(generationCredits) && generationCredits >= 0) {
       await adminSetDoc(`adminAdvancedOptions/capability_${feature}`, {
         name: feature,
         creditCost: generationCredits,
         pricingRuleId: String(generationRule.id || ""),
         pricingRuleVersion: Number(generationRule.version || 1),
-        pricingUnits: unit === "none" ? 0 : count,
+        pricingUnits: unit === "none" ? 0 : normalizedUnits,
         pricingUnit: unit,
         updatedAt: new Date().toISOString(),
       });
