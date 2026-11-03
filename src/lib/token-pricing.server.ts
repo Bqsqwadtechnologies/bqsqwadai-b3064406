@@ -159,6 +159,15 @@ export async function listGenerationRules(): Promise<GenerationRule[]> {
     .sort((a, b) => a.operation.localeCompare(b.operation));
 }
 
+const GENERATION_CAPABILITY_ALIASES: Record<string, string> = {
+  "image.generate": "image_generation",
+  "image.edit": "image_edit",
+  "chat.background_upload": "chat_background_upload",
+  "team.member_message": "team_member_message",
+  "video.generate": "video_generation",
+  "file.pdf": "file_pdf",
+};
+
 export async function saveGenerationRule(rule: GenerationRule): Promise<GenerationRule> {
   const id = rule.id || newId();
   const record: GenerationRule = {
@@ -168,6 +177,25 @@ export async function saveGenerationRule(rule: GenerationRule): Promise<Generati
     updatedAt: now(),
   };
   await adminSetDoc(`generationCostRules/${id}`, record as never);
+
+  // Keep legacy capability consumers (Worker, Android and older website
+  // handlers) synchronized with the canonical Admin Live Credit Pricing rule.
+  // Only fixed-price rules are mirrored; unit-priced live services use their
+  // measured duration settlement path instead.
+  if (record.unit === "none") {
+    const mapped = GENERATION_CAPABILITY_ALIASES[record.operation] ||
+      (record.operation.startsWith("feature.") ? record.operation.slice("feature.".length) : "");
+    const capability = String(mapped || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
+    if (capability) {
+      await adminSetDoc(`adminAdvancedOptions/capability_${capability}`, {
+        name: capability,
+        creditCost: record.credits,
+        pricingRuleId: id,
+        pricingRuleVersion: record.version,
+        updatedAt: record.updatedAt,
+      } as never);
+    }
+  }
   return record;
 }
 
