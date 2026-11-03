@@ -23,7 +23,7 @@ import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken, typ
 
 const BLANK_TOKEN: TokenRule = {
   id: "",
-  model: "",
+  model: "gpt-6-luna",
   provider: "openai",
   customerClass: "all",
   inputCreditsPerToken: 0,
@@ -138,22 +138,22 @@ export function AdminTokenPricing() {
                 <option value="paid">Paid customers (purchased credits or active subscription)</option>
               </select>
             </label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
               <span className="text-muted-foreground">Provider cost USD per input token</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputUsdPerMillion) ? String(tokenDraft.inputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputUsdPerMillion) ? String(Number(tokenDraft.inputUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
             </label>
             <label className="block text-xs">
               <span className="text-muted-foreground">Provider cost USD per cached input token</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.cachedInputUsdPerMillion) ? String(tokenDraft.cachedInputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.cachedInputUsdPerMillion) ? String(Number(tokenDraft.cachedInputUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
             </label>
             <label className="block text-xs">
               <span className="text-muted-foreground">Provider cost USD per output token</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputUsdPerMillion) ? String(tokenDraft.outputUsdPerMillion) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) }))} />
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputUsdPerMillion) ? String(Number(tokenDraft.outputUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-4">
@@ -172,18 +172,18 @@ export function AdminTokenPricing() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs"><span className="text-muted-foreground">Provider input audio USD per token</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputAudioUsdPerMillion) ? String(Number(tokenDraft.inputAudioUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputAudioUsdPerMillion) ? String(Number(tokenDraft.inputAudioUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 * 1_000_000 }))} />
             </label>
             <label className="block text-xs"><span className="text-muted-foreground">Provider output audio USD per token</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputAudioUsdPerMillion) ? String(Number(tokenDraft.outputAudioUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputAudioUsdPerMillion) ? String(Number(tokenDraft.outputAudioUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputAudioUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 * 1_000_000 }))} />
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs"><span className="text-muted-foreground">Provider input image USD per token</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputImageUsdPerMillion) ? String(Number(tokenDraft.inputImageUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.inputImageUsdPerMillion) ? String(Number(tokenDraft.inputImageUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 * 1_000_000 }))} />
             </label>
             <label className="block text-xs"><span className="text-muted-foreground">Provider output image USD per token</span>
-              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputImageUsdPerMillion) ? String(Number(tokenDraft.outputImageUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 }))} />
+              <Input type="number" min={0} step="0.000001" value={Number.isFinite(tokenDraft.outputImageUsdPerMillion) ? String(Number(tokenDraft.outputImageUsdPerMillion) / 1_000_000) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputImageUsdPerMillion: e.target.value === "" ? undefined : Number(e.target.value) * 1_000_000 * 1_000_000 }))} />
             </label>
           </div>
           <p className="text-xs text-muted-foreground">Provider USD rates are internal cost telemetry. Customer deductions use the three customer-credit rates above, converted to per-token rates for exact usage settlement.</p>
