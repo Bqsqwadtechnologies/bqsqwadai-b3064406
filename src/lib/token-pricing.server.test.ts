@@ -24,11 +24,11 @@ describe("admin provider rates and separate search prices", () => {
     expect(saved.outputUsdPerMillion).toBe(0.25);
     expect(saved.cachedInputUsdPerMillion).toBe(0.005);
   });
-  it("does not multiply fixed standard search pricing by the usage markup", async () => {
-    expect((await chargeForGeneration("web.search")).credits).toBe(1.7);
+  it("fails closed when standard search has no central admin price", async () => {
+    await expect(chargeForGeneration("web.search")).rejects.toThrow("Configure it in Admin Live Credit Pricing");
   });
-  it("does not multiply fixed deep research pricing by the usage markup", async () => {
-    expect((await chargeForGeneration("web.research")).credits).toBe(5);
+  it("fails closed when deep research has no central admin price", async () => {
+    await expect(chargeForGeneration("web.research")).rejects.toThrow("Configure it in Admin Live Credit Pricing");
   });
   it("preserves seven decimal places for generation credit prices", async () => {
     mocks.list.mockResolvedValue([{ id: "tiny-image", operation: "image.generate", status: "active", credits: 0.0000001, creditsPerUnit: 0, version: 1 }]);
