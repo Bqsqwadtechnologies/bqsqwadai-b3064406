@@ -552,10 +552,11 @@ export async function composeMusic(
 /* Documents                                                                  */
 /* -------------------------------------------------------------------------- */
 
-export type DocFormat = "pdf" | "docx" | "txt" | "md" | "html" | "csv";
+export type DocFormat = "pdf" | "docx" | "xlsx" | "txt" | "md" | "html" | "csv";
 
 export const DOC_FORMATS: Record<DocFormat, { label: string; contentType: string; ext: string }> = {
   pdf: { label: "PDF", contentType: "application/pdf", ext: "pdf" },
+  xlsx: { label: "Excel (XLSX)", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext: "xlsx" },
   docx: {
     label: "Word (DOCX)",
     contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -577,6 +578,40 @@ export function slugify(text: string): string {
   );
 }
 
+
+function buildXlsx(markdown: string): Uint8Array {
+  const rows = markdown.split(/\n/).map((line) => line.trim()).filter(Boolean).map((line) =>
+    (line.includes("|") ? line.split("|") : [line]).map((cell) => cell.trim()),
+  );
+  const width = Math.max(1, ...rows.map((row) => row.length));
+  const column = (index: number) => {
+    let value = index + 1, result = "";
+    while (value > 0) {
+      const remainder = (value - 1) % 26;
+      result = String.fromCharCode(65 + remainder) + result;
+      value = Math.floor((value - 1) / 26);
+    }
+    return result;
+  };
+  const escapeXml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const sheetRows = rows.map((row, rowIndex) =>
+    `<row r="${rowIndex + 1}">${row.map((cell, columnIndex) => {
+      const reference = `${column(columnIndex)}${rowIndex + 1}`;
+      return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell)}</t></is></c>`;
+    }).join("")}</row>`,
+  ).join("");
+  const cols = Array.from({ length: width }, (_, index) =>
+    `<col min="${index + 1}" max="${index + 1}" width="22" customWidth="1"/>`,
+  ).join("");
+  return buildZip([
+    { path: "[Content_Types].xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>' },
+    { path: "_rels/.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { path: "xl/workbook.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="BQ Sqwad" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { path: "xl/_rels/workbook.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+    { path: "xl/worksheets/sheet1.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${cols}</cols><sheetData>${sheetRows}</sheetData></worksheet>` },
+  ]);
+}
+
 export function renderDocument(input: {
   format: DocFormat;
   title: string;
@@ -588,6 +623,8 @@ export function renderDocument(input: {
       return buildPdf(markdownToBlocks(input.markdown, input.title));
     case "docx":
       return buildDocx(input.markdown, input.title);
+    case "xlsx":
+      return buildXlsx(input.markdown);
     case "md":
       return encoder.encode(`# ${input.title}\n\n${input.markdown}\n`);
     case "txt":
