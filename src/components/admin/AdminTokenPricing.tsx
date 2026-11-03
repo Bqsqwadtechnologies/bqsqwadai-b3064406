@@ -111,6 +111,7 @@ export function AdminTokenPricing() {
               value={tokenDraft.model}
               onChange={(e) => setTokenDraft((p) => ({ ...p, model: e.target.value }))}
               placeholder="Original model ID: gpt-6-luna or gpt-5.6-luna"
+            />
             <Input
               value={tokenDraft.provider}
               onChange={(e) => setTokenDraft((p) => ({ ...p, provider: e.target.value }))}
