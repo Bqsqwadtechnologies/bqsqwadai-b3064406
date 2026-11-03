@@ -15,6 +15,8 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   /** Model id the rule applies to, or "*" for every model of the provider. */
   model: string;
   provider: string;
+  /** Customer classification; all keeps legacy rules compatible. */
+  customerClass?: "all" | "free" | "paid";
   /** Canonical customer price in credits per ONE input token. */
   inputCreditsPerToken?: number;
   /** Legacy storage unit, retained for backwards compatibility. */
