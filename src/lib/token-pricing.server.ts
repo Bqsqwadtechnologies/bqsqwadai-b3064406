@@ -34,6 +34,7 @@ function toTokenRule(row: Row): TokenRule {
     id: str(row.id),
     model: str(row.model, "*"),
     provider: str(row.provider),
+    customerClass: (str(row.customerClass, "all") as TokenRule["customerClass"]) ?? "all",
     inputCreditsPerToken: creditsPerToken(row),
     inputCreditsPer1k: creditsPerToken(row) * 1000,
     cachedInputCreditsPerToken: cachedInputCreditsPerToken(row),
@@ -179,6 +180,7 @@ export async function resolveTokenRule(input: {
   provider: string;
   feature?: string;
   planId?: string | null;
+  customerClass?: "free" | "paid";
 }): Promise<TokenRule | null> {
   const rules = (await listTokenRules()).filter((rule) => {
     if (rule.status !== "active") return false;
@@ -190,6 +192,7 @@ export async function resolveTokenRule(input: {
       return false;
     }
     if (rule.provider && rule.provider !== input.provider) return false;
+    if (rule.customerClass && rule.customerClass !== "all" && rule.customerClass !== (input.customerClass ?? "paid")) return false;
     if (rule.model !== "*" && rule.model !== input.model) return false;
     if (rule.features.length > 0 && (!input.feature || !rule.features.includes(input.feature))) {
       return false;
