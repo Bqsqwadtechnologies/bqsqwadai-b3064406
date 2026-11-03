@@ -63,16 +63,23 @@ export async function runHeygenStudio(input: { idToken: string }) {
   const catalog = configured
     ? await getHeygenCatalog().catch(() => ({ avatars: [], voices: [] }))
     : { avatars: [], voices: [] };
+  const { listGenerationRules } = await import("@/lib/token-pricing.server");
+  const videoRule = (await listGenerationRules()).filter((row) => row.operation === "video.generate" && row.status === "active")
+    .sort((a, b) => b.version - a.version)[0];
+  const perSecond = videoRule && ["second", "minute"].includes(videoRule.unit)
+    ? (videoRule.unit === "second" ? videoRule.creditsPerUnit : videoRule.creditsPerUnit / 60)
+    : 0;
+  const liveRates = Object.fromEntries(HEYGEN_QUALITIES.map((tier) => [tier, perSecond])) as Record<HeygenQuality, number>;
 
   return {
     configured,
-    rates: settings.rates,
+    rates: liveRates,
     balance: balance.total,
     qualities: HEYGEN_QUALITIES.map((tier) => ({
       id: tier,
       label: HEYGEN_QUALITY_LABEL[tier],
       note: HEYGEN_QUALITY_NOTE[tier],
-      creditPerSecond: settings.rates[tier],
+      creditPerSecond: perSecond,
       resolution: HEYGEN_RESOLUTION[tier],
     })),
     aspects: Object.entries(HEYGEN_ASPECT_LABEL).map(([id, label]) => ({ id, label })),
