@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import logo from "@/assets/bq-logo.png";
 import { cn } from "@/lib/utils";
+import { TransparentLogo } from "@/components/TransparentLogo";
 
 const sizes = {
   sm: "h-20 w-20 sm:h-24 sm:w-24",
@@ -9,43 +9,15 @@ const sizes = {
   xl: "h-64 w-64 sm:h-96 sm:w-96",
 };
 
-export function LogoMark({
-  size = "md",
-  className,
-}: {
-  size?: keyof typeof sizes;
-  className?: string;
-}) {
-  return (
-    <img
-      src={logo}
-      alt="BQ Sqwad AI logo"
-      width={384}
-      height={384}
-      decoding="async"
-      fetchPriority={size === "lg" || size === "xl" ? "high" : "low"}
-      className={cn("glow-logo shrink-0 object-contain", sizes[size], className)}
-    />
-  );
+export function LogoMark({ size = "md", className }: { size?: keyof typeof sizes; className?: string }) {
+  return <TransparentLogo width={384} height={384} className={cn("glow-logo shrink-0 object-contain", sizes[size], className)} />;
 }
 
-export function LogoLink({
-  showText = true,
-  size = "sm",
-  className,
-}: {
-  showText?: boolean;
-  size?: keyof typeof sizes;
-  className?: string;
-}) {
+export function LogoLink({ showText = true, size = "sm", className }: { showText?: boolean; size?: keyof typeof sizes; className?: string }) {
   return (
     <Link to="/" className={cn("flex items-center gap-2.5", className)}>
       <LogoMark size={size} />
-      {showText && (
-        <span className="font-display text-base font-bold tracking-tight sm:text-lg">
-          BQ <span className="text-gradient">Sqwad AI</span>
-        </span>
-      )}
+      {showText && <span className="font-display text-base font-bold tracking-tight sm:text-lg">BQ <span className="text-gradient">Sqwad AI</span></span>}
     </Link>
   );
 }
