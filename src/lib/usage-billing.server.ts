@@ -41,7 +41,7 @@ export function canonicalProvider(provider: string, model: string): string {
   return provider;
 }
 
-export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number; audioInputTokens?: number; audioOutputTokens?: number; imageTextInput?: boolean }) {
+export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; customerClass?: "free" | "paid"; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number; audioInputTokens?: number; audioOutputTokens?: number; imageTextInput?: boolean }) {
   const provider = canonicalProvider(input.provider ?? "", input.model);
   const [rule, policy] = await Promise.all([resolveTokenRule({ ...input, provider }), getUsageBillingPolicy()]);
   if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
