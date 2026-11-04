@@ -248,7 +248,7 @@ export async function searchWebCharged(input: {
   const uniqueSites = new Set<string>();
   for (const result of res.results) {
     try {
-      const hostname = new URL(result.url).hostname.toLowerCase().replace(/^www\\./, "");
+      const hostname = new URL(result.url).hostname.toLowerCase().replace(/^www\./, "");
       if (hostname) uniqueSites.add(hostname);
     } catch {
       // Invalid result URLs are not billable websites.
