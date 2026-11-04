@@ -87,7 +87,7 @@ const customerCreditsPerProviderToken = (usdPerMillion: number) =>
 async function ensureMainChatTokenDefaults(): Promise<void> {
  const existing = await adminListDocs("tokenPricingRules");
  for (const defaults of MAIN_CHAT_TOKEN_DEFAULTS) {
-  if (existing.some(row => String(row.provider || "").toLowerCase()==="openai" && String(row.model || "").toLowerCase()===defaults.model)) continue;
+  if (existing.some(row => String(row.provider || "").toLowerCase()==="openai" && String(row.model || "").toLowerCase()===defaults.model && String(row.customerClass || "all").toLowerCase()==="all")) continue;
   const input = customerCreditsPerProviderToken(defaults.inputUsdPerMillion);
   const cached = customerCreditsPerProviderToken(defaults.cachedInputUsdPerMillion);
   const output = customerCreditsPerProviderToken(defaults.outputUsdPerMillion);
