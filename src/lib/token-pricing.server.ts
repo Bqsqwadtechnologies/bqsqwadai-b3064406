@@ -448,7 +448,7 @@ const DEFAULT_GENERATION_RULES: Array<{
 ];
 
 const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v3";
-const DEEP_RESEARCH_PRICE_MARKER = "adminAdvancedOptions/bq_deep_research_fixed_7_v2";
+const DEEP_RESEARCH_PRICE_MARKER = "adminAdvancedOptions/bq_deep_research_fixed_7_v3";
 const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate", "chat.background_upload", "team.member_message"]);
 
 async function ensureDefaultGenerationRules(): Promise<void> {
@@ -579,7 +579,7 @@ async function ensureDeepResearchPrice(): Promise<void> {
  await adminSetDoc("adminAdvancedOptions/capability_deep_research", {
   name: "deep_research", creditCost: 7, pricingRuleId: id, pricingRuleVersion: version, updatedAt: now(),
  } as never);
- await adminSetDoc(DEEP_RESEARCH_PRICE_MARKER, { applied: true, version: 2, updatedAt: now() } as never);
+ await adminSetDoc(DEEP_RESEARCH_PRICE_MARKER, { applied: true, version: 3, updatedAt: now() } as never);
 }
 
 export async function listGenerationRules(): Promise<GenerationRule[]> {
