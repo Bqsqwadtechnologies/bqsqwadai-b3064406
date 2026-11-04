@@ -2,12 +2,42 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn(), get: vi.fn() }));
 vi.mock("@/lib/firebase-admin.server", () => ({ adminListDocs: mocks.list, adminSetDoc: mocks.set, adminGetDoc: mocks.get, adminDeleteDoc: vi.fn() }));
 vi.mock("@/lib/business.server", () => ({ newId: () => "new-rate" }));
-import { chargeForGeneration, saveTokenRule, resolveTokenRule } from "./token-pricing.server";
+import { chargeForGeneration, listGenerationRules, listTokenRules, saveTokenRule, resolveTokenRule } from "./token-pricing.server";
 import type { TokenRule } from "./token-pricing";
 
 const rate: TokenRule = { id: "", model: "specific-model", provider: "openai", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, status: "active", effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
 beforeEach(() => { vi.clearAllMocks(); mocks.list.mockResolvedValue([]); mocks.set.mockResolvedValue(undefined); mocks.get.mockResolvedValue(null); });
 describe("admin provider rates and separate search prices", () => {
+  it("seeds exact GPT-6 and GPT-5.6 per-token customer rates from $12 per 100 credits at 7x", async () => {
+    await listTokenRules();
+    expect(mocks.set).toHaveBeenCalledWith(
+      "tokenPricingRules/default-openai-gpt-6-luna",
+      expect.objectContaining({
+        inputCreditsPerToken: 0.000005833333333333333,
+        cachedInputCreditsPerToken: 0.0000005833333333333333,
+        outputCreditsPerToken: 0.000029166666666666667,
+      }),
+    );
+    expect(mocks.set).toHaveBeenCalledWith(
+      "tokenPricingRules/default-openai-gpt-5-6-luna",
+      expect.objectContaining({
+        inputCreditsPerToken: 0.000011666666666666667,
+        cachedInputCreditsPerToken: 0.0000011666666666666667,
+        outputCreditsPerToken: 0.00007,
+      }),
+    );
+  });
+  it("seeds deep research as one fixed seven-credit operation", async () => {
+    await listGenerationRules();
+    expect(mocks.set).toHaveBeenCalledWith(
+      "generationCostRules/default-web-research",
+      expect.objectContaining({ operation: "web.research", credits: 7, creditsPerUnit: 0, unit: "none", status: "active" }),
+    );
+    expect(mocks.set).toHaveBeenCalledWith(
+      "adminAdvancedOptions/capability_deep_research",
+      expect.objectContaining({ creditCost: 7 }),
+    );
+  });
   it("allows active customer credit rates without requiring provider USD costs", async () => {
     const saved = await saveTokenRule({ ...rate, cachedInputCreditsPer1k: 0.0000001 });
     expect(saved.inputCreditsPer1k).toBe(0);
