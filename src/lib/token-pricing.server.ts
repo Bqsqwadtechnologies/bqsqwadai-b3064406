@@ -309,7 +309,7 @@ const DEFAULT_GENERATION_RULES: Array<{
   {
     "operation": "web.research",
     "label": "Deep research",
-    "credits": 75,
+    "credits": 7,
     "creditsPerUnit": 0,
     "unit": "none"
   },
