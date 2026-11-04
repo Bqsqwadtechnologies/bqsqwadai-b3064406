@@ -59,19 +59,31 @@ const DOC_SYSTEM =
 async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" | "fileGenerations"): Promise<boolean> {
   const balance = await getBalance(uid);
   if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return false;
-  const { consumeDaily } = await import("@/lib/credits.server");
-  const result = await consumeDaily(uid, kind);
-  if (!result.allowed) throw new Error("You’ve used your " + (kind === "imageGenerations" ? "image generation" : "file generation") + " for today. Your free allowance refreshes tomorrow. Add credits to continue.");
+  const { spendDailyFreeCredit } = await import("@/lib/credits.server");
+  await spendDailyFreeCredit({
+    uid,
+    feature: kind,
+    note: kind === "imageGenerations" ? "Daily free image generation" : "Daily free file generation",
+  });
   return true;
 }
 
 async function enforceFreeDailyUpload(uid: string, count = 1) {
+  if (count <= 0) return;
   const balance = await getBalance(uid);
-  if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return;
-  if (count > 1) throw new Error("Your free allowance includes one file upload per day. Add credits to upload more files.");
-  const { consumeDaily } = await import("@/lib/credits.server");
-  const result = await consumeDaily(uid, "fileUploads");
-  if (!result.allowed) throw new Error("You’ve used your file upload for today. Your free allowance refreshes tomorrow. Add credits to upload more files.");
+  if (balance.plan === "admin") return;
+  if (balance.permanent + balance.subscription > 0) {
+    const { chargeForGeneration } = await import("@/lib/token-pricing.server");
+    const { credits: perUpload } = await chargeForGeneration("chat.background_upload");
+    await spendCredits({
+      uid, feature: "chat.background_upload", credits: perUpload * count,
+      type: "usage", note: count === 1 ? "File upload" : "File uploads",
+    });
+    return;
+  }
+  if (count > 1) throw new Error("Your daily free credit covers one file upload. Buy credits to upload more files.");
+  const { spendDailyFreeCredit } = await import("@/lib/credits.server");
+  await spendDailyFreeCredit({ uid, feature: "chat.background_upload", note: "Daily free file upload" });
 }
 
 /* -------------------------------------------------------------------------- */
