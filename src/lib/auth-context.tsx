@@ -15,6 +15,7 @@ import { applyVoicePreference } from "@/lib/voice-preference";
 import { claimReferral } from "@/lib/referral-program.functions";
 import { clearPendingReferral, readPendingReferral } from "@/lib/referral-invite";
 import { trackEvent } from "@/lib/analytics";
+import { useThemeStore, DEFAULT_THEME } from "@/lib/theme-store";
 
 export type UserProfile = {
   uid: string;
@@ -148,6 +149,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, []);
 
+  // Apply the account's canonical appearance after profile sync. This is what
+  // makes an Android-uploaded wallpaper appear on the website, and vice versa.
+  const setTheme = useThemeStore((state) => state.setTheme);
+  const resetTheme = useThemeStore((state) => state.resetTheme);
+  useEffect(() => {
+    if (profile?.theme && typeof profile.theme === "object") {
+      setTheme(profile.theme);
+    }
+  }, [profile?.uid, profile?.theme, setTheme]);
+
   // Keep the active AI voice in sync with the account (or the device default).
   useEffect(() => {
     applyVoicePreference(profile?.voiceId ?? null);
@@ -175,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     await fbSignOut(auth);
     setProfile(null);
+    resetTheme();
     // Security: Clear all local storage and session data to prevent cross-account leakage
     try {
       localStorage.clear();
@@ -185,7 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error("Storage clear failed", e);
       window.location.href = "/";
     }
-  }, []);
+  }, [resetTheme]);
 
   const value = useMemo<AuthState>(
     () => ({
