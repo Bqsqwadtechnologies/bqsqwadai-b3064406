@@ -74,7 +74,37 @@ function toGenerationRule(row: Row): GenerationRule {
   };
 }
 
+
+const MAIN_CHAT_TOKEN_DEFAULTS = [
+ { id:"default-openai-gpt-6-luna", model:"gpt-6-luna", inputUsdPerMillion:0.1, cachedInputUsdPerMillion:0.01, outputUsdPerMillion:0.5 },
+ { id:"default-openai-gpt-5-6-luna", model:"gpt-5.6-luna", inputUsdPerMillion:0.2, cachedInputUsdPerMillion:0.02, outputUsdPerMillion:1.2 },
+] as const;
+const BQ_CREDIT_USD_VALUE = 0.12;
+const CUSTOMER_COST_MULTIPLIER = 7;
+const customerCreditsPerProviderToken = (usdPerMillion: number) =>
+ (usdPerMillion / 1_000_000 / BQ_CREDIT_USD_VALUE) * CUSTOMER_COST_MULTIPLIER;
+
+async function ensureMainChatTokenDefaults(): Promise<void> {
+ const existing = await adminListDocs("tokenPricingRules");
+ for (const defaults of MAIN_CHAT_TOKEN_DEFAULTS) {
+  if (existing.some(row => String(row.provider || "").toLowerCase()==="openai" && String(row.model || "").toLowerCase()===defaults.model)) continue;
+  const input = customerCreditsPerProviderToken(defaults.inputUsdPerMillion);
+  const cached = customerCreditsPerProviderToken(defaults.cachedInputUsdPerMillion);
+  const output = customerCreditsPerProviderToken(defaults.outputUsdPerMillion);
+  const record: TokenRule = {
+   id:defaults.id, model:defaults.model, provider:"openai", customerClass:"all",
+   inputUsdPerMillion:defaults.inputUsdPerMillion, cachedInputUsdPerMillion:defaults.cachedInputUsdPerMillion, outputUsdPerMillion:defaults.outputUsdPerMillion,
+   inputUsdPerToken:defaults.inputUsdPerMillion/1_000_000, cachedInputUsdPerToken:defaults.cachedInputUsdPerMillion/1_000_000, outputUsdPerToken:defaults.outputUsdPerMillion/1_000_000,
+   inputCreditsPerToken:input, cachedInputCreditsPerToken:cached, outputCreditsPerToken:output,
+   inputCreditsPer1k:input*1_000, cachedInputCreditsPer1k:cached*1_000, outputCreditsPer1k:output*1_000,
+   minimumCredits:0, status:"active", effectiveFrom:now(), plans:[], features:[], version:1, updatedAt:now(),
+  };
+  await adminSetDoc(`tokenPricingRules/${defaults.id}`,record as never);
+ }
+}
+
 export async function listTokenRules(): Promise<TokenRule[]> {
+  await ensureMainChatTokenDefaults();
   return (await adminListDocs("tokenPricingRules")).map(toTokenRule).sort((a, b) =>
     `${a.provider}${a.model}`.localeCompare(`${b.provider}${b.model}`),
   );
@@ -335,6 +365,7 @@ const DEFAULT_GENERATION_RULES: Array<{
 ];
 
 const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v3";
+const DEEP_RESEARCH_PRICE_MARKER = "adminAdvancedOptions/bq_deep_research_fixed_7_v1";
 const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate", "chat.background_upload", "team.member_message"]);
 
 async function ensureDefaultGenerationRules(): Promise<void> {
@@ -420,7 +451,23 @@ async function ensureImageGenerationTierRules(): Promise<void> {
   await adminSetDoc(IMAGE_GENERATION_TIER_MARKER, { applied: true, version: 1, updatedAt: now() } as never);
 }
 
+
+async function ensureDeepResearchPrice(): Promise<void> {
+ const marker = await adminGetDoc(DEEP_RESEARCH_PRICE_MARKER);
+ if (marker?.applied === true) return;
+ const rows = await adminListDocs("generationCostRules");
+ const existing = rows.find(row => String(row.operation||"").trim().toLowerCase()==="web.research" && (!row.model || String(row.model).trim()==="*"));
+ const id = String(existing?.id || String(existing?.__name||"").split("/").pop() || "default-web-research");
+ await adminSetDoc(`generationCostRules/${id}`,{
+  ...(existing||{}), id, operation:"web.research", model:"*", label:"Deep research",
+  credits:7, creditsPerUnit:0, unit:"none", status:"active",
+  version:Math.max(1,Number(existing?.version||0)+(existing?1:0)), updatedAt:now(),
+ } as never);
+ await adminSetDoc(DEEP_RESEARCH_PRICE_MARKER,{applied:true,version:1,updatedAt:now()} as never);
+}
+
 export async function listGenerationRules(): Promise<GenerationRule[]> {
+  await ensureDeepResearchPrice();
   await ensureDefaultGenerationRules();
   await ensureImageGenerationTierRules();
   return (await adminListDocs("generationCostRules"))
