@@ -143,6 +143,11 @@ export const consumeDailyAllowance = createServerFn({ method: "POST" })
     const credits = await import("./credits.server");
     const balance = await credits.getBalance(user.uid);
     if (balance.plan === "admin") return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, paid: true };
+    if (!["fileUploads", "imageGenerations", "fileGenerations"].includes(data.kind)) {
+      const result = await credits.consumeDaily(user.uid, data.kind);
+      if (!result.allowed) throw new Error("You’ve used your free allowance for today. It refreshes tomorrow.");
+      return result;
+    }
     const count = data.count ?? 1;
     if (balance.permanent + balance.subscription > 0) {
       if (data.kind === "fileUploads") {
