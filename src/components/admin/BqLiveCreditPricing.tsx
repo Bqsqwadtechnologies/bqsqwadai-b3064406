@@ -18,7 +18,7 @@ const isLiveFeature=(op:string)=>op==="live.camera"||op==="live.voice";
 const modelDraftKey=(m:ModelCard)=>[m.provider,m.id,m.customerClass].join("|");
 const FEATURES = [
  ["image.generate","Image generation","image"],["image.edit","Image editing","image"],["video.generate","Video generation","second"],["music.generate","Music generation","second"],["music.render","Music rendering","second"],
- ["file.pdf","PDF files","page"],["file.docx","Word (DOCX)","page"],["file.xlsx","Excel (XLSX)","page"],["file.csv","CSV","page"],["file.txt","Text (TXT)","page"],["file.md","Markdown (MD)","page"],["file.html","HTML","page"],["file.json","JSON","page"],["file.code","Code files","page"],["file.xml","XML","page"],["file.yaml","YAML","page"],
+ ["file.pdf","PDF files","page"],["file.docx","Word (DOCX)","page"],["file.xlsx","Excel (XLSX)","page"],["file.csv","CSV","none"],["file.txt","Text (TXT)","none"],["file.md","Markdown (MD)","none"],["file.html","HTML","none"],["file.json","JSON","none"],["file.code","Code files","none"],["file.xml","XML","none"],["file.yaml","YAML","none"],
  ["web.search","Web search","none"],["web.research","Deep research","none"],["live.voice","Live voice","second"],["live.camera","Live camera / screen","second"],["speech.transcribe","Transcription","second"],["chat.background_upload","Chat background upload","none"],["team.member_message","Team member message (per message)","none"],["feature.connector_action","Connector action","none"],["resume.generate","Resume generation","none"]
 ] as const;
 type U=GenerationRule["unit"];
