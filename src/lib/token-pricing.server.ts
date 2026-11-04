@@ -374,8 +374,55 @@ async function ensureDefaultGenerationRules(): Promise<void> {
   } as never);
 }
 
+const IMAGE_GENERATION_TIER_RULES: Array<{ operation: string; label: string; credits: number }> = [
+  {
+    "operation": "image.generate.low.square",
+    "label": "Image generation · Low · Square",
+    "credits": 0.292
+  },
+  {
+    "operation": "image.generate.low.rectangle",
+    "label": "Image generation · Low · Portrait / landscape",
+    "credits": 0.35
+  },
+  {
+    "operation": "image.generate.medium.square",
+    "label": "Image generation · Medium · Square",
+    "credits": 0.642
+  },
+  {
+    "operation": "image.generate.medium.rectangle",
+    "label": "Image generation · Medium · Portrait / landscape",
+    "credits": 0.875
+  },
+  {
+    "operation": "image.generate.high.square",
+    "label": "Image generation · High · Square",
+    "credits": 2.1
+  },
+  {
+    "operation": "image.generate.high.rectangle",
+    "label": "Image generation · High · Portrait / landscape",
+    "credits": 3.033
+  }
+];
+const IMAGE_GENERATION_TIER_MARKER = "adminAdvancedOptions/bq_image_generation_tiers_v1";
+async function ensureImageGenerationTierRules(): Promise<void> {
+  const marker = await adminGetDoc(IMAGE_GENERATION_TIER_MARKER);
+  if (marker?.applied === true && num(marker.version) >= 1) return;
+  const existingRows = await adminListDocs("generationCostRules");
+  for (const item of IMAGE_GENERATION_TIER_RULES) {
+    const existing = existingRows.find((row) => String(row.operation || "").trim().toLowerCase() === item.operation && (!row.model || String(row.model).trim() === "*"));
+    if (existing) continue;
+    const id = "default-" + item.operation.replace(/[^a-z0-9-]/g, "-");
+    await adminSetDoc(`generationCostRules/${id}`, { id, operation: item.operation, model: "*", label: item.label, credits: item.credits, creditsPerUnit: 0, unit: "none", status: "active", version: 1, seededDefaultVersion: 1, updatedAt: now() } as never);
+  }
+  await adminSetDoc(IMAGE_GENERATION_TIER_MARKER, { applied: true, version: 1, updatedAt: now() } as never);
+}
+
 export async function listGenerationRules(): Promise<GenerationRule[]> {
   await ensureDefaultGenerationRules();
+  await ensureImageGenerationTierRules();
   return (await adminListDocs("generationCostRules"))
     .map(toGenerationRule)
     .sort((a, b) => a.operation.localeCompare(b.operation));
