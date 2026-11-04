@@ -483,7 +483,8 @@ export async function listGenerationRules(): Promise<GenerationRule[]> {
     .sort((a, b) => a.operation.localeCompare(b.operation));
 }
 
-const GENERATION_CAPABILITY_ALIASES: Record<string, string> = {\n  "web.research": "deep_research",
+const GENERATION_CAPABILITY_ALIASES: Record<string, string> = {
+  "web.research": "deep_research",
   "image.generate": "image_generation",
   "image.edit": "image_edit",
   "chat.background_upload": "chat_background_upload",
