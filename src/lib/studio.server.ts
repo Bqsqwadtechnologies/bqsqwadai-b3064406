@@ -344,7 +344,7 @@ export async function generateImageBytes(
   let requestBody: BodyInit;
   if (refs.length > 0) {
     const form = new FormData();
-    form.append("model", "gpt-image-1-mini");
+    form.append("model", "gpt-image-2.5-sunburst");
     form.append("prompt", instruction);
     form.append("n", "1");
     form.append("size", quality === "standard" ? "1024x1024" : "1536x1024");
@@ -356,7 +356,7 @@ export async function generateImageBytes(
   } else {
     headers["content-type"] = "application/json";
     requestBody = JSON.stringify({
-      model: "gpt-image-1-mini",
+      model: "gpt-image-2.5-sunburst",
       prompt: instruction,
       n: 1,
       size: quality === "standard" ? "1024x1024" : "1536x1024",
@@ -372,7 +372,7 @@ export async function generateImageBytes(
   }
   const json = (await res.json()) as {
     data?: Array<{ b64_json?: string }>;
-    usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { text_tokens?: number; image_tokens?: number } };
+    usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { text_tokens?: number; image_tokens?: number }; output_tokens_details?: { image_tokens?: number } };
     error?: { message?: string };
   };
   const b64 = json.data?.[0]?.b64_json;
@@ -382,18 +382,19 @@ export async function generateImageBytes(
         "The image could not be generated. Try rephrasing the prompt (no real people or trademarked characters).",
     );
   }
-  // GPT Image 1 Mini may omit usage in Images API responses. Use actual
-  // provider counts when present; never estimate token counts from prompt or file size.
+  // GPT Image 2.5 usage may be absent on the Images API. Use only actual
+  // provider-reported counts; never estimate tokens from prompt or file size.
   const usage = json.usage;
-  const textTokens = Number(usage?.input_tokens_details?.text_tokens || 0);
+  const totalInputTokens = Number(usage?.input_tokens || 0);
   const imageTokens = Number(usage?.input_tokens_details?.image_tokens || 0);
-  const outputImageTokens = Number(usage?.output_tokens || 0);
+  const totalOutputTokens = Number(usage?.output_tokens || 0);
+  const outputImageTokens = Number(usage?.output_tokens_details?.image_tokens ?? totalOutputTokens);
   return {
     bytes: base64ToBytes(b64),
     usage: {
-      inputTokens: Number.isFinite(textTokens) ? Math.max(0, textTokens) : 0,
+      inputTokens: Number.isFinite(totalInputTokens) ? Math.max(0, totalInputTokens) : 0,
       inputImageTokens: Number.isFinite(imageTokens) ? Math.max(0, imageTokens) : 0,
-      outputTokens: 0,
+      outputTokens: Number.isFinite(totalOutputTokens) ? Math.max(0, totalOutputTokens) : 0,
       outputImageTokens: Number.isFinite(outputImageTokens) ? Math.max(0, outputImageTokens) : 0,
     },
   };
