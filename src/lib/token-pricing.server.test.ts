@@ -62,8 +62,26 @@ describe("admin provider rates and separate search prices", () => {
   it("fails closed when standard search has no central admin price", async () => {
     await expect(chargeForGeneration("web.search")).rejects.toThrow("Configure it in Admin Live Credit Pricing");
   });
-  it("fails closed when deep research has no central admin price", async () => {
-    await expect(chargeForGeneration("web.research")).rejects.toThrow("Configure it in Admin Live Credit Pricing");
+  it("seeds one canonical seven-credit deep research rule and capability price", async () => {
+    await listGenerationRules();
+    expect(mocks.set).toHaveBeenCalledWith(
+      "generationCostRules/default-web-research",
+      expect.objectContaining({ operation: "web.research", model: "*", credits: 7, creditsPerUnit: 0, unit: "none", status: "active" }),
+      expect.anything(),
+    );
+    expect(mocks.set).toHaveBeenCalledWith(
+      "adminAdvancedOptions/capability_deep_research",
+      expect.objectContaining({ name: "deep_research", creditCost: 7 }),
+      expect.anything(),
+    );
+  });
+  it("seeds GPT Image text and image-modality customer rates per token", async () => {
+    await listTokenRules();
+    const image = mocks.set.mock.calls.find(([path]) => path === "tokenPricingRules/default-openai-gpt-image-2-5-sunburst")?.[1] as TokenRule | undefined;
+    expect(image?.inputCreditsPerToken).toBeCloseTo(0.0002916666666666667, 15);
+    expect(image?.cachedInputCreditsPerToken).toBeCloseTo(0.00007291666666666667, 15);
+    expect(image?.inputImageCreditsPerToken).toBeCloseTo(0.0004666666666666667, 15);
+    expect(image?.outputImageCreditsPerToken).toBeCloseTo(0.00175, 15);
   });
   it("preserves seven decimal places for generation credit prices", async () => {
     mocks.list.mockResolvedValue([{ id: "tiny-image", operation: "image.generate", status: "active", credits: 0.0000001, creditsPerUnit: 0, version: 1 }]);
