@@ -49,6 +49,18 @@ function toTokenRule(row: Row): TokenRule {
       typeof row.inputImageUsdPerMillion === "number" ? row.inputImageUsdPerMillion : undefined,
     outputImageUsdPerMillion:
       typeof row.outputImageUsdPerMillion === "number" ? row.outputImageUsdPerMillion : undefined,
+    inputAudioUsdPerMillion:
+      typeof row.inputAudioUsdPerMillion === "number" ? row.inputAudioUsdPerMillion : undefined,
+    outputAudioUsdPerMillion:
+      typeof row.outputAudioUsdPerMillion === "number" ? row.outputAudioUsdPerMillion : undefined,
+    inputAudioCreditsPerToken:
+      typeof row.inputAudioCreditsPerToken === "number" ? row.inputAudioCreditsPerToken : undefined,
+    outputAudioCreditsPerToken:
+      typeof row.outputAudioCreditsPerToken === "number" ? row.outputAudioCreditsPerToken : undefined,
+    inputImageCreditsPerToken:
+      typeof row.inputImageCreditsPerToken === "number" ? row.inputImageCreditsPerToken : undefined,
+    outputImageCreditsPerToken:
+      typeof row.outputImageCreditsPerToken === "number" ? row.outputImageCreditsPerToken : undefined,
     minimumCredits: num(row.minimumCredits),
     status: (str(row.status, "inactive") as TokenRule["status"]) ?? "inactive",
     effectiveFrom: str(row.effectiveFrom),
@@ -111,6 +123,37 @@ async function ensureMainChatTokenDefaults(): Promise<void> {
    minimumCredits:0, status:"active", effectiveFrom:now(), plans:[], features:[], version:1, updatedAt:now(),
   };
   await adminSetDoc(`tokenPricingRules/${defaults.id}`,record as never);
+ }
+ const imageModel = {
+  id: "default-openai-gpt-image-2-5-sunburst",
+  model: "gpt-image-2.5-sunburst",
+  provider: "openai",
+  customerClass: "all",
+  inputUsdPerToken: 0.000005,
+  cachedInputUsdPerToken: 0.00000125,
+  outputUsdPerToken: 0,
+  inputImageUsdPerToken: 0.000008,
+  outputImageUsdPerToken: 0.00003,
+  inputUsdPerMillion: 5,
+  cachedInputUsdPerMillion: 1.25,
+  outputUsdPerMillion: 0,
+  inputImageUsdPerMillion: 8,
+  outputImageUsdPerMillion: 30,
+  inputCreditsPerToken: 0.0002916666666666667,
+  cachedInputCreditsPerToken: 0.00007291666666666667,
+  outputCreditsPerToken: 0,
+  inputImageCreditsPerToken: 0.0004666666666666667,
+  outputImageCreditsPerToken: 0.00175,
+  minimumCredits: 0,
+  status: "active",
+  effectiveFrom: now(),
+  plans: [],
+  features: [],
+  version: 1,
+  updatedAt: now(),
+ };
+ if (!existing.some(row => String(row.provider || "").toLowerCase() === "openai" && String(row.model || "").toLowerCase() === imageModel.model && String(row.customerClass || "all").toLowerCase() === "all")) {
+  await adminSetDoc(`tokenPricingRules/${imageModel.id}`, imageModel as never);
  }
 }
 
