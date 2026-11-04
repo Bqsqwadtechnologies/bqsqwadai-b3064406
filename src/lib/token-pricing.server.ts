@@ -166,7 +166,7 @@ const GENERATION_CAPABILITY_ALIASES: Record<string, string> = {
   "chat.background_upload": "chat_background_upload",
   "team.member_message": "team_member_message",
   "video.generate": "video_generation",
-  "file.pdf": "file_pdf",
+  "file.pdf": "pdf",
   "file.docx": "file_docx",
   "file.xlsx": "file_xlsx",
   "file.csv": "file_csv",
