@@ -494,7 +494,7 @@ const IMAGE_GENERATION_TIER_RULES: Array<{ operation: string; label: string; cre
 const IMAGE_GENERATION_TIER_MARKER = "adminAdvancedOptions/bq_image_generation_tiers_v2";
 async function ensureImageGenerationTierRules(): Promise<void> {
   const marker = await adminGetDoc(IMAGE_GENERATION_TIER_MARKER);
-  if (marker?.applied === true && num(marker.version) >= 1) return;
+  if (marker?.applied === true && num(marker.version) >= 2) return;
   const existingRows = await adminListDocs("generationCostRules");
   for (const item of IMAGE_GENERATION_TIER_RULES) {
     const existing = existingRows.find((row) => String(row.operation || "").trim().toLowerCase() === item.operation && (!row.model || String(row.model).trim() === "*"));
