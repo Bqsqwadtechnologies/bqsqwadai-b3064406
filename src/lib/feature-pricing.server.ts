@@ -60,6 +60,10 @@ export async function featurePrice(name: string, units = 0, modelId?: string, im
   await seedAdminPricingDefaults();
   const feature = String(name || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
   if (!feature) throw new Error("price_not_configured");
+  if (feature === "deep_research") {
+    const { chargeForGeneration } = await import("@/lib/token-pricing.server");
+    return (await chargeForGeneration("web.research")).credits;
+  }
   // The Admin Live Credit Pricing generation rule is the primary source.
   // Mirror its fixed credit price into the legacy capability document so the
   // Cloudflare Worker and older Android handlers observe the same live value.
@@ -67,7 +71,7 @@ export async function featurePrice(name: string, units = 0, modelId?: string, im
   const operation = feature === "image_edit" && imageEditQuality
     ? `image.generate.${editTier}.square`
     : operationForFeature(feature);
-  const generationRules = await adminListDocs("generationCostRules").catch(() => []);
+  const generationRules = feature === "image_edit" && imageEditQuality\n    ? await (await import("@/lib/token-pricing.server")).listGenerationRules()\n    : await adminListDocs("generationCostRules").catch(() => []);
   const generationRule = generationRules
     .filter((row) =>
       String(row.operation || "") === operation &&
