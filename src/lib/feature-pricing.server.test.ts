@@ -41,7 +41,7 @@ describe("shared feature pricing", () => {
     vi.clearAllMocks();
     mocks.get.mockResolvedValueOnce({ creditCost: 1.25 }).mockResolvedValueOnce({ creditCost: 4.5 });
     await expect(featurePrice("team_member_message")).resolves.toBe(1.25);
-    await expect(featurePrice("image_generation")).resolves.toBe(4.5);
+    await expect(featurePrice("team_member_message")).resolves.toBe(4.5);
   });
 
   it("migrates the legacy fixed image-generation price to zero because measured tokens are charged separately", async () => {
