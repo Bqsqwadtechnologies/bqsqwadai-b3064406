@@ -135,7 +135,7 @@ export const saveDailyFreeCreditsConfig = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({
     idToken: z.string().min(20),
     enabled: z.boolean(),
-    credits: z.number().finite().min(0).max(1),
+    credits: z.number().int().min(0).max(1),
     timeZone: z.string().trim().min(1).max(80),
     renewalTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   }).parse(data))
