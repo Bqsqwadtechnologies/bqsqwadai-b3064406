@@ -8,7 +8,7 @@ export const DEFAULT_USAGE_POLICY: UsageBillingPolicy = {
   usdPerCredit: 0.1199,
   version: 0,
 };
-export const DEFAULT_SEARCH_CREDITS = { "web.search": 1.7, "web.research": 5 } as const;
+export const DEFAULT_SEARCH_CREDITS = { "web.search": 1.7, "web.research": 7 } as const;
 
 export function normaliseUsagePolicy(row: Record<string, unknown> | null): UsageBillingPolicy {
   const percent = (v: unknown, fallback: number) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : fallback;
