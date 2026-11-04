@@ -366,7 +366,7 @@ export function PersonaChat({
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center h-full min-h-[50vh]">
               <div className="mb-6 flex animate-[spin_3s_linear_infinite] items-center justify-center motion-reduce:animate-none">
-                <LogoMark size="xl" />
+                <LogoMark size="lg" />
               </div>
               <h1 className="mb-3 text-3xl font-black tracking-tight text-white uppercase sm:text-4xl">
                 BQ <span className="text-gradient">Sqwad AI</span>
