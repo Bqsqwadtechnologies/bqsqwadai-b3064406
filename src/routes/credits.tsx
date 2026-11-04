@@ -297,7 +297,6 @@ function CreditStore() {
           label={balance.subscriptionExpiresAt ? `Subscription · ${new Date(balance.subscriptionExpiresAt).toLocaleDateString()}` : "Subscription"}
           value={formatCredits(balance.subscription)}
         />
-        <StatCard icon={Gift} label="Trial allowance" value={formatCredits(balance.trial)} />
         <StatCard icon={Zap} label="Daily allowance" value={formatCredits(balance.daily)} />
       </div>
 
