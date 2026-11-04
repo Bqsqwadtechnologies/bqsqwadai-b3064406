@@ -56,12 +56,13 @@ const DOC_SYSTEM =
   "(use '#'/'##' headings and '- ' bullets, never tables or code fences). Be complete and specific — no placeholders " +
   "unless the user asked for a template.";
 
-async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" | "fileGenerations") {
+async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" | "fileGenerations"): Promise<boolean> {
   const balance = await getBalance(uid);
-  if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return;
+  if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return false;
   const { consumeDaily } = await import("@/lib/credits.server");
   const result = await consumeDaily(uid, kind);
   if (!result.allowed) throw new Error("You’ve used your " + (kind === "imageGenerations" ? "image generation" : "file generation") + " for today. Your free allowance refreshes tomorrow. Add credits to continue.");
+  return true;
 }
 
 async function enforceFreeDailyUpload(uid: string) {
@@ -87,14 +88,14 @@ export async function runImageGeneration(input: {
   const balance = await getBalance(uid);
 
   if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
-  await enforceFreeDailyGeneration(uid, "imageGenerations");
+  const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
 
   const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
   const { chargeForGeneration } = await import("@/lib/token-pricing.server");
   const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
   if (feature?.enabled === false) throw new Error("This feature is disabled.");
   await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
-  const included = await planIncludesUsage(uid, tier.featureId);
+  const included = dailyIncluded || await planIncludesUsage(uid, tier.featureId);
   const { featurePrice } = await import("@/lib/feature-pricing.server");
   const priceTier = input.quality === "standard" ? "medium.square" : "high.rectangle";
   const { credits: fixedPrice } = await chargeForGeneration(`image.generate.${priceTier}`);
@@ -276,14 +277,11 @@ export async function runPdfGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
-  await enforceFreeDailyGeneration(uid, "fileGenerations");
+  const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
   const balance = await getBalance(uid);
-  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
-  if ((input.attachments?.length ?? 0) > allowedUploads) {
-    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
-  }
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
 
-  const credits = await chargeFeature({
+  const credits = dailyIncluded ? 0 : await chargeFeature({
     uid,
     featureId: "pdf",
     note: `PDF generation (${input.template})`,
@@ -353,14 +351,11 @@ export async function runResumeGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
-  await enforceFreeDailyGeneration(uid, "fileGenerations");
+  const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
   const balance = await getBalance(uid);
-  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
-  if ((input.attachments?.length ?? 0) > allowedUploads) {
-    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
-  }
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
 
-  const credits = await chargeFeature({
+  const credits = dailyIncluded ? 0 : await chargeFeature({
     uid,
     featureId: "resume",
     note: "Resume generation",
@@ -416,15 +411,12 @@ export async function runDocumentGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
-  await enforceFreeDailyGeneration(uid, "fileGenerations");
+  const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
   const spec = DOC_FORMATS[input.format];
   const balance = await getBalance(uid);
-  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
-  if ((input.attachments?.length ?? 0) > allowedUploads) {
-    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
-  }
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
 
-  const credits = await chargeFeature({
+  const credits = dailyIncluded ? 0 : await chargeFeature({
     uid,
     featureId: input.format === "pdf" ? "pdf" : `file_generation_${input.format}`,
     note: `Document generation (${spec.label})`,
@@ -548,17 +540,13 @@ export async function runImageEdit(input: {
   backgroundImage?: StudioAttachment;
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
-  await enforceFreeDailyGeneration(uid, "imageGenerations");
+  const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
   const balance = await getBalance(uid);
-  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
-  const attachmentsCount = 1 + (input.backgroundImage ? 1 : 0);
-  if (attachmentsCount > allowedUploads) {
-    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
-  }
+  await enforceFreeDailyUpload(uid);
 
   const { featurePrice } = await import("@/lib/feature-pricing.server");
-  const credits = await featurePrice("image_edit");
-  await spendCredits({
+  const credits = dailyIncluded ? 0 : await featurePrice("image_edit");
+  if (credits > 0) await spendCredits({
     uid,
     feature: `image-edit-${input.quality}`,
     credits,
