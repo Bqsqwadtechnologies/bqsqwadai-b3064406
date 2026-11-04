@@ -585,55 +585,98 @@ export async function runImageEdit(input: {
   const balance = await getBalance(uid);
   await enforceFreeDailyUpload(uid, 1 + (input.backgroundImage ? 1 : 0));
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
-
   const { featurePrice } = await import("@/lib/feature-pricing.server");
-  const credits = dailyIncluded ? 0 : await featurePrice("image_edit", 0, undefined, input.quality);
-  if (credits > 0) await spendCredits({
-    uid,
-    feature: `image-edit-${input.quality}`,
-    credits,
-    note: `Image edit: ${input.operation}`,
-  });
+  const { priceProviderTokens } = await import("@/lib/usage-billing.server");
+  const reservePrice = dailyIncluded || balance.plan === "admin"
+    ? 0
+    : await featurePrice("image_edit", 0, undefined, input.quality);
+  const requestId = newId();
+  let reserved = 0;
+  let credits = 0;
   let bytes: Uint8Array;
   try {
-    bytes = await editImageBytes({
+    if (reservePrice > 0) {
+      await spendCredits({ uid, feature: `image-edit-${input.quality}.reserve`, credits: reservePrice, requestId, type: "usage", note: `Image edit reservation: ${input.operation}` });
+      reserved = reservePrice;
+    }
+    const edited = await editImageBytes({
       image: input.image,
       operation: input.operation,
       detail: input.detail,
       quality: input.quality,
       backgroundImage: input.backgroundImage,
     });
-  } catch (error) {
-    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runImageEdit" }).catch(() => {});
-    await refundCredits({
-      uid,
-      credits,
-      feature: `image-edit-${input.quality}`,
-      note: "Image edit failed — refunded automatically.",
+    bytes = edited.bytes;
+    const measured = await priceProviderTokens({
+      model: "gpt-image-2.5-sunburst",
+      provider: "openai",
+      feature: "image_edit",
+      planId: balance.plan,
+      inputTokens: edited.usage.inputTokens,
+      inputImageTokens: edited.usage.inputImageTokens,
+      outputTokens: edited.usage.outputTokens,
+      outputImageTokens: edited.usage.outputImageTokens,
     });
+    const measuredCredits = Number(measured.credits || 0);
+    if (!Number.isFinite(measuredCredits) || measuredCredits < 0 ||
+        edited.usage.inputTokens + edited.usage.outputTokens <= 0) {
+      throw new Error("Image edit provider token usage is missing; refusing an unmetered edit.");
+    }
+    if (balance.plan !== "admin" && !dailyIncluded) {
+      if (measuredCredits > reserved) {
+        await spendCredits({
+          uid,
+          feature: `image-edit-${input.quality}.token_usage`,
+          credits: measuredCredits - reserved,
+          requestId,
+          type: "usage",
+          note: "Image edit measured token usage",
+        });
+      } else if (reserved > measuredCredits) {
+        await refundCredits({
+          uid,
+          credits: reserved - measuredCredits,
+          feature: `image-edit-${input.quality}`,
+          reference: requestId,
+          note: "Image edit reservation adjusted to measured token usage",
+        });
+      }
+    }
+    credits = dailyIncluded || balance.plan === "admin" ? 0 : measuredCredits;
+    reserved = 0;
+    await recordProviderUsage({
+      uid, requestId, feature: "image_edit",
+      inputTokens: edited.usage.inputTokens, outputTokens: edited.usage.outputTokens,
+      cachedInputTokens: 0, model: "gpt-image-2.5-sunburst", provider: "openai",
+      estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits,
+      creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total,
+      freeRequest: dailyIncluded, adminBypass: balance.plan === "admin", status: "completed",
+    });
+  } catch (error) {
+    if (reserved > 0) await refundCredits({ uid, credits: reserved, feature: `image-edit-${input.quality}`, reference: requestId, note: "Image edit failed — reservation returned." }).catch(() => {});
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runImageEdit" }).catch(() => {});
     throw error;
   }
   try {
-  const fileName = `${slugify(input.operation)}-${input.quality}.png`;
-  const { url } = await uploadGeneratedFile({ uid, fileName, contentType: "image/png", bytes });
-  return recordGeneration(uid, {
-    kind: "image",
-    title: `Image edit — ${input.operation.replace(/-/g, " ")}`,
-    prompt: input.detail || input.operation,
-    url,
-    fileName,
-    contentType: "image/png",
-    sizeBytes: bytes.length,
-    credits,
-    option: `${QUALITY_LABEL[input.quality]} · edit`,
-  });
+    const fileName = `${slugify(input.operation)}-${input.quality}.png`;
+    const { url } = await uploadGeneratedFile({ uid, fileName, contentType: "image/png", bytes });
+    return recordGeneration(uid, {
+      kind: "image",
+      title: `Image edit — ${input.operation.replace(/-/g, " ")}`,
+      prompt: input.detail || input.operation,
+      url,
+      fileName,
+      contentType: "image/png",
+      sizeBytes: bytes.length,
+      credits,
+      option: `${QUALITY_LABEL[input.quality]} · edit`,
+    });
   } catch (error) {
     if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runImageEdit" }).catch(() => {});
     await refundCredits({ uid, credits, feature: `image-edit-${input.quality}`, reference: newId(), note: "Image edit could not be saved; charge refunded." }).catch(() => {});
     throw error;
   }
 }
-
 /* -------------------------------------------------------------------------- */
 /* Video generation (quality-tiered, timed pricing)                          */
 /* -------------------------------------------------------------------------- */
