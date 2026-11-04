@@ -144,6 +144,8 @@ export const DEFAULT_VIDEO_PRICING: VideoPricing = {
 
 export type DailyLimits = {
   fileUploads: number;
+  imageGenerations: number;
+  fileGenerations: number;
   imageAnalysis: number;
   homeworkHelp: number;
   /** Number of free AI chat requests per calendar day. Server-side source of truth. */
@@ -151,7 +153,9 @@ export type DailyLimits = {
 };
 
 export const DEFAULT_DAILY_LIMITS: DailyLimits = {
-  fileUploads: 3,
+  fileUploads: 1,
+  imageGenerations: 1,
+  fileGenerations: 1,
   imageAnalysis: 3,
   homeworkHelp: 3,
   dailyFreeChatRequests: 5,
