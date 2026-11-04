@@ -28,12 +28,13 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getBucket } from '@/lib/firebase';
 
 async function prepareWallpaperUpload(file: File): Promise<File> {
-  // Firebase Storage rules cap account images below 5 MiB. Resize/compress
-  // large phone photos before upload so normal camera images work reliably.
+  // Normalize every uploaded wallpaper to JPEG, not only oversized files.
+  // This keeps HEIC/PNG/WebP source formats from being unreadable by older
+  // Android BitmapFactory versions after cross-device account sync.
   const limit = 4.7 * 1024 * 1024;
-  if (file.size < limit) return file;
   if (typeof createImageBitmap !== "function") {
-    throw new Error("This browser cannot optimize the selected photo. Please choose an image smaller than 5 MB.");
+    if (file.type === "image/jpeg" && file.size < limit) return file;
+    throw new Error("This browser cannot prepare the selected photo. Please choose a JPEG image smaller than 5 MB.");
   }
   const bitmap = await createImageBitmap(file);
   try {
@@ -44,10 +45,10 @@ async function prepareWallpaperUpload(file: File): Promise<File> {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Could not prepare this photo for upload.");
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.88, 0.8, 0.72, 0.64]) {
+    for (const quality of [0.9, 0.84, 0.78, 0.7, 0.62]) {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       if (blob && blob.size < limit) {
-        const base = file.name.replace(/\.[^.]+$/, "") || "chat-background";
+        const base = file.name.replace(/\\.[^.]+$/, "") || "chat-background";
         return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
       }
     }
