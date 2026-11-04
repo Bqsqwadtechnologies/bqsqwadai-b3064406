@@ -24,9 +24,25 @@ export const OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION = {
   },
 } as const;
 
+/** GPT Image 2.5 Sunburst provider rates in USD per individual token.
+ * Standard rates: text input $5/M, cached text input $1.25/M,
+ * image input $8/M, and image output $30/M.
+ */
+const OPENAI_IMAGE_MODEL_TOKEN_DEFAULTS = {
+  "gpt-image-2.5-sunburst": {
+    inputUsdPerToken: 0.000005,
+    cachedInputUsdPerToken: 0.00000125,
+    inputImageUsdPerToken: 0.000008,
+    outputImageUsdPerToken: 0.00003,
+  },
+} as const;
+
 /** Model-specific provider rates in USD per individual token. */
 export function openAiTokenRatesForModel(modelId: string): PerTokenRates | undefined {
-  const rates = OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION[String(modelId || "").trim().toLowerCase() as keyof typeof OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION];
+  const normalized = String(modelId || "").trim().toLowerCase();
+  const imageRates = OPENAI_IMAGE_MODEL_TOKEN_DEFAULTS[normalized as keyof typeof OPENAI_IMAGE_MODEL_TOKEN_DEFAULTS];
+  if (imageRates) return { ...imageRates };
+  const rates = OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION[normalized as keyof typeof OPENAI_MODEL_TOKEN_DEFAULTS_PER_MILLION];
   if (!rates) return undefined;
   return {
     inputUsdPerToken: rates.inputUsdPerMillion / 1_000_000,
