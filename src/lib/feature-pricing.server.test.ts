@@ -73,4 +73,14 @@ describe("shared feature pricing", () => {
     await expect(featurePrice("video_generation", 30)).resolves.toBe(3);
     await expect(featurePrice("music_render", 30)).resolves.toBe(3);
   });
+
+  it("prices image edits from the same generation quality-tier rules", async () => {
+    mocks.get.mockResolvedValue(null);
+    mocks.list.mockResolvedValue([
+      { id: "medium-square", operation: "image.generate.medium.square", model: "*", status: "active", unit: "none", credits: 0.642, creditsPerUnit: 0, version: 1 },
+      { id: "high-rectangle", operation: "image.generate.high.rectangle", model: "*", status: "active", unit: "none", credits: 3.033, creditsPerUnit: 0, version: 1 },
+    ]);
+    await expect(featurePrice("image_edit", 0, undefined, "standard")).resolves.toBe(0.642);
+    await expect(featurePrice("image_edit", 0, undefined, "hd")).resolves.toBe(3.033);
+  });
 });
