@@ -33,7 +33,7 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
 
   const wallpaperLayer = effectiveWallpaper ? (
     <>
-      <div className="fixed inset-0 pointer-events-none z-[-1]" style={{ 
+      <div className="fixed inset-0 pointer-events-none z-0" style={{ 
         backgroundImage: `url(${effectiveWallpaper})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
@@ -42,7 +42,7 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
         filter: `blur(${theme.blur}px) brightness(${theme.brightness})`
       }} />
       {theme.overlay > 0 && (
-        <div className="fixed inset-0 pointer-events-none z-[-1]" style={{ 
+        <div className="fixed inset-0 pointer-events-none z-0" style={{ 
           backgroundColor: theme.id === 'light' ? 'white' : 'black',
           opacity: theme.overlay
         }} />
