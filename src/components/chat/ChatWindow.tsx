@@ -240,7 +240,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   };
 
   return (
-    <div className="relative isolate flex h-dvh flex-col bg-background">
+    <div className="relative isolate flex h-dvh flex-col bg-transparent">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-1.5 sm:px-3">
         <Button type="button" variant="ghost" size="icon" aria-label={drawerOpen ? "Close navigation" : "Open navigation"} onClick={() => setDrawerOpen((open) => !open)} className="size-10 shrink-0 rounded-xl">{drawerOpen ? <X className="size-5" /> : <Menu className="size-5" />}</Button>
         <LogoMark className="size-6" />
