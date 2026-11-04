@@ -96,8 +96,25 @@ export async function runImageGeneration(input: {
   try {
     const generated = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
     bytes = generated.bytes;
-    const measured = await priceProviderTokens({ model: "gpt-image-1-mini", provider: "openai", feature: tier.featureId, planId: balance.plan, ...generated.usage }).catch(() => ({ providerCostUsd: 0 }));
-    credits = included || balance.plan === "admin" ? 0 : fixedPrice;
+    const measured = await priceProviderTokens({
+      model: "gpt-image-1-mini",
+      provider: "openai",
+      feature: tier.featureId,
+      planId: balance.plan,
+      inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens,
+      inputImageTokens: generated.usage.inputImageTokens,
+      outputTokens: 0,
+      outputImageTokens: 0,
+    }).catch(() => ({
+      providerCostUsd: 0,
+      credits: generated.usage.inputTokens * 0.0001166667 + generated.usage.inputImageTokens * 0.0001458333,
+    }));
+    const inputTokenCredits = Number(measured.credits || 0);
+    if (!included && balance.plan !== "admin" && inputTokenCredits > 0) {
+      await spendCredits({ uid, feature: `${tier.featureId}.input_tokens`, credits: inputTokenCredits, requestId, type: "usage", note: "Image input token usage" });
+      reserved += inputTokenCredits;
+    }
+    credits = included || balance.plan === "admin" ? 0 : fixedPrice + inputTokenCredits;
     reserved = 0;
     await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens, outputTokens: generated.usage.outputImageTokens, cachedInputTokens: 0, model: "gpt-image-1-mini", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
   } catch (error) {
