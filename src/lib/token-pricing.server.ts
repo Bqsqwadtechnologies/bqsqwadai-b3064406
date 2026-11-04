@@ -76,27 +76,38 @@ function toGenerationRule(row: Row): GenerationRule {
 
 
 const MAIN_CHAT_TOKEN_DEFAULTS = [
- { id:"default-openai-gpt-6-luna", model:"gpt-6-luna", inputUsdPerMillion:0.1, cachedInputUsdPerMillion:0.01, outputUsdPerMillion:0.5 },
- { id:"default-openai-gpt-5-6-luna", model:"gpt-5.6-luna", inputUsdPerMillion:0.2, cachedInputUsdPerMillion:0.02, outputUsdPerMillion:1.2 },
+  {
+    id: "default-openai-gpt-6-luna",
+    model: "gpt-6-luna",
+    inputUsdPerMillion: 0.1,
+    cachedInputUsdPerMillion: 0.01,
+    outputUsdPerMillion: 0.5,
+    inputCreditsPerToken: 0.000005833333333333333,
+    cachedInputCreditsPerToken: 0.0000005833333333333333,
+    outputCreditsPerToken: 0.000029166666666666667,
+  },
+  {
+    id: "default-openai-gpt-5-6-luna",
+    model: "gpt-5.6-luna",
+    inputUsdPerMillion: 0.2,
+    cachedInputUsdPerMillion: 0.02,
+    outputUsdPerMillion: 1.2,
+    inputCreditsPerToken: 0.000011666666666666667,
+    cachedInputCreditsPerToken: 0.0000011666666666666667,
+    outputCreditsPerToken: 0.00007,
+  },
 ] as const;
-const BQ_CREDIT_USD_VALUE = 0.12;
-const CUSTOMER_COST_MULTIPLIER = 7;
-const customerCreditsPerProviderToken = (usdPerMillion: number) =>
- (usdPerMillion / 1_000_000 / BQ_CREDIT_USD_VALUE) * CUSTOMER_COST_MULTIPLIER;
 
 async function ensureMainChatTokenDefaults(): Promise<void> {
  const existing = await adminListDocs("tokenPricingRules");
  for (const defaults of MAIN_CHAT_TOKEN_DEFAULTS) {
   if (existing.some(row => String(row.provider || "").toLowerCase()==="openai" && String(row.model || "").toLowerCase()===defaults.model && String(row.customerClass || "all").toLowerCase()==="all")) continue;
-  const input = customerCreditsPerProviderToken(defaults.inputUsdPerMillion);
-  const cached = customerCreditsPerProviderToken(defaults.cachedInputUsdPerMillion);
-  const output = customerCreditsPerProviderToken(defaults.outputUsdPerMillion);
   const record: TokenRule = {
    id:defaults.id, model:defaults.model, provider:"openai", customerClass:"all",
    inputUsdPerMillion:defaults.inputUsdPerMillion, cachedInputUsdPerMillion:defaults.cachedInputUsdPerMillion, outputUsdPerMillion:defaults.outputUsdPerMillion,
    inputUsdPerToken:defaults.inputUsdPerMillion/1_000_000, cachedInputUsdPerToken:defaults.cachedInputUsdPerMillion/1_000_000, outputUsdPerToken:defaults.outputUsdPerMillion/1_000_000,
-   inputCreditsPerToken:input, cachedInputCreditsPerToken:cached, outputCreditsPerToken:output,
-   inputCreditsPer1k:input*1_000, cachedInputCreditsPer1k:cached*1_000, outputCreditsPer1k:output*1_000,
+   inputCreditsPerToken:defaults.inputCreditsPerToken, cachedInputCreditsPerToken:defaults.cachedInputCreditsPerToken, outputCreditsPerToken:defaults.outputCreditsPerToken,
+   inputCreditsPer1k:defaults.inputCreditsPerToken*1_000, cachedInputCreditsPer1k:defaults.cachedInputCreditsPerToken*1_000, outputCreditsPer1k:defaults.outputCreditsPerToken*1_000,
    minimumCredits:0, status:"active", effectiveFrom:now(), plans:[], features:[], version:1, updatedAt:now(),
   };
   await adminSetDoc(`tokenPricingRules/${defaults.id}`,record as never);
