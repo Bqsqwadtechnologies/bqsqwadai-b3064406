@@ -71,7 +71,9 @@ export async function featurePrice(name: string, units = 0, modelId?: string, im
   const operation = feature === "image_edit" && imageEditQuality
     ? `image.generate.${editTier}.square`
     : operationForFeature(feature);
-  const generationRules = feature === "image_edit" && imageEditQuality\n    ? await (await import("@/lib/token-pricing.server")).listGenerationRules()\n    : await adminListDocs("generationCostRules").catch(() => []);
+  const generationRules = feature === "image_edit" && imageEditQuality
+    ? await (await import("@/lib/token-pricing.server")).listGenerationRules()
+    : await adminListDocs("generationCostRules").catch(() => []);
   const generationRule = generationRules
     .filter((row) =>
       String(row.operation || "") === operation &&
