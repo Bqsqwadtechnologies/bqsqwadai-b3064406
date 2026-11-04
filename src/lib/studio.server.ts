@@ -339,21 +339,31 @@ export async function generateImageBytes(
       ? "\n\nUse the attached image(s) as the base: apply the requested edit and keep the subject recognisable."
       : ""
   }`;
-  const res = await fetch("https://api.openai.com/v1/images/generations", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${getOpenAiApiKey()}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      // gpt-image-1 is the image model available to the OpenAI service account.
+  const endpoint = refs.length > 0 ? "https://api.openai.com/v1/images/edits" : "https://api.openai.com/v1/images/generations";
+  const headers: Record<string, string> = { authorization: `Bearer ${getOpenAiApiKey()}` };
+  let requestBody: BodyInit;
+  if (refs.length > 0) {
+    const form = new FormData();
+    form.append("model", "gpt-image-1");
+    form.append("prompt", instruction);
+    form.append("n", "1");
+    form.append("size", quality === "standard" ? "1024x1024" : "1536x1024");
+    form.append("quality", quality === "standard" ? "medium" : "high");
+    for (const ref of refs.slice(0, 2)) {
+      form.append("image[]", new Blob([decodeDataUrl(ref.dataUrl)], { type: ref.mimeType }), ref.name || "reference-image.png");
+    }
+    requestBody = form;
+  } else {
+    headers["content-type"] = "application/json";
+    requestBody = JSON.stringify({
       model: "gpt-image-1",
       prompt: instruction,
       n: 1,
       size: quality === "standard" ? "1024x1024" : "1536x1024",
       quality: quality === "standard" ? "medium" : "high",
-    }),
-  });
+    });
+  }
+  const res = await fetch(endpoint, { method: "POST", headers, body: requestBody });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     if (res.status === 429) throw new Error("Image service is busy. Please try again shortly.");
