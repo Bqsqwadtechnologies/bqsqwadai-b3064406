@@ -4,7 +4,7 @@
  * Customer-facing AI prices are configured in credits per token or operation.
  * Provider cost data is optional internal telemetry and never sets customer charges.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
@@ -61,6 +61,24 @@ const BLANK_GENERATION: GenerationRule = {
   version: 1,
   updatedAt: "",
 };
+
+function DecimalRateInput({ value, onChange, ariaLabel }: { value: number; onChange: (value: number) => void; ariaLabel: string }) {
+  const [text, setText] = useState(Number.isFinite(value) ? value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 15 }) : "");
+  const lastValue = useRef(value);
+  useEffect(() => {
+    if (!Object.is(value, lastValue.current)) {
+      lastValue.current = value;
+      setText(Number.isFinite(value) ? value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 15 }) : "");
+    }
+  }, [value]);
+  return <Input type="text" inputMode="decimal" autoComplete="off" maxLength={32} aria-label={ariaLabel} value={text} onChange={(event) => {
+    const next = event.target.value;
+    if (!/^\\d*(?:\\.\\d{0,15})?$/.test(next)) return;
+    setText(next);
+    const parsed = next === "" || next === "." ? 0 : Number(next);
+    if (Number.isFinite(parsed)) { lastValue.current = parsed; onChange(parsed); }
+  }} />;
+}
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -136,9 +154,9 @@ export function AdminTokenPricing() {
                 <option value="paid">Paid customers (purchased credits or active subscription)</option>
               </select>
             </label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><Input type="number" min={0} step="0.0000000001" aria-label="inputCreditsPerToken" value={Number.isFinite(creditsPerToken(tokenDraft)) ? String(creditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><Input type="number" min={0} step="0.0000000001" aria-label="cachedInputCreditsPerToken" value={Number.isFinite(cachedInputCreditsPerToken(tokenDraft)) ? String(cachedInputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
-            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><Input type="number" min={0} step="0.0000000001" aria-label="outputCreditsPerToken" value={Number.isFinite(outputCreditsPerToken(tokenDraft)) ? String(outputCreditsPerToken(tokenDraft)) : ""} onChange={(e) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: e.target.value === "" ? Number.NaN : Number(e.target.value) }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per input token</span><DecimalRateInput ariaLabel="inputCreditsPerToken" value={creditsPerToken(tokenDraft)} onChange={(value) => setTokenDraft((p) => ({ ...p, inputCreditsPerToken: value }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per cached input token</span><DecimalRateInput ariaLabel="cachedInputCreditsPerToken" value={cachedInputCreditsPerToken(tokenDraft)} onChange={(value) => setTokenDraft((p) => ({ ...p, cachedInputCreditsPerToken: value }))} /></label>
+            <label className="text-xs"><span className="text-muted-foreground">Customer credits per output token</span><DecimalRateInput ariaLabel="outputCreditsPerToken" value={outputCreditsPerToken(tokenDraft)} onChange={(value) => setTokenDraft((p) => ({ ...p, outputCreditsPerToken: value }))} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
