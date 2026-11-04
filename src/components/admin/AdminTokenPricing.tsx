@@ -118,12 +118,10 @@ export function AdminTokenPricing() {
         <div className="panel space-y-4 p-5">
           <h3 className="font-semibold">{tokenDraft.id ? "Edit token rate" : "New token rate"}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input
             <select aria-label="BQ model" value={tokenDraft.model || "gpt-6-luna"} onChange={(e) => setTokenDraft((p) => ({ ...p, model: e.target.value }))} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm">
               <option value="gpt-6-luna">BQ-7-Star · gpt-6-luna</option>
               <option value="gpt-5.6-luna">BQ-Codron · gpt-5.6-luna</option>
             </select>
-            />
             <Input
               value={tokenDraft.provider}
               onChange={(e) => setTokenDraft((p) => ({ ...p, provider: e.target.value }))}
