@@ -903,7 +903,6 @@ export async function grantSubscriptionCredits(input: {
     subExpiresAt: expiresAt,
     subscriptionPlan: input.planId,
     hasEverPurchasedCredits: true,
-    hasEverSubscribed: true,
     dailyFreeCredits: 0,
     subscriptionPeriod: input.period,
     updatedAt: new Date(),
