@@ -194,7 +194,7 @@ ${escapeRtf(body)}
       return;
     }
     // Honest fallback: projects live under Organization / Studio; do not fake success.
-    toast.message("Open Organization AI or Workspace / Studio to add this conversation to a project.");
+    toast.message("Open Organization AI to add this conversation to a project.");
     void navigate({ to: "/organization" as any });
   };
 
@@ -322,14 +322,6 @@ ${escapeRtf(body)}
           >
             <Link to="/connectors" className="flex items-center gap-2">
               Connectors
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            asChild
-            className="h-10 rounded-xl px-3 text-sm font-medium transition-colors focus:bg-primary/10"
-          >
-            <Link to="/studio" className="flex items-center gap-2">
-              Workspace / Studio
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
