@@ -49,7 +49,7 @@ describe("website-admin credit pricing", () => {
 
   it("preserves independently configured fixed search prices", () => {
     expect(DEFAULT_SEARCH_CREDITS["web.search"]).toBe(1.7);
-    expect(DEFAULT_SEARCH_CREDITS["web.research"]).toBe(5);
+    expect(DEFAULT_SEARCH_CREDITS["web.research"]).toBe(7);
   });
 
   it("keeps legacy policy normalization from changing explicit customer credit rates", () => {
