@@ -131,6 +131,7 @@ export const quoteFeature = createServerFn({ method: "POST" })
 const dailyInput = z.object({
   idToken: z.string().min(20),
   kind: z.enum(["fileUploads", "imageGenerations", "fileGenerations", "imageAnalysis", "homeworkHelp"]),
+  count: z.number().int().min(1).max(20).optional(),
 });
 
 export const consumeDailyAllowance = createServerFn({ method: "POST" })
@@ -142,20 +143,28 @@ export const consumeDailyAllowance = createServerFn({ method: "POST" })
     const credits = await import("./credits.server");
     const balance = await credits.getBalance(user.uid);
     if (balance.plan === "admin") return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, paid: true };
+    const count = data.count ?? 1;
     if (balance.permanent + balance.subscription > 0) {
       if (data.kind === "fileUploads") {
         const { chargeForGeneration } = await import("./token-pricing.server");
-        const { credits: uploadCost } = await chargeForGeneration("chat.background_upload");
-        await credits.spendCredits({ uid: user.uid, feature: "chat.background_upload", credits: uploadCost, type: "usage", note: "File upload" });
+        const { credits: perUpload } = await chargeForGeneration("chat.background_upload");
+        await credits.spendCredits({
+          uid: user.uid, feature: "chat.background_upload", credits: perUpload * count,
+          type: "usage", note: count === 1 ? "File upload" : "File uploads",
+        });
       }
       return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, paid: true };
     }
-    const result = await credits.consumeDaily(user.uid, data.kind);
-    if (!result.allowed) {
-      const label = data.kind === "fileUploads" ? "file upload" : data.kind === "imageGenerations" ? "image generation" : data.kind === "fileGenerations" ? "file generation" : "this free feature";
-      throw new Error("You’ve used your " + label + " for today. Your free allowance refreshes tomorrow. Add credits to continue.");
+    if (count > 1 && data.kind === "fileUploads") {
+      throw new Error("Your daily free credit covers one file upload. Buy credits to upload more files.");
     }
-    return result;
+    await credits.spendDailyFreeCredit({
+      uid: user.uid,
+      feature: data.kind,
+      note: data.kind === "fileUploads" ? "Daily free file upload" :
+        data.kind === "imageGenerations" ? "Daily free image generation" : "Daily free file generation",
+    });
+    return { allowed: true, used: 1, limit: 1, dailyFreeCredit: true };
   });
 
 /* -------------------------------------------------------------------------- */
