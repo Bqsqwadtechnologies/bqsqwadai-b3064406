@@ -119,15 +119,13 @@ export async function runImageGeneration(input: {
 
   if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
   const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const { chargeForGeneration } = await import("@/lib/token-pricing.server");
   const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
   if (feature?.enabled === false) throw new Error("This feature is disabled.");
   await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
   const included = dailyIncluded || await planIncludesUsage(uid, tier.featureId);
-  const { featurePrice } = await import("@/lib/feature-pricing.server");
-  const priceTier = input.quality === "standard" ? "medium.square" : "high.rectangle";
-  const { credits: fixedPrice } = await chargeForGeneration(`image.generate.${priceTier}`);
+  // Tiny preflight hold only; final image cost is settled from actual provider tokens.
+  const fixedPrice = 0.00001;
   const requestId = newId();
   let reserved = 0;
   let credits = 0;
@@ -585,11 +583,9 @@ export async function runImageEdit(input: {
   const balance = await getBalance(uid);
   await enforceFreeDailyUpload(uid, 1 + (input.backgroundImage ? 1 : 0));
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
-  const { featurePrice } = await import("@/lib/feature-pricing.server");
   const { priceProviderTokens } = await import("@/lib/usage-billing.server");
-  const reservePrice = dailyIncluded || balance.plan === "admin"
-    ? 0
-    : await featurePrice("image_edit", 0, undefined, input.quality);
+  // The shared GPT Image token rule is the price; this is only a tiny preflight hold.
+  const reservePrice = dailyIncluded || balance.plan === "admin" ? 0 : 0.00001;
   const requestId = newId();
   let reserved = 0;
   let credits = 0;
