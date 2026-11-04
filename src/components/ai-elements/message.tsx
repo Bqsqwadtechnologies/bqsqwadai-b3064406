@@ -23,7 +23,8 @@ import {
   Volume2, 
   Pause,
   Share2,
-  FileText
+  FileText,
+  RotateCcw
 } from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -366,6 +367,8 @@ export type MessageToolbarProps = ComponentProps<"div"> & {
   onText?: () => void;
   isSpeaking?: boolean;
   onShare?: () => void;
+  onRegenerate?: () => void;
+  disabled?: boolean;
 };
 
 export const MessageToolbar = ({ 
@@ -380,6 +383,8 @@ export const MessageToolbar = ({
   onText,
   isSpeaking,
   onShare,
+  onRegenerate,
+  disabled = false,
   ...props 
 }: MessageToolbarProps) => {
   const [copied, setCopied] = useState(false);
@@ -541,6 +546,19 @@ export const MessageToolbar = ({
           <ThumbsDown size={18} />
           <span className="hidden sm:inline">Dislike</span>
         </MessageAction>
+
+        {onRegenerate && (
+          <MessageAction
+            tooltip="Regenerate response"
+            size="icon-sm"
+            disabled={disabled}
+            onClick={onRegenerate}
+            className="h-9 min-w-[36px] px-3 text-silver hover:bg-white/10 hover:text-white rounded-lg flex items-center gap-2 text-sm font-bold"
+          >
+            <RotateCcw size={18} />
+            <span className="hidden sm:inline">Regenerate</span>
+          </MessageAction>
+        )}
 
         {(onVoice || content) && (
           <MessageAction 
