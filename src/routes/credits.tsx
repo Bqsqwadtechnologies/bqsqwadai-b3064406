@@ -306,7 +306,7 @@ function CreditStore() {
             <Gift className="mt-0.5 size-4 shrink-0 text-neon" />
             <p className="text-muted-foreground">
               <span className="font-semibold text-foreground">You have no paid credits remaining.</span>{" "}
-              Your daily free allowance is still available where eligible. Buy a one-time credit add-on to top up your existing balance, or choose a subscription for recurring allowances. Add-ons do not renew automatically.
+              If you have never purchased credits or subscribed, one daily free credit can cover one upload or one generation. Otherwise, buy credits to continue. Choose a subscription for recurring allowances.
             </p>
           </div>
           <Button variant="hero" size="sm" className="shrink-0" onClick={() => setActiveTab("addons")}>
