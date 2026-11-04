@@ -454,7 +454,7 @@ export interface PromptInputMessage {
   files: FileUIPart[];
 }
 
-export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" | "onError"> & {
+export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" | "onError"> & {\n  inputGroupClassName?: string;
   // e.g., "image/*" or leave undefined for any
   accept?: string;
   multiple?: boolean;
@@ -869,7 +869,7 @@ export const PromptInput = ({
         type="file"
       />
       <form className={cn("w-full", className)} onSubmit={handleSubmit} ref={formRef} {...props}>
-        <InputGroup className="overflow-hidden border-2 border-neon/40 focus-within:border-neon focus-within:ring-1 focus-within:ring-neon/20 shadow-[0_0_20px_-12px_rgba(59,130,246,0.3)] bg-black/40 backdrop-blur-sm">
+        <InputGroup className={cn("overflow-hidden border-2 border-neon/40 focus-within:border-neon focus-within:ring-1 focus-within:ring-neon/20 shadow-[0_0_20px_-12px_rgba(59,130,246,0.3)] bg-black/40 backdrop-blur-sm", inputGroupClassName)}>
           {children}
         </InputGroup>
       </form>
