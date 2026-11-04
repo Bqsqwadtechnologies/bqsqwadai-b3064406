@@ -78,7 +78,7 @@ it("preserves partial website chat output after a stream interruption", async ()
 it("routes website image, music and live-camera charges through Admin Live Credit Pricing", async () => {
   const studio = await readFile(resolve(process.cwd(), "src/lib/studio-actions.server.ts"), "utf8");
   const camera = await readFile(resolve(process.cwd(), "src/lib/credits.functions.ts"), "utf8");
-  expect(studio).toContain('const fixedPrice = await featurePrice("image_generation")');
+  expect(studio).toContain('const { credits: fixedPrice } = await chargeForGeneration(`image.generate.${priceTier}`)');
   expect(studio).toContain('const credits = await featurePrice("music_render", input.seconds)');
   expect(studio).toContain('const credits = await featurePrice("video_generation", seconds)');
   expect(camera).toContain('const perSecond = generation.camera[quality]');

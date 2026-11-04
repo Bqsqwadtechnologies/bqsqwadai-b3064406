@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn() }));
-vi.mock("@/lib/firebase-admin.server", () => ({ adminListDocs: mocks.list, adminSetDoc: mocks.set, adminDeleteDoc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn(), get: vi.fn() }));
+vi.mock("@/lib/firebase-admin.server", () => ({ adminListDocs: mocks.list, adminSetDoc: mocks.set, adminGetDoc: mocks.get, adminDeleteDoc: vi.fn() }));
 vi.mock("@/lib/business.server", () => ({ newId: () => "new-rate" }));
 import { chargeForGeneration, saveTokenRule, resolveTokenRule } from "./token-pricing.server";
 import type { TokenRule } from "./token-pricing";
 
 const rate: TokenRule = { id: "", model: "specific-model", provider: "openai", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, status: "active", effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
-beforeEach(() => { vi.clearAllMocks(); mocks.list.mockResolvedValue([]); mocks.set.mockResolvedValue(undefined); });
+beforeEach(() => { vi.clearAllMocks(); mocks.list.mockResolvedValue([]); mocks.set.mockResolvedValue(undefined); mocks.get.mockResolvedValue(null); });
 describe("admin provider rates and separate search prices", () => {
   it("allows active customer credit rates without requiring provider USD costs", async () => {
     const saved = await saveTokenRule({ ...rate, cachedInputCreditsPer1k: 0.0000001 });
