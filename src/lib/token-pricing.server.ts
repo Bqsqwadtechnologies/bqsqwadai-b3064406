@@ -113,7 +113,7 @@ const MAIN_CHAT_TOKEN_DEFAULTS = [
 async function ensureMainChatTokenDefaults(): Promise<void> {
  const existing = await adminListDocs("tokenPricingRules");
  for (const defaults of MAIN_CHAT_TOKEN_DEFAULTS) {
-  if (existing.some(row => String(row.provider || "").toLowerCase()==="openai" && String(row.model || "").toLowerCase()===defaults.model && String(row.customerClass || "all").toLowerCase()==="all")) continue;
+  const existingRule = existing.find(row => String(row.provider || "").toLowerCase() === "openai" && String(row.model || "").toLowerCase() === defaults.model && String(row.customerClass || "all").toLowerCase() === "all");
   const record: TokenRule = {
    id:defaults.id, model:defaults.model, provider:"openai", customerClass:"all",
    inputUsdPerMillion:defaults.inputUsdPerMillion, cachedInputUsdPerMillion:defaults.cachedInputUsdPerMillion, outputUsdPerMillion:defaults.outputUsdPerMillion,
@@ -122,7 +122,12 @@ async function ensureMainChatTokenDefaults(): Promise<void> {
    inputCreditsPer1k:defaults.inputCreditsPerToken*1_000, cachedInputCreditsPer1k:defaults.cachedInputCreditsPerToken*1_000, outputCreditsPer1k:defaults.outputCreditsPerToken*1_000,
    minimumCredits:0, status:"active", effectiveFrom:now(), plans:[], features:[], version:1, updatedAt:now(),
   };
-  await adminSetDoc(`tokenPricingRules/${defaults.id}`,record as never);
+  if (existingRule) {
+   const patch = Object.fromEntries(Object.entries(record).filter(([key]) => existingRule[key] === undefined || existingRule[key] === null));
+   if (Object.keys(patch).length) await adminSetDoc(`tokenPricingRules/${String(existingRule.id || defaults.id)}`, { ...patch, updatedAt: now() } as never);
+  } else {
+   await adminSetDoc(`tokenPricingRules/${defaults.id}`,record as never);
+  }
  }
  const imageModel = {
   id: "default-openai-gpt-image-2-5-sunburst",
@@ -152,7 +157,11 @@ async function ensureMainChatTokenDefaults(): Promise<void> {
   version: 1,
   updatedAt: now(),
  };
- if (!existing.some(row => String(row.provider || "").toLowerCase() === "openai" && String(row.model || "").toLowerCase() === imageModel.model && String(row.customerClass || "all").toLowerCase() === "all")) {
+ const existingImageRule = existing.find(row => String(row.provider || "").toLowerCase() === "openai" && String(row.model || "").toLowerCase() === imageModel.model && String(row.customerClass || "all").toLowerCase() === "all");
+ if (existingImageRule) {
+  const patch = Object.fromEntries(Object.entries(imageModel).filter(([key]) => existingImageRule[key] === undefined || existingImageRule[key] === null));
+  if (Object.keys(patch).length) await adminSetDoc(`tokenPricingRules/${String(existingImageRule.id || imageModel.id)}`, { ...patch, updatedAt: now() } as never);
+ } else {
   await adminSetDoc(`tokenPricingRules/${imageModel.id}`, imageModel as never);
  }
 }
