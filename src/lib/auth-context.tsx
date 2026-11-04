@@ -9,8 +9,7 @@ import {
 } from "react";
 import { reportSignIn } from "@/lib/alerts.functions";
 import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/auth";
-import { getFirebaseAuth, getDb } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
+import { getFirebaseAuth } from "@/lib/firebase";
 import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functions";
 import { applyVoicePreference } from "@/lib/voice-preference";
 import { claimReferral } from "@/lib/referral-program.functions";
@@ -150,22 +149,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, []);
 
-  // Listen to the canonical account document so a wallpaper uploaded from
-  // Android appears in an already-open website session without requiring logout.
+  // Refresh the canonical server-owned profile periodically so a wallpaper
+  // uploaded from Android appears in an already-open website session. Browser
+  // Firestore reads remain disabled; this uses the authenticated server function.
   useEffect(() => {
     if (!user?.uid) return;
-    const unsubscribe = onSnapshot(
-      doc(getDb(), "users", user.uid),
-      (snapshot) => {
-        const remote = snapshot.data();
-        if (!remote || remote.uid !== user.uid) return;
-        setProfile((current) => current?.uid === user.uid
-          ? { ...current, ...remote, uid: user.uid } as UserProfile
-          : current);
-      },
-      (error) => console.warn("Account appearance sync is temporarily unavailable.", error),
-    );
-    return unsubscribe;
+    let active = true;
+    const refreshRemoteProfile = async () => {
+      try {
+        const current = getFirebaseAuth().currentUser;
+        if (!current || current.uid !== user.uid) return;
+        const idToken = await current.getIdToken();
+        const fresh = (await getMyProfile({ data: { idToken } })) as UserProfile | null;
+        if (active && fresh?.uid === user.uid) setProfile(fresh);
+      } catch {
+        // Keep the last successfully loaded account profile during outages.
+      }
+    };
+    const timer = window.setInterval(() => void refreshRemoteProfile(), 30000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [user?.uid]);
 
   // Apply the account's canonical appearance after profile sync. This is what
