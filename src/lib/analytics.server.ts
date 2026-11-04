@@ -42,6 +42,8 @@ export async function logUsage(entry: {
   inputTokens?: number;
   outputTokens?: number;
   webSearch?: boolean;
+  creditsCharged?: number;
+  providerCostUsd?: number;
 }): Promise<void> {
   try {
     const inputTokens = Math.max(0, Math.round(entry.inputTokens ?? 0));
@@ -54,6 +56,8 @@ export async function logUsage(entry: {
       outputTokens,
       totalTokens: inputTokens + outputTokens,
       webSearch: entry.webSearch === true,
+      creditsCharged: Math.max(0, Number(entry.creditsCharged ?? 0)),
+      providerCostUsd: Math.max(0, Number(entry.providerCostUsd ?? 0)),
       createdAt: new Date().toISOString(),
     });
   } catch (error) {

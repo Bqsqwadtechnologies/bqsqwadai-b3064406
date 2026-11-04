@@ -693,7 +693,7 @@ export async function runVideoGenerate(input: {
   const plannedSeconds = segments.reduce((total, segment) => total + segment.seconds, 0);
   let charged = credits;
   if (plannedSeconds > 0 && plannedSeconds < seconds) {
-    const adjusted = Math.min(credits, videoGenerationCost(quality, plannedSeconds));
+    const adjusted = Math.min(credits, timedCost(rate, plannedSeconds));
     const difference = Math.round((credits - adjusted) * 100) / 100;
     if (difference > 0) {
       await refundCredits({

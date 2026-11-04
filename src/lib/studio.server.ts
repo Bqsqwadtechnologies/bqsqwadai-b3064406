@@ -9,6 +9,7 @@ import { resolveChatModel } from "@/lib/ai-gateway.server";
 import {
   buildDocx,
   buildPdf,
+  buildZip,
   markdownToBlocks,
   type MusicSpec,
   type PdfBlock,
