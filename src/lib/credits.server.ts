@@ -1228,7 +1228,10 @@ export async function consumeDaily(
   kind: DailyKind,
 ): Promise<{ allowed: boolean; used: number; limit: number }> {
   const pricing = await getPricing();
-  const limit = Math.max(0, Number(pricing.dailyLimits[kind]) || 0);
+  const configuredLimit = Math.max(0, Number(pricing.dailyLimits[kind]) || 0);
+  const limit = ["fileUploads", "imageGenerations", "fileGenerations"].includes(kind)
+    ? Math.min(1, configuredLimit)
+    : configuredLimit;
   const profile = await adminGetDoc(`users/${uid}`);
   if (isAdminProfile(profile)) return { allowed: true, used: 0, limit: ADMIN_CREDITS };
   const usage = await getDailyUsage(uid);
