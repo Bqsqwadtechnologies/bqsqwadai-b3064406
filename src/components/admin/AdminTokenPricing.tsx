@@ -73,7 +73,7 @@ function DecimalRateInput({ value, onChange, ariaLabel }: { value: number; onCha
   }, [value]);
   return <Input type="text" inputMode="decimal" autoComplete="off" maxLength={32} aria-label={ariaLabel} value={text} onChange={(event) => {
     const next = event.target.value;
-    if (!/^\d*(?:\\.\d{0,15})?$/.test(next)) return;
+    if (!/^\d*(?:\.\d{0,15})?$/.test(next)) return;
     setText(next);
     const parsed = next === "" || next === "." ? 0 : Number(next);
     if (Number.isFinite(parsed)) { lastValue.current = parsed; onChange(parsed); }
