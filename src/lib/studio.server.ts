@@ -350,7 +350,7 @@ export async function generateImageBytes(
     form.append("size", quality === "standard" ? "1024x1024" : "1536x1024");
     form.append("quality", quality === "standard" ? "medium" : "high");
     for (const ref of refs.slice(0, 2)) {
-      form.append("image[]", new Blob([decodeDataUrl(ref.dataUrl)], { type: ref.mimeType }), ref.name || "reference-image.png");
+      form.append("image[]", new Blob([new Uint8Array(decodeDataUrl(ref.dataUrl))], { type: ref.mimeType }), ref.name || "reference-image.png");
     }
     requestBody = form;
   } else {

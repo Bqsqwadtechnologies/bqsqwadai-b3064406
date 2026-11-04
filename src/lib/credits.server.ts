@@ -766,14 +766,14 @@ export async function refundDailyFreeCredit(input: { uid: string; feature: strin
   const configuredDailyCredits = Number(config?.credits ?? 1);
   if (!freeCreditEnabled || !Number.isFinite(configuredDailyCredits) || configuredDailyCredits < 1) return;
   const restored = await adminUpdateAtomic(`users/${input.uid}`, current => {
-    if (!current) return { patches: {}, result: false };
+    if (!current) return { patch: {}, result: false };
     const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
       (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
     if (everPaid || String(current.dailyFreeCreditsDate || "") !== String(profile.dailyFreeCreditsDate || "")) {
-      return { patches: {}, result: false };
+      return { patch: {}, result: false };
     }
     const live = readBalance(current);
-    if (live.daily >= 1) return { patches: {}, result: false };
+    if (live.daily >= 1) return { patch: {}, result: false };
     return { patch: { dailyFreeCredits: 1, dailyFreeCreditsDate: live.dailyDate, updatedAt: new Date().toISOString() }, result: true };
   });
   if (restored) {
@@ -1317,7 +1317,7 @@ export async function consumeDaily(
   const path = `dailyUsage/${uid}_${usage.date}`;
   return adminUpdateAtomic(path, (current) => {
     const currentUsed = Math.max(0, Number(current?.[kind]) || 0);
-    if (currentUsed >= limit) return { patches: {}, result: { allowed: false, used: currentUsed, limit } };
+    if (currentUsed >= limit) return { patch: {}, result: { allowed: false, used: currentUsed, limit } };
     const nextUsed = currentUsed + 1;
     return { patch: { uid, date: usage.date, [kind]: nextUsed, updatedAt: new Date().toISOString() }, result: { allowed: true, used: nextUsed, limit } };
   });
