@@ -271,10 +271,10 @@ const DEFAULT_GENERATION_RULES: Array<{
   },
   {
     "operation": "web.search",
-    "label": "Web search",
-    "credits": 25.5,
-    "creditsPerUnit": 0,
-    "unit": "none"
+    "label": "Tavily web search · per returned website",
+    "credits": 0,
+    "creditsPerUnit": 0.2,
+    "unit": "page"
   },
   {
     "operation": "web.research",
@@ -320,8 +320,8 @@ const DEFAULT_GENERATION_RULES: Array<{
   },
   {
     "operation": "feature.connector_action",
-    "label": "Connector action",
-    "credits": 2.189325,
+    "label": "Connector action · per call",
+    "credits": 0.4,
     "creditsPerUnit": 0,
     "unit": "none"
   },
@@ -334,12 +334,12 @@ const DEFAULT_GENERATION_RULES: Array<{
   }
 ];
 
-const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v2";
+const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v3";
 const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate", "chat.background_upload", "team.member_message"]);
 
 async function ensureDefaultGenerationRules(): Promise<void> {
   const marker = await adminGetDoc(PRICING_DEFAULTS_MARKER);
-  if (marker?.applied === true && Number(marker.version) >= 2) return;
+  if (marker?.applied === true && Number(marker.version) >= 3) return;
 
   const existingRows = await adminListDocs("generationCostRules");
   for (const defaults of DEFAULT_GENERATION_RULES) {
@@ -361,14 +361,14 @@ async function ensureDefaultGenerationRules(): Promise<void> {
       unit: defaults.unit,
       status: "active",
       version: Math.max(1, Number(wildcard?.version || 0) + (wildcard ? 1 : 0)),
-      seededDefaultVersion: 2,
+      seededDefaultVersion: 3,
       updatedAt: now(),
     } as never);
   }
 
   await adminSetDoc(PRICING_DEFAULTS_MARKER, {
     applied: true,
-    version: 2,
+    version: 3,
     updatedAt: now(),
     source: "Admin Live Credit Pricing defaults",
   } as never);
