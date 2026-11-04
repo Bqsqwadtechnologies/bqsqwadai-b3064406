@@ -269,7 +269,10 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
     // A timezone edit alone must never replenish a spent allowance.
     const configuredCredits = Number(config?.credits ?? 1);
     const grantAmount = Number.isFinite(configuredCredits) ? Math.min(10000, Math.max(0, configuredCredits)) : 1;
-    const daily = enabled ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
+    const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
+      (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
+    const eligible = !everPaid;
+    const daily = enabled && eligible ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
     return { patch: { dailyFreeCredits: daily, dailyFreeCreditsDate: today,
       dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
       ...(reset && enabled ? { dailyFreeCreditsGrantedAt: now.toISOString() } : {}) }, result: true };
@@ -711,6 +714,34 @@ export async function spendCredits(input: {
   return after;
 }
 
+/**
+ * Spend exactly one shared daily free credit on one eligible operation.
+ * The daily credit is a real account-balance deduction, not just a usage counter.
+ */
+export async function spendDailyFreeCredit(input: { uid: string; feature: string; note?: string }): Promise<CreditBalance> {
+  await ensureSharedAllowances(input.uid);
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile) throw new Error("Account not found.");
+  if (isAdminProfile(profile)) return readBalance(profile);
+  const after = await adminUpdateAtomic(`users/${input.uid}`, current => {
+    if (!current) throw new Error("Account not found.");
+    if (current.suspended === true) throw new Error("Your account is suspended.");
+    const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
+      (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
+    if (everPaid) throw new Error("You need purchased credits to use this feature. Visit the Credit Store to top up.");
+    const live = readBalance(current);
+    if (live.daily < 1) throw new Error("You’ve used your free credit for today. Your free credit refreshes tomorrow. Buy credits to continue.");
+    const next: CreditBalance = { ...live, daily: roundCredits(live.daily - 1), total: roundCredits(live.total - 1) };
+    return { patch: { dailyFreeCredits: next.daily, dailyFreeCreditsDate: live.dailyDate, updatedAt: new Date().toISOString() }, result: next };
+  });
+  await writeLedger({
+    uid: input.uid, type: "usage", feature: input.feature, credits: -1,
+    balanceAfter: after.total, note: input.note ?? "Daily free credit used",
+    metadata: JSON.stringify({ bucket: "dailyFreeCredits", dailyDate: after.dailyDate }).slice(0, 1000),
+  });
+  return after;
+}
+
 /** Add permanent (never-expiring) credits. */
 export async function grantCredits(input: {
   uid: string;
@@ -733,7 +764,7 @@ export async function grantCredits(input: {
   if (!profile) throw new Error("Account not found.");
   const balance = readBalance(profile);
   const permanent = balance.permanent + amount;
-  await adminSetDoc(`users/${input.uid}`, { credits: permanent, updatedAt: new Date() });
+  await adminSetDoc(`users/${input.uid}`, { credits: permanent, ...(input.type === "purchase" ? { hasEverPurchasedCredits: true, dailyFreeCredits: 0 } : {}), updatedAt: new Date() });
   const after = { ...balance, permanent, total: permanent + balance.subscription + balance.trial + balance.daily };
   await writeLedger({
     uid: input.uid,
@@ -871,6 +902,9 @@ export async function grantSubscriptionCredits(input: {
     subCredits,
     subExpiresAt: expiresAt,
     subscriptionPlan: input.planId,
+    hasEverPurchasedCredits: true,
+    hasEverSubscribed: true,
+    dailyFreeCredits: 0,
     subscriptionPeriod: input.period,
     updatedAt: new Date(),
   });
