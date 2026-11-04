@@ -344,7 +344,7 @@ export async function generateImageBytes(
   let requestBody: BodyInit;
   if (refs.length > 0) {
     const form = new FormData();
-    form.append("model", "gpt-image-1");
+    form.append("model", "gpt-image-1-mini");
     form.append("prompt", instruction);
     form.append("n", "1");
     form.append("size", quality === "standard" ? "1024x1024" : "1536x1024");
@@ -356,7 +356,7 @@ export async function generateImageBytes(
   } else {
     headers["content-type"] = "application/json";
     requestBody = JSON.stringify({
-      model: "gpt-image-1",
+      model: "gpt-image-1-mini",
       prompt: instruction,
       n: 1,
       size: quality === "standard" ? "1024x1024" : "1536x1024",
@@ -382,9 +382,21 @@ export async function generateImageBytes(
         "The image could not be generated. Try rephrasing the prompt (no real people or trademarked characters).",
     );
   }
+  // GPT Image 1 Mini may omit usage in Images API responses. Use actual
+  // provider counts when present; never estimate token counts from prompt or file size.
   const usage = json.usage;
-  if (!usage || typeof usage.output_tokens !== "number" || typeof usage.input_tokens_details?.text_tokens !== "number" || typeof usage.input_tokens_details.image_tokens !== "number") throw new Error("The image provider did not report billable usage; reserved credits will be returned.");
-  return { bytes: base64ToBytes(b64), usage: { inputTokens: usage.input_tokens_details.text_tokens, inputImageTokens: usage.input_tokens_details.image_tokens, outputTokens: 0, outputImageTokens: usage.output_tokens } };
+  const textTokens = Number(usage?.input_tokens_details?.text_tokens || 0);
+  const imageTokens = Number(usage?.input_tokens_details?.image_tokens || 0);
+  const outputImageTokens = Number(usage?.output_tokens || 0);
+  return {
+    bytes: base64ToBytes(b64),
+    usage: {
+      inputTokens: Number.isFinite(textTokens) ? Math.max(0, textTokens) : 0,
+      inputImageTokens: Number.isFinite(imageTokens) ? Math.max(0, imageTokens) : 0,
+      outputTokens: 0,
+      outputImageTokens: Number.isFinite(outputImageTokens) ? Math.max(0, outputImageTokens) : 0,
+    },
+  };
 }
 
 /* -------------------------------------------------------------------------- */
