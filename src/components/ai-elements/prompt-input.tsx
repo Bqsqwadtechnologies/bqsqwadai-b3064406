@@ -454,7 +454,8 @@ export interface PromptInputMessage {
   files: FileUIPart[];
 }
 
-export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" | "onError"> & {\n  inputGroupClassName?: string;
+export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" | "onError"> & {
+  inputGroupClassName?: string;
   // e.g., "image/*" or leave undefined for any
   accept?: string;
   multiple?: boolean;
