@@ -154,12 +154,20 @@ export async function runImageGeneration(input: {
         + generated.usage.inputImageTokens * 0.0004666667
         + generated.usage.outputImageTokens * 0.00175,
     }));
-    const inputTokenCredits = Number(measured.credits || 0);
-    if (!included && balance.plan !== "admin" && inputTokenCredits > 0) {
-      await spendCredits({ uid, feature: `${tier.featureId}.input_tokens`, credits: inputTokenCredits, requestId, type: "usage", note: "Image input token usage" });
-      reserved += inputTokenCredits;
+    const measuredCredits = Number(measured.credits || 0);
+    if (!Number.isFinite(measuredCredits) || measuredCredits < 0 ||
+        generated.usage.inputTokens + generated.usage.outputTokens <= 0) {
+      throw new Error("Image provider token usage is missing; refusing an unmetered generation.");
     }
-    credits = included || balance.plan === "admin" ? 0 : fixedPrice + inputTokenCredits;
+    if (!included && balance.plan !== "admin") {
+      if (measuredCredits > reserved) {
+        const additional = measuredCredits - reserved;
+        await spendCredits({ uid, feature: `${tier.featureId}.token_usage`, credits: additional, requestId, type: "usage", note: "Image generation measured token usage" });
+      } else if (reserved > measuredCredits) {
+        await refundCredits({ uid, credits: reserved - measuredCredits, feature: tier.featureId, reference: requestId, note: "Image generation reservation adjusted to measured token usage" });
+      }
+    }
+    credits = included || balance.plan === "admin" ? 0 : measuredCredits;
     reserved = 0;
     await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens, outputTokens: generated.usage.outputTokens, cachedInputTokens: 0, model: "gpt-image-2.5-sunburst", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
   } catch (error) {
