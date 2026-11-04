@@ -148,6 +148,7 @@ export async function runImageGeneration(input: {
     await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens, outputTokens: generated.usage.outputTokens, cachedInputTokens: 0, model: "gpt-image-2.5-sunburst", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
   } catch (error) {
     if (reserved > 0) await refundCredits({ uid, credits: reserved, feature: tier.featureId, reference: requestId, note: "Image failed; reservation returned" });
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: tier.featureId });
     throw error;
   }
   try {
@@ -171,6 +172,7 @@ export async function runImageGeneration(input: {
   });
   } catch (error) {
     if (credits > 0) await refundCredits({ uid, credits, feature: tier.featureId, reference: requestId, note: "Image upload failed; generation charge refunded." }).catch(() => {});
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: tier.featureId }).catch(() => {});
     throw error;
   }
 }
@@ -332,6 +334,7 @@ export async function runPdfGeneration(input: {
       option: input.template,
     });
   } catch (error) {
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runPdfGeneration" }).catch(() => {});
     // PDF charges are returned when generation, storage, or history recording fails.
     await refundCredits({
       uid,
@@ -405,6 +408,7 @@ export async function runResumeGeneration(input: {
     option: input.polish ? "AI polished" : "As entered",
   });
   } catch (error) {
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runResumeGeneration" }).catch(() => {});
     await refundCredits({ uid, credits, feature: "resume", reference: newId(), note: "Resume generation failed before a downloadable result was delivered." }).catch(() => {});
     throw error;
   }
@@ -467,6 +471,7 @@ export async function runDocumentGeneration(input: {
     option: spec.label,
   });
   } catch (error) {
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runDocumentGeneration" }).catch(() => {});
     await refundCredits({ uid, credits, feature: input.format === "pdf" ? "pdf" : `file_generation_${input.format}`, reference: newId(), note: "Document generation failed before a downloadable result was delivered." }).catch(() => {});
     throw error;
   }
@@ -598,6 +603,7 @@ export async function runImageEdit(input: {
     option: `${QUALITY_LABEL[input.quality]} · edit`,
   });
   } catch (error) {
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runImageEdit" }).catch(() => {});
     await refundCredits({ uid, credits, feature: `image-edit-${input.quality}`, reference: newId(), note: "Image edit could not be saved; charge refunded." }).catch(() => {});
     throw error;
   }
