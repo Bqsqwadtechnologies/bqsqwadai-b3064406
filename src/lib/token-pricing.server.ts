@@ -469,47 +469,32 @@ async function ensureDefaultGenerationRules(): Promise<void> {
 }
 
 const IMAGE_GENERATION_TIER_RULES: Array<{ operation: string; label: string; credits: number }> = [
-  {
-    "operation": "image.generate.low.square",
-    "label": "Image generation · Low · Square",
-    "credits": 0.292
-  },
-  {
-    "operation": "image.generate.low.rectangle",
-    "label": "Image generation · Low · Portrait / landscape",
-    "credits": 0.35
-  },
-  {
-    "operation": "image.generate.medium.square",
-    "label": "Image generation · Medium · Square",
-    "credits": 0.642
-  },
-  {
-    "operation": "image.generate.medium.rectangle",
-    "label": "Image generation · Medium · Portrait / landscape",
-    "credits": 0.875
-  },
-  {
-    "operation": "image.generate.high.square",
-    "label": "Image generation · High · Square",
-    "credits": 2.1
-  },
-  {
-    "operation": "image.generate.high.rectangle",
-    "label": "Image generation · High · Portrait / landscape",
-    "credits": 3.033
-  }
+  { operation: "image.generate.low.square", label: "Image generation · Low · token-metered", credits: 0 },
+  { operation: "image.generate.low.rectangle", label: "Image generation · Low · token-metered", credits: 0 },
+  { operation: "image.generate.medium.square", label: "Image generation · Medium · token-metered", credits: 0 },
+  { operation: "image.generate.medium.rectangle", label: "Image generation · Medium · token-metered", credits: 0 },
+  { operation: "image.generate.high.square", label: "Image generation · High · token-metered", credits: 0 },
+  { operation: "image.generate.high.rectangle", label: "Image generation · High · token-metered", credits: 0 }
 ];
-const IMAGE_GENERATION_TIER_MARKER = "adminAdvancedOptions/bq_image_generation_tiers_v2";
+const IMAGE_GENERATION_TIER_MARKER = "adminAdvancedOptions/bq_image_generation_tiers_v3";
 async function ensureImageGenerationTierRules(): Promise<void> {
   const marker = await adminGetDoc(IMAGE_GENERATION_TIER_MARKER);
-  if (marker?.applied === true && num(marker.version) >= 2) return;
+  if (marker?.applied === true && num(marker.version) >= 3) return;
   const existingRows = await adminListDocs("generationCostRules");
   for (const item of IMAGE_GENERATION_TIER_RULES) {
     const existing = existingRows.find((row) => String(row.operation || "").trim().toLowerCase() === item.operation && (!row.model || String(row.model).trim() === "*"));
-    if (existing) continue;
+    if (existing) {
+      if (existing.seededDefaultVersion && num(existing.version, 1) <= 1) {
+        await adminSetDoc(`generationCostRules/${String(existing.id || String(existing.__name || "").split("/").pop())}`, {
+          ...existing, operation: item.operation, model: "*", label: item.label,
+          credits: 0, creditsPerUnit: 0, unit: "none", status: "active",
+          version: 2, seededDefaultVersion: 2, updatedAt: now()
+        } as never);
+      }
+      continue;
+    }
     const id = "default-" + item.operation.replace(/[^a-z0-9-]/g, "-");
-    await adminSetDoc(`generationCostRules/${id}`, { id, operation: item.operation, model: "*", label: item.label, credits: item.credits, creditsPerUnit: 0, unit: "none", status: "active", version: 1, seededDefaultVersion: 1, updatedAt: now() } as never);
+    await adminSetDoc(`generationCostRules/${id}`, { id, operation: item.operation, model: "*", label: item.label, credits: 0, creditsPerUnit: 0, unit: "none", status: "active", version: 1, seededDefaultVersion: 2, updatedAt: now() } as never);
   }
   const editRows = existingRows.filter(row => String(row.operation || "").trim().toLowerCase() === "image.edit");
   const editPrimary = editRows.find(row => !row.model || String(row.model).trim() === "*");
@@ -527,7 +512,7 @@ async function ensureImageGenerationTierRules(): Promise<void> {
   await adminSetDoc("adminAdvancedOptions/capability_image_edit", {
     name: "image_edit", creditCost: 0, sharedPricingOperation: "image.generate", updatedAt: now(),
   } as never);
-  await adminSetDoc(IMAGE_GENERATION_TIER_MARKER, { applied: true, version: 2, updatedAt: now() } as never);
+  await adminSetDoc(IMAGE_GENERATION_TIER_MARKER, { applied: true, version: 3, updatedAt: now() } as never);
 }
 
 
