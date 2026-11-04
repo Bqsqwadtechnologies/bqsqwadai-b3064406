@@ -280,7 +280,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
     const reset = String(current.dailyFreeCreditsDate || "") !== today;
     // A timezone edit alone must never replenish a spent allowance.
     const configuredCredits = Number(config?.credits ?? 1);
-    const grantAmount = Number.isFinite(configuredCredits) ? Math.min(10000, Math.max(0, configuredCredits)) : 1;
+    const grantAmount = Number.isFinite(configuredCredits) ? Math.min(1, Math.max(0, configuredCredits)) : 1;
     const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
       (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
     const eligible = !hasPaidHistory && !everPaid;
