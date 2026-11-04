@@ -285,7 +285,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
     const grantAmount = Number.isFinite(configuredCredits) ? Math.min(1, Math.max(0, configuredCredits)) : 1;
     const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
       (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
-    const eligible = !hasPaidHistory && !everPaid;
+    const eligible = historyChecked && !hasPaidHistory && !everPaid;
     const daily = enabled && eligible ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
     return { patch: { ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}), dailyFreeCreditsEligibilityChecked: historyChecked, dailyFreeCredits: daily, dailyFreeCreditsDate: today,
       dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
