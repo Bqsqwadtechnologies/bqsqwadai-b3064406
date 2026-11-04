@@ -250,10 +250,10 @@ const DEFAULT_GENERATION_RULES: Array<{
   },
   {
     "operation": "image.edit",
-    "label": "Image editing",
+    "label": "Image editing uses image generation quality tiers",
     "credits": 0,
-    "creditsPerUnit": 22.5,
-    "unit": "image"
+    "creditsPerUnit": 0,
+    "unit": "none"
   },
   {
     "operation": "video.generate",
@@ -491,7 +491,7 @@ const IMAGE_GENERATION_TIER_RULES: Array<{ operation: string; label: string; cre
     "credits": 3.033
   }
 ];
-const IMAGE_GENERATION_TIER_MARKER = "adminAdvancedOptions/bq_image_generation_tiers_v1";
+const IMAGE_GENERATION_TIER_MARKER = "adminAdvancedOptions/bq_image_generation_tiers_v2";
 async function ensureImageGenerationTierRules(): Promise<void> {
   const marker = await adminGetDoc(IMAGE_GENERATION_TIER_MARKER);
   if (marker?.applied === true && num(marker.version) >= 1) return;
@@ -502,7 +502,23 @@ async function ensureImageGenerationTierRules(): Promise<void> {
     const id = "default-" + item.operation.replace(/[^a-z0-9-]/g, "-");
     await adminSetDoc(`generationCostRules/${id}`, { id, operation: item.operation, model: "*", label: item.label, credits: item.credits, creditsPerUnit: 0, unit: "none", status: "active", version: 1, seededDefaultVersion: 1, updatedAt: now() } as never);
   }
-  await adminSetDoc(IMAGE_GENERATION_TIER_MARKER, { applied: true, version: 1, updatedAt: now() } as never);
+  const editRows = existingRows.filter(row => String(row.operation || "").trim().toLowerCase() === "image.edit");
+  const editPrimary = editRows.find(row => !row.model || String(row.model).trim() === "*");
+  const editId = String(editPrimary?.id || String(editPrimary?.__name || "").split("/").pop() || "default-image-edit-shared");
+  await adminSetDoc(`generationCostRules/${editId}`, {
+    ...(editPrimary || {}), id: editId, operation: "image.edit", model: "*",
+    label: "Image editing uses image generation quality tiers",
+    credits: 0, creditsPerUnit: 0, unit: "none", status: "active",
+    version: Math.max(1, Number(editPrimary?.version || 0) + (editPrimary ? 1 : 0)), updatedAt: now(),
+  } as never);
+  for (const duplicate of editRows) {
+    const duplicateId = String(duplicate.id || String(duplicate.__name || "").split("/").pop() || "");
+    if (duplicateId && duplicateId !== editId) await adminDeleteDoc(`generationCostRules/${duplicateId}`);
+  }
+  await adminSetDoc("adminAdvancedOptions/capability_image_edit", {
+    name: "image_edit", creditCost: 0, sharedPricingOperation: "image.generate", updatedAt: now(),
+  } as never);
+  await adminSetDoc(IMAGE_GENERATION_TIER_MARKER, { applied: true, version: 2, updatedAt: now() } as never);
 }
 
 
