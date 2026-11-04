@@ -80,6 +80,16 @@ describe("admin provider rates and separate search prices", () => {
     expect(image?.cachedInputCreditsPerToken).toBeCloseTo(0.00007291666666666667, 15);
     expect(image?.inputImageCreditsPerToken).toBeCloseTo(0.0004666666666666667, 15);
     expect(image?.outputImageCreditsPerToken).toBeCloseTo(0.00175, 15);
+    expect(image?.inputUsdPerToken).toBe(0.000005);
+    expect(image?.cachedInputUsdPerToken).toBe(0.00000125);
+    expect(image?.inputImageUsdPerToken).toBe(0.000008);
+    expect(image?.outputImageUsdPerToken).toBe(0.00003);
+    expect(image?.inputImageUsdPerMillion).toBe(8);
+    expect(image?.outputImageUsdPerMillion).toBe(30);
+    expect(mocks.set).toHaveBeenCalledWith(
+      "adminAdvancedOptions/bq_gpt_image_2_5_token_pricing_v2",
+      expect.objectContaining({ applied: true, version: 2 }),
+    );
   });
   it("preserves seven decimal places for generation credit prices", async () => {
     mocks.list.mockResolvedValue([{ id: "tiny-image", operation: "image.generate", status: "active", credits: 0.0000001, creditsPerUnit: 0, version: 1 }]);
