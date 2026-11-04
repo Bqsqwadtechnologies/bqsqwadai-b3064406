@@ -56,14 +56,17 @@ export async function seedAdminPricingDefaults(): Promise<void> {
  * Shared fixed-output price lookup. The Worker and both clients use the same
  * adminAdvancedOptions/capability_<feature> document; missing prices fail closed.
  */
-export async function featurePrice(name: string, units = 0, modelId?: string): Promise<number> {
+export async function featurePrice(name: string, units = 0, modelId?: string, imageEditQuality?: string): Promise<number> {
   await seedAdminPricingDefaults();
   const feature = String(name || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
   if (!feature) throw new Error("price_not_configured");
   // The Admin Live Credit Pricing generation rule is the primary source.
   // Mirror its fixed credit price into the legacy capability document so the
   // Cloudflare Worker and older Android handlers observe the same live value.
-  const operation = operationForFeature(feature);
+  const editTier = imageEditQuality === "standard" ? "low" : imageEditQuality === "hd" ? "medium" : imageEditQuality === "2k" || imageEditQuality === "4k" ? "high" : "medium";
+  const operation = feature === "image_edit" && imageEditQuality
+    ? `image.generate.${editTier}.square`
+    : operationForFeature(feature);
   const generationRules = await adminListDocs("generationCostRules").catch(() => []);
   const generationRule = generationRules
     .filter((row) =>
