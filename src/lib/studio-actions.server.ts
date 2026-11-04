@@ -580,6 +580,7 @@ export async function runImageEdit(input: {
       backgroundImage: input.backgroundImage,
     });
   } catch (error) {
+    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: "runImageEdit" }).catch(() => {});
     await refundCredits({
       uid,
       credits,
