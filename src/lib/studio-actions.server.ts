@@ -280,7 +280,7 @@ export async function runPdfGeneration(input: {
   const uid = await requireUid(input.idToken);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
   const balance = await getBalance(uid);
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
 
   const credits = dailyIncluded ? 0 : await chargeFeature({
     uid,
@@ -354,7 +354,7 @@ export async function runResumeGeneration(input: {
   const uid = await requireUid(input.idToken);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
   const balance = await getBalance(uid);
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
 
   const credits = dailyIncluded ? 0 : await chargeFeature({
     uid,
@@ -415,7 +415,7 @@ export async function runDocumentGeneration(input: {
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
   const spec = DOC_FORMATS[input.format];
   const balance = await getBalance(uid);
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
 
   const credits = dailyIncluded ? 0 : await chargeFeature({
     uid,
@@ -543,7 +543,7 @@ export async function runImageEdit(input: {
   const uid = await requireUid(input.idToken);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
   const balance = await getBalance(uid);
-  await enforceFreeDailyUpload(uid);
+  await enforceFreeDailyUpload(uid, 1 + (input.backgroundImage ? 1 : 0));
 
   const { featurePrice } = await import("@/lib/feature-pricing.server");
   const credits = dailyIncluded ? 0 : await featurePrice("image_edit");
