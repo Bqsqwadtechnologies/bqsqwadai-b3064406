@@ -502,19 +502,26 @@ async function ensureImageGenerationTierRules(): Promise<void> {
   if (marker?.applied === true && num(marker.version) >= 4) return;
   const existingRows = await adminListDocs("generationCostRules");
   for (const item of IMAGE_GENERATION_TIER_RULES) {
-    const existing = existingRows.find((row) => String(row.operation || "").trim().toLowerCase() === item.operation && (!row.model || String(row.model).trim() === "*"));
+    const matching = existingRows.filter((row) => String(row.operation || "").trim().toLowerCase() === item.operation);
+    const existing = matching.find((row) => !row.model || String(row.model).trim() === "*");
+    let canonicalId: string;
     if (existing) {
+      canonicalId = String(existing.id || String(existing.__name || "").split("/").pop());
       if (existing.seededDefaultVersion && num(existing.version, 1) <= 1) {
-        await adminSetDoc(`generationCostRules/${String(existing.id || String(existing.__name || "").split("/").pop())}`, {
+        await adminSetDoc(`generationCostRules/${canonicalId}`, {
           ...existing, operation: item.operation, model: "*", label: item.label,
           credits: 0, creditsPerUnit: 0, unit: "none", status: "active",
           version: 2, seededDefaultVersion: 2, updatedAt: now()
         } as never);
       }
-      continue;
+    } else {
+      canonicalId = "default-" + item.operation.replace(/[^a-z0-9-]/g, "-");
+      await adminSetDoc(`generationCostRules/${canonicalId}`, { id: canonicalId, operation: item.operation, model: "*", label: item.label, credits: 0, creditsPerUnit: 0, unit: "none", status: "active", version: 1, seededDefaultVersion: 2, updatedAt: now() } as never);
     }
-    const id = "default-" + item.operation.replace(/[^a-z0-9-]/g, "-");
-    await adminSetDoc(`generationCostRules/${id}`, { id, operation: item.operation, model: "*", label: item.label, credits: 0, creditsPerUnit: 0, unit: "none", status: "active", version: 1, seededDefaultVersion: 2, updatedAt: now() } as never);
+    for (const duplicate of matching) {
+      const duplicateId = String(duplicate.id || String(duplicate.__name || "").split("/").pop() || "");
+      if (duplicateId && duplicateId !== canonicalId) await adminDeleteDoc(`generationCostRules/${duplicateId}`);
+    }
   }
   const generationRows = existingRows.filter(row => String(row.operation || "").trim().toLowerCase() === "image.generate");
   const generationPrimary = generationRows.find(row => !row.model || String(row.model).trim() === "*");
