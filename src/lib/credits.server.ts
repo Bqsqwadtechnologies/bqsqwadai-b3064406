@@ -261,7 +261,8 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
   const enabled = config == null || config.enabled === true;
   let hasPaidHistory = profile.hasEverPurchasedCredits === true || profile.hasEverSubscribed === true ||
     (String(profile.subscriptionPlan || "free").toLowerCase() !== "free" && String(profile.subscriptionPlan || "").length > 0);
-  if (!hasPaidHistory && profile.dailyFreeCreditsEligibilityChecked !== true) {
+  let historyChecked = hasPaidHistory || profile.dailyFreeCreditsEligibilityChecked === true;
+  if (!hasPaidHistory && !historyChecked) {
     try {
       const [purchases, playPurchases] = await Promise.all([
         adminQuery({ from: [{ collectionId: "purchases" }], where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 20 }),
@@ -269,6 +270,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
       ]);
       hasPaidHistory = purchases.some((p) => p.status === "completed" && ["package", "subscription"].includes(String(p.kind || ""))) ||
         playPurchases.some((p) => p.verified === true && ["inapp", "subs"].includes(String(p.productType || "")));
+      historyChecked = true;
     } catch { /* Legacy purchase history may not be indexed; current paid markers remain authoritative. */ }
   }
   const zone = String(config?.timeZone || profile.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
@@ -285,7 +287,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
       (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
     const eligible = !hasPaidHistory && !everPaid;
     const daily = enabled && eligible ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
-    return { patch: { ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}), dailyFreeCreditsEligibilityChecked: true, dailyFreeCredits: daily, dailyFreeCreditsDate: today,
+    return { patch: { ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}), dailyFreeCreditsEligibilityChecked: historyChecked, dailyFreeCredits: daily, dailyFreeCreditsDate: today,
       dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
       ...(reset && enabled ? { dailyFreeCreditsGrantedAt: now.toISOString() } : {}) }, result: true };
   });
