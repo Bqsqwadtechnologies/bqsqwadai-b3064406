@@ -97,17 +97,19 @@ export async function runImageGeneration(input: {
     const generated = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
     bytes = generated.bytes;
     const measured = await priceProviderTokens({
-      model: "gpt-image-1-mini",
+      model: "gpt-image-2.5-sunburst",
       provider: "openai",
       feature: tier.featureId,
       planId: balance.plan,
-      inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens,
+      inputTokens: generated.usage.inputTokens,
       inputImageTokens: generated.usage.inputImageTokens,
-      outputTokens: 0,
-      outputImageTokens: 0,
+      outputTokens: generated.usage.outputTokens,
+      outputImageTokens: generated.usage.outputImageTokens,
     }).catch(() => ({
       providerCostUsd: 0,
-      credits: generated.usage.inputTokens * 0.0001166667 + generated.usage.inputImageTokens * 0.0001458333,
+      credits: Math.max(0, generated.usage.inputTokens - generated.usage.inputImageTokens) * 0.0002916667
+        + generated.usage.inputImageTokens * 0.0004666667
+        + generated.usage.outputImageTokens * 0.00175,
     }));
     const inputTokenCredits = Number(measured.credits || 0);
     if (!included && balance.plan !== "admin" && inputTokenCredits > 0) {
@@ -116,7 +118,7 @@ export async function runImageGeneration(input: {
     }
     credits = included || balance.plan === "admin" ? 0 : fixedPrice + inputTokenCredits;
     reserved = 0;
-    await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens, outputTokens: generated.usage.outputImageTokens, cachedInputTokens: 0, model: "gpt-image-1-mini", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
+    await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens, outputTokens: generated.usage.outputImageTokens, cachedInputTokens: 0, model: "gpt-image-2.5-sunburst", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
   } catch (error) {
     if (reserved > 0) await refundCredits({ uid, credits: reserved, feature: tier.featureId, reference: requestId, note: "Image failed; reservation returned" });
     throw error;
