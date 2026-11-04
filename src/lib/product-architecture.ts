@@ -38,7 +38,7 @@ export const PRODUCTS: Product[] = [
     id: "general",
     name: "General AI",
     tagline:
-      "The general intelligence layer — chat, voice, camera, studio, translator, TruthGuard.",
+      "The general intelligence layer — chat, voice, camera, translator, TruthGuard.",
     to: "/chat",
     sections: [
       {
@@ -52,12 +52,6 @@ export const PRODUCTS: Product[] = [
         id: "camera",
         name: "Live Camera",
         blurb: "Mic + camera real-time assistant.",
-        minPlan: "Credits",
-      },
-      {
-        id: "studio",
-        name: "AI Studio",
-        blurb: "Image, video, music and document generation.",
         minPlan: "Credits",
       },
       {
