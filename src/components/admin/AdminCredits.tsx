@@ -97,8 +97,8 @@ export function AdminCredits() {
   const saveDaily = async () => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
-    if (!Number.isFinite(dailyConfig.credits) || dailyConfig.credits < 0 || dailyConfig.credits > 10000) {
-      toast.error("Daily free credits must be between 0 and 10,000.");
+    if (!Number.isFinite(dailyConfig.credits) || dailyConfig.credits < 0 || dailyConfig.credits > 1) {
+      toast.error("Daily free credit must be 0 or 1.");
       return;
     }
     setSavingDailyConfig(true);
@@ -417,8 +417,8 @@ export function AdminCredits() {
                   Enable daily free credits
                 </label>
                 <label className="text-xs text-muted-foreground">
-                  Credits per day (0–10,000)
-                  <Input type="number" min="0" max="10000" step="0.0000001" value={String(dailyConfig.credits)} className="mt-1 h-8" onChange={(e) => setDailyConfig((current) => ({ ...current, credits: Number(e.target.value) }))} />
+                  Credits per day (0–1)
+                  <Input type="number" min="0" max="1" step="1" value={String(dailyConfig.credits)} className="mt-1 h-8" onChange={(e) => setDailyConfig((current) => ({ ...current, credits: Number(e.target.value) }))} />
                 </label>
                 <label className="text-xs text-muted-foreground">
                   Time zone
