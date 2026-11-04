@@ -157,12 +157,32 @@ async function ensureMainChatTokenDefaults(): Promise<void> {
   version: 1,
   updatedAt: now(),
  };
+ const imagePricingMarkerPath = "adminAdvancedOptions/bq_gpt_image_2_5_token_pricing_v2";
+ const imagePricingMarker = await adminGetDoc(imagePricingMarkerPath).catch(() => null);
  const existingImageRule = existing.find(row => String(row.provider || "").toLowerCase() === "openai" && String(row.model || "").toLowerCase() === imageModel.model && String(row.customerClass || "all").toLowerCase() === "all");
  if (existingImageRule) {
-  const patch = Object.fromEntries(Object.entries(imageModel).filter(([key]) => existingImageRule[key] === undefined || existingImageRule[key] === null));
-  if (Object.keys(patch).length) await adminSetDoc(`tokenPricingRules/${String(existingImageRule.id || imageModel.id)}`, { ...patch, updatedAt: now() } as never);
+  const imageRuleId = String(existingImageRule.id || imageModel.id);
+  if (imagePricingMarker?.applied !== true) {
+   await adminSetDoc(`tokenPricingRules/${imageRuleId}`, {
+    ...existingImageRule, ...imageModel, id: imageRuleId, seededDefaultVersion: 2,
+    version: Math.max(2, Number(existingImageRule.version || 0) + 1), updatedAt: now(),
+   } as never);
+   await adminSetDoc(imagePricingMarkerPath, {
+    applied: true, version: 2,
+    source: "OpenAI standard Images API rates converted at 100 credits per 12 USD and multiplied by 7",
+    updatedAt: now(),
+   } as never);
+  } else {
+   const patch = Object.fromEntries(Object.entries(imageModel).filter(([key]) => existingImageRule[key] === undefined || existingImageRule[key] === null));
+   if (Object.keys(patch).length) await adminSetDoc(`tokenPricingRules/${imageRuleId}`, { ...patch, updatedAt: now() } as never);
+  }
  } else {
-  await adminSetDoc(`tokenPricingRules/${imageModel.id}`, imageModel as never);
+  await adminSetDoc(`tokenPricingRules/${imageModel.id}`, { ...imageModel, seededDefaultVersion: 2, version: 2 } as never);
+  if (imagePricingMarker?.applied !== true) await adminSetDoc(imagePricingMarkerPath, {
+   applied: true, version: 2,
+   source: "OpenAI standard Images API rates converted at 100 credits per 12 USD and multiplied by 7",
+   updatedAt: now(),
+  } as never);
  }
 }
 
