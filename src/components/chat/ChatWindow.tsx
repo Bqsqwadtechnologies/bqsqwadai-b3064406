@@ -363,15 +363,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
-        <div className="rounded-[24px] border border-border/70 bg-background p-2 shadow-sm">
-          <div className="mb-2 flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setFeaturesOpen(true)} className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground">
-              All features
-            </Button>
-            <Button type="button" variant="secondary" size="icon" onClick={() => setFeaturesOpen(true)} className="size-11 shrink-0 rounded-full shadow-sm" aria-label="Open more features">
-              <Plus className="size-6" />
-            </Button>
-          </div>
+        <div className="rounded-[24px] border-2 border-neon/60 bg-background/90 p-2 shadow-[0_0_22px_-8px_rgba(59,130,246,0.48)] backdrop-blur-sm focus-within:border-neon focus-within:shadow-[0_0_26px_-6px_rgba(59,130,246,0.58)]">
           {dictation.state !== "idle" ? (
             <DictationBar
               state={dictation.state}
@@ -389,33 +381,43 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           ) : (
             <>
               {attachments.attachments.length > 0 && <div className="mb-2 flex flex-wrap gap-2 px-1">{attachments.attachments.map((item) => <div key={item.id} className="flex max-w-full items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-2 py-1.5 text-xs">{item.previewUrl ? <img src={item.previewUrl} alt="" className="size-8 rounded-md object-cover" /> : <File className="size-4 shrink-0" />}<span className="max-w-40 truncate">{item.name}</span><span className="text-muted-foreground">{item.status === "ready" ? "Ready" : item.status === "error" ? "Failed" : `${item.progress}%`}</span><button type="button" aria-label={`Remove ${item.name}`} onClick={() => attachments.remove(item.id)} className="rounded p-1 hover:bg-background"><Trash2 className="size-3.5" /></button></div>)}</div>}
-              <PromptInput className="flex w-full flex-row items-center gap-2" onSubmit={submit}>
-                <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 shrink-0 rounded-full">
-                  <Mic className="size-5" />
-                </Button>
-                <PlusAttachmentMenu onAction={handlePlusAction} disabled={isBusy || attachments.uploading} />
-                <PromptInputTextarea
-                  value={input}
-                  onChange={(e) => {
-                    if (!input.trim() && e.target.value === "/") { setModelPickerOpen(true); return; }
-                    setInput(e.target.value);
-                  }}
-                  placeholder="Message BQ Sqwad AI…"
-                  disabled={isBusy}
-                  className="min-h-10 max-h-36 min-w-0 flex-1 resize-none px-1 py-2"
-                />
-                <PromptInputSubmit disabled={isBusy || (!input.trim() && attachments.attachments.length === 0) || attachments.uploading || attachments.failed} />
+              <PromptInput className="w-full" onSubmit={submit}>
+                <div className="flex min-w-0 items-start gap-2">
+                  <div className="flex w-9 shrink-0 flex-col items-center gap-1">
+                    <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 rounded-full">
+                      <Mic className="size-5" />
+                    </Button>
+                    <PlusAttachmentMenu onAction={handlePlusAction} disabled={isBusy || attachments.uploading} />
+                  </div>
+                  <div className="relative min-w-0 flex-1">
+                    <PromptInputTextarea
+                      value={input}
+                      onChange={(e) => {
+                        if (!input.trim() && e.target.value === "/") { setModelPickerOpen(true); return; }
+                        setInput(e.target.value);
+                      }}
+                      placeholder="Message BQ Sqwad AI…"
+                      disabled={isBusy}
+                      className="min-h-12 max-h-36 min-w-0 w-full resize-none px-2 py-2 pr-10 text-base"
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => setFeaturesOpen(true)} className="absolute right-1 top-1 size-8 rounded-full" aria-label="Open more AI features">
+                      <Plus className="size-5" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="mt-1 flex min-w-0 items-center gap-2 border-t border-border/40 pt-1">
+                  <ChatComposerExtras
+                    selectedModelKey={selectedModelKey}
+                    onModelSelect={setSelectedModel}
+                    onBuyCredits={() => navigate({ to: "/plans" as any })}
+                    modelPickerOpen={modelPickerOpen}
+                    onModelPickerOpenChange={setModelPickerOpen}
+                    className="flex min-w-0 items-center gap-2"
+                  />
+                  <div className="flex-1" />
+                  <PromptInputSubmit disabled={isBusy || (!input.trim() && attachments.attachments.length === 0) || attachments.uploading || attachments.failed} className="size-9 shrink-0" />
+                </div>
               </PromptInput>
-              <div className="mt-1 flex min-h-8 items-center gap-2 pl-1">
-                <ChatComposerExtras
-                  selectedModelKey={selectedModelKey}
-                  onModelSelect={setSelectedModel}
-                  onBuyCredits={() => navigate({ to: "/plans" as any })}
-                  modelPickerOpen={modelPickerOpen}
-                  onModelPickerOpenChange={setModelPickerOpen}
-                  className="flex items-center gap-2"
-                />
-              </div>
             </>
           )}
         </div>
