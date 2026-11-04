@@ -19,8 +19,8 @@ beforeEach(() => {
 describe("shared feature pricing", () => {
   it("returns the current administrator price without a fallback", async () => {
     mocks.get.mockResolvedValue({ creditCost: 3.75 });
-    await expect(featurePrice("image_generation")).resolves.toBe(3.75);
-    expect(mocks.get).toHaveBeenCalledWith("adminAdvancedOptions/capability_image_generation");
+    await expect(featurePrice("team_member_message")).resolves.toBe(3.75);
+    expect(mocks.get).toHaveBeenCalledWith("adminAdvancedOptions/capability_team_member_message");
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
@@ -40,19 +40,27 @@ describe("shared feature pricing", () => {
     await seedAdminPricingDefaults();
     vi.clearAllMocks();
     mocks.get.mockResolvedValueOnce({ creditCost: 1.25 }).mockResolvedValueOnce({ creditCost: 4.5 });
-    await expect(featurePrice("image_generation")).resolves.toBe(1.25);
+    await expect(featurePrice("team_member_message")).resolves.toBe(1.25);
     await expect(featurePrice("image_generation")).resolves.toBe(4.5);
   });
 
-  it("uses the Admin Live Credit Pricing generation rule before the legacy capability value", async () => {
-    mocks.list.mockResolvedValue([
-      { id: "image", operation: "image.generate", status: "active", unit: "none", credits: 2.75, version: 4 },
-    ]);
-    mocks.get.mockResolvedValue({ creditCost: 1.5 });
-    await expect(featurePrice("image_generation")).resolves.toBe(2.75);
+  it("migrates the legacy fixed image-generation price to zero because measured tokens are charged separately", async () => {
+    mocks.list
+      .mockResolvedValueOnce([
+        { id: "image", operation: "image.generate", model: "*", status: "active", unit: "image", credits: 2.75, creditsPerUnit: 1, version: 4 },
+      ])
+      .mockResolvedValue([
+        { id: "image", operation: "image.generate", model: "*", status: "active", unit: "none", credits: 0, creditsPerUnit: 0, version: 5 },
+      ]);
+    mocks.get.mockResolvedValue(null);
+    await expect(featurePrice("image_generation")).resolves.toBe(0);
+    expect(mocks.set).toHaveBeenCalledWith(
+      "generationCostRules/image",
+      expect.objectContaining({ operation: "image.generate", credits: 0, creditsPerUnit: 0, unit: "none" }),
+    );
     expect(mocks.set).toHaveBeenCalledWith(
       "adminAdvancedOptions/capability_image_generation",
-      expect.objectContaining({ creditCost: 2.75, pricingRuleId: "image", pricingRuleVersion: 4 }),
+      expect.objectContaining({ creditCost: 0, billingMode: "token" }),
     );
   });
 
