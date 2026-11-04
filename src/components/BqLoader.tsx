@@ -3,7 +3,7 @@ import { TransparentLogo } from "@/components/TransparentLogo";
 
 type LoaderProps = { size?: number; className?: string; label?: string };
 
-export function BqLoader({ size = 28, className = "", label }: LoaderProps) {
+export function BqLoader({ size = 18, className = "", label }: LoaderProps) {
   return (
     <div className={`inline-flex items-center gap-2 ${className}`} role="status" aria-live="polite" aria-label={label ?? "Loading"}>
       <TransparentLogo width={size} height={size} alt="" className="bq-spin shrink-0" />
@@ -27,7 +27,7 @@ export function BqStreamText({ text, streaming = false, phase, className = "", c
   }, [streaming, text]);
 
   if (streaming && !text && !children) {
-    return <div className={`flex items-center gap-2 ${className}`}><BqLoader size={22} /><span className="text-sm text-muted-foreground">{phase || "Understanding your request"}</span></div>;
+    return <div className={`flex items-center gap-2 ${className}`}><BqLoader size={18} /><span className="text-sm text-muted-foreground">{phase || "Understanding your request"}</span></div>;
   }
   const logoStyle: CSSProperties = { display: "inline-block", verticalAlign: "middle", marginLeft: 4, opacity: showLogo ? 1 : 0, transition: "opacity 0.35s ease", background: "transparent" };
   return (
