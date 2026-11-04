@@ -97,7 +97,7 @@ export function AdminCredits() {
   const saveDaily = async () => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
-    if (!Number.isFinite(dailyConfig.credits) || dailyConfig.credits < 0 || dailyConfig.credits > 1) {
+    if (!Number.isInteger(dailyConfig.credits) || dailyConfig.credits < 0 || dailyConfig.credits > 1) {
       toast.error("Daily free credit must be 0 or 1.");
       return;
     }
