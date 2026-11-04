@@ -323,9 +323,9 @@ function CreditStore() {
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Allowance
-            label="File uploads"
-            used={daily.fileUploads}
-            limit={pricing.dailyLimits.fileUploads}
+            label="Shared daily free credit"
+            used={balance.daily >= 1 ? 0 : 1}
+            limit={1}
           />
           <Allowance
             label="Image analysis"
@@ -339,9 +339,10 @@ function CreditStore() {
           />
         </div>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          These request limits reset on the configured daily schedule. Other AI features use the
-          shared credit balance above; credit-metered requests pause when the available balance
-          reaches zero until an allowance renews or a verified purchase adds credits.
+          Accounts that have never purchased credits or subscribed receive one shared free credit
+          each day. One file upload or one image/file generation consumes it. After it is used,
+          buy credits to continue. Accounts with a previous purchase or subscription use their
+          purchased balance at the configured prices. Image analysis and homework allowances remain separate.
         </p>
       </div>
 
