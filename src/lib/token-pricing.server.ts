@@ -154,7 +154,228 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
 
 export const deleteTokenRule = (id: string) => adminDeleteDoc(`tokenPricingRules/${id}`);
 
+const DEFAULT_GENERATION_RULES: Array<{
+  operation: string; label: string; credits: number; creditsPerUnit: number; unit: GenerationRule["unit"];
+}> = [
+  {
+    "operation": "image.generate",
+    "label": "Image generation",
+    "credits": 0,
+    "creditsPerUnit": 1,
+    "unit": "image"
+  },
+  {
+    "operation": "image.edit",
+    "label": "Image editing",
+    "credits": 0,
+    "creditsPerUnit": 22.5,
+    "unit": "image"
+  },
+  {
+    "operation": "video.generate",
+    "label": "Video generation",
+    "credits": 0,
+    "creditsPerUnit": 87.573,
+    "unit": "second"
+  },
+  {
+    "operation": "music.generate",
+    "label": "Music generation",
+    "credits": 0,
+    "creditsPerUnit": 1.5,
+    "unit": "second"
+  },
+  {
+    "operation": "music.render",
+    "label": "Music rendering",
+    "credits": 0,
+    "creditsPerUnit": 0.3,
+    "unit": "second"
+  },
+  {
+    "operation": "file.pdf",
+    "label": "PDF files",
+    "credits": 0,
+    "creditsPerUnit": 0.3,
+    "unit": "page"
+  },
+  {
+    "operation": "file.docx",
+    "label": "Word (DOCX)",
+    "credits": 0,
+    "creditsPerUnit": 0.3,
+    "unit": "page"
+  },
+  {
+    "operation": "file.xlsx",
+    "label": "Excel (XLSX)",
+    "credits": 0,
+    "creditsPerUnit": 0.45,
+    "unit": "page"
+  },
+  {
+    "operation": "file.csv",
+    "label": "CSV",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.txt",
+    "label": "Text (TXT)",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.md",
+    "label": "Markdown (MD)",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.html",
+    "label": "HTML",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.json",
+    "label": "JSON",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.code",
+    "label": "Code files",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.xml",
+    "label": "XML",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.yaml",
+    "label": "YAML",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "web.search",
+    "label": "Web search",
+    "credits": 25.5,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "web.research",
+    "label": "Deep research",
+    "credits": 75,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "live.voice",
+    "label": "Live voice",
+    "credits": 0,
+    "creditsPerUnit": 0.34056155,
+    "unit": "second"
+  },
+  {
+    "operation": "live.camera",
+    "label": "Live camera / screen",
+    "credits": 0,
+    "creditsPerUnit": 0.72977475,
+    "unit": "second"
+  },
+  {
+    "operation": "speech.transcribe",
+    "label": "Transcription",
+    "credits": 0,
+    "creditsPerUnit": 0.0204337,
+    "unit": "second"
+  },
+  {
+    "operation": "chat.background_upload",
+    "label": "Chat background upload",
+    "credits": 2,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "team.member_message",
+    "label": "Team member message",
+    "credits": 0,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "feature.connector_action",
+    "label": "Connector action",
+    "credits": 2.189325,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "resume.generate",
+    "label": "Resume generation",
+    "credits": 0.75,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  }
+];
+
+const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v2";
+const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate", "chat.background_upload", "team.member_message"]);
+
+async function ensureDefaultGenerationRules(): Promise<void> {
+  const marker = await adminGetDoc(PRICING_DEFAULTS_MARKER);
+  if (marker?.applied === true && Number(marker.version) >= 2) return;
+
+  const existingRows = await adminListDocs("generationCostRules");
+  for (const defaults of DEFAULT_GENERATION_RULES) {
+    const wildcard = existingRows.find((row) =>
+      String(row.operation || "").trim().toLowerCase() === defaults.operation &&
+      (!row.model || String(row.model).trim() === "*"),
+    );
+    if (wildcard && PRESERVE_EXISTING_DEFAULTS.has(defaults.operation)) continue;
+
+    const id = String(wildcard?.id || "default-" + defaults.operation.replace(/[^a-z0-9-]/g, "-"));
+    await adminSetDoc(`generationCostRules/${id}`, {
+      ...(wildcard || {}),
+      id,
+      operation: defaults.operation,
+      model: "*",
+      label: defaults.label,
+      credits: defaults.credits,
+      creditsPerUnit: defaults.creditsPerUnit,
+      unit: defaults.unit,
+      status: "active",
+      version: Math.max(1, Number(wildcard?.version || 0) + (wildcard ? 1 : 0)),
+      seededDefaultVersion: 2,
+      updatedAt: now(),
+    } as never);
+  }
+
+  await adminSetDoc(PRICING_DEFAULTS_MARKER, {
+    applied: true,
+    version: 2,
+    updatedAt: now(),
+    source: "Admin Live Credit Pricing defaults",
+  } as never);
+}
+
 export async function listGenerationRules(): Promise<GenerationRule[]> {
+  await ensureDefaultGenerationRules();
   return (await adminListDocs("generationCostRules"))
     .map(toGenerationRule)
     .sort((a, b) => a.operation.localeCompare(b.operation));
