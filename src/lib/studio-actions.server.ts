@@ -579,7 +579,7 @@ export async function runImageEdit(input: {
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
 
   const { featurePrice } = await import("@/lib/feature-pricing.server");
-  const credits = dailyIncluded ? 0 : await featurePrice("image_edit");
+  const credits = dailyIncluded ? 0 : await featurePrice("image_edit", 0, undefined, input.quality);
   if (credits > 0) await spendCredits({
     uid,
     feature: `image-edit-${input.quality}`,
