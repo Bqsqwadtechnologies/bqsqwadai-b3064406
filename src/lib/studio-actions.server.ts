@@ -56,6 +56,22 @@ const DOC_SYSTEM =
   "(use '#'/'##' headings and '- ' bullets, never tables or code fences). Be complete and specific — no placeholders " +
   "unless the user asked for a template.";
 
+async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" | "fileGenerations") {
+  const balance = await getBalance(uid);
+  if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return;
+  const { consumeDaily } = await import("@/lib/credits.server");
+  const result = await consumeDaily(uid, kind);
+  if (!result.allowed) throw new Error("You’ve used your " + (kind === "imageGenerations" ? "image generation" : "file generation") + " for today. Your free allowance refreshes tomorrow. Add credits to continue.");
+}
+
+async function enforceFreeDailyUpload(uid: string) {
+  const balance = await getBalance(uid);
+  if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return;
+  const { consumeDaily } = await import("@/lib/credits.server");
+  const result = await consumeDaily(uid, "fileUploads");
+  if (!result.allowed) throw new Error("You’ve used your file upload for today. Your free allowance refreshes tomorrow. Add credits to upload more files.");
+}
+
 /* -------------------------------------------------------------------------- */
 /* Image                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -70,11 +86,8 @@ export async function runImageGeneration(input: {
   const tier = IMAGE_QUALITY[input.quality];
   const balance = await getBalance(uid);
 
-  // Enforce upload limit based on credits (1 upload per 20 credits minimum, or use daily limits)
-  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
-  if ((input.attachments?.length ?? 0) > allowedUploads) {
-    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
-  }
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
+  await enforceFreeDailyGeneration(uid, "imageGenerations");
 
   const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
   const { chargeForGeneration } = await import("@/lib/token-pricing.server");
@@ -168,10 +181,7 @@ export async function runVideoStart(input: {
   const heygenQuality = quality === "4k" ? "4k" : quality === "2k" ? "2k" : quality === "hd" ? "1080p" : "standard";
   
   const balance = await getBalance(uid);
-  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
-  if ((input.attachments?.length ?? 0) > allowedUploads) {
-    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
-  }
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
 
   const result = await runHeygenStart({
     idToken: input.idToken,
@@ -266,6 +276,7 @@ export async function runPdfGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  await enforceFreeDailyGeneration(uid, "fileGenerations");
   const balance = await getBalance(uid);
   const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
   if ((input.attachments?.length ?? 0) > allowedUploads) {
@@ -342,6 +353,7 @@ export async function runResumeGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  await enforceFreeDailyGeneration(uid, "fileGenerations");
   const balance = await getBalance(uid);
   const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
   if ((input.attachments?.length ?? 0) > allowedUploads) {
@@ -404,6 +416,7 @@ export async function runDocumentGeneration(input: {
   attachments?: StudioAttachment[];
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  await enforceFreeDailyGeneration(uid, "fileGenerations");
   const spec = DOC_FORMATS[input.format];
   const balance = await getBalance(uid);
   const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
@@ -535,6 +548,7 @@ export async function runImageEdit(input: {
   backgroundImage?: StudioAttachment;
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
+  await enforceFreeDailyGeneration(uid, "imageGenerations");
   const balance = await getBalance(uid);
   const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
   const attachmentsCount = 1 + (input.backgroundImage ? 1 : 0);
