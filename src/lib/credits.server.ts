@@ -259,6 +259,18 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
   ]);
   if (!profile) throw new Error("Account not found.");
   const enabled = config == null || config.enabled === true;
+  let hasPaidHistory = profile.hasEverPurchasedCredits === true || profile.hasEverSubscribed === true ||
+    (String(profile.subscriptionPlan || "free").toLowerCase() !== "free" && String(profile.subscriptionPlan || "").length > 0);
+  if (!hasPaidHistory) {
+    try {
+      const [purchases, playPurchases] = await Promise.all([
+        adminQuery({ from: [{ collectionId: "purchases" }], where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 20 }),
+        adminQuery({ from: [{ collectionId: "playPurchases" }], where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 20 }),
+      ]);
+      hasPaidHistory = purchases.some((p) => p.status === "completed" && ["package", "subscription"].includes(String(p.kind || ""))) ||
+        playPurchases.some((p) => p.verified === true && ["inapp", "subs"].includes(String(p.productType || "")));
+    } catch { /* Legacy purchase history may not be indexed; current paid markers remain authoritative. */ }
+  }
   const zone = String(config?.timeZone || profile.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
   const renewal = String(config?.renewalTime || profile.dailyFreeCreditsRenewalTime || "00:00");
   const now = new Date();
@@ -271,9 +283,9 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
     const grantAmount = Number.isFinite(configuredCredits) ? Math.min(10000, Math.max(0, configuredCredits)) : 1;
     const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
       (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
-    const eligible = !everPaid;
+    const eligible = !hasPaidHistory && !everPaid;
     const daily = enabled && eligible ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
-    return { patch: { dailyFreeCredits: daily, dailyFreeCreditsDate: today,
+    return { patch: { ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}), dailyFreeCredits: daily, dailyFreeCreditsDate: today,
       dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
       ...(reset && enabled ? { dailyFreeCreditsGrantedAt: now.toISOString() } : {}) }, result: true };
   });
