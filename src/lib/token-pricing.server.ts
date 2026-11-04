@@ -475,8 +475,8 @@ async function ensureDeepResearchPrice(): Promise<void> {
 }
 
 export async function listGenerationRules(): Promise<GenerationRule[]> {
-  await ensureDeepResearchPrice();
   await ensureDefaultGenerationRules();
+  await ensureDeepResearchPrice();
   await ensureImageGenerationTierRules();
   return (await adminListDocs("generationCostRules"))
     .map(toGenerationRule)
