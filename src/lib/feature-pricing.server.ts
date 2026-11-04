@@ -1,6 +1,7 @@
 import { adminGetDoc, adminSetDoc, adminListDocs } from "@/lib/firebase-admin.server";
 
-const FEATURE_OPERATION_ALIASES: Record<string, string> = {\n  deep_research: "web.research",
+const FEATURE_OPERATION_ALIASES: Record<string, string> = {
+  deep_research: "web.research",
   pdf: "file.pdf",
   image_generation: "image.generate",
   image_edit: "image.edit",
@@ -67,9 +68,9 @@ export async function featurePrice(name: string, units = 0, modelId?: string, im
   // The Admin Live Credit Pricing generation rule is the primary source.
   // Mirror its fixed credit price into the legacy capability document so the
   // Cloudflare Worker and older Android handlers observe the same live value.
-  const editTier = imageEditQuality === "standard" ? "low" : imageEditQuality === "hd" ? "medium" : imageEditQuality === "2k" || imageEditQuality === "4k" ? "high" : "medium";
+  const imageGenerationTier = imageEditQuality === "standard" ? "medium.square" : "high.rectangle";
   const operation = feature === "image_edit" && imageEditQuality
-    ? `image.generate.${editTier}.square`
+    ? `image.generate.${imageGenerationTier}`
     : operationForFeature(feature);
   const generationRules = feature === "image_edit" && imageEditQuality
     ? await (await import("@/lib/token-pricing.server")).listGenerationRules()
