@@ -409,7 +409,7 @@ export function AdminCredits() {
             <div className="panel p-4">
               <h3 className="mb-3 text-sm font-semibold">Daily free credits</h3>
               <p className="mb-3 text-xs text-muted-foreground">
-                Shared daily credit allowance for Android and website accounts. Changes are enforced by the server and apply at the next daily renewal.
+                One shared free credit per day for accounts that have never purchased credits or subscribed. An upload or a generation consumes that credit. Purchased accounts do not receive the daily free credit.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex items-center gap-2 text-sm">
