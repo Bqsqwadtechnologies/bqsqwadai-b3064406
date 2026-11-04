@@ -61,7 +61,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     [chatId, profile?.fullName, selectedModelKey, activeMode],
   );
 
-  const { messages, sendMessage, status, setMessages } = useChat({
+  const { messages, sendMessage, status, setMessages, regenerate } = useChat({
     id: chatId,
     transport,
     onError: (error) => {
@@ -334,7 +334,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   ))}
                 </MessageContent>
                 {m.role === "assistant" && text.trim() ? (
-                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} />
+                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => { void regenerate(); }} />
                 ) : null}
               </Message>
             );
