@@ -1210,6 +1210,8 @@ export async function getDailyUsage(uid: string): Promise<DailyUsage> {
   return {
     date,
     fileUploads: Number(doc?.fileUploads) || 0,
+    imageGenerations: Number(doc?.imageGenerations) || 0,
+    fileGenerations: Number(doc?.fileGenerations) || 0,
     imageAnalysis: Number(doc?.imageAnalysis) || 0,
     homeworkHelp: Number(doc?.homeworkHelp) || 0,
     dailyFreeChatRequests: Number(doc?.dailyFreeChatRequests) || 0,
@@ -1232,13 +1234,13 @@ export async function consumeDaily(
   const usage = await getDailyUsage(uid);
   const used = usage[kind];
   if (used >= limit) return { allowed: false, used, limit };
-  await adminSetDoc(`dailyUsage/${uid}_${usage.date}`, {
-    uid,
-    date: usage.date,
-    [kind]: used + 1,
-    updatedAt: new Date().toISOString(),
+  const path = `dailyUsage/${uid}_${usage.date}`;
+  return adminUpdateAtomic(path, (current) => {
+    const currentUsed = Math.max(0, Number(current?.[kind]) || 0);
+    if (currentUsed >= limit) return { patches: {}, result: { allowed: false, used: currentUsed, limit } };
+    const nextUsed = currentUsed + 1;
+    return { patch: { uid, date: usage.date, [kind]: nextUsed, updatedAt: new Date().toISOString() }, result: { allowed: true, used: nextUsed, limit } };
   });
-  return { allowed: true, used: used + 1, limit };
 }
 
 /* -------------------------------------------------------------------------- */
