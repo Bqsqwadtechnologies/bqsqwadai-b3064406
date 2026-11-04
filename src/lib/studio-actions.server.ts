@@ -94,10 +94,10 @@ export async function runImageGeneration(input: {
   try {
     const generated = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
     bytes = generated.bytes;
-    const measured = await priceProviderTokens({ model: "gpt-image-1", provider: "openai", feature: tier.featureId, planId: balance.plan, ...generated.usage }).catch(() => ({ providerCostUsd: 0 }));
+    const measured = await priceProviderTokens({ model: "gpt-image-1-mini", provider: "openai", feature: tier.featureId, planId: balance.plan, ...generated.usage }).catch(() => ({ providerCostUsd: 0 }));
     credits = included || balance.plan === "admin" ? 0 : fixedPrice;
     reserved = 0;
-    await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens, outputTokens: generated.usage.outputImageTokens, cachedInputTokens: 0, model: "gpt-image-1", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
+    await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens + generated.usage.inputImageTokens, outputTokens: generated.usage.outputImageTokens, cachedInputTokens: 0, model: "gpt-image-1-mini", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed" });
   } catch (error) {
     if (reserved > 0) await refundCredits({ uid, credits: reserved, feature: tier.featureId, reference: requestId, note: "Image failed; reservation returned" });
     throw error;
