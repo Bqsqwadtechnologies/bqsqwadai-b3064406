@@ -349,7 +349,7 @@ async function ensureDefaultGenerationRules(): Promise<void> {
     );
     if (wildcard && PRESERVE_EXISTING_DEFAULTS.has(defaults.operation)) continue;
 
-    const id = String(wildcard?.id || "default-" + defaults.operation.replace(/[^a-z0-9-]/g, "-"));
+    const id = String(wildcard?.id || String(wildcard?.__name || "").split("/").pop() || "default-" + defaults.operation.replace(/[^a-z0-9-]/g, "-"));
     await adminSetDoc(`generationCostRules/${id}`, {
       ...(wildcard || {}),
       id,
