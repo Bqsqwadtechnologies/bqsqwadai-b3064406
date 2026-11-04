@@ -1315,7 +1315,7 @@ export async function consumeDaily(
   const used = usage[kind];
   if (used >= limit) return { allowed: false, used, limit };
   const path = `dailyUsage/${uid}_${usage.date}`;
-  return adminUpdateAtomic(path, (current) => {
+  return adminUpdateAtomic(path, (current): { patch: Record<string, string | number>; result: { allowed: boolean; used: number; limit: number } } => {
     const currentUsed = Math.max(0, Number(current?.[kind]) || 0);
     if (currentUsed >= limit) return { patch: {}, result: { allowed: false, used: currentUsed, limit } };
     const nextUsed = currentUsed + 1;
