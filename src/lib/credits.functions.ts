@@ -130,7 +130,7 @@ export const quoteFeature = createServerFn({ method: "POST" })
 
 const dailyInput = z.object({
   idToken: z.string().min(20),
-  kind: z.enum(["fileUploads", "imageAnalysis", "homeworkHelp"]),
+  kind: z.enum(["fileUploads", "imageGenerations", "fileGenerations", "imageAnalysis", "homeworkHelp"]),
 });
 
 export const consumeDailyAllowance = createServerFn({ method: "POST" })
@@ -139,8 +139,15 @@ export const consumeDailyAllowance = createServerFn({ method: "POST" })
     const user = await requireUser(data.idToken);
     const { enforceRateLimit } = await import("./guard.server");
     await enforceRateLimit("daily-allowance", user.uid, 60, 60_000);
-    const { consumeDaily } = await import("./credits.server");
-    return consumeDaily(user.uid, data.kind);
+    const credits = await import("./credits.server");
+    const balance = await credits.getBalance(user.uid);
+    if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, paid: true };
+    const result = await credits.consumeDaily(user.uid, data.kind);
+    if (!result.allowed) {
+      const label = data.kind === "fileUploads" ? "file upload" : data.kind === "imageGenerations" ? "image generation" : data.kind === "fileGenerations" ? "file generation" : "this free feature";
+      throw new Error("You’ve used your " + label + " for today. Your free allowance refreshes tomorrow. Add credits to continue.");
+    }
+    return result;
   });
 
 /* -------------------------------------------------------------------------- */
