@@ -15,7 +15,7 @@ import type { PlusAction } from "@/components/chat/PlusAttachmentMenu";
 import { PlusAttachmentMenu } from "@/components/chat/PlusAttachmentMenu";
 import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/components/ai-elements/prompt-input";
 import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
 import { LogoMark } from "@/components/Logo";
 import { BqLoader, BqStreamText } from "@/components/BqLoader";
 import { GeneratedFileCard } from "@/components/chat/GeneratedFileCard";
@@ -351,6 +351,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
                   ))}
                 </MessageContent>
+                {m.role === "assistant" && text.trim() ? (
+                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} />
+                ) : null}
               </Message>
             );
           })}
