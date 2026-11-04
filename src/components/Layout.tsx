@@ -27,9 +27,9 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  // The admin-configured BQ background is authoritative across Android and web.
-  // A personal wallpaper remains available when no shared background is enabled.
-  const effectiveWallpaper = sharedChatBackground || theme.wallpaper;
+  // A member's explicitly uploaded wallpaper takes precedence for their account.
+  // The shared admin background is the fallback for accounts without a personal image.
+  const effectiveWallpaper = theme.wallpaper || sharedChatBackground;
 
   const wallpaperLayer = effectiveWallpaper ? (
     <>
