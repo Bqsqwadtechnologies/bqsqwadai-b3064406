@@ -672,11 +672,11 @@ export async function spendCredits(input: {
   profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   balance = readBalance(profile);
-  // Daily website free credits are reserved exclusively for BQ-7-Star chat.
-  // All fixed-price website features must be funded by paid buckets.
+  // Regular fixed-price charges use paid buckets. The explicitly eligible daily free actions
+  // (one upload or one image/file generation) deduct their one credit through spendDailyFreeCredit.
   const paidSpendable = balance.permanent + balance.subscription;
   if (paidSpendable < cost) {
-    throw new Error(`Not enough paid credits. Daily free credits can only be used for BQ-7-Star chat. This costs ${cost} credits and you have ${paidSpendable} paid credits. Visit the Credit Store to top up.`);
+    throw new Error(`Not enough purchased credits. This operation costs ${cost} credits and you have ${paidSpendable} paid credits. Buy credits to continue.`);
   }
 
   const after = await adminUpdateAtomic(`users/${input.uid}`, (current) => {
