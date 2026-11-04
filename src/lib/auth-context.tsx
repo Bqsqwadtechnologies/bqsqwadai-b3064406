@@ -9,7 +9,8 @@ import {
 } from "react";
 import { reportSignIn } from "@/lib/alerts.functions";
 import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/auth";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { getFirebaseAuth, getDb } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
 import { getMyProfile, markOffline, syncUserProfile } from "@/lib/account.functions";
 import { applyVoicePreference } from "@/lib/voice-preference";
 import { claimReferral } from "@/lib/referral-program.functions";
@@ -148,6 +149,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return unsub;
   }, []);
+
+  // Listen to the canonical account document so a wallpaper uploaded from
+  // Android appears in an already-open website session without requiring logout.
+  useEffect(() => {
+    if (!user?.uid) return;
+    const unsubscribe = onSnapshot(
+      doc(getDb(), "users", user.uid),
+      (snapshot) => {
+        const remote = snapshot.data();
+        if (!remote || remote.uid !== user.uid) return;
+        setProfile((current) => current?.uid === user.uid
+          ? { ...current, ...remote, uid: user.uid } as UserProfile
+          : current);
+      },
+      (error) => console.warn("Account appearance sync is temporarily unavailable.", error),
+    );
+    return unsubscribe;
+  }, [user?.uid]);
 
   // Apply the account's canonical appearance after profile sync. This is what
   // makes an Android-uploaded wallpaper appear on the website, and vice versa.
