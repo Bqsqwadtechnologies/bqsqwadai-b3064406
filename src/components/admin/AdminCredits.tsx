@@ -436,15 +436,8 @@ export function AdminCredits() {
             </div>
 
             <div className="panel p-4">
-              <h3 className="mb-3 text-sm font-semibold">Free daily limits</h3>
+              <h3 className="mb-3 text-sm font-semibold">Separate free daily limits</h3>
               <div className="grid gap-3 sm:grid-cols-3">
-                <NumField
-                  label="File uploads"
-                  value={pricing.dailyLimits.fileUploads}
-                  onChange={(v) =>
-                    update({ dailyLimits: { ...pricing.dailyLimits, fileUploads: v } })
-                  }
-                />
                 <NumField
                   label="Image analysis"
                   value={pricing.dailyLimits.imageAnalysis}
