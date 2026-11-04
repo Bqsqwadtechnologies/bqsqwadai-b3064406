@@ -830,47 +830,50 @@ export async function editImageBytes(input: {
   detail: string;
   quality: QualityLevel;
   backgroundImage?: StudioAttachment;
-}): Promise<Uint8Array> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("AI image editing is not configured.");
+}): Promise<{ bytes: Uint8Array; usage: { inputTokens: number; outputTokens: number; inputImageTokens: number; outputImageTokens: number } }> {
+  const { getOpenAiApiKey } = await import("@/lib/ai-gateway.server");
+  const form = new FormData();
   const instruction = imageEditInstruction(input.operation, input.detail, input.quality);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const content: any[] = [
-    { type: "text", text: instruction },
-    { type: "image_url", image_url: { url: input.image.dataUrl } },
-  ];
-  if (input.operation === "replace-background-image" && input.backgroundImage) {
-    content.push({ type: "image_url", image_url: { url: input.backgroundImage.dataUrl } });
-  }
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+  const size = input.quality === "standard" ? "1024x1024" : "1536x1024";
+  const quality = input.quality === "standard" ? "medium" : "high";
+  form.append("model", "gpt-image-2.5-sunburst");
+  form.append("prompt", instruction);
+  form.append("n", "1");
+  form.append("size", size);
+  form.append("quality", quality);
+  const addImage = (attachment: StudioAttachment, fallbackName: string) => {
+    form.append("image[]", new Blob([new Uint8Array(decodeDataUrl(attachment.dataUrl))], { type: attachment.mimeType }), attachment.name || fallbackName);
+  };
+  addImage(input.image, "bq-sqwad-ai-image.png");
+  if (input.operation === "replace-background-image" && input.backgroundImage) addImage(input.backgroundImage, "bq-sqwad-ai-background.png");
+  const res = await fetch("https://api.openai.com/v1/images/edits", {
     method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      model: "google/gemini-3-pro-image",
-      messages: [{ role: "user", content }],
-      modalities: ["image", "text"],
-    }),
+    headers: { authorization: `Bearer ${getOpenAiApiKey()}` },
+    body: form,
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    if (res.status === 429)
-      throw new Error("The image editing service is busy. Please try again shortly.");
+    if (res.status === 429) throw new Error("The image editing service is busy. Please try again shortly.");
     if (res.status === 402) throw new Error("The AI image service is out of provider credits.");
     throw new Error(`Image editing failed (${res.status}). ${detail.slice(0, 200)}`);
   }
   const json = (await res.json()) as {
     data?: Array<{ b64_json?: string }>;
+    usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { image_tokens?: number }; output_tokens_details?: { image_tokens?: number } };
     error?: { message?: string };
   };
   const b64 = json.data?.[0]?.b64_json;
-  if (!b64) {
-    throw new Error(
-      json.error?.message ?? "The image edit could not be completed. Try a clearer instruction.",
-    );
-  }
-  return base64ToBytes(b64);
+  if (!b64) throw new Error(json.error?.message ?? "The image edit could not be completed. Try a clearer instruction.");
+  const inputTokens = Math.max(0, Number(json.usage?.input_tokens || 0));
+  const inputImageTokens = Math.max(0, Number(json.usage?.input_tokens_details?.image_tokens || 0));
+  const outputTokens = Math.max(0, Number(json.usage?.output_tokens || 0));
+  const outputImageTokens = Math.max(0, Number(json.usage?.output_tokens_details?.image_tokens ?? outputTokens));
+  if (inputTokens + outputTokens <= 0) throw new Error("The image provider did not return token usage, so this edit cannot be billed safely.");
+  return {
+    bytes: base64ToBytes(b64),
+    usage: { inputTokens, inputImageTokens, outputTokens, outputImageTokens },
+  };
 }
-
 /* -------------------------------------------------------------------------- */
 /* Professional video editing (image-to-video regeneration via Veo)          */
 /* -------------------------------------------------------------------------- */
