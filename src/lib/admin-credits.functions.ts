@@ -102,7 +102,7 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
       pricing,
       dailyFreeCredits: {
         enabled: dailyConfig == null ? true : dailyConfig.enabled === true,
-        credits: Number.isFinite(Number(dailyConfig?.credits)) ? Math.min(10000, Math.max(0, Number(dailyConfig?.credits))) : 1,
+        credits: Number.isFinite(Number(dailyConfig?.credits)) ? Math.min(1, Math.max(0, Number(dailyConfig?.credits))) : 1,
         timeZone: String(dailyConfig?.timeZone || "Africa/Lagos"),
         renewalTime: String(dailyConfig?.renewalTime || "00:00"),
       },
@@ -135,7 +135,7 @@ export const saveDailyFreeCreditsConfig = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({
     idToken: z.string().min(20),
     enabled: z.boolean(),
-    credits: z.number().finite().min(0).max(10000),
+    credits: z.number().finite().min(0).max(1),
     timeZone: z.string().trim().min(1).max(80),
     renewalTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   }).parse(data))
@@ -144,7 +144,7 @@ export const saveDailyFreeCreditsConfig = createServerFn({ method: "POST" })
     const firebaseAdmin = await import("./firebase-admin.server");
     const config = {
       enabled: data.enabled,
-      credits: data.credits,
+      credits: Math.min(1, data.credits),
       timeZone: data.timeZone,
       renewalTime: data.renewalTime,
       updatedAt: new Date().toISOString(),
