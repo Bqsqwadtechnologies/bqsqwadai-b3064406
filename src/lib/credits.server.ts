@@ -756,6 +756,34 @@ export async function spendDailyFreeCredit(input: { uid: string; feature: string
   return after;
 }
 
+/** Restore the shared daily free credit when a generation fails before delivery. */
+export async function refundDailyFreeCredit(input: { uid: string; feature: string; note?: string }): Promise<void> {
+  await ensureSharedAllowances(input.uid);
+  const profile = await adminGetDoc(`users/${input.uid}`);
+  if (!profile || isAdminProfile(profile)) return;
+  const config = await adminGetDoc("adminAdvancedOptions/daily_free_credits_config");
+  if (config?.enabled === false || Number(config?.credits ?? 1) <= 0) return;
+  const restored = await adminUpdateAtomic(`users/${input.uid}`, current => {
+    if (!current) return { patches: {}, result: false };
+    const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
+      (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
+    if (everPaid || String(current.dailyFreeCreditsDate || "") !== String(profile.dailyFreeCreditsDate || "")) {
+      return { patches: {}, result: false };
+    }
+    const live = readBalance(current);
+    if (live.daily >= 1) return { patches: {}, result: false };
+    return { patch: { dailyFreeCredits: 1, dailyFreeCreditsDate: live.dailyDate, updatedAt: new Date().toISOString() }, result: true };
+  });
+  if (restored) {
+    const balance = await getBalance(input.uid);
+    await writeLedger({
+      uid: input.uid, type: "refund", feature: input.feature, credits: 1,
+      balanceAfter: balance.total, note: input.note ?? "Daily free credit returned after failed generation",
+      metadata: JSON.stringify({ bucket: "dailyFreeCredits", dailyDate: balance.dailyDate }).slice(0, 1000),
+    });
+  }
+}
+
 /** Add permanent (never-expiring) credits. */
 export async function grantCredits(input: {
   uid: string;
