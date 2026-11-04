@@ -8,7 +8,7 @@
  *
  * These are CREDIT COSTS, never money. Money plan prices are edited separately.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -22,6 +22,24 @@ import { DEFAULT_GENERATION_PRICING, type GenerationPricing } from "@/lib/genera
 
 type Admin = Awaited<ReturnType<typeof getAdminConfiguration>>;
 type SaveState = "idle" | "saving" | "saved";
+
+function DecimalPriceInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const lastValue = useRef(value);
+  useEffect(() => {
+    if (!Object.is(value, lastValue.current)) {
+      lastValue.current = value;
+      setText(Number.isFinite(value) ? value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 15 }) : "0");
+    }
+  }, [value]);
+  return <Input type="text" inputMode="decimal" autoComplete="off" maxLength={32} value={text} onChange={(event) => {
+    const next = event.target.value;
+    if (!/^\\d*(?:\\.\\d{0,15})?$/.test(next)) return;
+    setText(next);
+    const parsed = next === "" || next === "." ? 0 : Number(next);
+    if (Number.isFinite(parsed)) { lastValue.current = parsed; onChange(parsed); }
+  }} />;
+}
 
 const QUALITY_LABEL: Record<string, string> = {
   standard: "Standard",
@@ -51,13 +69,7 @@ function RateRow({
         {Object.keys(rates).map((key) => (
           <div key={key} className="space-y-1">
             <Label className="text-xs">{QUALITY_LABEL[key] ?? key}</Label>
-            <Input
-              type="number"
-              min={0}
-              step={0.0000001}
-              value={rates[key] ?? 0}
-              onChange={(e) => onChange(key, Number(e.target.value))}
-            />
+            <DecimalPriceInput value={rates[key] ?? 0} onChange={(value) => onChange(key, value)} />
           </div>
         ))}
       </div>
@@ -186,17 +198,9 @@ export function AdminGenerationPricing() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1">
               <Label className="text-xs">Credits per second</Label>
-              <Input
-                type="number"
-                min={0.01}
-                step={0.0000001}
+              <DecimalPriceInput
                 value={draft.animation.creditsPerSecond}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    animation: { ...draft.animation, creditsPerSecond: Number(e.target.value) },
-                  })
-                }
+                onChange={(value) => setDraft({ ...draft, animation: { ...draft.animation, creditsPerSecond: value } })}
               />
             </div>
             <div className="space-y-1">
