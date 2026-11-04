@@ -261,7 +261,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
   const enabled = config == null || config.enabled === true;
   let hasPaidHistory = profile.hasEverPurchasedCredits === true || profile.hasEverSubscribed === true ||
     (String(profile.subscriptionPlan || "free").toLowerCase() !== "free" && String(profile.subscriptionPlan || "").length > 0);
-  if (!hasPaidHistory) {
+  if (!hasPaidHistory && profile.dailyFreeCreditsEligibilityChecked !== true) {
     try {
       const [purchases, playPurchases] = await Promise.all([
         adminQuery({ from: [{ collectionId: "purchases" }], where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 20 }),
@@ -285,7 +285,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
       (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
     const eligible = !hasPaidHistory && !everPaid;
     const daily = enabled && eligible ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
-    return { patch: { ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}), dailyFreeCredits: daily, dailyFreeCreditsDate: today,
+    return { patch: { ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}), dailyFreeCreditsEligibilityChecked: true, dailyFreeCredits: daily, dailyFreeCreditsDate: today,
       dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
       ...(reset && enabled ? { dailyFreeCreditsGrantedAt: now.toISOString() } : {}) }, result: true };
   });
