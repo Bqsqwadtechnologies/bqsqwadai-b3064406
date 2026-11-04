@@ -23,7 +23,7 @@ function Field({label,value,onChange}:{label:string;value:number;onChange:(n:num
  const [text,setText]=useState(String(value));
  const lastValue=useRef(value);
  useEffect(()=>{if(!Object.is(value,lastValue.current)){lastValue.current=value;setText(Number.isFinite(value)?value.toLocaleString("en-US",{useGrouping:false,maximumFractionDigits:15}):"0");}},[value]);
- return <label className="block space-y-1 text-xs"><span className="text-muted-foreground">{label}</span><Input type="text" inputMode="decimal" autoComplete="off" maxLength={32} value={text} onChange={e=>{const next=e.target.value;if(!/^\d*(?:\\.\d{0,15})?$/.test(next))return;setText(next);const parsed=next===""||next==="."?0:Number(next);if(Number.isFinite(parsed)){lastValue.current=parsed;onChange(parsed);}}} /></label>;
+ return <label className="block space-y-1 text-xs"><span className="text-muted-foreground">{label}</span><Input type="text" inputMode="decimal" autoComplete="off" maxLength={32} value={text} onChange={e=>{const next=e.target.value;if(!/^\d*(?:\.\d{0,15})?$/.test(next))return;setText(next);const parsed=next===""||next==="."?0:Number(next);if(Number.isFinite(parsed)){lastValue.current=parsed;onChange(parsed);}}} /></label>;
 }
 export function BqLiveCreditPricing(){
  const [tokens,setTokens]=useState<TokenRule[]>([]),[rules,setRules]=useState<GenerationRule[]>([]),[drafts,setDrafts]=useState<Record<string,Record<string,number>>>({}),[featureDrafts,setFeatureDrafts]=useState<Record<string,{credits:number;perUnit:number;unit:U;model:string}>>({}),[loading,setLoading]=useState(true),[saving,setSaving]=useState("");
