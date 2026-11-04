@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/sections/Section";
@@ -19,7 +19,12 @@ const FEATURES = [
 ] as const;
 type U=GenerationRule["unit"];
 async function token(){const u=getFirebaseAuth().currentUser;if(!u)throw new Error("Administrator session expired.");return u.getIdToken();}
-function Field({label,value,onChange}:{label:string;value:number;onChange:(n:number)=>void}){return <label className="block space-y-1 text-xs"><span className="text-muted-foreground">{label}</span><Input type="number" min={0} step="0.0000000001" value={String(value)} onChange={e=>onChange(Number(e.target.value)||0)}/></label>;}
+function Field({label,value,onChange}:{label:string;value:number;onChange:(n:number)=>void}){
+ const [text,setText]=useState(String(value));
+ const lastValue=useRef(value);
+ useEffect(()=>{if(!Object.is(value,lastValue.current)){lastValue.current=value;setText(Number.isFinite(value)?value.toLocaleString("en-US",{useGrouping:false,maximumFractionDigits:15}):"0");}},[value]);
+ return <label className="block space-y-1 text-xs"><span className="text-muted-foreground">{label}</span><Input type="text" inputMode="decimal" autoComplete="off" maxLength={32} value={text} onChange={e=>{const next=e.target.value;if(!/^\\d*(?:\\.\\d{0,15})?$/.test(next))return;setText(next);const parsed=next===""||next==="."?0:Number(next);if(Number.isFinite(parsed)){lastValue.current=parsed;onChange(parsed);}}} /></label>;
+}
 export function BqLiveCreditPricing(){
  const [tokens,setTokens]=useState<TokenRule[]>([]),[rules,setRules]=useState<GenerationRule[]>([]),[drafts,setDrafts]=useState<Record<string,Record<string,number>>>({}),[featureDrafts,setFeatureDrafts]=useState<Record<string,{credits:number;perUnit:number;unit:U;model:string}>>({}),[loading,setLoading]=useState(true),[saving,setSaving]=useState("");
  const load=async()=>{setLoading(true);try{const r=await adminListPricingRules({data:{idToken:await token()}});setTokens(r.tokenRules);setRules(r.generationRules);const d:Record<string,Record<string,number>>={};const cards:ModelCard[]=[...CHAT_MODELS];for(const q of r.tokenRules){if(!q.model||q.model==="*"||q.model===LIVE_MODEL_ID)continue;const card:ModelCard={id:q.model,name:q.model,provider:q.provider,customerClass:q.customerClass||"all"};if(!cards.some(m=>modelDraftKey(m)===modelDraftKey(card)))cards.push(card);}for(const m of cards){const x=r.tokenRules.find(q=>q.model===m.id&&q.provider===m.provider&&(q.customerClass||"all")===m.customerClass);d[modelDraftKey(m)]={input:x?creditsPerToken(x):0,cached:x?cachedInputCreditsPerToken(x):0,output:x?outputCreditsPerToken(x):0,audioIn:Number(x?.inputAudioCreditsPerToken||0),audioOut:Number(x?.outputAudioCreditsPerToken||0),imageIn:Number(x?.inputImageCreditsPerToken||0),imageOut:Number(x?.outputImageCreditsPerToken||0)};}setDrafts(d);const f:typeof featureDrafts={};for(const [op,,unit] of FEATURES){const candidates=r.generationRules.filter(q=>q.operation===op);const x=candidates.find(q=>q.status==="active"&&(op!=="team.member_message"||(q.model||"*")==="*"))||candidates.find(q=>op!=="team.member_message"||(q.model||"*")==="*");f[op]={credits:x?.credits||0,perUnit:x?.creditsPerUnit||0,unit:isLiveFeature(op)?"second":(x?.unit||unit) as U,model:op==="team.member_message"?"*":isLiveFeature(op)?LIVE_MODEL_ID:x?.model||"*"};}setFeatureDrafts(f);}catch(e){toast.error(e instanceof Error?e.message:"Unable to load pricing.");}finally{setLoading(false);}};
