@@ -10,7 +10,11 @@ import { adminListPricingRules, adminSaveGenerationRule, adminSaveTokenRule } fr
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken, type GenerationRule, type TokenRule } from "@/lib/token-pricing";
 
 type ModelCard = {id:string;name:string;provider:string;customerClass:"all"|"free"|"paid"};
-const CHAT_MODELS:ModelCard[]=[{id:"gpt-6-luna",name:"BQ-7-Star",provider:"openai",customerClass:"all"},{id:"gpt-5.6-luna",name:"BQ-Codron",provider:"openai",customerClass:"all"}];\nconst LIVE_MODEL_ID="gpt-realtime-2.1-mini";\nconst LIVE_MODEL_PROVIDER="openai";\nconst LIVE_MODEL_NAME="GPT Realtime 2.1 Mini";\nconst isLiveFeature=(op:string)=>op==="live.camera"||op==="live.voice";
+const CHAT_MODELS:ModelCard[]=[{id:"gpt-6-luna",name:"BQ-7-Star",provider:"openai",customerClass:"all"},{id:"gpt-5.6-luna",name:"BQ-Codron",provider:"openai",customerClass:"all"}];
+const LIVE_MODEL_ID="gpt-realtime-2.1-mini";
+const LIVE_MODEL_PROVIDER="openai";
+const LIVE_MODEL_NAME="GPT Realtime 2.1 Mini";
+const isLiveFeature=(op:string)=>op==="live.camera"||op==="live.voice";
 const modelDraftKey=(m:ModelCard)=>[m.provider,m.id,m.customerClass].join("|");
 const FEATURES = [
  ["image.generate","Image generation","image"],["image.edit","Image editing","image"],["video.generate","Video generation","second"],["music.generate","Music generation","second"],["music.render","Music rendering","second"],
