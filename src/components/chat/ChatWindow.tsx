@@ -249,7 +249,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           <p className="truncate text-xs text-muted-foreground">Main chat</p>
         </div>
         <Button type="button" variant="ghost" size="icon" aria-label="New chat" onClick={() => void navigate({ to: "/chat", search: { c: crypto.randomUUID() } })} className="size-10 shrink-0 rounded-xl">
-          <Plus className="size-5" />
+          <Plus className="size-3.5" />
         </Button>
         <AppMenu
           conversation={{
@@ -363,7 +363,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
-        <div className="rounded-[24px] border-2 border-neon/60 bg-background/90 p-2 shadow-[0_0_22px_-8px_rgba(59,130,246,0.48)] backdrop-blur-sm focus-within:border-neon focus-within:shadow-[0_0_26px_-6px_rgba(59,130,246,0.58)]">
+        <div className="rounded-[24px] border-2 border-neon/60 bg-background/90 p-1.5 shadow-[0_0_22px_-8px_rgba(59,130,246,0.48)] backdrop-blur-sm focus-within:border-neon focus-within:shadow-[0_0_26px_-6px_rgba(59,130,246,0.58)]">
           {dictation.state !== "idle" ? (
             <DictationBar
               state={dictation.state}
@@ -384,7 +384,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <PromptInput className="w-full" inputGroupClassName="!flex !flex-col !items-stretch !gap-1 !overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none !ring-0" onSubmit={submit}>
                 <div className="flex min-w-0 items-start gap-2">
                   <div className="flex w-9 shrink-0 flex-col items-center gap-1">
-                    <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 rounded-full">
+                    <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-8 rounded-full">
                       <Mic className="size-5" />
                     </Button>
                     <PlusAttachmentMenu onAction={handlePlusAction} disabled={isBusy || attachments.uploading} />
@@ -398,9 +398,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                       }}
                       placeholder="Message BQ Sqwad AI…"
                       disabled={isBusy}
-                      className="min-h-12 max-h-36 min-w-0 w-full resize-none px-2 py-2 pr-10 text-base"
+                      className="min-h-10 max-h-36 min-w-0 w-full resize-none px-2 py-2 pr-10 text-base"
                     />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => setFeaturesOpen(true)} className="absolute right-1 top-1 size-8 rounded-full" aria-label="Open more AI features">
+                    <Button type="button" variant="ghost" size="icon" onClick={() => setFeaturesOpen(true)} className="absolute right-1 top-1 size-7 rounded-full" aria-label="Open more AI features">
                       <Plus className="size-5" />
                     </Button>
                   </div>
@@ -415,7 +415,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     className="flex min-w-0 items-center gap-2"
                   />
                   <div className="flex-1" />
-                  <PromptInputSubmit disabled={isBusy || (!input.trim() && attachments.attachments.length === 0) || attachments.uploading || attachments.failed} className="size-9 shrink-0" />
+                  <PromptInputSubmit disabled={isBusy || (!input.trim() && attachments.attachments.length === 0) || attachments.uploading || attachments.failed} className="size-8 shrink-0" />
                 </div>
               </PromptInput>
             </>
