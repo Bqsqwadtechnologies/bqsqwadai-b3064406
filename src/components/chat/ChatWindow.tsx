@@ -381,7 +381,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           ) : (
             <>
               {attachments.attachments.length > 0 && <div className="mb-2 flex flex-wrap gap-2 px-1">{attachments.attachments.map((item) => <div key={item.id} className="flex max-w-full items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-2 py-1.5 text-xs">{item.previewUrl ? <img src={item.previewUrl} alt="" className="size-8 rounded-md object-cover" /> : <File className="size-4 shrink-0" />}<span className="max-w-40 truncate">{item.name}</span><span className="text-muted-foreground">{item.status === "ready" ? "Ready" : item.status === "error" ? "Failed" : `${item.progress}%`}</span><button type="button" aria-label={`Remove ${item.name}`} onClick={() => attachments.remove(item.id)} className="rounded p-1 hover:bg-background"><Trash2 className="size-3.5" /></button></div>)}</div>}
-              <PromptInput className="w-full" onSubmit={submit}>
+              <PromptInput className="w-full" inputGroupClassName="!flex !flex-col !items-stretch !gap-1 !overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none !ring-0" onSubmit={submit}>
                 <div className="flex min-w-0 items-start gap-2">
                   <div className="flex w-9 shrink-0 flex-col items-center gap-1">
                     <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-9 rounded-full">
