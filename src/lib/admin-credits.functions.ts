@@ -102,7 +102,7 @@ export const getCreditAdminState = createServerFn({ method: "POST" })
       pricing,
       dailyFreeCredits: {
         enabled: dailyConfig == null ? true : dailyConfig.enabled === true,
-        credits: Number.isFinite(Number(dailyConfig?.credits)) ? Math.min(10000, Math.max(0, Number(dailyConfig.credits))) : 1,
+        credits: Number.isFinite(Number(dailyConfig?.credits)) ? Math.min(10000, Math.max(0, Number(dailyConfig?.credits))) : 1,
         timeZone: String(dailyConfig?.timeZone || "Africa/Lagos"),
         renewalTime: String(dailyConfig?.renewalTime || "00:00"),
       },
