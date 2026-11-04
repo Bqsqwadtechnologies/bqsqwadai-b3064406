@@ -1,6 +1,6 @@
 import { adminGetDoc, adminSetDoc, adminListDocs } from "@/lib/firebase-admin.server";
 
-const FEATURE_OPERATION_ALIASES: Record<string, string> = {
+const FEATURE_OPERATION_ALIASES: Record<string, string> = {\n  deep_research: "web.research",
   pdf: "file.pdf",
   image_generation: "image.generate",
   image_edit: "image.edit",
