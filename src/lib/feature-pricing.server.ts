@@ -28,8 +28,8 @@ const operationForFeature = (feature: string) =>
   FEATURE_OPERATION_ALIASES[feature] || `feature.${feature}`;
 
 const ADMIN_SEED_DEFAULTS = {
-  image_generation: 1.5,
-  image_edit: 1.5,
+  image_generation: 0,
+  image_edit: 0,
   chat_background_upload: 2,
   team_member_message: 0,
 } as const;
