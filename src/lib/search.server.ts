@@ -241,49 +241,51 @@ export async function searchWebCharged(input: {
   const uid = input.uid;
   if (!uid || uid === "GUEST") throw new Error("Sign in to use web search.");
   const operation = input.deep ? "web.research" : WEB_SEARCH_OPERATION;
+  const res = await searchWeb(input.query, input.limit ?? 5, input.deep === true);
+
+  // Bill unique returned websites, not the number of Tavily API requests or
+  // duplicate URLs from the same hostname. The admin rule is 0.2 credits/site.
+  const uniqueSites = new Set<string>();
+  for (const result of res.results) {
+    try {
+      const hostname = new URL(result.url).hostname.toLowerCase().replace(/^www\\./, "");
+      if (hostname) uniqueSites.add(hostname);
+    } catch {
+      // Invalid result URLs are not billable websites.
+    }
+  }
+  const websiteCount = uniqueSites.size;
+  if (websiteCount === 0) return { ...res, creditsCharged: 0, priced: true };
+
   let credits = 0;
-  let priced = false;
   let ruleVersion = "unpriced";
   try {
     const { chargeForGeneration } = await import("./token-pricing.server");
-    const rule = await chargeForGeneration(operation, 1);
+    const rule = await chargeForGeneration(operation, websiteCount);
     credits = rule.credits;
     ruleVersion = rule.ruleVersion;
-    priced = true;
   } catch {
     throw new Error("Web search pricing is unavailable or disabled.");
   }
-  const isGuest = !input.uid || input.uid === "GUEST";
-  if (input.uid && !isGuest) {
-    const { planIncludesUsage } = await import("./usage-billing.server");
-    if (await planIncludesUsage(uid, operation)) credits = 0;
-  }
-  if (priced && credits > 0 && isGuest) {
-    throw new Error("Sign in to use web search.");
-  }
-  if (priced && credits > 0 && !isGuest) {
-    const { getBalance } = await import("./credits.server").catch(() => ({ getBalance: undefined as any }));
-    if (typeof getBalance === "function") {
-      const bal = await getBalance(uid);
-      if (bal && typeof bal.total === "number" && bal.total < credits) {
-        throw new Error(`Not enough credits for web search (costs ${credits}).`);
-      }
+
+  const { planIncludesUsage } = await import("./usage-billing.server");
+  if (await planIncludesUsage(uid, operation)) credits = 0;
+
+  if (credits > 0) {
+    const { getBalance, spendCredits } = await import("./credits.server");
+    const bal = await getBalance(uid);
+    if (bal && typeof bal.total === "number" && bal.total < credits) {
+      throw new Error(`Not enough credits for web search (costs ${credits}).`);
     }
-  }
-  const res = await searchWeb(input.query, input.limit ?? 5, input.deep === true);
-  let charged = 0;
-  if (priced && credits > 0 && !isGuest && res.results.length) {
-    const { spendCredits } = await import("./credits.server");
     await spendCredits({
       uid,
       feature: input.feature,
       credits,
       type: "usage",
-      note: `Web search (${res.provider})`,
-      metadata: { operation, ruleVersion },
+      note: `Web search (${res.provider}; ${websiteCount} unique websites)`,
+      metadata: { operation, ruleVersion, websiteCount, provider: res.provider },
       requestId: input.requestId ? `${input.requestId}-search-${Date.now()}` : undefined,
     });
-    charged = credits;
   }
-  return { ...res, creditsCharged: charged, priced };
+  return { ...res, creditsCharged: credits, priced: true };
 }
