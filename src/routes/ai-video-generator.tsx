@@ -100,7 +100,7 @@ const steps = [
   },
   {
     h: "Preview and download",
-    p: "Watch the finished video in the studio, download it, and keep it in your generation history.",
+    p: "Watch the finished video in Main Chat, download it, and keep it in your generation history.",
   },
 ];
 
@@ -117,7 +117,7 @@ function AiVideoGenerator() {
       <PageHeader
         eyebrow="AI Video Generator"
         title="AI video creation from text with BQ Sqwad AI"
-        description="Turn a script or an idea into a short AI video with voice — powered by the BQ AI Agent inside BQ Sqwad AI Studio."
+        description="Turn a script or an idea into a short AI video with voice — powered by the BQ AI Agent."
       />
 
       <Section title="Who uses AI video creation">
@@ -168,12 +168,12 @@ function AiVideoGenerator() {
       <Section title="Start creating" className="pt-0">
         <div className="panel mx-auto max-w-3xl p-8 text-center sm:p-12">
           <p className="text-sm text-muted-foreground sm:text-base">
-            The AI Video Generator lives inside BQ Sqwad AI Studio. Create a free account to try the
+            The AI Video Generator is accessed from BQ Sqwad AI Main Chat. Create a free account to try the
             assistant, then add credits when you are ready to render video.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button asChild variant="hero" size="xl">
-              <Link to="/studio">Open BQ Sqwad AI Studio</Link>
+              <Link to="/chat">Open Main Chat</Link>
             </Button>
             <Button asChild variant="neon" size="xl">
               <Link to="/pricing">See credits &amp; pricing</Link>
