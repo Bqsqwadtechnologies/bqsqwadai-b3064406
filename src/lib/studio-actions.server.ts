@@ -65,9 +65,10 @@ async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" 
   return true;
 }
 
-async function enforceFreeDailyUpload(uid: string) {
+async function enforceFreeDailyUpload(uid: string, count = 1) {
   const balance = await getBalance(uid);
   if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return;
+  if (count > 1) throw new Error("Your free allowance includes one file upload per day. Add credits to upload more files.");
   const { consumeDaily } = await import("@/lib/credits.server");
   const result = await consumeDaily(uid, "fileUploads");
   if (!result.allowed) throw new Error("You’ve used your file upload for today. Your free allowance refreshes tomorrow. Add credits to upload more files.");
@@ -87,7 +88,7 @@ export async function runImageGeneration(input: {
   const tier = IMAGE_QUALITY[input.quality];
   const balance = await getBalance(uid);
 
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
 
   const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
