@@ -26,6 +26,7 @@ import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
 import { useElapsed } from "@/hooks/useElapsed";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
+import { useCredits } from "@/lib/credits-context";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -35,6 +36,7 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
+  const { openUpgrade, refresh } = useCredits();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [dictationError, setDictationError] = useState<string | null>(null);
@@ -66,6 +68,21 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     transport,
     onError: (error) => {
       const message = error instanceof Error ? error.message : "The AI request failed. Please try again.";
+      const normalized = message.toLowerCase();
+      const outOfCredits =
+        (normalized.includes("insufficient") && normalized.includes("credit")) ||
+        normalized.includes("insufficient_credits") ||
+        normalized.includes("out of credits") ||
+        normalized.includes("no credits remaining") ||
+        normalized.includes("credit balance is too low") ||
+        normalized.includes("credits_exhausted") ||
+        (normalized.includes("402") && normalized.includes("credit"));
+      if (outOfCredits) {
+        void refresh();
+        openUpgrade("You’re out of credits. Please buy credits to continue using BQ Sqwad AI.");
+        toast.error("You’re out of credits. Open the credit store to continue.");
+        return;
+      }
       toast.error(message.slice(0, 240));
     },
     onData: (part: any) => {
