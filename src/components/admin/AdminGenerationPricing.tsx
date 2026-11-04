@@ -34,7 +34,7 @@ function DecimalPriceInput({ value, onChange }: { value: number; onChange: (valu
   }, [value]);
   return <Input type="text" inputMode="decimal" autoComplete="off" maxLength={32} value={text} onChange={(event) => {
     const next = event.target.value;
-    if (!/^\\d*(?:\\.\\d{0,15})?$/.test(next)) return;
+    if (!/^\d*(?:\\.\d{0,15})?$/.test(next)) return;
     setText(next);
     const parsed = next === "" || next === "." ? 0 : Number(next);
     if (Number.isFinite(parsed)) { lastValue.current = parsed; onChange(parsed); }
