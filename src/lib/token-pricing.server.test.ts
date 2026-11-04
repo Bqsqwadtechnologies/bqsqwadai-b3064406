@@ -67,12 +67,10 @@ describe("admin provider rates and separate search prices", () => {
     expect(mocks.set).toHaveBeenCalledWith(
       "generationCostRules/default-web-research",
       expect.objectContaining({ operation: "web.research", model: "*", credits: 7, creditsPerUnit: 0, unit: "none", status: "active" }),
-      expect.anything(),
     );
     expect(mocks.set).toHaveBeenCalledWith(
       "adminAdvancedOptions/capability_deep_research",
       expect.objectContaining({ name: "deep_research", creditCost: 7 }),
-      expect.anything(),
     );
   });
   it("seeds GPT Image text and image-modality customer rates per token", async () => {
