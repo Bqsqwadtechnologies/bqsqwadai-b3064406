@@ -762,7 +762,9 @@ export async function refundDailyFreeCredit(input: { uid: string; feature: strin
   const profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile || isAdminProfile(profile)) return;
   const config = await adminGetDoc("adminAdvancedOptions/daily_free_credits_config");
-  if (config?.enabled === false || Number(config?.credits ?? 1) <= 0) return;
+  const freeCreditEnabled = config == null || config.enabled === true;
+  const configuredDailyCredits = Number(config?.credits ?? 1);
+  if (!freeCreditEnabled || !Number.isFinite(configuredDailyCredits) || configuredDailyCredits < 1) return;
   const restored = await adminUpdateAtomic(`users/${input.uid}`, current => {
     if (!current) return { patches: {}, result: false };
     const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
