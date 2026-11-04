@@ -146,12 +146,7 @@ export async function runImageGeneration(input: {
       inputImageTokens: generated.usage.inputImageTokens,
       outputTokens: generated.usage.outputTokens,
       outputImageTokens: generated.usage.outputImageTokens,
-    }).catch(() => ({
-      providerCostUsd: 0,
-      credits: Math.max(0, generated.usage.inputTokens - generated.usage.inputImageTokens) * 0.0002916667
-        + generated.usage.inputImageTokens * 0.0004666667
-        + generated.usage.outputImageTokens * 0.00175,
-    }));
+    });
     const measuredCredits = Number(measured.credits || 0);
     if (!Number.isFinite(measuredCredits) || measuredCredits < 0 ||
         generated.usage.inputTokens + generated.usage.outputTokens <= 0) {
