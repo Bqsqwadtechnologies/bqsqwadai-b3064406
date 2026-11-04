@@ -163,6 +163,9 @@ const AdminGuidedSupport = lazy(() =>
 const AdminTokenPricing = lazy(() =>
   import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
 );
+const BqLiveCreditPricing = lazy(() =>
+  import("@/components/admin/BqLiveCreditPricing").then((m) => ({ default: m.BqLiveCreditPricing })),
+);
 const AdminFileBoxRetention = lazy(() =>
   import("@/components/admin/AdminFileBoxRetention").then((m) => ({ default: m.AdminFileBoxRetention })),
 );

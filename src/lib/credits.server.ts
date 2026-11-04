@@ -1499,7 +1499,7 @@ export async function reserveChatCredits(input: {
     const subscription = Math.min(balance.subscription, cost - daily);
     const permanent = roundCredits(cost - daily - subscription);
     const now = new Date().toISOString();
-    const patches: Record<string, unknown> = {
+    const patches: Record<string, Record<string, unknown>> = {
       [userPath]: { dailyFreeCredits: roundCredits(balance.daily - daily), subCredits: roundCredits(balance.subscription - subscription), credits: roundCredits(balance.permanent - permanent) },
       [path]: { uid: input.uid, requestId: input.requestId, estimatedCost: cost, finalCost: null, status: "reserved", freeEligible: false, freeConsumed: 0, admin, planIncluded, modelId: input.modelId ?? "", balanceBefore: balance.total, createdAt: now,
         paidEligible, websiteIpClaimed: daily > 0, buckets: { daily, subscription, permanent }, dailyDate: balance.dailyDate, subExpiresAt: balance.subscriptionExpiresAt },
@@ -1594,7 +1594,7 @@ export async function settleChatReservation(id: string, _actualCost: number, usa
   }
   // No invented flat fee if provider usage is absent.
   return finishChatReservation(id, measured?.credits ?? 0, "settled", { ...usage,
-    estimatedApiCostUsd: measured?.providerCostUsd ?? 0, billingPolicyVersion: measured?.policy.version ?? 0,
+    estimatedApiCostUsd: measured?.providerCostUsd ?? 0, billingPolicyVersion: 0,
     providerRateVersion: measured?.ruleVersion ?? "unreported" });
 }
 
