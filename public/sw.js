@@ -22,6 +22,7 @@ async function precache() {
     caches.open(CACHE_STATIC),
     caches.open(CACHE_OFFLINE),
   ]);
+
   await Promise.allSettled([
     ...PRECACHE_ASSETS.map((url) => staticCache.add(new Request(url, { cache: "reload" }))),
     offlineCache.add(new Request(OFFLINE_URL, { cache: "reload" })),
@@ -29,7 +30,11 @@ async function precache() {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(precache().catch(() => undefined).then(() => self.skipWaiting()));
+  event.waitUntil(
+    precache()
+      .catch(() => undefined)
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -49,67 +54,110 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-
 // Explicit push rendering ensures the uploaded BQ notification artwork is used
 // consistently instead of a browser/FCM fallback icon.
 async function getUploadedNotificationLogoUrl() {
-  const fallback = new URL("/bq-notification-logo.png?v=20261029-bq-notification-v8", self.location.origin).href;
+  const fallback = new URL(
+    "/bq-notification-logo.png?v=20261029-bq-notification-v8",
+    self.location.origin,
+  ).href;
+
   try {
-    const response = await fetch("/api/public/app-config?notificationLogo=1", { cache: "no-store", credentials: "same-origin" });
+    const response = await fetch("/api/public/app-config?notificationLogo=1", {
+      cache: "no-store",
+      credentials: "same-origin",
+    });
     if (!response.ok) return fallback;
+
     const config = await response.json();
     const candidate = typeof config.logoUrl === "string" ? config.logoUrl : "";
     if (/^https:\/\//i.test(candidate)) {
       const url = new URL(candidate);
-      if (url.hostname === "firebasestorage.googleapis.com" || url.hostname === "storage.googleapis.com" || url.origin === self.location.origin) return url.href;
+      if (
+        url.hostname === "firebasestorage.googleapis.com" ||
+        url.hostname === "storage.googleapis.com" ||
+        url.origin === self.location.origin
+      ) {
+        return url.href;
+      }
     }
-  } catch { /* Fall back to the bundled public BQ logo if the config service is offline. */ }
+  } catch {
+    /* Fall back to the bundled public BQ logo if the config service is offline. */
+  }
+
   return fallback;
 }
 
 self.addEventListener("push", (event) => {
-  event.waitUntil((async () => {
-    let payload = {};
-    try { payload = event.data ? event.data.json() : {}; } catch {
-      try { payload = { body: event.data ? event.data.text() : "" }; } catch { payload = {}; }
-    }
-    const data = payload && typeof payload.data === "object" ? payload.data : payload;
-    const title = String(data.title || payload.notification?.title || "BQ Sqwad AI").slice(0, 120);
-    const body = String(data.body || payload.notification?.body || "You have a new BQ Sqwad AI update.").slice(0, 2000);
-    const logo = await getUploadedNotificationLogoUrl();
-    let target = String(data.link || data.url || payload.fcmOptions?.link || "/");
-    try {
-      const parsed = new URL(target, self.location.origin);
-      target = parsed.origin === self.location.origin ? parsed.pathname + parsed.search + parsed.hash : "/";
-    } catch { target = "/"; }
-    await self.registration.showNotification(title, {
-      body,
-      icon: logo,
-      badge: logo,
-      data: { url: target },
-      tag: String(data.notificationId || data.id || "bq-sqwad-ai-update").slice(0, 160),
-      renotify: false,
-    });
-  })());
+  event.waitUntil(
+    (async () => {
+      let payload = {};
+      try {
+        payload = event.data ? event.data.json() : {};
+      } catch {
+        try {
+          payload = { body: event.data ? event.data.text() : "" };
+        } catch {
+          payload = {};
+        }
+      }
+
+      const data = payload && typeof payload.data === "object" ? payload.data : payload;
+      const title = String(data.title || payload.notification?.title || "BQ Sqwad AI").slice(
+        0,
+        120,
+      );
+      const body = String(
+        data.body || payload.notification?.body || "You have a new BQ Sqwad AI update.",
+      ).slice(0, 2000);
+      const logo = await getUploadedNotificationLogoUrl();
+      let target = String(data.link || data.url || payload.fcmOptions?.link || "/");
+
+      try {
+        const parsed = new URL(target, self.location.origin);
+        target =
+          parsed.origin === self.location.origin
+            ? parsed.pathname + parsed.search + parsed.hash
+            : "/";
+      } catch {
+        target = "/";
+      }
+
+      await self.registration.showNotification(title, {
+        body,
+        icon: logo,
+        badge: logo,
+        data: { url: target },
+        tag: String(data.notificationId || data.id || "bq-sqwad-ai-update").slice(0, 160),
+        renotify: false,
+      });
+    })(),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil((async () => {
-    let target = "/";
-    try {
-      const parsed = new URL(String(event.notification.data?.url || "/"), self.location.origin);
-      target = parsed.origin === self.location.origin ? parsed.href : self.location.origin + "/";
-    } catch { target = self.location.origin + "/"; }
-    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const client of windows) {
-      if (client.url.startsWith(self.location.origin) && "focus" in client) {
-        if ("navigate" in client) await client.navigate(target);
-        return client.focus();
+  event.waitUntil(
+    (async () => {
+      let target = "/";
+      try {
+        const parsed = new URL(String(event.notification.data?.url || "/"), self.location.origin);
+        target = parsed.origin === self.location.origin ? parsed.href : self.location.origin + "/";
+      } catch {
+        target = self.location.origin + "/";
       }
-    }
-    return self.clients.openWindow(target);
-  })());
+
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          if ("navigate" in client) await client.navigate(target);
+          return client.focus();
+        }
+      }
+
+      return self.clients.openWindow(target);
+    })(),
+  );
 });
 
 self.addEventListener("message", (event) => {
@@ -159,6 +207,7 @@ self.addEventListener("fetch", (event) => {
             return response;
           })
           .catch(() => cached);
+
         return cached || network;
       })(),
     );
