@@ -76,13 +76,15 @@ export async function runImageGeneration(input: {
     throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
   }
 
-  const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");\n  const { chargeForGeneration } = await import("@/lib/token-pricing.server");
+  const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
+  const { chargeForGeneration } = await import("@/lib/token-pricing.server");
   const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
   if (feature?.enabled === false) throw new Error("This feature is disabled.");
   await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
   const included = await planIncludesUsage(uid, tier.featureId);
   const { featurePrice } = await import("@/lib/feature-pricing.server");
-  const priceTier = input.quality === "standard" ? "medium.square" : "high.rectangle";\n  const { credits: fixedPrice } = await chargeForGeneration(`image.generate.${priceTier}`);
+  const priceTier = input.quality === "standard" ? "medium.square" : "high.rectangle";
+  const { credits: fixedPrice } = await chargeForGeneration(`image.generate.${priceTier}`);
   const requestId = newId();
   let reserved = 0;
   let credits = 0;
