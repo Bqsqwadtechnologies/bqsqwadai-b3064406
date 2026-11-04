@@ -123,11 +123,11 @@ export async function runImageGeneration(input: {
   const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
   if (feature?.enabled === false) throw new Error("This feature is disabled.");
   await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
+  const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
   const included = dailyIncluded || await planIncludesUsage(uid, tier.featureId);
   const { featurePrice } = await import("@/lib/feature-pricing.server");
   const priceTier = input.quality === "standard" ? "medium.square" : "high.rectangle";
   const { credits: fixedPrice } = await chargeForGeneration(`image.generate.${priceTier}`);
-  const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
   const requestId = newId();
   let reserved = 0;
   let credits = 0;
