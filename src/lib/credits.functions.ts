@@ -141,7 +141,15 @@ export const consumeDailyAllowance = createServerFn({ method: "POST" })
     await enforceRateLimit("daily-allowance", user.uid, 60, 60_000);
     const credits = await import("./credits.server");
     const balance = await credits.getBalance(user.uid);
-    if (balance.permanent + balance.subscription > 0 || balance.plan === "admin") return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, paid: true };
+    if (balance.plan === "admin") return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, paid: true };
+    if (balance.permanent + balance.subscription > 0) {
+      if (data.kind === "fileUploads") {
+        const { chargeForGeneration } = await import("./token-pricing.server");
+        const { credits: uploadCost } = await chargeForGeneration("chat.background_upload");
+        await credits.spendCredits({ uid: user.uid, feature: "chat.background_upload", credits: uploadCost, type: "usage", note: "File upload" });
+      }
+      return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, paid: true };
+    }
     const result = await credits.consumeDaily(user.uid, data.kind);
     if (!result.allowed) {
       const label = data.kind === "fileUploads" ? "file upload" : data.kind === "imageGenerations" ? "image generation" : data.kind === "fileGenerations" ? "file generation" : "this free feature";
