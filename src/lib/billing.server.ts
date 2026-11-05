@@ -505,7 +505,11 @@ async function mirrorPremiumEntitlement(
     expiresAt = String(companion?.expiresAt ?? "") || null;
   }
 
-  if (!expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
+  if (
+    !expiresAt ||
+    !Number.isFinite(Date.parse(expiresAt)) ||
+    Date.parse(expiresAt) <= Date.now()
+  ) {
     throw new Error("The activated plan has no valid access period.");
   }
   const { grantEntitlement } = await import("./entitlements.server");
@@ -1133,11 +1137,14 @@ export async function recordFailedPaymentAudit(input: {
 
 /** Premium access is revoked the moment a renewal charge fails. */
 export async function revokeForFailedPayment(uid: string, module: PremiumModule): Promise<void> {
-  const subscriptionPath = module === "business"
-    ? `businessSubscriptions/${uid}`
-    : `${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`;
+  const subscriptionPath =
+    module === "business"
+      ? `businessSubscriptions/${uid}`
+      : `${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`;
   const existing = await adminGetDoc(subscriptionPath);
-  const sourcePlanId = String(module === "business" ? existing?.tierId ?? "" : existing?.planId ?? "");
+  const sourcePlanId = String(
+    module === "business" ? (existing?.tierId ?? "") : (existing?.planId ?? ""),
+  );
   if (module === "business") {
     await adminSetDoc(subscriptionPath, {
       status: "expired",
