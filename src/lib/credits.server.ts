@@ -1119,6 +1119,13 @@ export async function fulfilPurchase(
         autoRenew: purchase.autoRenew !== false,
         ...(purchase.companyName ? { companyName: purchase.companyName } : {}),
       });
+      const { mirrorBusinessEntitlement } = await import("./business-ai.server");
+      await mirrorBusinessEntitlement(
+        purchase.uid,
+        tier.id,
+        cycle === "yearly" ? 365 : 30,
+        "paystack",
+      );
     } else if (purchase.kind === "subscription") {
       const pricing = await getPricing();
       const plan = pricing.subscriptions.find((p) => p.id === purchase.planId);
