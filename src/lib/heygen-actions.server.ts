@@ -362,7 +362,6 @@ export async function settleHeygenJob(
           quality: job.quality,
           seconds: 0,
           credits: 0,
-          providerUsd: null,
           status: "failed",
         });
       }
@@ -394,7 +393,6 @@ export async function settleHeygenJob(
         quality: job.quality,
         seconds: 0,
         credits: 0,
-        providerUsd: null,
         status: "failed",
       });
     }
@@ -404,7 +402,7 @@ export async function settleHeygenJob(
 
   // Ready — bill the real duration, then store the MP4 in the user's library.
   const seconds = Math.max(1, Math.round(state.seconds));
-  const finalCredits = Number((Math.max(0, Number(job.baseCredits || 0)) + heygenCreditCost(job.rate, seconds)).toFixed(7));
+  const finalCredits = Number((Math.max(0, Number(job.baseCredits || 0)) + (Math.max(0, Number(job.rate || 0)) * Math.max(0, Number(seconds)))).toFixed(7));
   let credits = job.charged;
 
   // Download and verify the file BEFORE settling credits: an unplayable file is
@@ -431,7 +429,6 @@ export async function settleHeygenJob(
         quality: job.quality,
         seconds: 0,
         credits: 0,
-        providerUsd: null,
         status: "failed",
       });
     }
