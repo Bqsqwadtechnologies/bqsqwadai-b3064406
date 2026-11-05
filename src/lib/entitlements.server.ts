@@ -62,12 +62,12 @@ export async function resolveEntitlements(user: {
   // account, but it must remain labelled as Google Play in billing history.
   // Resolve it separately and combine access without fabricating a Paystack
   // subscription record.
-  const playPlanId = await activePlayPlanId(user.uid);
+  const playPlanIds = await activePlayPlanIds(user.uid);
   const [business, learning, general, companionPlan] = await Promise.all([
-    resolveBusinessTier(user.uid, playPlanId),
-    resolveLearningTier(user.uid, playPlanId),
+    resolveBusinessTier(user.uid, playPlanIds),
+    resolveLearningTier(user.uid, playPlanIds),
     resolveGeneralTier(user.uid),
-    resolveCompanionTier(user.uid, playPlanId),
+    resolveCompanionTier(user.uid, playPlanIds),
   ]);
 
   const tiers: EntitlementTiers = {
@@ -78,22 +78,20 @@ export async function resolveEntitlements(user: {
   return { ...tiers, isAdmin, features: [...featuresFor(tiers)] };
 }
 
-/** Return only a currently verified Google Play plan, never a client claim. */
-async function activePlayPlanId(uid: string): Promise<string | null> {
+/** Return every currently verified Google Play plan from the shared account record. */
+async function activePlayPlanIds(uid: string): Promise<string[]> {
   try {
-    const { adminGetDoc } = await import("@/lib/firebase-admin.server");
-    const record = await adminGetDoc(`entitlements/${uid}`);
-    if (!record || String(record.source ?? "").toLowerCase() !== "play") return null;
-    if (String(record.state ?? "").toLowerCase() !== "active") return null;
-    const expiry = record.endDate ? Date.parse(String(record.endDate)) : NaN;
-    if (Number.isFinite(expiry) && expiry <= Date.now()) return null;
-    return String(record.planId ?? "").trim() || null;
+    const payload = await listEntitlements(uid);
+    return payload.items
+      .filter((item) => ["play", "google_play", "google_play_aggregate"].includes(String(item.source).toLowerCase()))
+      .map((item) => item.planId.trim())
+      .filter(Boolean);
   } catch {
-    return null;
+    return [];
   }
 }
 
-function businessTierFromPlay(planId: string | null): EntitlementTiers["business"] {
+function businessTierFromPlay(planIds: string[]): EntitlementTiers["business"] {
   const map: Record<string, NonNullable<EntitlementTiers["business"]>> = {
     bizstarter: "business_starter",
     bizbasic: "business_basic",
@@ -102,32 +100,47 @@ function businessTierFromPlay(planId: string | null): EntitlementTiers["business
     bizbusiness: "business_premium",
     bizenterprise: "business_enterprise",
   };
-  return planId ? map[planId.toLowerCase()] ?? null : null;
+  return planIds
+    .map((id) => map[id.toLowerCase()])
+    .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
+    .sort((a, b) => BUSINESS_TIER_ORDER.indexOf(a) - BUSINESS_TIER_ORDER.indexOf(b))
+    .at(-1) ?? null;
 }
 
-function learningTierFromPlay(planId: string | null): EntitlementTiers["learning"] {
+function learningTierFromPlay(planIds: string[]): EntitlementTiers["learning"] {
   const map: Record<string, NonNullable<EntitlementTiers["learning"]>> = {
+    learnexplorer: "explorer",
     learnscholar: "scholar",
     learnfamily: "academy",
     learnschool: "school",
   };
-  return planId ? map[planId.toLowerCase()] ?? null : null;
+  const order = ["explorer", "scholar", "academy", "school"];
+  return planIds
+    .map((id) => map[id.toLowerCase()])
+    .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    .at(-1) ?? null;
 }
 
-function companionTierFromPlay(planId: string | null): EntitlementTiers["companion"] | null {
+function companionTierFromPlay(planIds: string[]): EntitlementTiers["companion"] | null {
   const map: Record<string, NonNullable<EntitlementTiers["companion"]>> = {
     companionbasic: "basic",
     companionplus: "plus",
     companionpremium: "premium",
     companionultimate: "ultimate",
   };
-  return planId ? map[planId.toLowerCase()] ?? null : null;
+  const order = ["basic", "plus", "premium", "ultimate"];
+  return planIds
+    .map((id) => map[id.toLowerCase()])
+    .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    .at(-1) ?? null;
 }
 
 /** Combine website and verified Play access while retaining separate billing records. */
 async function resolveCompanionTier(
   uid: string,
-  playPlanId: string | null = null,
+  playPlanIds: string[] = [],
 ): Promise<EntitlementTiers["companion"] | null> {
   let websiteTier: EntitlementTiers["companion"] | null = null;
   try {
@@ -143,7 +156,7 @@ async function resolveCompanionTier(
   } catch {
     // A failed provider lookup must not grant access.
   }
-  const playTier = companionTierFromPlay(playPlanId);
+  const playTier = companionTierFromPlay(playPlanIds);
   const order = ["free", "basic", "plus", "premium", "ultimate"];
   const candidates = [websiteTier, playTier].filter((tier): tier is NonNullable<typeof tier> => tier !== null);
   return candidates.sort((a, b) => order.indexOf(a) - order.indexOf(b)).at(-1) ?? null;
@@ -151,7 +164,7 @@ async function resolveCompanionTier(
 
 async function resolveBusinessTier(
   uid: string,
-  playPlanId: string | null = null,
+  playPlanIds: string[] = [],
 ): Promise<EntitlementTiers["business"]> {
   const { getAccess } = await import("@/lib/business.server");
   const access = await getAccess(uid);
@@ -160,14 +173,14 @@ async function resolveBusinessTier(
       ? access.tierId as NonNullable<EntitlementTiers["business"]>
       : "business_starter"
     : null;
-  const playTier = businessTierFromPlay(playPlanId);
+  const playTier = businessTierFromPlay(playPlanIds);
   const candidates = [websiteTier, playTier].filter((tier): tier is NonNullable<typeof tier> => tier !== null);
   return candidates.sort((a, b) => BUSINESS_TIER_ORDER.indexOf(a) - BUSINESS_TIER_ORDER.indexOf(b)).at(-1) ?? null;
 }
 
 async function resolveLearningTier(
   uid: string,
-  playPlanId: string | null = null,
+  playPlanIds: string[] = [],
 ): Promise<EntitlementTiers["learning"]> {
   const { getEntitlement } = await import("@/lib/learning.server");
   const entitlement = await getEntitlement(uid, false);
@@ -177,7 +190,7 @@ async function resolveLearningTier(
       ? entitlement.planId as NonNullable<EntitlementTiers["learning"]>
       : "explorer"
     : "explorer";
-  const playTier = learningTierFromPlay(playPlanId);
+  const playTier = learningTierFromPlay(playPlanIds);
   const order = ["explorer", "scholar", "academy", "school"];
   const candidates = [websiteTier, playTier].filter((tier): tier is NonNullable<typeof tier> => tier !== null);
   return candidates.sort((a, b) => order.indexOf(a) - order.indexOf(b)).at(-1) ?? "explorer";
