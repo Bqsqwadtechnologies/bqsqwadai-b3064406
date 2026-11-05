@@ -89,10 +89,10 @@ const TOKEN_CREDIT_DEFAULTS = [
 ] as const;
 
 async function stripLegacyPricingFieldsOnce(): Promise<void> {
-  const markerPath = "adminAdvancedOptions/bq_strip_provider_usd_v1";
+  const markerPath = "adminAdvancedOptions/bq_strip_provider_usd_v2";
   const marker = await adminGetDoc(markerPath).catch(() => null);
   if (marker?.applied === true) return;
-  const fieldPattern = /UsdPer(Million|Token)$/;
+  const fieldPattern = /UsdPer(Million|Token)/i;
   for (const collection of ["tokenPricingRules", "generationCostRules"]) {
     const rows = await adminListDocs(collection);
     for (const row of rows) {
