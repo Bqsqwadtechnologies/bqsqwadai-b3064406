@@ -84,3 +84,14 @@ This list identifies capabilities without baked source defaults; it does not cla
 - Android live prices are read from authenticated `GET /pricing`.
 - File operation price rules are seeded, but every actual file-generation route and its use of `gpt-6-luna` token metering have not yet been verified end-to-end. No generated PDF/DOCX/XLSX or measured image-generation test was run in this pass.
 - Source changes do not prove live Firestore values or successful deployment. Verify the authenticated `GET /admin/pricing/audit` response, website values, Android values and measured image-generation charges after deployment.
+
+
+## Manual pricing migration workflow
+
+- GitHub Actions workflow: `.github/workflows/sync-bq-credit-pricing.yml`.
+- Run it from the website repository's **Actions** tab. The default mode is read-only audit; set `apply_changes=true` only when ready to write.
+- It requires the repository secret `FIREBASE_SERVICE_ACCOUNT` for project `bqsqwadai`.
+- The one-time migration writes model token rates and approved feature rules, disables the legacy fixed Main Chat charge and chat-tier defaults, and removes obsolete USD-per-token fields. It does not modify user balances, purchases, subscriptions, or checkout identifiers.
+- A Firestore migration marker prevents later runs from overwriting administrator edits. The BQ Live Credit Pricing dashboard remains the editor for future changes.
+- Image generation and editing, including size/quality variants, use the same BQ Image Engine measured token rates; no separate fixed size fee is added.
+- Business, Business AI, Companion, Companion check-in, Device Commands, Learning, Organization Studio, and Truth Guard are exposed in the admin dashboard as **admin-priced** controls. No price is guessed for them; configure their rates before enabling paid use.
