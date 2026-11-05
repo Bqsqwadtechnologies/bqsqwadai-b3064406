@@ -268,7 +268,7 @@ const failures = [];
 if (!alreadyApplied) {
   for (const item of TOKEN_RULES) {
     const row = verifyTokens.find((x)=>x.provider==="openai"&&x.model===item.model&&(x.customerClass||"all")==="all"&&x.status==="active");
-    if (!row || Object.entries(item).some(([key,value])=>Number(row[key]??0)!==Number(value))) failures.push("token "+item.model);
+    if (!row || Object.entries(item).some(([key,value])=>typeof value === "number" ? Number(row[key] ?? 0) !== value : row[key] !== value)) failures.push("token "+item.model);
   }
   for (const item of [...GENERATION_RULES,...IMAGE_TIERS]) {
     const row = verifyGeneration.find((x)=>x.operation===item.operation&&x.model===item.model&&x.status==="active");
