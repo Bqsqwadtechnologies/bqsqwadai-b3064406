@@ -373,7 +373,7 @@ const DEFAULT_GENERATION_RULES: Array<{
 
 const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v5";
 const DEEP_RESEARCH_PRICE_MARKER = "adminAdvancedOptions/bq_deep_research_fixed_7_v3";
-const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate", "chat.background_upload", "team.member_message"]);
+const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate"]);
 
 async function ensureDefaultGenerationRules(): Promise<void> {
   const marker = await adminGetDoc(PRICING_DEFAULTS_MARKER);
