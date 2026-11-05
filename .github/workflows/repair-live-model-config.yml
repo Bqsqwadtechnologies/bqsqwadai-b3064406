@@ -1,0 +1,41 @@
+name: Repair BQ Sqwad AI live model configuration
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/repair-live-model-config.mjs"
+      - ".github/workflows/repair-live-model-config.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bqsqwadai-live-model-firestore-repair
+  cancel-in-progress: false
+
+jobs:
+  repair-live-model-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Firebase service account secret
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "::error::Missing FIREBASE_SERVICE_ACCOUNT repository/environment secret. No Firestore changes were made."; exit 1; }
+          node -e 'const x=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT); if(x.project_id!=="bqsqwadai" || !x.client_email || !x.private_key) process.exit(1)' || { echo "::error::Secret is invalid or belongs to a different Firebase project."; exit 1; }
+
+      - name: Repair missing live pricing rules and audit model configuration
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/repair-live-model-config.mjs
