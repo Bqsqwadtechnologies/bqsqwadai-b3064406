@@ -83,7 +83,11 @@ async function activePlayPlanIds(uid: string): Promise<string[]> {
   try {
     const payload = await listEntitlements(uid);
     return payload.items
-      .filter((item) => ["play", "google_play", "google_play_aggregate"].includes(String(item.source).toLowerCase()))
+      .filter((item) =>
+        ["play", "google_play", "google_play_aggregate"].includes(
+          String(item.source).toLowerCase(),
+        ),
+      )
       .map((item) => item.planId.trim())
       .filter(Boolean);
   } catch {
@@ -100,11 +104,13 @@ function businessTierFromPlay(planIds: string[]): EntitlementTiers["business"] {
     bizbusiness: "business_premium",
     bizenterprise: "business_enterprise",
   };
-  return planIds
-    .map((id) => map[id.toLowerCase()])
-    .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
-    .sort((a, b) => BUSINESS_TIER_ORDER.indexOf(a) - BUSINESS_TIER_ORDER.indexOf(b))
-    .at(-1) ?? null;
+  return (
+    planIds
+      .map((id) => map[id.toLowerCase()])
+      .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
+      .sort((a, b) => BUSINESS_TIER_ORDER.indexOf(a) - BUSINESS_TIER_ORDER.indexOf(b))
+      .at(-1) ?? null
+  );
 }
 
 function learningTierFromPlay(planIds: string[]): EntitlementTiers["learning"] {
@@ -115,11 +121,13 @@ function learningTierFromPlay(planIds: string[]): EntitlementTiers["learning"] {
     learnschool: "school",
   };
   const order = ["explorer", "scholar", "academy", "school"];
-  return planIds
-    .map((id) => map[id.toLowerCase()])
-    .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
-    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
-    .at(-1) ?? null;
+  return (
+    planIds
+      .map((id) => map[id.toLowerCase()])
+      .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      .at(-1) ?? null
+  );
 }
 
 function companionTierFromPlay(planIds: string[]): EntitlementTiers["companion"] | null {
