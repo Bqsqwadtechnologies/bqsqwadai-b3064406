@@ -72,7 +72,7 @@ export async function priceProviderTokens(input: TokenUsageInput) {
     cachedInputImageTokens * Number(rule.cachedInputImageCreditsPerToken || 0) +
     outputImageTokens * Number(rule.outputImageCreditsPerToken || 0);
   const credits = rawCredits > 0
-    ? Math.round((rawCredits + Number.EPSILON) * 10_000_000) / 10_000_000
+    ? Math.round((rawCredits + Number.EPSILON) * 1_000_000_000_000_000) / 1_000_000_000_000_000
     : 0;
   return { credits, providerCostUsd: 0, ruleVersion: `${rule.id}:v${rule.version}` };
 }
