@@ -1083,14 +1083,37 @@ export async function fulfilPurchase(
   try {
     if (purchase.kind === "product") {
       const solutions = await import("@/lib/solutions.server");
-      await solutions.activatePlan({
+      const productId = purchase.productId ?? "truthguard";
+      const subscription = await solutions.activatePlan({
         uid: purchase.uid,
         email: purchase.email,
-        productId: purchase.productId ?? "truthguard",
+        productId,
         planId: purchase.planId as "plus" | "pro" | "team",
         period: purchase.productPeriod ?? "monthly",
         reference: purchase.reference ?? purchase.receiptNo,
       });
+      const nativePlanIds: Record<string, Record<string, string>> = {
+        truthguard: { plus: "tgplus", pro: "tgpro", team: "tgteam" },
+        lifematters: { plus: "lmstandard", pro: "lmultimate" },
+      };
+      const modules: Record<string, string> = {
+        truthguard: "truthguard",
+        lifematters: "life-mathis",
+      };
+      const canonicalPlanId = nativePlanIds[productId]?.[purchase.planId] ?? purchase.planId;
+      const canonicalModule = modules[productId];
+      if (canonicalModule) {
+        const { grantEntitlement } = await import("@/lib/entitlements.server");
+        await grantEntitlement(purchase.uid, {
+          planId: canonicalPlanId,
+          module: canonicalModule,
+          state: "active",
+          source: "paystack",
+          startsAt: subscription.startedAt,
+          expiresAt: subscription.expiresAt,
+          includedFeatures: [],
+        });
+      }
     } else if (purchase.kind === "business_addon") {
       const business = await import("@/lib/business.server");
       await business.activateAddon({
