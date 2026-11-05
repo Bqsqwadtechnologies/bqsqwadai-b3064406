@@ -114,11 +114,19 @@ async function getDoc(path) {
   return doc ? { fields: fromFields(doc.fields || {}), updateTime: doc.updateTime } : null;
 }
 async function listCollection(collection) {
-  const response = await firestore(collection);
-  return (response?.documents || []).map((doc) => ({
-    id: doc.name.split("/").pop(),
-    ...fromFields(doc.fields || {}),
-  }));
+  const rows = [];
+  let pageToken = null;
+  do {
+    const query = new URLSearchParams({ pageSize: "1000" });
+    if (pageToken) query.set("pageToken", pageToken);
+    const response = await firestore(`${collection}?${query.toString()}`);
+    rows.push(...(response?.documents || []).map((doc) => ({
+      id: doc.name.split("/").pop(),
+      ...fromFields(doc.fields || {}),
+    })));
+    pageToken = response?.nextPageToken || null;
+  } while (pageToken);
+  return rows;
 }
 async function createDoc(path, fields) {
   const query = new URLSearchParams(Object.keys(fields).map((key) => ["updateMask.fieldPaths", key]));
@@ -294,5 +302,71 @@ for (const collection of ["aiModelRegistry", "aiModelCatalog"]) {
     console.log(`  ${collection}/${row.id}: ${JSON.stringify(summary)}`);
   }
 }
+
+
+const expectedTokenRates = {
+  "gpt-6-luna": { inputCreditsPerToken: 0.000005833333333333333, cachedInputCreditsPerToken: 0.0000005833333333333333, outputCreditsPerToken: 0.000029166666666666667 },
+  "gpt-5.6-luna": { inputCreditsPerToken: 0.000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0.00007 },
+  "gpt-image-2.5-sunburst": { inputCreditsPerToken: 0.0002916666666666667, cachedInputCreditsPerToken: 0.00007291666666666667, outputCreditsPerToken: 0, inputImageCreditsPerToken: 0.00046666666666666666, cachedInputImageCreditsPerToken: 0.00011666666666666667, outputImageCreditsPerToken: 0.00175 },
+  "gpt-realtime-2.1-mini": { inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.0000035, outputCreditsPerToken: 0.00014, inputAudioCreditsPerToken: 0.0005833333333333334, cachedInputAudioCreditsPerToken: 0.0000175, outputAudioCreditsPerToken: 0.0011666666666666668, inputImageCreditsPerToken: 0.00004666666666666667, cachedInputImageCreditsPerToken: 0.000004666666666666667 },
+  "gpt-image-1-mini": { inputCreditsPerToken: 0.00011666666666666667, cachedInputCreditsPerToken: 0.000011666666666666668, outputCreditsPerToken: 0.00046666666666666666, inputImageCreditsPerToken: 0.00014583333333333335, cachedInputImageCreditsPerToken: 0.000014583333333333333, outputImageCreditsPerToken: 0.00046666666666666666 },
+  "gpt-4o-mini-transcribe": { inputCreditsPerToken: 0, cachedInputCreditsPerToken: 0, outputCreditsPerToken: 0.0002916666666666667, inputAudioCreditsPerToken: 0.00007291666666666667 },
+  "gpt-4o-mini-tts": { inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.000035, outputCreditsPerToken: 0, outputAudioCreditsPerToken: 0.0007 },
+  "text-embedding-3-small": { inputCreditsPerToken: 0.0000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0 },
+  "omni-moderation-latest": { inputCreditsPerToken: 0.00001, cachedInputCreditsPerToken: 0.00001, outputCreditsPerToken: 0 },
+};
+const expectedGenerationRates = [
+  ["live.voice", 0, 0.045, "second"], ["live.camera", 0, 0.09, "second"],
+  ["speech.transcribe", 0, 0.0204337, "second"], ["speech.synthesize", 0, 0.0145833, "second"],
+  ["file.pdf", 0, 0.3, "page"], ["file.docx", 0, 0.3, "page"], ["file.xlsx", 0, 0.45, "page"],
+  ["file.csv", 0.15, 0, "none"], ["file.txt", 0.15, 0, "none"], ["file.md", 0.15, 0, "none"],
+  ["file.html", 0.15, 0, "none"], ["file.json", 0.15, 0, "none"], ["file.code", 0.15, 0, "none"],
+  ["file.xml", 0.15, 0, "none"], ["file.yaml", 0.15, 0, "none"],
+  ["web.search", 0, 0.2, "page"], ["web.research", 7, 0, "none"],
+  ["chat.background_upload", 2, 0, "none"], ["team.member_message", 0, 0, "none"],
+  ["feature.connector_action", 0.4, 0, "none"], ["resume.generate", 0.75, 0, "none"],
+  ["video.generate", 0, 87.573, "second"], ["music.generate", 0, 1.5, "second"],
+  ["music.render", 0, 0.3, "second"],
+];
+const tokenRows = await listCollection("tokenPricingRules");
+const generationRows = await listCollection("generationCostRules");
+const legacyFieldPattern = /UsdPer(Million|Token)$/;
+const legacyDocuments = [];
+for (const [collection, rows] of [["tokenPricingRules", tokenRows], ["generationCostRules", generationRows]]) {
+  for (const row of rows) {
+    const fields = Object.keys(row).filter((key) => legacyFieldPattern.test(key));
+    if (fields.length) legacyDocuments.push({ collection, id: row.id, fields });
+  }
+}
+console.log(`PRICE AUDIT tokenPricingRules: ${tokenRows.length} document(s)`);
+for (const [model, rates] of Object.entries(expectedTokenRates)) {
+  const matches = tokenRows.filter((row) => row.model === model && row.status === "active");
+  if (!matches.length) {
+    console.log(`MISSING TOKEN RULE ${model}`);
+    continue;
+  }
+  for (const row of matches) {
+    const differences = Object.entries(rates).filter(([key, value]) => Number(row[key]) !== value).map(([key, value]) => ({ field: key, expected: value, actual: row[key] ?? null }));
+    console.log(`TOKEN ${model} ${row.id}: ${JSON.stringify(Object.fromEntries(Object.keys(rates).map((key) => [key, row[key] ?? null])))}; differences=${JSON.stringify(differences)}`);
+  }
+}
+console.log(`PRICE AUDIT generationCostRules: ${generationRows.length} document(s)`);
+for (const [operation, credits, creditsPerUnit, unit] of expectedGenerationRates) {
+  const matches = generationRows.filter((row) => row.operation === operation && row.status === "active");
+  if (!matches.length) {
+    console.log(`MISSING GENERATION RULE ${operation}`);
+    continue;
+  }
+  for (const row of matches) {
+    const actual = { credits: Number(row.credits || 0), creditsPerUnit: Number(row.creditsPerUnit || 0), unit: String(row.unit || "none") };
+    const expected = { credits, creditsPerUnit, unit };
+    console.log(`GENERATION ${operation} ${row.id}: ${JSON.stringify(actual)}; expected=${JSON.stringify(expected)}; match=${actual.credits === credits && actual.creditsPerUnit === creditsPerUnit && actual.unit === unit}`);
+  }
+}
+console.log(`LEGACY RATE-FIELD DOCUMENTS: ${legacyDocuments.length}`);
+for (const row of legacyDocuments) console.log(`LEGACY FIELDS ${row.collection}/${row.id}: ${row.fields.join(",")}`);
+const liveVoicePricing = await getDoc("adminAdvancedOptions/live_voice_pricing");
+const liveCameraPricing = await getDoc("adminAdvancedOptions/live_camera_pricing");
+console.log(`LIVE START BALANCES voice=${liveVoicePricing?.fields.minimumBalanceToStart ?? liveVoicePricing?.fields.config?.minimumBalanceToStart ?? "missing"} credits; camera=${liveCameraPricing?.fields.minimumBalanceToStart ?? liveCameraPricing?.fields.config?.minimumBalanceToStart ?? "missing"} credits.`);
 
 console.log("Repair workflow completed. Live Voice and Live Camera model IDs were aligned with the website realtime model. Existing admin prices, capability billing fields, Firestore Rules, and user records were preserved.");
