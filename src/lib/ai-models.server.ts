@@ -17,7 +17,7 @@ export type AiModelConfig = {
   geminiChatModel: string;
   /** Model id used through the AI gateway. */
   gatewayChatModel: string;
-  /** Cheapest suitable OpenAI model for normal conversations. */
+  /** Default model for normal conversations. */
   openaiDefaultModel: string;
   /** Stronger chat model, used only when a request needs more reasoning. */
   openaiStrongModel: string;
@@ -36,8 +36,7 @@ export const DEFAULT_AI_MODELS: AiModelConfig = {
   geminiChatModel: "gemini-3.6-flash",
   gatewayChatModel: "google/gemini-3.6-flash",
   openaiDefaultModel: "gpt-6-luna",
-  // The current OpenAI project allowlist permits only GPT-6 Luna for chat.
-  // Keep all chat tiers on that allowed model until another chat model is explicitly allowed.
+  // Keep all main-chat tiers on the approved BQ-7-Star model.
   openaiStrongModel: "gpt-6-luna",
   openaiExtremeModel: "gpt-6-luna",
   metering: DEFAULT_METERING,
@@ -79,7 +78,6 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
         512,
         Math.max(128, Math.round(num(metering.maxOutputTokens, DEFAULT_METERING.maxOutputTokens))),
       ),
-      precision: Math.min(7, Math.max(0, Math.round(num(metering.precision, DEFAULT_METERING.precision)))),
     },
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
   };
