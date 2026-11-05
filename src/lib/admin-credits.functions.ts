@@ -387,64 +387,40 @@ export const adminManagePurchase = createServerFn({ method: "POST" })
 /* Credit simulator + background reconciliation                                */
 /* -------------------------------------------------------------------------- */
 
-/**
- * "What would this cost?" — paste a predicted token set and see the BQ Credits
- * it would consume under the current (or a proposed) conversion rate and model
- * multiplier, before saving any settings.
- */
+/** Estimate a request using the same per-token BQ credit rule used for settlement. */
 export const adminSimulateCredits = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z
-      .object({
-        idToken: z.string().min(20),
-        inputTokens: z.number().int().min(0).max(2_000_000),
-        outputTokens: z.number().int().min(0).max(2_000_000),
-        cachedInputTokens: z.number().int().min(0).max(2_000_000).default(0),
-        tier: z.enum(["normal", "complex", "extreme"]).default("normal"),
-        /** Optional proposed overrides — nothing is saved by this call. */
-        conversionRate: z.number().min(0.0001).max(1_000).optional(),
-        multiplier: z.number().min(0).max(1_000).optional(),
-      })
-      .parse(data),
+    z.object({
+      idToken: z.string().min(20),
+      inputTokens: z.number().int().min(0).max(2_000_000),
+      outputTokens: z.number().int().min(0).max(2_000_000),
+      cachedInputTokens: z.number().int().min(0).max(2_000_000).default(0),
+      tier: z.enum(["normal", "complex", "extreme"]).default("normal"),
+    }).parse(data),
   )
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken, "pricing.manage");
     const models = await import("./ai-models.server");
-    const config = await models.getAiModelConfig(true);
-    const modelId = models.openAiModelForTier(data.tier, config);
-    const liveMultiplier = models.modelMultiplier(modelId, config.metering);
-    const metering = {
-      ...config.metering,
-      ...(data.conversionRate === undefined ? {} : { conversionRate: data.conversionRate }),
-      ...(data.multiplier === undefined
-        ? {}
-        : { modelMultipliers: { ...config.metering.modelMultipliers, [data.tier]: data.multiplier } }),
-    };
-    const usage = {
-      inputTokens: data.inputTokens,
-      outputTokens: data.outputTokens,
-      cachedInputTokens: data.cachedInputTokens,
-    };
-    const simulatedMultiplier = data.multiplier ?? liveMultiplier;
-    const credits = models.creditsForUsage(usage, metering, modelId);
-    const current = models.creditsForUsage(usage, config.metering, modelId);
+    const pricing = await import("./token-pricing.server");
+    const modelId = models.openAiModelForTier(data.tier, await models.getAiModelConfig(true));
+    const rule = await pricing.resolveTokenRule({ model: modelId, provider: "openai", feature: "chat" });
+    if (!rule) throw new Error("No active BQ credit rule is configured for this model.");
+    const cached = Math.min(data.inputTokens, data.cachedInputTokens);
+    const fresh = data.inputTokens - cached;
+    const credits = fresh * Number(rule.inputCreditsPerToken) +
+      cached * Number(rule.cachedInputCreditsPerToken) +
+      data.outputTokens * Number(rule.outputCreditsPerToken);
+    const rounded = Math.round((credits + Number.EPSILON) * 1_000_000_000_000) / 1_000_000_000_000;
     return {
       tier: data.tier,
       modelId,
-      credits,
-      currentCredits: current,
-      difference: models.round(credits - current, config.metering.precision),
-      conversionRate: metering.conversionRate,
-      multiplier: simulatedMultiplier,
-      liveMultiplier,
-      providerCostUsd: models.providerCostUsd(usage, metering, modelId),
-      preflightEstimate: models.estimateCreditsForRequest({
-        inputTokens: data.inputTokens,
-        expectedOutputTokens: data.outputTokens || undefined,
-        modelId,
-        metering,
-      }),
-      minimumCredits: metering.minimumCredits,
+      ruleId: rule.id,
+      ruleVersion: rule.version,
+      credits: rounded,
+      currentCredits: rounded,
+      difference: 0,
+      preflightEstimate: rounded,
+      minimumCredits: 0,
     };
   });
 
