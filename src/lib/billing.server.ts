@@ -542,6 +542,55 @@ export async function fulfilIntent(
     });
   }
 
+  // Mirror legacy premium checkout into the same canonical entitlement rows
+  // read by the website and Android app. The provider's plan ID is retained in
+  // billing history; this projection uses the native catalog's stable IDs.
+  const nativePlanIds: Record<string, string> = {
+    business_starter: "bizstarter",
+    business_basic: "bizbasic",
+    business_standard: "bizstandard",
+    business_professional: "bizprofessional",
+    business_premium: "bizbusiness",
+    explorer: "learnexplorer",
+    scholar: "learnscholar",
+    academy: "learnfamily",
+    school: "learnschool",
+    companion_basic: "companionbasic",
+    companion_plus: "companionplus",
+    companion_premium: "companionpremium",
+    companion_ultimate: "companionultimate",
+  };
+  let canonicalModule = intent.module === "education" ? "learning" : intent.module;
+  let canonicalPlanId = nativePlanIds[intent.planId] ?? intent.planId;
+  let canonicalStartsAt = new Date().toISOString();
+  let canonicalExpiresAt: string | null = null;
+  if (intent.module === "business") {
+    const business = await import("./business.server");
+    const access = await business.getAccess(intent.uid);
+    canonicalExpiresAt = access.expiresAt;
+  } else if (intent.module === "education") {
+    const learning = await import("./learning.server");
+    const subscription = await learning.getLearningSubscription(intent.uid);
+    canonicalStartsAt = subscription.startedAt || canonicalStartsAt;
+    canonicalExpiresAt = subscription.expiresAt || null;
+  } else {
+    const companion = await adminGetDoc(`companionSubs/${intent.uid}`);
+    canonicalStartsAt = String(companion?.startedAt ?? canonicalStartsAt);
+    canonicalExpiresAt = String(companion?.expiresAt ?? "") || null;
+  }
+  if (canonicalExpiresAt && Number.isFinite(Date.parse(canonicalExpiresAt)) && Date.parse(canonicalExpiresAt) > Date.now()) {
+    const { grantEntitlement } = await import("./entitlements.server");
+    await grantEntitlement(intent.uid, {
+      planId: canonicalPlanId,
+      module: canonicalModule,
+      state: "active",
+      source: "paystack",
+      startsAt: canonicalStartsAt,
+      expiresAt: canonicalExpiresAt,
+      includedFeatures: [],
+    });
+  }
+
   await recordReceipt({
     uid: intent.uid,
     email: intent.email,
