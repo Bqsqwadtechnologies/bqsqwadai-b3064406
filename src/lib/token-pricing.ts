@@ -10,7 +10,7 @@
  * Optional per-1k fields are read-only compatibility mirrors for older Worker versions.
  */
 
-export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
+export type TokenRule = {
   id: string;
   /** Model id the rule applies to, or "*" for every model of the provider. */
   model: string;
@@ -29,19 +29,13 @@ export type TokenRule = import("./provider-rate-defaults").PerTokenRates & {
   outputCreditsPerToken?: number;
   /** Legacy storage unit, retained for backwards compatibility. */
   outputCreditsPer1k?: number;
-  /** Private provider USD rates; never altered by percentage policy saves. */
-  inputUsdPerMillion?: number;
-  outputUsdPerMillion?: number;
-  cachedInputUsdPerMillion?: number;
-  inputImageUsdPerMillion?: number;
-  outputImageUsdPerMillion?: number;
   /** Customer credits per modality token, independent of text token rates. */
   inputAudioCreditsPerToken?: number;
+  cachedInputAudioCreditsPerToken?: number;
   outputAudioCreditsPerToken?: number;
   inputImageCreditsPerToken?: number;
+  cachedInputImageCreditsPerToken?: number;
   outputImageCreditsPerToken?: number;
-  inputAudioUsdPerMillion?: number;
-  outputAudioUsdPerMillion?: number;
   /** Minimum credits charged for a single operation. */
   minimumCredits: number;
   /** Read-time warning only; true when stored customer credit rates are incomplete. */
