@@ -1,10 +1,9 @@
-/** Private cost-plus billing; changing percentages never writes provider rates. */
+/** BQ customer credit billing uses the configured per-token and per-second rules. */
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
 import { isPlanFeatureIncluded } from "@/lib/usage-billing";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
-import { CONNECTION_DEFAULTS, tokenRates, providerTokenCost, durationCost, openAiTokenRatesForModel, type ConnectionRates } from "@/lib/provider-rate-defaults";
 
 export async function planIncludesUsage(uid: string, feature: string): Promise<boolean> {
   const [balance, pricing] = await Promise.all([getBalance(uid), getPricing()]);
@@ -36,22 +35,6 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   if (cachedInputTokens > input.inputTokens) {
     throw new PricingUnavailableError("Cached input token usage exceeds total input tokens.");
   }
-  const modelProviderDefaults = provider === "openai" ? openAiTokenRatesForModel(input.model) : undefined;
-  const inputUsdPerMillion = Number.isFinite(rule.inputUsdPerMillion)
-    ? Math.max(0, Number(rule.inputUsdPerMillion))
-    : Number.isFinite(rule.inputUsdPerToken) ? Math.max(0, Number(rule.inputUsdPerToken) * 1_000_000)
-      : modelProviderDefaults?.inputUsdPerToken !== undefined ? modelProviderDefaults.inputUsdPerToken * 1_000_000 : undefined;
-  const outputUsdPerMillion = Number.isFinite(rule.outputUsdPerMillion)
-    ? Math.max(0, Number(rule.outputUsdPerMillion))
-    : Number.isFinite(rule.outputUsdPerToken) ? Math.max(0, Number(rule.outputUsdPerToken) * 1_000_000)
-      : modelProviderDefaults?.outputUsdPerToken !== undefined ? modelProviderDefaults.outputUsdPerToken * 1_000_000 : undefined;
-  const cachedUsdPerMillion = Number.isFinite(rule.cachedInputUsdPerMillion)
-    ? Math.max(0, Number(rule.cachedInputUsdPerMillion))
-    : Number.isFinite(rule.cachedInputUsdPerToken)
-      ? Math.max(0, Number(rule.cachedInputUsdPerToken) * 1_000_000)
-      : modelProviderDefaults?.cachedInputUsdPerToken !== undefined
-        ? modelProviderDefaults.cachedInputUsdPerToken * 1_000_000
-        : inputUsdPerMillion;
   // Provider-reported modality tokens are removed from the generic totals
   // before applying text rates, so audio/image tokens are never double-billed.
   const inputAudioTokens = Math.max(0, Number(input.audioInputTokens || 0));
@@ -89,32 +72,8 @@ export async function priceProviderTokens(input: { model: string; provider?: str
   const credits = rawCredits > 0
     ? Math.round((rawCredits + Number.EPSILON) * 10_000_000) / 10_000_000
     : 0;
-  const providerCostUsd = inputUsdPerMillion === undefined || outputUsdPerMillion === undefined
-    ? 0
-    : (textUncachedInputTokens / 1_000_000) * inputUsdPerMillion +
-      (textCachedInputTokens / 1_000_000) * (cachedUsdPerMillion ?? inputUsdPerMillion) +
-      (textOutputTokens / 1_000_000) * outputUsdPerMillion;
-  const audioInputUsd = Number.isFinite(rule.inputAudioUsdPerMillion)
-    ? inputAudioTokens / 1_000_000 * Number(rule.inputAudioUsdPerMillion) : 0;
-  const audioOutputUsd = Number.isFinite(rule.outputAudioUsdPerMillion)
-    ? outputAudioTokens / 1_000_000 * Number(rule.outputAudioUsdPerMillion) : 0;
-  const imageInputUsd = Number.isFinite(rule.inputImageUsdPerMillion)
-    ? inputImageTokens / 1_000_000 * Number(rule.inputImageUsdPerMillion) : 0;
-  const imageOutputUsd = Number.isFinite(rule.outputImageUsdPerMillion)
-    ? outputImageTokens / 1_000_000 * Number(rule.outputImageUsdPerMillion) : 0;
-  const totalProviderCostUsd = providerCostUsd + audioInputUsd + audioOutputUsd + imageInputUsd + imageOutputUsd;
-  return { credits, providerCostUsd: totalProviderCostUsd, ruleVersion: `${rule.id}:v${rule.version}`, provider };
-}
+  const providerCostUsd = 0;
 
-export async function getConnectionRates(): Promise<ConnectionRates> {
-  const row = await adminGetDoc("config/providerConnections");
-  return Object.fromEntries(Object.entries(CONNECTION_DEFAULTS).map(([key, fallback]) => [key, typeof row?.[key] === "number" && Number.isFinite(row[key]) && row[key] >= 0 ? row[key] : fallback])) as ConnectionRates;
-}
-
-export async function saveConnectionRates(rates: ConnectionRates) {
-  for (const key of Object.keys(CONNECTION_DEFAULTS) as (keyof ConnectionRates)[]) if (!Number.isFinite(rates[key]) || rates[key] < 0) throw new Error("Enter non-negative provider minute costs.");
-  await adminSetDoc("config/providerConnections", { ...rates, updatedAt: new Date().toISOString() });
-  return rates;
 }
 
 export async function priceProviderDuration(kind: keyof ConnectionRates, seconds: number) {
@@ -125,10 +84,7 @@ export async function priceProviderDuration(kind: keyof ConnectionRates, seconds
     transcriptionUsdPerMinute: "speech.transcribe",
   };
   const operation = operationByKind[kind];
-  const [{ listGenerationRules }, rates] = await Promise.all([
-    import("@/lib/token-pricing.server"),
-    getConnectionRates(),
-  ]);
+  const { listGenerationRules } = await import("@/lib/token-pricing.server");
   const rule = (await listGenerationRules()).find((candidate) =>
     candidate.operation === operation && candidate.status === "active",
   );
@@ -142,8 +98,6 @@ export async function priceProviderDuration(kind: keyof ConnectionRates, seconds
   }
   const units = rule.unit === "minute" ? seconds / 60 : rule.unit === "second" ? seconds : 0;
   const credits = Number((rule.credits + rule.creditsPerUnit * units).toFixed(7));
-  // USD is retained only as private provider-spend telemetry; it never sets
-  // the customer credit charge.
-  const providerCostUsd = durationCost(seconds, rates[kind]);
+  const providerCostUsd = 0;
   return { credits, providerCostUsd, ruleVersion: `${rule.id}:v${rule.version}` };
 }
