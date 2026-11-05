@@ -175,7 +175,7 @@ export async function runHeygenStart(input: {
   // never charge for one either — the delivered tier sets the rate.
   const resolved = resolveHeygenQuality(type, input.quality);
   const { listGenerationRules } = await import("@/lib/token-pricing.server");
-  const videoRule = (await listGenerationRules()).find((row) => row.operation === "video.generate" && row.status === "active");
+  const videoRule = (await listGenerationRules()).filter((row) => row.operation === "video.generate" && row.status === "active" && (!row.model || row.model === "*")).sort((a, b) => b.version - a.version)[0];
   if (!videoRule || !["second", "minute"].includes(videoRule.unit)) {
     throw new Error("Configure video.generate as a per-second or per-minute rule in Admin Live Credit Pricing.");
   }
