@@ -285,7 +285,7 @@ export const getAiProviderHealth = createServerFn({ method: "POST" })
       /** Honest configuration state of the two dedicated layers. */
       layers: {
         mainChat: {
-          label: "Main chat (OpenAI service account)",
+          label: "Main chat (primary model service)",
           configured: Boolean(mainChatKey && mainChatKey.trim().length > 10),
         },
         deviceCommands: {
@@ -340,7 +340,7 @@ export const saveAiModelSettings = createServerFn({ method: "POST" })
     return saved;
   });
 
-/** Live check of the model ids the configured OpenAI project can actually use. */
+/** Live check of the model ids available to the configured primary model service. */
 export const listOpenAiModels = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenOnly.parse(data))
   .handler(async ({ data }) => {
