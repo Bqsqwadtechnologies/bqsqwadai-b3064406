@@ -28,22 +28,28 @@ entitlements/{uid}/plans/{planId}        { planId, module, state, source, starts
 | `GET /api/native/entitlements` | `{ items: [...], adminPlanTest, updatedAt }` |
 | `GET /api/native/me` | Adds `plans` summary + `adminPlanTest` |
 
-## Writers to wire (follow-up)
+## Writers now connected
 
-Trace and route through `grantEntitlement`:
+The canonical `entitlements/{uid}/plans/{planId}` projection is now written/read by:
 
-1. Paystack payment verification / `billing.server.ts`
-2. Admin plan grants / `adminPlanTest/{uid}`
-3. Organization plan assignment
-4. Contact Sales custom plans
-5. Google Play (Worker) — keep product IDs unchanged; write same subcollection when verifying
+1. Recurring Paystack subscription verification and renewal.
+2. Legacy premium checkout fulfilment in `billing.server.ts`.
+3. Verified Google Play subscription purchases and RTDN refreshes in the Worker.
+4. Existing admin plan grants and Contact Sales custom-plan grants.
+
+Provider billing SKUs remain in their billing records. The canonical entitlement projection uses the matching native catalog plan IDs and module names so the website and Android workspace gates resolve the same purchase. Existing product/base-plan IDs are unchanged.
+
+The Android Worker `GET /entitlements` route now includes canonical subcollection rows and exposes their module, source, features and expiry fields. Android refreshes the shared website entitlement endpoint again before presenting a plan-required catalog action.
 
 ## Plan-covered usage
 
 `includedFeatures` on an active plan must skip credit deduction (website usage policy + Worker). UI should show "Included in your plan" when applicable. Full path verification requires a signed-in Firebase session and configured provider rates.
 
-## Unverified
+## Runtime verification still required
 
-- Live grant on website → appears in app within seconds (needs deployed website + device)
-- Paystack / Play purchase writers not yet all routed through `grantEntitlement`
-- Worker `/entitlements` mirror route not added in this pass (app can use website base URL)
+- Deploy the website and Worker changes, then verify a real Paystack website purchase appears in Android.
+- Verify a real Google Play purchase appears on the website under the same Firebase account.
+- Install the updated signed Android build and confirm a subscribed workspace opens directly after tapping it.
+- Confirm expired/cancelled plans stop granting access after their verified expiry/status update.
+
+No real payment was made or entitlement manually granted as part of this source change.
