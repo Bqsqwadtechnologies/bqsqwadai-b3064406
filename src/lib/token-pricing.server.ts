@@ -372,13 +372,18 @@ const DEFAULT_GENERATION_RULES: Array<{
 ];
 
 const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v5";
+const CAPABILITY_SYNC_MARKER = "adminAdvancedOptions/bq_generation_capability_sync_v1";
 const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate"]);
 
 async function ensureDefaultGenerationRules(): Promise<void> {
   const marker = await adminGetDoc(PRICING_DEFAULTS_MARKER);
+  const capabilityMarker = await adminGetDoc(CAPABILITY_SYNC_MARKER);
   const existingRows = await adminListDocs("generationCostRules");
   if (marker?.applied === true && Number(marker.version) >= 5) {
-    await syncFixedGenerationCapabilityPrices(existingRows);
+    if (capabilityMarker?.applied !== true) {
+      await syncFixedGenerationCapabilityPrices(existingRows);
+      await adminSetDoc(CAPABILITY_SYNC_MARKER, { applied: true, version: 1, updatedAt: now() } as never);
+    }
     return;
   }
   for (const defaults of DEFAULT_GENERATION_RULES) {
@@ -405,8 +410,9 @@ async function ensureDefaultGenerationRules(): Promise<void> {
     } as never);
   }
 
-  await syncFixedGenerationCapabilityPrices(
-    DEFAULT_GENERATION_RULES.map((defaults) => {
+  if (capabilityMarker?.applied !== true) {
+    await syncFixedGenerationCapabilityPrices(
+      DEFAULT_GENERATION_RULES.map((defaults) => {
       const existingRule = existingRows.find((row) =>
         String(row.operation || "").trim().toLowerCase() === defaults.operation &&
         (!row.model || String(row.model).trim() === "*"),
@@ -420,8 +426,10 @@ async function ensureDefaultGenerationRules(): Promise<void> {
         status: "active",
         version: Math.max(1, Number(existingRule?.version || 1)),
       };
-    }),
-  );
+      }),
+    );
+    await adminSetDoc(CAPABILITY_SYNC_MARKER, { applied: true, version: 1, updatedAt: now() } as never);
+  }
   await adminSetDoc(PRICING_DEFAULTS_MARKER, {
     applied: true,
     version: 5,
