@@ -78,7 +78,8 @@ This list identifies capabilities without baked source defaults; it does not cla
 
 - Generation defaults use `adminAdvancedOptions/bq_live_credit_pricing_defaults_v5`, version 5.
 - Model defaults use `adminAdvancedOptions/bq_token_credit_pricing_defaults_v5`, version 5.
-- One-time cleanup removes legacy `UsdPerMillion` and `UsdPerToken` suffix fields from `tokenPricingRules` and `generationCostRules`, and removes old generic cost-rate fields from `config/aiModels`.
+- One-time cleanup removes any field name containing `UsdPerMillion` or `UsdPerToken` from `tokenPricingRules` and `generationCostRules`. Worker cleanup version three also removes embedded model cost/conversion fields from `config/aiModels`, `aiModelRegistry`, `aiModelCatalog`, and capability documents.
+- HeyGen video generation uses the shared `video.generate` per-second rule. Separate per-quality rates and provider cost prices were removed from its catalog, admin UI and stored settings; legacy `heygenCosts.providerUsd` fields are stripped once.
 - The website dashboard edits `tokenPricingRules` and `generationCostRules`; Worker and Android read those same rules through the Worker.
 - Android live prices are read from authenticated `GET /pricing`.
 - Source changes do not prove live Firestore values or successful deployment. Verify the authenticated `GET /admin/pricing/audit` response, website values, Android values and measured image-generation charges after deployment.
