@@ -113,6 +113,8 @@ const MAIN_CHAT_TOKEN_DEFAULTS = [
 async function ensureMainChatTokenDefaults(): Promise<void> {
  const existing = await adminListDocs("tokenPricingRules");
  for (const defaults of MAIN_CHAT_TOKEN_DEFAULTS) {
+  const markerPath = `adminAdvancedOptions/bq_main_chat_token_pricing_v3_${defaults.model === "gpt-6-luna" ? "gpt6" : "gpt56"}`;
+  const marker = await adminGetDoc(markerPath).catch(() => null);
   const existingRule = existing.find(row => String(row.provider || "").toLowerCase() === "openai" && String(row.model || "").toLowerCase() === defaults.model && String(row.customerClass || "all").toLowerCase() === "all");
   const record: TokenRule = {
    id:defaults.id, model:defaults.model, provider:"openai", customerClass:"all",
@@ -120,13 +122,17 @@ async function ensureMainChatTokenDefaults(): Promise<void> {
    inputUsdPerToken:defaults.inputUsdPerMillion/1_000_000, cachedInputUsdPerToken:defaults.cachedInputUsdPerMillion/1_000_000, outputUsdPerToken:defaults.outputUsdPerMillion/1_000_000,
    inputCreditsPerToken:defaults.inputCreditsPerToken, cachedInputCreditsPerToken:defaults.cachedInputCreditsPerToken, outputCreditsPerToken:defaults.outputCreditsPerToken,
    inputCreditsPer1k:defaults.inputCreditsPerToken*1_000, cachedInputCreditsPer1k:defaults.cachedInputCreditsPerToken*1_000, outputCreditsPer1k:defaults.outputCreditsPerToken*1_000,
-   minimumCredits:0, status:"active", effectiveFrom:now(), plans:[], features:[], version:1, updatedAt:now(),
+   minimumCredits:0, status:"active", effectiveFrom:now(), plans:[], features:[], version:3, updatedAt:now(),
   };
-  if (existingRule) {
-   const patch = Object.fromEntries(Object.entries(record).filter(([key]) => existingRule[key] === undefined || existingRule[key] === null));
-   if (Object.keys(patch).length) await adminSetDoc(`tokenPricingRules/${String(existingRule.id || defaults.id)}`, { ...patch, updatedAt: now() } as never);
-  } else {
+  const ruleId = String(existingRule?.id || defaults.id);
+  if (marker?.applied !== true) {
+   await adminSetDoc(`tokenPricingRules/${ruleId}`, { ...(existingRule || {}), ...record, id:ruleId, seededDefaultVersion:3, version:Math.max(3, Number(existingRule?.version || 0) + 1), updatedAt:now() } as never);
+   await adminSetDoc(markerPath, { applied:true, version:3, model:defaults.model, updatedAt:now() } as never);
+  } else if (!existingRule) {
    await adminSetDoc(`tokenPricingRules/${defaults.id}`,record as never);
+  } else {
+   const patch = Object.fromEntries(Object.entries(record).filter(([key]) => existingRule[key] === undefined || existingRule[key] === null));
+   if (Object.keys(patch).length) await adminSetDoc(`tokenPricingRules/${ruleId}`, { ...patch, updatedAt: now() } as never);
   }
  }
  const imageModel = {
