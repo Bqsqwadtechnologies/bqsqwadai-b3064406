@@ -1,4 +1,3 @@
-import { adminGetDoc, adminSetDoc, adminListDocs } from "@/lib/firebase-admin.server";
 
 const FEATURE_OPERATION_ALIASES: Record<string, string> = {
   deep_research: "web.research",
@@ -27,54 +26,20 @@ const FEATURE_OPERATION_ALIASES: Record<string, string> = {
 const operationForFeature = (feature: string) =>
   FEATURE_OPERATION_ALIASES[feature] || `feature.${feature}`;
 
-const ADMIN_SEED_DEFAULTS = {
-  image_generation: 0,
-  image_edit: 0,
-  chat_background_upload: 2,
-  team_member_message: 0,
-} as const;
-
-let seedPromise: Promise<void> | null = null;
-
 export async function seedAdminPricingDefaults(): Promise<void> {
-  if (!seedPromise) {
-    seedPromise = (async () => {
-      for (const [name, price] of Object.entries(ADMIN_SEED_DEFAULTS)) {
-        const path = `adminAdvancedOptions/capability_${name}`;
-        if (!(await adminGetDoc(path).catch(() => null))) {
-          await adminSetDoc(path, { name, creditCost: price, seeded: true, updatedAt: new Date().toISOString() });
-        }
-      }
-    })().catch((error) => {
-      seedPromise = null;
-      throw error;
-    });
-  }
-  await seedPromise;
+  // The Worker owns the one-time seed. This website path never creates a second pricing source.
 }
 
 /**
  * Shared fixed-output price lookup. The Worker and both clients use the same
  * adminAdvancedOptions/capability_<feature> document; missing prices fail closed.
  */
-export async function featurePrice(name: string, units = 0, modelId?: string, imageEditQuality?: string): Promise<number> {
-  await seedAdminPricingDefaults();
+export async function featurePrice(name: string, units = 0, modelId?: string): Promise<number> {
   const feature = String(name || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
   if (!feature) throw new Error("price_not_configured");
-  if (feature === "deep_research") {
-    const { chargeForGeneration } = await import("@/lib/token-pricing.server");
-    return (await chargeForGeneration("web.research")).credits;
-  }
-  // The Admin Live Credit Pricing generation rule is the primary source.
-  // Mirror its fixed credit price into the legacy capability document so the
-  // Cloudflare Worker and older Android handlers observe the same live value.
-  const imageGenerationTier = imageEditQuality === "standard" ? "medium.square" : "high.rectangle";
-  const operation = feature === "image_edit" && imageEditQuality
-    ? `image.generate.${imageGenerationTier}`
-    : operationForFeature(feature);
-  const generationRules = ["image_generation", "image_edit"].includes(feature)
-    ? await (await import("@/lib/token-pricing.server")).listGenerationRules()
-    : await adminListDocs("generationCostRules").catch(() => []);
+  if (feature === "image_generation" || feature === "image_edit") return 0;
+  const operation = operationForFeature(feature);
+  const generationRules = await (await import("@/lib/token-pricing.server")).listGenerationRules();
   const generationRule = generationRules
     .filter((row) =>
       String(row.operation || "") === operation &&
@@ -92,15 +57,6 @@ export async function featurePrice(name: string, units = 0, modelId?: string, im
     const normalizedUnits = unit === "minute" && (operation === "video.generate" || operation === "music.render") ? count / 60 : count;
     const generationCredits = Number(generationRule.credits) + Number(generationRule.creditsPerUnit || 0) * (unit === "none" ? 0 : normalizedUnits);
     if (Number.isFinite(generationCredits) && generationCredits >= 0) {
-      if (unit === "none" && !modelId) {
-        await adminSetDoc(`adminAdvancedOptions/capability_${feature}`, {
-          name: feature,
-          creditCost: generationCredits,
-          pricingRuleId: String(generationRule.id || ""),
-          pricingRuleVersion: Number(generationRule.version || 1),
-          updatedAt: new Date().toISOString(),
-        });
-      }
       return generationCredits;
     }
   }
@@ -111,11 +67,6 @@ export async function featurePrice(name: string, units = 0, modelId?: string, im
       detectedAt: new Date().toISOString(), status: "open",
     }).catch(() => {});
     throw new Error("model_price_not_configured");
-  }
-  const doc = await adminGetDoc(`adminAdvancedOptions/capability_${feature}`).catch(() => null);
-  const value = Number(doc?.creditCost);
-  if (doc?.creditCost !== undefined && doc?.creditCost !== null && Number.isFinite(value) && value >= 0) {
-    return value;
   }
   await adminSetDoc(`adminAlerts/missingPrice_${feature}`, {
     type: "missing_feature_price",
