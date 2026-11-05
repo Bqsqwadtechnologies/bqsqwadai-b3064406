@@ -16,9 +16,9 @@ export function canonicalProvider(provider: string, model: string): string {
   if (key.includes("openai")) return "openai";
   if (key.includes("gateway") || key.includes("lovable")) return "lovable-gateway";
   if (key.includes("gemini") || key === "google") return "google-gemini";
-  if (/^(?:google\\/)?gemini(?:[-/]|$)/.test(modelId)) return "google-gemini";
-  if (/^(?:openai\\/)?(?:gpt-|o[134](?:-|$))/.test(modelId)) return "openai";
-  if (/^(?:anthropic\\/)?claude(?:-|$)/.test(modelId)) return "anthropic";
+  if (modelId.startsWith("google/gemini") || /^gemini(?:-|$)/.test(modelId)) return "google-gemini";
+  if (modelId.startsWith("openai/gpt-") || /^gpt-|^o[134](?:-|$)/.test(modelId)) return "openai";
+  if (modelId.startsWith("anthropic/claude") || /^claude(?:-|$)/.test(modelId)) return "anthropic";
   return provider;
 }
 
