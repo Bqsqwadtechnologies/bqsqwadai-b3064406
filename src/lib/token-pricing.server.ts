@@ -372,7 +372,6 @@ const DEFAULT_GENERATION_RULES: Array<{
 ];
 
 const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v5";
-const DEEP_RESEARCH_PRICE_MARKER = "adminAdvancedOptions/bq_deep_research_fixed_7_v3";
 const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate"]);
 
 async function ensureDefaultGenerationRules(): Promise<void> {
@@ -484,31 +483,8 @@ async function ensureImageGenerationTierRules(): Promise<void> {
 }
 
 
-async function ensureDeepResearchPrice(): Promise<void> {
- const marker = await adminGetDoc(DEEP_RESEARCH_PRICE_MARKER);
- if (marker?.applied === true) return;
- const rows = await adminListDocs("generationCostRules");
- const researchRows = rows.filter(row => String(row.operation || "").trim().toLowerCase() === "web.research");
- const existing = researchRows.find(row => !row.model || String(row.model).trim() === "*");
- const id = String(existing?.id || String(existing?.__name || "").split("/").pop() || "default-web-research");
- for (const duplicate of researchRows) {
-  const duplicateId = String(duplicate.id || String(duplicate.__name || "").split("/").pop() || "");
-  if (duplicateId && duplicateId !== id) await adminDeleteDoc(`generationCostRules/${duplicateId}`);
- }
- const version = Math.max(1, Number(existing?.version || 0) + (existing ? 1 : 0));
- await adminSetDoc(`generationCostRules/${id}`, {
-  ...(existing || {}), id, operation: "web.research", model: "*", label: "Deep research",
-  credits: 7, creditsPerUnit: 0, unit: "none", status: "active", version, updatedAt: now(),
- } as never);
- await adminSetDoc("adminAdvancedOptions/capability_deep_research", {
-  name: "deep_research", creditCost: 7, pricingRuleId: id, pricingRuleVersion: version, updatedAt: now(),
- } as never);
- await adminSetDoc(DEEP_RESEARCH_PRICE_MARKER, { applied: true, version: 3, updatedAt: now() } as never);
-}
-
 export async function listGenerationRules(): Promise<GenerationRule[]> {
   await ensureDefaultGenerationRules();
-  await ensureDeepResearchPrice();
   await ensureImageGenerationTierRules();
   return (await adminListDocs("generationCostRules"))
     .map(toGenerationRule)
