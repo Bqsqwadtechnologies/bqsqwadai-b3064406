@@ -58,13 +58,13 @@ export async function getSubscription(
   productId: string,
 ): Promise<SolutionSubscription> {
   const doc = await adminGetDoc(docPath(uid, productId));
-  if (!doc) return freeSub(uid, productId);
-  const expiresAt = String(doc.expiresAt ?? "");
-  const stored = String(doc.status ?? "free") as SolutionSubscription["status"];
+  const free = freeSub(uid, productId);
+  const expiresAt = String(doc?.expiresAt ?? "");
+  const stored = String(doc?.status ?? "free") as SolutionSubscription["status"];
   const expired = expiresAt ? Date.parse(expiresAt) < Date.now() : true;
-  const resetAt = String(doc.usageResetAt ?? new Date().toISOString());
+  const resetAt = String(doc?.usageResetAt ?? new Date().toISOString());
   const fresh = windowExpired(resetAt);
-  return {
+  let best: SolutionSubscription = doc ? {
     uid,
     productId,
     planId: (String(doc.planId ?? "free") as SolutionPlanId) ?? "free",
@@ -74,7 +74,37 @@ export async function getSubscription(
     expiresAt,
     used: fresh ? 0 : Number(doc.used) || 0,
     usageResetAt: fresh ? new Date().toISOString() : resetAt,
+  } : free;
+
+  // Google Play purchases are written to the shared canonical entitlement
+  // collection. Read those verified rows as well so website-only product
+  // dashboards (TruthGuard and Life Mathis) honour an app subscription.
+  const nativePlanIds: Record<string, Record<string, SolutionPlanId>> = {
+    truthguard: { tgplus: "plus", tgpro: "pro", tgteam: "team" },
+    lifematters: { lmstandard: "plus", lmultimate: "pro" },
   };
+  const rank: Record<SolutionPlanId, number> = { free: 0, plus: 1, pro: 2, team: 3 };
+  for (const [nativeId, solutionPlanId] of Object.entries(nativePlanIds[productId] ?? {})) {
+    const entitlement = await adminGetDoc(`entitlements/${uid}/plans/${nativeId}`).catch(() => null);
+    if (!entitlement || String(entitlement.source ?? "") !== "google_play") continue;
+    const state = String(entitlement.state ?? entitlement.status ?? "").toLowerCase();
+    const externalExpiry = String(entitlement.expiresAt ?? "");
+    if (!["active", "trialing", "grace"].includes(state) || !externalExpiry ||
+        !Number.isFinite(Date.parse(externalExpiry)) || Date.parse(externalExpiry) <= Date.now()) continue;
+    if (rank[solutionPlanId] < rank[best.planId] ||
+        (rank[solutionPlanId] === rank[best.planId] && best.status === "active" && Date.parse(best.expiresAt || "0") >= Date.parse(externalExpiry))) continue;
+    best = {
+      ...best,
+      planId: solutionPlanId,
+      period: "monthly",
+      status: "active",
+      startedAt: String(entitlement.startsAt ?? best.startedAt),
+      expiresAt: externalExpiry,
+      used: best.planId === solutionPlanId ? best.used : 0,
+      usageResetAt: best.planId === solutionPlanId ? best.usageResetAt : new Date().toISOString(),
+    };
+  }
+  return best;
 }
 
 export type SolutionEntitlement = {
