@@ -346,12 +346,12 @@ export const listOpenAiModels = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken);
     const key = getOpenAiApiKey();
-    if (!key) return { available: [] as string[], error: "No OpenAI key configured." };
+    if (!key) return { available: [] as string[], error: "Primary model service is not configured." };
     try {
       const res = await fetch("https://api.openai.com/v1/models", {
         headers: { Authorization: `Bearer ${key}` },
       });
-      if (!res.ok) return { available: [] as string[], error: `Listing failed (${res.status}).` };
+      if (!res.ok) return { available: [] as string[], error: `Model listing failed (${res.status}).` };
       const body = (await res.json()) as { data?: Array<{ id?: string }> };
       const available = (body.data ?? [])
         .map((m) => String(m.id ?? ""))
@@ -361,7 +361,7 @@ export const listOpenAiModels = createServerFn({ method: "POST" })
     } catch (error) {
       return {
         available: [] as string[],
-        error: error instanceof Error ? error.message : "Could not reach OpenAI.",
+        error: error instanceof Error ? error.message : "Could not reach the model service.",
       };
     }
   });
