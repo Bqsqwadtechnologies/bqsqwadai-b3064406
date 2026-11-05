@@ -1,3 +1,5 @@
+import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "./token-pricing";
+
 /** Customer-set credit prices per ONE token. Legacy per-1k fields remain readable. */
 export type CustomerTokenCreditRates = TokenCreditRateSource;
 
