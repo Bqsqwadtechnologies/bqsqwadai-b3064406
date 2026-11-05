@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Validate migration script syntax
+        run: node --check scripts/sync-bq-credit-pricing.mjs
+
       - name: Validate Firebase service account
         env:
           FIREBASE_SERVICE_ACCOUNT: \${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
