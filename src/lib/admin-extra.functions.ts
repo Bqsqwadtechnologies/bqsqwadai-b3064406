@@ -319,17 +319,8 @@ export const saveAiModelSettings = createServerFn({ method: "POST" })
         openaiStrongModel: z.string().trim().min(2).max(80),
         openaiExtremeModel: z.string().trim().min(2).max(80),
         metering: z.object({
-          creditsPerInputToken: z.number().min(0).max(1),
-          creditsPerOutputToken: z.number().min(0).max(1),
-          creditsPerCachedInputToken: z.number().min(0).max(1),
-          minimumCredits: z.number().min(0).max(100),
-          fallbackCredits: z.number().min(0).max(100),
-          precision: z.number().int().min(0).max(7),
-          conversionRate: z.number().min(0.0001).max(1000),
-          minimumBalance: z.number().min(0).max(10_000),
           maxRequestTokens: z.number().int().min(1_000).max(8_000),
           maxOutputTokens: z.number().int().min(128).max(512),
-          modelMultipliers: z.record(z.string().min(1).max(60), z.number().min(0).max(1000)),
         }),
       })
       .parse(data),
