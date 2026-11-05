@@ -1,3 +1,5 @@
+import { adminSetDoc } from "@/lib/firebase-admin.server";
+
 
 const FEATURE_OPERATION_ALIASES: Record<string, string> = {
   deep_research: "web.research",
@@ -31,8 +33,7 @@ export async function seedAdminPricingDefaults(): Promise<void> {
 }
 
 /**
- * Shared fixed-output price lookup. The Worker and both clients use the same
- * adminAdvancedOptions/capability_<feature> document; missing prices fail closed.
+ * Fixed feature prices are read only from the shared generationCostRules collection.
  */
 export async function featurePrice(name: string, units = 0, modelId?: string): Promise<number> {
   const feature = String(name || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
