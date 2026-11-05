@@ -1,41 +1,14 @@
 /**
  * Central AI model + credit-metering configuration (server only).
  *
- * Every model id used by BQ Sqwad AI lives here, not in the frontend, and every
- * value is overridable from the admin dashboard (Firestore `config/aiModels`).
- * Customer billing rates are maintained separately in `tokenPricingRules`.
+ * Model routing and request-size limits live here. All customer billing rates
+ * are read from the shared `tokenPricingRules` collection.
  */
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 
 export type CreditMetering = {
-  /** Credits charged per input token (fractional). */
-  creditsPerInputToken: number;
-  /** Credits charged per output token (fractional). */
-  creditsPerOutputToken: number;
-  /** Credits charged per cached (discounted) input token. */
-  creditsPerCachedInputToken: number;
-  /** Never charge less than this for a billable request. */
-  minimumCredits: number;
-  /** Fallback when a provider returns no token usage at all. */
-  fallbackCredits: number;
-  /** Decimal places kept when charging. */
-  precision: number;
-  /**
-   * Global conversion rate applied to every metered charge. Raising it makes
-   * every request cost proportionally more credits without a code change.
-   */
-  conversionRate: number;
-  /**
-   * Per-model cost weights, matched against the model id (substring, case
-   * insensitive). Terra and Sol cost the platform more per token, so they
-   * consume proportionally more credits than the Luna default.
-   */
-  modelMultipliers: Record<string, number>;
-  /** A paid request is refused when the balance would drop below this. */
-  minimumBalance: number;
-  /** Hard ceiling on the estimated input tokens of one request. */
+  /** Server-enforced request-size limits; customer prices live in tokenPricingRules. */
   maxRequestTokens: number;
-  /** Maximum generated tokens per step; server-enforced to prevent runaway output spend. */
   maxOutputTokens: number;
 };
 
@@ -55,20 +28,6 @@ export type AiModelConfig = {
 };
 
 export const DEFAULT_METERING: CreditMetering = {
-  creditsPerInputToken: 0.00003,
-  creditsPerOutputToken: 0.00024,
-  creditsPerCachedInputToken: 0.000003,
-  minimumCredits: 0.002,
-  fallbackCredits: 0.05,
-  precision: 7,
-  conversionRate: 1,
-  modelMultipliers: {
-    luna: 1,
-    terra: 3,
-    sol: 8,
-    gemini: 0.8,
-  },
-  minimumBalance: 0,
   maxRequestTokens: 8_000,
   maxOutputTokens: 512,
 };
@@ -95,16 +54,6 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
   const num = (value: unknown, fallback: number) =>
     typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
   const metering = (raw.metering ?? {}) as Record<string, unknown>;
-  const multipliers: Record<string, number> = { ...DEFAULT_METERING.modelMultipliers };
-  const storedMultipliers = metering.modelMultipliers;
-  if (storedMultipliers && typeof storedMultipliers === "object") {
-    for (const [key, value] of Object.entries(storedMultipliers as Record<string, unknown>)) {
-      const weight = Number(value);
-      if (key.trim() && Number.isFinite(weight) && weight >= 0) {
-        multipliers[key.trim().toLowerCase()] = weight;
-      }
-    }
-  }
   return {
     geminiChatModel: text(raw.geminiChatModel, DEFAULT_AI_MODELS.geminiChatModel),
     gatewayChatModel: (() => {
@@ -120,26 +69,7 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
     openaiStrongModel: "gpt-6-luna",
     openaiExtremeModel: "gpt-6-luna",
     metering: {
-      creditsPerInputToken: num(
-        metering.creditsPerInputToken,
-        DEFAULT_METERING.creditsPerInputToken,
-      ),
-      creditsPerOutputToken: num(
-        metering.creditsPerOutputToken,
-        DEFAULT_METERING.creditsPerOutputToken,
-      ),
-      minimumCredits: num(metering.minimumCredits, DEFAULT_METERING.minimumCredits),
-      fallbackCredits: num(metering.fallbackCredits, DEFAULT_METERING.fallbackCredits),
-      creditsPerCachedInputToken: num(
-        metering.creditsPerCachedInputToken,
-        DEFAULT_METERING.creditsPerCachedInputToken,
-      ),
-      conversionRate: (() => {
-        const rate = num(metering.conversionRate, DEFAULT_METERING.conversionRate);
-        return rate > 0 ? rate : DEFAULT_METERING.conversionRate;
-      })(),
-      modelMultipliers: multipliers,
-      minimumBalance: num(metering.minimumBalance, DEFAULT_METERING.minimumBalance),
+      // Only request-size limits belong in this model-routing document.
       // Keep an absolute per-request ceiling even if old config records or UI values are larger.
       maxRequestTokens: Math.min(
         8_000,
@@ -181,100 +111,6 @@ export async function saveAiModelConfig(next: Partial<AiModelConfig>): Promise<A
   cache = merged;
   loadedAt = Date.now();
   return merged;
-}
-
-/**
- * Cost weight for a model id. Terra/Sol are more expensive per token than the
- * Luna default, so their credit charge scales with the configured multiplier.
- * The longest matching key wins, so "gpt-5.6-terra" picks `terra`, not `gpt-5.6`.
- */
-export function modelMultiplier(
-  modelId: string | undefined,
-  metering: CreditMetering = cache.metering,
-): number {
-  const id = (modelId ?? "").toLowerCase();
-  if (!id) return 1;
-  const entries = Object.entries(metering.modelMultipliers ?? {}).sort(
-    (a, b) => b[0].length - a[0].length,
-  );
-  for (const [key, weight] of entries) {
-    if (key && id.includes(key)) return weight > 0 ? weight : 1;
-  }
-  return 1;
-}
-
-export type TokenUsage = {
-  inputTokens?: number;
-  outputTokens?: number;
-  /** Cached (already-prefilled) input tokens, billed at the discounted rate. */
-  cachedInputTokens?: number;
-};
-
-/**
- * Credits for one AI response, from the provider's real token usage.
- *
- * credits = (fresh input × inRate + cached input × cachedRate + output × outRate)
- *           × model multiplier × admin conversion rate
- *
- * Nothing here is a per-message flat fee: two messages of different size and on
- * different models cost different amounts.
- */
-export function creditsForUsage(
-  usage: TokenUsage,
-  metering: CreditMetering = cache.metering,
-  modelId?: string,
-): number {
-  const rawInput = Math.max(0, Math.round(usage.inputTokens ?? 0));
-  const cached = Math.min(rawInput, Math.max(0, Math.round(usage.cachedInputTokens ?? 0)));
-  const fresh = Math.max(0, rawInput - cached);
-  const output = Math.max(0, Math.round(usage.outputTokens ?? 0));
-  const weight = modelMultiplier(modelId, metering) * (metering.conversionRate || 1);
-  if (rawInput === 0 && output === 0) {
-    return round(metering.fallbackCredits * weight, metering.precision);
-  }
-  const raw =
-    (fresh * metering.creditsPerInputToken +
-      cached * metering.creditsPerCachedInputToken +
-      output * metering.creditsPerOutputToken) *
-    weight;
-  return round(Math.max(metering.minimumCredits, raw), metering.precision);
-}
-
-export function providerCostUsd(
-  usage: TokenUsage,
-  metering: CreditMetering = cache.metering,
-  modelId?: string,
-): number {
-  void usage;
-  void metering;
-  void modelId;
-  return 0;
-}
-
-/**
- * Pre-flight estimate used for profit protection: charge nobody, but refuse to
- * start a request the balance cannot cover. Output is unknown before the model
- * runs, so a configurable expectation is assumed.
- */
-export function estimateCreditsForRequest(input: {
-  inputTokens: number;
-  expectedOutputTokens?: number;
-  modelId?: string;
-  metering?: CreditMetering;
-}): number {
-  const metering = input.metering ?? cache.metering;
-  const expectedOutput =
-    input.expectedOutputTokens ?? Math.min(2_000, Math.max(400, Math.round(input.inputTokens / 2)));
-  return creditsForUsage(
-    { inputTokens: input.inputTokens, outputTokens: expectedOutput },
-    metering,
-    input.modelId,
-  );
-}
-
-export function round(value: number, precision = DEFAULT_METERING.precision): number {
-  const factor = 10 ** precision;
-  return Math.round(value * factor) / factor;
 }
 
 /* ------------------------------ Model routing ----------------------------- */
