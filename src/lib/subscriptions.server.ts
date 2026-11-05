@@ -368,7 +368,8 @@ async function writeCanonicalPaystackEntitlement(
     companion_premium: "companionpremium",
     companion_ultimate: "companionultimate",
   };
-  const canonicalPlanId = nativePlanIds[plan.modulePlanId ?? ""] ?? plan.modulePlanId ?? plan.planId;
+  const canonicalPlanId =
+    nativePlanIds[plan.modulePlanId ?? ""] ?? plan.modulePlanId ?? plan.planId;
   await grantCanonical(resolved.uid, {
     planId: canonicalPlanId,
     module: canonicalModule,
