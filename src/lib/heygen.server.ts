@@ -196,7 +196,8 @@ export async function getHeygenSettings(force = false): Promise<HeygenSettings> 
         enabled?: boolean;
       };
       value = {
-        rates: await sharedVideoRates(),        types: DEFAULT_HEYGEN_TYPES.map((base) => {
+        rates: await sharedVideoRates(),
+        types: DEFAULT_HEYGEN_TYPES.map((base) => {
           const patch = Array.isArray(parsed.types)
             ? parsed.types.find((t) => t?.id === base.id)
             : undefined;
@@ -881,7 +882,7 @@ export async function markHeygenJobSettled(
 }
 
 /* -------------------------------------------------------------------------- */
-/* Provider cost ledger (revenue vs. provider spend)                          */
+/* Credit usage ledger                                                       */
 /* -------------------------------------------------------------------------- */
 
 export type HeygenCostRecord = {
