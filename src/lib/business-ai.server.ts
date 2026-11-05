@@ -51,8 +51,22 @@ export async function mirrorBusinessEntitlement(
   days: number,
   source: "admin" | "paystack" | "google_play" | "contact_sales" = "admin",
 ) {
-  const expiresAt = new Date(Date.now() + days * 86_400_000).toISOString();
+  const business = await import("./business.server");
+  const access = await business.getAccess(uid);
+  const expiresAt = access.expiresAt && Date.parse(access.expiresAt) > Date.now()
+    ? access.expiresAt
+    : new Date(Date.now() + days * 86_400_000).toISOString();
   const isEnterprise = planId.toLowerCase().includes("enterprise");
+  const nativePlanIds: Record<string, string> = {
+    business_starter: "bizstarter",
+    business_basic: "bizbasic",
+    business_standard: "bizstandard",
+    business_professional: "bizprofessional",
+    business_premium: "bizbusiness",
+    business_super_premium: "bizenterprise",
+    business_enterprise: "bizenterprise",
+  };
+  const canonicalPlanId = nativePlanIds[planId.toLowerCase()] ?? planId;
   const features = isEnterprise
     ? [
         "business.customer_care_agents",
@@ -63,8 +77,8 @@ export async function mirrorBusinessEntitlement(
       ]
     : ["business.customer_care_agents", "business.integrations", "business.verification"];
   await grantEntitlement(uid, {
-    planId,
-    module: isEnterprise ? "enterprise" : "business",
+    planId: canonicalPlanId,
+    module: "business",
     state: "active",
     source,
     expiresAt,
