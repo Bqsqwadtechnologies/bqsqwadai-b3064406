@@ -100,7 +100,7 @@ async function stripLegacyPricingFieldsOnce(): Promise<void> {
       const id = String(row.id || String(row.__name || "").split("/").pop() || "");
       if (!id) continue;
       const clean = Object.fromEntries(Object.entries(row).filter(([key]) => !fieldPattern.test(key) && key !== "__name"));
-      await adminSetDoc(`${collection}/${id}`, clean as never);
+      await adminSetDoc(`${collection}/${id}`, clean as never, false);
     }
   }
   await adminSetDoc(markerPath, { applied: true, version: 1, updatedAt: now() } as never);
