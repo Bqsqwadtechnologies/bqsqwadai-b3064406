@@ -37,14 +37,6 @@ export const HEYGEN_QUALITY_NOTE: Record<HeygenQuality, string> = {
   "4k": "Ultra HD — sharpest output",
 };
 
-/** BQ default credit-per-second rates (administrator editable). */
-export const DEFAULT_HEYGEN_RATES: Record<HeygenQuality, number> = {
-  standard: 5,
-  "1080p": 7.5,
-  "2k": 7.5,
-  "4k": 10,
-};
-
 /** HeyGen resolution each BQ tier maps to. `null` = no native equivalent. */
 export const HEYGEN_RESOLUTION: Record<HeygenQuality, "720p" | "1080p" | "4k" | null> = {
   standard: "720p",
@@ -102,10 +94,6 @@ export type HeygenVideoType = {
   active: boolean;
   /** Product entitlement required, or `null` for every signed-in account. */
   entitlement: string | null;
-  /** What BQ pays HeyGen per finished minute, when published. */
-  providerUsdPerMinute: number | null;
-  /** 4K minute price when the provider charges a premium for it. */
-  providerUsdPerMinute4k: number | null;
   /** Shown in the UI whenever a requested option cannot be honoured natively. */
   limitation: string | null;
 };
@@ -126,8 +114,6 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     maxInput: 4000,
     active: true,
     entitlement: null,
-    providerUsdPerMinute: 1,
-    providerUsdPerMinute4k: 1.2,
     limitation: null,
   },
   {
@@ -145,8 +131,6 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     maxInput: 4000,
     active: true,
     entitlement: null,
-    providerUsdPerMinute: 1,
-    providerUsdPerMinute4k: 1.2,
     limitation: null,
   },
   {
@@ -164,8 +148,6 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     maxInput: 4000,
     active: true,
     entitlement: null,
-    providerUsdPerMinute: null,
-    providerUsdPerMinute4k: null,
     limitation: null,
   },
   {
@@ -183,8 +165,6 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     maxInput: 4000,
     active: true,
     entitlement: null,
-    providerUsdPerMinute: null,
-    providerUsdPerMinute4k: null,
     limitation: "Cinematic videos top out at 1080p and 15 seconds.",
   },
   {
@@ -202,8 +182,6 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     maxInput: 8000,
     active: true,
     entitlement: null,
-    providerUsdPerMinute: 1,
-    providerUsdPerMinute4k: 1.2,
   limitation: null,
   },
   {
@@ -221,8 +199,6 @@ export const DEFAULT_HEYGEN_TYPES: HeygenVideoType[] = [
     maxInput: 8000,
     active: true,
     entitlement: null,
-    providerUsdPerMinute: null,
-    providerUsdPerMinute4k: null,
     limitation:
       "The agent chooses its own output resolution, so it always bills at the STANDARD rate.",
   },
@@ -258,17 +234,6 @@ export function wordsForSeconds(seconds: number): number {
   return Math.max(8, Math.min(900, Math.round(Math.max(3, seconds) * 2.8)));
 }
 
-/** What BQ pays HeyGen for a finished render, when the rate is known. */
-export function heygenProviderCostUsd(
-  type: Pick<HeygenVideoType, "providerUsdPerMinute" | "providerUsdPerMinute4k">,
-  quality: HeygenQuality,
-  seconds: number,
-): number | null {
-  const perMinute = quality === "4k" ? (type.providerUsdPerMinute4k ?? type.providerUsdPerMinute) : type.providerUsdPerMinute;
-  if (perMinute === null || perMinute === undefined) return null;
-  const minutes = Math.max(1 / 60, seconds / 60);
-  return Number((perMinute * minutes).toFixed(4));
-}
 
 /** Highest tier this type can natively deliver at or below the request. */
 export function resolveHeygenQuality(
