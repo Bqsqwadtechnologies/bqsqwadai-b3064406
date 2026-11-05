@@ -198,15 +198,25 @@ export async function switchPlan(input: {
       amount: 0, currency: "NGN", reference, paymentFailed: false, adminTest: true,
       updatedAt: new Date().toISOString(),
     });
+    const nativePlanIds: Record<string, string> = {
+      explorer: "explorer",
+      scholar: "learnscholar",
+      academy: "learnfamily",
+      school: "learnschool",
+      companion_basic: "companionbasic",
+      companion_plus: "companionplus",
+      companion_premium: "companionpremium",
+      companion_ultimate: "companionultimate",
+    };
     const { grantEntitlement } = await import("@/lib/entitlements.server");
     await grantEntitlement(input.targetUid, {
-      planId: plan.id,
+      planId: nativePlanIds[plan.id] ?? plan.id,
       module: input.section,
       state: "active",
       source: "admin",
       expiresAt,
       includedFeatures: [],
-    }).catch(() => {});
+    });
   } else {
     const orgs = await ownedOrgs(input.targetUid);
     const org = orgs.find((o) => o.id === input.orgId) ?? orgs[0];
