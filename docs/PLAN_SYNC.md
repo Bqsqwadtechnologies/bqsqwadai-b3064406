@@ -33,7 +33,7 @@ entitlements/{uid}/plans/{planId}        { planId, module, state, source, starts
 The canonical `entitlements/{uid}/plans/{planId}` projection is now written/read by:
 
 1. Recurring Paystack subscription verification and renewal.
-2. Legacy premium checkout fulfilment in `billing.server.ts`.
+2. Legacy premium checkout fulfilment, direct Business checkout, renewals and failed-payment revocation.
 3. Verified Google Play subscription purchases and RTDN refreshes in the Worker.
 4. Existing admin plan grants and Contact Sales custom-plan grants.
 
