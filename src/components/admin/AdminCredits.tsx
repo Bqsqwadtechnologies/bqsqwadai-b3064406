@@ -789,9 +789,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * AI usage & metering — the audit view behind every credit charge: which user,
- * which model, how many tokens, what the provider cost, and the exact credit
- * balance before and after the request.
+ * AI usage & metering — the audit view behind each credit charge and balance movement.
  */
 function AiUsageMetering() {
   const [data, setData] = useState<Awaited<ReturnType<typeof adminAiUsageLog>> | null>(null);
@@ -819,7 +817,7 @@ function AiUsageMetering() {
     <Section
       eyebrow="Metering"
       title="AI usage & credits"
-      description="Every metered AI request with real token counts, provider cost and credit movement."
+      description="Every metered AI request with real token counts and credit movement."
     >
       <div className="mb-4 flex items-center gap-3">
         <Button size="sm" variant="outline" onClick={() => void load()} disabled={busy}>
@@ -839,17 +837,15 @@ function AiUsageMetering() {
             <Stat label="Credits charged" value={data.totals.credits.toFixed(2)} />
             <Stat label="Input tokens" value={data.totals.inputTokens.toLocaleString()} />
             <Stat label="Output tokens" value={data.totals.outputTokens.toLocaleString()} />
-            <Stat label="Usage cost" value={`$${data.totals.apiCostUsd.toFixed(4)}`} />
           </div>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-xs">
+            <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2">When</th>
                   <th className="px-2 py-2">User</th>
                   <th className="px-2 py-2">Model</th>
                   <th className="px-2 py-2">In / Out / Cached</th>
-                  <th className="px-2 py-2">Provider $</th>
                   <th className="px-2 py-2">Credits</th>
                   <th className="px-2 py-2">Before → After</th>
                   <th className="px-2 py-2">Type</th>
@@ -866,7 +862,6 @@ function AiUsageMetering() {
                     <td className="px-2 py-2">
                       {row.inputTokens} / {row.outputTokens} / {row.cachedInputTokens}
                     </td>
-                    <td className="px-2 py-2">${row.estimatedApiCostUsd.toFixed(5)}</td>
                     <td className="px-2 py-2 font-semibold text-neon">
                       {row.creditsCharged.toFixed(4)}
                     </td>
