@@ -71,9 +71,9 @@ export async function priceProviderTokens(input: TokenUsageInput) {
     (inputImageTokens - cachedInputImageTokens) * Number(rule.inputImageCreditsPerToken || 0) +
     cachedInputImageTokens * Number(rule.cachedInputImageCreditsPerToken || 0) +
     outputImageTokens * Number(rule.outputImageCreditsPerToken || 0);
-  const credits = rawCredits > 0
-    ? Math.round((rawCredits + Number.EPSILON) * 1_000_000_000_000_000) / 1_000_000_000_000_000
-    : 0;
+  // Normalize floating-point noise without truncating the configured tiny
+  // per-token rates (15 significant digits preserves their useful precision).
+  const credits = rawCredits > 0 ? Number(rawCredits.toPrecision(15)) : 0;
   return { credits, providerCostUsd: 0, ruleVersion: `${rule.id}:v${rule.version}` };
 }
 
