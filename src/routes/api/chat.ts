@@ -181,7 +181,8 @@ export const Route = createFileRoute("/api/chat")({
           const dedicatedFeatureModes = new Set(["learning", "companion", "truthguard", "frontier", "lifematters", "live-voice", "live-camera"]);
           const requestedFeatureMode = String(mode ?? body.persona ?? "").trim().toLowerCase();
           const isDedicatedFeatureMode = dedicatedFeatureModes.has(requestedFeatureMode);
-          const modelKey = isDedicatedFeatureMode
+          const fileGenerationIntent = /\b(?:create|generate|make|write|export|download|prepare|build)\b[\s\S]{0,120}\b(?:pdf|word|docx|excel|xlsx|csv|text file|txt|markdown|md|html|json|xml|yaml|code file|file)\b/i.test(routingText);
+          const modelKey = isDedicatedFeatureMode || fileGenerationIntent
             ? "bq-7-star"
             : String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
           if (modelKey !== "bq-7-star" && modelKey !== "bq-codron") {
