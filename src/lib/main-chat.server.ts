@@ -6,9 +6,9 @@ import { getGeminiApiKey, getOpenAiApiKey } from "./ai-gateway.server";
 import { withFallback } from "./ai-fallback.server";
 
 /**
- * Main chat always tries the configured primary OpenAI model first. Gemini is
+ * Main chat always tries the configured primary model first. Gemini is
  * an emergency fallback only when the caller has confirmed an active Gemini
- * credit-price rule; each new request starts with OpenAI again. Credentials stay
+ * credit rule; each new request starts with the primary model again. Credentials stay
  * server-side and the actual provider used is exposed only to server settlement.
  */
 export function getMainChatModel(
@@ -21,7 +21,7 @@ export function getMainChatModel(
 } {
   const key = getOpenAiApiKey();
   if (!key || key.length < 10) {
-    throw new Error("OpenAI is not configured for main chat. Check the server-side OpenAI API key.");
+    throw new Error("The primary model service is not configured for main chat.");
   }
 
   const modelId = options.modelId === "gpt-5.6-luna" ? "gpt-5.6-luna" : "gpt-6-luna";
