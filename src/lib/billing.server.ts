@@ -1133,8 +1133,13 @@ export async function recordFailedPaymentAudit(input: {
 
 /** Premium access is revoked the moment a renewal charge fails. */
 export async function revokeForFailedPayment(uid: string, module: PremiumModule): Promise<void> {
+  const subscriptionPath = module === "business"
+    ? `businessSubscriptions/${uid}`
+    : `${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`;
+  const existing = await adminGetDoc(subscriptionPath);
+  const sourcePlanId = String(module === "business" ? existing?.tierId ?? "" : existing?.planId ?? "");
   if (module === "business") {
-    await adminSetDoc(`businessSubscriptions/${uid}`, {
+    await adminSetDoc(subscriptionPath, {
       status: "expired",
       autoRenew: true,
       suspended: true,
@@ -1142,11 +1147,31 @@ export async function revokeForFailedPayment(uid: string, module: PremiumModule)
       updatedAt: new Date().toISOString(),
     });
   } else {
-    await adminSetDoc(`${module === "companion" ? "companionSubs" : "learningSubs"}/${uid}`, {
+    await adminSetDoc(subscriptionPath, {
       status: "expired",
       paymentFailed: true,
       updatedAt: new Date().toISOString(),
     });
+  }
+  if (sourcePlanId) {
+    const nativePlanIds: Record<string, string> = {
+      business_starter: "bizstarter",
+      business_basic: "bizbasic",
+      business_standard: "bizstandard",
+      business_professional: "bizprofessional",
+      business_premium: "bizbusiness",
+      business_enterprise: "bizenterprise",
+      explorer: "explorer",
+      scholar: "learnscholar",
+      academy: "learnfamily",
+      school: "learnschool",
+      companion_basic: "companionbasic",
+      companion_plus: "companionplus",
+      companion_premium: "companionpremium",
+      companion_ultimate: "companionultimate",
+    };
+    const { revokeEntitlement } = await import("./entitlements.server");
+    await revokeEntitlement(uid, nativePlanIds[sourcePlanId] ?? sourcePlanId);
   }
   const { logAudit } = await import("./audit.server");
   await logAudit({
