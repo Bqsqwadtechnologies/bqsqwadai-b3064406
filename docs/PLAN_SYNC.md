@@ -33,11 +33,11 @@ entitlements/{uid}/plans/{planId}        { planId, module, state, source, starts
 The canonical `entitlements/{uid}/plans/{planId}` projection is now written/read by:
 
 1. Recurring Paystack subscription verification and renewal.
-2. Legacy premium checkout fulfilment, direct Business checkout, renewals and failed-payment revocation.
+2. Legacy premium checkout fulfilment, direct Business checkout, specialist-product purchases, renewals and failed-payment/cancellation revocation.
 3. Verified Google Play subscription purchases and RTDN refreshes in the Worker.
 4. Existing admin plan grants and Contact Sales custom-plan grants.
 
-Provider billing SKUs remain in their billing records. The canonical entitlement projection uses the matching native catalog plan IDs and module names so the website and Android workspace gates resolve the same purchase. Existing product/base-plan IDs are unchanged.
+Provider billing SKUs remain in their billing records. The canonical entitlement projection uses matching native catalog plan IDs and module names for Business, Learning, Companion, TruthGuard and Life Mathis, so the website and Android workspace gates resolve the same purchase. Existing product/base-plan IDs are unchanged.
 
 The Android Worker `GET /entitlements` route now includes canonical subcollection rows and exposes their module, source, features and expiry fields. Android refreshes the shared website entitlement endpoint again before presenting a plan-required catalog action.
 
