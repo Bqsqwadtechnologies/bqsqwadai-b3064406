@@ -349,9 +349,14 @@ async function writeCanonicalPaystackEntitlement(
   const expiresAt = period?.expiresAt
     ? new Date(period.expiresAt)
     : new Date(startsAt.getTime() + days * 86_400_000);
+  // Store the product's canonical module/tier identifiers, not the
+  // Paystack checkout SKU. Android and website workspace gates use the same
+  // module catalog IDs; provider-specific plan IDs remain in billing records.
+  const canonicalModule = plan.module === "education" ? "learning" : plan.module;
+  const canonicalPlanId = plan.modulePlanId ?? plan.planId;
   await grantCanonical(resolved.uid, {
-    planId: plan.planId,
-    module: plan.module,
+    planId: canonicalPlanId,
+    module: canonicalModule,
     state,
     source: "paystack",
     startsAt: startsAt.toISOString(),
