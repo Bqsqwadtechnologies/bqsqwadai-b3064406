@@ -275,8 +275,14 @@ for (const item of [...GENERATION_RULES,...IMAGE_TIERS]) {
 }
 const pricingConfigAfter = await getDoc("config/pricing");
 if (pricingConfigAfter?.json && Object.prototype.hasOwnProperty.call(JSON.parse(pricingConfigAfter.json),"chatTiers")) failures.push("legacy config/pricing.chatTiers remains");
+const activeFlatChat = verifyGeneration.filter((row) =>
+  ["chat","text-chat","feature.chat"].includes(String(row.operation||"").toLowerCase()) &&
+  String(row.unit||"none").toLowerCase() === "none" &&
+  Number(row.credits) === 1 && row.status === "active"
+);
+if (activeFlatChat.length) failures.push("active one-credit fixed chat rule remains");
 const chat = await getDoc("adminAdvancedOptions/capability_chat");
-if (chat && (chat.billingMode!=="token" || Number(chat.creditCost)!==0)) failures.push("capability_chat fixed price");
+if (!chat || chat.billingMode!=="token" || Number(chat.creditCost)!==0) failures.push("capability_chat missing or fixed price");
 if (failures.length) throw new Error("Read-after-write verification failed: "+failures.join(", "));
 if (!alreadyApplied) {
   await writeDoc(MARKER_PATH,{
