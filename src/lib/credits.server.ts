@@ -24,7 +24,6 @@ import {
   DEFAULT_CAMERA,
   PERIOD_DAYS,
   SUBSCRIPTION_PERIODS,
-  type ChatRequestTierConfig,
   type DailyLimits,
   type PricingConfig,
   type SubscriptionPeriod,
@@ -107,16 +106,6 @@ export async function getPricing(force = false): Promise<PricingConfig> {
       // Smart Camera policy was added later — always normalise stored values so
       // a partial or hand-edited document can never widen the guard rails.
       value = { ...value, cameraQuality: normalisePolicy(parsed.cameraQuality) };
-      // Chat request tiers were added later — merge stored overrides over defaults.
-      value = {
-        ...value,
-        chatTiers: parsed.chatTiers?.length
-          ? DEFAULT_PRICING.chatTiers.map(
-              (defaultTier) =>
-                parsed.chatTiers!.find((t) => t.id === defaultTier.id) ?? defaultTier,
-            )
-          : DEFAULT_PRICING.chatTiers,
-      };
       // Daily free chat requests: default if missing or invalid.
       value = {
         ...value,
@@ -1394,11 +1383,6 @@ export async function setCameraSessionQuality(id: string, quality: string): Prom
 /* AI Chat credit accounting                                                   */
 /* -------------------------------------------------------------------------- */
 
-export type ChatTierResult = {
-  tier: ChatRequestTierConfig;
-  estimatedInputTokens: number;
-};
-
 /**
  * Pre-flight usage estimate for one AI request. Credits are never a flat fee
  * per message: this converts the estimated token footprint (and the model that
@@ -1441,40 +1425,6 @@ export async function estimateChatCost(input: {
 }
 export const INSUFFICIENT_CREDITS_MESSAGE =
   "This request is larger than your available credit balance. Please purchase more credits to continue.";
-
-/** Rough token estimator: ~4 chars per token, plus a small overhead for history. */
-export function estimateInputTokens(text: string, historyTurns = 0): number {
-  const chars = text.length;
-  return Math.ceil(chars / 4) + historyTurns * 8;
-}
-
-export function getChatTierCost(
-  config: PricingConfig,
-  inputTokens: number,
-  options?: { deep?: boolean; hasImage?: boolean; hasFile?: boolean },
-): ChatTierResult {
-  const tiers = (config.chatTiers ?? DEFAULT_PRICING.chatTiers).filter((t) => t.enabled);
-  const sorted = tiers.sort((a, b) => a.maxInputTokens - b.maxInputTokens);
-  let selected = sorted.find((t) => inputTokens <= t.maxInputTokens) ?? sorted[sorted.length - 1];
-  if (!selected) selected = DEFAULT_CHAT_TIER;
-
-  // Bump one tier for deep/research mode or heavy media context.
-  if (options?.deep || options?.hasImage || options?.hasFile) {
-    const index = sorted.indexOf(selected);
-    if (index >= 0 && index < sorted.length - 1) {
-      selected = sorted[index + 1]!;
-    }
-  }
-  return { tier: selected, estimatedInputTokens: inputTokens };
-}
-
-const DEFAULT_CHAT_TIER: ChatRequestTierConfig = {
-  id: "normal",
-  label: "Normal request",
-  maxInputTokens: 1500,
-  credits: 2,
-  enabled: true,
-};
 
 export type ChatReservation = {
   id: string;
