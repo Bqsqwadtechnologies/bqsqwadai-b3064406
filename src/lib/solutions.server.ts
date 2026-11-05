@@ -207,7 +207,7 @@ export async function activatePlan(input: {
 }
 
 export async function cancelPlan(uid: string, productId: string): Promise<void> {
-  const current = await getSubscription(uid, productId);
+  const local = await adminGetDoc(docPath(uid, productId));
   await adminSetDoc(docPath(uid, productId), {
     status: "cancelled",
     cancelledAt: new Date().toISOString(),
@@ -220,8 +220,15 @@ export async function cancelPlan(uid: string, productId: string): Promise<void> 
     truthguard: "truthguard",
     lifematters: "life-mathis",
   };
-  const canonicalPlanId = nativePlanIds[productId]?.[current.planId] ?? current.planId;
-  if (modules[productId] && canonicalPlanId && canonicalPlanId !== "free") {
+  const localPlanId = String(local?.planId ?? "");
+  const canonicalPlanId = nativePlanIds[productId]?.[localPlanId] ?? localPlanId;
+  const canonical = canonicalPlanId
+    ? await adminGetDoc(`entitlements/${uid}/plans/${canonicalPlanId}`).catch(() => null)
+    : null;
+  // A website cancellation must never revoke a Google Play subscription that
+  // is still active in the Play Store; that provider is cancelled separately.
+  if (modules[productId] && canonicalPlanId && canonicalPlanId !== "free" &&
+      canonical && String(canonical.source ?? "") !== "google_play") {
     const { revokeEntitlement } = await import("./entitlements.server");
     await revokeEntitlement(uid, canonicalPlanId);
   }
