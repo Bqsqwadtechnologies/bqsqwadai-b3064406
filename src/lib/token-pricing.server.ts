@@ -3,8 +3,7 @@
  *
  * The backend is the only place a charge is ever calculated. Administrators
  * configure rules at runtime. Customer billing uses configured credit rates.
- * Provider USD costs are optional internal telemetry and never determine
- * customer credits. Missing customer rates must fail closed.
+ * All configured customer prices are final BQ credits. Missing rates fail closed.
  */
 import { adminDeleteDoc, adminGetDoc, adminListDocs, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
@@ -89,7 +88,26 @@ const TOKEN_CREDIT_DEFAULTS = [
   { id: "default-openai-omni-moderation-latest", model: "omni-moderation-latest", inputCreditsPerToken: 0.00001, cachedInputCreditsPerToken: 0.00001, outputCreditsPerToken: 0 }
 ] as const;
 
+async function stripLegacyPricingFieldsOnce(): Promise<void> {
+  const markerPath = "adminAdvancedOptions/bq_strip_provider_usd_v1";
+  const marker = await adminGetDoc(markerPath).catch(() => null);
+  if (marker?.applied === true) return;
+  const fieldPattern = /UsdPer(Million|Token)$/;
+  for (const collection of ["tokenPricingRules", "generationCostRules"]) {
+    const rows = await adminListDocs(collection);
+    for (const row of rows) {
+      if (!Object.keys(row).some(key => fieldPattern.test(key))) continue;
+      const id = String(row.id || String(row.__name || "").split("/").pop() || "");
+      if (!id) continue;
+      const clean = Object.fromEntries(Object.entries(row).filter(([key]) => !fieldPattern.test(key) && key !== "__name"));
+      await adminSetDoc(`${collection}/${id}`, clean as never);
+    }
+  }
+  await adminSetDoc(markerPath, { applied: true, version: 1, updatedAt: now() } as never);
+}
+
 async function ensureMainChatTokenDefaults(): Promise<void> {
+  await stripLegacyPricingFieldsOnce();
   const markerPath = "adminAdvancedOptions/bq_token_credit_pricing_defaults_v5";
   const marker = await adminGetDoc(markerPath).catch(() => null);
   if (marker?.applied === true && Number(marker.version) >= 5) return;
