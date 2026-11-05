@@ -839,7 +839,7 @@ function AiUsageMetering() {
             <Stat label="Credits charged" value={data.totals.credits.toFixed(2)} />
             <Stat label="Input tokens" value={data.totals.inputTokens.toLocaleString()} />
             <Stat label="Output tokens" value={data.totals.outputTokens.toLocaleString()} />
-            <Stat label="Provider cost" value={`$${data.totals.apiCostUsd.toFixed(4)}`} />
+            <Stat label="Usage cost" value={`$${data.totals.apiCostUsd.toFixed(4)}`} />
           </div>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-xs">
@@ -897,22 +897,14 @@ function AiUsageMetering() {
   );
 }
 
-/**
- * Credit simulator — paste a predicted token set and see the BQ Credits it
- * would consume under the current rates (or a proposed rate/multiplier) BEFORE
- * saving any settings.
- */
+/** Credit simulator — uses the active model-specific BQ token rule. */
 function CreditSimulator() {
   const [inputTokens, setInputTokens] = useState("4000");
   const [outputTokens, setOutputTokens] = useState("2000");
   const [cachedTokens, setCachedTokens] = useState("0");
   const [tier, setTier] = useState<"normal" | "complex" | "extreme">("normal");
-  const [rate, setRate] = useState("");
-  const [multiplier, setMultiplier] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof adminSimulateCredits>> | null>(
-    null,
-  );
+  const [result, setResult] = useState<Awaited<ReturnType<typeof adminSimulateCredits>> | null>(null);
 
   const run = async () => {
     const current = getFirebaseAuth().currentUser;
@@ -920,21 +912,15 @@ function CreditSimulator() {
     setBusy(true);
     try {
       const idToken = await current.getIdToken();
-      setResult(
-        await adminSimulateCredits({
-          data: {
-            idToken,
-            inputTokens: Math.max(0, Math.round(Number(inputTokens) || 0)),
-            outputTokens: Math.max(0, Math.round(Number(outputTokens) || 0)),
-            cachedInputTokens: Math.max(0, Math.round(Number(cachedTokens) || 0)),
-            tier,
-            ...(Number(rate) > 0 ? { conversionRate: Number(rate) } : {}),
-            ...(multiplier.trim() && Number(multiplier) >= 0
-              ? { multiplier: Number(multiplier) }
-              : {}),
-          },
-        }),
-      );
+      setResult(await adminSimulateCredits({
+        data: {
+          idToken,
+          inputTokens: Math.max(0, Math.round(Number(inputTokens) || 0)),
+          outputTokens: Math.max(0, Math.round(Number(outputTokens) || 0)),
+          cachedInputTokens: Math.max(0, Math.round(Number(cachedTokens) || 0)),
+          tier,
+        },
+      }));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Simulation failed.");
     } finally {
@@ -943,89 +929,33 @@ function CreditSimulator() {
   };
 
   return (
-    <Section
-      eyebrow="Modelling"
-      title="Credit simulator"
-      description="Predict the credit charge for a token set before you change conversion rates or model multipliers. Nothing is saved by a simulation."
-    >
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <label className="block text-xs text-muted-foreground">
-          Input tokens
-          <Input
-            value={inputTokens}
-            inputMode="numeric"
-            className="mt-1 h-9"
-            onChange={(e) => setInputTokens(e.target.value)}
-          />
+    <Section eyebrow="Modelling" title="Credit simulator" description="Estimate a request from the active BQ per-token credit rule. Nothing is saved by a simulation.">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="block text-xs text-muted-foreground">Input tokens
+          <Input value={inputTokens} inputMode="numeric" className="mt-1 h-9" onChange={(e) => setInputTokens(e.target.value)} />
         </label>
-        <label className="block text-xs text-muted-foreground">
-          Output tokens
-          <Input
-            value={outputTokens}
-            inputMode="numeric"
-            className="mt-1 h-9"
-            onChange={(e) => setOutputTokens(e.target.value)}
-          />
+        <label className="block text-xs text-muted-foreground">Output tokens
+          <Input value={outputTokens} inputMode="numeric" className="mt-1 h-9" onChange={(e) => setOutputTokens(e.target.value)} />
         </label>
-        <label className="block text-xs text-muted-foreground">
-          Cached tokens
-          <Input
-            value={cachedTokens}
-            inputMode="numeric"
-            className="mt-1 h-9"
-            onChange={(e) => setCachedTokens(e.target.value)}
-          />
+        <label className="block text-xs text-muted-foreground">Cached tokens
+          <Input value={cachedTokens} inputMode="numeric" className="mt-1 h-9" onChange={(e) => setCachedTokens(e.target.value)} />
         </label>
-        <label className="block text-xs text-muted-foreground">
-          Engine tier
-          <select
-            value={tier}
-            onChange={(e) => setTier(e.target.value as typeof tier)}
-            className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-          >
-            <option value="normal">Standard</option>
-            <option value="complex">Advanced</option>
-            <option value="extreme">Maximum</option>
+        <label className="block text-xs text-muted-foreground">Model tier
+          <select value={tier} onChange={(e) => setTier(e.target.value as typeof tier)} className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm">
+            <option value="normal">BQ-7-Star</option>
+            <option value="complex">BQ-7-Star advanced</option>
+            <option value="extreme">BQ-7-Star maximum</option>
           </select>
-        </label>
-        <label className="block text-xs text-muted-foreground">
-          Proposed rate (blank = live)
-          <Input
-            value={rate}
-            inputMode="decimal"
-            placeholder="e.g. 1.25"
-            className="mt-1 h-9"
-            onChange={(e) => setRate(e.target.value)}
-          />
-        </label>
-        <label className="block text-xs text-muted-foreground">
-          Proposed multiplier
-          <Input
-            value={multiplier}
-            inputMode="decimal"
-            placeholder="e.g. 3"
-            className="mt-1 h-9"
-            onChange={(e) => setMultiplier(e.target.value)}
-          />
         </label>
       </div>
       <Button size="sm" className="mt-4" onClick={() => void run()} disabled={busy}>
         {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Coins className="mr-2 h-4 w-4" />}
         Simulate charge
       </Button>
-      {result ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat label="Simulated credits" value={result.credits.toFixed(4)} />
-          <Stat label="At current rates" value={result.currentCredits.toFixed(4)} />
-          <Stat
-            label="Difference"
-            value={`${result.difference >= 0 ? "+" : ""}${result.difference.toFixed(4)}`}
-          />
-          <Stat label="Pre-flight reserve" value={result.preflightEstimate.toFixed(4)} />
-          <Stat label="Multiplier" value={`×${result.multiplier}`} />
-          <Stat label="Provider cost" value={`$${result.providerCostUsd.toFixed(5)}`} />
-        </div>
-      ) : null}
+      {result ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Stat label="Estimated BQ credits" value={result.credits.toFixed(12)} />
+        <Stat label="Active rule" value={result.ruleId} />
+      </div> : null}
     </Section>
   );
 }
