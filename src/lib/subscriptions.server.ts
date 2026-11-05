@@ -353,7 +353,22 @@ async function writeCanonicalPaystackEntitlement(
   // Paystack checkout SKU. Android and website workspace gates use the same
   // module catalog IDs; provider-specific plan IDs remain in billing records.
   const canonicalModule = plan.module === "education" ? "learning" : plan.module;
-  const canonicalPlanId = plan.modulePlanId ?? plan.planId;
+  const nativePlanIds: Record<string, string> = {
+    business_starter: "bizstarter",
+    business_basic: "bizbasic",
+    business_standard: "bizstandard",
+    business_professional: "bizprofessional",
+    business_premium: "bizbusiness",
+    explorer: "learnexplorer",
+    scholar: "learnscholar",
+    academy: "learnfamily",
+    school: "learnschool",
+    companion_basic: "companionbasic",
+    companion_plus: "companionplus",
+    companion_premium: "companionpremium",
+    companion_ultimate: "companionultimate",
+  };
+  const canonicalPlanId = nativePlanIds[plan.modulePlanId ?? ""] ?? plan.modulePlanId ?? plan.planId;
   await grantCanonical(resolved.uid, {
     planId: canonicalPlanId,
     module: canonicalModule,
