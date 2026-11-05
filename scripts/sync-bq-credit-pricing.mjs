@@ -237,26 +237,19 @@ if (!APPLY) {
   console.log("Audit complete. Set workflow input apply_changes=true to write these changes.");
   process.exit(0);
 }
-if (marker?.applied === true && Number(marker.version || 0) >= 1) {
-  console.log("Migration marker already applied. No defaults were rewritten; admin edits remain authoritative.");
-  process.exit(0);
+const alreadyApplied = marker?.applied === true && Number(marker.version || 0) >= 1;
+if (alreadyApplied) {
+  console.log("Migration marker already applied. Checking current state without overwriting administrator edits.");
+} else {
+  for (const action of actions) await writeDoc(action.path, action.fields);
+  for (const item of capabilityUpdates) {
+    await writeDoc(item.path,item.patch,["fixedCreditCost","fixedCreditsPerRequest","creditPerMessage","flatCreditCost"]);
+  }
+  for (const row of oldChatRules) {
+    await writeDoc("generationCostRules/"+row.id,{ status:"inactive", updatedAt:now });
+  }
+  for (const item of cleanTargets) await writeDoc(item.path,{},item.remove);
 }
-
-for (const action of actions) await writeDoc(action.path, action.fields);
-for (const item of capabilityUpdates) {
-  await writeDoc(item.path,item.patch,["fixedCreditCost","fixedCreditsPerRequest","creditPerMessage","flatCreditCost"]);
-}
-for (const row of oldChatRules) {
-  await writeDoc("generationCostRules/"+row.id,{ status:"inactive", updatedAt:now });
-}
-for (const item of cleanTargets) await writeDoc(item.path,{},item.remove);
-
-await writeDoc(MARKER_PATH,{
-  applied:true,version:1,source:"manual GitHub Actions pricing migration",
-  tokenRuleCount:TOKEN_RULES.length,
-  generationRuleCount:GENERATION_RULES.length+IMAGE_TIERS.length,
-  updatedAt:new Date().toISOString()
-});
 
 const verifyTokens = await listCollection("tokenPricingRules");
 const verifyGeneration = await listCollection("generationCostRules");
@@ -272,6 +265,14 @@ for (const item of [...GENERATION_RULES,...IMAGE_TIERS]) {
 const chat = await getDoc("adminAdvancedOptions/capability_chat");
 if (chat && (chat.billingMode!=="token" || Number(chat.creditCost)!==0)) failures.push("capability_chat fixed price");
 if (failures.length) throw new Error("Read-after-write verification failed: "+failures.join(", "));
+if (!alreadyApplied) {
+  await writeDoc(MARKER_PATH,{
+    applied:true,version:1,source:"manual GitHub Actions pricing migration",
+    tokenRuleCount:TOKEN_RULES.length,
+    generationRuleCount:GENERATION_RULES.length+IMAGE_TIERS.length,
+    updatedAt:new Date().toISOString()
+  });
+}
 console.log("VERIFIED: " + TOKEN_RULES.length + " model token rules; " + (GENERATION_RULES.length+IMAGE_TIERS.length) + " feature rules.");
 console.log("VERIFIED: Main Chat is token-metered with zero fixed creditCost.");
 console.log("VERIFIED: image size/quality and editing use the same BQ Image Engine token rates.");
