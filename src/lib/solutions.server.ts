@@ -177,10 +177,24 @@ export async function activatePlan(input: {
 }
 
 export async function cancelPlan(uid: string, productId: string): Promise<void> {
+  const current = await getSubscription(uid, productId);
   await adminSetDoc(docPath(uid, productId), {
     status: "cancelled",
     cancelledAt: new Date().toISOString(),
   });
+  const nativePlanIds: Record<string, Record<string, string>> = {
+    truthguard: { plus: "tgplus", pro: "tgpro", team: "tgteam" },
+    lifematters: { plus: "lmstandard", pro: "lmultimate" },
+  };
+  const modules: Record<string, string> = {
+    truthguard: "truthguard",
+    lifematters: "life-mathis",
+  };
+  const canonicalPlanId = nativePlanIds[productId]?.[current.planId] ?? current.planId;
+  if (modules[productId] && canonicalPlanId && canonicalPlanId !== "free") {
+    const { revokeEntitlement } = await import("./entitlements.server");
+    await revokeEntitlement(uid, canonicalPlanId);
+  }
 }
 
 /**
