@@ -187,7 +187,7 @@ for (const rule of expected) {
   if (!verified) throw new Error(`Read-after-write verification failed for ${path}`);
   if (
     verified.fields.operation !== rule.operation ||
-    verified.fields.model !== REALTIME_MODEL ||
+    !(verified.fields.model === REALTIME_MODEL || verified.fields.model === "*") ||
     verified.fields.unit !== "second" ||
     verified.fields.status !== "active"
   ) {
