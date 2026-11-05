@@ -15,14 +15,12 @@
  */
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import {
-  DEFAULT_HEYGEN_RATES,
   DEFAULT_HEYGEN_TYPES,
   HEYGEN_QUALITIES,
   estimateScriptSeconds,
   wordsForSeconds,
   type HeygenAspect,
   type HeygenQuality,
-  type HeygenRates,
   type HeygenVideoType,
   type HeygenVideoTypeId,
 } from "@/lib/heygen-catalog";
@@ -106,7 +104,7 @@ async function heygenFetch<T>(
 /* -------------------------------------------------------------------------- */
 
 export type HeygenSettings = {
-  rates: HeygenRates;
+  rates: Record<HeygenQuality, number>;
   types: HeygenVideoType[];
   /** Global kill switch for the whole HeyGen surface. */
   enabled: boolean;
@@ -117,24 +115,49 @@ export type HeygenSettings = {
 const TTL = 5000;
 let cache: { value: HeygenSettings; at: number } | null = null;
 
-function sanitizeRates(patch: unknown): HeygenRates {
-  const rates = { ...DEFAULT_HEYGEN_RATES };
-  if (patch && typeof patch === "object") {
-    for (const tier of HEYGEN_QUALITIES) {
-      const value = Number((patch as Record<string, unknown>)[tier]);
-      if (Number.isFinite(value) && value > 0 && value <= 500) {
-        rates[tier] = Number(value.toFixed(2));
-      }
-    }
-  }
-  return rates;
+async function sharedVideoRates(): Promise<Record<HeygenQuality, number>> {
+  let perSecond = 0;
+  try {
+    const { listGenerationRules } = await import("@/lib/token-pricing.server");
+    const rule = (await listGenerationRules()).find(row =>
+      row.operation === "video.generate" && row.status === "active" && (!row.model || row.model === "*")
+    );
+    if (rule?.unit === "second") perSecond = Math.max(0, Number(rule.creditsPerUnit || 0));
+    else if (rule?.unit === "minute") perSecond = Math.max(0, Number(rule.creditsPerUnit || 0)) / 60;
+  } catch { perSecond = 0; }
+  return Object.fromEntries(HEYGEN_QUALITIES.map(tier => [tier, perSecond])) as Record<HeygenQuality, number>;
 }
 
-function optionalUsd(value: unknown, fallback: number | null): number | null {
-  if (value === null) return null;
-  const n = Number(value);
-  if (!Number.isFinite(n) || n < 0 || n > 1000) return fallback;
-  return Number(n.toFixed(4));
+async function stripLegacyHeygenPricingOnce(): Promise<void> {
+  const markerPath = "adminAdvancedOptions/bq_heygen_cost_cleanup_v1";
+  const marker = await adminGetDoc(markerPath).catch(() => null);
+  if (marker?.applied === true) return;
+  const config = await adminGetDoc("config/heygenVideo").catch(() => null);
+  if (config?.json && typeof config.json === "string") {
+    let parsed: Record<string, unknown> = {};
+    try { parsed = JSON.parse(config.json); } catch {}
+    const safeTypes = (Array.isArray(parsed.types) ? parsed.types : []).map((item: any) => ({
+      id: String(item?.id || ""),
+      ...(typeof item?.active === "boolean" ? { active: item.active } : {}),
+      ...(Number.isFinite(Number(item?.maxSeconds)) ? { maxSeconds: Number(item.maxSeconds) } : {}),
+      ...(item?.entitlement === null || typeof item?.entitlement === "string" ? { entitlement: item.entitlement } : {})
+    })).filter((item: any) => item.id);
+    await adminSetDoc("config/heygenVideo", {
+      json: JSON.stringify({ types: safeTypes, enabled: parsed.enabled !== false }),
+      updatedAt: config.updatedAt || new Date().toISOString(),
+      updatedBy: config.updatedBy || "pricing-cleanup"
+    } as never, false);
+  }
+  const { adminQuery } = await import("@/lib/firebase-admin.server");
+  const rows = await adminQuery({ from: [{ collectionId: "heygenCosts" }], limit: 500 }).catch(() => []);
+  for (const row of rows) {
+    if (!Object.prototype.hasOwnProperty.call(row, "providerUsd")) continue;
+    const clean = { ...row };
+    delete (clean as Record<string, unknown>).providerUsd;
+    const id = String(row.id || "");
+    if (id) await adminSetDoc("heygenCosts/" + id, clean as never, false);
+  }
+  await adminSetDoc(markerPath, { applied: true, version: 1, updatedAt: new Date().toISOString() } as never, false);
 }
 
 function mergeType(base: HeygenVideoType, patch: Partial<HeygenVideoType>): HeygenVideoType {
@@ -152,15 +175,14 @@ function mergeType(base: HeygenVideoType, patch: Partial<HeygenVideoType>): Heyg
         : typeof patch.entitlement === "string"
           ? patch.entitlement.trim().slice(0, 60) || null
           : base.entitlement,
-    providerUsdPerMinute: optionalUsd(patch.providerUsdPerMinute, base.providerUsdPerMinute),
-    providerUsdPerMinute4k: optionalUsd(patch.providerUsdPerMinute4k, base.providerUsdPerMinute4k),
   };
 }
 
 export async function getHeygenSettings(force = false): Promise<HeygenSettings> {
+  await stripLegacyHeygenPricingOnce();
   if (!force && cache && Date.now() - cache.at < TTL) return cache.value;
   let value: HeygenSettings = {
-    rates: { ...DEFAULT_HEYGEN_RATES },
+    rates: await sharedVideoRates(),
     types: DEFAULT_HEYGEN_TYPES,
     enabled: true,
     updatedAt: null,
@@ -170,13 +192,11 @@ export async function getHeygenSettings(force = false): Promise<HeygenSettings> 
     const doc = await adminGetDoc("config/heygenVideo");
     if (doc?.json && typeof doc.json === "string") {
       const parsed = JSON.parse(doc.json) as {
-        rates?: unknown;
         types?: Array<Partial<HeygenVideoType>>;
         enabled?: boolean;
       };
       value = {
-        rates: sanitizeRates(parsed.rates),
-        types: DEFAULT_HEYGEN_TYPES.map((base) => {
+        rates: await sharedVideoRates(),        types: DEFAULT_HEYGEN_TYPES.map((base) => {
           const patch = Array.isArray(parsed.types)
             ? parsed.types.find((t) => t?.id === base.id)
             : undefined;
@@ -195,12 +215,12 @@ export async function getHeygenSettings(force = false): Promise<HeygenSettings> 
 }
 
 export async function saveHeygenSettings(
-  patch: { rates?: Partial<HeygenRates>; types?: Array<Partial<HeygenVideoType>>; enabled?: boolean },
+  patch: { types?: Array<Partial<HeygenVideoType>>; enabled?: boolean },
   actor: { uid: string; email?: string | null },
 ): Promise<HeygenSettings> {
   const current = await getHeygenSettings(true);
   const next: HeygenSettings = {
-    rates: patch.rates ? sanitizeRates({ ...current.rates, ...patch.rates }) : current.rates,
+    rates: await sharedVideoRates(),
     types: current.types.map((type) => {
       const update = patch.types?.find((t) => t?.id === type.id);
       return update ? mergeType(type, update) : type;
@@ -210,7 +230,7 @@ export async function saveHeygenSettings(
     updatedBy: actor.email ?? actor.uid,
   };
   await adminSetDoc("config/heygenVideo", {
-    json: JSON.stringify({ rates: next.rates, types: next.types, enabled: next.enabled }),
+    json: JSON.stringify({ types: next.types, enabled: next.enabled }),
     updatedAt: next.updatedAt,
     updatedBy: next.updatedBy,
   });
@@ -871,7 +891,6 @@ export type HeygenCostRecord = {
   quality: string;
   seconds: number;
   credits: number;
-  providerUsd: number | null;
   status: "completed" | "failed";
   createdAt: string;
 };
@@ -881,7 +900,7 @@ export async function recordHeygenCost(record: Omit<HeygenCostRecord, "createdAt
     await adminSetDoc(`heygenCosts/${record.id}`, {
       ...record,
       createdAt: new Date().toISOString(),
-    } as unknown as Record<string, unknown>);
+    } as unknown as Record<string, unknown>, false);
   } catch (error) {
     console.error("recordHeygenCost failed", error);
   }
@@ -890,6 +909,7 @@ export async function recordHeygenCost(record: Omit<HeygenCostRecord, "createdAt
 export async function listHeygenCosts(limit = 100): Promise<HeygenCostRecord[]> {
   const { adminQuery } = await import("@/lib/firebase-admin.server");
   try {
+    await stripLegacyHeygenPricingOnce();
     const rows = await adminQuery({ from: [{ collectionId: "heygenCosts" }], limit });
     return rows
       .map((row) => ({
@@ -899,7 +919,6 @@ export async function listHeygenCosts(limit = 100): Promise<HeygenCostRecord[]> 
         quality: String(row.quality ?? ""),
         seconds: Number(row.seconds ?? 0),
         credits: Number(row.credits ?? 0),
-        providerUsd: row.providerUsd === null || row.providerUsd === undefined ? null : Number(row.providerUsd),
         status: row.status === "failed" ? ("failed" as const) : ("completed" as const),
         createdAt: String(row.createdAt ?? ""),
       }))
