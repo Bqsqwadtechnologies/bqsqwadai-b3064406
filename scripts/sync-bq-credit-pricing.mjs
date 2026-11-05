@@ -229,8 +229,18 @@ if (modelConfig) {
   const remove = Object.keys(modelConfig).filter((key) => legacyPattern.test(key));
   if (remove.length) cleanTargets.push({ path:"config/aiModels", remove });
 }
+const legacyPricingConfig = await getDoc("config/pricing");
+let cleanedPricingJson = null;
+if (legacyPricingConfig && typeof legacyPricingConfig.json === "string") {
+  const parsedPricing = JSON.parse(legacyPricingConfig.json);
+  if (Object.prototype.hasOwnProperty.call(parsedPricing, "chatTiers")) {
+    delete parsedPricing.chatTiers;
+    cleanedPricingJson = JSON.stringify(parsedPricing);
+  }
+}
 console.log("Legacy USD price fields to remove: " + cleanTargets.length + " document(s)");
 console.log("Legacy one-credit chat rules to disable: " + oldChatRules.length);
+console.log("Legacy fixed chat-tier config present: " + (cleanedPricingJson !== null));
 console.log("Chat capability found: " + capabilityUpdates.some((x)=>x.path.endsWith("capability_chat")));
 
 if (!APPLY) {
@@ -249,6 +259,7 @@ if (alreadyApplied) {
     await writeDoc("generationCostRules/"+row.id,{ status:"inactive", updatedAt:now });
   }
   for (const item of cleanTargets) await writeDoc(item.path,{},item.remove);
+  if (cleanedPricingJson !== null) await writeDoc("config/pricing",{json:cleanedPricingJson,updatedAt:now});
 }
 
 const verifyTokens = await listCollection("tokenPricingRules");
@@ -262,6 +273,8 @@ for (const item of [...GENERATION_RULES,...IMAGE_TIERS]) {
   const row = verifyGeneration.find((x)=>x.operation===item.operation&&x.model===item.model&&x.status==="active");
   if (!row || Number(row.credits)!==item.credits || Number(row.creditsPerUnit)!==item.creditsPerUnit || row.unit!==item.unit) failures.push("generation "+item.operation+" ("+item.model+")");
 }
+const pricingConfigAfter = await getDoc("config/pricing");
+if (pricingConfigAfter?.json && Object.prototype.hasOwnProperty.call(JSON.parse(pricingConfigAfter.json),"chatTiers")) failures.push("legacy config/pricing.chatTiers remains");
 const chat = await getDoc("adminAdvancedOptions/capability_chat");
 if (chat && (chat.billingMode!=="token" || Number(chat.creditCost)!==0)) failures.push("capability_chat fixed price");
 if (failures.length) throw new Error("Read-after-write verification failed: "+failures.join(", "));
