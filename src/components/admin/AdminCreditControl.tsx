@@ -352,8 +352,7 @@ export function AdminCreditControl({
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-medium">Test paid features without spending credits</p>
             <p className="text-xs text-muted-foreground">
-              Administrator accounts are never charged. With test mode on, the credits that would
-              have been charged are recorded as provider costs so real AI spend stays visible.
+              Administrator accounts are never charged. With test mode on, the equivalent BQ credit usage is recorded for audit, while no credits are deducted.
             </p>
           </div>
           <Switch
