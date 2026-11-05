@@ -25,8 +25,6 @@ import {
   HEYGEN_QUALITY_NOTE,
   HEYGEN_RESOLUTION,
   estimateScriptSeconds,
-  heygenCreditCost,
-  heygenProviderCostUsd,
   resolveHeygenQuality,
   type HeygenAspect,
   type HeygenQuality,
@@ -254,7 +252,6 @@ export async function runHeygenStart(input: {
       quality: resolved.quality,
       seconds: 0,
       credits: 0,
-      providerUsd: null,
       status: "failed",
     });
     throw error;
@@ -484,7 +481,6 @@ export async function settleHeygenJob(
       quality: job.quality,
       seconds,
       credits: job.charged > 0 ? credits : 0,
-      providerUsd: type ? heygenProviderCostUsd(type, job.quality, seconds) : null,
       status: "completed",
     });
   }
@@ -523,7 +519,6 @@ export async function runHeygenAdminState() {
   const [settings, costs] = await Promise.all([getHeygenSettings(true), listHeygenCosts(150)]);
   const completed = costs.filter((c) => c.status === "completed");
   const creditsBilled = completed.reduce((sum, c) => sum + c.credits, 0);
-  const providerUsd = completed.reduce((sum, c) => sum + (c.providerUsd ?? 0), 0);
   const secondsRendered = completed.reduce((sum, c) => sum + c.seconds, 0);
   return {
     configured: heygenConfigured(),
@@ -534,8 +529,6 @@ export async function runHeygenAdminState() {
       failed: costs.length - completed.length,
       creditsBilled,
       secondsRendered,
-      providerUsd: Number(providerUsd.toFixed(2)),
-      unknownCostRenders: completed.filter((c) => c.providerUsd === null).length,
     },
   };
 }
