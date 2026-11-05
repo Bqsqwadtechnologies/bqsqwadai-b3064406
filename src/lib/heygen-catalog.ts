@@ -211,14 +211,6 @@ export const HEYGEN_MAX_SCENES = 8;
 /* Pricing helpers — one implementation, shared by the UI and the backend      */
 /* -------------------------------------------------------------------------- */
 
-export type HeygenRates = Record<HeygenQuality, number>;
-
-/** Credits for a render: rate × billable seconds, rounded up, minimum 1s. */
-export function heygenCreditCost(rate: number, seconds: number): number {
-  const billable = Math.max(1, Math.ceil(Number(seconds) || 0));
-  return Math.max(1, Math.ceil(rate * billable));
-}
-
 /** Rough spoken length of a script (~150 words per minute). */
 export function estimateScriptSeconds(script: string): number {
   const words = script.trim().split(/\s+/).filter(Boolean).length;
