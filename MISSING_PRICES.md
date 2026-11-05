@@ -82,4 +82,5 @@ This list identifies capabilities without baked source defaults; it does not cla
 - HeyGen video generation uses the shared `video.generate` per-second rule. Separate per-quality rates and provider cost prices were removed from its catalog, admin UI and stored settings; legacy `heygenCosts.providerUsd` fields are stripped once.
 - The website dashboard edits `tokenPricingRules` and `generationCostRules`; Worker and Android read those same rules through the Worker.
 - Android live prices are read from authenticated `GET /pricing`.
+- File operation price rules are seeded, but every actual file-generation route and its use of `gpt-6-luna` token metering have not yet been verified end-to-end. No generated PDF/DOCX/XLSX or measured image-generation test was run in this pass.
 - Source changes do not prove live Firestore values or successful deployment. Verify the authenticated `GET /admin/pricing/audit` response, website values, Android values and measured image-generation charges after deployment.
