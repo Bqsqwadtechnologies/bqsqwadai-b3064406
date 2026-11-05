@@ -83,7 +83,7 @@ describe("BQ credit pricing and separate search prices", () => {
     expect(Object.keys(image || {}).some(key => /UsdPer(Million|Token)$/i.test(key))).toBe(false);
     expect(mocks.set).toHaveBeenCalledWith(
       "adminAdvancedOptions/bq_token_credit_pricing_defaults_v5",
-      expect.objectContaining({ applied: true, version: 2 }),
+      expect.objectContaining({ applied: true, version: 5 }),
     );
   });
   it("preserves seven decimal places for generation credit prices", async () => {
