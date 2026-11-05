@@ -196,6 +196,81 @@ for (const rule of expected) {
   console.log(`VERIFIED ${path}: active, model ${verified.fields.model}, unit ${verified.fields.unit}.`);
 }
 
+
+async function patchDoc(path, patch) {
+  const query = new URLSearchParams(Object.keys(patch).map((key) => ["updateMask.fieldPaths", key]));
+  await firestore(`${path}?${query.toString()}`, {
+    method: "PATCH",
+    body: JSON.stringify({ fields: toFields(patch) }),
+  });
+}
+
+const liveModelRepairs = [
+  {
+    registryPath: "aiModelRegistry/current-live-voice",
+    expectedFeature: "live-voice",
+    name: "GPT Realtime 2.1 Mini — Live Voice",
+    pricingPath: "adminAdvancedOptions/live_voice_pricing",
+    capabilityPath: "adminAdvancedOptions/capability_live_voice",
+  },
+  {
+    registryPath: "aiModelRegistry/current-live-camera",
+    expectedFeature: "live-camera",
+    name: "GPT Realtime 2.1 Mini — Live Camera",
+    pricingPath: "adminAdvancedOptions/live_camera_pricing",
+    capabilityPath: "adminAdvancedOptions/capability_live_camera",
+  },
+];
+
+for (const item of liveModelRepairs) {
+  const registry = await getDoc(item.registryPath);
+  if (!registry) throw new Error(`Required registry document missing: ${item.registryPath}; no replacement document was invented.`);
+  if (registry.fields.feature !== item.expectedFeature) {
+    throw new Error(`Registry feature mismatch at ${item.registryPath}; refusing to update the wrong model.`);
+  }
+  await patchDoc(item.registryPath, {
+    modelId: REALTIME_MODEL,
+    name: item.name,
+    updatedAt: now,
+  });
+  const verifiedRegistry = await getDoc(item.registryPath);
+  if (verifiedRegistry?.fields.modelId !== REALTIME_MODEL) {
+    throw new Error(`Registry model ID verification failed at ${item.registryPath}`);
+  }
+  console.log(`UPDATED + VERIFIED ${item.registryPath}: ${REALTIME_MODEL}`);
+
+  const pricing = await getDoc(item.pricingPath);
+  if (!pricing && item.expectedFeature === "live-camera") {
+    await createDoc(item.pricingPath, { modelId: REALTIME_MODEL, updatedAt: now });
+    console.log(`CREATED ${item.pricingPath} using the existing live_voice_pricing document's two-field schema.`);
+  } else if (!pricing) {
+    throw new Error(`Required pricing document missing: ${item.pricingPath}`);
+  } else {
+    await patchDoc(item.pricingPath, { modelId: REALTIME_MODEL, updatedAt: now });
+    console.log(`UPDATED ${item.pricingPath}: ${REALTIME_MODEL}`);
+  }
+  const verifiedPricing = await getDoc(item.pricingPath);
+  if (verifiedPricing?.fields.modelId !== REALTIME_MODEL) {
+    throw new Error(`Pricing model ID verification failed at ${item.pricingPath}`);
+  }
+
+  const capability = await getDoc(item.capabilityPath);
+  if (!capability) throw new Error(`Required capability document missing: ${item.capabilityPath}`);
+  await patchDoc(item.capabilityPath, {
+    modelId: REALTIME_MODEL,
+    selectedRegistryModelName: item.name,
+    updatedAt: now,
+  });
+  const verifiedCapability = await getDoc(item.capabilityPath);
+  if (
+    verifiedCapability?.fields.modelId !== REALTIME_MODEL ||
+    verifiedCapability?.fields.selectedRegistryModelName !== item.name
+  ) {
+    throw new Error(`Capability model verification failed at ${item.capabilityPath}`);
+  }
+  console.log(`UPDATED + VERIFIED ${item.capabilityPath}; kept its existing billing and provider settings unchanged.`);
+}
+
 for (const path of [
   "adminAdvancedOptions/live_voice_pricing",
   "adminAdvancedOptions/live_camera_pricing",
@@ -220,4 +295,4 @@ for (const collection of ["aiModelRegistry", "aiModelCatalog"]) {
   }
 }
 
-console.log("Repair workflow completed. No existing admin prices, model-registry documents, Firestore Rules, or user records were overwritten.");
+console.log("Repair workflow completed. Live Voice and Live Camera model IDs were aligned with the website realtime model. Existing admin prices, capability billing fields, Firestore Rules, and user records were preserved.");
