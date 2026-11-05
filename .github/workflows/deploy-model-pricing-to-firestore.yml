@@ -1,0 +1,49 @@
+name: Deploy and verify BQ model token prices in Firestore
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/deploy-model-pricing-to-firestore.mjs"
+      - ".github/workflows/deploy-model-pricing-to-firestore.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bqsqwadai-model-token-pricing-firestore
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-verify:
+    name: Deploy missing model rates and verify all nine models
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Validate Firebase service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "::error::Missing FIREBASE_SERVICE_ACCOUNT; Firestore was not changed."; exit 1; }
+          node -e 'const x=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT); if(x.project_id!=="bqsqwadai" || !x.client_email || !x.private_key) process.exit(1); console.log("Firebase service account validated for bqsqwadai.");'
+
+      - name: Syntax-check guarded pricing deployer
+        run: node --check scripts/deploy-model-pricing-to-firestore.mjs
+
+      - name: Deploy missing prices and verify existing prices
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/deploy-model-pricing-to-firestore.mjs
