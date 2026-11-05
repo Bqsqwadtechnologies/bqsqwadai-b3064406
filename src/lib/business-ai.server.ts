@@ -53,9 +53,10 @@ export async function mirrorBusinessEntitlement(
 ) {
   const business = await import("./business.server");
   const access = await business.getAccess(uid);
-  const expiresAt = access.expiresAt && Date.parse(access.expiresAt) > Date.now()
-    ? access.expiresAt
-    : new Date(Date.now() + days * 86_400_000).toISOString();
+  const expiresAt =
+    access.expiresAt && Date.parse(access.expiresAt) > Date.now()
+      ? access.expiresAt
+      : new Date(Date.now() + days * 86_400_000).toISOString();
   const isEnterprise = planId.toLowerCase().includes("enterprise");
   const nativePlanIds: Record<string, string> = {
     business_starter: "bizstarter",
