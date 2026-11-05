@@ -241,8 +241,23 @@ export async function deactivatePlan(input: { targetUid: string; section: PlanSe
   if (input.section === "main") {
     await adminSetDoc(`users/${input.targetUid}`, { subscriptionPlan: "free", subExpiresAt: nowIso, subCredits: 0, updatedAt: nowIso } as never);
   } else if (input.section === "business") {
+    const existing = await adminGetDoc(`businessSubscriptions/${input.targetUid}`);
     const { cancelSubscription } = await import("@/lib/business.server");
     await cancelSubscription(input.targetUid, true);
+    const sourcePlanId = String(existing?.tierId ?? "");
+    if (sourcePlanId) {
+      const nativePlanIds: Record<string, string> = {
+        business_starter: "bizstarter",
+        business_basic: "bizbasic",
+        business_standard: "bizstandard",
+        business_professional: "bizprofessional",
+        business_premium: "bizbusiness",
+        business_super_premium: "bizenterprise",
+        business_enterprise: "bizenterprise",
+      };
+      const { revokeEntitlement } = await import("@/lib/entitlements.server");
+      await revokeEntitlement(input.targetUid, nativePlanIds[sourcePlanId] ?? sourcePlanId);
+    }
   } else if (input.section === "learning" || input.section === "companion") {
     const subscriptionPath = `${input.section === "learning" ? "learningSubs" : "companionSubs"}/${input.targetUid}`;
     const existing = await adminGetDoc(subscriptionPath);
