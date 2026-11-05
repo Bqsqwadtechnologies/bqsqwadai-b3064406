@@ -41,7 +41,7 @@ export function UpgradeNotice({
       </p>
       <Button asChild size="sm" className="mt-4">
         <Link to={upgradePathFor(feature)}>
-          Upgrade to {plan}
+          View catalog
           <ArrowUpRight className="ml-1 h-4 w-4" />
         </Link>
       </Button>
