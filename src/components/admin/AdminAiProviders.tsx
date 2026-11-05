@@ -18,7 +18,7 @@ type ModelSettings = Awaited<ReturnType<typeof getAiModelSettings>>;
 const LABELS: Record<string, string> = {
   "lovable-gateway": "Primary AI network",
   "google-gemini": "Direct Gemini key",
-  openai: "OpenAI fallback",
+  openai: "Primary model service",
 };
 
 const STATE_STYLES: Record<string, string> = {
@@ -141,7 +141,7 @@ export function AdminAiProviders() {
 
 
 /**
- * Model + credit-metering control. Admin-only: model ids and metering rates are
+ * Model + credit-metering control. Admin-only: model routing settings are
  * never exposed to normal users, and API keys are never read or shown here.
  */
 function AiModelSettings() {
@@ -265,7 +265,7 @@ function AiModelSettings() {
       <div>
         <h3 className="font-medium">Model routing</h3>
         <p className="text-xs text-muted-foreground">
-          Main chat is pinned to GPT-6 Luna with no automatic provider fallback. Gemini remains
+          Main chat is pinned to GPT-6 Luna with no automatic model fallback. Gemini remains
           available for supported phone/device commands (torch, calls, maps, alarms).
         </p>
       </div>
@@ -275,7 +275,7 @@ function AiModelSettings() {
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2">
           <p className="font-medium">Main chat model: gpt-6-luna</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Main chat is pinned to the GPT-6 Luna model allowed by the OpenAI project. It will not silently switch to a different provider or model if a request fails.
+            Main chat is pinned to the GPT-6 Luna model allowed for this project. It will not silently switch to a different model if a request fails.
           </p>
         </div>
       </div>
