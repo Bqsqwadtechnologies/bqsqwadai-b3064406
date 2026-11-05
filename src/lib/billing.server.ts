@@ -464,6 +464,62 @@ export async function activateCompanionFreePlan(uid: string, email: string): Pro
   });
 }
 
+/** Mirrors a legacy premium subscription into the canonical shared app/website entitlement. */
+async function mirrorPremiumEntitlement(
+  uid: string,
+  module: PremiumModule,
+  planId: string,
+  source: "paystack" | "admin" | "google_play" | "contact_sales" = "paystack",
+): Promise<void> {
+  const nativePlanIds: Record<string, string> = {
+    business_starter: "bizstarter",
+    business_basic: "bizbasic",
+    business_standard: "bizstandard",
+    business_professional: "bizprofessional",
+    business_premium: "bizbusiness",
+    explorer: "explorer",
+    scholar: "learnscholar",
+    academy: "learnfamily",
+    school: "learnschool",
+    companion_basic: "companionbasic",
+    companion_plus: "companionplus",
+    companion_premium: "companionpremium",
+    companion_ultimate: "companionultimate",
+  };
+  const canonicalModule = module === "education" ? "learning" : module;
+  const canonicalPlanId = nativePlanIds[planId] ?? planId;
+  let startsAt = new Date().toISOString();
+  let expiresAt: string | null = null;
+
+  if (module === "business") {
+    const business = await import("./business.server");
+    expiresAt = (await business.getAccess(uid)).expiresAt;
+  } else if (module === "education") {
+    const learning = await import("./learning.server");
+    const subscription = await learning.getLearningSubscription(uid);
+    startsAt = subscription.startedAt || startsAt;
+    expiresAt = subscription.expiresAt || null;
+  } else {
+    const companion = await adminGetDoc(`companionSubs/${uid}`);
+    startsAt = String(companion?.startedAt ?? startsAt);
+    expiresAt = String(companion?.expiresAt ?? "") || null;
+  }
+
+  if (!expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
+    throw new Error("The activated plan has no valid access period.");
+  }
+  const { grantEntitlement } = await import("./entitlements.server");
+  await grantEntitlement(uid, {
+    planId: canonicalPlanId,
+    module: canonicalModule,
+    state: "active",
+    source,
+    startsAt,
+    expiresAt,
+    includedFeatures: [],
+  });
+}
+
 /** Fulfils a verified checkout: stores the card, then unlocks the module. */
 export async function fulfilIntent(
   intent: BillingIntent,
@@ -542,54 +598,7 @@ export async function fulfilIntent(
     });
   }
 
-  // Mirror legacy premium checkout into the same canonical entitlement rows
-  // read by the website and Android app. The provider's plan ID is retained in
-  // billing history; this projection uses the native catalog's stable IDs.
-  const nativePlanIds: Record<string, string> = {
-    business_starter: "bizstarter",
-    business_basic: "bizbasic",
-    business_standard: "bizstandard",
-    business_professional: "bizprofessional",
-    business_premium: "bizbusiness",
-    explorer: "explorer",
-    scholar: "learnscholar",
-    academy: "learnfamily",
-    school: "learnschool",
-    companion_basic: "companionbasic",
-    companion_plus: "companionplus",
-    companion_premium: "companionpremium",
-    companion_ultimate: "companionultimate",
-  };
-  let canonicalModule = intent.module === "education" ? "learning" : intent.module;
-  let canonicalPlanId = nativePlanIds[intent.planId] ?? intent.planId;
-  let canonicalStartsAt = new Date().toISOString();
-  let canonicalExpiresAt: string | null = null;
-  if (intent.module === "business") {
-    const business = await import("./business.server");
-    const access = await business.getAccess(intent.uid);
-    canonicalExpiresAt = access.expiresAt;
-  } else if (intent.module === "education") {
-    const learning = await import("./learning.server");
-    const subscription = await learning.getLearningSubscription(intent.uid);
-    canonicalStartsAt = subscription.startedAt || canonicalStartsAt;
-    canonicalExpiresAt = subscription.expiresAt || null;
-  } else {
-    const companion = await adminGetDoc(`companionSubs/${intent.uid}`);
-    canonicalStartsAt = String(companion?.startedAt ?? canonicalStartsAt);
-    canonicalExpiresAt = String(companion?.expiresAt ?? "") || null;
-  }
-  if (canonicalExpiresAt && Number.isFinite(Date.parse(canonicalExpiresAt)) && Date.parse(canonicalExpiresAt) > Date.now()) {
-    const { grantEntitlement } = await import("./entitlements.server");
-    await grantEntitlement(intent.uid, {
-      planId: canonicalPlanId,
-      module: canonicalModule,
-      state: "active",
-      source: "paystack",
-      startsAt: canonicalStartsAt,
-      expiresAt: canonicalExpiresAt,
-      includedFeatures: [],
-    });
-  }
+  await mirrorPremiumEntitlement(intent.uid, intent.module, intent.planId, "paystack");
 
   await recordReceipt({
     uid: intent.uid,
