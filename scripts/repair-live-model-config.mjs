@@ -204,6 +204,7 @@ for (const path of [
 ]) {
   const doc = await getDoc(path);
   console.log(`${doc ? "FOUND" : "MISSING"} ${path} (audit only; schema preserved, no speculative write).`);
+  if (doc) console.log(`  fields: ${JSON.stringify(doc.fields).slice(0, 1800)}`);
 }
 
 for (const collection of ["aiModelRegistry", "aiModelCatalog"]) {
@@ -213,8 +214,9 @@ for (const collection of ["aiModelRegistry", "aiModelCatalog"]) {
     return searchable.includes(REALTIME_MODEL) || searchable.includes("live_voice") || searchable.includes("live_voice");
   });
   console.log(`AUDIT ${collection}: ${rows.length} document(s); ${matches.length} document(s) matched the realtime/live configuration search.`);
-  for (const row of matches) {
-    console.log(`  ${collection}/${row.id}: ${JSON.stringify(row).slice(0, 1200)}`);
+  for (const row of rows) {
+    const summary = Object.fromEntries(["name", "model", "modelId", "provider", "status", "enabled", "userSelectable", "type", "feature", "capability"].filter((key) => row[key] !== undefined).map((key) => [key, row[key]]));
+    console.log(`  ${collection}/${row.id}: ${JSON.stringify(summary)}`);
   }
 }
 
