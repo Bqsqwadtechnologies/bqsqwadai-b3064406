@@ -3,8 +3,7 @@
  *
  * Every model id used by BQ Sqwad AI lives here, not in the frontend, and every
  * value is overridable from the admin dashboard (Firestore `config/aiModels`).
- * Only verified API model ids are used as defaults — the OpenAI ids below were
- * confirmed against the configured project's /v1/models listing.
+ * Customer billing rates are maintained separately in `tokenPricingRules`.
  */
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 
@@ -38,9 +37,6 @@ export type CreditMetering = {
   maxRequestTokens: number;
   /** Maximum generated tokens per step; server-enforced to prevent runaway output spend. */
   maxOutputTokens: number;
-  /** Provider price reference (USD per million tokens) for cost reporting. */
-  usdPerMillionInputTokens: number;
-  usdPerMillionOutputTokens: number;
 };
 
 export type AiModelConfig = {
@@ -50,9 +46,9 @@ export type AiModelConfig = {
   gatewayChatModel: string;
   /** Cheapest suitable OpenAI model for normal conversations. */
   openaiDefaultModel: string;
-  /** Stronger OpenAI model, used only when a request needs more reasoning. */
+  /** Stronger chat model, used only when a request needs more reasoning. */
   openaiStrongModel: string;
-  /** Maximum-quality OpenAI model, used only for exceptionally hard tasks. */
+  /** Maximum-quality chat model, used only for exceptionally hard tasks. */
   openaiExtremeModel: string;
   metering: CreditMetering;
   updatedAt?: string;
@@ -75,8 +71,6 @@ export const DEFAULT_METERING: CreditMetering = {
   minimumBalance: 0,
   maxRequestTokens: 8_000,
   maxOutputTokens: 512,
-  usdPerMillionInputTokens: 0.1,
-  usdPerMillionOutputTokens: 0.8,
 };
 
 export const DEFAULT_AI_MODELS: AiModelConfig = {
@@ -121,7 +115,7 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
         : configured;
     })(),
     // Enforce the current project allowlist for chat model routing. Stored legacy
-    // Terra/Sol values are blocked in the OpenAI project and must not be selected.
+    // Terra/Sol values must not be selected.
     openaiDefaultModel: "gpt-6-luna",
     openaiStrongModel: "gpt-6-luna",
     openaiExtremeModel: "gpt-6-luna",
@@ -154,14 +148,6 @@ function normalise(raw: Record<string, unknown> | null): AiModelConfig {
       maxOutputTokens: Math.min(
         512,
         Math.max(128, Math.round(num(metering.maxOutputTokens, DEFAULT_METERING.maxOutputTokens))),
-      ),
-      usdPerMillionInputTokens: num(
-        metering.usdPerMillionInputTokens,
-        DEFAULT_METERING.usdPerMillionInputTokens,
-      ),
-      usdPerMillionOutputTokens: num(
-        metering.usdPerMillionOutputTokens,
-        DEFAULT_METERING.usdPerMillionOutputTokens,
       ),
       precision: Math.min(7, Math.max(0, Math.round(num(metering.precision, DEFAULT_METERING.precision)))),
     },
@@ -254,20 +240,15 @@ export function creditsForUsage(
   return round(Math.max(metering.minimumCredits, raw), metering.precision);
 }
 
-/** Estimated provider spend in USD for the same usage — accounting only. */
 export function providerCostUsd(
   usage: TokenUsage,
   metering: CreditMetering = cache.metering,
   modelId?: string,
 ): number {
-  const input = Math.max(0, Math.round(usage.inputTokens ?? 0));
-  const output = Math.max(0, Math.round(usage.outputTokens ?? 0));
-  const weight = modelMultiplier(modelId, metering);
-  const usd =
-    ((input * metering.usdPerMillionInputTokens + output * metering.usdPerMillionOutputTokens) /
-      1_000_000) *
-    weight;
-  return Math.round(usd * 1_000_000) / 1_000_000;
+  void usage;
+  void metering;
+  void modelId;
+  return 0;
 }
 
 /**

@@ -7,8 +7,8 @@ import type { TokenRule } from "./token-pricing";
 
 const rate: TokenRule = { id: "", model: "specific-model", provider: "openai", inputCreditsPer1k: 0, outputCreditsPer1k: 0, minimumCredits: 0, status: "active", effectiveFrom: "", plans: [], features: [], version: 1, updatedAt: "" };
 beforeEach(() => { vi.clearAllMocks(); mocks.list.mockResolvedValue([]); mocks.set.mockResolvedValue(undefined); mocks.get.mockResolvedValue(null); });
-describe("admin provider rates and separate search prices", () => {
-  it("seeds exact GPT-6 and GPT-5.6 per-token customer rates from $12 per 100 credits at 7x", async () => {
+describe("BQ credit pricing and separate search prices", () => {
+  it("seeds the exact GPT-6 and GPT-5.6 BQ credit rates", async () => {
     await listTokenRules();
     const gpt6 = mocks.set.mock.calls.find(([path]) => path === "tokenPricingRules/default-openai-gpt-6-luna")?.[1] as TokenRule | undefined;
     const gpt56 = mocks.set.mock.calls.find(([path]) => path === "tokenPricingRules/default-openai-gpt-5-6-luna")?.[1] as TokenRule | undefined;
@@ -53,11 +53,10 @@ describe("admin provider rates and separate search prices", () => {
       expect.objectContaining({ customerClass: "paid" }),
     );
   });
-  it("preserves explicitly entered provider costs", async () => {
-    const saved = await saveTokenRule({ ...rate, inputUsdPerMillion: 0.05, outputUsdPerMillion: 0.25, cachedInputUsdPerMillion: 0.005 });
-    expect(saved.inputUsdPerMillion).toBe(0.05);
-    expect(saved.outputUsdPerMillion).toBe(0.25);
-    expect(saved.cachedInputUsdPerMillion).toBe(0.005);
+  it("writes only BQ credit-rate fields to token pricing documents", async () => {
+    await saveTokenRule({ ...rate, cachedInputCreditsPer1k: 0.0000001 });
+    const saved = mocks.set.mock.calls.find(([path]) => String(path).startsWith("tokenPricingRules/"))?.[1] as Record<string, unknown>;
+    expect(Object.keys(saved || {}).some(key => /UsdPer(Million|Token)$/i.test(key))).toBe(false);
   });
   it("fails closed when standard search has no central admin price", async () => {
     await expect(chargeForGeneration("web.search")).rejects.toThrow("Configure it in Admin Live Credit Pricing");
@@ -73,19 +72,15 @@ describe("admin provider rates and separate search prices", () => {
       expect.objectContaining({ name: "deep_research", creditCost: 7 }),
     );
   });
-  it("seeds GPT Image text and image-modality customer rates per token", async () => {
+  it("seeds GPT Image text, image and cached-image rates per token", async () => {
     await listTokenRules();
     const image = mocks.set.mock.calls.find(([path]) => path === "tokenPricingRules/default-openai-gpt-image-2-5-sunburst")?.[1] as TokenRule | undefined;
     expect(image?.inputCreditsPerToken).toBeCloseTo(0.0002916666666666667, 15);
     expect(image?.cachedInputCreditsPerToken).toBeCloseTo(0.00007291666666666667, 15);
-    expect(image?.inputImageCreditsPerToken).toBeCloseTo(0.0004666666666666667, 15);
+    expect(image?.inputImageCreditsPerToken).toBeCloseTo(0.00046666666666666666, 15);
+    expect(image?.cachedInputImageCreditsPerToken).toBeCloseTo(0.00011666666666666667, 15);
     expect(image?.outputImageCreditsPerToken).toBeCloseTo(0.00175, 15);
-    expect(image?.inputUsdPerToken).toBe(0.000005);
-    expect(image?.cachedInputUsdPerToken).toBe(0.00000125);
-    expect(image?.inputImageUsdPerToken).toBe(0.000008);
-    expect(image?.outputImageUsdPerToken).toBe(0.00003);
-    expect(image?.inputImageUsdPerMillion).toBe(8);
-    expect(image?.outputImageUsdPerMillion).toBe(30);
+    expect(Object.keys(image || {}).some(key => /UsdPer(Million|Token)$/i.test(key))).toBe(false);
     expect(mocks.set).toHaveBeenCalledWith(
       "adminAdvancedOptions/bq_gpt_image_2_5_token_pricing_v2",
       expect.objectContaining({ applied: true, version: 2 }),

@@ -1,5 +1,4 @@
 /** BQ customer credit billing uses the configured per-token and per-second rules. */
-import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { getBalance, getPricing } from "@/lib/credits.server";
 import { resolveTokenRule, PricingUnavailableError } from "@/lib/token-pricing.server";
 import { isPlanFeatureIncluded } from "@/lib/usage-billing";
@@ -17,87 +16,79 @@ export function canonicalProvider(provider: string, model: string): string {
   if (key.includes("openai")) return "openai";
   if (key.includes("gateway") || key.includes("lovable")) return "lovable-gateway";
   if (key.includes("gemini") || key === "google") return "google-gemini";
-  // Gateway responses may report the underlying routed model with a provider
-  // prefix (for example, "google/gemini-…" or "openai/gpt-…"). Resolve that
-  // prefix so settlement selects the matching active token-price rule.
-  if (/^(?:google\/)?gemini(?:[-/]|$)/.test(modelId)) return "google-gemini";
-  if (/^(?:openai\/)?(?:gpt-|o[134](?:-|$))/.test(modelId)) return "openai";
-  if (/^(?:anthropic\/)?claude(?:-|$)/.test(modelId)) return "anthropic";
+  if (/^(?:google\\/)?gemini(?:[-/]|$)/.test(modelId)) return "google-gemini";
+  if (/^(?:openai\\/)?(?:gpt-|o[134](?:-|$))/.test(modelId)) return "openai";
+  if (/^(?:anthropic\\/)?claude(?:-|$)/.test(modelId)) return "anthropic";
   return provider;
 }
 
-export async function priceProviderTokens(input: { model: string; provider?: string; feature: string; planId?: string; customerClass?: "free" | "paid"; inputTokens: number; outputTokens: number; cachedInputTokens?: number; inputImageTokens?: number; outputImageTokens?: number; audioInputTokens?: number; audioOutputTokens?: number; imageTextInput?: boolean }) {
+type TokenUsageInput = {
+  model: string; provider?: string; feature: string; planId?: string;
+  customerClass?: "free" | "paid"; inputTokens: number; outputTokens: number;
+  cachedInputTokens?: number; inputImageTokens?: number; cachedInputImageTokens?: number;
+  outputImageTokens?: number; audioInputTokens?: number; cachedInputAudioTokens?: number;
+  audioOutputTokens?: number;
+};
+
+export async function priceProviderTokens(input: TokenUsageInput) {
   const provider = canonicalProvider(input.provider ?? "", input.model);
   const rule = await resolveTokenRule({ ...input, provider });
-  if (!rule) throw new PricingUnavailableError("Provider usage rates are not configured for this model.");
-  // Bill from configured customer credit rates, never from provider USD costs.
-  const cachedInputTokens = Math.max(0, input.cachedInputTokens ?? 0);
-  if (cachedInputTokens > input.inputTokens) {
-    throw new PricingUnavailableError("Cached input token usage exceeds total input tokens.");
-  }
-  // Provider-reported modality tokens are removed from the generic totals
-  // before applying text rates, so audio/image tokens are never double-billed.
+  if (!rule) throw new PricingUnavailableError("Credit pricing is not configured for this model.");
   const inputAudioTokens = Math.max(0, Number(input.audioInputTokens || 0));
+  const cachedInputAudioTokens = Math.max(0, Number(input.cachedInputAudioTokens || 0));
   const outputAudioTokens = Math.max(0, Number(input.audioOutputTokens || 0));
   const inputImageTokens = Math.max(0, Number(input.inputImageTokens || 0));
+  const cachedInputImageTokens = Math.max(0, Number(input.cachedInputImageTokens || 0));
   const outputImageTokens = Math.max(0, Number(input.outputImageTokens || 0));
   if (inputAudioTokens + inputImageTokens > input.inputTokens ||
-      outputAudioTokens + outputImageTokens > input.outputTokens) {
-    throw new PricingUnavailableError("Provider modality usage exceeds the reported token totals.");
+      outputAudioTokens + outputImageTokens > input.outputTokens ||
+      cachedInputAudioTokens > inputAudioTokens || cachedInputImageTokens > inputImageTokens) {
+    throw new PricingUnavailableError("Reported modality usage is inconsistent with total token usage.");
   }
   const textInputTokens = input.inputTokens - inputAudioTokens - inputImageTokens;
   const textOutputTokens = input.outputTokens - outputAudioTokens - outputImageTokens;
+  const cachedInputTokens = Math.min(textInputTokens, Math.max(0, input.cachedInputTokens || 0));
   const modalityRates = [
-    ["input audio", inputAudioTokens, rule.inputAudioCreditsPerToken],
+    ["input audio", inputAudioTokens - cachedInputAudioTokens, rule.inputAudioCreditsPerToken],
+    ["cached input audio", cachedInputAudioTokens, rule.cachedInputAudioCreditsPerToken],
     ["output audio", outputAudioTokens, rule.outputAudioCreditsPerToken],
-    ["input image", inputImageTokens, rule.inputImageCreditsPerToken],
+    ["input image", inputImageTokens - cachedInputImageTokens, rule.inputImageCreditsPerToken],
+    ["cached input image", cachedInputImageTokens, rule.cachedInputImageCreditsPerToken],
     ["output image", outputImageTokens, rule.outputImageCreditsPerToken],
   ] as const;
   for (const [label, count, rate] of modalityRates) {
     if (count > 0 && (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0)) {
-      throw new PricingUnavailableError(`No customer credit rate is configured for ${label} tokens.`);
+      throw new PricingUnavailableError(`No BQ credit rate is configured for ${label} tokens.`);
     }
   }
-  const textCachedInputTokens = Math.min(textInputTokens, cachedInputTokens);
-  const textUncachedInputTokens = Math.max(0, textInputTokens - textCachedInputTokens);
   const rawCredits =
-    textUncachedInputTokens * creditsPerToken(rule) +
-    textCachedInputTokens * cachedInputCreditsPerToken(rule) +
+    Math.max(0, textInputTokens - cachedInputTokens) * creditsPerToken(rule) +
+    cachedInputTokens * cachedInputCreditsPerToken(rule) +
     textOutputTokens * outputCreditsPerToken(rule) +
-    inputAudioTokens * Number(rule.inputAudioCreditsPerToken || 0) +
+    (inputAudioTokens - cachedInputAudioTokens) * Number(rule.inputAudioCreditsPerToken || 0) +
+    cachedInputAudioTokens * Number(rule.cachedInputAudioCreditsPerToken || 0) +
     outputAudioTokens * Number(rule.outputAudioCreditsPerToken || 0) +
-    inputImageTokens * Number(rule.inputImageCreditsPerToken || 0) +
+    (inputImageTokens - cachedInputImageTokens) * Number(rule.inputImageCreditsPerToken || 0) +
+    cachedInputImageTokens * Number(rule.cachedInputImageCreditsPerToken || 0) +
     outputImageTokens * Number(rule.outputImageCreditsPerToken || 0);
-  // No minimum deduction: bill only the measured usage at the configured customer rates.
   const credits = rawCredits > 0
     ? Math.round((rawCredits + Number.EPSILON) * 10_000_000) / 10_000_000
     : 0;
-  const providerCostUsd = 0;
-
+  return { credits, providerCostUsd: 0, ruleVersion: `${rule.id}:v${rule.version}` };
 }
 
-export async function priceProviderDuration(kind: keyof ConnectionRates, seconds: number) {
+export async function priceProviderDuration(operation: "live.voice" | "live.camera" | "speech.transcribe" | "speech.synthesize", seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) throw new Error("Invalid duration usage.");
-  const operationByKind: Record<keyof ConnectionRates, string> = {
-    liveVoiceUsdPerMinute: "live.voice",
-    liveCameraUsdPerMinute: "live.camera",
-    transcriptionUsdPerMinute: "speech.transcribe",
-  };
-  const operation = operationByKind[kind];
   const { listGenerationRules } = await import("@/lib/token-pricing.server");
-  const rule = (await listGenerationRules()).find((candidate) =>
-    candidate.operation === operation && candidate.status === "active",
+  const rule = (await listGenerationRules()).find(candidate =>
+    candidate.operation === operation && candidate.status === "active" &&
+    (!candidate.model || candidate.model === "*")
   );
-  if (!rule) {
-    throw new PricingUnavailableError(
-      `No active credit price is configured for "${operation}". Configure it in the website admin dashboard before starting this feature.`,
-    );
+  if (!rule) throw new PricingUnavailableError(`No active BQ credit price is configured for "${operation}".`);
+  if (rule.unit !== "second" && rule.unit !== "minute") {
+    throw new PricingUnavailableError(`The BQ credit-price unit for "${operation}" must be seconds or minutes.`);
   }
-  if (rule.unit !== "none" && rule.unit !== "second" && rule.unit !== "minute") {
-    throw new PricingUnavailableError(`The credit-price unit for "${operation}" must be seconds or minutes.`);
-  }
-  const units = rule.unit === "minute" ? seconds / 60 : rule.unit === "second" ? seconds : 0;
+  const units = rule.unit === "minute" ? seconds / 60 : seconds;
   const credits = Number((rule.credits + rule.creditsPerUnit * units).toFixed(7));
-  const providerCostUsd = 0;
-  return { credits, providerCostUsd, ruleVersion: `${rule.id}:v${rule.version}` };
+  return { credits, providerCostUsd: 0, ruleVersion: `${rule.id}:v${rule.version}` };
 }
