@@ -112,26 +112,6 @@ export type VideoTier = "basic" | "standard" | "professional" | "business";
 export const VIDEO_TIERS: VideoTier[] = ["basic", "standard", "professional", "business"];
 export const VIDEO_LENGTHS = [10, 30, 60] as const;
 
-export type ChatRequestTier = "short" | "normal" | "complex" | "veryLarge";
-
-export type ChatRequestTierConfig = {
-  id: ChatRequestTier;
-  label: string;
-  /** Maximum input tokens for this tier (inclusive). */
-  maxInputTokens: number;
-  /** Credits charged when this tier is consumed (after free allowance). */
-  credits: number;
-  /** Whether the tier is active. */
-  enabled: boolean;
-};
-
-export const DEFAULT_CHAT_TIERS: ChatRequestTierConfig[] = [
-  { id: "short", label: "Short request", maxInputTokens: 400, credits: 1, enabled: true },
-  { id: "normal", label: "Normal request", maxInputTokens: 1500, credits: 2, enabled: true },
-  { id: "complex", label: "Complex request", maxInputTokens: 4000, credits: 3, enabled: true },
-  { id: "veryLarge", label: "Very large request", maxInputTokens: 50_000, credits: 5, enabled: true },
-];
-
 /** credits[tier][seconds] */
 export type VideoPricing = Record<VideoTier, Record<string, number>>;
 
@@ -462,8 +442,6 @@ export type PricingConfig = {
   quality: QualityPricing;
   /** Adaptive (Smart) Live Camera quality behaviour and its guard rails. */
   cameraQuality: CameraQualityPolicy;
-  /** Chat request tiers and daily free allowance. */
-  chatTiers: ChatRequestTierConfig[];
   /**
    * Administrator-controlled generation credit costs (Video Creator, video
    * editing, Animation Studio, image, music, camera). Single source of truth
@@ -487,7 +465,6 @@ export const DEFAULT_PRICING: PricingConfig = {
   referrals: DEFAULT_REFERRALS,
   quality: DEFAULT_QUALITY_PRICING,
   cameraQuality: DEFAULT_CAMERA_QUALITY_POLICY,
-  chatTiers: DEFAULT_CHAT_TIERS,
   generation: DEFAULT_GENERATION_PRICING,
 };
 
