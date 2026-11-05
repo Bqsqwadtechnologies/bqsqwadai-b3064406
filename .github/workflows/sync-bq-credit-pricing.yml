@@ -1,0 +1,46 @@
+name: Sync BQ Sqwad AI credit pricing
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply_changes:
+        description: "Apply the one-time Firestore pricing migration (false = read-only audit)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bq-sqwad-credit-pricing-migration
+  cancel-in-progress: false
+
+jobs:
+  sync-pricing:
+    name: Audit or sync shared Firestore pricing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Firebase service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: \${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "::error::Missing FIREBASE_SERVICE_ACCOUNT repository secret"; exit 1; }
+          node -e 'const s=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT); if(s.project_id!=="bqsqwadai"||!s.client_email||!s.private_key) process.exit(1); console.log("Firebase service account project verified.");'
+
+      - name: Audit or apply canonical pricing
+        env:
+          FIREBASE_SERVICE_ACCOUNT: \${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          APPLY_CHANGES: \${{ inputs.apply_changes }}
+        run: node scripts/sync-bq-credit-pricing.mjs
