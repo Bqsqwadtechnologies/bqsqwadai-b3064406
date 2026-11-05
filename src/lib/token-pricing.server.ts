@@ -166,6 +166,328 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
   return toTokenRule(record as unknown as Row);
 }
 
+const DEFAULT_GENERATION_RULES: Array<{
+  operation: string; label: string; credits: number; creditsPerUnit: number; unit: GenerationRule["unit"];
+}> = [
+  {
+    "operation": "image.generate",
+    "label": "Image generation",
+    "credits": 0,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "image.edit",
+    "label": "Image editing uses image generation quality tiers",
+    "credits": 0,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "video.generate",
+    "label": "Video generation",
+    "credits": 0,
+    "creditsPerUnit": 87.573,
+    "unit": "second"
+  },
+  {
+    "operation": "music.generate",
+    "label": "Music generation",
+    "credits": 0,
+    "creditsPerUnit": 1.5,
+    "unit": "second"
+  },
+  {
+    "operation": "music.render",
+    "label": "Music rendering",
+    "credits": 0,
+    "creditsPerUnit": 0.3,
+    "unit": "second"
+  },
+  {
+    "operation": "file.pdf",
+    "label": "PDF files",
+    "credits": 0,
+    "creditsPerUnit": 0.3,
+    "unit": "page"
+  },
+  {
+    "operation": "file.docx",
+    "label": "Word (DOCX)",
+    "credits": 0,
+    "creditsPerUnit": 0.3,
+    "unit": "page"
+  },
+  {
+    "operation": "file.xlsx",
+    "label": "Excel (XLSX)",
+    "credits": 0,
+    "creditsPerUnit": 0.45,
+    "unit": "page"
+  },
+  {
+    "operation": "file.csv",
+    "label": "CSV",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.txt",
+    "label": "Text (TXT)",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.md",
+    "label": "Markdown (MD)",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.html",
+    "label": "HTML",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.json",
+    "label": "JSON",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.code",
+    "label": "Code files",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.xml",
+    "label": "XML",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "file.yaml",
+    "label": "YAML",
+    "credits": 0.15,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "web.search",
+    "label": "Tavily web search · per returned website",
+    "credits": 0,
+    "creditsPerUnit": 0.2,
+    "unit": "page"
+  },
+  {
+    "operation": "web.research",
+    "label": "Deep research",
+    "credits": 7,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "live.voice",
+    "label": "Live voice",
+    "credits": 0,
+    "creditsPerUnit": 0.045,
+    "unit": "second"
+  },
+  {
+    "operation": "live.camera",
+    "label": "Live camera / screen",
+    "credits": 0,
+    "creditsPerUnit": 0.09,
+    "unit": "second"
+  },
+  {
+    "operation": "speech.transcribe",
+    "label": "Transcription",
+    "credits": 0,
+    "creditsPerUnit": 0.0204337,
+    "unit": "second"
+  },
+  {
+    "operation": "speech.synthesize",
+    "label": "Text to speech",
+    "credits": 0,
+    "creditsPerUnit": 0.0145833,
+    "unit": "second"
+  },
+  {
+    "operation": "chat.background_upload",
+    "label": "Chat background upload",
+    "credits": 2,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "team.member_message",
+    "label": "Team member message",
+    "credits": 0,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "feature.connector_action",
+    "label": "Connector action · per call",
+    "credits": 0.4,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  },
+  {
+    "operation": "resume.generate",
+    "label": "Resume generation",
+    "credits": 0.75,
+    "creditsPerUnit": 0,
+    "unit": "none"
+  }
+];
+
+const PRICING_DEFAULTS_MARKER = "adminAdvancedOptions/bq_live_credit_pricing_defaults_v5";
+const DEEP_RESEARCH_PRICE_MARKER = "adminAdvancedOptions/bq_deep_research_fixed_7_v3";
+const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate", "chat.background_upload", "team.member_message"]);
+
+async function ensureDefaultGenerationRules(): Promise<void> {
+  const marker = await adminGetDoc(PRICING_DEFAULTS_MARKER);
+  if (marker?.applied === true && Number(marker.version) >= 5) return;
+
+  const existingRows = await adminListDocs("generationCostRules");
+  for (const defaults of DEFAULT_GENERATION_RULES) {
+    const wildcard = existingRows.find((row) =>
+      String(row.operation || "").trim().toLowerCase() === defaults.operation &&
+      (!row.model || String(row.model).trim() === "*"),
+    );
+    if (wildcard && PRESERVE_EXISTING_DEFAULTS.has(defaults.operation)) continue;
+
+    const id = String(wildcard?.id || String(wildcard?.__name || "").split("/").pop() || "default-" + defaults.operation.replace(/[^a-z0-9-]/g, "-"));
+    await adminSetDoc(`generationCostRules/${id}`, {
+      ...(wildcard || {}),
+      id,
+      operation: defaults.operation,
+      model: "*",
+      label: defaults.label,
+      credits: defaults.credits,
+      creditsPerUnit: defaults.creditsPerUnit,
+      unit: defaults.unit,
+      status: "active",
+      version: Math.max(1, Number(wildcard?.version || 0) + (wildcard ? 1 : 0)),
+      seededDefaultVersion: 5,
+      updatedAt: now(),
+    } as never);
+  }
+
+  await adminSetDoc(PRICING_DEFAULTS_MARKER, {
+    applied: true,
+    version: 5,
+    updatedAt: now(),
+    source: "BQ credit pricing defaults",
+  } as never);
+}
+
+const IMAGE_GENERATION_TIER_RULES: Array<{ operation: string; label: string; credits: number }> = [
+  { operation: "image.generate.low.square", label: "Image generation · Low · token-metered", credits: 0 },
+  { operation: "image.generate.low.rectangle", label: "Image generation · Low · token-metered", credits: 0 },
+  { operation: "image.generate.medium.square", label: "Image generation · Medium · token-metered", credits: 0 },
+  { operation: "image.generate.medium.rectangle", label: "Image generation · Medium · token-metered", credits: 0 },
+  { operation: "image.generate.high.square", label: "Image generation · High · token-metered", credits: 0 },
+  { operation: "image.generate.high.rectangle", label: "Image generation · High · token-metered", credits: 0 }
+];
+const IMAGE_GENERATION_TIER_MARKER = "adminAdvancedOptions/bq_image_generation_tiers_v4";
+async function ensureImageGenerationTierRules(): Promise<void> {
+  const marker = await adminGetDoc(IMAGE_GENERATION_TIER_MARKER);
+  if (marker?.applied === true && num(marker.version) >= 4) return;
+  const existingRows = await adminListDocs("generationCostRules");
+  for (const item of IMAGE_GENERATION_TIER_RULES) {
+    const matching = existingRows.filter((row) => String(row.operation || "").trim().toLowerCase() === item.operation);
+    const existing = matching.find((row) => !row.model || String(row.model).trim() === "*");
+    let canonicalId: string;
+    if (existing) {
+      canonicalId = String(existing.id || String(existing.__name || "").split("/").pop());
+      if (existing.seededDefaultVersion && num(existing.version, 1) <= 1) {
+        await adminSetDoc(`generationCostRules/${canonicalId}`, {
+          ...existing, operation: item.operation, model: "*", label: item.label,
+          credits: 0, creditsPerUnit: 0, unit: "none", status: "active",
+          version: 2, seededDefaultVersion: 2, updatedAt: now()
+        } as never);
+      }
+    } else {
+      canonicalId = "default-" + item.operation.replace(/[^a-z0-9-]/g, "-");
+      await adminSetDoc(`generationCostRules/${canonicalId}`, { id: canonicalId, operation: item.operation, model: "*", label: item.label, credits: 0, creditsPerUnit: 0, unit: "none", status: "active", version: 1, seededDefaultVersion: 2, updatedAt: now() } as never);
+    }
+    for (const duplicate of matching) {
+      const duplicateId = String(duplicate.id || String(duplicate.__name || "").split("/").pop() || "");
+      if (duplicateId && duplicateId !== canonicalId) await adminDeleteDoc(`generationCostRules/${duplicateId}`);
+    }
+  }
+  const generationRows = existingRows.filter(row => String(row.operation || "").trim().toLowerCase() === "image.generate");
+  const generationPrimary = generationRows.find(row => !row.model || String(row.model).trim() === "*");
+  const generationId = String(generationPrimary?.id || String(generationPrimary?.__name || "").split("/").pop() || "default-image-generate");
+  await adminSetDoc(`generationCostRules/${generationId}`, {
+    ...(generationPrimary || {}), id: generationId, operation: "image.generate", model: "*",
+    label: "Image generation · token-metered",
+    credits: 0, creditsPerUnit: 0, unit: "none", status: "active",
+    version: Math.max(1, Number(generationPrimary?.version || 0) + (generationPrimary ? 1 : 0)),
+    seededDefaultVersion: 4, updatedAt: now(),
+  } as never);
+  for (const duplicate of generationRows) {
+    const duplicateId = String(duplicate.id || String(duplicate.__name || "").split("/").pop() || "");
+    if (duplicateId && duplicateId !== generationId) await adminDeleteDoc(`generationCostRules/${duplicateId}`);
+  }
+  const editRows = existingRows.filter(row => String(row.operation || "").trim().toLowerCase() === "image.edit");
+  const editPrimary = editRows.find(row => !row.model || String(row.model).trim() === "*");
+  const editId = String(editPrimary?.id || String(editPrimary?.__name || "").split("/").pop() || "default-image-edit-shared");
+  await adminSetDoc(`generationCostRules/${editId}`, {
+    ...(editPrimary || {}), id: editId, operation: "image.edit", model: "*",
+    label: "Image editing uses image generation quality tiers",
+    credits: 0, creditsPerUnit: 0, unit: "none", status: "active",
+    version: Math.max(1, Number(editPrimary?.version || 0) + (editPrimary ? 1 : 0)), updatedAt: now(),
+  } as never);
+  for (const duplicate of editRows) {
+    const duplicateId = String(duplicate.id || String(duplicate.__name || "").split("/").pop() || "");
+    if (duplicateId && duplicateId !== editId) await adminDeleteDoc(`generationCostRules/${duplicateId}`);
+  }
+  await adminSetDoc("adminAdvancedOptions/capability_image_generation", {
+    name: "image_generation", creditCost: 0, billingMode: "token", sharedPricingOperation: "gpt-image-2.5-sunburst", updatedAt: now(),
+  } as never);
+  await adminSetDoc("adminAdvancedOptions/capability_image_edit", {
+    name: "image_edit", creditCost: 0, billingMode: "token", sharedPricingOperation: "gpt-image-2.5-sunburst", updatedAt: now(),
+  } as never);
+  await adminSetDoc(IMAGE_GENERATION_TIER_MARKER, { applied: true, version: 4, updatedAt: now() } as never);
+}
+
+
+async function ensureDeepResearchPrice(): Promise<void> {
+ const marker = await adminGetDoc(DEEP_RESEARCH_PRICE_MARKER);
+ if (marker?.applied === true) return;
+ const rows = await adminListDocs("generationCostRules");
+ const researchRows = rows.filter(row => String(row.operation || "").trim().toLowerCase() === "web.research");
+ const existing = researchRows.find(row => !row.model || String(row.model).trim() === "*");
+ const id = String(existing?.id || String(existing?.__name || "").split("/").pop() || "default-web-research");
+ for (const duplicate of researchRows) {
+  const duplicateId = String(duplicate.id || String(duplicate.__name || "").split("/").pop() || "");
+  if (duplicateId && duplicateId !== id) await adminDeleteDoc(`generationCostRules/${duplicateId}`);
+ }
+ const version = Math.max(1, Number(existing?.version || 0) + (existing ? 1 : 0));
+ await adminSetDoc(`generationCostRules/${id}`, {
+  ...(existing || {}), id, operation: "web.research", model: "*", label: "Deep research",
+  credits: 7, creditsPerUnit: 0, unit: "none", status: "active", version, updatedAt: now(),
+ } as never);
+ await adminSetDoc("adminAdvancedOptions/capability_deep_research", {
+  name: "deep_research", creditCost: 7, pricingRuleId: id, pricingRuleVersion: version, updatedAt: now(),
+ } as never);
+ await adminSetDoc(DEEP_RESEARCH_PRICE_MARKER, { applied: true, version: 3, updatedAt: now() } as never);
+}
+
 export async function listGenerationRules(): Promise<GenerationRule[]> {
   await ensureDefaultGenerationRules();
   await ensureDeepResearchPrice();
