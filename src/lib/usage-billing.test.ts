@@ -48,14 +48,14 @@ describe("website-admin credit pricing", () => {
   });
 
   it("preserves independently configured fixed search prices", () => {
-    expect(DEFAULT_SEARCH_CREDITS["web.search"]).toBe(1.7);
+    expect(DEFAULT_SEARCH_CREDITS["web.search"]).toBe(0.2);
     expect(DEFAULT_SEARCH_CREDITS["web.research"]).toBe(7);
   });
 
-  it("keeps legacy policy normalization from changing explicit customer credit rates", () => {
-    expect(normaliseUsagePolicy({ markupPercent: 80, feePercent: 30, version: 0 }).markupPercent).toBe(0);
-    expect(normaliseUsagePolicy(null).feePercent).toBe(0);
-    expect(normaliseUsagePolicy({ markupPercent: 250, feePercent: 0 }).markupPercent).toBe(250);
+  it("does not retain currency conversion, markup or fee settings", () => {
+    expect(normaliseUsagePolicy({ markupPercent: 250, feePercent: 30, usdPerCredit: 0.1199 }).version).toBe(5);
+    expect(normaliseUsagePolicy(null)).toEqual({ version: 5 });
+    expect(DEFAULT_SEARCH_CREDITS["web.search"]).toBe(0.2);
   });
 
   it("exempts only an explicitly covered feature in a current enabled plan", () => {
