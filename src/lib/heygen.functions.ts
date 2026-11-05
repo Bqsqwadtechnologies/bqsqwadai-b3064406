@@ -58,15 +58,12 @@ export const heygenCheck = createServerFn({ method: "POST" })
 /* ------------------------------- admin only ------------------------------- */
 
 const adminSaveInput = auth.extend({
-  rates: z.record(quality, z.number().min(0.1).max(500)).optional(),
   types: z
     .array(
       z.object({
         id: z.string().trim().min(2).max(40),
         active: z.boolean().optional(),
         maxSeconds: z.number().min(4).max(300).optional(),
-        providerUsdPerMinute: z.number().min(0).max(1000).nullable().optional(),
-        providerUsdPerMinute4k: z.number().min(0).max(1000).nullable().optional(),
         entitlement: z.string().trim().max(60).nullable().optional(),
       }),
     )
@@ -94,7 +91,6 @@ export const heygenAdminSave = createServerFn({ method: "POST" })
     const { saveHeygenSettings } = await import("@/lib/heygen.server");
     return saveHeygenSettings(
       {
-        ...(data.rates ? { rates: data.rates } : {}),
         ...(data.types ? { types: data.types as never } : {}),
         ...(typeof data.enabled === "boolean" ? { enabled: data.enabled } : {}),
       },
