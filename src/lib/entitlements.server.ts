@@ -109,7 +109,7 @@ function businessTierFromPlay(planIds: string[]): EntitlementTiers["business"] {
 
 function learningTierFromPlay(planIds: string[]): EntitlementTiers["learning"] {
   const map: Record<string, NonNullable<EntitlementTiers["learning"]>> = {
-    learnexplorer: "explorer",
+    explorer: "explorer",
     learnscholar: "scholar",
     learnfamily: "academy",
     learnschool: "school",
