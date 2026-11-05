@@ -3,7 +3,7 @@
  */
 import { generateText } from "ai";
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
-import { getPricing, newId, spendCredits, verifyCredits } from "@/lib/credits.server";
+import { newId, spendCredits, verifyCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 
 import {
@@ -235,21 +235,6 @@ export async function listGenerationHistory(uid: string, limit = 60): Promise<Ge
 /* Credits                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/** Look up the admin-editable price of a studio feature. */
-export async function featureCredits(featureId: string, fallback: number): Promise<number> {
-  try {
-    const pricing = await getPricing();
-    const feature = pricing.features?.find((f) => f.id === featureId);
-    if (feature && feature.enabled === false) {
-      throw new Error("This feature is currently disabled by the administrator.");
-    }
-    return feature ? feature.credits : fallback;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("disabled")) throw error;
-    return fallback;
-  }
-}
-
 export async function chargeFeature(input: {
   uid: string;
   featureId: string;
@@ -282,7 +267,7 @@ export async function chargeFeature(input: {
 /* Text generation helper                                                     */
 /* -------------------------------------------------------------------------- */
 
-export async function writeCopy(system: string, prompt: string, modelKey: "bq-7-star" | "bq-codron" = "bq-codron"): Promise<string> {
+export async function writeCopy(system: string, prompt: string, modelKey: "bq-7-star" | "bq-codron" = "bq-7-star"): Promise<string> {
   const { runAssistant } = await import("@/lib/assistant.server");
   const { text } = await runAssistant({ feature: "studio-copy", system, prompt, modelKey });
   return text.trim();
