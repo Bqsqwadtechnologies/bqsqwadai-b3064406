@@ -244,7 +244,24 @@ export async function deactivatePlan(input: { targetUid: string; section: PlanSe
     const { cancelSubscription } = await import("@/lib/business.server");
     await cancelSubscription(input.targetUid, true);
   } else if (input.section === "learning" || input.section === "companion") {
-    await adminSetDoc(`${input.section === "learning" ? "learningSubs" : "companionSubs"}/${input.targetUid}`, { status: "cancelled", expiresAt: nowIso, autoRenew: false, updatedAt: nowIso });
+    const subscriptionPath = `${input.section === "learning" ? "learningSubs" : "companionSubs"}/${input.targetUid}`;
+    const existing = await adminGetDoc(subscriptionPath);
+    await adminSetDoc(subscriptionPath, { status: "cancelled", expiresAt: nowIso, autoRenew: false, updatedAt: nowIso });
+    const sourcePlanId = String(existing?.planId ?? "");
+    if (sourcePlanId) {
+      const nativePlanIds: Record<string, string> = {
+        explorer: "explorer",
+        scholar: "learnscholar",
+        academy: "learnfamily",
+        school: "learnschool",
+        companion_basic: "companionbasic",
+        companion_plus: "companionplus",
+        companion_premium: "companionpremium",
+        companion_ultimate: "companionultimate",
+      };
+      const { revokeEntitlement } = await import("@/lib/entitlements.server");
+      await revokeEntitlement(input.targetUid, nativePlanIds[sourcePlanId] ?? sourcePlanId);
+    }
   } else {
     const orgs = await ownedOrgs(input.targetUid);
     const org = orgs.find((o) => o.id === input.orgId) ?? orgs[0];
