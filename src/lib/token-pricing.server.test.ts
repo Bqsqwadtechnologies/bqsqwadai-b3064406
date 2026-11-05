@@ -82,7 +82,7 @@ describe("BQ credit pricing and separate search prices", () => {
     expect(image?.outputImageCreditsPerToken).toBeCloseTo(0.00175, 15);
     expect(Object.keys(image || {}).some(key => /UsdPer(Million|Token)$/i.test(key))).toBe(false);
     expect(mocks.set).toHaveBeenCalledWith(
-      "adminAdvancedOptions/bq_gpt_image_2_5_token_pricing_v2",
+      "adminAdvancedOptions/bq_token_credit_pricing_defaults_v5",
       expect.objectContaining({ applied: true, version: 2 }),
     );
   });
