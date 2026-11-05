@@ -94,9 +94,9 @@ const MAIN_CHAT_TOKEN_DEFAULTS = [
     inputUsdPerMillion: 0.1,
     cachedInputUsdPerMillion: 0.01,
     outputUsdPerMillion: 0.5,
-    inputCreditsPerToken: 0.000005833333333333333,
-    cachedInputCreditsPerToken: 0.0000005833333333333333,
-    outputCreditsPerToken: 0.000029166666666666667,
+    inputCreditsPerToken: 0.000005833333,
+    cachedInputCreditsPerToken: 0.000000583333,
+    outputCreditsPerToken: 0.000029166667,
   },
   {
     id: "default-openai-gpt-5-6-luna",
@@ -104,9 +104,9 @@ const MAIN_CHAT_TOKEN_DEFAULTS = [
     inputUsdPerMillion: 0.2,
     cachedInputUsdPerMillion: 0.02,
     outputUsdPerMillion: 1.2,
-    inputCreditsPerToken: 0.000011666666666666667,
-    cachedInputCreditsPerToken: 0.0000011666666666666667,
-    outputCreditsPerToken: 0.00007,
+    inputCreditsPerToken: 0.000011666667,
+    cachedInputCreditsPerToken: 0.000001166667,
+    outputCreditsPerToken: 0.000070000000,
   },
 ] as const;
 
