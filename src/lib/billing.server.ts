@@ -551,7 +551,7 @@ export async function fulfilIntent(
     business_standard: "bizstandard",
     business_professional: "bizprofessional",
     business_premium: "bizbusiness",
-    explorer: "learnexplorer",
+    explorer: "explorer",
     scholar: "learnscholar",
     academy: "learnfamily",
     school: "learnschool",
