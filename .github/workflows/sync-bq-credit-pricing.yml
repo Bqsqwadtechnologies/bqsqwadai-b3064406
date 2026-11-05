@@ -3,11 +3,14 @@ name: Sync BQ Sqwad AI credit pricing
 on:
   workflow_dispatch:
     inputs:
-      apply_changes:
-        description: "Apply the one-time Firestore pricing migration (false = read-only audit)"
+      migration_mode:
+        description: "Choose whether to preview or write the pricing migration"
         required: true
-        type: boolean
-        default: false
+        type: choice
+        options:
+          - audit
+          - apply
+        default: audit
 
 permissions:
   contents: read
@@ -45,5 +48,5 @@ jobs:
       - name: Audit or apply canonical pricing
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          APPLY_CHANGES: ${{ inputs.apply_changes }}
+          APPLY_CHANGES: ${{ inputs.migration_mode == 'apply' }}
         run: node scripts/sync-bq-credit-pricing.mjs
