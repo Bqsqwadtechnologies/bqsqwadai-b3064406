@@ -1,44 +1,84 @@
-# BQ Sqwad AI — Missing Price Audit
+# BQ Sqwad AI — Final launch credit-price defaults
 
-Date: 2026-10-29
+This document records the final BQ customer prices. Every value below is already a final BQ credit amount. The shared Firestore collections are `tokenPricingRules` and `generationCostRules`. After the one-time defaults are applied, website Admin Live Credit Pricing edits remain authoritative.
 
-This is a **source-code audit only**. It does not read live Firestore pricing documents or test a signed-in production account, so it cannot certify which prices are currently saved in production.
+## Token prices — credits per one token
 
-## What the website admin code supports
+| Model | Meter | Credits per token |
+|---|---|---:|
+| `gpt-6-luna` | input / cached input / output | 0.000005833333333333333 / 0.0000005833333333333333 / 0.000029166666666666667 |
+| `gpt-5.6-luna` | input / cached input / output | 0.000011666666666666668 / 0.0000011666666666666668 / 0.00007 |
+| `gpt-image-2.5-sunburst` | text input / text cached | 0.0002916666666666667 / 0.00007291666666666667 |
+| `gpt-image-2.5-sunburst` | image input / cached image input / image output | 0.00046666666666666666 / 0.00011666666666666667 / 0.00175 |
+| `gpt-realtime-2.1-mini` | text input / cached / output | 0.000035 / 0.0000035 / 0.00014 |
+| `gpt-realtime-2.1-mini` | audio input / cached / output | 0.0005833333333333334 / 0.0000175 / 0.0011666666666666668 |
+| `gpt-realtime-2.1-mini` | image input / cached | 0.00004666666666666667 / 0.000004666666666666667 |
+| `gpt-image-1-mini` | text input / cached / output | 0.00011666666666666667 / 0.000011666666666666668 / 0.00046666666666666666 |
+| `gpt-image-1-mini` | image input / cached / output | 0.00014583333333333335 / 0.000014583333333333333 / 0.00046666666666666666 |
+| `gpt-4o-mini-transcribe` | audio input / text output | 0.00007291666666666667 / 0.0002916666666666667 |
+| `gpt-4o-mini-tts` | text input / audio output | 0.000035 / 0.0007 |
+| `text-embedding-3-small` | input | 0.0000011666666666666668 |
+| `omni-moderation-latest` | input | 0.00001 |
 
-- `src/components/admin/AdminTokenPricing.tsx` presents editable customer credit rates per individual uncached-input, cached-input, and output token. It converts to the existing shared per-1,000-token storage fields at the UI boundary so Worker billing remains compatible.
-- The token-price inputs support seven decimal places (`step=0.0000001`) and pass the cached-input rate through the save request.
-- The same panel supports fixed and per-unit generation prices in credits.
-- The server writes token rules to `tokenPricingRules` and generation rules to `generationCostRules`.
-- Main chat is pinned in code to `gpt-6-luna`. This source review cannot verify the live API key, project allowlist, or a successful production response.
+## Fixed and duration prices
 
-## Production values that still need live verification
+| Operation | Feature | Credits | Unit |
+|---|---|---:|---|
+| `live.voice` | Live Voice | 0.045 | second |
+| `live.camera` | Live Camera and normal Share Screen | 0.09 | second |
+| `speech.transcribe` | Dictation and Smart-session transcription | 0.0204337 | second |
+| `speech.synthesize` | Text to speech | 0.0145833 | second |
+| `file.pdf` | PDF | 0.3 | page |
+| `file.docx` | Word | 0.3 | page |
+| `file.xlsx` | Excel | 0.45 | page |
+| `file.csv` | CSV | 0.15 | file |
+| `file.txt` | Text | 0.15 | file |
+| `file.md` | Markdown | 0.15 | file |
+| `file.html` | HTML | 0.15 | file |
+| `file.json` | JSON | 0.15 | file |
+| `file.code` | Code file | 0.15 | file |
+| `file.xml` | XML | 0.15 | file |
+| `file.yaml` | YAML | 0.15 | file |
+| `web.search` | Web search | 0.2 | returned page |
+| `web.research` | Deep research | 7 | request |
+| `chat.background_upload` | Chat background upload | 2 | upload |
+| `team.member_message` | Team member message | 0 | message |
+| `feature.connector_action` | Connector action | 0.4 | call |
+| `resume.generate` | Resume | 0.75 | resume |
+| `video.generate` | Video | 87.573 | second |
+| `music.generate` | Music | 1.5 | second |
+| `music.render` | Music render | 0.3 | second |
 
-| Item | What to verify in the website admin dashboard |
-|---|---|
-| OpenAI main chat | An active `openai` rule for `gpt-6-luna` (or an intentional `*` wildcard), with the intended input, cached-input, and output credit rates |
-| New model price | Confirm the rate is saved, active, and matches the provider/model names reported by the request path |
-| Image generation | Active credit price for the exact image-generation operation and any required token/model rules |
-| Video generation | Active credit price per configured unit for each enabled video model |
-| Voice, camera and transcription | Configure active `live.voice`, `live.camera`, and `speech.transcribe` generation rules in credits; USD connection rates are private telemetry only |
-| Zero-price entries | Check that any zero rate is intentional; the UI permits zero and must not silently substitute a different price |
-| Provider spend telemetry | If USD provider-rate metadata is absent, the website's private estimated provider-cost figure may be zero even while the external API provider bills real usage |
+## Image generation and editing
 
-## Important code finding
+Both `image.generate` and `image.edit` stay token-metered with fixed `credits = 0`, `creditsPerUnit = 0`, and `unit = none`. Actual measured text, cached text, image, cached image and output-image token counts determine the charge. The quality/size figures in the launch specification are estimates only and are not stored as prices.
 
-The synthetic default token-price fallback has been removed from `src/lib/token-pricing.server.ts`. A provider/model request now requires an active rule with explicit uncached-input, cached-input, and output credit rates. Chat checks this before calling the provider and returns a configuration error instead of generating unpriced API spend.
+## Smart-session prices
 
-## Usage and spend safety changes in this audit
+- Smart Voice: 0.045 + 0.0204337 = 0.0654337 credits/second.
+- Smart Camera/Share Screen: 0.09 + 0.0204337 = 0.1104337 credits/second.
+- A 30-second Smart Voice heartbeat costs 1.963011 credits before final rounding.
+- One-minute starting balances: Live Voice 2.7 credits; Live Camera 5.4 credits.
 
-- Main-chat input limits are clamped to 8,000 estimated tokens and output to 512 tokens per model step, including when legacy configuration contains larger values.
-- The website admin UI uses **Token & generation costs** for token rates and fixed/per-unit generation prices. Voice/camera/transcription credit rules are now editable there, and the website duration-pricing helper reads those rules; active production call sites and Android realtime duration settlement still need end-to-end verification. Private USD provider rates remain telemetry only.
-- Signed-in admin chat now creates a zero-credit reservation under the existing admin-bypass rules so provider token usage can be recorded. Plan Test Mode still follows the ordinary preflight path.
-- First-time profile synchronization is awaited before reservation, preventing the prior fire-and-forget race with a new user's first chat request.
+## Source-level UNPRICED capabilities
 
-## Not verified
+The Worker maps the following capabilities to `feature.*` operations but has no launch-default amount for them. They must not be assigned guessed values. Check the live Firestore rules and configure a BQ credit price only if these features are intended to charge:
+- `feature.business`
+- `feature.business_ai`
+- `feature.companion`
+- `feature.companion_checkin`
+- `feature.device_commands`
+- `feature.learning`
+- `feature.organization_studio`
+- `feature.truth_guard`
 
-- Live Firestore pricing records and admin privileges.
-- The actual API provider/model behind the reported 104,105-token / $1.31 event; repository code cannot inspect the provider account usage dashboard.
-- Runtime response, signed-in first-chat flow, production provider usage records, and deployed-site build.
-- App/Worker consumption of the same canonical settings; this document records the intended contract, not proof of a live cross-platform request.
+This list identifies capabilities without baked source defaults; it does not claim that production Firestore has no administrator-saved rules for them.
 
+## Seed and shared-source contract
+
+- Generation defaults use `adminAdvancedOptions/bq_live_credit_pricing_defaults_v5`, version 5.
+- Model defaults use `adminAdvancedOptions/bq_token_credit_pricing_defaults_v5`, version 5.
+- One-time cleanup removes legacy `UsdPerMillion` and `UsdPerToken` suffix fields from `tokenPricingRules` and `generationCostRules`, and removes old generic cost-rate fields from `config/aiModels`.
+- The website dashboard edits `tokenPricingRules` and `generationCostRules`; Worker and Android read those same rules through the Worker.
+- Android live prices are read from authenticated `GET /pricing`.
+- Source changes do not prove live Firestore values or successful deployment. Verify the authenticated `GET /admin/pricing/audit` response, website values, Android values and measured image-generation charges after deployment.
