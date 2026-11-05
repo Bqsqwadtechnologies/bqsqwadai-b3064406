@@ -376,9 +376,11 @@ const PRESERVE_EXISTING_DEFAULTS = new Set(["image.generate"]);
 
 async function ensureDefaultGenerationRules(): Promise<void> {
   const marker = await adminGetDoc(PRICING_DEFAULTS_MARKER);
-  if (marker?.applied === true && Number(marker.version) >= 5) return;
-
   const existingRows = await adminListDocs("generationCostRules");
+  if (marker?.applied === true && Number(marker.version) >= 5) {
+    await syncFixedGenerationCapabilityPrices(existingRows);
+    return;
+  }
   for (const defaults of DEFAULT_GENERATION_RULES) {
     const wildcard = existingRows.find((row) =>
       String(row.operation || "").trim().toLowerCase() === defaults.operation &&
@@ -403,6 +405,23 @@ async function ensureDefaultGenerationRules(): Promise<void> {
     } as never);
   }
 
+  await syncFixedGenerationCapabilityPrices(
+    DEFAULT_GENERATION_RULES.map((defaults) => {
+      const existingRule = existingRows.find((row) =>
+        String(row.operation || "").trim().toLowerCase() === defaults.operation &&
+        (!row.model || String(row.model).trim() === "*"),
+      );
+      const id = String(existingRule?.id || String(existingRule?.__name || "").split("/").pop() || "default-" + defaults.operation.replace(/[^a-z0-9-]/g, "-"));
+      return {
+        ...(existingRule || defaults),
+        ...defaults,
+        id,
+        model: "*",
+        status: "active",
+        version: Math.max(1, Number(existingRule?.version || 1)),
+      };
+    }),
+  );
   await adminSetDoc(PRICING_DEFAULTS_MARKER, {
     applied: true,
     version: 5,
@@ -510,6 +529,27 @@ const GENERATION_CAPABILITY_ALIASES: Record<string, string> = {
   "file.xml": "file_xml",
   "file.yaml": "file_yaml",
 };
+
+async function syncFixedGenerationCapabilityPrices(rows: Array<Record<string, unknown>>): Promise<void> {
+  for (const row of rows) {
+    const operation = String(row.operation || "").trim().toLowerCase();
+    const model = String(row.model || "*").trim();
+    if (row.status !== "active" || row.unit !== "none" || (model && model !== "*")) continue;
+    if (operation === "image.generate" || operation === "image.edit") continue;
+    const mapped = GENERATION_CAPABILITY_ALIASES[operation] ||
+      (operation.startsWith("feature.") ? operation.slice("feature.".length) : "");
+    const capability = String(mapped || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 100);
+    if (!capability) continue;
+    const id = String(row.id || String(row.__name || "").split("/").pop() || "");
+    await adminSetDoc(`adminAdvancedOptions/capability_${capability}`, {
+      name: capability,
+      creditCost: Number(row.credits || 0),
+      pricingRuleId: id,
+      pricingRuleVersion: Number(row.version || 1),
+      updatedAt: now(),
+    } as never);
+  }
+}
 
 export async function saveGenerationRule(rule: GenerationRule): Promise<GenerationRule> {
   const id = rule.id || newId();
