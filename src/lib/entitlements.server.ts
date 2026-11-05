@@ -138,11 +138,13 @@ function companionTierFromPlay(planIds: string[]): EntitlementTiers["companion"]
     companionultimate: "ultimate",
   };
   const order = ["basic", "plus", "premium", "ultimate"];
-  return planIds
-    .map((id) => map[id.toLowerCase()])
-    .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
-    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
-    .at(-1) ?? null;
+  return (
+    planIds
+      .map((id) => map[id.toLowerCase()])
+      .filter((tier): tier is NonNullable<typeof tier> => Boolean(tier))
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      .at(-1) ?? null
+  );
 }
 
 /** Combine website and verified Play access while retaining separate billing records. */
