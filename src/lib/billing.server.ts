@@ -1063,6 +1063,7 @@ export async function runRenewals(limit = 200): Promise<{
           autoRenew: true,
         });
       }
+      await mirrorPremiumEntitlement(item.uid, item.module, sub.planId, "paystack");
       await recordReceipt({
         uid: item.uid,
         email: pm.email,
