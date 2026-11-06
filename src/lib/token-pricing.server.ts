@@ -592,6 +592,8 @@ export async function saveGenerationRule(rule: GenerationRule): Promise<Generati
 
 export const deleteGenerationRule = (id: string) => adminDeleteDoc(`generationCostRules/${id}`);
 
+export const deleteTokenRule = (id: string) => adminDeleteDoc(`tokenPricingRules/${id}`);
+
 /** Most specific active rule wins: exact model over provider wildcard. */
 export async function resolveTokenRule(input: {
   model: string;
