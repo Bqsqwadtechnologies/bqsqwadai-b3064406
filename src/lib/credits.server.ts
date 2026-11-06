@@ -1604,7 +1604,9 @@ async function finishChatReservation(id: string, charge: number, status: "settle
     const after = roundCredits(daily + subscription + permanent), now = new Date().toISOString();
     return { patches: {
       [userPath]: { credits: roundCredits(permanent), subCredits: roundCredits(subscription), dailyFreeCredits: roundCredits(daily) },
-      [path]: { status, finalCost, settledAt: now, ...usage },
+      // The reservation's own lifecycle status is authoritative: a failed
+      // request's usage payload must not overwrite it with "failed".
+      [path]: { ...usage, status, finalCost, settledAt: now },
       [ledger]: { uid: reservation.uid, type: finalCost < Number(row.estimatedCost || 0) ? "refund" : "usage", feature: "chat", credits: roundCredits(Number(row.estimatedCost || 0) - finalCost), balanceAfter: after, requestId: row.requestId, source: "web", platform: "web", createdAt: now },
       [usagePath]: { ...usage, uid: reservation.uid, reservationId: id, requestId: row.requestId, feature: "chat", creditsCharged: finalCost, creditsBefore: row.balanceBefore, creditsAfter: after, adminBypass: row.admin === true, freeRequest: false, status: status === "released" ? "failed" : "completed", source: "web", platform: "web", createdAt: now },
     }, result: true };

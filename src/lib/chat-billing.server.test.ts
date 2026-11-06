@@ -177,13 +177,13 @@ describe("chat settlement uses measured token usage, never a flat fee", () => {
   });
 
   it("prices a larger reply higher than a short one from the same rules", async () => {
-    pricing.credits = 0.12;
     seed({ permanent: 0.85, estimatedCost: 0.15 });
+    pricing.credits = 0.12;
     await settleChatReservation("res-1", 0, { inputTokens: 5000, outputTokens: 2000, model: "gpt-6-luna" });
     const big = (store.docs[RESERVATION] as Record<string, unknown>).finalCost;
 
-    pricing.credits = 0.004;
     seed({ permanent: 0.99, estimatedCost: 0.02 });
+    pricing.credits = 0.004;
     await settleChatReservation("res-1", 0, { inputTokens: 40, outputTokens: 12, model: "gpt-6-luna" });
     const small = (store.docs[RESERVATION] as Record<string, unknown>).finalCost;
 
