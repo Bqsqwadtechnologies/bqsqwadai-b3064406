@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.bqsqwad.ai",
+      "sha256_cert_fingerprints": [
+        "18:85:0C:DD:FA:06:2A:3B:AF:A9:8E:6A:E5:01:DB:F7:E5:D8:D5:FE:D6:AC:52:5A:C5:0F:32:3A:56:1F:0E:CF",
+        "1A:57:B8:FC:5D:E9:B5:CD:4A:8E:2F:A0:8F:DF:97:2A:23:20:D5:AA:8E:38:39:E1:32:F7:B7:B4:AA:28:EF:F4",
+        "51:39:35:DA:48:FC:5C:5B:C1:9A:59:89:C5:07:3D:D3:90:A8:EE:A1:8A:C4:0A:B8:97:0B:2C:F3:14:50:31:04"
+      ]
+    }
+  }
+]
