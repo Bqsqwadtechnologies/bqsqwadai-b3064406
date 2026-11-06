@@ -45,8 +45,7 @@ export async function featurePrice(name: string, units = 0, modelId?: string): P
     .filter((row) =>
       String(row.operation || "") === operation &&
       String(row.status || "inactive") === "active" &&
-      (modelId ? String(row.model || "") === modelId : (!row.model || String(row.model) === "*")) &&
-      (!row.effectiveFrom || new Date(row.effectiveFrom).getTime() <= Date.now()),
+      (modelId ? String(row.model || "") === modelId : (!row.model || String(row.model) === "*")),
     )
     .sort((a, b) => Number(b.version || 0) - Number(a.version || 0))[0];
   if (generationRule) {

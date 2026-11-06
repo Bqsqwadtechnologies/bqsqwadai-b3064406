@@ -1423,7 +1423,7 @@ export async function estimateChatCost(input: {
   inputTokens: number;
   modelId?: string;
   expectedOutputTokens?: number;
-}): Promise<{ credits: number; maxRequestTokens: number; minimumBalance: number }> {
+}): Promise<{ credits: number; maxRequestTokens: number }> {
   const { getAiModelConfig } = await import("@/lib/ai-models.server");
   const { priceProviderTokens, planIncludesUsage } = await import("@/lib/usage-billing.server");
   const [config, balance, planIncluded] = await Promise.all([
@@ -1450,7 +1450,6 @@ export async function estimateChatCost(input: {
     // beyond the amount that was secured before the provider was called.
     credits: quote.credits * 1.25,
     maxRequestTokens: config.metering.maxRequestTokens,
-    minimumBalance: config.metering.minimumBalance,
   };
 }
 export const INSUFFICIENT_CREDITS_MESSAGE =
