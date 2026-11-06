@@ -22,3 +22,4 @@
 - Usage policy defaults and conservative legacy normalization live in usage-billing-policy.ts; explicit saves are marked customized so defaults never replace owner pricing. Token-based calculators call priceProviderTokens; fixed generation rules bypass markup.
 - Complete-turn token accounting uses provider-usage.ts to prefer SDK totalUsage and preserve cache-read tokens; last-step usage undercounts tool calls.
 - Firestore atomic commits use resource names without an HTTPS prefix and `update` with `currentDocument.exists: false` for new documents; this preserves exclusive reservation/ledger creation using the REST Write schema.
+- Every Firestore write to an existing document must carry a field mask (`updateMask.fieldPaths` / `updateMask: { fieldPaths }`); an unmasked `update` replaces the whole document and silently deletes every field the payload omitted.
