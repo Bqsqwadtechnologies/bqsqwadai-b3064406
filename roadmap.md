@@ -1,5 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] BQ Sqwad AI 60-second commercial: use the four unchanged Android screenshots, exact brand spelling, generated-scene references, plan, scene stills, clips and final checks; resume at reference-pack creation after the earlier credit block.
+
 - [x] Android Worker credit-metadata repair: centralized masked Firestore commit writes with four regression tests on `fix/firestore-commit-update-masks` (`ec4ed0376d8c91bd230e46e373751ba0bbc775c6`); restored and verified all 17 missing daily-credit dates, final audit clean. Main unchanged; no Worker deploy, Actions run or Android changes.
 - [ ] Merge/deploy Worker metadata fix: awaiting explicit owner approval because pushing `cloudflare-worker/**` to main automatically runs Actions and deploys production; live Worker remains vulnerable until then.
 
