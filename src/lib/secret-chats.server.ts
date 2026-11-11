@@ -10,6 +10,7 @@ export type SecretBlob = {
 };
 
 function docId(uid: string, chatId: string): string {
+  if (!/^[A-Za-z0-9_-]{1,120}$/.test(chatId)) throw new Error("A valid secret-chat id is required.");
   return `${uid}_${chatId}`;
 }
 
