@@ -90,7 +90,7 @@ export async function getConfig(force = false): Promise<LifeMattersConfig> {
       value = { ...DEFAULT_CONFIG, ...(JSON.parse(doc.json) as Partial<LifeMattersConfig>) };
     }
   } catch (error) {
-    console.error("lifematters getConfig failed", error);
+    console.error("lifematters getConfig failed");
   }
   configCache = { value, at: Date.now() };
   return value;
