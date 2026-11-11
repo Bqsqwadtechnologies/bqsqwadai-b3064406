@@ -116,7 +116,7 @@ export async function getPricing(force = false): Promise<PricingConfig> {
       };
     }
   } catch (error) {
-    console.error("getPricing failed, using defaults", error);
+    console.error("getPricing failed, using defaults");
   }
   value = { ...value, cameraQuality: normalisePolicy(value.cameraQuality) };
   // Generation credit costs were added later. Always normalise so a partial or
