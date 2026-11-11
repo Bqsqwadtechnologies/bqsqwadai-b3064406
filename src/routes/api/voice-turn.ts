@@ -272,7 +272,7 @@ export const Route = createFileRoute("/api/voice-turn")({
                   providerCostUsd: measured.providerCostUsd,
                 });
               } catch (error) {
-                console.error("voice-turn usage settlement failed", error);
+                console.error("voice-turn usage settlement failed");
               }
               noteProviderSuccess(primary.provider, Date.now() - started);
             },
