@@ -100,7 +100,7 @@ export const getLearningHome = createServerFn({ method: "POST" })
     const learning = await import("./learning.server");
     const [entitlement, premiumTierId, learners, lessonsToday] = await Promise.all([
       learning.getEntitlement(user.uid, user.isAdmin).catch((error) => {
-        console.error("getLearningHome: entitlement failed", error);
+        console.error("getLearningHome: entitlement failed");
         return null;
       }),
       learning.getPremiumTierId(user.uid),
