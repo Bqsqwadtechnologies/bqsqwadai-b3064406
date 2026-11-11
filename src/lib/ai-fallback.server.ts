@@ -75,7 +75,7 @@ export function withFallback<T>(primary: T, fallbacks: unknown[], onFallback?: (
         const next = chain[i + 1];
         if (next) {
           activeIndex = i + 1;
-          console.warn(`[ai-fallback] ${label(chain[i])} failed → ${label(next)}`, error instanceof Error ? error.message : error);
+          console.warn(`[ai-fallback] ${label(chain[i])} failed; trying ${label(next)}`);
           onFallback?.(label(chain[i]), label(next), error);
         }
       }
