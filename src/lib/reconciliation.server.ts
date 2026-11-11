@@ -404,7 +404,7 @@ export async function runCreditReconciliation(limit = 400): Promise<Reconciliati
         ...finding,
       } as unknown as Record<string, string | number | boolean | null>);
     } catch (error) {
-      console.error("reconciliation write failed", error);
+      console.error("reconciliation write failed");
     }
   }
 
