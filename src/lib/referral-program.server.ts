@@ -840,7 +840,7 @@ export async function issueReward(input: {
       adminEmail: input.adminEmail,
     }).catch(async (error) => {
       await adminSetDoc(`referralRewards/${id}`, { status: "pending", updatedAt: new Date().toISOString() });
-      console.error("referral credit reward failed", error);
+      console.error("referral credit reward failed");
     });
   }
 
