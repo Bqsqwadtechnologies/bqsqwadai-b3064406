@@ -37,7 +37,7 @@ export async function processReEngagements() {
       await triggerInactivityNotification(uid, user);
     }
   } catch (error) {
-    console.error("[re-engagement] Scan failed", error);
+    console.error("[re-engagement] scan failed");
   }
 }
 
@@ -100,6 +100,6 @@ async function triggerInactivityNotification(uid: string, profile: Record<string
       });
     }
   } catch (error) {
-    console.error(`[re-engagement] Failed to send to ${uid}`, error);
+    console.error("[re-engagement] notification delivery failed");
   }
 }
