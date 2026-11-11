@@ -69,9 +69,7 @@ export async function compileVideoPrompt(
     if (compiled.length < 40) throw new Error("compiler returned an empty brief");
     return { prompt: compiled, processed: true, notice, originalLength: original.length };
   } catch (error) {
-    console.error(
-      `[video-prompt] AI compile failed (${error instanceof Error ? error.message : "unknown"}) — using structured fallback`,
-    );
+    console.warn("[video-prompt] AI compile failed; using structured fallback");
     return {
       prompt: fallbackCompile(original, seconds),
       processed: true,
