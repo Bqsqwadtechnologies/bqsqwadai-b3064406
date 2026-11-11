@@ -25,6 +25,53 @@ type ChatRequestBody = {
 const HISTORY_TURNS = 12;
 const MAX_HISTORY_CHARS = 16_000;
 const MAX_MESSAGE_TEXT_CHARS = 6_000;
+const MAX_CHAT_REQUEST_BYTES = 4 * 1024 * 1024;
+
+/** Bound request parsing before JSON decoding to reduce memory-exhaustion risk. */
+async function readBoundedChatBody(request: Request): Promise<
+  { body: ChatRequestBody; error?: never } |
+  { body?: never; error: "too_large" | "invalid_json" }
+> {
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_CHAT_REQUEST_BYTES) {
+    return { error: "too_large" };
+  }
+  if (!request.body) return { error: "invalid_json" };
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_CHAT_REQUEST_BYTES) {
+        await reader.cancel();
+        return { error: "too_large" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { error: "invalid_json" };
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { error: "invalid_json" };
+    }
+    return { body: parsed as ChatRequestBody };
+  } catch {
+    return { error: "invalid_json" };
+  }
+}
 
 /**
  * Feature focus lines. The native app and the chat UI can name the active BQ
@@ -109,7 +156,14 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const body = (await request.json().catch(() => ({}))) as ChatRequestBody;
+        const parsedBody = await readBoundedChatBody(request);
+        if (parsedBody.error === "too_large") {
+          return new Response("Request body is too large.", { status: 413 });
+        }
+        if (parsedBody.error || !parsedBody.body) {
+          return new Response("Invalid JSON request body.", { status: 400 });
+        }
+        const body = parsedBody.body;
         const ctx = createTraceContext(
           (body.requestId as string) || request.headers.get("x-request-id") || undefined,
           (body.chatId as string) || undefined
