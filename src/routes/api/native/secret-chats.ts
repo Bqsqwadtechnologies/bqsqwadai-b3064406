@@ -6,6 +6,36 @@ function bearer(request: Request): string {
 
 const unauthorized = () => Response.json({ error: "Sign in required." }, { status: 401 });
 
+async function readJsonLimited(request: Request, maxBytes: number): Promise<unknown> {
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new RangeError("request_too_large");
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("empty_request_body");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new RangeError("request_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 export const Route = createFileRoute("/api/native/secret-chats")({
   server: {
     handlers: {
@@ -32,7 +62,18 @@ export const Route = createFileRoute("/api/native/secret-chats")({
       POST: async ({ request }) => {
         const idToken = bearer(request);
         if (idToken.length < 20) return unauthorized();
-        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+        let body: Record<string, unknown> | null;
+        try {
+          const parsed = await readJsonLimited(request, 2_000_000);
+          body = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            ? parsed as Record<string, unknown>
+            : null;
+        } catch (error) {
+          return Response.json(
+            { error: error instanceof RangeError ? "Ciphertext is too large." : "Invalid ciphertext request." },
+            { status: error instanceof RangeError ? 413 : 400 },
+          );
+        }
         if (!body) return Response.json({ error: "Ciphertext is required." }, { status: 400 });
         const { requireUid } = await import("@/lib/chat.server");
         const { assertCiphertextOnly, saveSecretChat } = await import("@/lib/secret-chats.server");
