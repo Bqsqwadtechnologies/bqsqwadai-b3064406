@@ -94,7 +94,10 @@ async function importLegacyWorkerHistory(
         signal: AbortSignal.timeout(8000),
       });
       if (!detailResponse.ok) continue;
-      const detail = (await detailprivateJson()) as { messages?: Array<Record<string, unknown>>; title?: string };
+      const detail = await detailResponse.json().catch(() => null) as
+        | { messages?: Array<Record<string, unknown>>; title?: string }
+        | null;
+      if (!detail) continue;
       const rawMessages = Array.isArray(detail.messages) ? detail.messages : [];
       const messages = rawMessages.map((message, index) => {
         const text = typeof message.text === "string" ? message.text : "";
@@ -201,9 +204,20 @@ export const Route = createFileRoute("/api/native/chats")({
       PATCH: async ({ request }) => {
         const idToken = bearer(request);
         if (idToken.length < 20) return unauthorized();
-        const body = (await request.json().catch(() => null)) as
+        let body:
           | { chatId?: unknown; title?: unknown; pinned?: unknown; archived?: unknown }
-          | null;
+          | null = null;
+        try {
+          const parsed = await readJsonLimited(request, 16_384);
+          body = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            ? parsed as { chatId?: unknown; title?: unknown; pinned?: unknown; archived?: unknown }
+            : null;
+        } catch (error) {
+          return privateJson(
+            { error: error instanceof RangeError ? "Conversation update is too large." : "Invalid conversation update." },
+            { status: error instanceof RangeError ? 413 : 400 },
+          );
+        }
         const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";
         if (!chatId || chatId.length > 120) {
           return privateJson({ error: "A conversation id is required." }, { status: 400 });
