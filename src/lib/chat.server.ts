@@ -47,7 +47,15 @@ async function writeChatDeletionTombstone(uid: string, chatId: string): Promise<
 }
 
 export function newChatId(): string {
-  return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const token = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  return `c_${token}`;
+}
+
+function assertChatId(chatId: string): void {
+  if (!/^[A-Za-z0-9_-]{1,120}$/.test(chatId)) {
+    throw new Error("Invalid conversation id.");
+  }
 }
 
 export async function requireUid(idToken: string): Promise<string> {
@@ -146,6 +154,7 @@ export async function listChatsForUser(uid: string): Promise<ChatSummary[]> {
 }
 
 export async function readChat(uid: string, chatId: string): Promise<ChatRecord | null> {
+  assertChatId(chatId);
   const row = await adminGetDoc(`${COLLECTION}/${chatId}`);
   if (!row || row.uid !== uid) return null;
   const messagesJson = typeof row.messages === "string" ? row.messages : "[]";
@@ -282,11 +291,10 @@ async function writeChatInner(
   messages: unknown[],
   title?: string,
 ): Promise<ChatSummary> {
+  assertChatId(chatId);
   if (await isChatDeleted(uid, chatId)) {
     throw new Error("This conversation was deleted and cannot be restored from an older device copy.");
   }
-  const existing = await adminGetDoc(`${COLLECTION}/${chatId}`);
-  if (existing && existing.uid !== uid) throw new Error("Chat not found");
   const now = new Date().toISOString();
   const preview = lastText(messages).slice(0, 160);
   // Retain a compact extractive summary of older turns alongside the full
@@ -307,19 +315,25 @@ async function writeChatInner(
     return role ? `${role}: ${text.slice(0, 700)}` : "";
   }).filter(Boolean);
   const rollingSummary = summaryLines.join("\n").slice(-5_000);
-  const record = {
-    uid,
-    title: title || (existing?.title as string) || deriveTitle(messages),
-    preview,
-    rollingSummary,
-    messages: compactMessages(messages),
-    messageCount: messages.length,
-    createdAt: (existing?.createdAt as string) || now,
-    updatedAt: now,
-    pinned: existing?.pinned === true,
-    archived: existing?.archived === true,
-  };
-  await adminSetDoc(`${COLLECTION}/${chatId}`, record);
+  const messagesJson = compactMessages(messages);
+  const record = await adminUpdateAtomic(`${COLLECTION}/${chatId}`, (existing) => {
+    // A client-chosen chat ID must never let a concurrent first-save race
+    // overwrite another account's document.
+    if (existing && existing.uid !== uid) throw new Error("Chat not found");
+    const next = {
+      uid,
+      title: title || (existing?.title as string) || deriveTitle(messages),
+      preview,
+      rollingSummary,
+      messages: messagesJson,
+      messageCount: messages.length,
+      createdAt: (existing?.createdAt as string) || now,
+      updatedAt: now,
+      pinned: existing?.pinned === true,
+      archived: existing?.archived === true,
+    };
+    return { patch: next, result: next };
+  });
   return toSummary(chatId, record);
 }
 
@@ -328,14 +342,17 @@ export async function patchChat(
   chatId: string,
   patch: Partial<{ title: string; pinned: boolean; archived: boolean }>,
 ): Promise<void> {
-  const existing = await adminGetDoc(`${COLLECTION}/${chatId}`);
-  if (!existing || existing.uid !== uid) {
-    throw new Error("You do not have permission to modify this conversation.");
-  }
-  await adminSetDoc(`${COLLECTION}/${chatId}`, { ...patch, updatedAt: new Date().toISOString() });
+  assertChatId(chatId);
+  await adminUpdateAtomic(`${COLLECTION}/${chatId}`, (existing) => {
+    if (!existing || existing.uid !== uid) {
+      throw new Error("You do not have permission to modify this conversation.");
+    }
+    return { patch: { ...patch, updatedAt: new Date().toISOString() }, result: undefined };
+  });
 }
 
 export async function removeChat(uid: string, chatId: string): Promise<void> {
+  assertChatId(chatId);
   const existing = await adminGetDoc(`${COLLECTION}/${chatId}`);
   if (!existing || existing.uid !== uid) {
     throw new Error("You do not have permission to delete this conversation.");
