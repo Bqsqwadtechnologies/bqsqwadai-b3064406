@@ -180,7 +180,7 @@ export async function searchWeb(query: string, limit = 5, deep = false): Promise
   const brave = process.env.BRAVE_SEARCH_API_KEY;
   const serper = process.env.SERPER_API_KEY;
 
-  console.log(`[search-web] query="${query}" limit=${limit} tavily=${!!tavily} brave=${!!brave} serper=${!!serper}`);
+  console.info("[search-web] request started", { limit, providers: { tavily: !!tavily, brave: !!brave, serper: !!serper } });
 
   // Tavily is the primary provider; a failing key falls through to the next.
   const providers: Array<{ name: string; run: () => Promise<SearchResult[]> }> = [];
@@ -207,7 +207,7 @@ export async function searchWeb(query: string, limit = 5, deep = false): Promise
         return { results: finalResults, provider: provider.name, limited: false };
       }
     } catch (error) {
-      console.error(`[search-web] ${provider.name} unavailable`, error);
+      console.warn(`[search-web] ${provider.name} unavailable`);
     }
   }
 
