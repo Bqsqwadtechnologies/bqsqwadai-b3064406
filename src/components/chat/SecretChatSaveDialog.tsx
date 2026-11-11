@@ -87,7 +87,8 @@ export function SecretChatSaveDialog({ open, chatId, title, messages, onOpenChan
       <DialogContent className="max-w-md space-y-3">
         <p className="text-sm font-semibold">Add to secret chat</p>
         <p className="text-xs text-muted-foreground">
-          The conversation is encrypted in this browser before it is uploaded. The server stores ciphertext only.
+          The saved copy is encrypted in this browser before upload, and the server stores ciphertext only.
+          This does not hide prompts from the selected cloud AI provider while it processes your messages.
           Unlock, auto-lock, and biometric unlock are not part of this save step.
         </p>
         <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Secret chat password" />
