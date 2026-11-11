@@ -146,7 +146,7 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
             return new Response("ok", { status: 200 });
           }
         } catch (error) {
-          console.error("paystack subscription webhook failed", error);
+          console.error("paystack subscription webhook failed");
           return new Response("retry", { status: 500 });
         }
 
