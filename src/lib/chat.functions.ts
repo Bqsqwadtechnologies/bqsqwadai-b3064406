@@ -33,6 +33,9 @@ export const saveMyChat = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const uid = await requireUid(data.idToken);
     await enforceRateLimit("chat_history_write", uid, 30, 60_000);
+    if (new TextEncoder().encode(data.messagesJson).byteLength > 1_000_000) {
+      throw new Error("Conversation history payload is too large.");
+    }
     const parsed = JSON.parse(data.messagesJson) as unknown[];
     return {
       chat: await writeChat(uid, data.chatId, Array.isArray(parsed) ? parsed : [], data.title),
