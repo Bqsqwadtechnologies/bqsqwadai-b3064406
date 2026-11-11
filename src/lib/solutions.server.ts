@@ -285,7 +285,7 @@ export async function listSubscriptions(limit = 500) {
       expiresAt: String(r.expiresAt ?? ""),
     }));
   } catch (error) {
-    console.error("listSubscriptions failed", error);
+    console.error("listSubscriptions failed");
     return [];
   }
 }
