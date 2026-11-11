@@ -78,7 +78,11 @@ export async function verifyIdToken(idToken: string): Promise<VerifiedUser> {
   // revocation is checked. Block access immediately once scheduled deletion
   // enters its irreversible deleting/deleted phases.
   const accountStatus = await adminGetDoc(`userAccountStatus/${uid}`);
-  if (accountStatus?.status === "deleting" || accountStatus?.status === "deleted") {
+  if (
+    accountStatus?.status === "deleting" ||
+    accountStatus?.status === "deleted" ||
+    Boolean(accountStatus?.authDeletionStartedAt)
+  ) {
     throw new Error("Account access is unavailable.");
   }
   const email = typeof payload.email === "string" ? payload.email : null;
