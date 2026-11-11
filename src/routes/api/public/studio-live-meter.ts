@@ -22,7 +22,7 @@ async function run(): Promise<Response> {
     const orgId = String(r.orgId ?? ""), broadcastId = String(r.broadcastId ?? "");
     if (!orgId || !broadcastId || r.charged === true) continue;
     const actor = { uid: String(r.startedBy ?? "system"), email: null, emailVerified: true, name: null, picture: null, isAdmin: r.startedByAdmin === true, isSuperAdmin: false };
-    try { await chargeLiveElapsed(actor as never, orgId, broadcastId, false); charged++; } catch (e) { console.error("live meter", orgId, broadcastId, e); }
+    try { await chargeLiveElapsed(actor as never, orgId, broadcastId, false); charged++; } catch (e) { console.error("live meter charge failed"); }
   }
   return Response.json({ ok: true, sessions: charged });
 }
