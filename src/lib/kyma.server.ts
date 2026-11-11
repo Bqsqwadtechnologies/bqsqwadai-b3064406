@@ -167,14 +167,14 @@ export async function startKymaJob(input: {
   if (!res.ok) {
     const message = friendly(res.status, res.detail);
     // Technical detail stays in the admin-visible logs only.
-    console.error(`[kyma] start failed ${res.status} ${res.detail}`);
+    console.error(`[kyma] start failed with HTTP ${res.status}`);
     await logError({ uid: input.uid ?? null, source: "kyma-start", message });
     throw new Error(message);
   }
   const id = jobId(res.json);
   if (!id) {
     const message = "The video job did not return a job reference. Please try again.";
-    console.error(`[kyma] start returned no job id: ${JSON.stringify(res.json).slice(0, 300)}`);
+    console.error("[kyma] start response did not contain a job reference");
     await logError({ uid: input.uid ?? null, source: "kyma-start", message });
     throw new Error(message);
   }
@@ -226,7 +226,7 @@ export async function pollKymaJob(ref: string): Promise<KymaJobResult> {
   const res = await kymaFetch(`/videos/generations/${encodeURIComponent(id)}`, { method: "GET" });
   if (!res.ok) {
     if (RETRYABLE.has(res.status)) return { status: "pending" };
-    console.error(`[kyma] poll failed ${res.status} ${res.detail}`);
+    console.error(`[kyma] poll failed with HTTP ${res.status}`);
     return { status: "failed", message: friendly(res.status, res.detail) };
   }
   const data = (res.json.data ?? res.json) as Record<string, unknown>;
@@ -236,7 +236,7 @@ export async function pollKymaJob(ref: string): Promise<KymaJobResult> {
 
   if (/fail|error/.test(status)) {
     const detail = String(pick(data, ["error", "message", "failure_reason"]) ?? "");
-    console.error(`[kyma] job ${id} failed: ${detail.slice(0, 300)}`);
+    console.error(`[kyma] job ${id} failed`);
     return {
       status: "failed",
       message: /safety|moderation|policy|nsfw/i.test(detail)
