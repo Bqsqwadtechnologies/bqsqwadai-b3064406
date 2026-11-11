@@ -87,7 +87,7 @@ async function notifyEnterpriseTeam(lead: EnterpriseLead, id: string): Promise<b
     );
     return true;
   } catch (error) {
-    console.error("enterprise lead email send failed", error);
+    console.error("enterprise lead email send failed");
     return false;
   }
 }
