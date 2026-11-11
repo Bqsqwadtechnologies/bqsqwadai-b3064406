@@ -16,7 +16,15 @@ function bearer(request: Request): string {
   return (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
 }
 
-const unauthorized = () => Response.json({ error: "Sign in required." }, { status: 401 });
+function privateJson(body: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers);
+  headers.set("Cache-Control", "private, no-store, max-age=0");
+  headers.set("Pragma", "no-cache");
+  headers.set("Vary", "Authorization");
+  return Response.json(body, { ...init, headers });
+}
+
+const unauthorized = () => privateJson({ error: "Sign in required." }, { status: 401 });
 
 async function readJsonLimited(request: Request, maxBytes: number): Promise<unknown> {
   const declaredLength = Number(request.headers.get("content-length") || 0);
@@ -86,7 +94,7 @@ async function importLegacyWorkerHistory(
         signal: AbortSignal.timeout(8000),
       });
       if (!detailResponse.ok) continue;
-      const detail = (await detailResponse.json()) as { messages?: Array<Record<string, unknown>>; title?: string };
+      const detail = (await detailprivateJson()) as { messages?: Array<Record<string, unknown>>; title?: string };
       const rawMessages = Array.isArray(detail.messages) ? detail.messages : [];
       const messages = rawMessages.map((message, index) => {
         const text = typeof message.text === "string" ? message.text : "";
@@ -127,8 +135,8 @@ export const Route = createFileRoute("/api/native/chats")({
           const chatId = url.searchParams.get("chatId");
           if (chatId) {
             const record = await readChat(uid, chatId);
-            if (!record) return Response.json({ error: "Conversation not found." }, { status: 404 });
-            return Response.json({ chat: record });
+            if (!record) return privateJson({ error: "Conversation not found." }, { status: 404 });
+            return privateJson({ chat: record });
           }
           // Import old Android-only Worker history only for list requests. Each
           // record is ownership-checked and import failures leave the legacy source intact.
@@ -149,7 +157,7 @@ export const Route = createFileRoute("/api/native/chats")({
               return chat;
             }
           }));
-          return Response.json({ chats, hasMore: summaries.length > limit });
+          return privateJson({ chats, hasMore: summaries.length > limit });
         } catch {
           return unauthorized();
         }
@@ -165,14 +173,14 @@ export const Route = createFileRoute("/api/native/chats")({
             ? parsed as { chatId?: unknown; messages?: unknown; title?: unknown }
             : null;
         } catch (error) {
-          return Response.json(
+          return privateJson(
             { error: error instanceof RangeError ? "Conversation history payload is too large." : "Invalid conversation history request." },
             { status: error instanceof RangeError ? 413 : 400 },
           );
         }
         const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";
         if (!chatId || chatId.length > 120 || !Array.isArray(body?.messages)) {
-          return Response.json({ error: "A conversation id and messages are required." }, { status: 400 });
+          return privateJson({ error: "A conversation id and messages are required." }, { status: 400 });
         }
         const title =
           typeof body?.title === "string" && body.title.trim() ? body.title.trim().slice(0, 120) : undefined;
@@ -183,10 +191,10 @@ export const Route = createFileRoute("/api/native/chats")({
           const { enforceRateLimit } = await import("@/lib/guard.server");
           await enforceRateLimit("native_chat_history_write", uid, 30, 60_000);
           const summary = await writeChat(uid, chatId, body.messages as unknown[], title);
-          return Response.json({ chat: summary });
+          return privateJson({ chat: summary });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Could not save the conversation.";
-          return Response.json({ error: message }, { status: 400 });
+          return privateJson({ error: message }, { status: 400 });
         }
       },
 
@@ -198,20 +206,20 @@ export const Route = createFileRoute("/api/native/chats")({
           | null;
         const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";
         if (!chatId || chatId.length > 120) {
-          return Response.json({ error: "A conversation id is required." }, { status: 400 });
+          return privateJson({ error: "A conversation id is required." }, { status: 400 });
         }
         const patch: { title?: string; pinned?: boolean; archived?: boolean } = {};
         if (typeof body?.title === "string") {
           const title = body.title.trim();
           if (!title || title.length > 120) {
-            return Response.json({ error: "Conversation title must be between 1 and 120 characters." }, { status: 400 });
+            return privateJson({ error: "Conversation title must be between 1 and 120 characters." }, { status: 400 });
           }
           patch.title = title;
         }
         if (typeof body?.pinned === "boolean") patch.pinned = body.pinned;
         if (typeof body?.archived === "boolean") patch.archived = body.archived;
         if (Object.keys(patch).length === 0) {
-          return Response.json({ error: "No supported conversation changes were supplied." }, { status: 400 });
+          return privateJson({ error: "No supported conversation changes were supplied." }, { status: 400 });
         }
         const { requireUid, patchChat, readChat } = await import("@/lib/chat.server");
         try {
@@ -221,11 +229,11 @@ export const Route = createFileRoute("/api/native/chats")({
           await patchChat(uid, chatId, patch);
           const chat = await readChat(uid, chatId);
           return chat
-            ? Response.json({ chat })
-            : Response.json({ error: "Conversation not found." }, { status: 404 });
+            ? privateJson({ chat })
+            : privateJson({ error: "Conversation not found." }, { status: 404 });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Could not update the conversation.";
-          return Response.json({ error: message }, { status: 400 });
+          return privateJson({ error: message }, { status: 400 });
         }
       },
 
@@ -233,7 +241,7 @@ export const Route = createFileRoute("/api/native/chats")({
         const idToken = bearer(request);
         if (idToken.length < 20) return unauthorized();
         const chatId = new URL(request.url).searchParams.get("chatId")?.trim();
-        if (!chatId) return Response.json({ error: "A conversation id is required." }, { status: 400 });
+        if (!chatId) return privateJson({ error: "A conversation id is required." }, { status: 400 });
         const { requireUid, removeChat } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
@@ -246,10 +254,10 @@ export const Route = createFileRoute("/api/native/chats")({
             method: "DELETE",
             headers: { Authorization: `Bearer ${idToken}` },
           }).catch(() => undefined);
-          return Response.json({ ok: true });
+          return privateJson({ ok: true });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Could not delete the conversation.";
-          return Response.json({ error: message }, { status: 400 });
+          return privateJson({ error: message }, { status: 400 });
         }
       },
     },
