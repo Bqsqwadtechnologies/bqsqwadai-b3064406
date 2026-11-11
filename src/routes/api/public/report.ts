@@ -55,10 +55,11 @@ export const Route = createFileRoute("/api/public/report")({
             headers: { "Content-Type": "application/json", "X-Robots-Tag": "noindex" },
           });
         } catch (error) {
-          console.error("[report-error]", error);
+          const invalidInput = error instanceof z.ZodError;
+          console.warn("[report] request rejected", { kind: invalidInput ? "invalid_input" : "server_error" });
           return new Response(
-            JSON.stringify({ error: error instanceof Error ? error.message : "Report failed" }),
-            { status: 400, headers: { "Content-Type": "application/json" } }
+            JSON.stringify({ error: invalidInput ? "Invalid report submission." : "Report could not be submitted." }),
+            { status: invalidInput ? 400 : 500, headers: { "Content-Type": "application/json", "X-Robots-Tag": "noindex" } }
           );
         }
       },
