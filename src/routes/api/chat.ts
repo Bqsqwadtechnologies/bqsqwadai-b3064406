@@ -1016,7 +1016,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                         uid,
                         kind: "video",
                         title: "Your video is ready",
-                        body: generatedVideos[0]!.prompt,
+                        body: "Open BQ Sqwad AI to view your completed video.",
                         link,
                       });
                     } else if (generatedImages.length > 0) {
@@ -1024,7 +1024,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                         uid,
                         kind: "image",
                         title: "Your image is ready",
-                        body: generatedImages[0]!.prompt,
+                        body: "Open BQ Sqwad AI to view your completed image.",
                         link,
                       });
                     } else {
@@ -1037,7 +1037,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                           uid,
                           kind: "chat",
                           title: "BQ Sqwad AI replied",
-                          body: replyText,
+                          body: "Open BQ Sqwad AI to view your new reply.",
                           link,
                         });
                       }
@@ -1083,9 +1083,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                 }
                 return partial
                   ? "The response was interrupted. The text generated so far has been preserved."
-                  : error instanceof Error
-                    ? error.message
-                    : "Something went wrong. Please try again.";
+                  : "Something went wrong while generating the response. Please try again.";
               },
             });
             const response = createUIMessageStreamResponse({ stream: messageStream });
@@ -1105,7 +1103,9 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
         } catch (err) {
           logError(ctx, "Endpoint top-level failure", err);
           const status = (err as any)?.status || 500;
-          const errorMessage = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+          const errorMessage = status >= 500
+            ? "Something went wrong while processing your request. Please try again."
+            : err instanceof Error ? err.message : "Something went wrong. Please try again.";
           return new Response(errorMessage, { status });
         }
       }
