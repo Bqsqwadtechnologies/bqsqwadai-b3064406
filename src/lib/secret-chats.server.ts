@@ -16,14 +16,17 @@ function docId(uid: string, chatId: string): string {
 function assertBlob(value: unknown, label: string): SecretBlob {
   if (!value || typeof value !== "object") throw new Error(`${label} is required.`);
   const blob = value as Record<string, unknown>;
-  for (const key of ["salt", "iv", "ciphertext"] as const) {
-    const field = blob[key];
-    if (typeof field !== "string" || field.length < 8 || field.length > MAX_BLOB) {
-      throw new Error(`${label}.${key} is invalid.`);
-    }
-    if (!/^[A-Za-z0-9+/=]+$/.test(field)) throw new Error(`${label}.${key} must be base64.`);
+  const { salt, iv, ciphertext } = blob;
+  if (
+    typeof salt !== "string" || salt.length !== 24 || !/^[A-Za-z0-9+/]{22}==$/.test(salt) ||
+    typeof iv !== "string" || iv.length !== 16 || !/^[A-Za-z0-9+/]{16}$/.test(iv) ||
+    typeof ciphertext !== "string" || ciphertext.length < 24 || ciphertext.length > MAX_BLOB ||
+    ciphertext.length % 4 !== 0 ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(ciphertext)
+  ) {
+    throw new Error(`${label} is malformed or too large.`);
   }
-  return { salt: blob.salt as string, iv: blob.iv as string, ciphertext: blob.ciphertext as string };
+  return { salt, iv, ciphertext };
 }
 
 /** Reject any body that tries to persist readable conversation text. */
