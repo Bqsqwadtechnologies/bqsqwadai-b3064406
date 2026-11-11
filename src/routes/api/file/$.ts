@@ -80,7 +80,11 @@ export const Route = createFileRoute("/api/file/$")({
           headers: {
             "content-type": upstream.headers.get("content-type") ?? "application/octet-stream",
             "content-disposition": `${attachment ? "attachment" : "inline"}; filename="${safeName}"`,
-            "cache-control": "private, max-age=3600",
+            // These are private user files; do not leave them in shared browser or proxy caches.
+            "cache-control": "private, no-store, max-age=0, must-revalidate",
+            "pragma": "no-cache",
+            "x-content-type-options": "nosniff",
+            "cross-origin-resource-policy": "same-site",
             ...(upstream.headers.get("content-length")
               ? { "content-length": upstream.headers.get("content-length")! }
               : {}),
