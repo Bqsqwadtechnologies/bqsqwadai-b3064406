@@ -56,7 +56,7 @@ async function handle(request: Request): Promise<Response> {
     try {
       legacyCreditLedgerMigration = migrations.has('credit-ledger') ? await migrateLegacyCreditLedgerBatch(100) : { skipped: 'not_requested' };
     } catch (error) {
-      console.error("legacy credit history migration failed", error);
+      console.error("legacy credit history migration failed");
       legacyCreditLedgerMigration = { ok: false, error: "legacy_credit_migration_failed" };
     }
 
