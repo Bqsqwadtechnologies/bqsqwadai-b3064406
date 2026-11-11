@@ -120,7 +120,7 @@ export async function getBusinessPricing(force = false): Promise<BusinessPricing
       }
     }
   } catch (error) {
-    console.error("getBusinessPricing failed, using defaults", error);
+    console.error("getBusinessPricing failed, using defaults");
   }
   pricingCache = { value, at: Date.now() };
   return value;
