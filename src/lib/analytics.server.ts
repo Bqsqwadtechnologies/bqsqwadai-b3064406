@@ -61,7 +61,7 @@ export async function logUsage(entry: {
       createdAt: new Date().toISOString(),
     });
   } catch (error) {
-    console.error("logUsage failed", error);
+    console.error("logUsage failed");
   }
 }
 
