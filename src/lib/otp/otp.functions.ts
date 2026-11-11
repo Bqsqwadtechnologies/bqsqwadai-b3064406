@@ -11,5 +11,5 @@ export const requestSignupOtp = createServerFn({ method: "POST" })
 export const validateSignupOtp = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ email: z.string().email(), otp: z.string().min(6).max(6) }).parse(data))
   .handler(async ({ data }) => {
-    return verifyOtp(data.email, data.otp);
+    return verifyOtp(data.email, data.otp, "signup");
   });
