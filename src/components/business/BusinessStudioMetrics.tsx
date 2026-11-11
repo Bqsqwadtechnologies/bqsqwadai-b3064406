@@ -24,7 +24,7 @@ export function BusinessStudioMetrics() {
         const result = await getBusinessStudioMetrics({ data: { idToken } });
         if (current) setMetrics(result);
       } catch (error) {
-        console.error("Business Studio metrics unavailable", error);
+        console.error("Business Studio metrics unavailable");
         if (current) setMetrics(null);
       }
     })();
