@@ -115,8 +115,12 @@ export async function ensureChatProfile(idToken: string): Promise<void> {
 function toSummary(id: string, row: Record<string, unknown>): ChatSummary {
   return {
     id,
-    title: (row.title as string) || "New chat",
-    preview: (row.preview as string) || "",
+    // Auto-generated titles and previews can contain the user's prompt.
+    // Only show titles explicitly renamed by the user; never expose message previews.
+    title: row.titleIsUserDefined === true && typeof row.title === "string"
+      ? row.title
+      : "Private conversation",
+    preview: "Private conversation",
     createdAt: (row.createdAt as string) || new Date().toISOString(),
     updatedAt: (row.updatedAt as string) || (row.createdAt as string) || new Date().toISOString(),
     pinned: row.pinned === true,
@@ -296,7 +300,8 @@ async function writeChatInner(
     throw new Error("This conversation was deleted and cannot be restored from an older device copy.");
   }
   const now = new Date().toISOString();
-  const preview = lastText(messages).slice(0, 160);
+  // Conversation text belongs in the transcript, not history-list metadata.
+  const preview = "Private conversation";
   // Retain a compact extractive summary of older turns alongside the full
   // transcript. The chat endpoint can prepend it when a client sends only
   // the latest window of messages.
@@ -322,7 +327,12 @@ async function writeChatInner(
     if (existing && existing.uid !== uid) throw new Error("Chat not found");
     const next = {
       uid,
-      title: title || (existing?.title as string) || deriveTitle(messages),
+      // Keep a title only when the user explicitly renamed the conversation.
+      // The first prompt is not a safe default title for a history listing.
+      title: existing?.titleIsUserDefined === true && typeof existing.title === "string"
+        ? existing.title
+        : "Private conversation",
+      titleIsUserDefined: existing?.titleIsUserDefined === true,
       preview,
       rollingSummary,
       messages: messagesJson,
@@ -347,7 +357,14 @@ export async function patchChat(
     if (!existing || existing.uid !== uid) {
       throw new Error("You do not have permission to modify this conversation.");
     }
-    return { patch: { ...patch, updatedAt: new Date().toISOString() }, result: undefined };
+    return {
+      patch: {
+        ...patch,
+        ...(typeof patch.title === "string" ? { titleIsUserDefined: true } : {}),
+        updatedAt: new Date().toISOString(),
+      },
+      result: undefined,
+    };
   });
 }
 
