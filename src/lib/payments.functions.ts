@@ -300,7 +300,7 @@ export const confirmPaystackPayment = createServerFn({ method: "POST" })
         reference: data.reference,
       });
     } catch (error) {
-      console.error("referral reward failed", error);
+      console.error("referral reward failed");
     }
 
     return {
