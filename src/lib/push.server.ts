@@ -88,7 +88,7 @@ export async function sendPush(
   try {
     accessToken = await getAccessToken();
   } catch (error) {
-    console.error("push access token failed", error);
+    console.warn("push access token unavailable");
     return { attempted: unique.length, delivered: 0, note: "Push credentials are unavailable." };
   }
 
@@ -131,9 +131,9 @@ export async function sendPush(
       if (response.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/i.test(detail)) {
         await removePushToken(token);
       }
-      console.error(`FCM send failed [${response.status}]: ${detail.slice(0, 400)}`);
+      console.warn("FCM send failed", { status: response.status });
     } catch (error) {
-      console.error("FCM send threw", error);
+      console.warn("FCM send request failed");
     }
   }
   return {
