@@ -778,7 +778,7 @@ export const submitBusinessLead = createServerFn({ method: "POST" })
       const { notifyBusinessLead } = await import("./enterprise-leads.server");
       await notifyBusinessLead({ ...lead, id: leadId });
     } catch (error) {
-      console.error("[contact-sales] notification failed; lead remains saved", error);
+      console.error("[contact-sales] notification failed; lead remains saved");
     }
     return { ok: true, leadId };
   });
