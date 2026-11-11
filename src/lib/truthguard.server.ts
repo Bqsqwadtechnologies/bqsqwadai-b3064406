@@ -152,7 +152,7 @@ export async function factCheck(input: {
     const search = await searchWeb(claim, limit);
     results = search.results.slice(0, limit);
   } catch (error) {
-    console.error("[truthguard] evidence search failed", error);
+    console.error("[truthguard] evidence search failed");
   }
 
   const prompt = results.length
