@@ -119,7 +119,7 @@ export async function notifyTaskComplete(input: {
       stored = true;
       void pruneNotifications(input.uid).catch(() => undefined);
     } catch (error) {
-      console.error("notification store failed", error);
+      console.error("notification store failed");
     }
   }
 
