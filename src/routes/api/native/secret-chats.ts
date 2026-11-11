@@ -46,6 +46,8 @@ export const Route = createFileRoute("/api/native/secret-chats")({
         const { listSecretChats, readSecretChat } = await import("@/lib/secret-chats.server");
         try {
           const uid = await requireUid(idToken);
+          const { enforceRateLimit } = await import("@/lib/guard.server");
+          await enforceRateLimit("secret_chat_read", uid, 60, 60_000);
           const chatId = new URL(request.url).searchParams.get("chatId")?.trim();
           if (chatId) {
             const record = await readSecretChat(uid, chatId);
@@ -79,6 +81,8 @@ export const Route = createFileRoute("/api/native/secret-chats")({
         const { assertCiphertextOnly, saveSecretChat } = await import("@/lib/secret-chats.server");
         try {
           const uid = await requireUid(idToken);
+          const { enforceRateLimit } = await import("@/lib/guard.server");
+          await enforceRateLimit("secret_chat_save", uid, 10, 60_000);
           const parsed = assertCiphertextOnly(body);
           const saved = await saveSecretChat(uid, parsed);
           return Response.json({ ok: true, chat: saved });
@@ -98,6 +102,8 @@ export const Route = createFileRoute("/api/native/secret-chats")({
         const { removeSecretChat } = await import("@/lib/secret-chats.server");
         try {
           const uid = await requireUid(idToken);
+          const { enforceRateLimit } = await import("@/lib/guard.server");
+          await enforceRateLimit("secret_chat_delete", uid, 20, 60_000);
           await removeSecretChat(uid, chatId);
           return Response.json({ ok: true });
         } catch (error) {
