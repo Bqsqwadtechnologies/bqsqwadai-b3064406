@@ -60,7 +60,7 @@ export const transcribeAudio = createServerFn({ method: "POST" })
     });
     if (!response.ok) {
       const detail = await response.text();
-      console.error(`Transcription failed [${response.status}]: ${detail}`);
+      console.error(`Transcription failed with HTTP ${response.status}`);
       if (response.status === 429) throw new Error("Too many requests — please try again shortly.");
       if (response.status === 402) throw new Error("AI credits are exhausted on this workspace.");
       throw new Error("That audio could not be transcribed. Try a clearer or shorter clip.");
