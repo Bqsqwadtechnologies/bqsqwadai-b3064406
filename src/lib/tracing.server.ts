@@ -49,6 +49,13 @@ export function redact(data: any): any {
   return data;
 }
 
+function safeEventLabel(value: unknown): string {
+  // Event labels are diagnostic metadata, not a channel for dynamic request text.
+  return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,80}$/.test(value)
+    ? value
+    : "event";
+}
+
 /**
  * Log a message with trace context.
  */
@@ -60,9 +67,9 @@ export function logTrace(ctx: TraceContext, message: string, data?: any) {
   };
   
   if (data) {
-    console.log(`[TRACE] [${ctx.requestId}] ${message}`, JSON.stringify({ ...meta, data: redact(data) }));
+    console.log(`[TRACE] [${ctx.requestId}] ${safeEventLabel(message)}`, JSON.stringify({ ...meta, data: redact(data) }));
   } else {
-    console.log(`[TRACE] [${ctx.requestId}] ${message}`, JSON.stringify(meta));
+    console.log(`[TRACE] [${ctx.requestId}] ${safeEventLabel(message)}`, JSON.stringify(meta));
   }
 }
 
@@ -83,7 +90,7 @@ export function logError(ctx: TraceContext, message: string, error: any) {
     ...(status !== undefined ? { status } : {}),
   };
 
-  console.error(`[TRACE-ERROR] [${ctx.requestId}] ${message}`, JSON.stringify({
+  console.error(`[TRACE-ERROR] [${ctx.requestId}] ${safeEventLabel(message)}`, JSON.stringify({
     requestId: ctx.requestId,
     timestamp,
     error: errorDetails,
