@@ -93,7 +93,7 @@ async function heygenFetch<T>(
   if (!res.ok) {
     const error = (parsed as { error?: ApiError } | null)?.error ?? null;
     // Log the provider detail server-side only — never the key, never to the client.
-    console.error(`[heygen] ${init.method ?? "GET"} ${path} -> ${res.status} ${text.slice(0, 300)}`);
+    console.error(`[heygen] ${init.method ?? "GET"} ${path} failed with HTTP ${res.status}`);
     throw new Error(friendlyError(res.status, error));
   }
   return ((parsed as { data?: T } | null)?.data ?? (parsed as T)) as T;
@@ -209,7 +209,7 @@ export async function getHeygenSettings(force = false): Promise<HeygenSettings> 
       };
     }
   } catch (error) {
-    console.error("getHeygenSettings failed", error);
+    console.error("getHeygenSettings failed");
   }
   cache = { value, at: Date.now() };
   return value;
@@ -631,7 +631,7 @@ export async function uploadPresenterPhoto(
   });
   const text = await res.text().catch(() => "");
   if (!res.ok) {
-    console.error(`[heygen] photo upload -> ${res.status} ${text.slice(0, 200)}`);
+    console.error(`[heygen] photo upload failed with HTTP ${res.status}`);
     throw new Error("That photo could not be prepared for video. Try a clear head-and-shoulders photo.");
   }
   let id = "";
@@ -687,7 +687,7 @@ export async function fitScriptToSeconds(script: string, seconds: number): Promi
       return clean.split(/\s+/).slice(0, Math.round(words * 1.15)).join(" ");
     }
   } catch (error) {
-    console.error("[heygen] script length fit failed, using the original script", error);
+    console.warn("[heygen] script length fit failed; using the original script");
   }
   return text;
 }
@@ -712,7 +712,7 @@ async function scriptFromPrompt(prompt: string, seconds: number): Promise<string
     const clean = text.replace(/[*_#`>]/g, "").trim();
     if (clean.length > 10) return clean.split(/\s+/).slice(0, words).join(" ");
   } catch (error) {
-    console.error("[heygen] script synthesis failed, using the prompt directly", error);
+    console.warn("[heygen] script synthesis failed; using the prompt directly");
   }
   return trimmed.split(/\s+/).slice(0, words).join(" ");
 }
@@ -758,7 +758,7 @@ export async function startPresenterVideo(input: {
     // A photo render is the user's explicit choice — never silently swap it for
     // a stock presenter. A stock render may still fall back to the agent.
     if (input.photo) throw error;
-    console.error("[heygen] presenter render failed, using the video agent", error);
+    console.warn("[heygen] presenter render failed; using the video agent");
     const session = await heygenFetch<{ session_id: string }>("/v3/video-agents", {
       method: "POST",
       body: {
@@ -804,7 +804,7 @@ export async function startSceneVideo(input: {
     if (!session?.session_id) throw new Error("The video could not be started. Please retry.");
     return `agent:${session.session_id}`;
   } catch (error) {
-    console.error("[heygen] scene render could not start, using the presenter engine", error);
+    console.warn("[heygen] scene render could not start; using the presenter engine");
     return startPresenterVideo({
       prompt: input.prompt,
       seconds: input.seconds,
@@ -903,7 +903,7 @@ export async function recordHeygenCost(record: Omit<HeygenCostRecord, "createdAt
       createdAt: new Date().toISOString(),
     } as unknown as Record<string, unknown>, false);
   } catch (error) {
-    console.error("recordHeygenCost failed", error);
+    console.error("recordHeygenCost failed");
   }
 }
 
@@ -925,7 +925,7 @@ export async function listHeygenCosts(limit = 100): Promise<HeygenCostRecord[]> 
       }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch (error) {
-    console.error("listHeygenCosts failed", error);
+    console.error("listHeygenCosts failed");
     return [];
   }
 }
