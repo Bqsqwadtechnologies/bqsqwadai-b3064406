@@ -5,7 +5,7 @@
  * precondition makes resend throttling, attempt counting and single-use
  * consumption atomic across concurrent server instances.
  */
-import { adminUpdateAtomic } from "@/lib/firebase-admin.server";
+import { adminUpdateAtomic, adminDeleteDoc } from "@/lib/firebase-admin.server";
 import { recordIncident, recordSecurityEvent } from "@/lib/monitoring.server";
 
 const OTP_LENGTH = 6;
@@ -51,10 +51,10 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function otpPath(email: string): string {
-  // Email addresses cannot contain '/', but reject unexpected path characters.
-  if (!/^[^/\\]{3,254}$/.test(email)) throw new Error("Invalid email address.");
-  return `authOtp/${email}`;
+function otpPath(email: string, purpose: "signup" | "security"): string {
+  // Signup and admin step-up codes must have independent lifetimes and throttles.
+  if (!/^[^/\\\\]{3,254}$/.test(email)) throw new Error("Invalid email address.");
+  return `authOtp/${encodeURIComponent(email)}_${purpose}`;
 }
 
 export type OtpResult = {
@@ -73,10 +73,12 @@ export async function sendOtp(email: string, purpose: "signup" | "security" = "s
   const now = Date.now();
   const otp = generateSecureOtp();
   const digest = await otpDigest(cleanEmail, purpose, otp);
-  const path = otpPath(cleanEmail);
+  const path = otpPath(cleanEmail, purpose);
   const expiresAt = new Date(now + OTP_EXPIRY_MINUTES * 60_000).toISOString();
 
   try {
+    // Remove legacy plaintext records from the old shared email-only document path.
+    await adminDeleteDoc(`authOtp/${cleanEmail}`).catch(() => undefined);
     const sendAllowed = await adminUpdateAtomic(path, (current) => {
       const lastSent = Date.parse(String(current?.lastSentAt ?? ""));
       const elapsed = Number.isFinite(lastSent) ? (now - lastSent) / 1000 : Infinity;
@@ -136,6 +138,10 @@ export async function sendOtp(email: string, purpose: "signup" | "security" = "s
     );
     return { success: true, message: "Verification code sent to your email." };
   } catch (error) {
+    await adminUpdateAtomic(path, (current) => ({
+      patch: current?.otpHash === digest ? { consumedAt: new Date().toISOString() } : {},
+      result: null,
+    })).catch(() => undefined);
     console.error("[otp] Failed to send verification email.");
     void recordIncident({
       source: "auth",
@@ -159,7 +165,7 @@ export async function verifyOtp(
   }
 
   const digest = await otpDigest(cleanEmail, expectedPurpose, cleanOtp);
-  const path = otpPath(cleanEmail);
+  const path = otpPath(cleanEmail, expectedPurpose);
   const now = Date.now();
 
   try {
