@@ -158,7 +158,7 @@ export async function recordIncident(input: {
       alerted: incident.alerted,
     });
   } catch (error) {
-    console.error("recordIncident write failed", error);
+    console.error("recordIncident write failed");
   }
 
   // Only critical incidents interrupt the administrator, and only once per
