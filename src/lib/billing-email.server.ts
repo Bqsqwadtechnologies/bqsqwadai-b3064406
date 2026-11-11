@@ -41,7 +41,7 @@ export async function sendBillingEmail(email: BillingEmail): Promise<boolean> {
     );
     return true;
   } catch (error) {
-    console.error("billing email send failed", error);
+    console.error("billing email send failed");
     return false;
   }
 }
