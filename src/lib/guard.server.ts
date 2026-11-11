@@ -1,16 +1,11 @@
 /**
- * Server-side request guards: rate limiting and idempotency.
+ * Server-side request guards: distributed rate limiting and idempotency.
  *
- * Every AI / billing surface funnels through here so a single caller cannot
- * drain model quota, replay a payment, or brute-force a public endpoint.
- * Counters live in-memory per isolate (fast path) and in Firestore
- * (`rateLimits/{bucket}`) so limits survive isolate recycling.
+ * All security-sensitive counters use Firestore update-time preconditions so
+ * concurrent requests across server instances cannot overwrite one another.
+ * These controls fail closed when their authoritative store is unavailable.
  */
-import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
-
-type Window = { count: number; resetAt: number };
-
-const local = new Map<string, Window>();
+import { adminUpdateAtomic } from "@/lib/firebase-admin.server";
 
 function key(bucket: string, id: string): string {
   return `${bucket}:${id}`.replace(/[^\w:.@-]/g, "_").slice(0, 180);
@@ -22,46 +17,41 @@ export type RateLimitResult = {
   retryAfterSeconds: number;
 };
 
-/**
- * Fixed-window limiter. `max` requests per `windowMs` for `id` in `bucket`.
- * Fails OPEN on infrastructure errors so a Firestore hiccup never takes the
- * product down, but the in-memory window still applies.
- */
+/** Atomically count a request in a distributed fixed window. */
 export async function rateLimit(
   bucket: string,
   id: string,
   max: number,
   windowMs: number,
 ): Promise<RateLimitResult> {
-  const now = Date.now();
-  const k = key(bucket, id);
-
-  let win = local.get(k);
-  if (!win || win.resetAt <= now) {
-    win = { count: 0, resetAt: now + windowMs };
-    // Rehydrate from Firestore only when this isolate has no live window.
-    try {
-      const doc = await adminGetDoc(`rateLimits/${k}`);
-      const resetAt = Number(doc?.resetAt) || 0;
-      if (resetAt > now) win = { count: Math.max(0, Number(doc?.count) || 0), resetAt };
-    } catch {
-      /* fail open — the in-memory window still guards this isolate */
-    }
+  if (!bucket || !id || !Number.isSafeInteger(max) || max < 1 ||
+      !Number.isSafeInteger(windowMs) || windowMs < 1) {
+    throw new Error("Invalid rate-limit configuration.");
   }
 
-  win.count += 1;
-  local.set(k, win);
-  if (local.size > 5000) local.clear();
-
-  // Persist asynchronously; a lost write only loosens the limit slightly.
-  void adminSetDoc(`rateLimits/${k}`, { count: win.count, resetAt: win.resetAt }).catch(() => {});
-
-  const allowed = win.count <= max;
-  return {
-    allowed,
-    remaining: Math.max(0, max - win.count),
-    retryAfterSeconds: Math.max(1, Math.ceil((win.resetAt - now) / 1000)),
-  };
+  const now = Date.now();
+  const path = `rateLimits/${key(bucket, id)}`;
+  try {
+    return await adminUpdateAtomic(path, (current) => {
+      const previousReset = Number(current?.resetAt) || 0;
+      const active = previousReset > now;
+      const resetAt = active ? previousReset : now + windowMs;
+      const count = (active ? Math.max(0, Number(current?.count) || 0) : 0) + 1;
+      const result = {
+        allowed: count <= max,
+        remaining: Math.max(0, max - count),
+        retryAfterSeconds: Math.max(1, Math.ceil((resetAt - now) / 1000)),
+      };
+      return {
+        patch: { count, resetAt, updatedAt: new Date(now).toISOString() },
+        result,
+      };
+    });
+  } catch {
+    // A local-only fallback would let traffic evade limits by reaching another
+    // isolate. Fail closed rather than silently disabling abuse protection.
+    throw new Error("Request protection is temporarily unavailable. Please try again.");
+  }
 }
 
 /** Throws a friendly error when the caller is over the limit. */
@@ -79,30 +69,31 @@ export async function enforceRateLimit(
   }
 }
 
-/**
- * Claims a one-shot operation key (payment reference, webhook event, job id).
- * Returns false when the key was already claimed, so callers can skip
- * duplicate processing instead of charging or granting twice.
- */
+/** Atomically claims a one-shot operation key. */
 export async function claimOnce(scope: string, id: string, ttlMs = 86_400_000): Promise<boolean> {
-  const k = key(scope, id);
-  const path = `idempotency/${k}`;
+  if (!scope || !id || !Number.isSafeInteger(ttlMs) || ttlMs < 1) return false;
+  const path = `idempotency/${key(scope, id)}`;
+  const now = Date.now();
   try {
-    const existing = await adminGetDoc(path);
-    const at = existing ? Date.parse(String(existing.at ?? "")) : NaN;
-    if (existing && Number.isFinite(at) && Date.now() - at < ttlMs) return false;
-    await adminSetDoc(path, { at: new Date().toISOString(), scope });
-    return true;
+    return await adminUpdateAtomic(path, (existing) => {
+      const at = Date.parse(String(existing?.at ?? ""));
+      if (existing && Number.isFinite(at) && now - at < ttlMs) {
+        return { patch: {}, result: false };
+      }
+      return {
+        patch: { at: new Date(now).toISOString(), scope },
+        result: true,
+      };
+    });
   } catch {
-    // Fail closed for money-moving operations: better to retry than double charge.
+    // Fail closed for money-moving operations: retry is safer than duplication.
     return false;
   }
 }
 
 /**
- * Best-effort caller IP for rate limiting keys and audit trails. Trusts the
- * `X-Forwarded-For` chain from the platform's edge proxy; never sourced from
- * client-supplied body/JSON fields.
+ * Best-effort caller IP for rate limiting keys and audit trails. The platform
+ * adapter must supply the trusted proxy header; request-body IPs are ignored.
  */
 export async function callerIp(): Promise<string | null> {
   try {
