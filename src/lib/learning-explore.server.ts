@@ -146,7 +146,7 @@ export async function customSubjects(force = false): Promise<SubjectNode[]> {
     customCache = { at: Date.now(), rows: mapped };
     return mapped;
   } catch (error) {
-    console.error("customSubjects failed", error);
+    console.error("customSubjects failed");
     return customCache?.rows ?? [];
   }
 }
