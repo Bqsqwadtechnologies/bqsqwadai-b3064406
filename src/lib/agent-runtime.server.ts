@@ -293,7 +293,7 @@ export async function agentAsk(input: AgentAskInput): Promise<AgentAnswer> {
           .join("\n\n")}`;
       }
     } catch (error) {
-      console.error("[agent] web search failed", error);
+      console.error("[agent] web search failed");
     }
   }
 
