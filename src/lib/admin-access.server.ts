@@ -262,7 +262,7 @@ export async function resolveAdmin(
     if (!user.emailVerified) {
       throw new AdminAccessError("Verify your email address before using admin tools.", "email");
     }
-    if (security.requireMfa && !facts.mfa && !account.mfaEnrolled) {
+    if (security.requireMfa && !facts.mfa) {
       throw new AdminAccessError(
         "Multi-factor authentication is mandatory for admin accounts. Enrol a second factor to continue.",
         "mfa",
@@ -327,7 +327,7 @@ export async function resolveAdmin(
     permissions,
     isOwner: owner,
     isSuperAdmin: user.isSuperAdmin || owner,
-    mfa: facts.mfa || account?.mfaEnrolled === true,
+    mfa: facts.mfa,
     ip,
     userFields: ROLE_USER_FIELDS[role],
     sessionAgeMinutes: Math.round(facts.sessionAgeMinutes),
