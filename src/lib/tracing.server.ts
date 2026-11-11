@@ -89,16 +89,3 @@ export function logError(ctx: TraceContext, message: string, error: any) {
     error: errorDetails,
   }));
 }
-
-export function logError(ctx: TraceContext, message: string, error: any) {
-  const timestamp = new Date().toISOString();
-  const errorDetails = error instanceof Error 
-    ? { name: error.name, message: error.message, stack: error.stack }
-    : error;
-    
-  console.error(`[TRACE-ERROR] [${ctx.requestId}] ${message}`, JSON.stringify({
-    ...ctx,
-    timestamp,
-    error: redact(errorDetails),
-  }));
-}
