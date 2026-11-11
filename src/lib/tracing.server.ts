@@ -55,7 +55,7 @@ export function redact(data: any): any {
 export function logTrace(ctx: TraceContext, message: string, data?: any) {
   const timestamp = new Date().toISOString();
   const meta = {
-    ...ctx,
+    requestId: ctx.requestId,
     timestamp,
   };
   
