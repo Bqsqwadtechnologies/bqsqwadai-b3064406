@@ -869,7 +869,7 @@ export async function runVideoJobCheck(input: { idToken: string; jobId: string }
         note: `Video ${job.kind} failed: ${failure.message}`.slice(0, 180),
       }).catch(() => {});
     }
-    console.error(`[studio] video job ${job.id} failed: ${failure.message}`);
+    console.error(`[studio] video job ${job.id} failed`);
     return { status: "failed", message: failure.message };
   }
   const done = results.filter((r) => r.status === "ready").length;
