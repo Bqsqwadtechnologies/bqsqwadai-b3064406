@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/file/$")({
           await storage.uploadObjectStream(path, request.body, request.headers.get("content-type") || "application/octet-stream");
           return Response.json({ ok: true });
         } catch (error) {
-          console.error("signed storage upload failed", error);
+          console.error("signed storage upload failed");
           return Response.json(
             { error: "Upload could not be saved. Please check the connection and try again." },
             { status: 502 },
