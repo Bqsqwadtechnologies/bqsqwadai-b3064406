@@ -18,7 +18,7 @@ export const checkAdminStatus = createServerFn({ method: "POST" })
       const identity = await access.resolveAdmin(data.idToken, await guard.callerIp());
       return { isAdmin: true, role: identity.role };
     } catch (error) {
-      console.error("Admin check failed:", error);
+      console.error("Admin check failed.");
       return { isAdmin: false };
     }
   });
