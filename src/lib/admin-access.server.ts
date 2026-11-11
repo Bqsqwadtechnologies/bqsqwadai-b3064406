@@ -102,7 +102,7 @@ export async function getAdminSecurity(force = false): Promise<AdminSecurityConf
       };
     }
   } catch (error) {
-    console.error("getAdminSecurity failed, using defaults", error);
+    console.error("getAdminSecurity failed, using defaults");
   }
   securityCache = { value, at: Date.now() };
   return value;
