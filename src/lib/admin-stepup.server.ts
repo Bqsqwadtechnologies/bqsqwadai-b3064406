@@ -281,7 +281,7 @@ export async function sendStepUpCode(identity: AdminIdentity, ip: string | null)
 
 /** Verify an emailed one-time code and, on success, open the step-up window. */
 export async function verifyStepUpCode(identity: AdminIdentity, code: string, ip: string | null) {
-  const result = await verifyOtp(identity.email, code);
+  const result = await verifyOtp(identity.email, code, "security");
   if (!result.success) {
     await auditLog({
       actorUid: identity.uid,
