@@ -91,6 +91,8 @@ export const Route = createFileRoute("/api/native/chats")({
         const { requireUid, listChatsForUser, readChat, isChatDeleted } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
+          const { enforceRateLimit } = await import("@/lib/guard.server");
+          await enforceRateLimit("native_chat_history_read", uid, 120, 60_000);
           const url = new URL(request.url);
           const chatId = url.searchParams.get("chatId");
           if (chatId) {
@@ -139,6 +141,8 @@ export const Route = createFileRoute("/api/native/chats")({
         const { requireUid, writeChat } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
+          const { enforceRateLimit } = await import("@/lib/guard.server");
+          await enforceRateLimit("native_chat_history_write", uid, 30, 60_000);
           const summary = await writeChat(uid, chatId, body.messages as unknown[], title);
           return Response.json({ chat: summary });
         } catch (error) {
@@ -173,6 +177,8 @@ export const Route = createFileRoute("/api/native/chats")({
         const { requireUid, patchChat, readChat } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
+          const { enforceRateLimit } = await import("@/lib/guard.server");
+          await enforceRateLimit("native_chat_history_patch", uid, 60, 60_000);
           await patchChat(uid, chatId, patch);
           const chat = await readChat(uid, chatId);
           return chat
@@ -192,6 +198,8 @@ export const Route = createFileRoute("/api/native/chats")({
         const { requireUid, removeChat } = await import("@/lib/chat.server");
         try {
           const uid = await requireUid(idToken);
+          const { enforceRateLimit } = await import("@/lib/guard.server");
+          await enforceRateLimit("native_chat_history_delete", uid, 30, 60_000);
           await removeChat(uid, chatId);
           // Best-effort removal of the old Worker copy prevents deleted legacy
           // chats from being re-imported on a later list request.
