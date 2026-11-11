@@ -10,7 +10,7 @@ const PBKDF2_ITERATIONS = 600_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const KEY_BITS = 256;
-const MAX_CIPHERTEXT_BYTES = 25 * 1024 * 1024;
+const MAX_CIPHERTEXT_BYTES = 675_000; // Fits the Worker’s 900,000-character Base64 field limit.
 const MAX_PASSWORD_CHARS = 1024;
 
 function toBase64(buf: ArrayBuffer): string {
