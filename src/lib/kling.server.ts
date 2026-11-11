@@ -188,7 +188,7 @@ export async function startKlingClip(input: {
   const res = await klingFetch(`/v1/videos/${kind}`, { method: "POST", body });
   if (!res.ok) {
     const message = friendly(res.status, res.detail);
-    console.error(`[kling] start failed ${res.status} ${res.detail}`);
+    console.error(`[kling] start failed with HTTP ${res.status}`);
     await logError({ uid: input.uid ?? null, source: "kling-start", message });
     throw new Error(message);
   }
@@ -216,7 +216,7 @@ export async function pollKlingClip(ref: string): Promise<KlingClipResult> {
   const res = await klingFetch(`/v1/videos/${parsed.kind}/${parsed.taskId}`, { method: "GET" });
   if (!res.ok) {
     if (RETRYABLE.has(res.status)) return { status: "pending" };
-    console.error(`[kling] poll failed ${res.status} ${res.detail}`);
+    console.error(`[kling] poll failed with HTTP ${res.status}`);
     return { status: "failed", message: friendly(res.status, res.detail) };
   }
   const data = (res.json.data ?? {}) as {
@@ -227,7 +227,7 @@ export async function pollKlingClip(ref: string): Promise<KlingClipResult> {
   const status = String(data.task_status ?? "submitted");
   if (status === "failed" || status === "canceled" || status === "cancelled") {
     const raw = String(data.task_status_msg ?? "");
-    console.error(`[kling] job ${parsed.taskId} ${status}: ${raw.slice(0, 300)}`);
+    console.error(`[kling] job ${parsed.taskId} ${status}`);
     return {
       status: "failed",
       message:
