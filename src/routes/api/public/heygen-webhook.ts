@@ -23,7 +23,7 @@ async function handle(request: Request): Promise<Response> {
     const result = await settleHeygenJob(uid, jobId);
     return Response.json({ ok: true, status: result.status });
   } catch (error) {
-    console.error("heygen webhook settle failed", error);
+    console.error("heygen webhook settle failed");
     return Response.json({ ok: false }, { status: 500 });
   }
 }
