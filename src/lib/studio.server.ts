@@ -179,7 +179,7 @@ export async function readAttachments(
         });
         if (text.trim()) chunks.push(`--- attached files ---\n${text.trim()}`);
       } catch (error) {
-        console.error("attachment read failed", error);
+        console.error("attachment read failed");
       }
     }
   }
