@@ -10,6 +10,8 @@ const PBKDF2_ITERATIONS = 600_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const KEY_BITS = 256;
+const MAX_CIPHERTEXT_BYTES = 25 * 1024 * 1024;
+const MAX_PASSWORD_CHARS = 1024;
 
 function toBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -18,8 +20,16 @@ function toBase64(buf: ArrayBuffer): string {
   return btoa(binary);
 }
 
-function fromBase64(b64: string): Uint8Array {
+function fromBase64(b64: string, maxBytes: number): Uint8Array {
+  if (
+    typeof b64 !== "string" ||
+    b64.length > Math.ceil(maxBytes / 3) * 4 + 4 ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(b64)
+  ) {
+    throw new Error("Encrypted secret chat is malformed.");
+  }
   const binary = atob(b64);
+  if (binary.length > maxBytes) throw new Error("Encrypted secret chat is too large.");
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
@@ -29,6 +39,10 @@ export async function deriveKey(
   password: string,
   salt: Uint8Array,
 ): Promise<CryptoKey> {
+  if (password.length < 8 || password.length > MAX_PASSWORD_CHARS) {
+    throw new Error("Secret password must contain 8 to 1024 characters.");
+  }
+  if (salt.length !== SALT_BYTES) throw new Error("Invalid secret-chat salt.");
   const enc = new TextEncoder();
   const baseKey = await crypto.subtle.importKey(
     "raw",
@@ -61,14 +75,18 @@ export async function encryptSecret(
   password: string,
   plaintext: string,
 ): Promise<EncryptedBlob> {
+  const enc = new TextEncoder();
+  const plainBytes = enc.encode(plaintext);
+  if (plainBytes.length > MAX_CIPHERTEXT_BYTES - 16) {
+    throw new Error("Secret chat is too large to encrypt.");
+  }
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const key = await deriveKey(password, salt);
-  const enc = new TextEncoder();
   const cipher = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    enc.encode(plaintext),
+    plainBytes,
   );
   return {
     salt: toBase64(salt.buffer),
@@ -81,9 +99,12 @@ export async function decryptSecret(
   password: string,
   blob: EncryptedBlob,
 ): Promise<string> {
-  const salt = fromBase64(blob.salt);
-  const iv = fromBase64(blob.iv);
-  const ciphertext = fromBase64(blob.ciphertext);
+  const salt = fromBase64(blob.salt, SALT_BYTES);
+  const iv = fromBase64(blob.iv, IV_BYTES);
+  const ciphertext = fromBase64(blob.ciphertext, MAX_CIPHERTEXT_BYTES);
+  if (salt.length !== SALT_BYTES || iv.length !== IV_BYTES || ciphertext.length < 16) {
+    throw new Error("Encrypted secret chat is malformed.");
+  }
   const key = await deriveKey(password, salt);
   const plain = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: iv as BufferSource },
