@@ -1,4 +1,4 @@
-import { adminDeleteDoc, adminGetDoc, adminQuery, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, adminGetDoc, adminQuery, adminUpdateAtomic } from "@/lib/firebase-admin.server";
 
 const COLLECTION = "secretChats";
 const MAX_BLOB = 900_000;
@@ -50,16 +50,23 @@ export async function saveSecretChat(
 ): Promise<{ id: string; updatedAt: string }> {
   const now = new Date().toISOString();
   const id = docId(uid, input.chatId);
-  await adminSetDoc(`${COLLECTION}/${id}`, {
-    uid,
-    chatId: input.chatId,
-    kind: "secret",
-    // Fixed label only. Conversation content stays inside the ciphertext.
-    label: "Secret chat",
-    primary: input.primary,
-    recovery: input.recovery,
-    updatedAt: now,
-    createdAt: now,
+  await adminUpdateAtomic(`${COLLECTION}/${id}`, (existing) => {
+    // The legacy document ID concatenates UID and chat ID. Check ownership
+    // inside the conditional write so a crafted ID collision cannot overwrite
+    // another account's ciphertext, including during concurrent first saves.
+    if (existing && existing.uid !== uid) throw new Error("Secret chat not found.");
+    const record = {
+      uid,
+      chatId: input.chatId,
+      kind: "secret",
+      // Fixed label only. Conversation content stays inside the ciphertext.
+      label: "Secret chat",
+      primary: input.primary,
+      recovery: input.recovery,
+      updatedAt: now,
+      createdAt: (existing?.createdAt as string) || now,
+    };
+    return { patch: record, result: undefined };
   });
   return { id: input.chatId, updatedAt: now };
 }
