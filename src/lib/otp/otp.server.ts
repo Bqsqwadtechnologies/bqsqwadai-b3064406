@@ -5,7 +5,7 @@
  * precondition makes resend throttling, attempt counting and single-use
  * consumption atomic across concurrent server instances.
  */
-import { adminGetDoc, adminSetDoc, adminDeleteDoc, adminUpdateAtomic } from "@/lib/firebase-admin.server";
+import { adminUpdateAtomic } from "@/lib/firebase-admin.server";
 import { recordIncident, recordSecurityEvent } from "@/lib/monitoring.server";
 
 const OTP_LENGTH = 6;
