@@ -557,7 +557,7 @@ export async function fulfilIntent(
       });
       refunded = true;
     } catch (error) {
-      console.error("trial verification refund failed", intent.reference, error);
+      console.error("trial verification refund failed");
     }
   }
 
