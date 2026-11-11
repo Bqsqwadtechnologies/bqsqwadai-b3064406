@@ -42,7 +42,7 @@ export async function getTraining(force = false): Promise<TrainingConfig> {
       value = { ...DEFAULT_TRAINING, ...(JSON.parse(doc.json) as Partial<TrainingConfig>) };
     }
   } catch (error) {
-    console.error("getTraining failed", error);
+    console.error("getTraining failed");
   }
   cache = { value, at: Date.now() };
   return value;
