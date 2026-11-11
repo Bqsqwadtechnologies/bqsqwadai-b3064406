@@ -64,7 +64,7 @@ export async function logAudit(entry: AuditLogInput): Promise<void> {
       false,
     );
   } catch (error) {
-    console.error("logAudit failed", error);
+    console.error("logAudit failed");
   }
 }
 
