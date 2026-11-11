@@ -1025,7 +1025,7 @@ export async function syncLeadToCrm(
       return res.ok;
     }
   } catch (error) {
-    console.error("CRM sync failed", error);
+    console.error("CRM sync failed");
   }
   return false;
 }
