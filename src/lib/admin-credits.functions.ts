@@ -26,6 +26,7 @@ export const adminAiUsageLog = createServerFn({ method: "POST" })
         ...row,
         userEmail: typeof profile?.email === "string" ? profile.email : "",
         userName: typeof profile?.fullName === "string" ? profile.fullName : "",
+        username: typeof profile?.username === "string" ? profile.username : "",
         userId: typeof profile?.userId === "string" ? profile.userId : "",
       };
     });
