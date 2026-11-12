@@ -201,7 +201,7 @@ function LearningPage() {
         title="An AI teacher for every learner"
         description="Pick a curriculum, choose a subject, and learn with a patient AI teacher. Child-safe mode, parent consent and progress tracking are built in."
       />
-      <Section className="pt-0"><PlanWorkspaceHero workspace="learning" /></Section>
+      <Section className="pt-0"><PlanWorkspaceHero workspace="learning" planName={home?.entitlement?.planName} planFeatures={home?.capabilities ?? []} planStatus={home?.entitlement?.active ? "Active" : user ? "Not active" : undefined} /></Section>
 
       {user ? (
         <LearnerWorkspace home={home} loading={loading} reload={load} />
