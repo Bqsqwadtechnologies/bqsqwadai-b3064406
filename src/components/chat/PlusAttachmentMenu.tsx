@@ -32,7 +32,7 @@ const ITEMS: { id: PlusAction; label: string; icon: typeof Camera }[] = [
   { id: "photos", label: "Photos", icon: ImageIcon },
   { id: "files", label: "Files", icon: File },
   { id: "connectors", label: "Connectors", icon: Plug },
-  { id: "create_image", label: "Create image", icon: Sparkles },
+  { id: "create_image", label: "Generate image", icon: Sparkles },
   { id: "create_file", label: "Create file", icon: FilePlus },
 ];
 
