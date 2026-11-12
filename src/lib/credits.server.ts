@@ -1683,6 +1683,8 @@ export type ProviderUsageRecord = {
   source?: string;
   usageReported?: boolean;
   costReported?: boolean;
+  creditSettlementReported?: boolean;
+  balanceReported?: boolean;
   createdAt: string;
 };
 
@@ -1714,6 +1716,8 @@ export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" 
     platform: input.platform ?? "unknown",
     usageReported: input.usageReported ?? (input.inputTokens > 0 || input.outputTokens > 0),
     costReported: input.costReported ?? (typeof input.estimatedApiCostUsd === "number" && input.estimatedApiCostUsd > 0),
+    creditSettlementReported: input.creditSettlementReported ?? true,
+    balanceReported: input.balanceReported ?? (input.creditsBefore !== 0 || input.creditsAfter !== 0),
     createdAt: new Date().toISOString(),
   };
   await adminAtomicDocuments([path], (docs) => {
@@ -1758,6 +1762,8 @@ function mapProviderUsage(r: Record<string, unknown>): ProviderUsageRecord {
     source: String(r.source ?? "unknown"),
     usageReported: r.usageReported === true || (r.usageReported === undefined && (Number(r.inputTokens) > 0 || Number(r.outputTokens) > 0)),
     costReported: r.costReported === true || (r.costReported === undefined && Number(r.estimatedApiCostUsd) > 0),
+    creditSettlementReported: r.creditSettlementReported === true || (r.creditSettlementReported === undefined && (Number(r.creditsCharged) > 0 || r.freeRequest === true || r.adminBypass === true)),
+    balanceReported: r.balanceReported === true || (r.balanceReported === undefined && (Number(r.creditsBefore) !== 0 || Number(r.creditsAfter) !== 0)),
     createdAt: String(r.createdAt ?? ""),
   };
 }
