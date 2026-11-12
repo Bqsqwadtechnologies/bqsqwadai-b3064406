@@ -54,7 +54,7 @@ export function ModuleTiles() {
     {
       key: "studio" as const,
       title: "AI Studio",
-      blurb: "Professional AI video generation, video editing, animation and visual production.",
+      blurb: "Professional creative tools, image editing and visual production. Image creation stays in Main Chat.",
       icon: Wand2,
       to: "/studio" as const,
       state: { unlocked: true, label: "Open" },
