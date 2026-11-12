@@ -29,6 +29,8 @@ export type TokenRule = {
   outputCreditsPerToken?: number;
   /** Legacy storage unit, retained for backwards compatibility. */
   outputCreditsPer1k?: number;
+  /** Canonical customer price in credits per ONE hidden reasoning token. */
+  reasoningCreditsPerToken?: number;
   /** Customer credits per modality token, independent of text token rates. */
   inputAudioCreditsPerToken?: number;
   cachedInputAudioCreditsPerToken?: number;
@@ -87,6 +89,7 @@ export type TokenCreditRateSource = {
   cachedInputCreditsPer1k?: unknown;
   outputCreditsPerToken?: unknown;
   outputCreditsPer1k?: unknown;
+  reasoningCreditsPerToken?: unknown;
 };
 
 export function creditsPerToken(rule: TokenCreditRateSource): number {
