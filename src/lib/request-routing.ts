@@ -81,7 +81,10 @@ function match(patterns: RegExp[], text: string) {
  * Classify one user message. Returns null when nothing needs routing — the
  * overwhelming majority of messages, which simply go to the model.
  */
-export function routeRequest(input: string, currentSurface: "chat" | "companion"): RequestRoute | null {
+export function routeRequest(
+  input: string,
+  currentSurface: "chat" | "companion",
+): RequestRoute | null {
   const text = input.trim();
   if (!text || text.length > 400) return null;
 
