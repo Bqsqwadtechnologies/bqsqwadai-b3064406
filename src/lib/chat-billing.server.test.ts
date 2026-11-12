@@ -52,7 +52,7 @@ vi.mock("@/lib/admin-plan-switch.server", () => ({ adminBypass: async () => fals
 vi.mock("@/lib/guard.server", () => ({ callerIp: async () => null }));
 vi.mock("@/lib/audit.server", () => ({ logAudit: async () => undefined }));
 
-import { ensureSignupBonus, getBalance, reserveChatCredits, settleChatReservation } from "./credits.server";
+import { ensureSignupBonus, getBalance, grantCredits, grantSubscriptionCredits, removeCredits, reserveChatCredits, settleChatReservation, spendCredits } from "./credits.server";
 
 const USER = "users/user-a";
 const RESERVATION = "chatReservations/res-1";
@@ -226,6 +226,91 @@ describe("chat reservation charges the estimate, never one credit", () => {
   });
 });
 
+
+
+describe("atomic and idempotent account credit movements", () => {
+  function seedAccount() {
+    store.docs[USER] = {
+      uid: "user-a",
+      email: "subscriber@example.com",
+      subscriptionPlan: "free",
+      credits: 5,
+      subCredits: 0,
+      subExpiresAt: null,
+      dailyFreeCredits: 0,
+      dailyFreeCreditsDate: "",
+      dailyFreeCreditsEligibilityChecked: true,
+    };
+  }
+
+  it("commits a spend and its ledger row together and replays the same request once", async () => {
+    seedAccount();
+    const input = { uid: "user-a", feature: "test_feature", credits: 2, requestId: "spend-once-1" };
+    await spendCredits(input);
+    await spendCredits(input);
+
+    expect((store.docs[USER] as Record<string, unknown>).credits).toBe(3);
+    const rows = Object.entries(store.docs)
+      .filter(([path]) => path.startsWith("creditTransactions/"))
+      .map(([, row]) => row as Record<string, unknown>)
+      .filter((row) => row.feature === "test_feature");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ credits: -2, requestId: "spend-once-1", platform: "web" });
+  });
+
+  it("does not duplicate a referenced permanent credit grant", async () => {
+    seedAccount();
+    const input = {
+      uid: "user-a", credits: 2, feature: "admin-grant",
+      type: "admin_grant" as const, reference: "admin-grant-001",
+      adminUid: "admin-uid", reason: "Approved test grant",
+    };
+    await grantCredits(input);
+    await grantCredits(input);
+
+    expect((store.docs[USER] as Record<string, unknown>).credits).toBe(7);
+    const rows = Object.entries(store.docs)
+      .filter(([path]) => path.startsWith("creditTransactions/"))
+      .map(([, row]) => row as Record<string, unknown>)
+      .filter((row) => row.reference === "admin-grant-001");
+    expect(rows).toHaveLength(1);
+  });
+
+  it("does not apply the same subscription fulfilment reference twice", async () => {
+    seedAccount();
+    const input = {
+      uid: "user-a", credits: 10, period: "monthly" as const,
+      planId: "daily", amount: 1000, currency: "NGN", reference: "paystack-ref-001",
+    };
+    await grantSubscriptionCredits(input);
+    await grantSubscriptionCredits(input);
+
+    expect((store.docs[USER] as Record<string, unknown>).subCredits).toBe(10);
+    expect((store.docs[USER] as Record<string, unknown>).subscriptionPlan).toBe("daily");
+    const rows = Object.entries(store.docs)
+      .filter(([path]) => path.startsWith("creditTransactions/"))
+      .map(([, row]) => row as Record<string, unknown>)
+      .filter((row) => row.reference === "paystack-ref-001");
+    expect(rows).toHaveLength(1);
+  });
+
+  it("does not apply the same administrator correction twice", async () => {
+    seedAccount();
+    const input = {
+      uid: "user-a", credits: 2, relatedTransactionId: "correction-001",
+      adminUid: "admin-uid", reason: "Duplicate purchase correction",
+    };
+    await removeCredits(input);
+    await removeCredits(input);
+
+    expect((store.docs[USER] as Record<string, unknown>).credits).toBe(3);
+    const rows = Object.entries(store.docs)
+      .filter(([path]) => path.startsWith("creditTransactions/"))
+      .map(([, row]) => row as Record<string, unknown>)
+      .filter((row) => row.relatedTransactionId === "correction-001");
+    expect(rows).toHaveLength(1);
+  });
+});
 
 describe("one-time welcome credit migration", () => {
   it("grants exactly two credits once to a newly-created account", async () => {
