@@ -468,6 +468,69 @@ async function writeLedger(entry: LedgerInput): Promise<string> {
   });
 }
 
+type AtomicCreditMovementInput = {
+  uid: string;
+  ledgerId: string;
+  type: LedgerType;
+  feature: string;
+  credits: number;
+  note?: string;
+  reason?: string;
+  amount?: number;
+  currency?: string;
+  reference?: string;
+  adminUid?: string;
+  adminEmail?: string;
+  relatedTransactionId?: string;
+  metadata?: string;
+  requestId?: string;
+  updateBalance: (profile: UserDoc, balance: CreditBalance) => {
+    patch: Record<string, unknown>;
+    after: CreditBalance;
+  };
+};
+
+/** Balance and ledger are committed together; stable IDs make retries idempotent. */
+async function applyAtomicCreditMovement(input: AtomicCreditMovementInput): Promise<CreditBalance> {
+  const userPath = `users/${input.uid}`;
+  const ledgerPath = `creditTransactions/${input.ledgerId}`;
+  return adminAtomicDocuments<CreditBalance>([userPath, ledgerPath], (docs) => {
+    const profile = docs[userPath] as UserDoc | null;
+    if (!profile) throw new Error("Account not found.");
+    const existing = docs[ledgerPath];
+    if (existing) {
+      const sameMovement =
+        String(existing.uid ?? "") === input.uid &&
+        String(existing.type ?? "") === input.type &&
+        String(existing.feature ?? "") === input.feature &&
+        Number(existing.credits ?? 0) === input.credits &&
+        String(existing.reference ?? "") === String(input.reference ?? "") &&
+        String(existing.requestId ?? "") === String(input.requestId ?? "");
+      if (sameMovement) return { patches: {}, result: readBalance(profile) };
+      throw new Error("credit_ledger_id_conflict");
+    }
+    const movement = input.updateBalance(profile, readBalance(profile));
+    const now = new Date().toISOString();
+    const ledger = {
+      uid: input.uid, type: input.type, feature: input.feature,
+      credits: input.credits, balanceAfter: movement.after.total,
+      amount: input.amount, currency: input.currency, reference: input.reference,
+      note: input.note, reason: input.reason, adminUid: input.adminUid,
+      adminEmail: input.adminEmail, relatedTransactionId: input.relatedTransactionId,
+      metadata: input.metadata, requestId: input.requestId,
+      source: "web", platform: "web", createdAt: now,
+    };
+    return {
+      patches: {
+        [userPath]: { ...movement.patch, updatedAt: now } as never,
+        [ledgerPath]: ledger as never,
+      },
+      result: movement.after,
+    };
+  });
+}
+
+
 export async function getTransaction(id: string): Promise<LedgerEntry | null> {
   const doc = await adminGetDoc(`creditTransactions/${id}`);
   if (!doc) return null;
@@ -690,7 +753,7 @@ export async function spendCredits(input: {
   let profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   if (profile.suspended === true) throw new Error("Your account is suspended.");
-  let balance = readBalance(profile);
+  const balance = readBalance(profile);
   if (cost === 0) return balance;
 
   if (isAdminProfile(profile)) {
@@ -700,6 +763,8 @@ export async function spendCredits(input: {
       credits: 0, balanceAfter: balance.total,
       note: input.note ? `${input.note} (admin${testMode.enabled ? " test mode" : ""}, not charged)` : `admin${testMode.enabled ? " test mode" : ""}, not charged`,
       reason: input.reason ?? "Administrator bypass — feature testing",
+      requestId: input.requestId,
+      ledgerId: input.requestId ? `admin_spend_${safeKeyPath(`${input.uid}:${input.feature}:${input.requestId}`)}` : undefined,
     });
     await recordProviderCost({ uid: input.uid, feature: input.feature, creditsWaived: cost, testMode: testMode.enabled, note: input.note });
     const { logAudit } = await import("@/lib/audit.server");
@@ -711,62 +776,35 @@ export async function spendCredits(input: {
     return balance;
   }
 
-  // Clear retired daily-free fields before checking the shared account balance.
   await ensureSharedAllowances(input.uid);
-  profile = await adminGetDoc(`users/${input.uid}`);
-  if (!profile) throw new Error("Account not found.");
-  balance = readBalance(profile);
-  // Fixed-price operations use the shared permanent/subscription balance.
-  // There is no recurring daily-free bucket.
-  const paidSpendable = balance.permanent + balance.subscription;
-  if (paidSpendable < cost) {
-    throw new Error(`Not enough purchased credits. This operation costs ${cost} credits and you have ${paidSpendable} paid credits. Buy credits to continue.`);
-  }
-
-  const after = await adminUpdateAtomic(`users/${input.uid}`, (current) => {
-    if (!current) throw new Error("Account not found.");
-    if (current.suspended === true) throw new Error("Your account is suspended.");
-    const liveBalance = readBalance(current);
-    const paidLiveSpendable = liveBalance.permanent + liveBalance.subscription;
-    if (paidLiveSpendable < cost) throw new Error(`Not enough credits. This operation costs ${cost} credits and your available balance is ${paidLiveSpendable}. Visit the Credit Store to top up.`);
-    const fromDaily = 0;
-    const afterDaily = cost;
-    const fromTrial = Math.min(liveBalance.trial, afterDaily);
-    const afterTrial = afterDaily - fromTrial;
-    const fromSub = Math.min(liveBalance.subscription, afterTrial);
-    const fromPerm = afterTrial - fromSub;
-    const next: CreditBalance = {
-      ...liveBalance,
-      daily: liveBalance.daily - fromDaily,
-      trial: liveBalance.trial - fromTrial,
-      subscription: liveBalance.subscription - fromSub,
-      permanent: liveBalance.permanent - fromPerm,
-      total: liveBalance.total - cost,
-    };
-    return {
-      patch: {
-        credits: next.permanent,
-        subCredits: next.subscription,
-        trialCredits: next.trial,
-        dailyFreeCredits: next.daily,
-        dailyFreeCreditsDate: liveBalance.dailyDate,
-        dailyFreeCreditsTimeZone: liveBalance.dailyFreeCreditsTimeZone,
-        dailyFreeCreditsRenewalTime: liveBalance.dailyFreeCreditsRenewalTime,
-        updatedAt: new Date().toISOString(),
-      },
-      result: next,
-    };
-  });
-
-  await writeLedger({
-    uid: input.uid, type: input.type ?? "spend", feature: input.feature,
-    credits: -cost, balanceAfter: after.total, note: input.note,
-    reason: input.reason, requestId: input.requestId,
-    metadata: JSON.stringify({
-      ...(input.metadata ?? {}),
-      buckets: { daily: balance.daily > 0, trial: balance.trial > 0 },
-      sharedBalance: true,
-    }).slice(0, 2000),
+  const ledgerId = input.requestId
+    ? `spend_${safeKeyPath(`${input.uid}:${input.feature}:${input.requestId}`)}`
+    : newId();
+  const after = await applyAtomicCreditMovement({
+    uid: input.uid, ledgerId, type: input.type ?? "spend", feature: input.feature,
+    credits: -cost, note: input.note, reason: input.reason, requestId: input.requestId,
+    metadata: JSON.stringify({ ...(input.metadata ?? {}), sharedBalance: true }).slice(0, 2000),
+    updateBalance: (_current, liveBalance) => {
+      const spendable = liveBalance.permanent + liveBalance.subscription;
+      if (spendable < cost) {
+        throw new Error(`Not enough credits. This operation costs ${cost} credits and your available balance is ${spendable}. Visit the Credit Store to top up.`);
+      }
+      const fromSubscription = Math.min(liveBalance.subscription, cost);
+      const fromPermanent = cost - fromSubscription;
+      const next: CreditBalance = {
+        ...liveBalance, subscription: liveBalance.subscription - fromSubscription,
+        permanent: liveBalance.permanent - fromPermanent, total: liveBalance.total - cost,
+      };
+      return {
+        patch: {
+          credits: next.permanent, subCredits: next.subscription,
+          dailyFreeCredits: 0, dailyFreeCreditsDate: "",
+          dailyFreeCreditsTimeZone: liveBalance.dailyFreeCreditsTimeZone,
+          dailyFreeCreditsRenewalTime: liveBalance.dailyFreeCreditsRenewalTime,
+        },
+        after: next,
+      };
+    },
   });
   void import("@/lib/alerts.server").then((m) => m.checkLowCredits(input.uid, after.total)).catch(() => undefined);
   return after;
@@ -796,45 +834,37 @@ export async function grantCredits(input: {
   adminUid?: string;
   adminEmail?: string;
   relatedTransactionId?: string;
-  /** Pre-chosen ledger id so the caller can reference the new entry. */
   ledgerId?: string;
 }): Promise<CreditBalance> {
   const amount = Math.max(0, roundCredits(input.credits));
-  const profile = await adminGetDoc(`users/${input.uid}`);
-  if (!profile) throw new Error("Account not found.");
-  const balance = readBalance(profile);
-  const permanent = balance.permanent + amount;
-  await adminSetDoc(`users/${input.uid}`, { credits: permanent, ...(input.type === "purchase" ? { hasEverPurchasedCredits: true, dailyFreeCredits: 0 } : {}), updatedAt: new Date() });
-  const after = { ...balance, permanent, total: permanent + balance.subscription + balance.trial + balance.daily };
-  await writeLedger({
-    uid: input.uid,
-    type: input.type ?? "grant",
-    feature: input.feature,
-    credits: amount,
-    balanceAfter: after.total,
-    amount: input.amount,
-    currency: input.currency,
-    reference: input.reference,
-    note: input.note,
-    reason: input.reason,
-    adminUid: input.adminUid,
-    adminEmail: input.adminEmail,
-    relatedTransactionId: input.relatedTransactionId,
-    ledgerId: input.ledgerId,
+  const type = input.type ?? "grant";
+  const ledgerId = input.ledgerId ?? (input.reference
+    ? `grant_${safeKeyPath(`${input.uid}:${type}:${input.feature}:${input.reference}`)}`
+    : newId());
+  const after = await applyAtomicCreditMovement({
+    uid: input.uid, ledgerId, type, feature: input.feature, credits: amount,
+    amount: input.amount, currency: input.currency, reference: input.reference,
+    note: input.note, reason: input.reason, adminUid: input.adminUid,
+    adminEmail: input.adminEmail, relatedTransactionId: input.relatedTransactionId,
+    updateBalance: (_profile, balance) => {
+      const permanent = roundCredits(balance.permanent + amount);
+      return {
+        patch: {
+          credits: permanent,
+          ...(type === "purchase" ? { hasEverPurchasedCredits: true, dailyFreeCredits: 0, dailyFreeCreditsDate: "" } : {}),
+        },
+        after: { ...balance, permanent, total: permanent + balance.subscription + balance.trial + balance.daily },
+      };
+    },
   });
   const { logAudit } = await import("@/lib/audit.server");
   await logAudit({
     actorUid: input.adminUid ?? input.uid,
-    actorEmail: input.adminEmail ?? (typeof profile.email === "string" ? profile.email : null),
-    action: `credits.${input.type ?? "grant"}`,
-    target: `users/${input.uid}`,
-    amount,
+    actorEmail: input.adminEmail ?? null,
+    action: `credits.${type}`, target: `users/${input.uid}`, amount,
     metadata: {
-      feature: input.feature,
-      reference: input.reference,
-      note: input.note,
-      reason: input.reason,
-      relatedTransactionId: input.relatedTransactionId,
+      feature: input.feature, reference: input.reference, note: input.note,
+      reason: input.reason, relatedTransactionId: input.relatedTransactionId,
     },
   });
   return after;
@@ -878,43 +908,33 @@ export async function removeCredits(input: {
   ledgerId?: string;
 }): Promise<CreditBalance> {
   const amount = Math.max(0, roundCredits(input.credits));
-  const profile = await adminGetDoc(`users/${input.uid}`);
-  if (!profile) throw new Error("Account not found.");
-  const balance = readBalance(profile);
-  const fromPerm = Math.min(balance.permanent, amount);
-  const fromSub = Math.min(balance.subscription, amount - fromPerm);
-  await adminSetDoc(`users/${input.uid}`, {
-    credits: balance.permanent - fromPerm,
-    subCredits: balance.subscription - fromSub,
-    updatedAt: new Date(),
-  });
-  const after: CreditBalance = {
-    ...balance,
-    permanent: balance.permanent - fromPerm,
-    subscription: balance.subscription - fromSub,
-    total: balance.total - fromPerm - fromSub,
-  };
-  await writeLedger({
-    uid: input.uid,
-    type: input.type ?? "remove",
-    feature: input.feature ?? "admin-adjustment",
-    credits: -(fromPerm + fromSub),
-    balanceAfter: after.total,
-    note: input.note,
-    reason: input.reason,
-    adminUid: input.adminUid,
-    adminEmail: input.adminEmail,
-    relatedTransactionId: input.relatedTransactionId,
-    ledgerId: input.ledgerId,
+  const type = input.type ?? "remove";
+  const feature = input.feature ?? "admin-adjustment";
+  const ledgerId = input.ledgerId ?? (input.relatedTransactionId
+    ? `remove_${safeKeyPath(`${input.uid}:${input.relatedTransactionId}`)}`
+    : newId());
+  const after = await applyAtomicCreditMovement({
+    uid: input.uid, ledgerId, type, feature, credits: -amount,
+    note: input.note, reason: input.reason, adminUid: input.adminUid,
+    adminEmail: input.adminEmail, relatedTransactionId: input.relatedTransactionId,
+    updateBalance: (_profile, balance) => {
+      const fromPermanent = Math.min(balance.permanent, amount);
+      const fromSubscription = Math.min(balance.subscription, amount - fromPermanent);
+      const permanent = balance.permanent - fromPermanent;
+      const subscription = balance.subscription - fromSubscription;
+      return {
+        patch: { credits: permanent, subCredits: subscription },
+        after: { ...balance, permanent, subscription, total: balance.total - fromPermanent - fromSubscription },
+      };
+    },
   });
   const { logAudit } = await import("@/lib/audit.server");
   await logAudit({
     actorUid: input.adminUid ?? input.uid,
-    actorEmail: input.adminEmail ?? (typeof profile.email === "string" ? profile.email : null),
-    action: `credits.${input.type ?? "remove"}`,
-    target: `users/${input.uid}`,
-    amount: fromPerm + fromSub,
-    metadata: { note: input.note, reason: input.reason },
+    actorEmail: input.adminEmail ?? null,
+    action: `credits.${type}`, target: `users/${input.uid}`,
+    amount: Math.min(amount, after.total + amount),
+    metadata: { note: input.note, reason: input.reason, relatedTransactionId: input.relatedTransactionId },
   });
   return after;
 }
@@ -928,46 +948,34 @@ export async function grantSubscriptionCredits(input: {
   amount: number;
   currency: string;
   reference: string;
-  /** Overrides the period window (used for time-limited credit packs). */
   days?: number;
 }): Promise<CreditBalance> {
-  const profile = await adminGetDoc(`users/${input.uid}`);
-  if (!profile) throw new Error("Account not found.");
-  const balance = readBalance(profile);
+  const reference = String(input.reference || "").trim();
+  if (!reference) throw new Error("subscription_reference_required");
+  const ledgerId = `subscription_${safeKeyPath(`${input.uid}:${reference}`)}`;
   const days = input.days && input.days > 0 ? input.days : PERIOD_DAYS[input.period];
   const expiresAt = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
-  const subCredits = balance.subscription + Math.max(0, Math.round(input.credits));
-
-  await adminSetDoc(`users/${input.uid}`, {
-    subCredits,
-    subExpiresAt: expiresAt,
-    subscriptionPlan: input.planId,
-    hasEverPurchasedCredits: true,
-    dailyFreeCredits: 0,
-    subscriptionPeriod: input.period,
-    updatedAt: new Date(),
-  });
-
-  const after: CreditBalance = {
-    ...balance,
-    permanent: balance.permanent,
-    subscription: subCredits,
-    total: balance.permanent + subCredits + balance.trial + balance.daily,
-    subscriptionExpiresAt: expiresAt,
-    plan: input.planId,
-  };
-  await writeLedger({
-    uid: input.uid,
-    type: "purchase",
-    feature: `subscription:${input.planId}`,
-    credits: input.credits,
-    balanceAfter: after.total,
-    amount: input.amount,
-    currency: input.currency,
-    reference: input.reference,
+  const credits = Math.max(0, Math.round(input.credits));
+  return applyAtomicCreditMovement({
+    uid: input.uid, ledgerId, type: "purchase",
+    feature: `subscription:${input.planId}`, credits,
+    amount: input.amount, currency: input.currency, reference,
     note: `Subscription credits expire ${expiresAt.slice(0, 10)}`,
+    updateBalance: (_profile, balance) => {
+      const subCredits = balance.subscription + credits;
+      return {
+        patch: {
+          subCredits, subExpiresAt: expiresAt, subscriptionPlan: input.planId,
+          hasEverPurchasedCredits: true, dailyFreeCredits: 0,
+          dailyFreeCreditsDate: "", subscriptionPeriod: input.period,
+        },
+        after: {
+          ...balance, subscription: subCredits, total: balance.permanent + subCredits,
+          subscriptionExpiresAt: expiresAt, plan: input.planId,
+        },
+      };
+    },
   });
-  return after;
 }
 
 export async function listUserTransactions(uid: string, limit = 100): Promise<LedgerEntry[]> {
