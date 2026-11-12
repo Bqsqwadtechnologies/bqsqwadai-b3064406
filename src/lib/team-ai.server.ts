@@ -183,6 +183,7 @@ export async function runTeamAiTurn(input: {
       uid: user.uid,
       feature: "team_chat",
       model: targetForAudit.modelId,
+            platform: "web",
       provider: targetForAudit.provider,
       inputTokens,
       outputTokens,
